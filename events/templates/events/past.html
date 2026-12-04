@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Past Events | NAMETS{% endblock %}
+
+{% block content %}
+{% with page_title="Past Events" page_subtitle="Revisit programs, recordings, and outcomes from earlier events." %}
+{% include "events/partials/event_grid_page.html" %}
+{% endwith %}
+{% endblock %}

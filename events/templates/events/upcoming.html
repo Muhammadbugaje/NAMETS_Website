@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Upcoming Events | NAMETS{% endblock %}
+
+{% block content %}
+{% with page_title="Upcoming Events" page_subtitle="Everything on the horizon — register, join, and participate." %}
+{% include "events/partials/event_grid_page.html" %}
+{% endwith %}
+{% endblock %}

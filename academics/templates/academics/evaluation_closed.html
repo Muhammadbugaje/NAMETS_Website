@@ -29,8 +29,8 @@
             <p>Evaluation periods are held at specific times during the semester.</p>
             <p class="mb-0">Please check back later.</p>
         </div>
-        <a href="{% url 'academics:course_detail' slug=course.slug %}" class="back-btn">
-            <i>←</i> Back to Course
+        <a href="{% if course %}{% url 'academics:course_detail' slug=course.slug %}{% else %}{% url 'academics:course_list' %}{% endif %}" class="back-btn">
+            <i>←</i> {% if course %}Back to Course{% else %}Browse Courses{% endif %}
         </a>
     </div>
 </div>
