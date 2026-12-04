@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     'gallery',
     'namets_notifications',
     'dashboards',
+    'api',  # Phase 3 — Django Ninja API v1
     'business',
     'governance',
     'rest_framework',
