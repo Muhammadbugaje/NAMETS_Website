@@ -3,3 +3,8 @@ __pycache__/
 *.pyc
 db.sqlite3
 media/
+.DS_Store
+# S-01 denylist — never commit these again
+*.pem
+local_backup.json
+neon_dump.sql

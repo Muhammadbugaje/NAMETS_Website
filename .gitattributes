@@ -1,0 +1,16 @@
+# A-03: normalize line endings (NAMETS Hybrid Execution Plan, Stage A)
+* text=auto eol=lf
+
+# Binary assets — never diff/convert
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.eot binary
+*.pdf binary
+*.sqlite3 binary
