@@ -189,6 +189,49 @@ class ResultsPrivacyTests(TestCase):
         self.assertEqual(r.status_code, 200)
 
 
+class EscalationGateTests(TestCase):
+    """A-05 S-04: exco/staff surfaces reject anonymous AND non-staff users.
+
+    These are regression locks — the views were audited in this session and are
+    correctly gated (decorator or in-view office checks); the tests keep them so.
+    """
+
+    STAFF_URLS = ('/dashboard/reassign/', '/my_dashboard/', '/my_dashboard/inbox/')
+
+    def setUp(self):
+        self.c = Client()
+        self.public = User.objects.create_user(email='public@b.co', password='Correct-horse-9')
+
+    def _assert_bounced_to_admin_login(self, r, label):
+        self.assertEqual(r.status_code, 302, f'{label}: expected redirect, got {r.status_code}')
+        self.assertIn('/admin/login/', r['Location'], f'{label}: must bounce to admin login')
+
+    def test_staff_views_reject_anonymous(self):
+        for url in self.STAFF_URLS:
+            self._assert_bounced_to_admin_login(self.c.get(url), f'anon {url}')
+
+    def test_staff_views_reject_public_users(self):
+        """D7: a default public account must never reach exco surfaces."""
+        self.c.force_login(self.public)
+        for url in self.STAFF_URLS:
+            self._assert_bounced_to_admin_login(self.c.get(url), f'public {url}')
+
+    def test_manage_permissions_requires_holding_an_office(self):
+        self.c.force_login(self.public)
+        r = self.c.get('/dashboard/manage-permissions/')
+        self.assertEqual(r.status_code, 302)
+        self.assertIn('/dashboard/', r['Location'], 'no office -> bounced to own dashboard')
+
+    def test_switch_office_rejects_foreign_assignment(self):
+        from accounts.models import Office, OfficeAssignment
+        other = User.objects.create_user(email='other@b.co', password='Correct-horse-9')
+        office = Office.objects.create(name='Test Office')
+        assignment = OfficeAssignment.objects.create(user=other, office=office)
+        self.c.force_login(self.public)
+        r = self.c.get(f'/dashboard/switch/{assignment.id}/')
+        self.assertEqual(r.status_code, 404, 'must not switch into an office you do not hold')
+
+
 class SettingsHardeningTests(SimpleTestCase):
     """A-04 K3 — S-02/S-08: env-driven hosts, production HTTPS block, no secrets in tree.
 
