@@ -130,6 +130,65 @@ class PublicSearchSmokeTests(TestCase):
         self.assertEqual(r.status_code, 200)
 
 
+class LoginLockoutTests(TestCase):
+    """A-05 S-03: brute-force protection on the sign-in POST (dual IP + account scope)."""
+
+    def setUp(self):
+        cache.clear()
+        User.objects.create_user(email='a@b.co', password='Correct-horse-9')
+        self.c = Client()
+        self.url = '/accounts/namets-exco/'
+
+    def test_lockout_after_failures(self):
+        for _ in range(5):
+            self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='9.9.9.9')
+        r = self.c.post(self.url, {'email': 'a@b.co', 'password': 'Correct-horse-9'}, REMOTE_ADDR='9.9.9.9')
+        self.assertEqual(r.status_code, 429, 'correct password must still be locked out after 5 failures')
+
+    def test_lockout_is_per_account_across_ips(self):
+        for _ in range(5):
+            self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='1.1.1.1')
+        r = self.c.post(self.url, {'email': 'a@b.co', 'password': 'Correct-horse-9'}, REMOTE_ADDR='2.2.2.2')
+        self.assertEqual(r.status_code, 429, 'rotating IPs must not reset an account lockout')
+
+    def test_other_accounts_unaffected(self):
+        for _ in range(5):
+            self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='4.4.4.4')
+        r = self.c.post(self.url, {'email': 'other@b.co', 'password': 'whatever'}, REMOTE_ADDR='5.5.5.5')
+        self.assertNotEqual(r.status_code, 429, 'a lockout must not become a global denial of service')
+
+    def test_successful_login_resets_counters(self):
+        for _ in range(3):
+            self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='6.6.6.6')
+        ok = self.c.post(self.url, {'email': 'a@b.co', 'password': 'Correct-horse-9'}, REMOTE_ADDR='6.6.6.6')
+        self.assertIn(ok.status_code, (302, 303))
+        self.c.logout()
+        # counters were reset: 3 more failures are allowed before lockout
+        for _ in range(3):
+            self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='6.6.6.6')
+        r = self.c.post(self.url, {'email': 'a@b.co', 'password': 'wrong'}, REMOTE_ADDR='6.6.6.6')
+        self.assertEqual(r.status_code, 200, 'post-login bucket should have been reset')
+
+
+class ResultsPrivacyTests(TestCase):
+    """A-05 S-06: results require login (D7: any signed-in public user may view; anon may not)."""
+
+    def setUp(self):
+        self.c = Client()
+
+    def test_all_results_requires_login(self):
+        r = self.c.get('/academics/results/')
+        self.assertEqual(r.status_code, 302, 'anonymous results listing must redirect to login')
+        self.assertIn('exco', r['Location'].lower())
+        self.assertIn('next=', r['Location'])
+
+    def test_logged_in_public_user_can_view_results(self):
+        u = User.objects.create_user(email='public@b.co', password='Correct-horse-9')
+        self.c.force_login(u)
+        r = self.c.get('/academics/results/')
+        self.assertEqual(r.status_code, 200)
+
+
 class SettingsHardeningTests(SimpleTestCase):
     """A-04 K3 — S-02/S-08: env-driven hosts, production HTTPS block, no secrets in tree.
 

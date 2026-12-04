@@ -199,6 +199,9 @@ def exam_detail(request, exam_id):
     return render(request, 'academics/exam_detail.html', context)
 
 
+# A-05 S-06 (D7): results need a signed-in user — anonymous visitors bounce to
+# login; any public account (not just Exco) may view the listing once signed in.
+@login_required
 def all_results(request):
     course_id = request.GET.get('course')
     reg_no = request.GET.get('reg_no')
