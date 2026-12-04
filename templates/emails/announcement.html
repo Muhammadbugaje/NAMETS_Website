@@ -1,4 +1,5 @@
 {% extends "emails/base_email.html" %}
+{% load security_extras %}
 
 {% block content %}
     <h2>📢 {{ announcement.title }}</h2>
@@ -6,7 +7,7 @@
     <p>Assalamu Alaikum,</p>
     
     <div class="content-block">
-        {{ announcement.content|safe }}
+        {{ announcement.content|clean_html }}
     </div>
     
     <p style="margin-top: 20px;">

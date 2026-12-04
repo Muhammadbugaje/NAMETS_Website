@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static %}
 
 {% block title %}{{ article.title }} | NAMETS{% endblock %}
@@ -139,7 +140,7 @@
         </div>
         {% endif %}
         <div class="article-content">
-            {{ article.content|safe }}
+            {{ article.content|clean_html }}
         </div>
     </article>
 

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static %}
 
 {% block title %}{{ announcement.title }} | NAMETS{% endblock %}
@@ -115,7 +116,7 @@
         </div>
         {% endif %}
         <div class="content-text">
-            {{ announcement.content|safe }}
+            {{ announcement.content|clean_html }}
         </div>
         <!-- ===== LINKS ===== -->
         {% if announcement.links.exists %}

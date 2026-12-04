@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static %}
 
 {% block title %}{{ event.title }} | NAMETS{% endblock %}
@@ -521,7 +522,7 @@
          ══════════════════════════════════════════════════ -->
     <div class="detail-card">
         <div class="description">
-            {{ event.description|safe|default:"<p>No description provided.</p>" }}
+            {{ event.description|clean_html|default:"<p>No description provided.</p>" }}
         </div>
 
         {% if event.links.exists %}

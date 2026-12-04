@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static i18n %}
 
 {% block title %}Dashboard | NAMETS Admin{% endblock %}
@@ -631,7 +632,7 @@
 
   /* Chart */
   (function() {
-    const raw = {{ chart_data|safe }};
+    const raw = {{ chart_data|json_safe }};
     const ctx = document.getElementById('actChart');
     if (!ctx || !raw) return;
     new Chart(ctx, {

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static %}
 
 {% block extra_css %}
@@ -209,7 +210,7 @@
     });
   // ---------- Get prayer times from Django context ----------
     // Define prayerTimes ONCE – use 'var' to avoid redeclaration errors
-    var prayerTimes = {{ prayer_times_json|safe }};
+    var prayerTimes = {{ prayer_times_json|json_safe }};
 
   // ---------- Helper functions ----------
   function parseTimeToToday(timeStr) {

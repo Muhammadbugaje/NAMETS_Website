@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load security_extras %}
 {% load static %}
 
 {% block title %}{{ course.name }} · CBT Test{% endblock %}
@@ -1058,7 +1059,7 @@ body.cbt-locked textarea {
 // ============================================================
 //  STATE
 // ============================================================
-const QUESTIONS = {{ questions_json|safe }};
+const QUESTIONS = {{ questions_json|json_safe }};
 const TOTAL = QUESTIONS.length;
 const TIME_LIMIT = {{ time_left_seconds }};
 const COURSE_ID = {{ course.id|default:"null" }};

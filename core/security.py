@@ -99,16 +99,49 @@ def rate_limit(scope, by='ip', count_get=False):
 
 
 # ---- HTML sanitising -------------------------------------------------------
-ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'h4',
-                'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'hr', 'code', 'pre', 'figure', 'figcaption']
+# A-05 S-05: allow-list keeps real CKEditor output (styles, headings, tables)
+# intact while scripts/handlers/frames never pass. `style` is allowed because
+# editors rely on it; modern browsers do not execute JS from CSS declarations.
+ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'del', 'ins', 'mark', 'small',
+                'ul', 'ol', 'li', 'blockquote', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+                'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'caption', 'colgroup', 'col',
+                'span', 'div', 'hr', 'code', 'pre', 'figure', 'figcaption']
 ALLOWED_ATTRS = {'a': ['href', 'title', 'target', 'rel'], 'img': ['src', 'alt', 'title', 'width', 'height'],
-                 '*': ['class', 'dir', 'lang']}
+                 'td': ['colspan', 'rowspan', 'style'], 'th': ['colspan', 'rowspan', 'scope', 'style'],
+                 'ol': ['start'],
+                 '*': ['class', 'dir', 'lang', 'style']}
+
+# A-05 S-05: bleach empties `style=""` values unless a CSS sanitizer parses the
+# declaration. tinycss2 (pinned) powers this; only presentation-safe properties
+# pass — no `expression()`, `url()` javascript, or `behavior`.
+ALLOWED_CSS = [
+    'text-align', 'text-decoration', 'text-transform', 'text-indent', 'line-height',
+    'color', 'background-color', 'background',
+    'font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing', 'word-spacing',
+    'margin', 'margin-top', 'margin-right', 'margin-bottom', 'margin-left',
+    'padding', 'padding-top', 'padding-right', 'padding-bottom', 'padding-left',
+    'border', 'border-top', 'border-right', 'border-bottom', 'border-left',
+    'border-collapse', 'border-radius', 'border-spacing', 'border-style', 'border-width',
+    'width', 'min-width', 'max-width', 'height', 'min-height', 'max-height',
+    'display', 'vertical-align', 'white-space', 'overflow', 'float', 'clear',
+    'list-style-type', 'list-style-position', 'opacity', 'direction', 'unicode-bidi',
+]
+_css_sanitizer = None
+
+
+def _get_css_sanitizer():
+    global _css_sanitizer
+    if _css_sanitizer is None:
+        from bleach.css_sanitizer import CSSSanitizer
+        _css_sanitizer = CSSSanitizer(allowed_css_properties=ALLOWED_CSS)
+    return _css_sanitizer
 
 
 def clean_html(value):
     import bleach
     cleaned = bleach.clean(value or '', tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS,
-                           protocols=['http', 'https', 'mailto', 'tel'], strip=True)
+                           protocols=['http', 'https', 'mailto', 'tel'], strip=True,
+                           css_sanitizer=_get_css_sanitizer())
     return bleach.linkify(cleaned, callbacks=[_nofollow_blank])
 
 

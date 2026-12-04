@@ -232,6 +232,59 @@ class EscalationGateTests(TestCase):
         self.assertEqual(r.status_code, 404, 'must not switch into an office you do not hold')
 
 
+class StoredXssTests(TestCase):
+    """A-05 S-05: rich-text sinks strip scripts (stored XSS) — CSP report-only backs this up."""
+
+    def test_clean_html_preserves_legit_rich_text(self):
+        """Sanitisation must not eat CKEditor markup (style, colspan, h1, links)."""
+        from core.security import clean_html
+        html = ('<h1>Title</h1><p style="color:red">Hi <strong>there</strong></p>'
+                '<table><tr><td colspan="2">x</td></tr></table>'
+                '<a href="https://example.com">link</a><ul><li>a</li></ul>')
+        out = clean_html(html)
+        for frag in ('<h1>', 'style="color:red', 'color:red', '<strong>', 'colspan="2"',
+                     'href="https://example.com"', '<li>'):
+            self.assertIn(frag, out, f'legit markup lost: {frag}')
+
+    def test_clean_html_strips_weapons(self):
+        from core.security import clean_html
+        out = clean_html('<p onclick="x()">Hi</p><script>alert(1)</script>'
+                         '<img src=x onerror=alert(1)><iframe src="https://evil.example"></iframe>'
+                         '<a href="javascript:alert(1)">x</a>')
+        for bad in ('<script', 'onclick', 'onerror', '<iframe', 'javascript:'):
+            self.assertNotIn(bad, out, f'weapon survived: {bad}')
+
+    def test_stored_announcement_script_is_inert(self):
+        from communications.models import Announcement
+        Announcement.objects.create(
+            title='T', slug='t',
+            content='<p>Safe</p><script>alert(1)</script><img src=x onerror=alert(2)>',
+        )
+        r = Client().get('/communications/announcements/t/')
+        self.assertEqual(r.status_code, 200)
+        body = r.content.decode()
+        self.assertIn('Safe', body)
+        self.assertNotIn('<script>alert(1)</script>', body, 'stored script must not render')
+        self.assertNotIn('onerror=alert(2)', body, 'handler must not render')
+
+    def test_reflected_query_is_escaped(self):
+        r = Client().get('/academics/students/search/', {'q': '"><script>alert(1)</script>'})
+        body = r.content.decode()
+        self.assertNotIn('<script>alert(1)</script>', body, 'reflected input must be escaped')
+
+    def test_json_safe_blocks_script_breakout(self):
+        """JSON embedded in <script> must not allow a `</script>` breakout."""
+        from core.templatetags.security_extras import json_safe
+        out = str(json_safe('{"q":"</script><script>alert(1)</script>"}'))
+        self.assertNotIn('</script', out)
+        self.assertNotIn('<script', out)
+        self.assertIn('\\u003c', out)
+        # still valid JSON after unescaping by the JS parser
+        import json as _json
+        self.assertEqual(_json.loads(out.replace('\\u003c', '<').replace('\\u003e', '>').replace('\\u0026', '&'))['q'],
+                         '</script><script>alert(1)</script>')
+
+
 class SettingsHardeningTests(SimpleTestCase):
     """A-04 K3 — S-02/S-08: env-driven hosts, production HTTPS block, no secrets in tree.
 

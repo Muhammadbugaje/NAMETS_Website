@@ -1,4 +1,5 @@
 {% extends "emails/base_email.html" %}
+{% load security_extras %}
 
 {% block content %}
     <h2>📅 {{ event.title }}</h2>
@@ -12,7 +13,7 @@
         <p><strong>🕐 Time:</strong> {{ event.start_datetime|date:"g:i A" }} — {{ event.end_datetime|date:"g:i A" }}</p>
         <p><strong>📍 Location:</strong> {{ event.location }}</p>
         {% if event.description %}
-            <p><strong>📝 Description:</strong> {{ event.description|safe }}</p>
+            <p><strong>📝 Description:</strong> {{ event.description|clean_html }}</p>
         {% endif %}
     </div>
     
