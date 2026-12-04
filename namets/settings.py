@@ -668,3 +668,20 @@ if 'test' in sys.argv:
     SESSION_COOKIE_SECURE = False
     CSRF_COOKIE_SECURE = False
     SECURE_HSTS_SECONDS = 0
+
+# ---------------------------------------------------------------------------
+# Sentry (Stage B / Phase 2 observability) — env-only, never in the repo.
+# Errors always on; traces sampled at 10% to stay inside the free quota.
+# Disabled during test runs so the suite never phones home.
+# ---------------------------------------------------------------------------
+SENTRY_DSN = os.environ.get('SENTRY_DSN', '')
+if SENTRY_DSN and 'test' not in _sys.argv:
+    import sentry_sdk
+    from sentry_sdk.integrations.django import DjangoIntegration
+    sentry_sdk.init(
+        dsn=SENTRY_DSN,
+        integrations=[DjangoIntegration()],
+        environment='development' if DEBUG else 'production',
+        traces_sample_rate=0.1,
+        # v3 defaults: no PII (cookies/auth headers) attached to events.
+    )

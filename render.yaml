@@ -50,5 +50,7 @@ services:
         sync: false
       - key: WEBHOOK_SECRET
         sync: false
+      - key: SENTRY_DSN
+        sync: false
       - key: LOGO_URL
         sync: false
