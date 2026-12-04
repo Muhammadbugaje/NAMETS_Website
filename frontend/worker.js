@@ -285,6 +285,12 @@ async function proxy(request, url) {
       'accept-encoding': request.headers.get('accept-encoding') || 'gzip',
       'content-type': request.headers.get('content-type') || '',
       cookie: request.headers.get('cookie') || '',
+      // CSRF: Django on HTTPS requires Referer + Origin — forward both or
+      // every form POST through the Worker dies with 403.
+      origin: request.headers.get('origin') || '',
+      referer: request.headers.get('referer') || '',
+      // Django's JS CSRF (fetch/XHR) sends the token as a header, not body.
+      'x-csrftoken': request.headers.get('x-csrftoken') || '',
       'user-agent': request.headers.get('user-agent') || 'namets-worker',
       'x-forwarded-for': request.headers.get('cf-connecting-ip') || '',
       'x-forwarded-proto': 'https',
