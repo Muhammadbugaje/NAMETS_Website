@@ -1,0 +1,345 @@
+/**
+ * NAMETS frontend Worker (Cloudflare, module syntax).
+ *
+ * - "/"           -> Noor Glass SSR landing (live data from Django /api/v1, fetched server-side)
+ * - "/api/*"      -> proxied to Django (same origin => no CORS, session cookies work)
+ * - everything else -> proxied to Django (full site behind one origin)
+ *
+ * DJANGO_ORIGIN is substituted at deploy time (quick-tunnel URLs are ephemeral).
+ * CP1: tokens lifted from static/css/noor.css; theme init mirrors static/js/theme-init.js.
+ * Islamic design rule: light/geometry only — no human or prophetic figures.
+ */
+
+const DJANGO_ORIGIN = '__DJANGO_ORIGIN__';
+const UPSTREAM_TIMEOUT_MS = 6000;
+
+/* ------------------------------------------------------------------ theme */
+const THEME_INIT = `
+(function(){var d=document.documentElement;
+function hex(c){return /^#[0-9a-fA-F]{6}$/.test(c||'')}
+function ink(c){var r=parseInt(c.substr(1,2),16),g=parseInt(c.substr(3,2),16),b=parseInt(c.substr(5,2),16);return (0.299*r+0.587*g+0.114*b)>160?'#14231c':'#ffffff'}
+function apply(p){p=p||{};var theme=p.theme||'auto';
+d.setAttribute('data-theme',theme==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme);
+['accent','glass','motion','density'].forEach(function(k){if(p[k])d.setAttribute('data-'+k,p[k]);else d.removeAttribute('data-'+k)});
+if(hex(p.custom)){d.style.setProperty('--n-acc',p.custom);d.style.setProperty('--n-acc-ink',ink(p.custom));d.setAttribute('data-accent','custom')}else{d.style.removeProperty('--n-acc');d.style.removeProperty('--n-acc-ink')}}
+window.NoorPrefs={apply:apply,load:function(){try{return JSON.parse(localStorage.getItem('noor.prefs')||'{}')}catch(e){return{}}}};
+try{apply(window.NoorPrefs.load())}catch(e){d.setAttribute('data-theme','light')}})();
+`;
+
+/* ------------------------------------------------------------- noor tokens */
+const NOOR_CSS = `
+:root{
+  --n-g9:#051a13;--n-g8:#0a2b20;--n-g7:#0f3d2e;--n-g6:#14563a;--n-g5:#1a6b45;--n-g4:#3f8f63;
+  --n-gold:#c8a951;--n-gold2:#e6d39a;--n-cream:#faf4e8;
+  --n-bg:#eef2ee;--n-ink:#14231c;--n-mut:#5d6b63;--n-card:rgba(255,255,255,.64);--n-bd:rgba(255,255,255,.78);
+  --n-sh:0 8px 30px rgba(10,43,32,.12);--n-acc:var(--n-g5);--n-acc-ink:#fff;--n-blur:18px;
+  --n-r:20px;--n-gap:14px;--n-pad:18px;--n-font:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--n-serif:'Merriweather',Georgia,serif;
+  --n-surface:#fff;--n-surface2:#f4f6f4;--n-line:#e0e6e2;--n-ok:#1a7f4b;--n-warn:#b7791f;--n-bad:#b23a30;--n-info:#2f5fb3;
+}
+html[data-theme=dark]{--n-surface:#0e2a1f;--n-surface2:#12362a;--n-line:rgba(255,255,255,.14);--n-bg:#06150f;--n-ink:#e8f1eb;--n-mut:#9db3a5;--n-card:rgba(20,50,38,.58);--n-bd:rgba(255,255,255,.12);--n-sh:0 8px 30px rgba(0,0,0,.45);--n-acc:#3f8f63;--n-ok:#6fd49b;--n-warn:#e0b45a;--n-bad:#ef8a80;--n-info:#8ab4f0}
+html[data-accent=gold]{--n-acc:#a8872a}html[data-accent=sapphire]{--n-acc:#2f5fb3}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--n-font);color:var(--n-ink);background:var(--n-bg);font-size:14px;line-height:1.5;min-height:100vh;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(900px 500px at 8% -5%,rgba(200,169,81,.26),transparent 60%),radial-gradient(800px 600px at 100% 10%,rgba(63,143,99,.28),transparent 60%)}
+html[data-theme=dark] body:before{background:radial-gradient(900px 500px at 8% -5%,rgba(200,169,81,.1),transparent 60%),radial-gradient(800px 600px at 100% 10%,rgba(63,143,99,.18),transparent 60%)}
+h1,h2,h3{font-family:var(--n-serif);letter-spacing:-.01em;margin:0 0 .4em;line-height:1.25}
+a{color:inherit;text-decoration:none}
+.n-glass{background:var(--n-card);-webkit-backdrop-filter:blur(var(--n-blur)) saturate(1.5);backdrop-filter:blur(var(--n-blur)) saturate(1.5);border:1px solid var(--n-bd);border-radius:var(--n-r);box-shadow:var(--n-sh),inset 0 1px 0 rgba(255,255,255,.5)}
+.n-pad{padding:var(--n-pad)}.n-mut{color:var(--n-mut)}.n-sm{font-size:12.5px}.n-b{font-weight:700}.n-center{text-align:center}
+.n-row{display:flex;gap:var(--n-gap);align-items:center;flex-wrap:wrap}.n-col{display:flex;flex-direction:column;gap:var(--n-gap)}.n-grow{flex:1;min-width:0}.n-between{justify-content:space-between}
+.n-grid{display:grid;gap:var(--n-gap)}.n-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.n-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:999px;font-weight:600;font-size:13px;border:1px solid transparent;background:var(--n-acc);color:var(--n-acc-ink);cursor:pointer;font-family:inherit;min-height:40px;transition:filter .15s,transform .15s}
+.n-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.n-btn:focus-visible,.n-tog:focus-visible{outline:3px solid var(--n-gold);outline-offset:2px}
+.n-btn.gold{background:linear-gradient(135deg,var(--n-gold2),var(--n-gold));color:#2a2006}.n-btn.ghost{background:var(--n-card);border-color:var(--n-bd);color:var(--n-ink)}
+.n-chip{display:inline-block;padding:3px 10px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(26,107,69,.13);color:var(--n-ok)}
+.n-chip.gold{background:rgba(200,169,81,.22);color:#8a6d1a}html[data-theme=dark] .n-chip.gold{color:var(--n-gold2)}
+.n-chip.grey{background:rgba(120,130,125,.18);color:var(--n-mut)}
+.n-pub{max-width:1180px;margin:0 auto;padding:22px 20px}
+.n-hero{border-radius:28px;color:#fff;position:relative;overflow:hidden;padding:64px 48px;min-height:380px;background:linear-gradient(150deg,var(--n-g9),var(--n-g7) 60%,var(--n-g6));display:flex;flex-direction:column;justify-content:center}
+.n-hero h1{font-size:clamp(28px,5vw,48px);color:#fff;max-width:720px}
+.n-hero p{font-size:16px;opacity:.88;max-width:560px;margin:0 0 1.2em}
+.n-hero .beam{position:absolute;top:-60px;right:14%;width:46px;height:120%;background:linear-gradient(to bottom,rgba(230,211,154,0),rgba(255,248,220,.5) 45%,rgba(230,211,154,0));filter:blur(6px);border-radius:46px;pointer-events:none;animation:beamPulse 7s ease-in-out infinite}
+.n-hero .glow{position:absolute;inset:0;background:radial-gradient(600px 300px at 85% 20%,rgba(230,211,154,.22),transparent 65%);pointer-events:none}
+@keyframes beamPulse{0%,100%{opacity:.55}50%{opacity:1}}
+html[data-motion=off] .n-hero .beam{animation:none}
+@media(prefers-reduced-motion:reduce){.n-hero .beam{animation:none}}
+.n-hero .badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;position:relative;z-index:1}
+.n-hero .badge{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#faf4e8}
+.n-hero .badge.gold{background:rgba(200,169,81,.25);border-color:rgba(200,169,81,.5);color:#e6d39a}
+.n-hero .cta{display:flex;gap:12px;flex-wrap:wrap;position:relative;z-index:1}
+.n-hero .cta .n-btn{min-height:46px;padding:12px 26px;font-size:14px}
+header.site{display:flex;align-items:center;gap:14px;padding:16px 4px 20px}
+header.site .logo{display:flex;gap:10px;align-items:center;font-weight:800;font-size:17px;font-family:var(--n-serif)}
+header.site .logo b{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,var(--n-gold2),var(--n-gold));display:grid;place-items:center;color:#2a2006;font-size:16px;font-family:var(--n-font)}
+header.site nav{display:flex;gap:4px;margin-left:auto;align-items:center}
+header.site nav a{padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--n-mut)}
+header.site nav a:hover{background:var(--n-card);color:var(--n-ink)}
+.n-tog{width:40px;height:40px;border-radius:50%;border:1px solid var(--n-bd);background:var(--n-card);cursor:pointer;font-size:16px;display:grid;place-items:center;color:var(--n-ink)}
+section.block{margin-top:26px}
+section.block h2{font-size:22px;display:flex;align-items:center;gap:10px}
+section.block h2:after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--n-gold),transparent)}
+.card{padding:var(--n-pad);display:flex;flex-direction:column;gap:8px;min-height:120px}
+.card h3{font-size:16px;margin:0}
+.card .meta{font-size:12px;color:var(--n-mut);display:flex;gap:12px;flex-wrap:wrap}
+.card p{margin:0;font-size:13.5px;color:var(--n-mut);flex:1}
+.card .go{font-size:13px;font-weight:700;color:var(--n-acc)}
+.status-strip{display:flex;gap:var(--n-gap);flex-wrap:wrap;align-items:center;padding:12px 18px;font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--n-mut);display:inline-block;margin-right:7px;box-shadow:0 0 0 0 rgba(26,127,75,.5)}
+.dot.ok{background:var(--n-ok);animation:pulse 2.4s infinite}
+.dot.bad{background:var(--n-bad)}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,127,75,.45)}70%{box-shadow:0 0 0 9px rgba(26,127,75,0)}100%{box-shadow:0 0 0 0 rgba(26,127,75,0)}}
+html[data-motion=off] .dot.ok{animation:none}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--n-gap)}
+.kpi{padding:var(--n-pad)}
+.kpi b{display:block;font-size:26px;font-family:var(--n-serif)}
+.kpi span{font-size:12px;color:var(--n-mut)}
+.empty{padding:26px;text-align:center;color:var(--n-mut);font-size:13.5px}
+footer.site{margin-top:44px;padding:26px 4px 40px;border-top:1px solid var(--n-line);display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--n-mut)}
+footer.site .sep{margin-left:auto}
+.skeleton{background:linear-gradient(90deg,rgba(120,130,125,.12) 25%,rgba(120,130,125,.22) 50%,rgba(120,130,125,.12) 75%);background-size:200% 100%;animation:sk 1.4s infinite;border-radius:10px;min-height:14px}
+@keyframes sk{to{background-position:-200% 0}}
+@media(max-width:900px){.n-g3{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.n-hero{padding:38px 22px;min-height:320px;border-radius:22px}header.site nav a:not(.keep){display:none}}
+@media(max-width:520px){.kpis{grid-template-columns:1fr}}
+`;
+
+/* ------------------------------------------------------------------ utils */
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function fmtDate(v) {
+  try {
+    return new Date(v).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  } catch (e) { return ''; }
+}
+async function getJSON(path) {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), UPSTREAM_TIMEOUT_MS);
+    const r = await fetch(DJANGO_ORIGIN + path, {
+      signal: ctl.signal,
+      headers: { accept: 'application/json', host: 'localhost' },
+    });
+    clearTimeout(t);
+    if (!r.ok) return null;
+    return await r.json();
+  } catch (e) { return null; }
+}
+
+/* ------------------------------------------------------------ page render */
+function landingPage(data) {
+  const health = data.health;
+  const apiUp = !!health && health.status === 'ok';
+  const dbUp = apiUp && health.db === 'up';
+
+  const courses = (data.courses && data.courses.results) || [];
+  const events = (data.events && data.events.results) || [];
+  const anns = (data.announcements && data.announcements.results) || [];
+
+  const courseCards = courses.length ? courses.slice(0, 6).map(c => `
+    <div class="n-glass card">
+      <span class="n-chip gold">Course</span>
+      <h3>${esc(c.name)}</h3>
+      <p>${esc((c.description || '').slice(0, 140))}</p>
+      <a class="go" href="/academics/courses/${encodeURIComponent(c.slug)}/">Open course →</a>
+    </div>`).join('') : `<div class="empty n-glass" style="grid-column:1/-1">No courses published yet — check back soon.</div>`;
+
+  const eventRows = events.length ? events.slice(0, 5).map(e => `
+    <div class="n-glass card">
+      <div class="n-row n-between">
+        <span class="n-chip">Upcoming</span>
+        <span class="meta">${esc(fmtDate(e.start_datetime))}</span>
+      </div>
+      <h3>${esc(e.title)}</h3>
+      <div class="meta"><span>📍 ${esc(e.location || 'TBA')}</span></div>
+      <a class="go" href="/events/${encodeURIComponent(e.slug)}/">Event details →</a>
+    </div>`).join('') : `<div class="empty n-glass" style="grid-column:1/-1">No upcoming events on the calendar.</div>`;
+
+  const annRows = anns.length ? anns.slice(0, 4).map(a => `
+    <div class="n-glass card">
+      <div class="n-row n-between">
+        <span class="n-chip grey">${esc(a.category || 'Notice')}</span>
+        <span class="meta">${esc(fmtDate(a.publish_at))}</span>
+      </div>
+      <h3>${esc(a.title)}</h3>
+      <a class="go" href="/communications/announcements/${encodeURIComponent(a.slug)}/">Read announcement →</a>
+    </div>`).join('') : `<div class="empty n-glass" style="grid-column:1/-1">No announcements yet.</div>`;
+
+  return `<!doctype html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NAMETS — Learn, practise, excel</title>
+<meta name="description" content="NAMETS: courses, events, CBT practice and community for students and tutors.">
+<script>${THEME_INIT}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Merriweather:wght@700&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
+<style>${NOOR_CSS}</style>
+</head>
+<body>
+<div class="n-pub">
+  <header class="site">
+    <div class="logo"><b>ن</b><span>NAMETS</span></div>
+    <nav>
+      <a href="/academics/courses/">Courses</a>
+      <a href="/events/">Events</a>
+      <a href="/communications/announcements/">Notices</a>
+      <a class="keep" href="/accounts/namets-exco/">Sign in</a>
+      <button class="n-tog" id="themeTog" title="Toggle light / dark" aria-label="Toggle theme">◐</button>
+    </nav>
+  </header>
+
+  <div class="n-hero">
+    <div class="glow" aria-hidden="true"></div>
+    <div class="beam" aria-hidden="true"></div>
+    <div class="badges">
+      <span class="badge gold">Noor Glass</span>
+      <span class="badge">Courses · CBT · Community</span>
+    </div>
+    <h1>Knowledge carried by light — learn, practise, excel.</h1>
+    <p>NAMETS brings courses, timed CBT practice, results, events and announcements into one calm, focused space.</p>
+    <div class="cta">
+      <a class="n-btn gold" href="/academics/courses/">Browse courses</a>
+      <a class="n-btn ghost" href="/community/apply/membership/" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff">Join NAMETS</a>
+    </div>
+  </div>
+
+  <div class="n-glass status-strip n-mt" id="statusStrip" style="margin-top:18px">
+    <span><span class="dot ${apiUp ? 'ok' : 'bad'}" id="dotApi"></span>API <b id="stApi">${apiUp ? 'online' : 'degraded'}</b></span>
+    <span><span class="dot ${dbUp ? 'ok' : 'bad'}" id="dotDb"></span>Database <b id="stDb">${dbUp ? 'up' : 'unknown'}</b></span>
+    <span class="n-mut n-sm" id="stTime">${health && health.time ? 'checked ' + esc(new Date(health.time).toLocaleTimeString()) : ''}</span>
+    <span class="n-grow"></span>
+    <a class="n-sm" href="/api/v1/docs" style="font-weight:700;color:var(--n-acc)">API docs →</a>
+  </div>
+
+  <div class="kpis n-mt" style="margin-top:18px">
+    <div class="n-glass kpi"><b>${courses.length || '—'}</b><span>Active courses</span></div>
+    <div class="n-glass kpi"><b>${events.length || '—'}</b><span>Upcoming events</span></div>
+    <div class="n-glass kpi"><b>${anns.length || '—'}</b><span>Latest notices</span></div>
+    <div class="n-glass kpi"><b>${apiUp ? 'Live' : '…'}</b><span>Backend status</span></div>
+  </div>
+
+  <section class="block">
+    <h2>Courses</h2>
+    <div class="n-grid n-g3">${courseCards}</div>
+  </section>
+
+  <section class="block">
+    <h2>Upcoming events</h2>
+    <div class="n-grid n-g3">${eventRows}</div>
+  </section>
+
+  <section class="block">
+    <h2>Announcements</h2>
+    <div class="n-grid n-g3">${annRows}</div>
+  </section>
+
+  <footer class="site">
+    <span>© ${new Date().getFullYear()} NAMETS</span>
+    <span class="n-mut">Django brain · Noor Glass face · Cloudflare edge</span>
+    <span class="sep"></span>
+    <a href="/admin/">Admin</a>
+    <a href="/api/v1/openapi.json">OpenAPI</a>
+  </footer>
+</div>
+<script>
+document.getElementById('themeTog').addEventListener('click', function () {
+  var p = window.NoorPrefs.load();
+  var cur = document.documentElement.getAttribute('data-theme');
+  p.theme = cur === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('noor.prefs', JSON.stringify(p));
+  window.NoorPrefs.apply(p);
+});
+setInterval(async function () {
+  try {
+    var r = await fetch('/api/v1/health', { headers: { accept: 'application/json' } });
+    var h = await r.json();
+    var up = h.status === 'ok';
+    document.getElementById('dotApi').className = 'dot ' + (up ? 'ok' : 'bad');
+    document.getElementById('stApi').textContent = up ? 'online' : 'degraded';
+    document.getElementById('dotDb').className = 'dot ' + (h.db === 'up' ? 'ok' : 'bad');
+    document.getElementById('stDb').textContent = h.db === 'up' ? 'up' : 'down';
+    document.getElementById('stTime').textContent = 'checked ' + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById('dotApi').className = 'dot bad';
+    document.getElementById('stApi').textContent = 'offline';
+  }
+}, 15000);
+</script>
+</body>
+</html>`;
+}
+
+/* ----------------------------------------------------------------- proxy */
+async function proxy(request, url) {
+  const target = DJANGO_ORIGIN + url.pathname + url.search;
+  const init = {
+    method: request.method,
+    headers: {
+      host: 'localhost',
+      accept: request.headers.get('accept') || '*/*',
+      'accept-encoding': request.headers.get('accept-encoding') || 'gzip',
+      'content-type': request.headers.get('content-type') || '',
+      cookie: request.headers.get('cookie') || '',
+      'user-agent': request.headers.get('user-agent') || 'namets-worker',
+      'x-forwarded-for': request.headers.get('cf-connecting-ip') || '',
+      'x-forwarded-proto': 'https',
+    },
+    redirect: 'manual',
+  };
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    init.body = request.body;
+    init.duplex = 'half';
+  }
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 15000);
+    const r = await fetch(target, { ...init, signal: ctl.signal });
+    clearTimeout(t);
+    const headers = new Headers(r.headers);
+    headers.delete('content-encoding');
+    headers.delete('content-length');
+    headers.set('x-namets-origin', 'worker');
+    return new Response(r.body, { status: r.status, headers });
+  } catch (e) {
+    return new Response(
+      `<!doctype html><meta charset="utf-8"><title>Backend unreachable</title>
+       <body style="font-family:system-ui;padding:40px;background:#06150f;color:#e8f1eb">
+       <h1>Backend is waking up…</h1>
+       <p>The Django API could not be reached from the edge. <a href="location.reload()" style="color:#e6d39a">Retry</a></p></body>`,
+      { status: 502, headers: { 'content-type': 'text/html; charset=utf-8' } },
+    );
+  }
+}
+
+/* --------------------------------------------------------------- handler */
+export default {
+  async fetch(request) {
+    const url = new URL(request.url);
+
+    if (url.pathname === '/' || url.pathname === '/index.html') {
+      const [health, courses, events, announcements] = await Promise.all([
+        getJSON('/api/v1/health'),
+        getJSON('/api/v1/courses?limit=6'),
+        getJSON('/api/v1/events?when=upcoming&limit=5'),
+        getJSON('/api/v1/announcements?limit=4'),
+      ]);
+      const html = landingPage({ health, courses, events, announcements });
+      return new Response(html, {
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'strict-origin-when-cross-origin',
+          'x-frame-options': 'SAMEORIGIN',
+        },
+      });
+    }
+
+    return proxy(request, url);
+  },
+};
