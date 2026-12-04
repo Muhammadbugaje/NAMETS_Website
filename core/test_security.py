@@ -15,7 +15,7 @@ repo. Fork-only tests were deliberately NOT ported and are tracked instead:
 """
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 
 from core.security import clean_html, rate_check, validate_upload
 from django.core.exceptions import ValidationError
@@ -128,3 +128,94 @@ class PublicSearchSmokeTests(TestCase):
     def test_student_search_page_renders(self):
         r = Client().get('/academics/students/search/', {'q': 'a'})
         self.assertEqual(r.status_code, 200)
+
+
+class SettingsHardeningTests(SimpleTestCase):
+    """A-04 K3 — S-02/S-08: env-driven hosts, production HTTPS block, no secrets in tree.
+
+    Runs `import namets.settings` in a subprocess with controlled env vars so
+    the module-level guards are exercised exactly as a production boot would.
+    """
+
+    def _run_settings(self, env_overrides, script="import namets.settings"):
+        import os
+        import subprocess
+        import sys
+        env = dict(os.environ)
+        env.update(env_overrides)
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        return subprocess.run(
+            [sys.executable, '-c', script],
+            cwd=repo_root, env=env, capture_output=True, text=True, timeout=60,
+        )
+
+    PROD_SCRIPT = (
+        "import namets.settings as s; "
+        "assert s.ALLOWED_HOSTS == ['example.com'], s.ALLOWED_HOSTS; "
+        "assert s.SESSION_COOKIE_SECURE and s.CSRF_COOKIE_SECURE, 'secure cookies'; "
+        "assert s.SECURE_SSL_REDIRECT, 'ssl redirect'; "
+        "assert s.SECURE_HSTS_SECONDS == 31536000, s.SECURE_HSTS_SECONDS; "
+        "assert s.X_FRAME_OPTIONS == 'DENY', s.X_FRAME_OPTIONS; "
+        "assert s.PASSWORD_HASHERS[0].endswith('Argon2PasswordHasher'), s.PASSWORD_HASHERS; "
+        "assert s.SECURE_PROXY_SSL_HEADER == ('HTTP_X_FORWARDED_PROTO', 'https'); "
+        "print('PROD_OK')"
+    )
+
+    def test_production_boot_has_full_https_block(self):
+        r = self._run_settings({
+            'DEBUG': 'False',
+            'ALLOWED_HOSTS': 'example.com',
+            'SECURE_SSL_REDIRECT': 'True',
+            'SESSION_COOKIE_SECURE': 'True',
+            'CSRF_COOKIE_SECURE': 'True',
+        }, script=self.PROD_SCRIPT)
+        self.assertEqual(r.returncode, 0, f"stdout={r.stdout}\nstderr={r.stderr}")
+        self.assertIn('PROD_OK', r.stdout)
+
+    def test_production_rejects_wildcard_hosts(self):
+        r = self._run_settings({'DEBUG': 'False', 'ALLOWED_HOSTS': '*'})
+        self.assertNotEqual(r.returncode, 0, 'wildcard hosts must abort a production boot')
+        self.assertIn('ALLOWED_HOSTS', r.stderr)
+
+    def test_debug_allows_wildcard_hosts(self):
+        r = self._run_settings({'DEBUG': 'True', 'ALLOWED_HOSTS': '*'})
+        self.assertEqual(r.returncode, 0, f"local dev must still boot: {r.stderr}")
+
+    def test_production_requires_secret_key(self):
+        r = self._run_settings({
+            'DEBUG': 'False',
+            'ALLOWED_HOSTS': 'example.com',
+            'SECRET_KEY': '',  # explicit empty beats .env (dotenv does not override)
+        })
+        self.assertNotEqual(r.returncode, 0, 'production boot without SECRET_KEY must abort')
+        self.assertIn('SECRET_KEY', r.stderr)
+
+    def test_no_hardcoded_secrets_in_settings(self):
+        """S-08: settings.py must carry no literal secrets (env only).
+
+        Markers below are non-secret fragments (prefixes/filenames); the actual
+        secret VALUES are asserted via env-equality in
+        test_dynamic_secrets_come_from_env so no key material lives in this file.
+        """
+        import os
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(repo_root, 'namets', 'settings.py'), encoding='utf-8') as fh:
+            src = fh.read()
+        for marker, label in [
+            ('eyJhbGciOiJIUzI1NiIs', 'n8n JWT literal'),
+            ('sk_test_', 'paystack secret key literal'),
+            ('pk_test_', 'paystack public key literal'),
+            ('fallback-dev-key', 'weak SECRET_KEY fallback'),
+            ('django-insecure', 'committed SECRET_KEY'),
+        ]:
+            self.assertNotIn(marker, src, f'hard-coded {label} found in settings.py')
+
+    def test_dynamic_secrets_come_from_env(self):
+        """The real secret values must equal the environment — i.e. settings.py
+        contributes nothing of its own (regression guard for S-08)."""
+        import os
+        from django.conf import settings
+        self.assertEqual(settings.N8N_API_TOKEN, os.environ.get('N8N_API_TOKEN', ''))
+        self.assertEqual(settings.WEBHOOK_SECRET, os.environ.get('WEBHOOK_SECRET', ''))
+        self.assertEqual(settings.PAYSTACK_SECRET_KEY, os.environ.get('PAYSTACK_SECRET_KEY', ''))
+        self.assertEqual(settings.PAYSTACK_PUBLIC_KEY, os.environ.get('PAYSTACK_PUBLIC_KEY', ''))

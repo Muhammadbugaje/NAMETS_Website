@@ -28,9 +28,18 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-# SECRET_KEY = 'django-insecure-kw75-&h1=ms9wuo%g)uaz066)9pi&z844v_5m7q3d&kiu=$&&5'
-
-SECRET_KEY = os.environ.get('SECRET_KEY', 'fallback-dev-key')
+# A-04 K3 (S-08): SECRET_KEY is env-only, never in the repo. A production boot
+# (DEBUG=False, not a test run) aborts without one; tests and local dev get
+# clearly-marked throwaway keys that `check --deploy` refuses to pass as prod.
+import sys as _sys
+_is_prod_boot = os.environ.get('DEBUG', 'False') != 'True' and 'test' not in _sys.argv
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY and _is_prod_boot:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured('SECRET_KEY must be set via environment in production (never committed).')
+if not SECRET_KEY:
+    SECRET_KEY = ('test-throwaway-key-not-for-production' if 'test' in _sys.argv
+                  else 'dev-only-insecure-key-for-local-debug')
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.environ.get('DEBUG', 'False') == 'True'
@@ -178,12 +187,25 @@ ALLOWED_HOSTS = os.environ.get('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(','
 CSRF_TRUSTED_ORIGINS = os.environ.get('CSRF_TRUSTED_ORIGINS', '').split(',')
 """
 # for local server and testing do this 
-ALLOWED_HOSTS = ["*"]
+# A-04 K3 (S-02): hosts and CSRF origins come from the environment only —
+# never a wildcard in production; a production boot with '*' aborts at import.
+ALLOWED_HOSTS = [
+    h.strip() for h in os.environ.get(
+        'ALLOWED_HOSTS', 'localhost,127.0.0.1,testserver,namets-website.onrender.com'
+    ).split(',') if h.strip()
+]
+if '*' in ALLOWED_HOSTS and not DEBUG:
+    from django.core.exceptions import ImproperlyConfigured
+    raise ImproperlyConfigured("ALLOWED_HOSTS must not contain '*' in production. Set an explicit host list.")
+
+# CSRF origins: our own https origins by default; ngrok only in DEBUG — a
+# wildcard ngrok pattern would let any attacker-controlled tunnel forge POSTs.
 CSRF_TRUSTED_ORIGINS = [
-    'https://*.ngrok-free.dev',
-    'https://*.onrender.com',
-    'http://127.0.0.1:8000',
-    'http://localhost:8000',
+    o.strip() for o in os.environ.get(
+        'CSRF_TRUSTED_ORIGINS',
+        'https://*.onrender.com,http://127.0.0.1:8000,http://localhost:8000'
+        + (',https://*.ngrok-free.dev' if DEBUG else ''),
+    ).split(',') if o.strip()
 ]
 
 
@@ -242,15 +264,11 @@ USE_TZ = True
 import os
 from decouple import config
 
-PAYSTACK_PUBLIC_KEY = os.environ.get(
-    'PAYSTACK_PUBLIC_KEY',
-    'pk_test_6cbf5a9e2709549e98ff0c07b56a41d628104812'  # your test public key
-)
+# A-04 K3 (S-08/Q11): keys are env-only — empty default fails closed at payment
+# initiation rather than shipping a committed key. See .env.example (K4).
+PAYSTACK_PUBLIC_KEY = os.environ.get('PAYSTACK_PUBLIC_KEY', '')
 
-PAYSTACK_SECRET_KEY = os.environ.get(
-    'PAYSTACK_SECRET_KEY',
-    'sk_test_a6bb2f8c06dc7549147b593a68084651a1070b03'  
-)
+PAYSTACK_SECRET_KEY = os.environ.get('PAYSTACK_SECRET_KEY', '')
 
 # Paystack callback base (used to build callback_url in views)
 PAYSTACK_CALLBACK_URL = os.environ.get(
@@ -281,11 +299,12 @@ class N8NAuthentication(BaseAuthentication):
         return (None, None)  # No user, just authenticated
     
     
-# API token for n8n authentication
-N8N_API_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJlZDhmZTI0Ny1mYjU2LTQ5NDYtOGQxOS05ZTQ1MmFhY2E0YjIiLCJpc3MiOiJuOG4iLCJhdWQiOiJwdWJsaWMtYXBpIiwianRpIjoiYTg4OTkzN2UtNmZiYy00NzZhLThmN2YtNTU2NGI4NWFjOTkwIiwiaWF0IjoxNzc0MzI5NjQxfQ.uhm4T81lzsZ33zXwcJnChH6lV06_jpj6EuYedyhGiko' 
+# A-04 K3 (S-08): env only. Empty defaults fail closed — N8NAuthentication
+# rejects every request and webhooks.py logs "not set" instead of leaking a token.
+N8N_API_TOKEN = os.environ.get('N8N_API_TOKEN', '')
 
-N8N_WEBHOOK_URL='https://namets-n8n-gn03.onrender.com/webhook/namets-events'
-WEBHOOK_SECRET = 'qnonxhxlwftbyyqm'
+N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
+WEBHOOK_SECRET = os.environ.get('WEBHOOK_SECRET', '')
 
 
 # Brevo — direct email sending (replaces n8n)
@@ -600,6 +619,32 @@ LOGGING = {
         'namets.security': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
     },
 }
+
+# ---------------------------------------------------------------------------
+# A-04 K3 — production HTTPS/cookie/HSTS hardening (S-02), env-overridable
+# ---------------------------------------------------------------------------
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')  # Render terminates TLS
+USE_X_FORWARDED_HOST = False
+_PROD = not DEBUG
+SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', str(_PROD)) == 'True'
+SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', str(_PROD)) == 'True'
+CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', str(_PROD)) == 'True'
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '31536000' if _PROD else '0'))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _PROD
+SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'False') == 'True'
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+
+# Argon2 first (argon2-cffi pinned in K4); existing PBKDF2 hashes still verify.
+PASSWORD_HASHERS = [
+    'django.contrib.auth.hashers.Argon2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2PasswordHasher',
+    'django.contrib.auth.hashers.PBKDF2SHA1PasswordHasher',
+]
 
 # Test mode: fast hasher, plain static storage (no whitenoise manifest),
 # in-memory uploads, and HTTPS-only settings off so the http test client works.
