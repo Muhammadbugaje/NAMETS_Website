@@ -1,0 +1,149 @@
+"""Security helpers: headers middleware, rate limiting, safe HTML, upload checks."""
+import hashlib
+import logging
+import time
+
+from django.conf import settings
+from django.core.cache import cache
+from django.http import HttpResponse
+
+log = logging.getLogger('namets.security')
+
+CSP = (
+    "default-src 'self'; "
+    "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org; "
+    "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+    "connect-src 'self' https://api.aladhan.com https://api.alquran.cloud; "
+    "frame-src 'self' https://www.youtube.com https://www.google.com https://docs.google.com; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+)
+
+
+class SecurityHeadersMiddleware:
+    """Adds CSP (report-only until CSP_ENFORCE), Permissions-Policy and cache rules for private pages."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        header = 'Content-Security-Policy' if getattr(settings, 'CSP_ENFORCE', False) else 'Content-Security-Policy-Report-Only'
+        if not response.has_header(header) and not request.path.startswith('/admin/'):
+            response[header] = CSP
+        response.setdefault('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), payment=(self)')
+        response.setdefault('Cross-Origin-Resource-Policy', 'same-site')
+        if request.user.is_authenticated and 'Cache-Control' not in response:
+            response['Cache-Control'] = 'private, no-store'
+        return response
+
+
+def client_ip(request):
+    """Best-effort client IP. Trusts the last hop of X-Forwarded-For (the platform proxy) only."""
+    xff = request.META.get('HTTP_X_FORWARDED_FOR', '')
+    if xff:
+        return xff.split(',')[-1].strip()
+    return request.META.get('REMOTE_ADDR', '')
+
+
+def _key(scope, ident):
+    return 'rl:%s:%s' % (scope, hashlib.sha256(str(ident).encode()).hexdigest()[:32])
+
+
+def rate_check(scope, ident, hit=True):
+    """Return (allowed, retry_after_seconds). Increments the counter when hit=True."""
+    limit, window = settings.RATE_LIMITS.get(scope, (30, 300))
+    key = _key(scope, ident)
+    now = int(time.time())
+    data = cache.get(key) or {'n': 0, 'start': now}
+    if now - data['start'] >= window:
+        data = {'n': 0, 'start': now}
+    if data['n'] >= limit:
+        return False, max(1, window - (now - data['start']))
+    if hit:
+        data['n'] += 1
+        cache.set(key, data, window)
+    return True, 0
+
+
+def rate_reset(scope, ident):
+    cache.delete(_key(scope, ident))
+
+
+def rate_limited_response(retry_after):
+    minutes = max(1, retry_after // 60)
+    r = HttpResponse('Too many attempts. Please wait %d minute(s) and try again.' % minutes, status=429, content_type='text/plain')
+    r['Retry-After'] = str(retry_after)
+    return r
+
+
+def rate_limit(scope, by='ip', count_get=False):
+    """Decorator for views: counts POSTs (and GETs when count_get) per client."""
+    from functools import wraps
+
+    def deco(view):
+        @wraps(view)
+        def wrapper(request, *a, **kw):
+            if request.method in ('GET', 'HEAD', 'OPTIONS') and not count_get:
+                return view(request, *a, **kw)
+            ident = client_ip(request) if by == 'ip' or not request.user.is_authenticated else request.user.pk
+            ok, wait = rate_check(scope, ident)
+            if not ok:
+                log.warning('rate limit hit scope=%s ident=%s path=%s', scope, ident, request.path)
+                return rate_limited_response(wait)
+            return view(request, *a, **kw)
+        return wrapper
+    return deco
+
+
+# ---- HTML sanitising -------------------------------------------------------
+ALLOWED_TAGS = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'ul', 'ol', 'li', 'blockquote', 'h2', 'h3', 'h4',
+                'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span', 'div', 'hr', 'code', 'pre', 'figure', 'figcaption']
+ALLOWED_ATTRS = {'a': ['href', 'title', 'target', 'rel'], 'img': ['src', 'alt', 'title', 'width', 'height'],
+                 '*': ['class', 'dir', 'lang']}
+
+
+def clean_html(value):
+    import bleach
+    cleaned = bleach.clean(value or '', tags=ALLOWED_TAGS, attributes=ALLOWED_ATTRS,
+                           protocols=['http', 'https', 'mailto', 'tel'], strip=True)
+    return bleach.linkify(cleaned, callbacks=[_nofollow_blank])
+
+
+def _nofollow_blank(attrs, new=False):
+    attrs[(None, 'rel')] = 'noopener noreferrer nofollow'
+    if (None, 'href') in attrs and attrs[(None, 'href')].startswith('http'):
+        attrs[(None, 'target')] = '_blank'
+    return attrs
+
+
+# ---- Upload validation -----------------------------------------------------
+MAGIC = {
+    b'%PDF': 'pdf', b'\x89PNG': 'png', b'\xff\xd8\xff': 'jpg', b'GIF8': 'gif', b'PK\x03\x04': 'zip',
+    b'RIFF': 'webp', b'\xd0\xcf\x11\xe0': 'ole',
+}
+EXT_OK = {
+    'pdf': {'pdf'}, 'png': {'png'}, 'jpg': {'jpg', 'jpeg'}, 'gif': {'gif'}, 'webp': {'webp'},
+    'zip': {'docx', 'xlsx', 'pptx', 'zip'}, 'ole': {'doc', 'xls', 'ppt'},
+}
+
+
+def validate_upload(f, allowed_exts, max_mb=10):
+    """Raise ValidationError unless extension, size and file signature agree."""
+    from django.core.exceptions import ValidationError
+    name = (f.name or '').lower()
+    ext = name.rsplit('.', 1)[-1] if '.' in name else ''
+    if ext not in allowed_exts:
+        raise ValidationError('File type .%s is not allowed.' % ext)
+    if f.size > max_mb * 1024 * 1024:
+        raise ValidationError('File is larger than %d MB.' % max_mb)
+    head = f.read(8)
+    f.seek(0)
+    kind = next((v for k, v in MAGIC.items() if head.startswith(k)), None)
+    if ext in ('txt', 'csv', 'md'):
+        return f
+    if kind is None or ext not in EXT_OK.get(kind, set()):
+        raise ValidationError('The file content does not match its extension.')
+    return f

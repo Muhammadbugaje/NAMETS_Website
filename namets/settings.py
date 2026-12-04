@@ -89,6 +89,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    # A-04 K1: CSP (report-only until CSP_ENFORCE), Permissions-Policy, private-page cache rules
+    'core.security.SecurityHeadersMiddleware',
 ]
 
 ROOT_URLCONF = 'namets.urls'
@@ -566,3 +568,55 @@ UNFOLD = {
         ],
     },
 }
+
+# ---------------------------------------------------------------------------
+# A-04 K1 — security module wiring (core/security.py)
+# ---------------------------------------------------------------------------
+# DENY framing of our pages (fork parity; CSP frame-ancestors reinforces it)
+X_FRAME_OPTIONS = 'DENY'
+
+# Rate-limit scopes: name -> (max attempts, window seconds)
+RATE_LIMITS = {
+    'login': (5, 900),
+    'password_reset': (5, 3600),
+    'public_form': (8, 600),
+    'public_search': (30, 300),
+    'ai': (20, 600),
+    'register': (6, 3600),
+    'game_start': (60, 3600),
+    'chat_send': (60, 300),
+    'post_create': (30, 3600),
+}
+
+# Content-Security-Policy: report-only first, enforce with CSP_ENFORCE=true
+CSP_ENFORCE = os.environ.get('CSP_ENFORCE', 'False') == 'True'
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'handlers': {'console': {'class': 'logging.StreamHandler'}},
+    'loggers': {
+        'django.security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+        'namets.security': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+    },
+}
+
+# Test mode: fast hasher, plain static storage (no whitenoise manifest),
+# in-memory uploads, and HTTPS-only settings off so the http test client works.
+import sys
+if 'test' in sys.argv:
+    STORAGES = {
+        'default': {'BACKEND': 'django.core.files.storage.InMemoryStorage'},
+        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+    }
+    PASSWORD_HASHERS = ['django.contrib.auth.hashers.MD5PasswordHasher']
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+    # A-04 K1: tests must NEVER touch the remote production DB (.env DATABASE_URL
+    # points at live Aiven Postgres) — force a local sqlite test database.
+    DATABASES = {
+        'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': ':memory:'},
+    }
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_HSTS_SECONDS = 0
