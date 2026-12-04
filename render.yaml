@@ -1,11 +1,14 @@
+# Render blueprint — NAMETS (A-04 K4, adapted from the fork's render.yaml).
+# Notes vs fork:
+#  - no `bootstrap_namets` / `createcachetable`: those belong to dropped fork
+#    apps (D3) and to a DB-cache backend this repo does not use (LocMem).
+#  - ALLOWED_HOSTS is an explicit hostname (settings refuses '*' in production).
 services:
   - type: web
-    name: namets
+    name: namets-website
     runtime: python
     plan: free
     buildCommand: |
-      curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
-      export PATH="$HOME/.cargo/bin:$PATH"
       pip install -r requirements.txt
       python manage.py collectstatic --noinput
       python manage.py migrate
@@ -14,9 +17,13 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DEBUG
-        value: false
+        value: "false"
       - key: ALLOWED_HOSTS
-        value: .onrender.com
+        value: namets-website.onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://namets-website.onrender.com
+      - key: SITE_BASE_URL
+        value: https://namets-website.onrender.com/
       - key: DATABASE_URL
         sync: false
       - key: CLOUDINARY_CLOUD_NAME
@@ -25,7 +32,23 @@ services:
         sync: false
       - key: CLOUDINARY_API_SECRET
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PAYSTACK_PUBLIC_KEY
+        sync: false
+      - key: PAYSTACK_SECRET_KEY
+        sync: false
+      - key: PAYSTACK_CALLBACK_URL
+        sync: false
+      - key: N8N_API_TOKEN
+        sync: false
       - key: N8N_WEBHOOK_URL
-        value: https://n8n-render-5s6o.onrender.com/webhook/namets-events
+        sync: false
       - key: WEBHOOK_SECRET
+        sync: false
+      - key: LOGO_URL
         sync: false
