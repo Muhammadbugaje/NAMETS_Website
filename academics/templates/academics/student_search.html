@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Check my results{% endblock %}
+{% block content %}
+<section class="container" style="max-width:720px;margin:2rem auto;padding:0 1rem">
+  <h1>Check my results</h1>
+  <p>Enter your full registration number exactly as registered. For privacy, names and partial numbers cannot be searched.</p>
+  <form method="get" action="">
+    <input type="text" name="q" value="{{ query }}" placeholder="Registration number" autocomplete="off" required minlength="6">
+    <button type="submit">Search</button>
+  </form>
+  {% if query and results is not None %}
+    {% if summary.count %}
+      <table class="table">
+        <thead><tr><th>Course</th><th>Evaluation</th><th>Marks</th><th>Grade</th></tr></thead>
+        <tbody>
+        {% for r in results %}
+          <tr><td>{{ r.evaluation.course.name }}</td><td>{{ r.evaluation.title }}</td><td>{{ r.marks_obtained }}</td><td>{{ r.grade }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p><strong>Total:</strong> {{ summary.total }}</p>
+    {% else %}
+      <p>No results found for that registration number.</p>
+    {% endif %}
+  {% elif query %}
+    <p>Please enter your complete registration number.</p>
+  {% endif %}
+</section>
+{% endblock %}
