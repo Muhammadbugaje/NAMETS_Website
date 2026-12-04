@@ -12,21 +12,49 @@ from django.utils.html import strip_tags
 from .forms import CustomPasswordResetForm
 
 
+def _safe_next(request):
+    """Only bounce to same-host destinations (A-05 S-03 open-redirect guard)."""
+    from django.utils.http import url_has_allowed_host_and_scheme
+    nxt = request.POST.get('next') or request.GET.get('next') or ''
+    if nxt and url_has_allowed_host_and_scheme(
+        nxt, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
+        return nxt
+    return ''
+
+
 def portal_entry(request):
-    """Hidden login page — URL is never linked publicly."""
+    """Hidden sign-in page — URL is never linked publicly.
+
+    A-05 S-03: rate limited per IP AND per account so password guessing is
+    stopped even when the attacker rotates IPs (or sprays one account).
+    """
+    from core.security import client_ip, rate_check, rate_reset, rate_limited_response
     if request.method == 'POST':
+        ident_raw = (request.POST.get('email') or '').strip()
+        ident = ident_raw.lower()
+        ip = client_ip(request)
+        ok_ip, wait_ip = rate_check('login', 'ip:' + ip, hit=False)
+        ok_id, wait_id = rate_check('login', 'id:' + ident, hit=False)
+        if not (ok_ip and ok_id):
+            return rate_limited_response(max(wait_ip, wait_id))
         user = authenticate(
             request,
-            username=request.POST.get('email'),
+            username=ident_raw,
             password=request.POST.get('password'),
         )
         if user is not None:
+            rate_reset('login', 'id:' + ident)
+            rate_reset('login', 'ip:' + ip)
             auth_login(request, user)
             if user.must_change_password:
                 return redirect('accounts:force_password_change')
-            return redirect('dashboards:dashboard')
+            return redirect(_safe_next(request) or 'dashboards:dashboard')
+        # failures count towards both the IP and the account bucket
+        rate_check('login', 'ip:' + ip)
+        rate_check('login', 'id:' + ident)
         messages.error(request, "Invalid credentials.")
-    return render(request, 'accounts/portal_entry.html')
+    return render(request, 'accounts/portal_entry.html', {'next': request.GET.get('next', '')})
 
 
 
