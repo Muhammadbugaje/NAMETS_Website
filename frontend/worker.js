@@ -185,7 +185,7 @@ function landingPage(data) {
   <header class="site">
     <div class="logo"><b>ن</b><span>NAMETS</span></div>
     <nav>
-      <a href="/academics/courses/">Courses</a>
+      <a href="/academics/">Courses</a>
       <a href="/events/">Events</a>
       <a href="/communications/announcements/">Notices</a>
       <a class="keep" href="/accounts/namets-exco/">Sign in</a>
@@ -203,7 +203,7 @@ function landingPage(data) {
     <h1>Knowledge carried by light — learn, practise, excel.</h1>
     <p>NAMETS brings courses, timed CBT practice, results, events and announcements into one calm, focused space.</p>
     <div class="cta">
-      <a class="n-btn gold" href="/academics/courses/">Browse courses</a>
+      <a class="n-btn gold" href="/academics/">Browse courses</a>
       <a class="n-btn ghost" href="/community/apply/membership/" style="background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.3);color:#fff">Join NAMETS</a>
     </div>
   </div>
