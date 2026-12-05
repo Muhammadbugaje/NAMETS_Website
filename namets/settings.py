@@ -289,13 +289,17 @@ PAYSTACK_CALLBACK_URL = config('PAYSTACK_CALLBACK_URL', default='http://127.0.0.
 
 # utils/auth.py
 from django.conf import settings
+import hmac
 from rest_framework.authentication import BaseAuthentication
 from rest_framework.exceptions import AuthenticationFailed
 
 class N8NAuthentication(BaseAuthentication):
     def authenticate(self, request):
-        token = request.headers.get('X-N8N-Token')
-        if not token or token != settings.N8N_API_TOKEN:
+        token = request.headers.get('X-N8N-Token') or ''
+        expected = settings.N8N_API_TOKEN or ''
+        # S-13: constant-time compare; fail closed when unset.
+        if not token or not expected or not hmac.compare_digest(
+                token.encode(), expected.encode()):
             raise AuthenticationFailed('Invalid or missing token')
         return (None, None)  # No user, just authenticated
     
@@ -632,6 +636,9 @@ SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', str(_PROD)) == '
 CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', str(_PROD)) == 'True'
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
+# S-18: pin the session lifetime explicitly (7 days, env-overridable) instead
+# of silently inheriting Django's default.
+SESSION_COOKIE_AGE = int(os.environ.get('SESSION_COOKIE_AGE', 60 * 60 * 24 * 7))
 CSRF_COOKIE_SAMESITE = 'Lax'
 SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '31536000' if _PROD else '0'))
 SECURE_HSTS_INCLUDE_SUBDOMAINS = _PROD

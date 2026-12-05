@@ -126,8 +126,18 @@ class LoginTests(TestCase):
 
 class PublicSearchSmokeTests(TestCase):
     def test_student_search_page_renders(self):
-        r = Client().get('/academics/students/search/', {'q': 'a'})
+        # S-07 (Phase 1C): search now requires login.
+        from django.contrib.auth import get_user_model
+        u = get_user_model().objects.create_user(
+            email='search@b.co', password='Correct-horse-9')
+        c = Client()
+        c.force_login(u)
+        r = c.get('/academics/students/search/', {'q': 'a'})
         self.assertEqual(r.status_code, 200)
+
+    def test_student_search_redirects_anonymous(self):
+        r = Client().get('/academics/students/search/', {'q': 'a'})
+        self.assertEqual(r.status_code, 302)
 
 
 class LoginLockoutTests(TestCase):

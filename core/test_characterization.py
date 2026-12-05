@@ -176,13 +176,13 @@ class ReassignOfficeTests(TestCase):
         r = self.c.get('/dashboard/reassign/')
         self.assertEqual(r.status_code, 302)
 
-    @unittest.expectedFailure  # S-05: no office-permission check in the view
     def test_staff_without_office_perm_denied(self):
+        """S-05 fixed: staff status alone no longer grants reassignment."""
         staff = make_user('s@b.co', is_staff=True)
         self.c.force_login(staff)
         r = self.c.get('/dashboard/reassign/')
-        # Desired: 302 with "Permission denied". Current: 200.
         self.assertEqual(r.status_code, 302)
+        self.assertIn('/dashboard/', r['Location'])
 
     def test_staff_with_office_perm_renders(self):
         staff = make_user('s2@b.co', is_staff=True)
@@ -190,22 +190,46 @@ class ReassignOfficeTests(TestCase):
         self.c.force_login(staff)
         self.assertEqual(self.c.get('/dashboard/reassign/').status_code, 200)
 
+    def test_office_holder_with_office_permission_renders(self):
+        """The permission can come from the holder's active office."""
+        from accounts.models import Office, OfficeAssignment
+        staff = make_user('s3@b.co', is_staff=True)
+        office = Office.objects.create(name='ICT Head')
+        office.permissions.add(Permission.objects.get(
+            codename='change_officeassignment',
+            content_type__app_label='accounts'))
+        OfficeAssignment.objects.create(user=staff, office=office,
+                                        is_active=True)
+        self.c.force_login(staff)
+        self.assertEqual(self.c.get('/dashboard/reassign/').status_code, 200)
+
+    def test_office_holder_without_permission_denied(self):
+        from accounts.models import Office, OfficeAssignment
+        staff = make_user('s4@b.co', is_staff=True)
+        office = Office.objects.create(name='Welfare')
+        OfficeAssignment.objects.create(user=staff, office=office,
+                                        is_active=True)
+        self.c.force_login(staff)
+        self.assertEqual(self.c.get('/dashboard/reassign/').status_code, 302)
+
 
 class PublicSearchResidueTests(TestCase):
-    """S-07: student_search + course_results are still fully public."""
+    """S-07 fixed: student_search + course_results now require login."""
 
     def setUp(self):
         cache.clear()
         self.c = Client()
 
-    def test_student_search_renders_anonymous(self):
-        r = self.c.get('/academics/students/search/', {'q': 'a'})
-        self.assertEqual(r.status_code, 200)
-
-    @unittest.expectedFailure  # S-07: must require login eventually
     def test_student_search_requires_login(self):
         r = self.c.get('/academics/students/search/', {'q': 'a'})
         self.assertEqual(r.status_code, 302)
+        self.assertIn('exco', r['Location'].lower())
+
+    def test_student_search_renders_when_logged_in(self):
+        u = make_user('search@b.co')
+        self.c.force_login(u)
+        r = self.c.get('/academics/students/search/', {'q': 'a'})
+        self.assertEqual(r.status_code, 200)
 
     def _course_url(self, name, code):
         from academics.models import Course
@@ -213,14 +237,15 @@ class PublicSearchResidueTests(TestCase):
                                   description='d')
         return f'/academics/courses/{c.slug}/results/'
 
-    def test_course_results_renders_anonymous(self):
-        r = self.c.get(self._course_url('Physics', 'phy101'))
-        self.assertEqual(r.status_code, 200)
-
-    @unittest.expectedFailure  # S-07
     def test_course_results_requires_login(self):
         r = self.c.get(self._course_url('Chem', 'chm101'))
         self.assertEqual(r.status_code, 302)
+
+    def test_course_results_renders_when_logged_in(self):
+        u = make_user('res@b.co')
+        self.c.force_login(u)
+        r = self.c.get(self._course_url('Physics', 'phy101'))
+        self.assertEqual(r.status_code, 200)
 
 
 class IslamiyyaManualPaymentTests(TestCase):
@@ -254,13 +279,18 @@ class IslamiyyaManualPaymentTests(TestCase):
         self.reg.refresh_from_db()
         self.assertEqual(self.reg.payment_method, before)
 
-    @unittest.expectedFailure  # S-08: GET must never mutate registration state
     def test_get_never_writes_payment_method(self):
+        """S-08 fixed: GET renders instructions without mutating state."""
         r = self.c.get(self.url)
         self.assertEqual(r.status_code, 200)
         self.reg.refresh_from_db()
-        # Desired: an idempotent GET leaves payment_method untouched.
         self.assertNotEqual(self.reg.payment_method, 'manual')
+
+    def test_post_records_manual_intent(self):
+        r = self.c.post(self.url)
+        self.assertEqual(r.status_code, 200)
+        self.reg.refresh_from_db()
+        self.assertEqual(self.reg.payment_method, 'manual')
 
 
 class IslamiyyaSlipTests(TestCase):
@@ -343,8 +373,8 @@ class FormBehaviorTests(TestCase):
         u.refresh_from_db()
         self.assertEqual(u.password, old)
 
-    @unittest.expectedFailure  # S-09: length>=8 is the only strength check
     def test_force_password_change_rejects_common_password(self):
+        """S-09 fixed: validators reject a common password."""
         u = make_user('fp2@b.co')
         c = Client()
         c.force_login(u)
@@ -353,9 +383,19 @@ class FormBehaviorTests(TestCase):
             'confirm_password': 'password',
         })
         u.refresh_from_db()
-        # Desired: 'password' rejected as too weak. Current: accepted
-        # because it clears the len>=8 bar.
         self.assertFalse(u.check_password('password'))
+
+    def test_force_password_change_accepts_strong_password(self):
+        u = make_user('fp3@b.co')
+        c = Client()
+        c.force_login(u)
+        r = c.post('/accounts/change-password/', {
+            'new_password': 'Correct-horse-9',
+            'confirm_password': 'Correct-horse-9',
+        })
+        self.assertEqual(r.status_code, 302)
+        u.refresh_from_db()
+        self.assertTrue(u.check_password('Correct-horse-9'))
 
 
 # ===========================================================================
@@ -825,38 +865,109 @@ class PaystackCheckoutTests(TestCase):
 # 8. Known-bug pins
 # ===========================================================================
 
-class KnownBugPins(TestCase):
-    @unittest.expectedFailure  # S-10: no rate_check in communications views
-    def test_communications_views_rate_limited(self):
-        from communications import views as cv
-        self.assertIn('rate_check', inspect.getsource(cv))
+class PublicFormRateLimitTests(TestCase):
+    """S-10 fixed: public POST forms are rate limited (scope public_form)."""
 
-    @unittest.expectedFailure  # S-10: no rate_check in community views
-    def test_community_views_rate_limited(self):
-        from community import views as vv
-        self.assertIn('rate_check', inspect.getsource(vv))
+    def setUp(self):
+        cache.clear()
+        self.c = Client()
 
-    @unittest.expectedFailure  # S-18: project must pin its own session lifetime
+    def _burst(self, url, data):
+        codes = []
+        for i in range(9):  # limit is 8 per window
+            r = self.c.post(url, data(i))
+            codes.append(r.status_code)
+        return codes
+
+    def test_subscribe_rate_limited(self):
+        codes = self._burst('/communications/subscribe/',
+                            lambda i: {'email': f'burst{i}@b.co'})
+        self.assertEqual(codes[-1], 429)
+        self.assertNotIn(429, codes[:8])
+
+    def test_ask_question_rate_limited(self):
+        codes = self._burst('/community/ask/',
+                            lambda i: {'name': 'X',
+                                       'question_text': f'Q{i}?'})
+        self.assertEqual(codes[-1], 429)
+
+    def test_unsubscribe_by_email_rate_limited(self):
+        codes = self._burst('/communications/unsubscribe/',
+                            lambda i: {'email': f'u{i}@b.co'})
+        self.assertEqual(codes[-1], 429)
+
+
+class FixedBugRegressionTests(TestCase):
+    """S-13, S-15, S-18 fixed in Phase 1C — locks that they stay fixed."""
+
     def test_session_cookie_age_set_explicitly(self):
-        """Django's default (14 days) applies only because settings.py never
-        sets SESSION_COOKIE_AGE. The migration must pin it explicitly."""
         import namets.settings as s
         src = open(s.__file__).read()
         self.assertIn('SESSION_COOKIE_AGE', src)
+        self.assertEqual(s.SESSION_COOKIE_AGE, 60 * 60 * 24 * 7)
 
-    @unittest.expectedFailure  # S-13: compare_digest must be used
     def test_token_compare_constant_time(self):
         from utils import auth as uauth
         self.assertIn('compare_digest', inspect.getsource(uauth))
 
-    @unittest.expectedFailure  # S-15: department must be a choice field
-    def test_profile_department_is_choice_field(self):
-        """profile_update creates a Department from free text on POST."""
-        from accounts import views as av
-        src = inspect.getsource(av.profile_update)
-        self.assertIn('Department.objects.get_or_create', src)
-        # Desired: no free-text department creation.
-        self.assertNotIn('get_or_create', src)
+    def test_n8n_auth_rejects_wrong_token(self):
+        from rest_framework.test import APIRequestFactory
+        from utils.auth import N8NAuthentication
+        from rest_framework.exceptions import AuthenticationFailed
+        from django.test import override_settings
+        req = APIRequestFactory().get('/', HTTP_X_N8N_TOKEN='wrong')
+        with override_settings(N8N_API_TOKEN='right'):
+            with self.assertRaises(AuthenticationFailed):
+                N8NAuthentication().authenticate(req)
+
+    def test_n8n_auth_accepts_correct_token(self):
+        from rest_framework.test import APIRequestFactory
+        from utils.auth import N8NAuthentication
+        from django.test import override_settings
+        req = APIRequestFactory().get('/', HTTP_X_N8N_TOKEN='right')
+        with override_settings(N8N_API_TOKEN='right'):
+            self.assertEqual(N8NAuthentication().authenticate(req),
+                             (None, None))
+
+    def test_n8n_auth_fails_closed_when_unset(self):
+        from rest_framework.test import APIRequestFactory
+        from utils.auth import N8NAuthentication
+        from rest_framework.exceptions import AuthenticationFailed
+        from django.test import override_settings
+        req = APIRequestFactory().get('/', HTTP_X_N8N_TOKEN='')
+        with override_settings(N8N_API_TOKEN=''):
+            with self.assertRaises(AuthenticationFailed):
+                N8NAuthentication().authenticate(req)
+
+    def test_profile_update_never_creates_departments(self):
+        from accounts.models import Department
+        u = make_user('dept@b.co')
+        c = Client()
+        c.force_login(u)
+        c.post('/accounts/profile/', {
+            'first_name': 'A', 'department': 'Brand New Dept'})
+        self.assertFalse(
+            Department.objects.filter(name='Brand New Dept').exists())
+
+    def test_profile_update_assigns_existing_department(self):
+        from accounts.models import Department
+        d = Department.objects.create(name='Mechanical', code='MECH')
+        u = make_user('dept2@b.co')
+        c = Client()
+        c.force_login(u)
+        c.post('/accounts/profile/', {
+            'first_name': 'A', 'department': str(d.pk)})
+        u.refresh_from_db()
+        self.assertEqual(u.department_id, d.pk)
+
+    def test_profile_page_offers_department_choices(self):
+        from accounts.models import Department
+        Department.objects.create(name='Electrical', code='EE')
+        u = make_user('dept3@b.co')
+        c = Client()
+        c.force_login(u)
+        r = c.get('/accounts/profile/')
+        self.assertContains(r, 'Electrical')
 
 
 # ===========================================================================

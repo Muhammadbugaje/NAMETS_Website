@@ -64,7 +64,16 @@ def force_password_change(request):
     if request.method == 'POST':
         new_password = request.POST.get('new_password')
         confirm_password = request.POST.get('confirm_password')
-        if new_password == confirm_password and len(new_password) >= 8:
+        if new_password == confirm_password and len(new_password or '') >= 8:
+            # S-09: enforce the project's password validators, not just length.
+            from django.contrib.auth.password_validation import validate_password
+            from django.core.exceptions import ValidationError
+            try:
+                validate_password(new_password, request.user)
+            except ValidationError as err:
+                for msg in err.messages:
+                    messages.error(request, msg)
+                return render(request, 'accounts/force_password_change.html')
             request.user.set_password(new_password)
             request.user.must_change_password = False
             request.user.save(update_fields=['password', 'must_change_password'])
@@ -93,14 +102,12 @@ def profile_update(request):
         }
         user.social_links = {k: v for k, v in social_links.items() if v}
 
-        # Update department
-        dept_name = request.POST.get('department', '').strip()
-        if dept_name:
+        # Update department (S-15: choice only — never create from free text)
+        dept_value = request.POST.get('department', '').strip()
+        if dept_value:
             from .models import Department
-            dept, _ = Department.objects.get_or_create(
-                name=dept_name,
-                defaults={'code': dept_name[:10].upper()}
-            )
+            dept = (Department.objects.filter(pk=dept_value).first()
+                    if dept_value.isdigit() else None)
             user.department = dept
         else:
             user.department = None
@@ -124,6 +131,7 @@ def profile_update(request):
     return render(request, 'accounts/profile.html', {
         'user': user,
         'pct': user.profile_completion_percentage,
+        'departments': __import__('accounts.models', fromlist=['Department']).Department.objects.all(),
     })
     
     

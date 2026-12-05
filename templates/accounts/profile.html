@@ -339,7 +339,12 @@
             </div>
             <div>
                 <label for="department">Department</label>
-                <input type="text" name="department" id="department" value="{{ user.department.name|default:'' }}" placeholder="e.g. Mechanical Engineering">
+                <select name="department" id="department">
+                    <option value="">— Select department —</option>
+                    {% for d in departments %}
+                    <option value="{{ d.pk }}" {% if user.department_id == d.pk %}selected{% endif %}>{{ d.name }}</option>
+                    {% endfor %}
+                </select>
             </div>
         </div>
         <div class="form-row">

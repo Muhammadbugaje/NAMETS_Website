@@ -9,6 +9,7 @@ from django.forms import inlineformset_factory
 from django import forms
 
 from core.email_utils import send_templated_email
+from core.security import rate_limit
 from django.http import JsonResponse
 
 from django.core.paginator import Paginator
@@ -86,6 +87,7 @@ def question_list(request):
     questions = selectors.get_public_questions()
     return render(request, 'community/question_list.html', {'questions': questions})
 
+@rate_limit('public_form')
 def ask_question(request):
     if request.method == 'POST':
         form = AskQuestionForm(request.POST)
@@ -121,6 +123,7 @@ def developer_list(request):
     developers = selectors.get_active_developers()
     return render(request, 'community/developer_list.html', {'developers': developers})
 
+@rate_limit('public_form')
 def tutor_application(request):
     settings = SiteSettings.objects.first()
     if not settings or not settings.tutor_applications_open:
@@ -147,6 +150,7 @@ def tutor_application(request):
 
     return render(request, 'community/tutor_application.html', {'form': form, 'intro': settings.tutor_intro_text})
 
+@rate_limit('public_form')
 def membership_application(request):
     settings = SiteSettings.objects.first()
     if not settings or not settings.membership_applications_open:

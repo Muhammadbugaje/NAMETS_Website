@@ -1,9 +1,64 @@
 from django.db import models
 from django.utils import timezone
 
+from .validators import validate_logo
+
 
 # Create your models here.
 class SiteSettings(models.Model):
+    # ============ BRANDING & LOOK ============
+    # BUG-DRIFT-01: restored from the original repo; all 14 columns already
+    # exist on the live DB.
+    logo = models.FileField(
+        upload_to='branding/', blank=True,
+        validators=[validate_logo],
+        help_text='SVG, PNG, JPG or WebP, up to 1 MB. Leave empty to use the '
+                  'built-in NAMETS emblem.')
+    watermark_enabled = models.BooleanField(
+        default=True,
+        help_text='Show the logo faintly behind printed pages and downloaded PDFs.')
+    watermark_opacity = models.PositiveSmallIntegerField(
+        default=8, help_text='Percent, 3 to 30.')
+    print_motto = models.CharField(
+        max_length=160, blank=True,
+        default='Technology for Creative Islamic Life')
+    print_footer = models.CharField(
+        max_length=200, blank=True,
+        default='National Association of Muslim Engineering and Technology Students')
+    THEME_CHOICES = [('auto', 'Follow the device'), ('light', 'Light'),
+                     ('dark', 'Dark')]
+    ACCENT_CHOICES = [('emerald', 'Emerald'), ('gold', 'Gold'),
+                      ('sapphire', 'Sapphire')]
+    default_theme = models.CharField(max_length=6, choices=THEME_CHOICES,
+                                    default='auto')
+    default_accent = models.CharField(max_length=10, choices=ACCENT_CHOICES,
+                                      default='emerald')
+    islamic_pattern = models.BooleanField(
+        default=True,
+        help_text='Show the geometric Islamic pattern in page backgrounds '
+                  'and headers.')
+    show_bismillah = models.BooleanField(default=True)
+
+    # ============ HOMEPAGE HERO ============
+    HERO_CHOICES = [
+        ('slides', 'Option 1 — photo slides'),
+        ('glass', 'Option 2 — glass hero with two pictures'),
+    ]
+    hero_style = models.CharField(max_length=8, choices=HERO_CHOICES,
+                                  default='slides')
+    hero_glass_headline = models.CharField(
+        max_length=120, blank=True, default='Faith, knowledge and service')
+    hero_glass_text = models.CharField(
+        max_length=300, blank=True,
+        default='NAMETS brings Muslim students together to learn, serve and '
+                'grow in deen and dunya.')
+    hero_image_a = models.ImageField(
+        upload_to='hero/glass/', blank=True,
+        help_text='Left picture (optional; falls back to your first slide).')
+    hero_image_b = models.ImageField(
+        upload_to='hero/glass/', blank=True,
+        help_text='Right picture (optional; falls back to your second slide).')
+
     # ============ MEMBERSHIP / TUTOR APPLICATIONS ============
     tutor_applications_open = models.BooleanField(
         default=False,

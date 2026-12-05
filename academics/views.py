@@ -104,6 +104,7 @@ def course_detail(request, slug):
     return render(request, 'academics/course_detail.html', context)
 
 
+@login_required
 def course_results(request, slug):
     course = get_object_or_404(Course, slug=slug, is_active=True)
     search_query = request.GET.get('q', '').strip()
@@ -123,6 +124,7 @@ def course_results(request, slug):
     return render(request, 'academics/course_results.html', context)
 
 
+@login_required
 def student_search(request):
     query = request.GET.get('q', '')
     results = None
@@ -2611,9 +2613,14 @@ def islamiyya_choose_manual_payment(request, app_id):
         messages.info(request, "You're already verified. Welcome!")
         return redirect('academics:islamiyya_dashboard')
 
-    # Just record intent; admin will verify later
-    registration.payment_method = 'manual'
-    registration.save(update_fields=['payment_method'])
+    # S-08: GET must be side-effect free (crawl/prefetch safe). Only a POST
+    # records the intent; admin still verifies later.
+    if request.method == 'POST':
+        registration.payment_method = 'manual'
+        registration.save(update_fields=['payment_method'])
+        messages.success(
+            request,
+            "Manual payment selected. Our team will verify your payment.")
 
     return render(request, 'academics/public/islamiyya_payment_manual.html', {
         'registration': registration,

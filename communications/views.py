@@ -27,6 +27,7 @@ from .forms import (
     MagazineIssueForm, ArticleForm, SubscriberForm,
 )
 from core.email_utils import send_templated_email
+from core.security import rate_limit
 from core.importers.excel_io import build_export_xlsx
 from core.importers.spec import ColumnSpec, ImportSpec
 from accounts.models import Office
@@ -92,6 +93,7 @@ def mosque_info(request):
     return render(request, 'communications/mosque_info.html', {'info': info, 'rules': rules})
 
 
+@rate_limit('public_form')
 def subscribe(request):
     if request.method == 'POST':
         form = SubscriptionForm(request.POST)
@@ -202,6 +204,7 @@ def unsubscribe(request, token):
     return render(request, 'communications/unsubscribe_confirm.html', {'subscriber': subscriber})
 
 
+@rate_limit('public_form')
 def unsubscribe_by_email(request):
     if request.method == 'POST':
         email = request.POST.get('email', '').strip()

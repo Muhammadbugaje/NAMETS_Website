@@ -550,8 +550,30 @@ def manage_permissions(request):
 #  REASSIGN OFFICE (Staff only)
 # ============================================================
 
+def can_reassign_offices(user):
+    """S-05: staff status alone is not enough to move people between offices.
+
+    Allowed when the user is a superuser, holds the permission directly
+    (or via a group), or holds an active office whose permission set
+    includes `accounts.change_officeassignment`.
+    """
+    if user.is_superuser:
+        return True
+    if user.has_perm('accounts.change_officeassignment'):
+        return True
+    return user.office_assignments.filter(
+        is_active=True,
+        office__permissions__codename='change_officeassignment',
+        office__permissions__content_type__app_label='accounts',
+    ).exists()
+
+
 @staff_member_required
 def reassign_office(request):
+    if not can_reassign_offices(request.user):
+        messages.error(request, "Permission denied.")
+        return redirect('dashboards:dashboard')
+
     if request.method == 'POST':
         old_assignment = get_object_or_404(OfficeAssignment, id=request.POST['assignment_id'], is_active=True)
         new_office = get_object_or_404(Office, id=request.POST['new_office_id'])

@@ -98,6 +98,25 @@ class User(AbstractUser):
     year_of_graduation = models.IntegerField(null=True, blank=True)
     current_session = models.CharField(max_length=20, blank=True)
 
+    # Account kind: drives which dashboard/shell a person sees.
+    # BUG-DRIFT-01: these five columns exist on the live DB but were dropped
+    # in the cherry-picked repo; restored here so the data load cannot fail.
+    KIND_CHOICES = (
+        ('exco', 'Exco / office holder'),
+        ('student', 'Student member'),
+        ('tutor', 'Tutor'),
+        ('alumni', 'Alumni'),
+    )
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES,
+                            default='student', db_index=True)
+    email_verified = models.BooleanField(default=False)
+    level = models.CharField(max_length=10, blank=True,
+                             help_text='e.g. 100, 200, 300')
+    prefs = models.JSONField(
+        default=dict, blank=True,
+        help_text='Personalisation: theme, accent, glass, motion, density, widgets')
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+
     # Account lifecycle
     is_alumni = models.BooleanField(default=False)
     must_change_password = models.BooleanField(default=True)
