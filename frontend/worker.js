@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://surgical-segments-investigate-jason.trycloudflare.com';
+const DJANGO_ORIGIN = 'https://hampton-residential-explore-nancy.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
@@ -275,7 +275,7 @@ setInterval(async function () {
 }
 
 /* ----------------------------------------------------------------- proxy */
-async function proxy(request, url) {
+async function proxy(request, url, ctx) {
   const target = DJANGO_ORIGIN + url.pathname + url.search;
   const init = {
     method: request.method,
@@ -301,6 +301,21 @@ async function proxy(request, url) {
     init.body = request.body;
     init.duplex = 'half';
   }
+
+  // Edge-cache immutable assets (CSS/JS/images) so repeat visits never hit
+  // the Django origin. Only /static/ and /media/ are cached: HTML and API
+  // responses may depend on the session cookie and must never be shared.
+  const isAsset = /^\/(static|media)\//.test(url.pathname);
+  const cache = caches.default;
+  if (isAsset && request.method === 'GET') {
+    const hit = await cache.match(request);
+    if (hit) {
+      const h = new Headers(hit.headers);
+      h.set('x-namets-cache', 'HIT');
+      return new Response(hit.body, { status: hit.status, headers: h });
+    }
+  }
+
   try {
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 15000);
@@ -310,6 +325,14 @@ async function proxy(request, url) {
     headers.delete('content-encoding');
     headers.delete('content-length');
     headers.set('x-namets-origin', 'worker');
+    if (isAsset && request.method === 'GET' && r.status === 200) {
+      headers.set('cache-control', 'public, max-age=31536000, immutable');
+      headers.set('x-namets-cache', 'MISS');
+      const cacheable = new Response(r.body, { status: r.status, headers });
+      const toStore = cacheable.clone();
+      if (ctx) ctx.waitUntil(cache.put(request, toStore));
+      return cacheable;
+    }
     return new Response(r.body, { status: r.status, headers });
   } catch (e) {
     return new Response(
@@ -324,28 +347,10 @@ async function proxy(request, url) {
 
 /* --------------------------------------------------------------- handler */
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-
-    if (url.pathname === '/' || url.pathname === '/index.html') {
-      const [health, courses, events, announcements] = await Promise.all([
-        getJSON('/api/v1/health'),
-        getJSON('/api/v1/courses?limit=6'),
-        getJSON('/api/v1/events?when=upcoming&limit=5'),
-        getJSON('/api/v1/announcements?limit=4'),
-      ]);
-      const html = landingPage({ health, courses, events, announcements });
-      return new Response(html, {
-        headers: {
-          'content-type': 'text/html; charset=utf-8',
-          'cache-control': 'no-store',
-          'x-content-type-options': 'nosniff',
-          'referrer-policy': 'strict-origin-when-cross-origin',
-          'x-frame-options': 'SAMEORIGIN',
-        },
-      });
-    }
-
-    return proxy(request, url);
+    // "/" is the real NAMETS homepage served by Django - the Worker is a
+    // pure reverse proxy with edge caching for assets.
+    return proxy(request, url, ctx);
   },
 };
