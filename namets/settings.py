@@ -349,6 +349,22 @@ CLOUDINARY_STORAGE = {
 # Tell Django to use Cloudinary for media files in production
 DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
 
+# Phase 6 (D5): R2 hot / Cloudinary cold media router.
+MEDIA_URL = '/media/'
+MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
+
+R2_BUCKET = os.environ.get('R2_BUCKET', '')
+R2_ACCESS_KEY_ID = os.environ.get('R2_ACCESS_KEY_ID', '')
+R2_SECRET_ACCESS_KEY = os.environ.get('R2_SECRET_ACCESS_KEY', '')
+R2_ENDPOINT_URL = os.environ.get('R2_ENDPOINT_URL', '')
+R2_PUBLIC_DOMAIN = os.environ.get('R2_PUBLIC_DOMAIN', '')
+
+STORAGES = {
+    'default': {'BACKEND': 'core.storage.MediaRouter'},
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
+
 CACHES = {
     'default': {
         'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
