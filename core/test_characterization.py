@@ -554,8 +554,8 @@ class OfficeAssignmentSignalTests(TestCase):
         # Still linked through the second active assignment.
         self.assertTrue(self.u.groups.filter(name='office_shared').exists())
 
-    @unittest.expectedFailure  # GAP: deactivating (not deleting) keeps the group
     def test_group_removed_on_deactivate(self):
+        """GAP-01 fixed: deactivating an assignment removes the office group."""
         from accounts.models import OfficeAssignment
         o = self._office('Fin', 'fin')
         a = OfficeAssignment.objects.create(user=self.u, office=o,

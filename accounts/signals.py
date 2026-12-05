@@ -5,9 +5,24 @@ from .models import OfficeAssignment
 
 @receiver(post_save, sender=OfficeAssignment)
 def sync_group_membership_on_assign(sender, instance, created, **kwargs):
-    """Add user to linked_group when assigned to an office."""
-    if instance.office.linked_group and instance.is_active:
-        instance.user.groups.add(instance.office.linked_group)
+    """Keep the user's office group in sync with the assignment's is_active.
+
+    GAP-01: deactivating an assignment (is_active=False) used to leave the
+    group behind; only deleting the row removed it.
+    """
+    group = instance.office.linked_group
+    if not group:
+        return
+    if instance.is_active:
+        instance.user.groups.add(group)
+        return
+    still_linked = OfficeAssignment.objects.filter(
+        user=instance.user,
+        office__linked_group=group,
+        is_active=True,
+    ).exclude(pk=instance.pk).exists()
+    if not still_linked:
+        instance.user.groups.remove(group)
 
 
 @receiver(post_delete, sender=OfficeAssignment)
