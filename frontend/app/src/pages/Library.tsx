@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiLibrary, BookItem, LibraryPayload } from '../lib/api'
 
 export default function Library() {
@@ -41,7 +42,7 @@ export default function Library() {
           <div className="lib-section-head"><h2><i className="fas fa-star"></i> Featured Picks</h2></div>
           <div className="lib-featured-strip">
             {featured.map((b: BookItem) => (
-              <a key={b.id} href={`/academics/library/${b.id}/`} className="lib-card">
+              <Link key={b.id} to={`/academics/library/${b.id}`} className="lib-card">
                 <div className="lib-cover">
                   {b.cover ? <img src={b.cover} alt={b.title} loading="lazy" /> : <i className="fas fa-book"></i>}
                 </div>
@@ -49,7 +50,7 @@ export default function Library() {
                   <div className="lib-title">{b.title}</div>
                   <div className="lib-author">{b.author || '—'}</div>
                 </div>
-              </a>
+              </Link>
             ))}
           </div>
         </>
@@ -67,7 +68,7 @@ export default function Library() {
 
       <div className="lib-grid">
         {data?.results.map((b: BookItem) => (
-          <a key={b.id} href={`/academics/library/${b.id}/`} className="lib-card">
+          <Link key={b.id} to={`/academics/library/${b.id}`} className="lib-card">
             <div className="lib-cover">
               {b.cover ? <img src={b.cover} alt={b.title} loading="lazy" /> : <i className="fas fa-book"></i>}
             </div>
@@ -76,7 +77,7 @@ export default function Library() {
               <div className="lib-author">{b.author || '—'}</div>
               <div className="lib-author">{b.category}</div>
             </div>
-          </a>
+          </Link>
         ))}
       </div>
     </>

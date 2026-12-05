@@ -14,6 +14,7 @@ import Library from './pages/Library'
 import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
 import Apply from './pages/Apply'
+import { BookDetail, ForgotPassword, Unsubscribe } from './pages/AccountPages'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -73,6 +74,9 @@ export default function App() {
         <Route path="/magazines/:slug" element={<MagazineDetail />} />
         <Route path="/ask" element={<AskQuestion />} />
         <Route path="/apply/:type" element={<Apply />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/unsubscribe" element={<Unsubscribe />} />
+        <Route path="/academics/library/:id" element={<BookDetail />} />
       </Routes>
     </Layout>
     </AuthProvider>

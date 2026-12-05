@@ -197,3 +197,6 @@ export interface ApplyInfo {
 }
 
 export const apiApply = () => get<ApplyInfo>('/apply')
+
+export interface BookDetail extends BookItem { description: string }
+export const apiLibraryDetail = (id: number) => get<BookDetail>(`/library/${id}`)
