@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import {
   AboutInfo, ArticleItem, Developer, apiAbout, apiArticles, apiDevelopers,
@@ -229,7 +230,7 @@ export function Articles() {
             {a.image && <img className="card-img" src={a.image} alt={a.title} />}
             <div className="card-body">
               <span className="card-meta">{a.category} · {a.author}</span>
-              <h3 className="card-title">{a.title}</h3>
+              <h3 className="card-title"><Link to={`/articles/${a.slug}`}>{a.title}</Link></h3>
             </div>
           </div>
         ))}
@@ -257,5 +258,22 @@ export function Magazines() {
         ))}
       </div>
     )}
+  </>)
+}
+
+export function ArticleDetail() {
+  const { slug } = useParams()
+  const { data } = useData('articles', apiArticles)
+  const a = data?.results.find((x: ArticleItem) => x.slug === slug)
+  if (!a) return <p>Loading…</p>
+  return (<>
+    <PageHero badge={a.category || 'Article'} title={a.title} subtitle={`By ${a.author}`} />
+    <div className="glass-card card-reveal">
+      {a.image && <img className="card-img" src={a.image} alt={a.title} />}
+      <div className="card-body">
+        <div className="content-text" dangerouslySetInnerHTML={{ __html: a.content }} />
+      </div>
+    </div>
+    <div className="mt-md"><Link to="/articles" className="btn btn-secondary">← All Articles</Link></div>
   </>)
 }

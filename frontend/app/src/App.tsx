@@ -22,7 +22,7 @@ import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Signup from './pages/Signup'
 import {
-  About, Articles, Developers, Executives, Gallery, LostFound,
+  About, ArticleDetail, Articles, Developers, Executives, Gallery, LostFound,
   Magazines, Mosque, Patrons, PrayerTimes, Questions,
 } from './pages/PublicPages'
 import {
@@ -65,6 +65,7 @@ export default function App() {
         <Route path="/mosque" element={<Mosque />} />
         <Route path="/prayer-times" element={<PrayerTimes />} />
         <Route path="/articles" element={<Articles />} />
+        <Route path="/articles/:slug" element={<ArticleDetail />} />
         <Route path="/magazines" element={<Magazines />} />
         <Route path="/business" element={<Business />} />
         <Route path="/donations" element={<Donations />} />

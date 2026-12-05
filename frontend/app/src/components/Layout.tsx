@@ -11,8 +11,8 @@ import {
 // key must equal the cache key the page itself uses
 const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = {
   '/': { key: 'home', load: () => api.courses() },
-  '/events': { key: 'events', load: () => api.events('upcoming') },
-  '/announcements': { key: 'announcements', load: () => api.announcements() },
+  '/events': { key: 'events', load: async () => { const [up, past] = await Promise.all([api.events('upcoming'), api.events('past')]); return [...up.results, ...past.results] } },
+  '/announcements': { key: 'announcements', load: async () => (await api.announcements()).results },
   '/academics': { key: 'academics-courses', load: () => api.courses() },
   '/patrons': { key: 'patrons', load: () => apiPatrons() },
   '/executives': { key: 'executives', load: () => apiExecutives() },
