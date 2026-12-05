@@ -234,3 +234,42 @@ export function AskQuestion() {
     </>}
   </>)
 }
+
+export function IslamiyyaStatus() {
+  const [identifier, setIdentifier] = useState('')
+  const [message, setMessage] = useState('')
+
+  function cookie(n: string): string {
+    const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
+    return m ? decodeURIComponent(m[2]) : ''
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const res = await fetch('/academics/islamiyya/status/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': cookie('csrftoken') },
+      body: new URLSearchParams({ identifier }),
+      redirect: 'manual',
+    })
+    if (res.type === 'opaqueredirect' || res.status === 302) {
+      window.location.href = '/academics/islamiyya/dashboard/'
+    } else {
+      setMessage('No registration found with that email, ID, or registration number.')
+    }
+  }
+
+  return (<>
+    <PageHero badge="NAMETS Islamiyya" title="Check Registration Status"
+              subtitle="Enter your email, registration number, or application ID." />
+    <div className="glass-card card-reveal" style={{ maxWidth: 560 }}>
+      <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <input placeholder="your@email.com / U22EE1001 / ISL-2025-0001" required
+               value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
+        <button type="submit" className="btn btn-primary">Check Status</button>
+        {message && <p className="error">{message}</p>}
+      </form>
+    </div>
+    <div className="mt-md"><Link to="/academics/islamiyya" className="btn btn-link">← Back to Islamiyya</Link></div>
+  </>)
+}

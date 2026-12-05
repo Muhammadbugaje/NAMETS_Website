@@ -31,7 +31,7 @@ import {
 } from './pages/PublicPages'
 import {
   AskQuestion, Business, CompetitionResults, Donations, LostFoundDetail,
-  MagazineDetail, Resources,
+  IslamiyyaStatus, MagazineDetail, Resources,
 } from './pages/MorePages'
 
 export default function App() {
@@ -55,6 +55,7 @@ export default function App() {
         <Route path="/academics/cbt/:courseId" element={<CBTTest />} />
         <Route path="/academics/library" element={<Library />} />
         <Route path="/academics/islamiyya/register" element={<IslamiyyaRegister />} />
+        <Route path="/academics/islamiyya/status" element={<IslamiyyaStatus />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:slug" element={<EventDetail />} />
         <Route path="/announcements" element={<Announcements />} />
