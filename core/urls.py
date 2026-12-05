@@ -8,6 +8,9 @@ urlpatterns = [
     path("health/", views.health_check, name="health_check"),
     path('', views.homepage, name='homepage'),
     path('settings/', views.site_settings_view, name='site_settings'),
+    # Phase 7 SPA shell (client-side routing under /app/)
+    path('app/', views.spa, name='spa'),
+    path('app/<path:rest>', views.spa, name='spa_route'),
     # ============================================================
     # HERO SLIDES (EXCO admin)
     # ============================================================

@@ -35,6 +35,15 @@ def get_cached(key, func, timeout=60):
     return data
 
 
+def spa(request, rest=None):
+    """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
+    from django.conf import settings as dj_settings
+    return render(request, 'spa.html', {
+        'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
+        'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
+    })
+
+
 def homepage(request):
     # Build prayer times JSON for the JS countdown (homepage only)
     schedule = get_today_prayer_schedule()

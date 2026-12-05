@@ -1,0 +1,25 @@
+:root {
+  --ink: #14231c;
+  --paper: #f5f7f4;
+  --accent: #0f3d2e;
+  --gold: #c8a951;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 24px; background: #fff; border-bottom: 1px solid #e3e8e2;
+}
+.brand { font-weight: 800; letter-spacing: -.03em; color: var(--accent); text-decoration: none; }
+nav { display: flex; gap: 16px; align-items: center; }
+nav a { color: var(--ink); text-decoration: none; font-size: 14px; }
+nav a.cta { background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 999px; }
+.page { max-width: 960px; margin: 0 auto; padding: 32px 24px; }
+.cards { list-style: none; padding: 0; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.card { background: #fff; border: 1px solid #e3e8e2; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.error { color: #b3423b; }
+.auth form { display: flex; flex-direction: column; gap: 10px; max-width: 320px; }
+input, button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #cfd8cf; }
+button { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
+button.google { background: #fff; color: var(--ink); border: 1px solid #cfd8cf; margin-top: 10px; }

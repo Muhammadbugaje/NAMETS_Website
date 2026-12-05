@@ -11,3 +11,4 @@ htmlcov/
 *.pem
 local_backup.json
 neon_dump.sql
+frontend/app/node_modules/
