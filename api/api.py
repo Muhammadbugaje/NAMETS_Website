@@ -391,9 +391,23 @@ def cbt_home(request):
         'enabled': True,
         'courses': [{'id': c.pk, 'name': c.name, 'slug': getattr(c, 'slug', ''),
                      'description': getattr(c, 'description', ''),
+                     'icon': getattr(c, 'icon', '') or '📘',
                      'questions': c.q_total} for c in courses],
         'total_questions': QuestionBank.objects.filter(
             is_active=True, course__is_active=True).count(),
+        'options': {
+            'allow_difficulty': bool(st.cbt_allow_difficulty_choice) if st else True,
+            'allow_topic': bool(st.cbt_allow_topic_filter) if st else False,
+            'allow_retake': bool(st.cbt_allow_retake) if st else False,
+            'default_count': st.cbt_default_question_count if st else 10,
+            'min_count': st.cbt_min_questions if st else 5,
+            'max_count': st.cbt_max_questions if st else 30,
+            'default_minutes': st.cbt_default_time_minutes if st else 15,
+            'grace_seconds': st.cbt_grace_seconds if st else 0,
+            'tab_warning': st.cbt_tab_switch_warning_threshold if st else 3,
+            'pre_test_message': st.cbt_pre_test_message if st else '',
+            'pre_test_verse': st.cbt_pre_test_verse if st else '',
+        },
     }
 
 

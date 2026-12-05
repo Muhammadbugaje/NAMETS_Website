@@ -65,7 +65,7 @@ export default function CBTHome() {
               <p className="card-desc">{c.description || 'Practice test'} · {c.questions} questions</p>
             </div>
             <div className="card-footer">
-              <a href={`/academics/cbt/setup/${c.id}/`} className="btn btn-primary btn-sm">Start Test</a>
+              <a href={`/app/academics/cbt/${c.slug}`} className="btn btn-primary btn-sm">Start Test</a>
             </div>
           </div>
         ))}

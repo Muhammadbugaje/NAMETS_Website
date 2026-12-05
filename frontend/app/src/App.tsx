@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import { AuthProvider } from './lib/auth'
+import ErrorBoundary from './components/ErrorBoundary'
+import NotFound from './pages/NotFound'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Courses from './pages/Courses'
@@ -10,6 +12,7 @@ import CourseDetail from './pages/CourseDetail'
 import Tutorials from './pages/Tutorials'
 import Islamiyya from './pages/Islamiyya'
 import CBTHome from './pages/CBTHome'
+import CBTTest from './pages/CBTTest'
 import Library from './pages/Library'
 import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
@@ -34,6 +37,7 @@ import {
 export default function App() {
   return (
     <AuthProvider>
+    <ErrorBoundary>
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -48,6 +52,7 @@ export default function App() {
         <Route path="/academics/courses/:slug/exams" element={<Exams />} />
         <Route path="/academics/courses/:slug/evaluate" element={<EvaluateTutor />} />
         <Route path="/academics/cbt" element={<CBTHome />} />
+        <Route path="/academics/cbt/:courseId" element={<CBTTest />} />
         <Route path="/academics/library" element={<Library />} />
         <Route path="/academics/islamiyya/register" element={<IslamiyyaRegister />} />
         <Route path="/events" element={<Events />} />
@@ -55,6 +60,7 @@ export default function App() {
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
@@ -85,6 +91,7 @@ export default function App() {
         <Route path="/academics/library/:id" element={<BookDetail />} />
       </Routes>
     </Layout>
+    </ErrorBoundary>
     </AuthProvider>
   )
 }

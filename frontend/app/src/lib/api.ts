@@ -152,7 +152,7 @@ export const apiPrayerTimes = () => get<{ schedule: PrayerDay | null }>('/prayer
 export const apiArticles = () => get<{ results: ArticleItem[] }>('/articles')
 export const apiMagazines = () => get<{ results: MagazineItem[] }>('/magazines')
 
-export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number }
+export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number; icon?: string }
 export interface CBTHome { enabled: boolean; courses: CBTCourse[]; total_questions: number }
 export interface BookItem { id: number; title: string; author: string; category: string; cover: string; file: string }
 export interface LibraryPayload { total_books: number; categories: { id: number; name: string }[]; results: BookItem[] }
@@ -210,3 +210,20 @@ export const apiShopItem = (id: number) => get<ShopItemDetail>(`/business/shop/$
 export const apiFreeClaims = () => get<{ results: ShopItem[] }>('/business/free-claims')
 export const apiBookings = () => get<{ results: BookingItem[] }>('/business/bookings')
 export const apiSellableForms = () => get<{ results: SellableForm[] }>('/business/forms')
+
+export interface CBTOptions {
+  allow_difficulty: boolean
+  allow_topic: boolean
+  allow_retake: boolean
+  default_count: number
+  min_count: number
+  max_count: number
+  default_minutes: number
+  grace_seconds: number
+  tab_warning: number
+  pre_test_message: string
+  pre_test_verse: string
+}
+
+export interface CBTHomeFull extends CBTHome { options: CBTOptions }
+export const apiCBTFull = () => get<CBTHomeFull>('/cbt')
