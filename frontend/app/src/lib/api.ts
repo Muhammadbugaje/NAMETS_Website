@@ -36,6 +36,9 @@ export interface Announcement {
   title: string
   slug: string
   content?: string
+  category?: string
+  publish_at?: string
+  image?: string
 }
 
 export interface Me {
@@ -76,3 +79,30 @@ export interface HomePayload {
 }
 
 export const apiHome = () => get<HomePayload>('/home')
+
+export interface AnnouncementDetail extends Announcement {
+  content: string
+  category: string
+  publish_at: string
+  image: string
+}
+
+export const apiAnnouncement = (slug: string) =>
+  get<AnnouncementDetail>(`/announcements/${slug}`)
+
+export interface EventDetail extends EventItem {
+  description: string
+  end_datetime: string
+  image: string
+  category: string
+}
+
+export const apiEvent = (slug: string) => get<EventDetail>(`/events/${slug}`)
+
+export interface CourseDetail extends Course {
+  course_type: string
+  tutors: { id: number; name: string; bio: string; photo: string }[]
+  materials: { id: number; title: string; file: string; description: string }[]
+}
+
+export const apiCourse = (slug: string) => get<CourseDetail>(`/courses/${slug}`)

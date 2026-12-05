@@ -159,6 +159,183 @@ def home(request):
     }
 
 
+def _media(field):
+    """URL for an ImageField/CloudinaryField value ('' when empty)."""
+    try:
+        return field.url if field else ''
+    except Exception:
+        return ''
+
+
+@api.get('/announcements/{slug}', response=dict, auth=None)
+def announcement_detail(request, slug):
+    a = Announcement.objects.filter(slug=slug, is_active=True).first()
+    if not a:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {
+        'id': a.id, 'title': a.title, 'slug': a.slug, 'category': a.category,
+        'publish_at': a.publish_at, 'image': _media(a.image),
+        'content': clean_html(a.content or ''),
+    }
+
+
+@api.get('/events/{slug}', response=dict, auth=None)
+def event_detail(request, slug):
+    e = Event.objects.filter(slug=slug, is_active=True).first()
+    if not e:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {
+        'id': e.id, 'title': e.title, 'slug': e.slug,
+        'description': clean_html(e.description or ''),
+        'start_datetime': e.start_datetime, 'end_datetime': e.end_datetime,
+        'location': e.location, 'image': _media(e.image),
+        'category': e.category.name if e.category else '',
+    }
+
+
+@api.get('/courses/{slug}', response=dict, auth=None)
+def course_detail(request, slug):
+    c = Course.objects.filter(slug=slug, is_active=True).first()
+    if not c:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {
+        'id': c.id, 'name': c.name, 'slug': c.slug,
+        'description': c.description, 'course_type': c.course_type,
+        'tutors': [{'id': t.id, 'name': t.name, 'bio': t.bio,
+                    'photo': _media(t.photo)} for t in c.tutors.all()],
+        'materials': [
+            {'id': m.id, 'title': m.title, 'file': _media(m.file),
+             'description': getattr(m, 'description', '')}
+            for m in c.materials.filter(is_active=True)[:50]
+        ],
+    }
+
+
+@api.get('/patrons', response=dict, auth=None)
+def patrons(request):
+    from community.models import Patron
+    qs = Patron.objects.filter(is_active=True).order_by('hierarchy_order', 'name')
+    return {'results': [
+        {'id': x.pk, 'name': x.name, 'slug': x.slug,
+         'designation': x.designation, 'bio': x.bio,
+         'image': _media(x.image)} for x in qs]}
+
+
+@api.get('/executives', response=dict, auth=None)
+def executives(request):
+    from community.models import Executive
+    qs = Executive.objects.filter(is_active=True).order_by('display_order', 'name')
+    return {'results': [
+        {'id': x.pk, 'name': x.name, 'role': x.role,
+         'photo': _media(x.photo), 'year': x.year,
+         'contribution_summary': x.contribution_summary} for x in qs]}
+
+
+@api.get('/developers', response=dict, auth=None)
+def developers(request):
+    from community.models import Developer
+    qs = Developer.objects.filter(is_active=True).order_by('display_order', 'name')
+    return {'results': [
+        {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
+         'photo': _media(x.photo), 'github_link': x.github_link,
+         'linkedin_link': x.linkedin_link} for x in qs]}
+
+
+@api.get('/about', response=dict, auth=None)
+def about(request):
+    from community.models import AboutPage
+    a = AboutPage.objects.first()
+    if not a:
+        return {}
+    return {'mission_statement': a.mission_statement,
+            'vision_statement': a.vision_statement,
+            'history': a.history, 'established_year': a.established_year}
+
+
+@api.get('/questions', response=dict, auth=None)
+def questions(request):
+    from community.models import Question
+    qs = Question.objects.filter(is_public=True).order_by('-submitted_at')[:100]
+    return {'results': [
+        {'id': q.pk, 'name': q.name, 'question_text': q.question_text,
+         'category': q.category, 'submitted_at': q.submitted_at}
+        for q in qs]}
+
+
+@api.get('/gallery', response=dict, auth=None)
+def gallery(request):
+    from gallery.models import Gallery
+    qs = Gallery.objects.all().order_by('-date', '-created_at')
+    out = []
+    for g in qs:
+        out.append({
+            'id': g.pk, 'title': g.title, 'description': g.description,
+            'date': g.date, 'cover_image': _media(g.cover_image),
+            'images': [
+                {'id': i.pk, 'image': _media(i.image), 'caption': i.caption}
+                for i in g.images.all().order_by('order', 'id')],
+        })
+    return {'results': out}
+
+
+@api.get('/lostfound', response=dict, auth=None)
+def lostfound(request):
+    from lostfound.models import Item
+    qs = Item.objects.filter(is_active=True).order_by('-reported_at')[:200]
+    return {'results': [
+        {'id': x.pk, 'title': x.title, 'description': x.description,
+         'image': _media(x.image), 'status': x.status, 'category': x.category,
+         'reported_at': x.reported_at} for x in qs]}
+
+
+@api.get('/mosque', response=dict, auth=None)
+def mosque(request):
+    from communications.models import MosqueInfo
+    m = MosqueInfo.objects.first()
+    if not m:
+        return {}
+    return {'location': m.location, 'description': m.description,
+            'imam_name': m.imam_name, 'contact_email': m.contact_email,
+            'contact_phone': m.contact_phone}
+
+
+@api.get('/prayer-times', response=dict, auth=None)
+def prayer_times_api(request):
+    from communications.selectors import get_today_prayer_schedule
+    s = get_today_prayer_schedule()
+    if not s:
+        return {'schedule': None}
+    names = [('Fajr', 'fajr'), ('Dhuhr', 'dhuhr'), ('Asr', 'asr'),
+             ('Maghrib', 'maghrib'), ('Isha', 'isha')]
+    return {'schedule': {
+        'date': s.date,
+        **{n: {'adhan': getattr(s, f'{k}_adhan').strftime('%H:%M'),
+               'iqama': getattr(s, f'{k}_iqama').strftime('%H:%M')}
+           for n, k in names}}}
+
+
+@api.get('/articles', response=dict, auth=None)
+def articles(request):
+    from communications.models import Article
+    qs = Article.objects.filter(is_active=True).order_by('-published_at')[:100]
+    return {'results': [
+        {'id': a.pk, 'title': a.title, 'slug': a.slug, 'category': a.category,
+         'author': a.author, 'content': clean_html(a.content or ''),
+         'image': _media(a.image), 'published_at': a.published_at}
+        for a in qs]}
+
+
+@api.get('/magazines', response=dict, auth=None)
+def magazines(request):
+    from communications.models import MagazineIssue
+    qs = MagazineIssue.objects.filter(is_active=True).order_by('-published_date')
+    return {'results': [
+        {'id': m.pk, 'title': m.title, 'slug': m.slug,
+         'description': m.description, 'cover_image': _media(m.cover_image),
+         'pdf': _media(m.pdf_file), 'published_date': m.published_date}
+        for m in qs]}
+
+
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------
