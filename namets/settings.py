@@ -661,9 +661,23 @@ LOGGING = {
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')  # Render terminates TLS
 USE_X_FORWARDED_HOST = False
 _PROD = not DEBUG
-SECURE_SSL_REDIRECT = os.environ.get('SECURE_SSL_REDIRECT', str(_PROD)) == 'True'
-SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', str(_PROD)) == 'True'
-CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', str(_PROD)) == 'True'
+
+
+def _env_bool(name, default):
+    """Bool env var where an EMPTY value means 'unset' (uses the default).
+
+    `os.environ.get(name, default)` treats `NAME=` as an explicit empty
+    string, which silently disabled HTTPS-only cookies in production.
+    """
+    value = os.environ.get(name, '')
+    if value == '':
+        return bool(default)
+    return value.strip().lower() == 'true'
+
+
+SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', _PROD)
+SESSION_COOKIE_SECURE = _env_bool('SESSION_COOKIE_SECURE', _PROD)
+CSRF_COOKIE_SECURE = _env_bool('CSRF_COOKIE_SECURE', _PROD)
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
 # S-18: pin the session lifetime explicitly (7 days, env-overridable) instead
