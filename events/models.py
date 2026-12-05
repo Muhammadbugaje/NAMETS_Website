@@ -129,3 +129,19 @@ class EventLink(models.Model):
 
 
         
+
+class EventPin(models.Model):
+    """A member pinned an event to their own dashboard (reminder)."""
+
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.CASCADE, related_name='pinned_events')
+    event = models.ForeignKey(
+        Event, on_delete=models.CASCADE, related_name='pins')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'event')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user} -> {self.event}'

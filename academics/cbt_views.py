@@ -1142,6 +1142,24 @@ def cbt_submit(request):
     }
     request.session.modified = True
 
+    # 6b. Save the attempt so the student can revisit it on the dashboard.
+    try:
+        from .models import CBTAttempt
+        CBTAttempt.objects.create(
+            user=request.user if getattr(request.user, 'is_authenticated', False) else None,
+            student_email=(test.get('student_email') or '')[:254],
+            student_name=(test.get('student_name') or '')[:200],
+            course=course,
+            course_name=(course.name if course else '')[:200],
+            score=result_core['score'],
+            total=result_core['total'],
+            percentage=result_core['percentage'],
+            difficulty=test.get('difficulty', 'mixed'),
+        )
+    except Exception:  # never break the exam submission for bookkeeping
+        import logging
+        logging.getLogger(__name__).exception('CBT attempt save failed')
+
     # 7. Clear the test but keep the result
     request.session.pop(CBT_TEST_KEY, None)
 

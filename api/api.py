@@ -736,3 +736,155 @@ def cbt_questions(request, course: str, limit: int = 100, offset: int = 0):
         for q in page['results']
     ]
     return page
+
+
+# ---------------------------------------------------------------------------
+# Member hub: everything that concerns the signed-in user
+# ---------------------------------------------------------------------------
+def _dt(v):
+    return v.isoformat() if v else None
+
+
+@api.get('/dashboard', response=dict, auth=AUTH)
+def member_dashboard(request):
+    from accounts.models import OfficeAssignment
+    from academics.models import (CBTAttempt, CompetitionResult,
+                                  IslamiyyaRegistration, Result)
+    from business.models import Booking, FormPurchase, FreeClaim, ShopOrder
+    from communications.models import Subscriber
+    from community.models import Answer, MembershipApplication, Question, TutorApplication
+    from events.models import EventPin
+
+    u = request.user
+    email = (u.email or '').lower()
+    matric = getattr(u, 'matric_number', '') or ''
+
+    sub = Subscriber.objects.filter(email__iexact=email).first()
+    pins = (EventPin.objects.filter(user=u).select_related('event')
+            .order_by('-created_at')[:20])
+
+    attempts = CBTAttempt.objects.filter(is_cleared=False).filter(
+        Q(user=u) | Q(student_email__iexact=email)).distinct()[:20]
+
+    result_q = Q()
+    if matric:
+        result_q |= Q(registration_number__iexact=matric)
+    if email:
+        result_q |= Q(student_email__iexact=email)
+    results = (Result.objects.filter(result_q).select_related('evaluation__course')
+               .order_by('-created_at')[:50] if result_q else Result.objects.none())
+
+    full_name = u.get_full_name()
+    comp = CompetitionResult.objects.filter(is_active=True)
+    if full_name:
+        comp = comp.filter(participant_name__icontains=full_name.split()[0])
+    else:
+        comp = CompetitionResult.objects.none()
+
+    orders = ShopOrder.objects.filter(buyer_email__iexact=email).order_by('-created_at')[:20]
+    claims = FreeClaim.objects.filter(claimant_email__iexact=email).order_by('-created_at')[:20]
+    bookings = Booking.objects.filter(booker_email__iexact=email).order_by('-created_at')[:20]
+    form_buys = FormPurchase.objects.filter(buyer_email__iexact=email).order_by('-created_at')[:20]
+
+    tutor_app = TutorApplication.objects.filter(email__iexact=email).order_by('-id')[:5]
+    member_app = MembershipApplication.objects.filter(email__iexact=email).order_by('-id')[:5]
+    isl = IslamiyyaRegistration.objects.filter(email__iexact=email).order_by('-id')[:5]
+
+    my_qs = Question.objects.filter(Q(email__iexact=email) if email else Q(pk__in=[])).order_by('-submitted_at')[:20]
+    answers = Answer.objects.filter(question__in=my_qs).select_related('question')
+
+    offices = OfficeAssignment.objects.filter(user=u, is_active=True).select_related('office')
+
+    return {
+        'profile': {
+            'id': u.id, 'email': u.email, 'full_name': full_name,
+            'kind': getattr(u, 'kind', 'student'),
+            'is_exco': getattr(u, 'kind', '') == 'exco',
+            'matric_number': matric, 'level': getattr(u, 'level', ''),
+            'department': u.department.name if getattr(u, 'department', None) else '',
+            'profile_completion': getattr(u, 'profile_completion_percentage', 0),
+            'offices': [{'id': a.office_id, 'name': a.office.name,
+                         'label': a.display_label} for a in offices],
+        },
+        'subscription': (
+            {'email': sub.email, 'notify_announcements': sub.notify_announcements,
+             'notify_events': sub.notify_events,
+             'notify_prayer_changes': sub.notify_prayer_changes}
+            if sub else None),
+        'pinned_events': [
+            {'pin_id': x.id, 'event_id': x.event_id, 'title': x.event.title,
+             'slug': x.event.slug, 'start': _dt(x.event.start_datetime),
+             'end': _dt(x.event.end_datetime), 'location': x.event.location}
+            for x in pins],
+        'cbt_attempts': [
+            {'id': a.id, 'course': a.course_name, 'score': a.score,
+             'total': a.total, 'percentage': a.percentage,
+             'taken_at': _dt(a.taken_at)} for a in attempts],
+        'exam_results': [
+            {'id': r.id, 'course': r.evaluation.course.name,
+             'evaluation': r.evaluation.title, 'marks': str(r.marks_obtained),
+             'grade': r.grade, 'created_at': _dt(r.created_at)} for r in results],
+        'competition_results': [
+            {'id': c.id, 'event': c.event_name, 'category': c.category,
+             'position': c.position, 'points': str(c.points or '')} for c in comp[:20]],
+        'purchases': {
+            'shop_orders': [
+                {'id': o.id, 'item': o.item.name, 'status': o.status,
+                 'total': str(o.total_amount), 'created_at': _dt(o.created_at),
+                 'collected_at': _dt(o.collected_at)} for o in orders],
+            'free_claims': [
+                {'id': o.id, 'item': o.item.name, 'status': o.status,
+                 'created_at': _dt(o.created_at)} for o in claims],
+            'bookings': [
+                {'id': o.id, 'title': o.listing.title, 'status': o.status,
+                 'created_at': _dt(o.created_at)} for o in bookings],
+            'form_purchases': [
+                {'id': o.id, 'form': o.form.title, 'status': o.status,
+                 'amount_paid': str(o.amount_paid), 'created_at': _dt(o.created_at)}
+                for o in form_buys],
+        },
+        'applications': {
+            'tutor': [{'id': a.id, 'status': 'processed' if a.is_processed else 'pending',
+                       'preferred_course': a.preferred_course} for a in tutor_app],
+            'membership': [{'id': a.id, 'status': 'processed' if a.is_processed else 'pending'} for a in member_app],
+            'islamiyya': [
+                {'id': a.id, 'application_id': a.application_id,
+                 'payment_status': a.payment_status,
+                 'session': a.session_settings.academic_session if a.session_settings else '',
+                 'created_at': _dt(getattr(a, 'registered_at', None) or getattr(a, 'created_at', None))}
+                for a in isl],
+        },
+        'questions': [
+            {'id': q.id, 'question': q.question_text, 'is_public': q.is_public,
+             'submitted_at': _dt(q.submitted_at),
+             'answers': [
+                 {'id': an.id, 'answer': an.answer_text,
+                  'answered_at': _dt(getattr(an, 'answered_at', None))}
+                 for an in answers if an.question_id == q.id]}
+            for q in my_qs],
+    }
+
+
+@api.post('/dashboard/pin/{event_id}', response=dict, auth=AUTH)
+def pin_event(request, event_id: int):
+    from events.models import Event, EventPin
+    ev = Event.objects.filter(pk=event_id, is_active=True).first()
+    if not ev:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    pin, created = EventPin.objects.get_or_create(user=request.user, event=ev)
+    if not created:
+        pin.delete()
+    return {'pinned': created, 'event_id': ev.id}
+
+
+@api.post('/dashboard/cbt/{attempt_id}/clear', response=dict, auth=AUTH)
+def clear_cbt(request, attempt_id: int):
+    from academics.models import CBTAttempt
+    a = CBTAttempt.objects.filter(pk=attempt_id).filter(
+        Q(user=request.user) | Q(student_email__iexact=request.user.email or '')).first()
+    if not a:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    a.is_cleared = True
+    a.save(update_fields=['is_cleared'])
+    return {'cleared': True, 'id': a.id}
+

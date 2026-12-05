@@ -1141,3 +1141,28 @@ class CBTViolation(models.Model):
     
     
     
+
+class CBTAttempt(models.Model):
+    """One saved CBT practice attempt so students can revisit/clear results."""
+
+    user = models.ForeignKey(
+        'accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='cbt_attempts')
+    student_email = models.EmailField(blank=True)
+    student_name = models.CharField(max_length=200, blank=True)
+    course = models.ForeignKey(
+        CBTCourse, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='attempts')
+    course_name = models.CharField(max_length=200, blank=True)
+    score = models.PositiveIntegerField(default=0)
+    total = models.PositiveIntegerField(default=0)
+    percentage = models.FloatField(default=0)
+    difficulty = models.CharField(max_length=20, blank=True)
+    taken_at = models.DateTimeField(default=timezone.now)
+    is_cleared = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-taken_at']
+
+    def __str__(self):
+        return f'{self.course_name} {self.score}/{self.total} ({self.taken_at:%Y-%m-%d})'

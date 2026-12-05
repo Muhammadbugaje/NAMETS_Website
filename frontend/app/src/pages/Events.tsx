@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, EventItem } from '../lib/api'
+import { api, apiPinEvent, EventItem } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { useCachedData } from '../lib/cache'
 
 type Tab = 'upcoming' | 'ongoing' | 'past'
 
 export default function Events() {
   const [tab, setTab] = useState<Tab>('upcoming')
+  const { user } = useAuth()
+  const [pinMsg, setPinMsg] = useState('')
   const { data, error: loadError } = useCachedData<EventItem[]>('events', async () => {
     const [up, past] = await Promise.all([api.events('upcoming'), api.events('past')])
     return [...up.results, ...past.results]
@@ -49,6 +52,7 @@ export default function Events() {
       </div>
 
       {error && <p className="text-danger">{error}</p>}
+      {pinMsg && <p className="subscription-note">{pinMsg}</p>}
 
       <div className="event-grid">
         {filtered.map((e) => (
@@ -67,6 +71,12 @@ export default function Events() {
               </div>
               <div className="footer">
                 <Link to={`/events/${e.slug}`} className="btn-detail">Details <i className="fas fa-arrow-right"></i></Link>
+                <button className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }}
+                        onClick={async () => {
+                          if (!user) { setPinMsg('Sign in to pin events.'); return }
+                          const r = await apiPinEvent(e.id)
+                          setPinMsg(r.pinned ? 'Pinned to your dashboard.' : 'Unpinned.')
+                        }}>📌 Pin</button>
               </div>
             </div>
           </div>

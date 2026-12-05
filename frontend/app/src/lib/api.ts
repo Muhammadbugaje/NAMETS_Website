@@ -227,3 +227,45 @@ export interface CBTOptions {
 
 export interface CBTHomeFull extends CBTHome { options: CBTOptions }
 export const apiCBTFull = () => get<CBTHomeFull>('/cbt')
+
+export interface DashboardPayload {
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; offices: { id: number; name: string; label: string }[] }
+  subscription: { email: string; notify_announcements: boolean; notify_events: boolean; notify_prayer_changes: boolean } | null
+  pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
+  cbt_attempts: { id: number; course: string; score: number; total: number; percentage: number; taken_at: string }[]
+  exam_results: { id: number; course: string; evaluation: string; marks: string; grade: string; created_at: string }[]
+  competition_results: { id: number; event: string; category: string; position: string; points: string }[]
+  purchases: {
+    shop_orders: { id: number; item: string; status: string; total: string; created_at: string; collected_at: string | null }[]
+    free_claims: { id: number; item: string; status: string; created_at: string }[]
+    bookings: { id: number; title: string; status: string; created_at: string }[]
+    form_purchases: { id: number; form: string; status: string; amount_paid: string; created_at: string }[]
+  }
+  applications: {
+    tutor: { id: number; status: string; preferred_course: string }[]
+    membership: { id: number; status: string }[]
+    islamiyya: { id: number; application_id: string; payment_status: string; session: string; created_at: string | null }[]
+  }
+  questions: { id: number; question: string; is_public: boolean; submitted_at: string; answers: { id: number; answer: string; answered_at: string | null }[] }[]
+}
+
+export const apiDashboard = () => get<DashboardPayload>('/dashboard', true)
+export const apiPinEvent = (eventId: number) =>
+  post<{ pinned: boolean; event_id: number }>(`/dashboard/pin/${eventId}`)
+export const apiClearCBT = (attemptId: number) =>
+  post<{ cleared: boolean; id: number }>(`/dashboard/cbt/${attemptId}/clear`)
+
+async function post<T>(path: string, body?: Record<string, unknown>): Promise<T> {
+  const token = await accessToken()
+  const res = await fetch(`/api/v1${path}`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!res.ok) throw new Error(`API ${res.status}`)
+  return (await res.json()) as T
+}
