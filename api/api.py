@@ -147,6 +147,7 @@ def home(request):
         'prayer': prayer,
         'pinned_announcements': [
             {'id': a.id, 'title': a.title, 'slug': a.slug,
+             'category': a.category, 'image': _media(a.image),
              'content': clean_html(a.content or '')}
             for a in get_pinned_announcements()[:3]
         ],

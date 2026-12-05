@@ -87,7 +87,7 @@ export interface HeroSlide {
 export interface HomePayload {
   hero_slides: HeroSlide[]
   prayer: Record<string, string> | null
-  pinned_announcements: { id: number; title: string; slug: string; content: string }[]
+  pinned_announcements: { id: number; title: string; slug: string; content: string; category?: string; image?: string }[]
   featured_event: EventItem | null
   upcoming_events: EventItem[]
   upcoming_sessions: { id: number; title: string; course: string; date: string; start_time: string; location: string }[]

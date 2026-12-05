@@ -3,8 +3,6 @@ import { Link } from 'react-router-dom'
 import { HomePayload, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 
-const PRAYERS = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const
-
 /* A small, deterministic Quran card (same markup/classes as the partial). */
 const REFS: [number, number][] = [
   [2, 286], [3, 139], [13, 28], [65, 3], [94, 6], [103, 3], [39, 53], [2, 152],
@@ -128,43 +126,76 @@ function SubscribeCard() {
 
 export default function Home() {
   const { data, error } = useCachedData<HomePayload>('home', apiHome)
+  const [heroIdx, setHeroIdx] = useState(0)
+
+  useEffect(() => {
+    const w = window as unknown as { Swiper?: new (sel: string, opts: object) => unknown }
+    if (w.Swiper && document.querySelector('.gallery-swiper')) {
+      new w.Swiper('.gallery-swiper', {
+        slidesPerView: 1,
+        spaceBetween: 16,
+        loop: true,
+        pagination: { el: '.swiper-pagination', clickable: true },
+        navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
+        breakpoints: { 720: { slidesPerView: 2 }, 1024: { slidesPerView: 3 } },
+        autoplay: false,
+      })
+    }
+  }, [data?.recent_gallery_images.length])
+
+  useEffect(() => {
+    const n = data?.hero_slides.length ?? 0
+    if (n < 2) return
+    const t = setInterval(() => setHeroIdx((i) => (i + 1) % n), 6000)
+    return () => clearInterval(t)
+  }, [data?.hero_slides.length])
 
   return (
     <>
       {data?.hero_slides?.length ? (
         <section className="hero-carousel" id="heroCarousel">
           <div className="hero-track">
-            <div className="hero-slide active">
-              {data.hero_slides[0].desktop_image && (
+            {data.hero_slides.map((slide, idx) => (
+            <div key={slide.id} className={`hero-slide ${idx === heroIdx ? 'active' : ''}`}>
+              {slide.desktop_image && (
                 <img className="hero-bg"
-                     src={data.hero_slides[0].desktop_image}
-                     srcSet={data.hero_slides[0].mobile_image
-                       ? `${data.hero_slides[0].mobile_image} 720w, ${data.hero_slides[0].desktop_image} 1920w`
+                     src={slide.desktop_image}
+                     srcSet={slide.mobile_image
+                       ? `${slide.mobile_image} 720w, ${slide.desktop_image} 1920w`
                        : undefined}
-                     sizes="100vw" alt={data.hero_slides[0].title || 'Hero slide'}
+                     sizes="100vw" alt={slide.title || 'Hero slide'}
                      onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
               )}
               <div className="hero-overlay"></div>
               <div className="hero-inner">
                 <div className="hero-content">
-                  {data.hero_slides[0].title && <h1 className="hero-title">{data.hero_slides[0].title}</h1>}
-                  {data.hero_slides[0].subtitle && <p className="hero-subtitle">{data.hero_slides[0].subtitle}</p>}
-                  {(data.hero_slides[0].primary_text || data.hero_slides[0].secondary_text) && (
+                  {slide.title && <h1 className="hero-title">{slide.title}</h1>}
+                  {slide.subtitle && <p className="hero-subtitle">{slide.subtitle}</p>}
+                  {(slide.primary_text || slide.secondary_text) && (
                     <div className="hero-actions">
-                      {data.hero_slides[0].primary_text && (
-                        <a href={data.hero_slides[0].primary_url} className="hero-btn primary">
-                          <span>{data.hero_slides[0].primary_text}</span><i className="fas fa-arrow-right"></i>
+                      {slide.primary_text && (
+                        <a href={slide.primary_url} className="hero-btn primary">
+                          <span>{slide.primary_text}</span><i className="fas fa-arrow-right"></i>
                         </a>
                       )}
-                      {data.hero_slides[0].secondary_text && (
-                        <a href={data.hero_slides[0].secondary_url} className="hero-btn ghost">
-                          <span>{data.hero_slides[0].secondary_text}</span><i className="fas fa-arrow-right"></i>
+                      {slide.secondary_text && (
+                        <a href={slide.secondary_url} className="hero-btn ghost">
+                          <span>{slide.secondary_text}</span><i className="fas fa-arrow-right"></i>
                         </a>
                       )}
                     </div>
                   )}
                 </div>
               </div>
+            </div>
+            ))}
+          </div>
+          <div className="hero-dots-wrap">
+            <div className="hero-dots">
+              {data.hero_slides.map((slide, idx) => (
+                <button key={slide.id} className={`hero-dot ${idx === heroIdx ? 'active' : ''}`}
+                        aria-label={`Slide ${idx + 1}`} onClick={() => setHeroIdx(idx)} />
+              ))}
             </div>
           </div>
         </section>
@@ -187,27 +218,17 @@ export default function Home() {
 
       {error && <p className="text-danger">{error}</p>}
 
-      {data?.prayer && (
-        <section className="prayer-strip glass-card">
-          <strong>Today&apos;s Prayer Times</strong>
-          <div className="prayer-times-row">
-            {PRAYERS.map((p) => (
-              <span key={p} className="prayer-time">
-                <span className="prayer-name">{p}</span>
-                <span className="prayer-clock">{data.prayer![p]}</span>
-              </span>
-            ))}
-          </div>
-        </section>
-      )}
-
       {!!data?.pinned_announcements.length && (
         <>
           <div className="section-heading reveal"><h2>Announcements</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-1">
             {data.pinned_announcements.map((a) => (
               <div key={a.id} className="glass-card hover-lift card-reveal">
+                {a.image && <img className="card-img" src={a.image} alt={a.title}
+                                 style={{ borderRadius: '14px 14px 0 0' }}
+                                 onError={(ev) => { ev.currentTarget.style.display = 'none' }} />}
                 <div className="card-body">
+                  {a.category && <span className="card-meta">{a.category}</span>}
                   <h3 className="card-title"><Link to={`/announcements/${a.slug}`}>{a.title}</Link></h3>
                   <p className="card-desc">{a.content.replace(/<[^>]+>/g, ' ').slice(0, 180)}</p>
                 </div>
@@ -278,6 +299,27 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="split-banner academic" style={{ ['--accent' as string]: '#0d7a6b' }}>
+        <div className="split-inner">
+          <div className="split-text" data-emoji="📖">
+            <span className="split-eyebrow">📖 NAMETS E-Library</span>
+            <h2 className="split-title">Books, References<br />&amp; Digital Resources</h2>
+            <p className="split-desc">
+              Browse our growing collection of academic books, Islamic references,
+              and study materials. Download instantly — free and open to all.
+            </p>
+            <div className="split-pills">
+              <span className="split-pill"><i className="fas fa-download"></i> Instant Download</span>
+              <span className="split-pill"><i className="fas fa-graduation-cap"></i> Academic Books</span>
+              <span className="split-pill"><i className="fas fa-quran"></i> Islamic References</span>
+              <span className="split-pill"><i className="fas fa-cloud"></i> Digital Copies</span>
+            </div>
+            <a href="/academics/library/" className="split-cta">Enter Library <i className="fas fa-arrow-right"></i></a>
+          </div>
+          <div className="split-visual"><span className="visual-emoji">📖</span></div>
+        </div>
+      </section>
+
       {!!data?.upcoming_sessions.length && (
         <>
           <div className="section-heading reveal"><h2>Upcoming Tutorials &amp; Islamiyya</h2><div className="section-heading-line"></div></div>
@@ -305,6 +347,9 @@ export default function Home() {
                   <span className={`badge badge-${i.status}`}>{i.status_display}</span>
                   <h3 className="card-title">{i.title}</h3>
                   <p className="card-desc">{i.description?.slice(0, 90)}</p>
+                </div>
+                <div className="card-footer">
+                  <Link to={`/lostfound/${i.id}`} className="btn btn-sm btn-primary">Details</Link>
                 </div>
               </div>
             ))}
@@ -374,13 +419,19 @@ export default function Home() {
       {!!data?.recent_gallery_images.length && (
         <section className="home-gallery reveal">
           <h2 className="section-title">Recent Moments</h2>
-          <div className="gallery-swiper" style={{ display: 'flex', gap: 16, overflowX: 'auto', scrollSnapType: 'x mandatory', paddingBottom: 8 }}>
-            {data.recent_gallery_images.map((g) => (
-              <figure key={g.id} style={{ minWidth: 280, scrollSnapAlign: 'start', margin: 0 }}>
-                <img src={g.image} alt={g.caption || g.gallery} style={{ width: '100%', borderRadius: 14 }} onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
-                {g.caption && <figcaption className="slide-caption">{g.caption}</figcaption>}
-              </figure>
-            ))}
+          <div className="swiper gallery-swiper">
+            <div className="swiper-wrapper">
+              {data.recent_gallery_images.map((g) => (
+                <div key={g.id} className="swiper-slide">
+                  <img src={g.image} alt={g.caption || g.gallery}
+                       onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
+                  {g.caption && <p className="slide-caption">{g.caption}</p>}
+                </div>
+              ))}
+            </div>
+            <div className="swiper-pagination"></div>
+            <div className="swiper-button-prev" style={{ color: 'rgba(0,0,0,0.5)' }}></div>
+            <div className="swiper-button-next" style={{ color: 'rgba(0,0,0,0.5)' }}></div>
           </div>
           <div className="text-center mt-md"><Link to="/gallery" className="btn btn-link">View Full Gallery →</Link></div>
         </section>

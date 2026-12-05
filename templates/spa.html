@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="{% static 'css/prayer_topbar.css' %}">
     <link rel="stylesheet" href="{% static 'academics/css/academics.css' %}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
     <link rel="stylesheet" href="{% static 'spa/app.css' %}" />
   </head>
   <body>
@@ -26,6 +27,7 @@
         supabaseAnonKey: "{{ supabase_anon_key|escapejs }}"
       };
     </script>
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
     <script type="module" src="{% static 'spa/app.js' %}"></script>
   </body>
 </html>
