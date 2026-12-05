@@ -26,11 +26,11 @@ export default function CourseDetail() {
 
       <div className="acad-body">
         <div className="quick-actions">
-          <a href={`/academics/courses/${c.slug}/materials/`} className="qa-card">
+          <a href={`/app/academics/courses/${c.slug}/materials`} className="qa-card">
             <div className="qa-icon mat">📚</div>
             <div className="qa-text"><strong>Materials</strong><span>Notes, past questions &amp; resources</span></div>
           </a>
-          <a href={`/academics/courses/${c.slug}/exams/`} className="qa-card">
+          <a href={`/app/academics/courses/${c.slug}/exams`} className="qa-card">
             <div className="qa-icon exam">📝</div>
             <div className="qa-text"><strong>Exams</strong><span>View all scheduled assessments</span></div>
           </a>

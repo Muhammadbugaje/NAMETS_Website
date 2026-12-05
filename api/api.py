@@ -239,6 +239,12 @@ def course_detail(request, slug):
              'start_time': x.start_time, 'location': x.location}
             for x in c.sessions.filter(is_active=True)[:20]
         ],
+        'evaluations': [
+            {'id': ev.id, 'title': ev.title, 'description': ev.description,
+             'date': ev.date, 'total_marks': ev.total_marks,
+             'is_active': ev.is_active}
+            for ev in c.evaluations.all()[:50]
+        ],
     }
 
 
