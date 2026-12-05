@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 
 export default function Login() {
@@ -38,6 +38,7 @@ export default function Login() {
         <button type="submit">Sign in</button>
       </form>
       <button className="google" onClick={google}>Continue with Google</button>
+      <p><Link to="/signup">New here? Create an account</Link></p>
       {message && <p className="error">{message}</p>}
     </section>
   )
