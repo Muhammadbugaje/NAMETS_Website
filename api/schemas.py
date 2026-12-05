@@ -18,6 +18,12 @@ class MeOut(BaseModel):
     is_staff: bool
     is_exco_candidate: bool = False  # D7: promotion is admin-driven; reads current state
     unread_notifications: int = 0
+    kind: str = ''
+    is_alumni: bool = False
+    matric_number: str = ''
+    department: str = ''
+    level: str = ''
+    profile_completion: int = 0
 
 
 class CourseOut(BaseModel):

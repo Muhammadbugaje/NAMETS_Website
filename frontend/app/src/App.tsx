@@ -1,5 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import Dashboard from './pages/Dashboard'
+import { AuthProvider } from './lib/auth'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Courses from './pages/Courses'
@@ -17,6 +19,7 @@ import {
 
 export default function App() {
   return (
+    <AuthProvider>
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -29,6 +32,7 @@ export default function App() {
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
         <Route path="/executives" element={<Executives />} />
@@ -42,5 +46,6 @@ export default function App() {
         <Route path="/magazines" element={<Magazines />} />
       </Routes>
     </Layout>
+    </AuthProvider>
   )
 }

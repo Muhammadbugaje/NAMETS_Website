@@ -19,7 +19,9 @@ R2_ON = dict(
 class StorageRouterTests(SimpleTestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix='namets_media_')
-        self.override = override_settings(MEDIA_ROOT=self.tmp)
+        # Force the local filesystem: never upload to Cloudinary/R2 in tests.
+        self.override = override_settings(MEDIA_ROOT=self.tmp,
+                                          CLOUDINARY_STORAGE={})
         self.override.enable()
         self.addCleanup(self.override.disable)
 

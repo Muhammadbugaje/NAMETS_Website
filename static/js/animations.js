@@ -86,10 +86,12 @@
 
     if (heroTitle) {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from(heroGeo,      { scale: 0, opacity: 0, duration: 1.2, stagger: 0.2 })
-        .from(heroTitle,    { y: 55, opacity: 0, duration: 0.85 }, '-=0.9')
-        .from(heroSubtitle, { y: 30, opacity: 0, duration: 0.7  }, '-=0.55')
-        .from(heroActions,  { y: 20, opacity: 0, duration: 0.6  }, '-=0.45');
+      tl.from(heroGeo, { scale: 0, opacity: 0, duration: 1.2, stagger: 0.2 });
+      tl.from(heroTitle, { y: 55, opacity: 0, duration: 0.85 }, '-=0.9');
+      // Guard: not every page with a hero title has a subtitle/actions block
+      // (gsap.from(null) throws "Cannot read properties of null (reading 'style')").
+      if (heroSubtitle) tl.from(heroSubtitle, { y: 30, opacity: 0, duration: 0.7 }, '-=0.55');
+      if (heroActions) tl.from(heroActions, { y: 20, opacity: 0, duration: 0.6 }, '-=0.45');
     }
 
     // --- Card grid stagger (skip if child of a grid handled separately) ---

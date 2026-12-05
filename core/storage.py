@@ -46,13 +46,27 @@ def r2_configured():
                 and getattr(settings, 'R2_ENDPOINT_URL', ''))
 
 
+def cloudinary_configured():
+    return bool(getattr(settings, 'CLOUDINARY_STORAGE', {}).get('CLOUD_NAME'))
+
+
+def hot_storage():
+    """Existing media lives on Cloudinary; new uploads prefer R2 (D5)."""
+    if r2_configured():
+        return R2MediaStorage()
+    if cloudinary_configured():
+        from cloudinary_storage.storage import MediaCloudinaryStorage
+        return MediaCloudinaryStorage()
+    return FileSystemStorage()
+
+
 class MediaRouter(Storage):
     """Route media by purpose: hot -> R2, cold/archive -> Cloudinary."""
 
     COLD_PREFIXES = ('cold/', 'archive/')
 
     def __init__(self):
-        self._hot = R2MediaStorage() if r2_configured() else FileSystemStorage()
+        self._hot = hot_storage()
         self._cold = CloudinaryColdStorage()
 
     def _select(self, name):

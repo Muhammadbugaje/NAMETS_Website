@@ -136,6 +136,12 @@ def home(request):
     ]
 
     featured = get_featured_events().first()
+    from community.selectors import get_featured_patron  # same helper the homepage uses
+    from communications.selectors import get_active_donation_campaigns
+    from gallery.selectors import get_recent_gallery_images
+    patron = get_featured_patron()
+    campaigns = list(get_active_donation_campaigns()[:1])
+    gallery_images = list(get_recent_gallery_images(6))
     return {
         'hero_slides': slides,
         'prayer': prayer,
@@ -159,9 +165,22 @@ def home(request):
             for x in get_upcoming_sessions()[:5]
         ],
         'recent_lost_found': [
-            {'id': i.id, 'title': i.title, 'location': i.location}
-            for i in get_recent_unclaimed(limit=4)
+            {'id': i.id, 'title': i.title, 
+             'description': i.description, 'image': _media(i.image),
+             'status': i.status,
+             'status_display': i.get_status_display()}
+            for i in get_recent_unclaimed(limit=1)
         ],
+        'featured_patron': (
+            {'id': patron.pk, 'name': patron.name,
+             'designation': patron.designation, 'bio': patron.bio,
+             'image': _media(patron.image)} if patron else None),
+        'active_campaigns': [
+            {'id': c.pk, 'title': c.title, 'description': c.description,
+             'goal_amount': str(c.goal_amount)} for c in campaigns],
+        'recent_gallery_images': [
+            {'id': g.pk, 'image': _media(g.image), 'caption': g.caption or '',
+             'gallery': g.gallery.title} for g in gallery_images],
     }
 
 
@@ -233,7 +252,8 @@ def executives(request):
     qs = Executive.objects.filter(is_active=True).order_by('display_order', 'name')
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role,
-         'photo': _media(x.photo), 'year': x.year,
+         'photo': _media(x.photo),
+         'year': x.year.year_label if x.year else '',
          'contribution_summary': x.contribution_summary} for x in qs]}
 
 
@@ -354,6 +374,12 @@ def me(request):
         'full_name': u.get_full_name() or u.username,
         'is_staff': u.is_staff,
         'unread_notifications': unread,
+        'kind': getattr(u, 'kind', 'student'),
+        'is_alumni': getattr(u, 'is_alumni', False),
+        'matric_number': getattr(u, 'matric_number', ''),
+        'department': u.department.name if getattr(u, 'department', None) else '',
+        'level': getattr(u, 'level', ''),
+        'profile_completion': getattr(u, 'profile_completion_percentage', 0),
     }
 
 

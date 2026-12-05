@@ -10,7 +10,9 @@ export default function Events() {
   const [tab, setTab] = useState<Tab>('upcoming')
 
   useEffect(() => {
-    api.events().then((p) => setItems(p.results)).catch((e) => setError(String(e)))
+    Promise.all([api.events('upcoming'), api.events('past')])
+      .then(([up, past]) => setItems([...up.results, ...past.results]))
+      .catch((e) => setError(String(e)))
   }, [])
 
   const now = Date.now()

@@ -44,16 +44,32 @@ export interface Announcement {
 export interface Me {
   id: number
   email: string
-  first_name: string
-  last_name: string
+  full_name: string
+  is_staff: boolean
+  unread_notifications: number
   kind: string
+  is_alumni: boolean
+  matric_number: string
+  department: string
+  level: string
+  profile_completion: number
+}
+
+export interface OwnResult {
+  course: string
+  evaluation: string
+  marks: string
+  grade: string
+  registration_number: string
 }
 
 export const api = {
   courses: () => get<Page<Course>>('/courses'),
-  events: () => get<Page<EventItem>>('/events'),
+  events: (when: 'upcoming' | 'past' = 'upcoming') =>
+    get<Page<EventItem>>(`/events?when=${when}`),
   announcements: () => get<Page<Announcement>>('/announcements'),
   me: () => get<Me>('/me', true),
+  myResults: () => get<Page<OwnResult>>('/results', true),
 }
 
 export interface HeroSlide {
@@ -75,7 +91,10 @@ export interface HomePayload {
   featured_event: EventItem | null
   upcoming_events: EventItem[]
   upcoming_sessions: { id: number; title: string; course: string; date: string; start_time: string; location: string }[]
-  recent_lost_found: { id: number; title: string; location: string }[]
+  recent_lost_found: { id: number; title: string; description: string; image: string; status: string; status_display: string }[]
+  featured_patron: { id: number; name: string; designation: string; bio: string; image: string } | null
+  active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
+  recent_gallery_images: { id: number; image: string; caption: string; gallery: string }[]
 }
 
 export const apiHome = () => get<HomePayload>('/home')

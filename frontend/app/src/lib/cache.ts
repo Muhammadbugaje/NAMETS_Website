@@ -1,0 +1,53 @@
+/**
+ * Instant-feel data layer.
+ *
+ * Every API response is cached in sessionStorage and painted IMMEDIATELY on
+ * the next visit, while a fresh copy loads in the background (stale-while-
+ * revalidate). This removes the "Loading…" flash the user saw: navigation
+ * back to a page is painted from cache in the same frame.
+ */
+import { useEffect, useState } from 'react'
+
+const PREFIX = 'namets:v1:'
+
+export function readCache<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(PREFIX + key)
+    return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+
+export function writeCache<T>(key: string, value: T): void {
+  try {
+    sessionStorage.setItem(PREFIX + key, JSON.stringify(value))
+  } catch {
+    /* storage full / disabled: caching is best-effort */
+  }
+}
+
+/**
+ * useCachedData('home', apiHome) -> { data, error, fresh }
+ * data is the cached copy instantly (if any), then the network copy.
+ */
+export function useCachedData<T>(key: string, load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(() => readCache<T>(key))
+  const [error, setError] = useState('')
+  const [fresh, setFresh] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    load()
+      .then((value) => {
+        if (!alive) return
+        setData(value)
+        setFresh(true)
+        writeCache(key, value)
+      })
+      .catch((e) => alive && setError(String(e)))
+    return () => { alive = false }
+  }, [key])
+
+  return { data, error, fresh }
+}

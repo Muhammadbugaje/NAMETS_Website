@@ -1,5 +1,6 @@
 import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../lib/auth'
 
 const NAV = [
   { label: 'Home', to: '/' },
@@ -65,6 +66,7 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
+  const { user, ready, signOut } = useAuth()
   return (
     <>
       <div id="scroll-progress" aria-hidden="true"></div>
@@ -78,6 +80,15 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
           <nav className="desktop-nav" aria-label="Main navigation">
             {NAV.map((item) => <NavItem key={item.label} item={item} />)}
+            {ready && (user ? (
+              <span className="auth-nav">
+                <Link to="/dashboard" className="nav-dashboard">Dashboard</Link>
+                <button className="nav-signout" onClick={signOut}
+                        title={user.email}>Sign out</button>
+              </span>
+            ) : (
+              <Link to="/login" className="nav-signin">Sign in</Link>
+            ))}
           </nav>
           <button className="menu-btn" aria-label="Open menu"
                   onClick={() => setDrawer(true)}>
@@ -102,6 +113,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           {DRAWER.map((d) => d.to
             ? <Link key={d.label} to={d.to} onClick={() => setDrawer(false)}>{d.label}</Link>
             : <a key={d.label} href={d.href}>{d.label}</a>)}
+          {user
+            ? <Link to="/dashboard" onClick={() => setDrawer(false)}>Dashboard</Link>
+            : <Link to="/login" onClick={() => setDrawer(false)}>Sign in</Link>}
         </nav>
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>

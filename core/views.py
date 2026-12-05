@@ -16,6 +16,7 @@ from gallery.selectors import get_recent_gallery_images
 
 
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.contrib import messages
 from django.shortcuts import render, redirect
 
@@ -35,6 +36,7 @@ def get_cached(key, func, timeout=60):
     return data
 
 
+@ensure_csrf_cookie
 def spa(request, rest=None):
     """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
     from django.conf import settings as dj_settings
