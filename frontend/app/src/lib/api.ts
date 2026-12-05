@@ -183,3 +183,17 @@ export interface IslamiyyaPayload {
 }
 
 export const apiIslamiyya = () => get<IslamiyyaPayload>('/islamiyya')
+
+export interface ApplyInfo {
+  tutor_open: boolean
+  membership_open: boolean
+  tutor_intro: string
+  membership_intro: string
+  skills: { id: number; name: string }[]
+  comfort_levels: [number, string][]
+  genders: [string, string][]
+  islamic_knowledge: [string, string][]
+  quran_memorization: [string, string][]
+}
+
+export const apiApply = () => get<ApplyInfo>('/apply')

@@ -532,7 +532,30 @@ def islamiyya_home(request):
         'courses': [{'id': c.pk, 'name': c.name} for c in courses],
         'levels': [['beginner', 'Beginner'], ['intermediate', 'Intermediate'],
                    ['advanced', 'Advanced']],
+        'genders': [['M', 'Male'], ['F', 'Female'], ['O', 'Other']],
+    }
+
+
+@api.get('/apply', response=dict, auth=None)
+def apply_info(request):
+    """Which applications are open + the skill choices."""
+    from community.models import Skill
+    from core.models import SiteSettings
+    st = SiteSettings.objects.first()
+    return {
+        'tutor_open': bool(st and st.tutor_applications_open),
+        'membership_open': bool(st and st.membership_applications_open),
+        'tutor_intro': st.tutor_intro_text if st else '',
+        'membership_intro': st.membership_intro_text if st else '',
+        'skills': [{'id': x.pk, 'name': x.name}
+                   for x in Skill.objects.filter(is_active=True)],
+        'comfort_levels': [[i, str(i)] for i in range(1, 6)],
         'genders': [['M', 'Male'], ['F', 'Female']],
+        'islamic_knowledge': [['beginner', 'Beginner'],
+                              ['intermediate', 'Intermediate'],
+                              ['advanced', 'Advanced']],
+        'quran_memorization': [['none', 'None'], ['some', 'Some Surahs'],
+                               ['half', 'Half'], ['whole', 'Whole Quran']],
     }
 
 
