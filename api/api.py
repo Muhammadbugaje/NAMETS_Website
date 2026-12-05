@@ -95,6 +95,70 @@ def announcements(request, limit: int = 20, offset: int = 0):
     return page
 
 
+@api.get('/home', response=dict, auth=None)
+def home(request):
+    """Homepage payload: hero slides, prayer strip and the public feed."""
+    from core.models import HeroSlide
+    from communications.selectors import (get_pinned_announcements,
+                                          get_today_prayer_schedule)
+    from events.selectors import get_featured_events, get_upcoming_events
+    from academics.selectors import get_upcoming_sessions
+    from lostfound.selectors import get_recent_unclaimed
+
+    schedule = get_today_prayer_schedule()
+    prayer = None
+    if schedule:
+        prayer = {
+            'date': schedule.date,
+            'Fajr': schedule.fajr_adhan.strftime('%H:%M'),
+            'Dhuhr': schedule.dhuhr_adhan.strftime('%H:%M'),
+            'Asr': schedule.asr_adhan.strftime('%H:%M'),
+            'Maghrib': schedule.maghrib_adhan.strftime('%H:%M'),
+            'Isha': schedule.isha_adhan.strftime('%H:%M'),
+        }
+
+    slides = [
+        {
+            'id': s.pk, 'title': s.title, 'subtitle': s.subtitle,
+            'desktop_image': s.desktop_url, 'mobile_image': s.mobile_url,
+            'primary_text': s.primary_button_text,
+            'primary_url': s.primary_button_url,
+            'secondary_text': s.secondary_button_text,
+            'secondary_url': s.secondary_button_url,
+        }
+        for s in HeroSlide.active()[:5]
+    ]
+
+    featured = get_featured_events().first()
+    return {
+        'hero_slides': slides,
+        'prayer': prayer,
+        'pinned_announcements': [
+            {'id': a.id, 'title': a.title, 'slug': a.slug,
+             'content': clean_html(a.content or '')}
+            for a in get_pinned_announcements()[:3]
+        ],
+        'featured_event': (
+            {'id': featured.id, 'title': featured.title,
+             'slug': featured.slug, 'start_datetime': featured.start_datetime,
+             'location': featured.location} if featured else None),
+        'upcoming_events': [
+            {'id': e.id, 'title': e.title, 'slug': e.slug,
+             'start_datetime': e.start_datetime, 'location': e.location}
+            for e in get_upcoming_events()[:3]
+        ],
+        'upcoming_sessions': [
+            {'id': x.id, 'title': x.title, 'course': x.course.name,
+             'date': x.date, 'start_time': x.start_time, 'location': x.location}
+            for x in get_upcoming_sessions()[:5]
+        ],
+        'recent_lost_found': [
+            {'id': i.id, 'title': i.title, 'location': i.location}
+            for i in get_recent_unclaimed(limit=4)
+        ],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------

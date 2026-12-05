@@ -8,14 +8,22 @@ export default function Courses() {
     api.courses().then((p) => setItems(p.results)).catch((e) => setError(String(e)))
   }, [])
   return (
-    <section>
-      <h1>Courses</h1>
-      {error && <p className="error">{error}</p>}
-      <ul className="cards">
+    <>
+      <div className="section-heading reveal"><h2>Academics</h2><div className="section-heading-line"></div></div>
+      {error && <p className="text-danger">{error}</p>}
+      <div className="card-grid-2">
         {items.map((c) => (
-          <li key={c.id} className="card"><strong>{c.name}</strong></li>
+          <div key={c.id} className="glass-card hover-lift card-reveal">
+            <div className="card-body">
+              <h3 className="card-title"><a href={`/academics/courses/${c.slug}/`}>{c.name}</a></h3>
+              <p className="card-desc">{c.description}</p>
+            </div>
+            <div className="card-footer">
+              <a href={`/academics/courses/${c.slug}/`} className="btn btn-primary btn-sm">Open Course</a>
+            </div>
+          </div>
         ))}
-      </ul>
-    </section>
+      </div>
+    </>
   )
 }

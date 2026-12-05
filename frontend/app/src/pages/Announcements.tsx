@@ -8,14 +8,19 @@ export default function Announcements() {
     api.announcements().then((p) => setItems(p.results)).catch((e) => setError(String(e)))
   }, [])
   return (
-    <section>
-      <h1>Announcements</h1>
-      {error && <p className="error">{error}</p>}
-      <ul className="cards">
+    <>
+      <div className="section-heading reveal"><h2>Announcements</h2><div className="section-heading-line"></div></div>
+      {error && <p className="text-danger">{error}</p>}
+      <div className="card-grid-1">
         {items.map((a) => (
-          <li key={a.id} className="card"><strong>{a.title}</strong></li>
+          <div key={a.id} className="glass-card hover-lift card-reveal">
+            <div className="card-body">
+              <h3 className="card-title"><a href={`/communications/announcements/${a.slug}/`}>{a.title}</a></h3>
+              <p className="card-desc">{(a.content || '').replace(/<[^>]+>/g, ' ').slice(0, 200)}</p>
+            </div>
+          </div>
         ))}
-      </ul>
-    </section>
+      </div>
+    </>
   )
 }

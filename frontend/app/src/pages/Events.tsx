@@ -8,17 +8,20 @@ export default function Events() {
     api.events().then((p) => setItems(p.results)).catch((e) => setError(String(e)))
   }, [])
   return (
-    <section>
-      <h1>Events</h1>
-      {error && <p className="error">{error}</p>}
-      <ul className="cards">
+    <>
+      <div className="section-heading reveal"><h2>Events</h2><div className="section-heading-line"></div></div>
+      {error && <p className="text-danger">{error}</p>}
+      <div className="card-grid-2">
         {items.map((e) => (
-          <li key={e.id} className="card">
-            <strong>{e.title}</strong>
-            <span>{new Date(e.start_datetime).toLocaleString()} · {e.location}</span>
-          </li>
+          <div key={e.id} className="glass-card hover-lift card-reveal-s">
+            <div className="card-body">
+              <span className="card-meta">{new Date(e.start_datetime).toLocaleDateString()}</span>
+              <h3 className="card-title"><a href={`/events/${e.slug}/`}>{e.title}</a></h3>
+              <p className="card-desc"><i className="fas fa-location-dot"></i> {e.location}</p>
+            </div>
+          </div>
         ))}
-      </ul>
-    </section>
+      </div>
+    </>
   )
 }

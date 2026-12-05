@@ -52,3 +52,27 @@ export const api = {
   announcements: () => get<Page<Announcement>>('/announcements'),
   me: () => get<Me>('/me', true),
 }
+
+export interface HeroSlide {
+  id: number
+  title: string
+  subtitle: string
+  desktop_image: string
+  mobile_image: string
+  primary_text: string
+  primary_url: string
+  secondary_text: string
+  secondary_url: string
+}
+
+export interface HomePayload {
+  hero_slides: HeroSlide[]
+  prayer: Record<string, string> | null
+  pinned_announcements: { id: number; title: string; slug: string; content: string }[]
+  featured_event: EventItem | null
+  upcoming_events: EventItem[]
+  upcoming_sessions: { id: number; title: string; course: string; date: string; start_time: string; location: string }[]
+  recent_lost_found: { id: number; title: string; location: string }[]
+}
+
+export const apiHome = () => get<HomePayload>('/home')
