@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { CourseDetail as Detail, apiCourse } from '../lib/api'
+import { CourseDetail as Detail, apiCourse, apiEnrollTutorial } from '../lib/api'
+import { useAuth } from '../lib/auth'
 
 export default function CourseDetail() {
   const { slug } = useParams()
   const [c, setC] = useState<Detail | null>(null)
   const [error, setError] = useState('')
+  const [enrollMsg, setEnrollMsg] = useState('')
+  const { user } = useAuth()
 
   useEffect(() => {
     if (slug) apiCourse(slug).then(setC).catch((e) => setError(String(e)))
@@ -82,7 +85,16 @@ export default function CourseDetail() {
 
         <div className="bottom-actions">
           <Link to="/academics" className="btn-back">← Back to Courses</Link>
+          <button className="btn btn-primary" style={{ marginLeft: 12 }}
+                  onClick={async () => {
+                    if (!user) { setEnrollMsg('Sign in to enroll in this tutorial.'); return }
+                    const r = await apiEnrollTutorial(c.slug)
+                    setEnrollMsg(r.enrolled
+                      ? `Enrolled in ${r.course}. Your class reminders are on your dashboard.`
+                      : `Left ${r.course}.`)
+                  }}>🎓 Enroll in this tutorial</button>
         </div>
+        {enrollMsg && <p className="subscription-note">{enrollMsg}</p>}
       </div>
     </>
   )

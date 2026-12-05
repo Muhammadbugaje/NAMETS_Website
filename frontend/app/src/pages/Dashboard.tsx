@@ -142,6 +142,29 @@ export default function Dashboard() {
         </div>
       </Section>
 
+      <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll.">
+        <div className="card-grid-2">
+          {d?.tutorials.map((t) => (
+            <div key={t.id} className="glass-card card-reveal"><div className="card-body">
+              <span className="card-meta">Enrolled</span>
+              <h3 className="card-title"><Link to={`/academics/courses/${t.slug}`}>{t.course}</Link></h3>
+              <p className="card-desc"><Status s={t.status} /></p>
+            </div></div>
+          ))}
+        </div>
+      </Section>
+
+      <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials.">
+        <div className="glass-card card-reveal"><div className="card-body">
+          {d?.class_reminders.map((x) => (
+            <p key={x.id} className="card-desc">
+              <strong>{new Date(x.date).toLocaleDateString()}</strong> {x.start_time} · {x.course}
+              {x.title ? ` · ${x.title}` : ''} {x.location ? ` · ${x.location}` : ''}
+            </p>
+          ))}
+        </div></div>
+      </Section>
+
       <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet.">
         <div className="glass-card card-reveal"><div className="card-body">
           <table className="table">

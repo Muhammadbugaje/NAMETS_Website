@@ -795,6 +795,15 @@ def member_dashboard(request):
 
     offices = OfficeAssignment.objects.filter(user=u, is_active=True).select_related('office')
 
+    from academics.models import Session as ClassSession, TutorialEnrollment
+    from django.utils import timezone as dj_timezone
+    enrollments = TutorialEnrollment.objects.filter(
+        user=u, status='enrolled').select_related('course')
+    reminders = ClassSession.objects.filter(
+        course__in=[e.course for e in enrollments],
+        is_active=True, date__gte=dj_timezone.localdate()
+    ).select_related('course').order_by('date', 'start_time')[:20]
+
     return {
         'profile': {
             'id': u.id, 'email': u.email, 'full_name': full_name,
@@ -854,6 +863,13 @@ def member_dashboard(request):
                  'created_at': _dt(getattr(a, 'registered_at', None) or getattr(a, 'created_at', None))}
                 for a in isl],
         },
+        'tutorials': [
+            {'id': e.id, 'course': e.course.name, 'slug': e.course.slug,
+             'status': e.status} for e in enrollments],
+        'class_reminders': [
+            {'id': x.id, 'course': x.course.name, 'title': x.title,
+             'date': x.date.isoformat(), 'start_time': x.start_time.strftime('%H:%M'),
+             'location': x.location} for x in reminders],
         'questions': [
             {'id': q.id, 'question': q.question_text, 'is_public': q.is_public,
              'submitted_at': _dt(q.submitted_at),
@@ -875,6 +891,20 @@ def pin_event(request, event_id: int):
     if not created:
         pin.delete()
     return {'pinned': created, 'event_id': ev.id}
+
+
+@api.post('/tutorials/{slug}/enroll', response=dict, auth=AUTH)
+def enroll_tutorial(request, slug: str):
+    from academics.models import Course, TutorialEnrollment
+    course = Course.objects.filter(slug=slug, is_active=True).first()
+    if not course:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    enr, created = TutorialEnrollment.objects.get_or_create(
+        user=request.user, course=course)
+    if not created:
+        enr.delete()
+        return {'enrolled': False, 'course': course.name}
+    return {'enrolled': True, 'course': course.name}
 
 
 @api.post('/dashboard/cbt/{attempt_id}/clear', response=dict, auth=AUTH)

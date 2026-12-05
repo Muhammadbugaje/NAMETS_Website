@@ -1166,3 +1166,29 @@ class CBTAttempt(models.Model):
 
     def __str__(self):
         return f'{self.course_name} {self.score}/{self.total} ({self.taken_at:%Y-%m-%d})'
+
+
+class TutorialEnrollment(models.Model):
+    """A student enrolled to take a tutorial course (not as a tutor)."""
+
+    STATUS_CHOICES = [
+        ('enrolled', 'Enrolled'),
+        ('completed', 'Completed'),
+        ('cancelled', 'Cancelled'),
+    ]
+
+    user = models.ForeignKey(
+        'accounts.User', on_delete=models.CASCADE,
+        related_name='tutorial_enrollments')
+    course = models.ForeignKey(
+        Course, on_delete=models.CASCADE, related_name='enrollments')
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES,
+                              default='enrolled')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('user', 'course')
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.user} enrolled in {self.course}'

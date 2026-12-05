@@ -246,6 +246,8 @@ export interface DashboardPayload {
     membership: { id: number; status: string }[]
     islamiyya: { id: number; application_id: string; payment_status: string; session: string; created_at: string | null }[]
   }
+  tutorials: { id: number; course: string; slug: string; status: string }[]
+  class_reminders: { id: number; course: string; title: string; date: string; start_time: string; location: string }[]
   questions: { id: number; question: string; is_public: boolean; submitted_at: string; answers: { id: number; answer: string; answered_at: string | null }[] }[]
 }
 
@@ -254,6 +256,8 @@ export const apiPinEvent = (eventId: number) =>
   post<{ pinned: boolean; event_id: number }>(`/dashboard/pin/${eventId}`)
 export const apiClearCBT = (attemptId: number) =>
   post<{ cleared: boolean; id: number }>(`/dashboard/cbt/${attemptId}/clear`)
+export const apiEnrollTutorial = (slug: string) =>
+  post<{ enrolled: boolean; course: string }>(`/tutorials/${slug}/enroll`)
 
 async function post<T>(path: string, body?: Record<string, unknown>): Promise<T> {
   const token = await accessToken()
