@@ -159,3 +159,16 @@ export interface LibraryPayload { total_books: number; categories: { id: number;
 export const apiCBT = () => get<CBTHome>('/cbt')
 export const apiLibrary = (q = '', category = 0) =>
   get<LibraryPayload>(`/library?q=${encodeURIComponent(q)}&category=${category}`)
+
+export interface ShopItem { id: number; name: string; description: string; price: string; is_free: boolean; image: string; stock: number }
+export interface BusinessPayload { shop_items: ShopItem[]; free_items: ShopItem[]; bookings: { id: number; title: string; description: string; price: string; date_time: string | null; image: string }[] }
+export interface DonationCampaign { id: number; title: string; description: string; goal_amount: string; bank_details: string }
+export interface ResourceItem { id: number; title: string; description: string; file: string; submitted_at: string }
+export interface CompetitionResult { id: number; event: string; category: string; position: string; participant: string; department: string; points: string; year: string }
+export interface LostFoundDetail extends LostFoundItem { status_display: string }
+
+export const apiBusiness = () => get<BusinessPayload>('/business')
+export const apiDonations = () => get<{ results: DonationCampaign[] }>('/donations')
+export const apiResources = (q = '') => get<{ results: ResourceItem[] }>(`/resources?q=${encodeURIComponent(q)}`)
+export const apiCompetitionResults = () => get<{ results: CompetitionResult[]; events: string[] }>('/competition-results')
+export const apiLostFoundDetail = (id: number) => get<LostFoundDetail>(`/lostfound/${id}`)

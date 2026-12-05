@@ -412,6 +412,100 @@ def library(request, q: str = '', category: int = 0):
     }
 
 
+@api.get('/business', response=dict, auth=None)
+def business_hub(request):
+    """Business landing payload (shop / free claims / bookings)."""
+    from business.models import ShopItem, BookingListing
+    shop = ShopItem.objects.filter(
+        is_active=True, is_public=True, available_quantity__gt=0
+    ).order_by('-created_at')[:12]
+    free = ShopItem.objects.filter(
+        is_active=True, is_public=True, is_free=True,
+        available_quantity__gt=0).order_by('-created_at')[:6]
+    bookings = BookingListing.objects.filter(
+        is_active=True, is_public=True, quantity_available__gt=0
+    ).order_by('-date_time', '-created_at')[:6]
+
+    def item(x):
+        return {'id': x.pk, 'name': x.name,
+                'description': getattr(x, 'description', ''),
+                'price': str(x.price), 'is_free': x.is_free,
+                'image': _media(getattr(x, 'image', None)),
+                'stock': x.available_quantity}
+
+    return {
+        'shop_items': [item(x) for x in shop],
+        'free_items': [item(x) for x in free],
+        'bookings': [
+            {'id': b.pk, 'title': b.title,
+             'description': getattr(b, 'description', ''),
+             'price': str(getattr(b, 'price', '')),
+             'date_time': getattr(b, 'date_time', None),
+             'image': _media(getattr(b, 'image', None))}
+            for b in bookings],
+    }
+
+
+@api.get('/donations', response=dict, auth=None)
+def donations(request):
+    from communications.selectors import get_active_donation_campaigns
+    return {'results': [
+        {'id': c.pk, 'title': c.title, 'description': c.description,
+         'goal_amount': str(c.goal_amount), 'bank_details': c.bank_details}
+        for c in get_active_donation_campaigns()]}
+
+
+@api.get('/resources', response=dict, auth=None)
+def resources(request, q: str = ''):
+    from academics.models import UserResourceSubmission
+    qs = UserResourceSubmission.objects.filter(
+        status='approved').order_by('-submitted_at')
+    if q:
+        qs = qs.filter(Q(title__icontains=q) | Q(description__icontains=q))
+    return {'results': [
+        {'id': r.pk, 'title': r.title,
+         'description': getattr(r, 'description', ''),
+         'file': _media(getattr(r, 'file', None)),
+         'submitted_at': r.submitted_at} for r in qs[:100]]}
+
+
+@api.get('/competition-results', response=dict, auth=None)
+def competition_results(request):
+    from academics.models import CompetitionResult
+    qs = CompetitionResult.objects.filter(is_active=True)
+    return {'results': [
+        {'id': c.pk, 'event': c.event_name, 'category': c.category,
+         'position': c.position, 'participant': c.participant_name,
+         'department': c.department, 'points': str(c.points or ''),
+         'year': c.year} for c in qs[:300]],
+        'events': sorted(set(qs.values_list('event_name', flat=True)))}
+
+
+@api.get('/lostfound/{item_id}', response=dict, auth=None)
+def lostfound_detail(request, item_id: int):
+    from lostfound.models import Item
+    i = Item.objects.filter(pk=item_id, is_active=True).first()
+    if not i:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {'id': i.pk, 'title': i.title, 'description': i.description,
+            'image': _media(i.image), 'status': i.status,
+            'status_display': i.get_status_display(), 'category': i.category,
+            'reported_at': i.reported_at}
+
+
+@api.get('/library/{book_id}', response=dict, auth=None)
+def library_detail(request, book_id: int):
+    from academics.models import Book
+    b = Book.objects.filter(pk=book_id).first()
+    if not b:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
+            'description': getattr(b, 'description', ''),
+            'cover': _media(getattr(b, 'cover', None)),
+            'file': _media(getattr(b, 'file', None)),
+            'category': b.category.name if getattr(b, 'category_id', None) else ''}
+
+
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------

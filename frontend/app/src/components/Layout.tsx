@@ -1,6 +1,28 @@
 import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { prefetch } from '../lib/cache'
+import {
+  api, apiAbout, apiExecutives, apiGallery, apiLostFound, apiMosque,
+  apiPatrons, apiPrayerTimes, apiQuestions,
+} from '../lib/api'
+
+// Warm the data cache as soon as the user hovers a nav link.
+// key must equal the cache key the page itself uses
+const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = {
+  '/': { key: 'home', load: () => api.courses() },
+  '/events': { key: 'events', load: () => api.events('upcoming') },
+  '/announcements': { key: 'announcements', load: () => api.announcements() },
+  '/academics': { key: 'academics-courses', load: () => api.courses() },
+  '/patrons': { key: 'patrons', load: () => apiPatrons() },
+  '/executives': { key: 'executives', load: () => apiExecutives() },
+  '/about': { key: 'about', load: () => apiAbout() },
+  '/questions': { key: 'questions', load: () => apiQuestions() },
+  '/gallery': { key: 'gallery', load: () => apiGallery() },
+  '/lostfound': { key: 'lostfound', load: () => apiLostFound() },
+  '/mosque': { key: 'mosque', load: () => apiMosque() },
+  '/prayer-times': { key: 'prayer-times', load: () => apiPrayerTimes() },
+}
 
 const NAV = [
   { label: 'Home', to: '/' },
@@ -59,7 +81,10 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
     )
   }
   if ('to' in item && item.to) {
-    return <Link to={item.to}>{item.label}</Link>
+    const warm = PREFETCH[item.to]
+    return <Link to={item.to}
+      onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
+      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{item.label}</Link>
   }
   return <a href={(item as { href: string }).href}>{item.label}</a>
 }

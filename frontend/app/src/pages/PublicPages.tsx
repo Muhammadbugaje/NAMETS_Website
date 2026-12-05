@@ -6,11 +6,11 @@ import {
   apiPatrons, apiPrayerTimes, apiQuestions, Executive, GalleryItem,
   LostFoundItem, MagazineItem, MosqueInfo, Patron, PrayerDay, QuestionItem,
 } from '../lib/api'
+import { useCachedData } from '../lib/cache'
 
-function useData<T>(load: () => Promise<T>) {
-  const [data, setData] = useState<T | null>(null)
-  const [error, setError] = useState('')
-  useEffect(() => { load().then(setData).catch((e) => setError(String(e))) }, [])
+function useData<T>(key: string, load: () => Promise<T>) {
+  // Cache-backed: revisits paint instantly from sessionStorage, then refresh.
+  const { data, error } = useCachedData<T>(key, load)
   return { data, error }
 }
 
@@ -19,7 +19,7 @@ const ErrorLine = ({ error }: { error: string }) =>
   error ? <p className="text-danger">{error}</p> : null
 
 export function Patrons() {
-  const { data, error } = useData(apiPatrons)
+  const { data, error } = useData('patrons', apiPatrons)
   return (<>
     <PageHero badge="Our Guides" title="Patrons" subtitle="The respected patrons of NAMETS." />
     <ErrorLine error={error} />
@@ -41,7 +41,7 @@ export function Patrons() {
 }
 
 export function Executives() {
-  const { data, error } = useData(apiExecutives)
+  const { data, error } = useData('executives', apiExecutives)
   return (<>
     <PageHero badge="Leadership" title="Executives" subtitle="The NAMETS executive council." />
     <ErrorLine error={error} />
@@ -63,7 +63,7 @@ export function Executives() {
 }
 
 export function Developers() {
-  const { data, error } = useData(apiDevelopers)
+  const { data, error } = useData('developers', apiDevelopers)
   return (<>
     <PageHero badge="Tech Team" title="Developers" subtitle="The people who build and maintain the NAMETS platform." />
     <ErrorLine error={error} />
@@ -89,7 +89,7 @@ export function Developers() {
 }
 
 export function About() {
-  const { data, error } = useData(apiAbout)
+  const { data, error } = useData('about', apiAbout)
   const a = data as AboutInfo | null
   return (<>
     <PageHero badge="Who We Are" title="About NAMETS" subtitle="National Association of Muslim Engineering and Technology Students." />
@@ -106,7 +106,7 @@ export function About() {
 }
 
 export function Questions() {
-  const { data, error } = useData(apiQuestions)
+  const { data, error } = useData('questions', apiQuestions)
   return (<>
     <PageHero badge="Ask & Learn" title="Q&A" subtitle="Questions from the community, answered by NAMETS." />
     <ErrorLine error={error} />
@@ -128,7 +128,7 @@ export function Questions() {
 }
 
 export function Gallery() {
-  const { data, error } = useData(apiGallery)
+  const { data, error } = useData('gallery', apiGallery)
   return (<>
     <PageHero badge="Memories" title="Gallery" subtitle="Moments from NAMETS programs and events." />
     <ErrorLine error={error} />
@@ -150,7 +150,7 @@ export function Gallery() {
 }
 
 export function LostFound() {
-  const { data, error } = useData(apiLostFound)
+  const { data, error } = useData('lostfound', apiLostFound)
   return (<>
     <PageHero badge="Lost & Found" title="Lost & Found" subtitle="Report lost items or help return found ones." />
     <ErrorLine error={error} />
@@ -172,7 +172,7 @@ export function LostFound() {
 }
 
 export function Mosque() {
-  const { data, error } = useData(apiMosque)
+  const { data, error } = useData('mosque', apiMosque)
   const m = data as MosqueInfo | null
   return (<>
     <PageHero badge="The Masjid" title="NAMETS Mosque" subtitle="Our campus mosque and prayer community." />
@@ -193,7 +193,7 @@ export function Mosque() {
 }
 
 export function PrayerTimes() {
-  const { data, error } = useData(apiPrayerTimes)
+  const { data, error } = useData('prayer-times', apiPrayerTimes)
   const s = data?.schedule as PrayerDay | null | undefined
   const names = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const
   return (<>
@@ -218,7 +218,7 @@ export function PrayerTimes() {
 }
 
 export function Articles() {
-  const { data, error } = useData(apiArticles)
+  const { data, error } = useData('articles', apiArticles)
   return (<>
     <PageHero badge="Read" title="Articles" subtitle="Writings from the NAMETS community." />
     <ErrorLine error={error} />
@@ -239,7 +239,7 @@ export function Articles() {
 }
 
 export function Magazines() {
-  const { data, error } = useData(apiMagazines)
+  const { data, error } = useData('magazines', apiMagazines)
   return (<>
     <PageHero badge="Publications" title="Magazine" subtitle="NAMETS magazine issues." />
     <ErrorLine error={error} />

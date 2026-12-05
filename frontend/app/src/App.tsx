@@ -21,6 +21,10 @@ import {
   About, Articles, Developers, Executives, Gallery, LostFound,
   Magazines, Mosque, Patrons, PrayerTimes, Questions,
 } from './pages/PublicPages'
+import {
+  AskQuestion, Business, CompetitionResults, Donations, LostFoundDetail,
+  MagazineDetail, Resources,
+} from './pages/MorePages'
 
 export default function App() {
   return (
@@ -54,6 +58,13 @@ export default function App() {
         <Route path="/prayer-times" element={<PrayerTimes />} />
         <Route path="/articles" element={<Articles />} />
         <Route path="/magazines" element={<Magazines />} />
+        <Route path="/business" element={<Business />} />
+        <Route path="/donations" element={<Donations />} />
+        <Route path="/resources" element={<Resources />} />
+        <Route path="/competition-results" element={<CompetitionResults />} />
+        <Route path="/lostfound/:id" element={<LostFoundDetail />} />
+        <Route path="/magazines/:slug" element={<MagazineDetail />} />
+        <Route path="/ask" element={<AskQuestion />} />
       </Routes>
     </Layout>
     </AuthProvider>

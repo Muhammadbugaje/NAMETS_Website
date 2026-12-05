@@ -1,20 +1,19 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Announcement, api } from '../lib/api'
+import { useCachedData } from '../lib/cache'
 
 const CATEGORIES: Record<string, string> = {
   general: 'General', ramadan: 'Ramadan', taaleem: 'Ta\u2019aleem', sale: 'Lapcoat / Sales',
 }
 
 export default function Announcements() {
-  const [items, setItems] = useState<Announcement[]>([])
-  const [error, setError] = useState('')
+  const { data, error: loadError } = useCachedData<Announcement[]>(
+    'announcements', async () => (await api.announcements()).results)
+  const items = data ?? []
+  const error = loadError
   const [q, setQ] = useState('')
   const [category, setCategory] = useState('')
-
-  useEffect(() => {
-    api.announcements().then((p) => setItems(p.results)).catch((e) => setError(String(e)))
-  }, [])
 
   const filtered = useMemo(() => items.filter((a) =>
     (!q || a.title.toLowerCase().includes(q.toLowerCase())) &&

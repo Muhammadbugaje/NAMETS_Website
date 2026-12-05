@@ -1,19 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, EventItem } from '../lib/api'
+import { useCachedData } from '../lib/cache'
 
 type Tab = 'upcoming' | 'ongoing' | 'past'
 
 export default function Events() {
-  const [items, setItems] = useState<EventItem[]>([])
-  const [error, setError] = useState('')
   const [tab, setTab] = useState<Tab>('upcoming')
-
-  useEffect(() => {
-    Promise.all([api.events('upcoming'), api.events('past')])
-      .then(([up, past]) => setItems([...up.results, ...past.results]))
-      .catch((e) => setError(String(e)))
-  }, [])
+  const { data, error: loadError } = useCachedData<EventItem[]>('events', async () => {
+    const [up, past] = await Promise.all([api.events('upcoming'), api.events('past')])
+    return [...up.results, ...past.results]
+  })
+  const items = data ?? []
+  const error = loadError
 
   const now = Date.now()
   const filtered = useMemo(() => items.filter((e) => {

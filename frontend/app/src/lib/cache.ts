@@ -51,3 +51,9 @@ export function useCachedData<T>(key: string, load: () => Promise<T>) {
 
   return { data, error, fresh }
 }
+
+/** Warm the cache for a route the user is hovering/touching. */
+export function prefetch<T>(key: string, load: () => Promise<T>): void {
+  if (readCache<T>(key) !== null) return
+  load().then((value) => writeCache(key, value)).catch(() => { /* best effort */ })
+}
