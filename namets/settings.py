@@ -309,6 +309,16 @@ class N8NAuthentication(BaseAuthentication):
 N8N_API_TOKEN = os.environ.get('N8N_API_TOKEN', '')
 
 N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
+
+# Supabase (Phase 5 auth): the SPA logs in via Supabase Auth; Django verifies
+# the access token against the project's JWKS.
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
+SUPABASE_JWKS_URL = os.environ.get(
+    'SUPABASE_JWKS_URL',
+    SUPABASE_URL + '/auth/v1/.well-known/jwks.json' if SUPABASE_URL else '')
+SUPABASE_JWT_AUD = os.environ.get('SUPABASE_JWT_AUD', 'authenticated')
+SUPABASE_JWT_ISSUER = os.environ.get(
+    'SUPABASE_JWT_ISSUER', SUPABASE_URL + '/auth/v1' if SUPABASE_URL else '')
 WEBHOOK_SECRET = os.environ.get('WEBHOOK_SECRET', '')
 
 

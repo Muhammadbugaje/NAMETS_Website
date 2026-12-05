@@ -2,7 +2,7 @@
 
 Conventions:
 - Versioned at /api/v1/; OpenAPI auto-generated (/api/v1/openapi.json, /docs).
-- Session auth (django_auth) for now; Phase 5 swaps in Supabase JWT/JWKS.
+- Session auth (django_auth) + Supabase JWT/JWKS (AUTH) for the SPA.
 - Read-heavy MVP: courses, events, announcements public; profile, results,
   notifications, CBT behind auth. CBT payloads exclude answer keys (A-005).
 """
@@ -12,6 +12,7 @@ from django.db import connection
 from django.db.models import Count, Q
 from ninja import NinjaAPI
 from ninja.security import django_auth
+from core.supabase_auth import SupabaseJWTAuth
 
 from academics.models import CBTCourse, Course, QuestionBank, Result
 from communications.models import Announcement
@@ -20,6 +21,9 @@ from events.models import Event
 from namets_notifications.models import Notification
 
 from . import schemas
+
+# Phase 5: session auth for the Django-rendered pages, Supabase JWT for the SPA.
+AUTH = [django_auth, SupabaseJWTAuth()]
 
 api = NinjaAPI(
     title='NAMETS API',
@@ -94,7 +98,7 @@ def announcements(request, limit: int = 20, offset: int = 0):
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------
-@api.get('/me', response=schemas.MeOut, auth=django_auth)
+@api.get('/me', response=schemas.MeOut, auth=AUTH)
 def me(request):
     u = request.user
     unread = Notification.objects.filter(recipient=u, is_read=False).count()
@@ -106,7 +110,7 @@ def me(request):
     }
 
 
-@api.get('/results', response=dict, auth=django_auth)
+@api.get('/results', response=dict, auth=AUTH)
 def results(request, limit: int = 50, offset: int = 0):
     """Own results only: matched by matric number or e-mail (S-06 privacy)."""
     u = request.user
@@ -134,7 +138,7 @@ def results(request, limit: int = 50, offset: int = 0):
     return page
 
 
-@api.get('/notifications', response=dict, auth=django_auth)
+@api.get('/notifications', response=dict, auth=AUTH)
 def notifications(request, limit: int = 20, offset: int = 0):
     qs = Notification.objects.filter(recipient=request.user).order_by('-created_at')
     page = _page(qs, request, limit, offset)
@@ -155,7 +159,7 @@ def notifications(request, limit: int = 20, offset: int = 0):
 # ---------------------------------------------------------------------------
 # CBT (auth required; answer keys NEVER leave the server — A-005)
 # ---------------------------------------------------------------------------
-@api.get('/cbt/courses', response=dict, auth=django_auth)
+@api.get('/cbt/courses', response=dict, auth=AUTH)
 def cbt_courses(request, limit: int = 50, offset: int = 0):
     qs = (
         CBTCourse.objects.filter(is_active=True)
@@ -174,7 +178,7 @@ def cbt_courses(request, limit: int = 50, offset: int = 0):
     return page
 
 
-@api.get('/cbt/questions', response=dict, auth=django_auth)
+@api.get('/cbt/questions', response=dict, auth=AUTH)
 def cbt_questions(request, course: str, limit: int = 100, offset: int = 0):
     qs = (
         QuestionBank.objects.filter(course__slug=course, is_active=True)
