@@ -6,6 +6,9 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Courses from './pages/Courses'
 import Academics from './pages/Academics'
+import CourseDetail from './pages/CourseDetail'
+import Tutorials from './pages/Tutorials'
+import Islamiyya from './pages/Islamiyya'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -27,6 +30,9 @@ export default function App() {
         <Route path="/signup" element={<Signup />} />
         <Route path="/courses" element={<Courses />} />
         <Route path="/academics" element={<Academics />} />
+        <Route path="/academics/tutorials" element={<Tutorials />} />
+        <Route path="/academics/islamiyya" element={<Islamiyya />} />
+        <Route path="/academics/courses/:slug" element={<CourseDetail />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:slug" element={<EventDetail />} />
         <Route path="/announcements" element={<Announcements />} />

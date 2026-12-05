@@ -233,6 +233,11 @@ def course_detail(request, slug):
              'description': getattr(m, 'description', '')}
             for m in c.materials.filter(is_active=True)[:50]
         ],
+        'sessions': [
+            {'id': x.id, 'title': x.title, 'date': x.date,
+             'start_time': x.start_time, 'location': x.location}
+            for x in c.sessions.filter(is_active=True)[:20]
+        ],
     }
 
 

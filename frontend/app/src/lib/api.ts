@@ -122,6 +122,7 @@ export interface CourseDetail extends Course {
   course_type: string
   tutors: { id: number; name: string; bio: string; photo: string }[]
   materials: { id: number; title: string; file: string; description: string }[]
+  sessions: { id: number; title: string; date: string; start_time: string; location: string }[]
 }
 
 export const apiCourse = (slug: string) => get<CourseDetail>(`/courses/${slug}`)
