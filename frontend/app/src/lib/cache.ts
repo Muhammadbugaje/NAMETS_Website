@@ -57,3 +57,23 @@ export function prefetch<T>(key: string, load: () => Promise<T>): void {
   if (readCache<T>(key) !== null) return
   load().then((value) => writeCache(key, value)).catch(() => { /* best effort */ })
 }
+
+/** Run warm-up tasks one by one when the browser is idle. */
+export function prefetchWhenIdle(tasks: Array<() => void>): void {
+  const w = window as unknown as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+  }
+  const queue = [...tasks]
+  const next = () => {
+    const task = queue.shift()
+    if (!task) return
+    try { task() } catch { /* best effort */ }
+    schedule()
+  }
+  const schedule = () => {
+    if (!queue.length) return
+    if (w.requestIdleCallback) w.requestIdleCallback(next, { timeout: 2000 })
+    else setTimeout(next, 300)
+  }
+  schedule()
+}

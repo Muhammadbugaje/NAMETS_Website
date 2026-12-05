@@ -11,6 +11,7 @@ import Tutorials from './pages/Tutorials'
 import Islamiyya from './pages/Islamiyya'
 import CBTHome from './pages/CBTHome'
 import Library from './pages/Library'
+import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -41,6 +42,7 @@ export default function App() {
         <Route path="/academics/courses/:slug" element={<CourseDetail />} />
         <Route path="/academics/cbt" element={<CBTHome />} />
         <Route path="/academics/library" element={<Library />} />
+        <Route path="/academics/islamiyya/register" element={<IslamiyyaRegister />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:slug" element={<EventDetail />} />
         <Route path="/announcements" element={<Announcements />} />

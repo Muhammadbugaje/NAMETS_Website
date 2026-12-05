@@ -1,7 +1,7 @@
-import { ReactNode, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { prefetch } from '../lib/cache'
+import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
   api, apiAbout, apiExecutives, apiGallery, apiLostFound, apiMosque,
   apiPatrons, apiPrayerTimes, apiQuestions,
@@ -92,6 +92,12 @@ function NavItem({ item }: { item: (typeof NAV)[number] }) {
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
   const { user, ready, signOut } = useAuth()
+
+  // After first paint, warm every main page so navigation is instant.
+  useEffect(() => {
+    prefetchWhenIdle(Object.values(PREFETCH).map(
+      (t) => () => prefetch(t.key, t.load)))
+  }, [])
   return (
     <>
       <div id="scroll-progress" aria-hidden="true"></div>

@@ -507,6 +507,29 @@ def library_detail(request, book_id: int):
             'category': b.category.name if getattr(b, 'category_id', None) else ''}
 
 
+@api.get('/islamiyya', response=dict, auth=None)
+def islamiyya_home(request):
+    """Islamiyya registration page payload."""
+    from academics.models import IslamiyyaCourse, IslamiyyaSettings
+    st = IslamiyyaSettings.objects.filter(is_active=True).first()
+    courses = IslamiyyaCourse.objects.all().order_by('name')
+    return {
+        'open': bool(st and st.is_currently_open),
+        'settings': {
+            'academic_session': st.academic_session if st else '',
+            'registration_fee': str(st.registration_fee) if st else '0',
+            'instructions': st.instructions if st else '',
+            'is_open': st.is_open if st else False,
+            'opens_at': st.registration_opens_at if st else None,
+            'closes_at': st.registration_closes_at if st else None,
+        } if st else None,
+        'courses': [{'id': c.pk, 'name': c.name} for c in courses],
+        'levels': [['beginner', 'Beginner'], ['intermediate', 'Intermediate'],
+                   ['advanced', 'Advanced']],
+        'genders': [['M', 'Male'], ['F', 'Female']],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------

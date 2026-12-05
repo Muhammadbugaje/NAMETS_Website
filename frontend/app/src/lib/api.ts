@@ -172,3 +172,13 @@ export const apiDonations = () => get<{ results: DonationCampaign[] }>('/donatio
 export const apiResources = (q = '') => get<{ results: ResourceItem[] }>(`/resources?q=${encodeURIComponent(q)}`)
 export const apiCompetitionResults = () => get<{ results: CompetitionResult[]; events: string[] }>('/competition-results')
 export const apiLostFoundDetail = (id: number) => get<LostFoundDetail>(`/lostfound/${id}`)
+
+export interface IslamiyyaPayload {
+  open: boolean
+  settings: { academic_session: string; registration_fee: string; instructions: string; is_open: boolean; opens_at: string | null; closes_at: string | null } | null
+  courses: { id: number; name: string }[]
+  levels: [string, string][]
+  genders: [string, string][]
+}
+
+export const apiIslamiyya = () => get<IslamiyyaPayload>('/islamiyya')
