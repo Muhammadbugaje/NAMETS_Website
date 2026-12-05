@@ -15,6 +15,7 @@ import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
 import Apply from './pages/Apply'
 import { BookDetail, ForgotPassword, Unsubscribe } from './pages/AccountPages'
+import { Bookings, FreeClaims, SellableForms, ShopItemPage } from './pages/BusinessPages'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -68,6 +69,10 @@ export default function App() {
         <Route path="/articles/:slug" element={<ArticleDetail />} />
         <Route path="/magazines" element={<Magazines />} />
         <Route path="/business" element={<Business />} />
+        <Route path="/business/shop/:id" element={<ShopItemPage />} />
+        <Route path="/business/free-claims" element={<FreeClaims />} />
+        <Route path="/business/bookings" element={<Bookings />} />
+        <Route path="/business/forms" element={<SellableForms />} />
         <Route path="/donations" element={<Donations />} />
         <Route path="/resources" element={<Resources />} />
         <Route path="/competition-results" element={<CompetitionResults />} />

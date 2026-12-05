@@ -61,10 +61,23 @@ export function Business() {
 }
 
 export function Donations() {
-  const { data, error } = useCachedData<{ results: DonationCampaign[] }>('donations', apiDonations)
+  const { data, error } = useCachedData<{ results: DonationCampaign[]; bank_accounts?: { id: number; bank_name: string; account_name: string; account_number: string }[] }>('donations', apiDonations)
   return (<>
     <PageHero badge="Give" title="Support Our Causes" subtitle="Every contribution supports NAMETS programs and the masjid." />
     <Err error={error} />
+    {!!data?.bank_accounts?.length && (
+      <div className="glass-card card-reveal mt-md">
+        <div className="card-body">
+          <h3 className="card-title">Bank Accounts</h3>
+          {data.bank_accounts.map((a) => (
+            <p key={a.id} className="card-desc">
+              <strong>{a.bank_name}</strong> · {a.account_number}
+              {a.account_name ? ` · ${a.account_name}` : ''}
+            </p>
+          ))}
+        </div>
+      </div>
+    )}
     {!data ? <p>Loading…</p> : (
       <div className="card-grid-1">
         {data.results.map((c) => (

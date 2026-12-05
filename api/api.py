@@ -455,8 +455,14 @@ def business_hub(request):
 
 @api.get('/donations', response=dict, auth=None)
 def donations(request):
+    from business.models import BankAccount
     from communications.selectors import get_active_donation_campaigns
-    return {'results': [
+    accounts = BankAccount.objects.filter(is_active=True, is_public=True)
+    return {'bank_accounts': [
+        {'id': a.pk, 'bank_name': getattr(a, 'bank_name', ''),
+         'account_name': getattr(a, 'account_name', ''),
+         'account_number': getattr(a, 'account_number', '')}
+        for a in accounts], 'results': [
         {'id': c.pk, 'title': c.title, 'description': c.description,
          'goal_amount': str(c.goal_amount), 'bank_details': c.bank_details}
         for c in get_active_donation_campaigns()]}
@@ -557,6 +563,55 @@ def apply_info(request):
         'quran_memorization': [['none', 'None'], ['some', 'Some Surahs'],
                                ['half', 'Half'], ['whole', 'Whole Quran']],
     }
+
+
+@api.get('/business/shop/{item_id}', response=dict, auth=None)
+def shop_item(request, item_id: int):
+    from business.models import ShopItem
+    x = ShopItem.objects.filter(pk=item_id, is_active=True, is_public=True).first()
+    if not x:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {'id': x.pk, 'name': x.name, 'description': x.description,
+            'price': str(x.price), 'is_free': x.is_free,
+            'image': _media(getattr(x, 'image', None)),
+            'stock': x.available_quantity}
+
+
+@api.get('/business/free-claims', response=dict, auth=None)
+def free_claims(request):
+    from business.models import ShopItem
+    qs = ShopItem.objects.filter(is_active=True, is_public=True, is_free=True,
+                                  available_quantity__gt=0).order_by('-created_at')
+    return {'results': [
+        {'id': x.pk, 'name': x.name, 'description': x.description,
+         'image': _media(getattr(x, 'image', None)),
+         'stock': x.available_quantity} for x in qs]}
+
+
+@api.get('/business/bookings', response=dict, auth=None)
+def bookings(request):
+    from business.models import BookingListing
+    qs = BookingListing.objects.filter(is_active=True, is_public=True,
+                                       quantity_available__gt=0).order_by('-date_time')
+    return {'results': [
+        {'id': x.pk, 'title': x.title,
+         'description': getattr(x, 'description', ''),
+         'price': str(getattr(x, 'price', '')),
+         'date_time': getattr(x, 'date_time', None),
+         'location': getattr(x, 'location', ''),
+         'image': _media(getattr(x, 'image', None)),
+         'available': x.quantity_available} for x in qs]}
+
+
+@api.get('/business/forms', response=dict, auth=None)
+def sellable_forms(request):
+    from business.models import SellableForm
+    qs = SellableForm.objects.filter(is_active=True, is_public=True).order_by('title')
+    return {'results': [
+        {'id': x.pk, 'title': x.title,
+         'description': getattr(x, 'description', ''),
+         'price': str(getattr(x, 'price', '')),
+         'image': _media(getattr(x, 'image', None))} for x in qs]}
 
 
 # ---------------------------------------------------------------------------

@@ -169,7 +169,7 @@ export interface CompetitionResult { id: number; event: string; category: string
 export interface LostFoundDetail extends LostFoundItem { status_display: string }
 
 export const apiBusiness = () => get<BusinessPayload>('/business')
-export const apiDonations = () => get<{ results: DonationCampaign[] }>('/donations')
+export const apiDonations = () => get<{ results: DonationCampaign[]; bank_accounts?: BankAccount[] }>('/donations')
 export const apiResources = (q = '') => get<{ results: ResourceItem[] }>(`/resources?q=${encodeURIComponent(q)}`)
 export const apiCompetitionResults = () => get<{ results: CompetitionResult[]; events: string[] }>('/competition-results')
 export const apiLostFoundDetail = (id: number) => get<LostFoundDetail>(`/lostfound/${id}`)
@@ -200,3 +200,13 @@ export const apiApply = () => get<ApplyInfo>('/apply')
 
 export interface BookDetail extends BookItem { description: string }
 export const apiLibraryDetail = (id: number) => get<BookDetail>(`/library/${id}`)
+
+export interface ShopItemDetail extends ShopItem {}
+export interface BookingItem { id: number; title: string; description: string; price: string; date_time: string | null; location: string; image: string; available: number }
+export interface SellableForm { id: number; title: string; description: string; price: string; image: string }
+export interface BankAccount { id: number; bank_name: string; account_name: string; account_number: string }
+
+export const apiShopItem = (id: number) => get<ShopItemDetail>(`/business/shop/${id}`)
+export const apiFreeClaims = () => get<{ results: ShopItem[] }>('/business/free-claims')
+export const apiBookings = () => get<{ results: BookingItem[] }>('/business/bookings')
+export const apiSellableForms = () => get<{ results: SellableForm[] }>('/business/forms')
