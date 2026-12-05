@@ -15,6 +15,7 @@ const NAV = [
   { label: 'Events', to: '/events' },
   {
     label: 'Academics',
+    to: '/academics',
     children: [
       { label: 'Tutorials', href: '/academics/tutorials/' },
       { label: 'Islamiyya', href: '/academics/islamiyya/' },

@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Courses from './pages/Courses'
+import Academics from './pages/Academics'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/courses" element={<Courses />} />
+        <Route path="/academics" element={<Academics />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:slug" element={<EventDetail />} />
         <Route path="/announcements" element={<Announcements />} />
