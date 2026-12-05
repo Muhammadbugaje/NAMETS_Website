@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import {
-  apiClearCBT, apiDashboard, DashboardPayload,
+  apiClearCBT, apiDashboard, apiSettings, DashboardPayload, SettingsPayload,
 } from '../lib/api'
 
 function Section({ title, icon, empty, children }: {
@@ -33,6 +33,7 @@ export default function Dashboard() {
   const { user, ready, signOut } = useAuth()
   const navigate = useNavigate()
   const [d, setD] = useState<DashboardPayload | null>(null)
+  const [settings, setSettings] = useState<SettingsPayload | null>(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -43,12 +44,15 @@ export default function Dashboard() {
     accessToken().then((t) => {
       if (!t) return
       apiDashboard().then(setD).catch((e) => setError(String(e)))
+      apiSettings().then(setSettings).catch(() => {})
     })
   }
   useEffect(load, [user])
 
   if (!ready) return <p>Loading…</p>
   if (!user) return null
+
+  const show = (key: string) => settings?.dashboard_sections?.[key] ?? true
 
   async function clearCBT(id: number) {
     await apiClearCBT(id)
@@ -78,7 +82,7 @@ export default function Dashboard() {
         </div></div>
       )}
 
-      <Section title="My Profile" icon="👤">
+      {show('profile') && <Section title="My Profile" icon="👤">
         <div className="glass-card card-reveal"><div className="card-body">
           <p className="card-desc">
             {d?.profile.department && <>{d.profile.department} · </>}
@@ -94,9 +98,9 @@ export default function Dashboard() {
             <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
           </div>
         </div></div>
-      </Section>
+      </Section>}
 
-      <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
+      {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
         {d?.subscription && (
           <div className="glass-card card-reveal"><div className="card-body">
             <h3 className="card-title">{d.subscription.email}</h3>
@@ -108,9 +112,9 @@ export default function Dashboard() {
             <a href="/communications/unsubscribe/" className="btn btn-secondary btn-sm">Manage / Unsubscribe</a>
           </div></div>
         )}
-      </Section>
+      </Section>}
 
-      <Section title="Pinned Events" icon="📌" empty="Pin an event from the Events page to keep it here as a reminder.">
+      {show('pinned_events') && <Section title="Pinned Events" icon="📌" empty="Pin an event from the Events page to keep it here as a reminder.">
         <div className="card-grid-2">
           {d?.pinned_events.map((e) => (
             <div key={e.pin_id} className="glass-card card-reveal"><div className="card-body">
@@ -124,9 +128,9 @@ export default function Dashboard() {
             </div></div>
           ))}
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="CBT Results" icon="🧠" empty="No saved CBT attempts. Take a practice test to see your scores here.">
+      {show('cbt_attempts') && <Section title="CBT Results" icon="🧠" empty="No saved CBT attempts. Take a practice test to see your scores here.">
         <div className="card-grid-2">
           {d?.cbt_attempts.map((a) => (
             <div key={a.id} className="glass-card card-reveal"><div className="card-body">
@@ -140,9 +144,9 @@ export default function Dashboard() {
             </div></div>
           ))}
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll.">
+      {show('tutorials') && <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll.">
         <div className="card-grid-2">
           {d?.tutorials.map((t) => (
             <div key={t.id} className="glass-card card-reveal"><div className="card-body">
@@ -152,9 +156,9 @@ export default function Dashboard() {
             </div></div>
           ))}
         </div>
-      </Section>
+      </Section>}
 
-      <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials.">
+      {show('class_reminders') && <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials.">
         <div className="glass-card card-reveal"><div className="card-body">
           {d?.class_reminders.map((x) => (
             <p key={x.id} className="card-desc">
@@ -163,9 +167,9 @@ export default function Dashboard() {
             </p>
           ))}
         </div></div>
-      </Section>
+      </Section>}
 
-      <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet.">
+      {show('exam_results') && <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet.">
         <div className="glass-card card-reveal"><div className="card-body">
           <table className="table">
             <thead><tr><th>Course</th><th>Evaluation</th><th>Marks</th><th>Grade</th></tr></thead>
@@ -177,9 +181,9 @@ export default function Dashboard() {
           </table>
           <a className="btn btn-secondary btn-sm" href="/academics/exams/">Open exam centre</a>
         </div></div>
-      </Section>
+      </Section>}
 
-      <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet.">
+      {show('competition_results') && <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet.">
         <div className="glass-card card-reveal"><div className="card-body">
           <table className="table">
             <thead><tr><th>Event</th><th>Category</th><th>Position</th><th>Points</th></tr></thead>
@@ -191,9 +195,9 @@ export default function Dashboard() {
           </table>
           <a className="btn btn-secondary btn-sm" href="/academics/competition-results/">All competitions</a>
         </div></div>
-      </Section>
+      </Section>}
 
-      <Section title="Purchases" icon="🛍️" empty="Nothing bought yet.">
+      {show('purchases') && <Section title="Purchases" icon="🛍️" empty="Nothing bought yet.">
         {d && (
           <div className="glass-card card-reveal"><div className="card-body">
             <h3 className="card-title">Shop orders</h3>
@@ -218,9 +222,9 @@ export default function Dashboard() {
             <Link to="/business" className="btn btn-secondary btn-sm">Open Business Hub</Link>
           </div></div>
         )}
-      </Section>
+      </Section>}
 
-      <Section title="Applications" icon="📝" empty="No applications yet.">
+      {show('applications') && <Section title="Applications" icon="📝" empty="No applications yet.">
         {d && (
           <div className="card-grid-2">
             {d.applications.tutor.map((a) => (
@@ -247,9 +251,9 @@ export default function Dashboard() {
             ))}
           </div>
         )}
-      </Section>
+      </Section>}
 
-      <Section title="My Questions" icon="❓" empty="You have not asked any questions.">
+      {show('questions') && <Section title="My Questions" icon="❓" empty="You have not asked any questions.">
         <div className="card-grid-1">
           {d?.questions.map((q) => (
             <div key={q.id} className="glass-card card-reveal"><div className="card-body">
@@ -261,7 +265,7 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="mt-md"><Link to="/ask" className="btn btn-primary">Ask a Question</Link></div>
-      </Section>
+      </Section>}
     </div>
   )
 }

@@ -273,3 +273,14 @@ async function post<T>(path: string, body?: Record<string, unknown>): Promise<T>
   if (!res.ok) throw new Error(`API ${res.status}`)
   return (await res.json()) as T
 }
+
+export interface SettingsPayload {
+  profile: { email: string; full_name: string; matric_number: string; level: string; department: string }
+  prefs: Record<string, unknown>
+  dashboard_sections: Record<string, boolean>
+  sections: string[]
+}
+
+export const apiSettings = () => get<SettingsPayload>('/settings', true)
+export const apiSaveSettings = (dashboard: Record<string, boolean>) =>
+  post<{ saved: boolean; dashboard_sections: Record<string, boolean> }>('/settings', { dashboard })

@@ -1,3 +1,4 @@
+import json
 """Phase 3 — NAMETS API v1 (Django Ninja). Django stays the brain (C1/D2).
 
 Conventions:
@@ -741,6 +742,51 @@ def cbt_questions(request, course: str, limit: int = 100, offset: int = 0):
 # ---------------------------------------------------------------------------
 # Member hub: everything that concerns the signed-in user
 # ---------------------------------------------------------------------------
+DASHBOARD_SECTIONS = ('profile', 'subscription', 'pinned_events', 'cbt_attempts',
+                      'tutorials', 'class_reminders', 'exam_results',
+                      'competition_results', 'purchases', 'applications',
+                      'questions')
+
+
+def _dashboard_prefs(u):
+    prefs = (u.prefs or {}).get('dashboard', {})
+    return {k: bool(prefs.get(k, True)) for k in DASHBOARD_SECTIONS}
+
+
+@api.get('/settings', response=dict, auth=AUTH)
+def get_settings(request):
+    u = request.user
+    return {
+        'profile': {'email': u.email, 'full_name': u.get_full_name(),
+                    'matric_number': getattr(u, 'matric_number', ''),
+                    'level': getattr(u, 'level', ''),
+                    'department': u.department.name if getattr(u, 'department', None) else ''},
+        'prefs': u.prefs or {},
+        'dashboard_sections': _dashboard_prefs(u),
+        'sections': list(DASHBOARD_SECTIONS),
+    }
+
+
+@api.post('/settings', response=dict, auth=AUTH)
+def save_settings(request):
+    u = request.user
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        payload = {}
+    prefs = dict(u.prefs or {})
+    dash = dict(prefs.get('dashboard', {}))
+    for key, value in (payload.get('dashboard') or {}).items():
+        if key in DASHBOARD_SECTIONS:
+            dash[key] = bool(value)
+    if dash:
+        prefs['dashboard'] = dash
+    if isinstance(payload.get('ui'), dict):
+        prefs['ui'] = {**prefs.get('ui', {}), **{
+            k: payload['ui'][k] for k in ('density', 'motion') if k in payload['ui']}}
+    u.prefs = prefs
+    u.save(update_fields=['prefs'])
+    return {'saved': True, 'prefs': prefs, 'dashboard_sections': _dashboard_prefs(u)}
 def _dt(v):
     return v.isoformat() if v else None
 

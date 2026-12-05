@@ -114,6 +114,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             {ready && (user ? (
               <span className="auth-nav">
                 <Link to="/dashboard" className="nav-dashboard">Dashboard</Link>
+                <Link to="/settings" className="nav-dashboard">Settings</Link>
                 <button className="nav-signout" onClick={signOut}
                         title={user.email}>Sign out</button>
               </span>
