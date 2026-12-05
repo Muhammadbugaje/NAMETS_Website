@@ -48,6 +48,7 @@ COVERED = {
     '/academics/islamiyya/': 'IslamiyyaManualPaymentTests',
     '/academics/admin/results/export/': 'ExportGoldenTests',
     '/business/shop/checkout/': 'PaystackCheckoutTests',
+    '/academics/cbt/': 'CBTFlowTests',
 }
 
 
