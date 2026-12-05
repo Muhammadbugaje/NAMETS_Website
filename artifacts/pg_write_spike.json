@@ -1,0 +1,14 @@
+{
+  "database": "postgres (local pgserver)",
+  "count": 200,
+  "concurrency": 100,
+  "writer_threads_ok": 100,
+  "writer_threads_failed": 0,
+  "writes_completed": 200,
+  "errors": [],
+  "p50_ms": 122.1,
+  "p95_ms": 378.8,
+  "p99_ms": 443.7,
+  "wall_seconds": 0.67,
+  "writes_per_second": 299.0
+}
