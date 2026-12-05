@@ -1,0 +1,446 @@
+{
+  "base": "http://127.0.0.1:8000",
+  "capturedAt": "2026-12-05T06:12:16.384Z",
+  "shots": [
+    {
+      "screen": "home",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "home--mobile--light.png",
+      "bytes": 682194,
+      "title": "Home | NAMETS"
+    },
+    {
+      "screen": "home",
+      "route": "/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "home--mobile--dark.png",
+      "bytes": 625667,
+      "title": "Home | NAMETS"
+    },
+    {
+      "screen": "courses",
+      "route": "/academics/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "courses--mobile--light.png",
+      "bytes": 316737,
+      "title": "Academics | NAMETS"
+    },
+    {
+      "screen": "courses",
+      "route": "/academics/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "courses--mobile--dark.png",
+      "bytes": 296828,
+      "title": "Academics | NAMETS"
+    },
+    {
+      "screen": "events",
+      "route": "/events/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "events--mobile--light.png",
+      "bytes": 305965,
+      "title": "Events | NAMETS"
+    },
+    {
+      "screen": "events",
+      "route": "/events/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "events--mobile--dark.png",
+      "bytes": 306351,
+      "title": "Events | NAMETS"
+    },
+    {
+      "screen": "announcements",
+      "route": "/communications/announcements/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "announcements--mobile--light.png",
+      "bytes": 255979,
+      "title": "Announcements | NAMETS"
+    },
+    {
+      "screen": "announcements",
+      "route": "/communications/announcements/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "announcements--mobile--dark.png",
+      "bytes": 252409,
+      "title": "Announcements | NAMETS"
+    },
+    {
+      "screen": "prayer-times",
+      "route": "/communications/prayer-times/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "prayer-times--mobile--light.png",
+      "bytes": 108518,
+      "title": "Prayer Times | NAMETS"
+    },
+    {
+      "screen": "prayer-times",
+      "route": "/communications/prayer-times/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "prayer-times--mobile--dark.png",
+      "bytes": 108518,
+      "title": "Prayer Times | NAMETS"
+    },
+    {
+      "screen": "office-directory",
+      "route": "/dashboard/offices/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "office-directory--mobile--light.png",
+      "bytes": 26850,
+      "title": "NAMETS · EXCO Dashboard"
+    },
+    {
+      "screen": "office-directory",
+      "route": "/dashboard/offices/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "office-directory--mobile--dark.png",
+      "bytes": 26850,
+      "title": "NAMETS · EXCO Dashboard"
+    },
+    {
+      "screen": "about",
+      "route": "/community/about/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "about--mobile--light.png",
+      "bytes": 485304,
+      "title": "About NAMETS"
+    },
+    {
+      "screen": "about",
+      "route": "/community/about/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "about--mobile--dark.png",
+      "bytes": 479283,
+      "title": "About NAMETS"
+    },
+    {
+      "screen": "patrons",
+      "route": "/community/patrons/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "patrons--mobile--light.png",
+      "bytes": 202963,
+      "title": "Patrons | NAMETS"
+    },
+    {
+      "screen": "patrons",
+      "route": "/community/patrons/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "patrons--mobile--dark.png",
+      "bytes": 202963,
+      "title": "Patrons | NAMETS"
+    },
+    {
+      "screen": "library",
+      "route": "/academics/library/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "library--mobile--light.png",
+      "bytes": 236270,
+      "title": "Library · NAMETS"
+    },
+    {
+      "screen": "library",
+      "route": "/academics/library/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "library--mobile--dark.png",
+      "bytes": 236419,
+      "title": "Library · NAMETS"
+    },
+    {
+      "screen": "results",
+      "route": "/academics/results/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "results--mobile--light.png",
+      "bytes": 150068,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "results",
+      "route": "/academics/results/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "results--mobile--dark.png",
+      "bytes": 149733,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "login",
+      "route": "/accounts/namets-exco/",
+      "viewport": "mobile",
+      "theme": "light",
+      "status": 200,
+      "file": "login--mobile--light.png",
+      "bytes": 149729,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "login",
+      "route": "/accounts/namets-exco/",
+      "viewport": "mobile",
+      "theme": "dark",
+      "status": 200,
+      "file": "login--mobile--dark.png",
+      "bytes": 149733,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "home",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "home--desktop--light.png",
+      "bytes": 1142928,
+      "title": "Home | NAMETS"
+    },
+    {
+      "screen": "home",
+      "route": "/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "home--desktop--dark.png",
+      "bytes": 1032628,
+      "title": "Home | NAMETS"
+    },
+    {
+      "screen": "courses",
+      "route": "/academics/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "courses--desktop--light.png",
+      "bytes": 615749,
+      "title": "Academics | NAMETS"
+    },
+    {
+      "screen": "courses",
+      "route": "/academics/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "courses--desktop--dark.png",
+      "bytes": 593828,
+      "title": "Academics | NAMETS"
+    },
+    {
+      "screen": "events",
+      "route": "/events/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "events--desktop--light.png",
+      "bytes": 423248,
+      "title": "Events | NAMETS"
+    },
+    {
+      "screen": "events",
+      "route": "/events/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "events--desktop--dark.png",
+      "bytes": 423719,
+      "title": "Events | NAMETS"
+    },
+    {
+      "screen": "announcements",
+      "route": "/communications/announcements/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "announcements--desktop--light.png",
+      "bytes": 386038,
+      "title": "Announcements | NAMETS"
+    },
+    {
+      "screen": "announcements",
+      "route": "/communications/announcements/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "announcements--desktop--dark.png",
+      "bytes": 383136,
+      "title": "Announcements | NAMETS"
+    },
+    {
+      "screen": "prayer-times",
+      "route": "/communications/prayer-times/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "prayer-times--desktop--light.png",
+      "bytes": 177400,
+      "title": "Prayer Times | NAMETS"
+    },
+    {
+      "screen": "prayer-times",
+      "route": "/communications/prayer-times/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "prayer-times--desktop--dark.png",
+      "bytes": 177400,
+      "title": "Prayer Times | NAMETS"
+    },
+    {
+      "screen": "office-directory",
+      "route": "/dashboard/offices/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "office-directory--desktop--light.png",
+      "bytes": 74145,
+      "title": "NAMETS · EXCO Dashboard"
+    },
+    {
+      "screen": "office-directory",
+      "route": "/dashboard/offices/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "office-directory--desktop--dark.png",
+      "bytes": 74543,
+      "title": "NAMETS · EXCO Dashboard"
+    },
+    {
+      "screen": "about",
+      "route": "/community/about/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "about--desktop--light.png",
+      "bytes": 746747,
+      "title": "About NAMETS"
+    },
+    {
+      "screen": "about",
+      "route": "/community/about/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "about--desktop--dark.png",
+      "bytes": 737953,
+      "title": "About NAMETS"
+    },
+    {
+      "screen": "patrons",
+      "route": "/community/patrons/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "patrons--desktop--light.png",
+      "bytes": 332394,
+      "title": "Patrons | NAMETS"
+    },
+    {
+      "screen": "patrons",
+      "route": "/community/patrons/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "patrons--desktop--dark.png",
+      "bytes": 332394,
+      "title": "Patrons | NAMETS"
+    },
+    {
+      "screen": "library",
+      "route": "/academics/library/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "library--desktop--light.png",
+      "bytes": 378809,
+      "title": "Library · NAMETS"
+    },
+    {
+      "screen": "library",
+      "route": "/academics/library/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "library--desktop--dark.png",
+      "bytes": 378884,
+      "title": "Library · NAMETS"
+    },
+    {
+      "screen": "results",
+      "route": "/academics/results/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "results--desktop--light.png",
+      "bytes": 267692,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "results",
+      "route": "/academics/results/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "results--desktop--dark.png",
+      "bytes": 267765,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "login",
+      "route": "/accounts/namets-exco/",
+      "viewport": "desktop",
+      "theme": "light",
+      "status": 200,
+      "file": "login--desktop--light.png",
+      "bytes": 267692,
+      "title": "NAMETS - Islamic Student Association"
+    },
+    {
+      "screen": "login",
+      "route": "/accounts/namets-exco/",
+      "viewport": "desktop",
+      "theme": "dark",
+      "status": 200,
+      "file": "login--desktop--dark.png",
+      "bytes": 267765,
+      "title": "NAMETS - Islamic Student Association"
+    }
+  ]
+}

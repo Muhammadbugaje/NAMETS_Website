@@ -4,6 +4,9 @@ __pycache__/
 db.sqlite3
 media/
 .DS_Store
+.coverage
+.coverage.*
+htmlcov/
 # S-01 denylist — never commit these again
 *.pem
 local_backup.json
