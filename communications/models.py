@@ -19,7 +19,7 @@ class Announcement(models.Model):
 
     title = models.CharField(max_length=200)
     slug = models.SlugField(unique=True)
-    content = models.CharField(blank=True, null=True)
+    content = models.TextField(blank=True, null=True)
     image = CloudinaryField('image', folder='announcements', blank=True, null=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='general')
     is_pinned = models.BooleanField(default=False)
