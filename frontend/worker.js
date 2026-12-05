@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = '__DJANGO_ORIGIN__';
+const DJANGO_ORIGIN = 'https://surgical-segments-investigate-jason.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
