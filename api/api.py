@@ -367,6 +367,51 @@ def magazines(request):
         for m in qs]}
 
 
+@api.get('/cbt', response=dict, auth=None)
+def cbt_home(request):
+    """Public CBT landing data (only when CBT is enabled)."""
+    from django.db.models import Count, Q as MQ
+    from core.models import SiteSettings
+    st = SiteSettings.objects.first()
+    enabled = bool(st.cbt_enabled) if st else False
+    if not enabled:
+        return {'enabled': False, 'courses': [], 'total_questions': 0}
+    courses = (
+        CBTCourse.objects.filter(is_active=True)
+        .annotate(q_total=Count('questions', filter=MQ(questions__is_active=True)))
+        .filter(q_total__gte=1).order_by('order', 'name'))
+    return {
+        'enabled': True,
+        'courses': [{'id': c.pk, 'name': c.name, 'slug': getattr(c, 'slug', ''),
+                     'description': getattr(c, 'description', ''),
+                     'questions': c.q_total} for c in courses],
+        'total_questions': QuestionBank.objects.filter(
+            is_active=True, course__is_active=True).count(),
+    }
+
+
+@api.get('/library', response=dict, auth=None)
+def library(request, q: str = '', category: int = 0):
+    from academics.models import Book, BookCategory
+    qs = Book.objects.all()
+    if q:
+        qs = qs.filter(Q(title__icontains=q) | Q(author__icontains=q))
+    if category:
+        qs = qs.filter(category_id=category)
+    qs = qs.order_by('-id')[:200]
+    return {
+        'total_books': Book.objects.count(),
+        'categories': [{'id': c.pk, 'name': c.name}
+                       for c in BookCategory.objects.all()],
+        'results': [
+            {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
+             'category': b.category.name if getattr(b, 'category_id', None) else '',
+             'cover': _media(getattr(b, 'cover', None)),
+             'file': _media(getattr(b, 'file', None))}
+            for b in qs],
+    }
+
+
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------

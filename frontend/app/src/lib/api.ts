@@ -150,3 +150,12 @@ export const apiMosque = () => get<MosqueInfo>('/mosque')
 export const apiPrayerTimes = () => get<{ schedule: PrayerDay | null }>('/prayer-times')
 export const apiArticles = () => get<{ results: ArticleItem[] }>('/articles')
 export const apiMagazines = () => get<{ results: MagazineItem[] }>('/magazines')
+
+export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number }
+export interface CBTHome { enabled: boolean; courses: CBTCourse[]; total_questions: number }
+export interface BookItem { id: number; title: string; author: string; category: string; cover: string; file: string }
+export interface LibraryPayload { total_books: number; categories: { id: number; name: string }[]; results: BookItem[] }
+
+export const apiCBT = () => get<CBTHome>('/cbt')
+export const apiLibrary = (q = '', category = 0) =>
+  get<LibraryPayload>(`/library?q=${encodeURIComponent(q)}&category=${category}`)
