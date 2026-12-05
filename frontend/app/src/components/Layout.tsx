@@ -6,9 +6,9 @@ const NAV = [
   {
     label: 'About',
     children: [
-      { label: 'Executives', href: '/community/executives/' },
-      { label: 'Patrons', href: '/community/patrons/' },
-      { label: 'Developers', href: '/community/developers/' },
+      { label: 'Executives', href: '/app/executives' },
+      { label: 'Patrons', href: '/app/patrons' },
+      { label: 'Developers', href: '/app/developers' },
     ],
   },
   { label: 'Announcements', to: '/announcements' },
@@ -25,11 +25,11 @@ const NAV = [
       { label: 'Library', href: '/academics/library/' },
     ],
   },
-  { label: 'Lost & Found', href: '/lostfound/' },
+  { label: 'Lost & Found', to: '/lostfound' },
   { label: 'Business', href: '/business/' },
-  { label: 'Q&A', href: '/community/questions/' },
-  { label: 'Gallery', href: '/gallery/' },
-  { label: 'Mosque', href: '/communications/mosque/' },
+  { label: 'Q&A', to: '/questions' },
+  { label: 'Gallery', to: '/gallery' },
+  { label: 'Mosque', to: '/mosque' },
 ]
 
 const DRAWER = [
@@ -37,13 +37,13 @@ const DRAWER = [
   { label: 'Events', to: '/events' },
   { label: 'Announcements', to: '/announcements' },
   { label: 'Academics', href: '/academics/' },
-  { label: 'Lost & Found', href: '/lostfound/' },
+  { label: 'Lost & Found', to: '/lostfound' },
   { label: 'Business', href: '/business/' },
-  { label: 'Prayer Times', href: '/communications/prayer-times/' },
-  { label: 'Gallery', href: '/gallery/' },
-  { label: 'About', href: '/community/about/' },
-  { label: 'Mosque', href: '/communications/mosque/' },
-  { label: 'Developers', href: '/community/developers/' },
+  { label: 'Prayer Times', to: '/prayer-times' },
+  { label: 'Gallery', to: '/gallery' },
+  { label: 'About', to: '/about' },
+  { label: 'Mosque', to: '/mosque' },
+  { label: 'Developers', href: '/app/developers' },
 ]
 
 function NavItem({ item }: { item: (typeof NAV)[number] }) {

@@ -1,0 +1,261 @@
+import { useEffect, useState } from 'react'
+import PageHero from '../components/PageHero'
+import {
+  AboutInfo, ArticleItem, Developer, apiAbout, apiArticles, apiDevelopers,
+  apiExecutives, apiGallery, apiLostFound, apiMagazines, apiMosque,
+  apiPatrons, apiPrayerTimes, apiQuestions, Executive, GalleryItem,
+  LostFoundItem, MagazineItem, MosqueInfo, Patron, PrayerDay, QuestionItem,
+} from '../lib/api'
+
+function useData<T>(load: () => Promise<T>) {
+  const [data, setData] = useState<T | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => { load().then(setData).catch((e) => setError(String(e))) }, [])
+  return { data, error }
+}
+
+const Loading = () => <p>Loading…</p>
+const ErrorLine = ({ error }: { error: string }) =>
+  error ? <p className="text-danger">{error}</p> : null
+
+export function Patrons() {
+  const { data, error } = useData(apiPatrons)
+  return (<>
+    <PageHero badge="Our Guides" title="Patrons" subtitle="The respected patrons of NAMETS." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((p: Patron) => (
+          <div key={p.id} className="glass-card hover-lift card-reveal">
+            {p.image && <img className="card-img" src={p.image} alt={p.name} />}
+            <div className="card-body">
+              <h3 className="card-title">{p.name}</h3>
+              <span className="card-meta">{p.designation}</span>
+              <p className="card-desc">{p.bio}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}
+
+export function Executives() {
+  const { data, error } = useData(apiExecutives)
+  return (<>
+    <PageHero badge="Leadership" title="Executives" subtitle="The NAMETS executive council." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((x: Executive) => (
+          <div key={x.id} className="glass-card hover-lift card-reveal">
+            {x.photo && <img className="card-img" src={x.photo} alt={x.name} />}
+            <div className="card-body">
+              <h3 className="card-title">{x.name}</h3>
+              <span className="card-meta">{x.role}{x.year ? ` · ${x.year}` : ''}</span>
+              <p className="card-desc">{x.contribution_summary}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}
+
+export function Developers() {
+  const { data, error } = useData(apiDevelopers)
+  return (<>
+    <PageHero badge="Tech Team" title="Developers" subtitle="The people who build and maintain the NAMETS platform." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((d: Developer) => (
+          <div key={d.id} className="glass-card hover-lift card-reveal">
+            {d.photo && <img className="card-img" src={d.photo} alt={d.name} />}
+            <div className="card-body">
+              <h3 className="card-title">{d.name}</h3>
+              <span className="card-meta">{d.role}</span>
+              <p className="card-desc">{d.bio}</p>
+              <div className="card-footer">
+                {d.github_link && <a className="btn btn-secondary btn-sm" href={d.github_link} target="_blank" rel="noreferrer"><i className="fab fa-github"></i> GitHub</a>}
+                {d.linkedin_link && <a className="btn btn-secondary btn-sm" href={d.linkedin_link} target="_blank" rel="noreferrer"><i className="fab fa-linkedin"></i> LinkedIn</a>}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}
+
+export function About() {
+  const { data, error } = useData(apiAbout)
+  const a = data as AboutInfo | null
+  return (<>
+    <PageHero badge="Who We Are" title="About NAMETS" subtitle="National Association of Muslim Engineering and Technology Students." />
+    <ErrorLine error={error} />
+    {!a ? <Loading /> : (
+      <div className="card-grid-1">
+        {a.mission_statement && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our Mission</h3><p className="card-desc">{a.mission_statement}</p></div></div>}
+        {a.vision_statement && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our Vision</h3><p className="card-desc">{a.vision_statement}</p></div></div>}
+        {a.history && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our History</h3><p className="card-desc">{a.history}</p></div></div>}
+        {a.established_year && <p className="text-muted">Established in {a.established_year}.</p>}
+      </div>
+    )}
+  </>)
+}
+
+export function Questions() {
+  const { data, error } = useData(apiQuestions)
+  return (<>
+    <PageHero badge="Ask & Learn" title="Q&A" subtitle="Questions from the community, answered by NAMETS." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-1">
+        {data.results.map((q: QuestionItem) => (
+          <div key={q.id} className="glass-card card-reveal">
+            <div className="card-body">
+              {q.category && <span className="card-meta">{q.category}</span>}
+              <h3 className="card-title">{q.question_text}</h3>
+              <p className="card-desc">Asked by {q.name}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+    <div className="mt-md"><a href="/community/ask/" className="btn btn-primary">Ask a Question</a></div>
+  </>)
+}
+
+export function Gallery() {
+  const { data, error } = useData(apiGallery)
+  return (<>
+    <PageHero badge="Memories" title="Gallery" subtitle="Moments from NAMETS programs and events." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : data.results.map((g: GalleryItem) => (
+      <section key={g.id} className="mt-lg">
+        <div className="section-heading reveal"><h2>{g.title}</h2><div className="section-heading-line"></div></div>
+        <p className="text-muted">{g.description}</p>
+        <div className="card-grid-2">
+          {g.images.map((img) => (
+            <figure key={img.id} className="glass-card card-reveal">
+              <img className="card-img" src={img.image} alt={img.caption || g.title} />
+              {img.caption && <figcaption className="card-body card-desc">{img.caption}</figcaption>}
+            </figure>
+          ))}
+        </div>
+      </section>
+    ))}
+  </>)
+}
+
+export function LostFound() {
+  const { data, error } = useData(apiLostFound)
+  return (<>
+    <PageHero badge="Lost & Found" title="Lost & Found" subtitle="Report lost items or help return found ones." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((i: LostFoundItem) => (
+          <div key={i.id} className="glass-card hover-lift card-reveal">
+            {i.image && <img className="card-img" src={i.image} alt={i.title} />}
+            <div className="card-body">
+              <span className="card-meta">{i.status} · {i.category}</span>
+              <h3 className="card-title">{i.title}</h3>
+              <p className="card-desc">{i.description}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}
+
+export function Mosque() {
+  const { data, error } = useData(apiMosque)
+  const m = data as MosqueInfo | null
+  return (<>
+    <PageHero badge="The Masjid" title="NAMETS Mosque" subtitle="Our campus mosque and prayer community." />
+    <ErrorLine error={error} />
+    {!m ? <Loading /> : (
+      <div className="glass-card card-reveal">
+        <div className="card-body">
+          {m.location && <p className="card-desc"><i className="fas fa-map-marker-alt"></i> {m.location}</p>}
+          {m.description && <p className="card-desc">{m.description}</p>}
+          {m.imam_name && <p className="card-desc"><strong>Imam:</strong> {m.imam_name}</p>}
+          {m.contact_email && <p className="card-desc"><strong>Email:</strong> {m.contact_email}</p>}
+          {m.contact_phone && <p className="card-desc"><strong>Phone:</strong> {m.contact_phone}</p>}
+        </div>
+      </div>
+    )}
+    <div className="mt-md"><a href="/communications/prayer-times/" className="btn btn-primary">Prayer Times</a></div>
+  </>)
+}
+
+export function PrayerTimes() {
+  const { data, error } = useData(apiPrayerTimes)
+  const s = data?.schedule as PrayerDay | null | undefined
+  const names = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const
+  return (<>
+    <PageHero badge="Daily" title="Prayer Times" subtitle="Adhan and iqama times for today." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : !s ? <p>No prayer schedule published yet.</p> : (
+      <div className="glass-card card-reveal">
+        <div className="card-body">
+          <p className="card-meta">{s.date}</p>
+          <table className="table">
+            <thead><tr><th>Prayer</th><th>Adhan</th><th>Iqama</th></tr></thead>
+            <tbody>
+              {names.map((n) => (
+                <tr key={n}><td>{n}</td><td>{s[n].adhan}</td><td>{s[n].iqama}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
+  </>)
+}
+
+export function Articles() {
+  const { data, error } = useData(apiArticles)
+  return (<>
+    <PageHero badge="Read" title="Articles" subtitle="Writings from the NAMETS community." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((a: ArticleItem) => (
+          <div key={a.id} className="glass-card hover-lift card-reveal">
+            {a.image && <img className="card-img" src={a.image} alt={a.title} />}
+            <div className="card-body">
+              <span className="card-meta">{a.category} · {a.author}</span>
+              <h3 className="card-title">{a.title}</h3>
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}
+
+export function Magazines() {
+  const { data, error } = useData(apiMagazines)
+  return (<>
+    <PageHero badge="Publications" title="Magazine" subtitle="NAMETS magazine issues." />
+    <ErrorLine error={error} />
+    {!data ? <Loading /> : (
+      <div className="card-grid-2">
+        {data.results.map((m: MagazineItem) => (
+          <div key={m.id} className="glass-card hover-lift card-reveal">
+            {m.cover_image && <img className="card-img" src={m.cover_image} alt={m.title} />}
+            <div className="card-body">
+              <h3 className="card-title">{m.title}</h3>
+              <p className="card-desc">{m.description}</p>
+              {m.pdf && <a className="btn btn-primary btn-sm" href={m.pdf} target="_blank" rel="noreferrer">Read Issue</a>}
+            </div>
+          </div>
+        ))}
+      </div>
+    )}
+  </>)
+}

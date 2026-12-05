@@ -72,9 +72,14 @@ def events(request, when: str = 'upcoming', limit: int = 50, offset: int = 0):
     else:
         qs = qs.filter(end_datetime__gte=datetime.now(timezone.utc)).order_by('start_datetime')
     page = _page(qs, request, limit, offset)
-    page['results'] = [
-        schemas.EventOut.model_validate(e).model_dump() for e in page['results']
-    ]
+    out = []
+    for e in page['results']:
+        data = schemas.EventOut.model_validate(e).model_dump()
+        data['image'] = _media(e.image)
+        data['description'] = clean_html(e.description or '')
+        data['category'] = e.category.name if e.category else ''
+        out.append(data)
+    page['results'] = out
     return page
 
 
@@ -88,6 +93,7 @@ def announcements(request, limit: int = 20, offset: int = 0):
         {
             'id': a.id, 'title': a.title, 'slug': a.slug,
             'category': a.category, 'publish_at': a.publish_at,
+            'image': _media(a.image),
             'content': clean_html(a.content or ''),
         }
         for a in page['results']

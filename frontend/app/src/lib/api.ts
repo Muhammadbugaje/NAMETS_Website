@@ -106,3 +106,27 @@ export interface CourseDetail extends Course {
 }
 
 export const apiCourse = (slug: string) => get<CourseDetail>(`/courses/${slug}`)
+
+export interface Patron { id: number; name: string; slug: string; designation: string; bio: string; image: string }
+export interface Executive { id: number; name: string; role: string; photo: string; year: string; contribution_summary: string }
+export interface Developer { id: number; name: string; role: string; bio: string; photo: string; github_link: string; linkedin_link: string }
+export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; images: { id: number; image: string; caption: string }[] }
+export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
+export interface MosqueInfo { location: string; description: string; imam_name: string; contact_email: string; contact_phone: string }
+export interface PrayerDay { date: string; Fajr: { adhan: string; iqama: string }; Dhuhr: { adhan: string; iqama: string }; Asr: { adhan: string; iqama: string }; Maghrib: { adhan: string; iqama: string }; Isha: { adhan: string; iqama: string } }
+export interface QuestionItem { id: number; name: string; question_text: string; category: string; submitted_at: string }
+export interface ArticleItem { id: number; title: string; slug: string; category: string; author: string; content: string; image: string; published_at: string }
+export interface MagazineItem { id: number; title: string; slug: string; description: string; cover_image: string; pdf: string; published_date: string }
+export interface AboutInfo { mission_statement?: string; vision_statement?: string; history?: string; established_year?: number }
+
+export const apiPatrons = () => get<{ results: Patron[] }>('/patrons')
+export const apiExecutives = () => get<{ results: Executive[] }>('/executives')
+export const apiDevelopers = () => get<{ results: Developer[] }>('/developers')
+export const apiAbout = () => get<AboutInfo>('/about')
+export const apiQuestions = () => get<{ results: QuestionItem[] }>('/questions')
+export const apiGallery = () => get<{ results: GalleryItem[] }>('/gallery')
+export const apiLostFound = () => get<{ results: LostFoundItem[] }>('/lostfound')
+export const apiMosque = () => get<MosqueInfo>('/mosque')
+export const apiPrayerTimes = () => get<{ schedule: PrayerDay | null }>('/prayer-times')
+export const apiArticles = () => get<{ results: ArticleItem[] }>('/articles')
+export const apiMagazines = () => get<{ results: MagazineItem[] }>('/magazines')

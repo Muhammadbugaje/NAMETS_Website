@@ -10,6 +10,10 @@ import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Signup from './pages/Signup'
+import {
+  About, Articles, Developers, Executives, Gallery, LostFound,
+  Magazines, Mosque, Patrons, PrayerTimes, Questions,
+} from './pages/PublicPages'
 
 export default function App() {
   return (
@@ -25,6 +29,17 @@ export default function App() {
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/patrons" element={<Patrons />} />
+        <Route path="/executives" element={<Executives />} />
+        <Route path="/developers" element={<Developers />} />
+        <Route path="/questions" element={<Questions />} />
+        <Route path="/gallery" element={<Gallery />} />
+        <Route path="/lostfound" element={<LostFound />} />
+        <Route path="/mosque" element={<Mosque />} />
+        <Route path="/prayer-times" element={<PrayerTimes />} />
+        <Route path="/articles" element={<Articles />} />
+        <Route path="/magazines" element={<Magazines />} />
       </Routes>
     </Layout>
   )
