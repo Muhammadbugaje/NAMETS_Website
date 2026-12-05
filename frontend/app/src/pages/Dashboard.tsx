@@ -80,6 +80,16 @@ export default function Dashboard() {
           </div>
         </div>
 
+        {(me?.is_staff || me?.kind === 'exco') && (
+          <div className="glass-card hover-lift card-reveal">
+            <div className="card-body">
+              <span className="card-meta">Exco tools</span>
+              <h3 className="card-title">Office Dashboard</h3>
+              <p className="card-desc">Manage your office: members, announcements, academics and more.</p>
+              <a href="/dashboard/" className="btn btn-primary btn-sm">Open Exco Dashboard</a>
+            </div>
+          </div>
+        )}
         <div className="glass-card hover-lift card-reveal">
           <div className="card-body">
             <span className="card-meta">Account</span>
