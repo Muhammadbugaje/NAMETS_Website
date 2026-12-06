@@ -1,6 +1,7 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
+import { useAuth } from '../lib/auth'
 import { useCachedData } from '../lib/cache'
 import {
   apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundDetail,
@@ -186,10 +187,19 @@ export function MagazineDetail() {
 }
 
 export function AskQuestion() {
+  const { user } = useAuth()
   const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
   const [question, setQuestion] = useState('')
   const [message, setMessage] = useState('')
   const { data } = useCachedData<{ results: { id: number; question_text: string; name: string; category: string }[] }>('questions', apiQuestions)
+
+  useEffect(() => {
+    if (!user) return
+    setEmail((current) => current || user.email || '')
+    const display = (user.user_metadata?.full_name as string) || ''
+    if (display) setName((current) => current || display)
+  }, [user])
 
   function cookie(n: string): string {
     const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
@@ -201,13 +211,13 @@ export function AskQuestion() {
     const res = await fetch('/community/ask/', {
       method: 'POST',
       headers: { 'X-CSRFToken': cookie('csrftoken') },
-      body: new URLSearchParams({ name, question_text: question }),
+      body: new URLSearchParams({ name, email, question_text: question }),
       redirect: 'manual',
     })
     setMessage(res.status === 429
       ? 'Too many submissions. Please wait a few minutes.'
       : 'Jazakallah khair! Your question was submitted and will appear after moderation.')
-    setName(''); setQuestion('')
+    setName(''); setEmail(''); setQuestion('')
   }
 
   return (<>
@@ -215,9 +225,14 @@ export function AskQuestion() {
     <div className="glass-card card-reveal" style={{ maxWidth: 640 }}>
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input placeholder="Your name" value={name} required onChange={(e) => setName(e.target.value)} />
+        <input type="email" placeholder="Email (optional — links the answer to your dashboard)" value={email}
+               onChange={(e) => setEmail(e.target.value)} />
         <textarea rows={4} placeholder="Your question" value={question} required onChange={(e) => setQuestion(e.target.value)} />
         <button type="submit" className="btn btn-primary">Submit Question</button>
         {message && <p className="subscription-note">{message}</p>}
+        {user && <p className="card-desc" style={{ margin: 0 }}>
+          Answers to questions you submit with this email appear under <strong>My Questions</strong> on your dashboard.
+        </p>}
       </form>
     </div>
     {!!data?.results.length && <>

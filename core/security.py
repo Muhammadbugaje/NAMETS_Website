@@ -9,17 +9,30 @@ from django.http import HttpResponse
 
 log = logging.getLogger('namets.security')
 
-CSP = (
-    "default-src 'self'; "
-    "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org; "
-    "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
-    "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
-    "connect-src 'self' https://api.aladhan.com https://api.alquran.cloud; "
-    "frame-src 'self' https://www.youtube.com https://www.google.com https://docs.google.com; "
-    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
-)
+def _connect_src():
+    """connect-src including the configured Supabase project (auth + API)."""
+    hosts = ["'self'", 'https://api.aladhan.com', 'https://api.alquran.cloud']
+    supabase = (getattr(settings, 'SUPABASE_URL', '') or '').rstrip('/')
+    if supabase:
+        hosts.append(supabase)
+    return ' '.join(hosts)
+
+
+def csp_header():
+    return (
+        "default-src 'self'; "
+        "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org; "
+        "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+        "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+        f"connect-src {_connect_src()}; "
+        "frame-src 'self' https://www.youtube.com https://www.google.com https://docs.google.com; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    )
+
+
+CSP = csp_header()
 
 
 class SecurityHeadersMiddleware:
@@ -32,7 +45,7 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         header = 'Content-Security-Policy' if getattr(settings, 'CSP_ENFORCE', False) else 'Content-Security-Policy-Report-Only'
         if not response.has_header(header) and not request.path.startswith('/admin/'):
-            response[header] = CSP
+            response[header] = csp_header()
         response.setdefault('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), payment=(self)')
         response.setdefault('Cross-Origin-Resource-Policy', 'same-site')
         if request.user.is_authenticated and 'Cache-Control' not in response:

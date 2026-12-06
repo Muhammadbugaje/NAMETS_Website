@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://accomplish-analysis-col-documentary.trycloudflare.com';
+const DJANGO_ORIGIN = 'https://brandon-figured-during-stranger.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
@@ -285,6 +285,8 @@ async function proxy(request, url, ctx) {
       'accept-encoding': request.headers.get('accept-encoding') || 'gzip',
       'content-type': request.headers.get('content-type') || '',
       cookie: request.headers.get('cookie') || '',
+      // Bearer tokens for the Supabase-authenticated API must reach Django.
+      authorization: request.headers.get('authorization') || '',
       // CSRF: Django on HTTPS requires Referer + Origin — forward both or
       // every form POST through the Worker dies with 403.
       origin: request.headers.get('origin') || '',
@@ -336,10 +338,11 @@ async function proxy(request, url, ctx) {
     return new Response(r.body, { status: r.status, headers });
   } catch (e) {
     return new Response(
-      `<!doctype html><meta charset="utf-8"><title>Backend unreachable</title>
+      `<!doctype html><html><head><meta charset="utf-8"><title>Backend unreachable</title></head>
        <body style="font-family:system-ui;padding:40px;background:#06150f;color:#e8f1eb">
        <h1>Backend is waking up…</h1>
-       <p>The Django API could not be reached from the edge. <a href="location.reload()" style="color:#e6d39a">Retry</a></p></body>`,
+       <p>The Django API could not be reached from the edge.</p>
+       <p><a href="/" style="color:#e6d39a">Retry</a></p></body></html>`,
       { status: 502, headers: { 'content-type': 'text/html; charset=utf-8' } },
     );
   }

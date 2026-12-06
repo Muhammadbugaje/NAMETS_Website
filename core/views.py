@@ -39,10 +39,21 @@ def get_cached(key, func, timeout=60):
 @ensure_csrf_cookie
 def spa(request, rest=None):
     """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
+    import os
     from django.conf import settings as dj_settings
+
+    def asset_version(name: str) -> str:
+        path = os.path.join(dj_settings.BASE_DIR, 'static', 'spa', name)
+        try:
+            return str(int(os.path.getmtime(path)))
+        except OSError:
+            return '1'
+
     return render(request, 'spa.html', {
         'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
         'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
+        'spa_js_version': asset_version('app.js'),
+        'spa_css_version': asset_version('app.css'),
     })
 
 
