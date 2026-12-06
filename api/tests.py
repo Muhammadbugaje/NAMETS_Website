@@ -125,3 +125,118 @@ class ApiContentSafetyTests(TestCase):
         raw = r.content.decode()
         self.assertNotIn('<script>alert(1)</script>', raw)
         self.assertIn('Join us', raw)
+
+
+class ProfileApiTests(TestCase):
+    """A1: the signed-in member completes their own profile; nothing else."""
+
+    def setUp(self):
+        from accounts.models import Department
+        self.c = Client()
+        self.dept = Department.objects.create(name='Computer Engineering', code='CPE')
+        self.user = User.objects.create_user(
+            email='member@b.co', password='x', first_name='Amina', last_name='Bello')
+        self.c.force_login(self.user)
+
+    def test_profile_lists_missing_fields(self):
+        r = self.c.get('/api/v1/profile')
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertFalse(body['profile']['complete'])
+        self.assertEqual(
+            set(body['profile']['missing']),
+            {'Department', 'Level', 'Gender', 'Matric number', 'Phone number'})
+        self.assertIn('CPE', [d['code'] for d in body['departments']])
+
+    def test_profile_update_completes(self):
+        r = self.c.post('/api/v1/profile', data={
+            'department_id': self.dept.id, 'level': '300', 'gender': 'female',
+            'matric_number': 'CPE/22/001', 'phone_number': '+2348012345678',
+        }, content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        body = r.json()['profile']
+        self.assertTrue(body['complete'])
+        self.assertEqual(body['department']['code'], 'CPE')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.level, '300')
+        self.assertEqual(self.user.gender, 'female')
+        self.assertGreater(self.user.profile_completion_percentage, 0)
+
+    def test_profile_rejects_unknown_department(self):
+        r = self.c.post('/api/v1/profile',
+                        data={'department_id': 99999},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+
+    def test_profile_rejects_bad_level_and_gender(self):
+        self.assertEqual(self.c.post('/api/v1/profile', data={'level': '999'},
+                                     content_type='application/json').status_code, 400)
+        self.assertEqual(self.c.post('/api/v1/profile', data={'gender': 'x'},
+                                     content_type='application/json').status_code, 400)
+
+    def test_profile_cannot_escalate_privileges(self):
+        self.c.post('/api/v1/profile', data={
+            'kind': 'exco', 'is_staff': True, 'is_superuser': True}, content_type='application/json')
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.kind, 'student')
+        self.assertFalse(self.user.is_staff)
+        self.assertFalse(self.user.is_superuser)
+
+
+class MemberDashboardApiTests(TestCase):
+    """B1/B2/B9: one payload for everything that concerns the member."""
+
+    def setUp(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from events.models import Event
+        from namets_notifications.models import Notification
+
+        self.c = Client()
+        self.user = User.objects.create_user(
+            email='dash@b.co', password='x', first_name='Sadiq', last_name='Ali')
+        self.c.force_login(self.user)
+        self.event = Event.objects.create(
+            title='Halaqa', slug='halaqa',
+            start_datetime=timezone.now() + timedelta(days=2),
+            end_datetime=timezone.now() + timedelta(days=2, hours=2),
+            location='Main Hall')
+        Notification.objects.create(
+            recipient=self.user, title='Welcome', message='Salam',
+            notification_type='general')
+        Notification.objects.create(
+            recipient=self.user, title='Read already', message='Old',
+            notification_type='event', is_read=True)
+        other = User.objects.create_user(email='other@b.co', password='x')
+        Notification.objects.create(
+            recipient=other, title='Not mine', message='Private')
+
+    def test_dashboard_payload_includes_notifications(self):
+        r = self.c.get('/api/v1/dashboard')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        body = r.json()
+        for key in ('profile', 'subscription', 'notifications', 'pinned_events',
+                    'cbt_attempts', 'tutorials', 'class_reminders',
+                    'exam_results', 'competition_results', 'purchases',
+                    'applications', 'questions'):
+            self.assertIn(key, body)
+        titles = [n['title'] for n in body['notifications']['items']]
+        self.assertIn('Welcome', titles)
+        self.assertNotIn('Not mine', titles)
+        self.assertEqual(body['notifications']['unread'], 1)
+
+    def test_pin_endpoint_toggles(self):
+        first = self.c.post(f'/api/v1/dashboard/pin/{self.event.id}')
+        self.assertEqual(first.status_code, 200, first.content[:300])
+        self.assertTrue(first.json()['pinned'])
+        body = self.c.get('/api/v1/dashboard').json()
+        self.assertEqual([e['event_id'] for e in body['pinned_events']],
+                         [self.event.id])
+
+        second = self.c.post(f'/api/v1/dashboard/pin/{self.event.id}')
+        self.assertFalse(second.json()['pinned'])
+        body = self.c.get('/api/v1/dashboard').json()
+        self.assertEqual(body['pinned_events'], [])
+
+    def test_dashboard_requires_auth(self):
+        self.assertEqual(Client().get('/api/v1/dashboard').status_code, 401)

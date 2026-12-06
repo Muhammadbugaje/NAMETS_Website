@@ -109,7 +109,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <span className="logo-text">NAMETS</span>
             </Link>
           </div>
-          <nav className="desktop-nav" aria-label="Main navigation">
+          <nav className={`desktop-nav ${user ? 'signed-in' : ''}`} aria-label="Main navigation">
             {NAV.map((item) => <NavItem key={item.label} item={item} />)}
             {ready && (user ? (
               <span className="auth-nav">

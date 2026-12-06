@@ -1,17 +1,41 @@
-import { accessToken } from './supabase'
+import { accessToken, supabase } from './supabase'
 
 export interface Page<T> {
   count: number
   results: T[]
 }
 
+function csrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+async function authHeaders(): Promise<Record<string, string>> {
+  let token = await accessToken()
+  if (!token) {
+    // Right after sign-in the Supabase client can briefly report no session;
+    // force a refresh before giving up so the first authenticated call
+    // (profile prompt, dashboard) does not bounce the user back out.
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    token = data?.session?.access_token ?? null
+  }
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
 async function get<T>(path: string, auth = false): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
-  if (auth) {
-    const token = await accessToken()
-    if (token) headers.Authorization = `Bearer ${token}`
+  let res = await fetch(`/api/v1${path}`, {
+    headers: { ...headers, ...(auth ? await authHeaders() : {}) },
+  })
+  if (res.status === 401 && auth) {
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    const token = data?.session?.access_token
+    if (token) {
+      res = await fetch(`/api/v1${path}`, {
+        headers: { ...headers, Authorization: `Bearer ${token}` },
+      })
+    }
   }
-  const res = await fetch(`/api/v1${path}`, { headers })
   if (!res.ok) throw new Error(`API ${res.status}`)
   return (await res.json()) as T
 }
@@ -229,7 +253,8 @@ export interface CBTHomeFull extends CBTHome { options: CBTOptions }
 export const apiCBTFull = () => get<CBTHomeFull>('/cbt')
 
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; offices: { id: number; name: string; label: string }[] }
+  notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: { email: string; notify_announcements: boolean; notify_events: boolean; notify_prayer_changes: boolean } | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
   cbt_attempts: { id: number; course: string; score: number; total: number; percentage: number; taken_at: string }[]
@@ -259,17 +284,22 @@ export const apiClearCBT = (attemptId: number) =>
 export const apiEnrollTutorial = (slug: string) =>
   post<{ enrolled: boolean; course: string }>(`/tutorials/${slug}/enroll`)
 
-async function post<T>(path: string, body?: Record<string, unknown>): Promise<T> {
-  const token = await accessToken()
-  const res = await fetch(`/api/v1${path}`, {
+async function post<T>(path: string, body?: object): Promise<T> {
+  const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
     method: 'POST',
+    credentials: 'same-origin',
     headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      Accept: 'application/json', 'Content-Type': 'application/json',
+      'X-CSRFToken': csrfToken(), ...auth,
     },
     body: body ? JSON.stringify(body) : undefined,
   })
+  let res = await send(await authHeaders())
+  if (res.status === 401) {
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    const token = data?.session?.access_token
+    if (token) res = await send({ Authorization: `Bearer ${token}` })
+  }
   if (!res.ok) throw new Error(`API ${res.status}`)
   return (await res.json()) as T
 }
@@ -284,3 +314,27 @@ export interface SettingsPayload {
 export const apiSettings = () => get<SettingsPayload>('/settings', true)
 export const apiSaveSettings = (dashboard: Record<string, boolean>) =>
   post<{ saved: boolean; dashboard_sections: Record<string, boolean> }>('/settings', { dashboard })
+
+export interface ProfilePayload {
+  profile: {
+    id: number; email: string; first_name: string; middle_name: string
+    last_name: string; full_name: string; phone_number: string
+    matric_number: string; level: string; gender: string; address: string
+    department: { id: number; name: string; code: string } | null
+    kind: string; is_exco: boolean; is_alumni: boolean
+    profile_completion: number; missing: string[]; complete: boolean
+  }
+  departments: { id: number; name: string; code: string }[]
+  levels: string[]
+  genders: { value: string; label: string }[]
+}
+
+export interface ProfileUpdate {
+  first_name?: string; middle_name?: string; last_name?: string
+  phone_number?: string; matric_number?: string; level?: string
+  gender?: string; address?: string; department_id?: number | null
+}
+
+export const apiProfile = () => get<ProfilePayload>('/profile', true)
+export const apiSaveProfile = (data: ProfileUpdate) =>
+  post<{ saved: boolean; profile: ProfilePayload['profile'] }>('/profile', data)

@@ -152,3 +152,24 @@ class SupabaseUserMappingTests(TestCase):
     def test_bearer_auth_rejects_garbage(self):
         auth = SupabaseJWTAuth()
         self.assertIsNone(auth.authenticate(None, 'not-a-jwt'))
+
+    def test_bearer_auth_binds_request_user(self):
+        """Regression: Ninja puts the result in request.auth, while every
+        endpoint reads request.user, which stays AnonymousUser without a
+        session - a valid token used to blow up with
+        "Field 'id' expected a number but got AnonymousUser"."""
+        from django.test import RequestFactory
+        request = RequestFactory().get('/api/v1/me')
+        auth = SupabaseJWTAuth()
+        u = auth.authenticate(request, make_token())
+        self.assertIsNotNone(u)
+        self.assertEqual(request.user.pk, u.pk)
+        self.assertTrue(request.user.is_authenticated)
+
+    def test_me_endpoint_with_bearer_token(self):
+        """End to end: a verified Supabase token reaches /api/v1/me."""
+        self.client.raise_request_exception = False
+        r = self.client.get('/api/v1/me',
+                            HTTP_AUTHORIZATION='Bearer ' + make_token())
+        self.assertEqual(r.status_code, 200, r.content[:400])
+        self.assertEqual(r.json()['email'], 'jwt@b.co')

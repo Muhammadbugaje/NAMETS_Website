@@ -6,7 +6,8 @@ import { accessToken } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 
 const LABELS: Record<string, string> = {
-  profile: 'My Profile', subscription: 'Subscription', pinned_events: 'Pinned Events',
+  profile: 'My Profile', subscription: 'Subscription', notifications: 'Notifications',
+  pinned_events: 'Pinned Events',
   cbt_attempts: 'CBT Results', tutorials: 'My Tutorials', class_reminders: 'Class Reminders',
   exam_results: 'Exam Results', competition_results: 'Competition Results',
   purchases: 'Purchases', applications: 'Applications', questions: 'My Questions',

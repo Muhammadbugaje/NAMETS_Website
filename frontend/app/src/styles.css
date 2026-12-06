@@ -23,3 +23,187 @@ nav a.cta { background: var(--accent); color: #fff; padding: 8px 14px; border-ra
 input, button { font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid #cfd8cf; }
 button { background: var(--accent); color: #fff; border: 0; cursor: pointer; }
 button.google { background: #fff; color: var(--ink); border: 1px solid #cfd8cf; margin-top: 10px; }
+
+/* ============================================================
+   Member hub + account surfaces (SPA-only additions)
+   ============================================================ */
+.auth-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: 6px;
+  padding-left: 14px;
+  border-left: 1px solid rgba(15, 61, 46, 0.16);
+}
+.auth-nav a { font-weight: 600; color: var(--accent); }
+.auth-nav .nav-signout {
+  background: var(--accent);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.auth-nav .nav-signout:hover { transform: translateY(-1px); box-shadow: 0 6px 14px rgba(15, 61, 46, .22); }
+
+.desktop-nav a, .desktop-nav .dropbtn { white-space: nowrap; }
+@media (min-width: 1024px) and (max-width: 1500px) {
+  .desktop-nav.signed-in { gap: 14px; }
+  .desktop-nav.signed-in > a,
+  .desktop-nav.signed-in .dropbtn { font-size: 12.5px; }
+  .desktop-nav.signed-in .auth-nav { gap: 10px; padding-left: 10px; margin-left: 0; }
+  .desktop-nav.signed-in .nav-signout { padding: 6px 11px; font-size: 12px; }
+}
+
+/* The legacy stylesheet sizes .card-body to fit content (it is used inside
+   fixed-width .card grids). SPA glass cards are full-width surfaces, so let
+   their body fill the card instead of shrink-wrapping. */
+.glass-card > .card-body {
+  width: auto;
+  max-width: none;
+  margin: 0;
+}
+
+.dashboard-page { padding-bottom: 8px; }
+.dashboard-page .section-heading h2 { display: flex; align-items: center; gap: 8px; }
+.section-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: rgba(15, 61, 46, .1);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+
+/* KPI tiles */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 16px 18px 14px;
+  border-radius: 16px;
+}
+.kpi > span:first-child { font-size: 18px; line-height: 1; }
+.kpi > b { font-size: 27px; line-height: 1.15; font-weight: 700; color: var(--accent); }
+.kpi > span:last-child { font-size: 12.5px; opacity: .68; }
+
+/* Friendly empty section */
+.empty-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px dashed rgba(15, 61, 46, .22);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .55);
+}
+.empty-card p { margin: 0; font-size: 14px; opacity: .72; }
+.empty-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  border-radius: 12px;
+  background: rgba(15, 61, 46, .07);
+  font-size: 18px;
+}
+
+/* Profile form labels */
+.dashboard-page label, .main-content label { font-size: 13px; font-weight: 600; }
+.main-content label > input,
+.main-content label > select,
+.main-content label > textarea { display: block; width: 100%; margin-top: 4px; }
+
+/* Tables in the hub scroll instead of breaking the card */
+.dashboard-page .table { width: 100%; }
+@media (max-width: 640px) {
+  .kpis { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-page .table { display: block; overflow-x: auto; white-space: nowrap; }
+}
+
+/* Profile summary card */
+.profile-summary { display: flex; flex-direction: column; gap: 18px; }
+.profile-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 14px 24px;
+}
+.profile-facts > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.profile-facts > div > span:last-child { font-size: 14.5px; overflow-wrap: anywhere; }
+.profile-fact-label { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+.profile-progress {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 14px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(15, 61, 46, .1);
+}
+.profile-progress-value { font-size: 24px; font-weight: 700; color: var(--accent); line-height: 1; }
+.profile-progress-label { font-size: 11px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+.profile-progress-track { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: rgba(15, 61, 46, .12); overflow: hidden; }
+.profile-progress-track > div { height: 100%; border-radius: 99px; background: var(--accent); transition: width .5s ease; }
+.profile-progress .card-desc { grid-column: 1 / -1; margin: 4px 0 0; }
+
+/* Notifications inbox */
+.notification-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.notification-list li {
+  display: flex;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(15, 61, 46, .08);
+}
+.notification-list li:last-child { border-bottom: 0; }
+.notification-list li.unread strong::after {
+  content: '';
+  display: inline-block;
+  width: 7px; height: 7px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #b8860b;
+  vertical-align: middle;
+}
+.notification-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; flex: 0 0 36px;
+  border-radius: 10px; background: rgba(15, 61, 46, .07);
+}
+.notification-list .card-desc { margin: 4px 0; }
+.notification-list .card-meta { font-size: 12px; opacity: .6; }
+
+/* Print-friendly results (C3) */
+@media print {
+  .site-header, .site-footer, #scroll-progress, .drawer, .drawer-overlay,
+  .kpis, .empty-card, .section-heading-line, .dashboard-page > .page-hero,
+  .dashboard-page .btn, .dashboard-page > .glass-card:first-of-type {
+    display: none !important;
+  }
+  body { background: #fff !important; }
+  .main-content, .container, .dashboard-page { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; }
+  .glass-card {
+    box-shadow: none !important;
+    border: 1px solid #bbb !important;
+    background: #fff !important;
+    break-inside: avoid;
+  }
+  .section-heading h2 { font-size: 16pt; }
+  .dashboard-page * { color: #000 !important; }
+  .dashboard-page .section-count { border: 1px solid #000; }
+}

@@ -116,4 +116,11 @@ class SupabaseJWTAuth(HttpBearer):
             return None
         except Exception:  # noqa: BLE001 - never leak auth internals
             return None
-        return user_for_claims(claims)
+        user = user_for_claims(claims)
+        if user is not None and request is not None:
+            # Ninja exposes the auth result as request.auth only. Endpoints
+            # (and any middleware) read request.user, which Django leaves as
+            # AuthenticationMiddleware's lazy AnonymousUser without a session,
+            # so bind the verified user explicitly.
+            request.user = user
+        return user

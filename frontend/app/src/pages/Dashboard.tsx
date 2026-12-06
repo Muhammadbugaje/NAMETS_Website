@@ -3,31 +3,45 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import {
-  apiClearCBT, apiDashboard, apiSettings, DashboardPayload, SettingsPayload,
+  apiClearCBT, apiDashboard, apiPinEvent, apiSettings, DashboardPayload,
+  SettingsPayload,
 } from '../lib/api'
 
-function Section({ title, icon, empty, children }: {
-  title: string; icon: string; empty?: string; children?: React.ReactNode
+function Section({ title, icon, empty, count, children }: {
+  title: string; icon: string; empty?: string; count?: number
+  children?: React.ReactNode
 }) {
-  const hasChildren = Array.isArray(children) ? children.flat().some(Boolean) : !!children
+  const isDefined = typeof count === 'number'
+  const isEmpty = isDefined
+    ? count === 0
+    : (Array.isArray(children) ? !children.flat().some(Boolean) : !children)
   return (
     <>
       <div className="section-heading reveal mt-lg">
-        <h2>{icon} {title}</h2>
+        <h2>{icon} {title}{isDefined && count! > 0 && <span className="section-count">{count}</span>}</h2>
         <div className="section-heading-line"></div>
       </div>
-      {hasChildren ? children : (
-        <div className="glass-card card-reveal"><div className="card-body">
-          <p className="card-desc" style={{ margin: 0 }}>{empty || 'Nothing here yet.'}</p>
-        </div></div>
-      )}
+      {isEmpty ? (
+        <div className="empty-card card-reveal">
+          <span className="empty-card-icon" aria-hidden="true">{icon}</span>
+          <p>{empty || 'Nothing here yet.'}</p>
+        </div>
+      ) : children}
     </>
   )
 }
 
-const Status = ({ s }: { s: string }) => (
-  <span className={`badge badge-${s === 'paid' || s === 'collected' || s === 'processed' ? 'general' : 'sale'}`}>{s}</span>
-)
+const TONES: Record<string, [string, string]> = {
+  paid: ['general', '✓ paid'], collected: ['general', '✓ collected'],
+  processed: ['general', '✓ processed'], enrolled: ['general', '✓ enrolled'],
+  completed: ['general', '✓ completed'], pending: ['sale', '… pending'],
+  cancelled: ['sale', '✕ cancelled'], refunded: ['sale', '↺ refunded'],
+  waived: ['general', '✓ waived'], manual: ['sale', '… manual'],
+}
+const Status = ({ s }: { s: string }) => {
+  const [tone, label] = TONES[s] || ['general', s]
+  return <span className={`badge badge-${tone}`}>{label}</span>
+}
 
 export default function Dashboard() {
   const { user, ready, signOut } = useAuth()
@@ -59,6 +73,18 @@ export default function Dashboard() {
     load()
   }
 
+  async function unpin(eventId: number) {
+    await apiPinEvent(eventId)
+    load()
+  }
+
+  const NOTIF_ICON: Record<string, string> = {
+    announcement: '📢', event: '📅', membership: '🙋', tutor_app: '👨‍🏫',
+    islamiyya: '📖', lostfound: '🔍', qa: '❓', gallery: '🖼️',
+    shop_order: '🛍️', booking: '🎟️', free_claim: '🎁', form_purchase: '🧾',
+    cbt: '🧠', resource: '📚', task: '✅', governance: '🏛️', general: 'ℹ️',
+  }
+
   return (
     <div className="dashboard-page">
       <section className="page-hero card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
@@ -74,27 +100,88 @@ export default function Dashboard() {
 
       {error && <p className="text-danger">{error}</p>}
 
-      {d && d.profile.profile_completion < 100 && (
-        <div className="glass-card card-reveal mt-md"><div className="card-body">
-          <h3 className="card-title">Complete your profile ({d.profile.profile_completion}%)</h3>
-          <p className="card-desc">Department, level, matric number and contact make your results, applications and purchases findable.</p>
-          <a href="/accounts/profile/" className="btn btn-primary btn-sm">Update Profile</a>
-        </div></div>
+      {d && (
+        <div className="kpis" style={{ marginTop: 18 }}>
+          {[
+            ['📌', d.pinned_events.length, 'Pinned events'],
+            ['🧠', d.cbt_attempts.length, 'CBT attempts'],
+            ['🎓', d.tutorials.length, 'Tutorials'],
+            ['📊', d.exam_results.length, 'Exam results'],
+            ['🛍️', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
+            ['📝', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
+          ].map(([icon, num, label]) => (
+            <div key={String(label)} className="kpi glass-card">
+              <span>{icon}</span>
+              <b>{num}</b>
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
       )}
 
-      {show('profile') && <Section title="My Profile" icon="👤">
+      {d && !d.profile.complete && (
+        <div className="glass-card card-reveal mt-md" style={{ borderLeft: '4px solid #0f766e' }}>
+          <div className="card-body">
+            <h3 className="card-title">Finish setting up your account</h3>
+            <p className="card-desc">
+              Still needed: <strong>{d.profile.missing.join(', ')}</strong>. These unlock
+              applications, subscriptions, results and competition entries.
+            </p>
+            <Link to="/profile" className="btn btn-primary btn-sm">Complete profile</Link>
+          </div>
+        </div>
+      )}
+
+      {show('profile') && d && <Section title="My Profile" icon="👤">
         <div className="glass-card card-reveal"><div className="card-body">
-          <p className="card-desc">
-            {d?.profile.department && <>{d.profile.department} · </>}
-            {d?.profile.level && <>Level {d.profile.level} · </>}
-            {d?.profile.matric_number && <>Matric {d.profile.matric_number} · </>}
-            Account type: {d?.profile.kind || 'student'}
-          </p>
-          {!!d?.profile.offices.length && (
-            <p className="card-desc">Offices: {d.profile.offices.map((o) => o.name).join(', ')}</p>
-          )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a href="/accounts/profile/" className="btn btn-primary btn-sm">Edit Profile</a>
+          <div className="profile-summary">
+            <div className="profile-facts">
+              <div>
+                <span className="profile-fact-label">Email</span>
+                <span>{d.profile.email}</span>
+              </div>
+              <div>
+                <span className="profile-fact-label">Department</span>
+                <span>{d.profile.department || 'Not set'}</span>
+              </div>
+              <div>
+                <span className="profile-fact-label">Level</span>
+                <span>{d.profile.level ? `Level ${d.profile.level}` : 'Not set'}</span>
+              </div>
+              <div>
+                <span className="profile-fact-label">Matric number</span>
+                <span>{d.profile.matric_number || 'Not set'}</span>
+              </div>
+              <div>
+                <span className="profile-fact-label">Account</span>
+                <span style={{ textTransform: 'capitalize' }}>
+                  {d.profile.kind || 'student'}
+                  {d.profile.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
+                </span>
+              </div>
+              {!!d.profile.offices.length && (
+                <div>
+                  <span className="profile-fact-label">Offices</span>
+                  <span>{d.profile.offices.map((o) => o.name).join(', ')}</span>
+                </div>
+              )}
+            </div>
+            <div className="profile-progress">
+              <div className="profile-progress-value">{d.profile.profile_completion}%</div>
+              <div className="profile-progress-label">profile complete</div>
+              <div className="profile-progress-track" aria-hidden="true">
+                <div style={{ width: `${d.profile.profile_completion}%` }} />
+              </div>
+              {!d.profile.complete && (
+                <p className="card-desc" style={{ marginBottom: 0 }}>
+                  Missing: {d.profile.missing.join(', ')}
+                </p>
+              )}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
+            <Link to="/profile" className="btn btn-primary btn-sm">Edit Profile</Link>
+            <Link to="/settings" className="btn btn-secondary btn-sm">Settings</Link>
             <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
           </div>
         </div></div>
@@ -114,7 +201,29 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('pinned_events') && <Section title="Pinned Events" icon="📌" empty="Pin an event from the Events page to keep it here as a reminder.">
+      {show('notifications') && <Section title="Notifications" icon="🔔" count={d?.notifications.items.length ?? 0} empty="No notifications yet. Announcements, results and application updates will appear here.">
+        <div className="glass-card card-reveal"><div className="card-body">
+          {!!d?.notifications.unread && (
+            <p className="card-desc" style={{ marginTop: 0 }}>
+              <span className="badge badge-sale">{d.notifications.unread} unread</span>
+            </p>
+          )}
+          <ul className="notification-list">
+            {d?.notifications.items.map((n) => (
+              <li key={n.id} className={n.is_read ? '' : 'unread'}>
+                <span className="notification-icon" aria-hidden="true">{NOTIF_ICON[n.type] || '🔔'}</span>
+                <div>
+                  <strong>{n.title}</strong>
+                  {n.message && <p className="card-desc">{n.message}</p>}
+                  <span className="card-meta">{n.created_at ? new Date(n.created_at).toLocaleString() : ''}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div></div>
+      </Section>}
+
+      {show('pinned_events') && <Section title="Pinned Events" icon="📌" empty="Pin an event from the Events page to keep it here as a reminder." count={d?.pinned_events.length ?? 0}>
         <div className="card-grid-2">
           {d?.pinned_events.map((e) => (
             <div key={e.pin_id} className="glass-card card-reveal"><div className="card-body">
@@ -122,7 +231,8 @@ export default function Dashboard() {
               <h3 className="card-title"><Link to={`/events/${e.slug}`}>{e.title}</Link></h3>
               <p className="card-desc"><i className="fas fa-location-dot"></i> {e.location}</p>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <a className="btn btn-secondary btn-sm" href={`/events/${e.slug}/ics/`}>Add to calendar</a>
+                <a className="btn btn-secondary btn-sm" href={`/events/calendar/${e.slug}/`}>Add to calendar</a>
+                <button className="btn btn-secondary btn-sm" onClick={() => unpin(e.event_id)}>Unpin</button>
                 <a className="btn btn-secondary btn-sm" href={`/events/${e.slug}/`}>Details</a>
               </div>
             </div></div>
@@ -130,7 +240,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('cbt_attempts') && <Section title="CBT Results" icon="🧠" empty="No saved CBT attempts. Take a practice test to see your scores here.">
+      {show('cbt_attempts') && <Section title="CBT Results" icon="🧠" empty="No saved CBT attempts. Take a practice test to see your scores here." count={d?.cbt_attempts.length ?? 0}>
         <div className="card-grid-2">
           {d?.cbt_attempts.map((a) => (
             <div key={a.id} className="glass-card card-reveal"><div className="card-body">
@@ -146,7 +256,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('tutorials') && <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll.">
+      {show('tutorials') && <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll." count={d?.tutorials.length ?? 0}>
         <div className="card-grid-2">
           {d?.tutorials.map((t) => (
             <div key={t.id} className="glass-card card-reveal"><div className="card-body">
@@ -158,7 +268,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('class_reminders') && <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials.">
+      {show('class_reminders') && <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials." count={d?.class_reminders.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           {d?.class_reminders.map((x) => (
             <p key={x.id} className="card-desc">
@@ -169,7 +279,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('exam_results') && <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet.">
+      {show('exam_results') && <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           <table className="table">
             <thead><tr><th>Course</th><th>Evaluation</th><th>Marks</th><th>Grade</th></tr></thead>
@@ -179,11 +289,16 @@ export default function Dashboard() {
               ))}
             </tbody>
           </table>
-          <a className="btn btn-secondary btn-sm" href="/academics/exams/">Open exam centre</a>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a className="btn btn-secondary btn-sm" href="/academics/exams/">Open exam centre</a>
+            {!!d?.exam_results.length && (
+              <button className="btn btn-primary btn-sm" onClick={() => window.print()}>Print results</button>
+            )}
+          </div>
         </div></div>
       </Section>}
 
-      {show('competition_results') && <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet.">
+      {show('competition_results') && <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet." count={d?.competition_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           <table className="table">
             <thead><tr><th>Event</th><th>Category</th><th>Position</th><th>Points</th></tr></thead>
@@ -197,7 +312,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('purchases') && <Section title="Purchases" icon="🛍️" empty="Nothing bought yet.">
+      {show('purchases') && <Section title="Purchases" icon="🛍️" empty="Nothing bought yet." count={d ? d.purchases.shop_orders.length + d.purchases.free_claims.length + d.purchases.bookings.length + d.purchases.form_purchases.length : 0}>
         {d && (
           <div className="glass-card card-reveal"><div className="card-body">
             <h3 className="card-title">Shop orders</h3>
@@ -224,7 +339,7 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('applications') && <Section title="Applications" icon="📝" empty="No applications yet.">
+      {show('applications') && <Section title="Applications" icon="📝" empty="No applications yet." count={d ? d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length : 0}>
         {d && (
           <div className="card-grid-2">
             {d.applications.tutor.map((a) => (
@@ -253,7 +368,7 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('questions') && <Section title="My Questions" icon="❓" empty="You have not asked any questions.">
+      {show('questions') && <Section title="My Questions" icon="❓" empty="You have not asked any questions." count={d?.questions.length ?? 0}>
         <div className="card-grid-1">
           {d?.questions.map((q) => (
             <div key={q.id} className="glass-card card-reveal"><div className="card-body">

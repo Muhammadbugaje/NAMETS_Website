@@ -742,8 +742,9 @@ def cbt_questions(request, course: str, limit: int = 100, offset: int = 0):
 # ---------------------------------------------------------------------------
 # Member hub: everything that concerns the signed-in user
 # ---------------------------------------------------------------------------
-DASHBOARD_SECTIONS = ('profile', 'subscription', 'pinned_events', 'cbt_attempts',
-                      'tutorials', 'class_reminders', 'exam_results',
+DASHBOARD_SECTIONS = ('profile', 'subscription', 'notifications',
+                      'pinned_events', 'cbt_attempts', 'tutorials',
+                      'class_reminders', 'exam_results',
                       'competition_results', 'purchases', 'applications',
                       'questions')
 
@@ -751,6 +752,111 @@ DASHBOARD_SECTIONS = ('profile', 'subscription', 'pinned_events', 'cbt_attempts'
 def _dashboard_prefs(u):
     prefs = (u.prefs or {}).get('dashboard', {})
     return {k: bool(prefs.get(k, True)) for k in DASHBOARD_SECTIONS}
+
+
+LEVELS = ('100', '200', '300', '400', '500', '600', '700')
+PROFILE_REQUIRED = (
+    ('department', 'Department'), ('level', 'Level'), ('gender', 'Gender'),
+    ('matric_number', 'Matric number'), ('phone_number', 'Phone number'),
+)
+
+
+def _profile_dict(u):
+    missing = [label for field, label in PROFILE_REQUIRED
+               if not getattr(u, field, None)]
+    return {
+        'id': u.id, 'email': u.email,
+        'first_name': u.first_name, 'middle_name': u.middle_name,
+        'last_name': u.last_name,
+        'full_name': u.get_full_name(),
+        'phone_number': u.phone_number,
+        'matric_number': u.matric_number,
+        'level': u.level,
+        'gender': u.gender or '',
+        'address': u.address,
+        'department': ({'id': u.department.id, 'name': u.department.name,
+                        'code': u.department.code}
+                       if u.department_id else None),
+        'kind': getattr(u, 'kind', 'student'),
+        'is_exco': getattr(u, 'kind', '') == 'exco',
+        'is_alumni': bool(getattr(u, 'is_alumni', False)),
+        'profile_completion': u.profile_completion_percentage,
+        'missing': missing,
+        'complete': not missing,
+    }
+
+
+@api.get('/profile', response=dict, auth=AUTH)
+def get_profile(request):
+    from accounts.models import Department
+    return {
+        'profile': _profile_dict(request.user),
+        'departments': list(Department.objects.order_by('name')
+                            .values('id', 'name', 'code')),
+        'levels': list(LEVELS),
+        'genders': [{'value': 'male', 'label': 'Male'},
+                    {'value': 'female', 'label': 'Female'}],
+    }
+
+
+@api.post('/profile', response=dict, auth=AUTH)
+def update_profile(request):
+    """Update the signed-in user's own profile. Department is a choice only
+    (S-15): an unknown id is rejected instead of creating free text."""
+    from accounts.models import Department
+    u = request.user
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'error': 'Invalid JSON'}, status=400)
+
+    text_fields = ('first_name', 'middle_name', 'last_name',
+                   'phone_number', 'matric_number', 'address')
+    for field in text_fields:
+        if field in payload:
+            setattr(u, field, str(payload[field] or '').strip()[:200])
+
+    if 'phone_number' in payload:
+        phone = u.phone_number.replace(' ', '').replace('-', '')
+        if phone and (not phone.lstrip('+').isdigit() or not 7 <= len(phone) <= 16):
+            return api.create_response(
+                request, {'error': 'Enter a valid phone number.'}, status=400)
+
+    if 'level' in payload:
+        level = str(payload['level'] or '').strip()
+        if level and level not in LEVELS:
+            return api.create_response(
+                request, {'error': 'Choose a valid level.'}, status=400)
+        u.level = level
+
+    if 'gender' in payload:
+        gender = str(payload['gender'] or '').strip().lower()
+        if gender and gender not in ('male', 'female'):
+            return api.create_response(
+                request, {'error': 'Choose male or female.'}, status=400)
+        u.gender = gender or None
+
+    if 'department_id' in payload or 'department' in payload:
+        raw = payload.get('department_id', payload.get('department'))
+        if raw in (None, '', 'null'):
+            u.department = None
+        else:
+            try:
+                dept_id = int(raw)
+            except (TypeError, ValueError):
+                return api.create_response(
+                    request, {'error': 'Choose a department from the list.'},
+                    status=400)
+            dept = Department.objects.filter(pk=dept_id).first()
+            if dept is None:
+                return api.create_response(
+                    request, {'error': 'Choose a department from the list.'},
+                    status=400)
+            u.department = dept
+
+    u.save()
+    u.calculate_profile_completion()
+    return {'saved': True, 'profile': _profile_dict(u)}
 
 
 @api.get('/settings', response=dict, auth=AUTH)
@@ -841,6 +947,10 @@ def member_dashboard(request):
 
     offices = OfficeAssignment.objects.filter(user=u, is_active=True).select_related('office')
 
+    inbox = Notification.objects.filter(recipient=u).order_by('-created_at')[:15]
+    unread_notifications = Notification.objects.filter(
+        recipient=u, is_read=False).count()
+
     from academics.models import Session as ClassSession, TutorialEnrollment
     from django.utils import timezone as dj_timezone
     enrollments = TutorialEnrollment.objects.filter(
@@ -858,8 +968,18 @@ def member_dashboard(request):
             'matric_number': matric, 'level': getattr(u, 'level', ''),
             'department': u.department.name if getattr(u, 'department', None) else '',
             'profile_completion': getattr(u, 'profile_completion_percentage', 0),
+            'missing': [label for field, label in PROFILE_REQUIRED
+                        if not getattr(u, field, None)],
+            'complete': all(getattr(u, field, None)
+                            for field, _ in PROFILE_REQUIRED),
             'offices': [{'id': a.office_id, 'name': a.office.name,
                          'label': a.display_label} for a in offices],
+        },
+        'notifications': {
+            'unread': unread_notifications,
+            'items': [{'id': n.id, 'title': n.title, 'message': n.message,
+                       'type': n.notification_type, 'is_read': n.is_read,
+                       'created_at': _dt(n.created_at)} for n in inbox],
         },
         'subscription': (
             {'email': sub.email, 'notify_announcements': sub.notify_announcements,
