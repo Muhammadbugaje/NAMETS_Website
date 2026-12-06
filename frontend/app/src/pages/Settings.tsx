@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
+import {
+  ACCENTS, DENSITIES, THEMES, UiPrefs, applyUiPrefs,
+} from '../lib/prefs'
 
 const LABELS: Record<string, string> = {
   profile: 'My Profile', subscription: 'Subscription', notifications: 'Notifications',
@@ -14,52 +17,152 @@ const LABELS: Record<string, string> = {
 }
 
 export default function Settings() {
-  const { user, ready } = useAuth()
+  const { user, ready, signOut } = useAuth()
   const navigate = useNavigate()
   const [data, setData] = useState<SettingsPayload | null>(null)
   const [sections, setSections] = useState<Record<string, boolean>>({})
+  const [ui, setUi] = useState<UiPrefs>({
+    theme: 'auto', accent: 'emerald', density: 'comfortable', motion: 'on',
+  })
   const [saved, setSaved] = useState('')
+  const [busy, setBusy] = useState(false)
 
   useEffect(() => { if (ready && !user) navigate('/login') }, [ready, user, navigate])
   useEffect(() => {
     accessToken().then((t) => {
       if (!t) return
-      apiSettings().then((d) => { setData(d); setSections(d.dashboard_sections) })
+      apiSettings().then((d) => {
+        setData(d)
+        setSections(d.dashboard_sections)
+        setUi({
+          theme: (d.ui.theme as UiPrefs['theme']) || 'auto',
+          accent: (d.ui.accent as UiPrefs['accent']) || 'emerald',
+          density: (d.ui.density as UiPrefs['density']) || 'comfortable',
+          motion: (d.ui.motion as UiPrefs['motion']) || 'on',
+        })
+      })
     })
   }, [user])
 
+  function preview(next: Partial<UiPrefs>) {
+    const merged = { ...ui, ...next }
+    setUi(merged)
+    applyUiPrefs(merged)
+  }
+
   async function save() {
-    const r = await apiSaveSettings(sections)
-    setSaved(r.saved ? 'Saved. Your dashboard now shows only what you selected.' : 'Could not save.')
+    setBusy(true)
+    setSaved('')
+    try {
+      const r = await apiSaveSettings(sections, ui)
+      applyUiPrefs(r.ui)
+      setSaved('Saved. Your dashboard and appearance now follow these choices.')
+    } catch (e) {
+      setSaved(`Could not save (${String(e)}).`)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <>
       <PageHero badge="Account" title="Settings"
-                subtitle="Control what appears on your dashboard and how the app behaves." />
-      <div className="glass-card card-reveal" style={{ maxWidth: 640 }}>
-        <div className="card-body">
-          <h3 className="card-title">Profile</h3>
-          <p className="card-desc">
-            {data?.profile.full_name || user?.email}<br />
-            {data?.profile.department && <>{data.profile.department} · </>}
-            {data?.profile.level && <>Level {data.profile.level} · </>}
-            {data?.profile.matric_number && <>Matric {data.profile.matric_number}</>}
-          </p>
-          <a href="/accounts/profile/" className="btn btn-primary btn-sm">Edit Profile on NAMETS</a>
+                subtitle="Control what appears on your dashboard, how the app looks, and the details on your profile." />
 
-          <h3 className="card-title mt-lg">Dashboard sections</h3>
-          <p className="card-desc">Turn off anything you don't want to see on your dashboard.</p>
-          {data?.sections.map((key) => (
-            <label key={key} style={{ display: 'block', margin: '6px 0' }}>
-              <input type="checkbox" checked={sections[key] ?? true}
-                     onChange={(e) => setSections({ ...sections, [key]: e.target.checked })} />{' '}
-              {LABELS[key] || key}
+      <div className="settings-grid">
+        <div className="glass-card card-reveal">
+          <div className="card-body">
+            <h3 className="card-title">Appearance</h3>
+            <p className="card-desc">Changes preview immediately; save to keep them on every device.</p>
+
+            <fieldset className="choice-group">
+              <legend>Theme</legend>
+              <div className="choice-row">
+                {THEMES.map((t) => (
+                  <button key={t.value}
+                          className={`choice-card${ui.theme === t.value ? ' active' : ''}`}
+                          onClick={() => preview({ theme: t.value })}>
+                    <strong>{t.label}</strong>
+                    <span>{t.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="choice-group">
+              <legend>Accent</legend>
+              <div className="accent-row">
+                {ACCENTS.map((a) => (
+                  <button key={a.value}
+                          className={`accent-swatch${ui.accent === a.value ? ' active' : ''}`}
+                          aria-label={a.label} title={a.label}
+                          onClick={() => preview({ accent: a.value })}>
+                    <span className={`dot accent-${a.value}`} aria-hidden="true" />
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="choice-group">
+              <legend>Density</legend>
+              <div className="segmented">
+                {DENSITIES.map((d) => (
+                  <button key={d.value}
+                          className={ui.density === d.value ? 'active' : ''}
+                          onClick={() => preview({ density: d.value })}>
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <label className="pref-toggle" style={{ marginTop: 14 }}>
+              <input type="checkbox" checked={ui.motion === 'on'}
+                     onChange={(e) => preview({ motion: e.target.checked ? 'on' : 'off' })} />
+              <span>
+                <strong>Animations</strong>
+                <small>Turn off for calmer page transitions and reduced motion.</small>
+              </span>
             </label>
-          ))}
-          <button className="btn btn-primary mt-md" onClick={save}>Save preferences</button>
-          {saved && <p className="subscription-note">{saved}</p>}
+          </div>
         </div>
+
+        <div className="glass-card card-reveal">
+          <div className="card-body">
+            <h3 className="card-title">Account</h3>
+            <p className="card-desc">
+              {data?.profile.full_name || user?.email}<br />
+              {data?.profile.department && <>{data.profile.department} · </>}
+              {data?.profile.level && <>Level {data.profile.level} · </>}
+              {data?.profile.matric_number && <>Matric {data.profile.matric_number}</>}
+            </p>
+            <div className="settings-actions">
+              <Link to="/profile" className="btn btn-primary btn-sm">Edit profile</Link>
+              <Link to="/dashboard" className="btn btn-secondary btn-sm">Back to dashboard</Link>
+              <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
+            </div>
+
+            <h3 className="card-title mt-lg">Dashboard sections</h3>
+            <p className="card-desc">Turn off anything you don't want to see on your dashboard.</p>
+            <div className="section-toggles">
+              {data?.sections.map((key) => (
+                <label key={key} className="pref-toggle">
+                  <input type="checkbox" checked={sections[key] ?? true}
+                         onChange={(e) => setSections({ ...sections, [key]: e.target.checked })} />
+                  <span><strong>{LABELS[key] || key}</strong></span>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="settings-save">
+        <button className="btn btn-primary" disabled={busy} onClick={save}>
+          {busy ? 'Saving…' : 'Save all settings'}
+        </button>
+        {saved && <p className="subscription-note" style={{ margin: 0 }}>{saved}</p>}
       </div>
     </>
   )

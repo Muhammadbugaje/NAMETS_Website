@@ -3,14 +3,15 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
-  api, apiAbout, apiExecutives, apiGallery, apiLostFound, apiMosque,
-  apiPatrons, apiPrayerTimes, apiQuestions,
+  api, apiAbout, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque,
+  apiPatrons, apiPrayerTimes, apiQuestions, apiSettings,
 } from '../lib/api'
+import { applyUiPrefs } from '../lib/prefs'
 
 // Warm the data cache as soon as the user hovers a nav link.
 // key must equal the cache key the page itself uses
 const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = {
-  '/': { key: 'home', load: () => api.courses() },
+  '/': { key: 'home', load: () => apiHome() },
   '/events': { key: 'events', load: async () => { const [up, past] = await Promise.all([api.events('upcoming'), api.events('past')]); return [...up.results, ...past.results] } },
   '/announcements': { key: 'announcements', load: async () => (await api.announcements()).results },
   '/academics': { key: 'academics-courses', load: () => api.courses() },
@@ -98,6 +99,12 @@ export default function Layout({ children }: { children: ReactNode }) {
     prefetchWhenIdle(Object.values(PREFETCH).map(
       (t) => () => prefetch(t.key, t.load)))
   }, [])
+
+  // Signed-in appearance follows the account; guests keep their local choice.
+  useEffect(() => {
+    if (!ready || !user) return
+    apiSettings().then((s) => applyUiPrefs(s.ui)).catch(() => {})
+  }, [ready, user])
   return (
     <>
       <div id="scroll-progress" aria-hidden="true"></div>

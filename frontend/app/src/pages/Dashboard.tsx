@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import {
-  apiClearCBT, apiDashboard, apiPinEvent, apiSettings, DashboardPayload,
-  SettingsPayload,
+  apiClearCBT, apiDashboard, apiPinEvent, apiSettings, apiUpdateSubscription,
+  DashboardPayload, SettingsPayload, Subscription,
 } from '../lib/api'
 
 function Section({ title, icon, empty, count, children }: {
@@ -41,6 +41,91 @@ const TONES: Record<string, [string, string]> = {
 const Status = ({ s }: { s: string }) => {
   const [tone, label] = TONES[s] || ['general', s]
   return <span className={`badge badge-${tone}`}>{label}</span>
+}
+
+const SUB_FIELDS: { key: 'notify_announcements' | 'notify_events' | 'notify_prayer_changes'; label: string; help: string }[] = [
+  { key: 'notify_announcements', label: 'Announcements', help: 'Society news, notices and results releases.' },
+  { key: 'notify_events', label: 'Events', help: 'Upcoming events, lectures and reminders.' },
+  { key: 'notify_prayer_changes', label: 'Prayer time changes', help: 'Only when the mosque timetable changes.' },
+]
+
+function SubscriptionCard({ sub, onChanged }: { sub: Subscription | null; onChanged: () => void }) {
+  const [draft, setDraft] = useState<Subscription | null>(sub)
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  useEffect(() => setDraft(sub), [sub])
+
+  async function run(action: 'subscribe' | 'update' | 'unsubscribe') {
+    setBusy(true)
+    setNote('')
+    try {
+      const body = action === 'update' && draft ? {
+        action,
+        notify_announcements: draft.notify_announcements,
+        notify_events: draft.notify_events,
+        notify_prayer_changes: draft.notify_prayer_changes,
+      } : { action }
+      const r = await apiUpdateSubscription(body as never)
+      setDraft(r.subscription)
+      setNote(action === 'unsubscribe' ? 'Updates paused. You can turn them back on any time.'
+        : action === 'subscribe' ? 'Subscribed. Welcome to the NAMETS mailing list.'
+          : 'Preferences saved.')
+      onChanged()
+    } catch (e) {
+      setNote(`Could not save (${String(e)}).`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const active = !!draft?.is_active
+
+  return (
+    <div className="glass-card card-reveal"><div className="card-body">
+      <div className="subscription-head">
+        <div>
+          <h3 className="card-title" style={{ marginBottom: 2 }}>{draft?.email || 'Your email'}</h3>
+          <p className="card-desc" style={{ marginBottom: 0 }}>
+            {active
+              ? 'You are on the NAMETS mailing list. Choose what reaches you.'
+              : (draft ? 'Updates are paused for this address.' : 'Get announcements, events and prayer-time changes by email.')}
+          </p>
+        </div>
+        <span className={`badge badge-${active ? 'general' : 'sale'}`}>{active ? '✓ subscribed' : '… paused'}</span>
+      </div>
+
+      {draft && (
+        <div className="pref-grid">
+          {SUB_FIELDS.map((f) => (
+            <label key={f.key} className={`pref-toggle${active ? '' : ' is-off'}`}>
+              <input type="checkbox" checked={draft[f.key]} disabled={!active || busy}
+                     onChange={(e) => setDraft({ ...draft, [f.key]: e.target.checked })} />
+              <span>
+                <strong>{f.label}</strong>
+                <small>{f.help}</small>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+
+      <div className="pref-actions">
+        {active ? (
+          <>
+            <button className="btn btn-primary btn-sm" disabled={busy}
+                    onClick={() => run('update')}>Save preferences</button>
+            <button className="btn btn-secondary btn-sm" disabled={busy}
+                    onClick={() => run('unsubscribe')}>Pause updates</button>
+          </>
+        ) : (
+          <button className="btn btn-primary btn-sm" disabled={busy}
+                  onClick={() => run('subscribe')}>Subscribe to updates</button>
+        )}
+      </div>
+      {note && <p className="subscription-note">{note}</p>}
+    </div></div>
+  )
 }
 
 export default function Dashboard() {
@@ -196,23 +281,16 @@ export default function Dashboard() {
                 Search an existing member and grant or detach an office.
               </p>
             </div>
-            <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
+              <Link to="/admin/data" className="btn btn-secondary btn-sm">Data centre</Link>
+            </div>
           </div>
         </div>
       )}
 
       {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
-        {d?.subscription && (
-          <div className="glass-card card-reveal"><div className="card-body">
-            <h3 className="card-title">{d.subscription.email}</h3>
-            <p className="card-desc">
-              Announcements: {d.subscription.notify_announcements ? 'on' : 'off'} ·{' '}
-              Events: {d.subscription.notify_events ? 'on' : 'off'} ·{' '}
-              Prayer changes: {d.subscription.notify_prayer_changes ? 'on' : 'off'}
-            </p>
-            <a href="/communications/unsubscribe/" className="btn btn-secondary btn-sm">Manage / Unsubscribe</a>
-          </div></div>
-        )}
+        <SubscriptionCard sub={d?.subscription ?? null} onChanged={load} />
       </Section>}
 
       {show('notifications') && <Section title="Notifications" icon="🔔" count={d?.notifications.items.length ?? 0} empty="No notifications yet. Announcements, results and application updates will appear here.">

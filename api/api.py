@@ -755,6 +755,28 @@ def _dashboard_prefs(u):
 
 
 LEVELS = ('100', '200', '300', '400', '500', '600', '700')
+UI_DEFAULTS = {'theme': 'auto', 'accent': 'emerald', 'density': 'comfortable',
+               'motion': 'on'}
+UI_CHOICES = {
+    'theme': ('auto', 'light', 'dark'),
+    'accent': ('emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose'),
+    'density': ('comfortable', 'compact', 'roomy'),
+    'motion': ('on', 'off'),
+}
+
+
+def _ui_prefs(u):
+    from core.models import SiteSettings
+    st = SiteSettings.objects.first()
+    ui = dict(UI_DEFAULTS)
+    if st is not None:
+        ui['theme'] = getattr(st, 'default_theme', 'auto') or 'auto'
+        ui['accent'] = getattr(st, 'default_accent', 'emerald') or 'emerald'
+    saved = (getattr(u, 'prefs', None) or {}).get('ui') or {}
+    for key, value in saved.items():
+        if key in UI_CHOICES and value in UI_CHOICES[key]:
+            ui[key] = value
+    return ui
 PROFILE_REQUIRED = (
     ('department', 'Department'), ('level', 'Level'), ('gender', 'Gender'),
     ('matric_number', 'Matric number'), ('phone_number', 'Phone number'),
@@ -868,6 +890,8 @@ def get_settings(request):
                     'level': getattr(u, 'level', ''),
                     'department': u.department.name if getattr(u, 'department', None) else ''},
         'prefs': u.prefs or {},
+        'ui': _ui_prefs(u),
+        'ui_options': UI_CHOICES,
         'dashboard_sections': _dashboard_prefs(u),
         'sections': list(DASHBOARD_SECTIONS),
     }
@@ -888,11 +912,17 @@ def save_settings(request):
     if dash:
         prefs['dashboard'] = dash
     if isinstance(payload.get('ui'), dict):
-        prefs['ui'] = {**prefs.get('ui', {}), **{
-            k: payload['ui'][k] for k in ('density', 'motion') if k in payload['ui']}}
+        ui = dict(prefs.get('ui', {}))
+        for key in UI_CHOICES:
+            if key in payload['ui']:
+                value = str(payload['ui'][key])
+                if value in UI_CHOICES[key]:
+                    ui[key] = value
+        prefs['ui'] = ui
     u.prefs = prefs
     u.save(update_fields=['prefs'])
-    return {'saved': True, 'prefs': prefs, 'dashboard_sections': _dashboard_prefs(u)}
+    return {'saved': True, 'prefs': prefs, 'ui': _ui_prefs(u),
+            'dashboard_sections': _dashboard_prefs(u)}
 def _dt(v):
     return v.isoformat() if v else None
 
@@ -983,7 +1013,9 @@ def member_dashboard(request):
                        'created_at': _dt(n.created_at)} for n in inbox],
         },
         'subscription': (
-            {'email': sub.email, 'notify_announcements': sub.notify_announcements,
+            {'email': sub.email, 'is_active': sub.is_active,
+             'is_verified': sub.is_verified,
+             'notify_announcements': sub.notify_announcements,
              'notify_events': sub.notify_events,
              'notify_prayer_changes': sub.notify_prayer_changes}
             if sub else None),
@@ -1084,6 +1116,71 @@ def clear_cbt(request, attempt_id: int):
     a.is_cleared = True
     a.save(update_fields=['is_cleared'])
     return {'cleared': True, 'id': a.id}
+
+
+@api.post('/dashboard/subscription', response=dict, auth=AUTH)
+def update_subscription(request):
+    """Subscribe, change preferences or unsubscribe — from the dashboard.
+
+    The signed-in email is the only address that can be managed here, and a
+    verified Supabase session marks the subscriber verified.
+    """
+    from communications.models import Subscriber
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+
+    email = (request.user.email or '').strip().lower()
+    if not email:
+        return api.create_response(request, {'detail': 'No email on account'},
+                                   status=400)
+    action = str(payload.get('action') or 'update')
+    sub = Subscriber.objects.filter(email__iexact=email).first()
+
+    if action == 'subscribe':
+        if sub is None:
+            sub = Subscriber.objects.create(email=email, is_verified=True)
+        else:
+            changed = []
+            if not sub.is_active:
+                sub.is_active = True
+                changed.append('is_active')
+            if not sub.is_verified:
+                sub.is_verified = True
+                changed.append('is_verified')
+            if changed:
+                sub.save(update_fields=changed)
+    elif sub is None:
+        return api.create_response(
+            request, {'detail': 'Not subscribed'}, status=404)
+    elif action == 'unsubscribe':
+        if sub.is_active:
+            sub.is_active = False
+            sub.save(update_fields=['is_active'])
+    else:
+        fields = ('notify_announcements', 'notify_events',
+                  'notify_prayer_changes')
+        changed = []
+        for field in fields:
+            if field in payload:
+                value = bool(payload[field])
+                if getattr(sub, field) != value:
+                    setattr(sub, field, value)
+                    changed.append(field)
+        if changed:
+            sub.save(update_fields=changed)
+
+    return {
+        'saved': True,
+        'subscription': {
+            'email': sub.email, 'is_active': sub.is_active,
+            'is_verified': sub.is_verified,
+            'notify_announcements': sub.notify_announcements,
+            'notify_events': sub.notify_events,
+            'notify_prayer_changes': sub.notify_prayer_changes,
+        },
+    }
 
 
 
@@ -1227,3 +1324,227 @@ def admin_set_office(request, user_id: int):
     return {'saved': True, 'member': _member_card(u),
             'office': {'id': office.id, 'active': active,
                        'assignment_id': assignment.id}}
+
+
+# ---------------------------------------------------------------------------
+# Data centre: Excel export / preview / duplicate-safe import + job history
+# ---------------------------------------------------------------------------
+def _can_use_datahub(user):
+    """Superusers, staff, and office holders trusted with member changes."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    return bool(user.is_superuser or user.is_staff or _can_assign_offices(user))
+
+
+@api.get('/admin/data/datasets', response=dict, auth=AUTH)
+def data_datasets(request):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DATASETS
+    items = []
+    for key, ds in DATASETS.items():
+        try:
+            total = ds['count']()
+        except Exception:  # noqa: BLE001 - a missing table must not break the page
+            total = 0
+        items.append({'key': key, 'label': ds['label'],
+                      'description': ds['description'], 'total': total,
+                      'importable': ds['importable']})
+    return {'datasets': items}
+
+
+@api.get('/admin/data/export/preview', response=dict, auth=AUTH)
+def data_export_preview(request, dataset: str = 'members', sample: int = 10):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DataError, export_preview
+    try:
+        return export_preview(dataset, max(1, min(int(sample or 10), 25)))
+    except DataError as exc:
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+
+
+@api.post('/admin/data/export', response=dict, auth=AUTH)
+def data_export_start(request):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DataError, get_dataset
+    from core.models import DataJob
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        payload = {}
+    key = str(payload.get('dataset') or '')
+    try:
+        dataset = get_dataset(key)
+    except DataError as exc:
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+    job = DataJob.objects.create(
+        kind=DataJob.EXPORT, dataset=key, status=DataJob.SUCCEEDED,
+        created_by=request.user, finished_at=datetime.now(timezone.utc),
+        rows_total=dataset['count'](),
+        message=f'{dataset["label"]} spreadsheet ready.',
+        options={'columns': [c[1] for c in dataset['columns']]},
+    )
+    data = job.as_dict()
+    data['download_url'] = f'/api/v1/admin/data/export/{job.id}/download'
+    return data
+
+
+@api.get('/admin/data/export/{job_id}/download', auth=AUTH)
+def data_export_download(request, job_id: int):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DataError, get_dataset, workbook_bytes
+    from core.models import DataJob
+    from django.http import HttpResponse
+    job = DataJob.objects.filter(pk=job_id, kind=DataJob.EXPORT).first()
+    if job is None or job.status != DataJob.SUCCEEDED:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    try:
+        dataset = get_dataset(job.dataset)
+        content = workbook_bytes(job.dataset)
+    except DataError as exc:
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+    stamp = datetime.now().strftime('%Y%m%d-%H%M')
+    name = f"namets-{job.dataset.replace('_', '-')}-{stamp}.xlsx"
+    response = HttpResponse(
+        content,
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{name}"'
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
+@api.get('/admin/data/jobs', response=dict, auth=AUTH)
+def data_jobs(request, limit: int = 25):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.models import DataJob
+    qs = DataJob.objects.select_related('created_by').order_by(
+        '-created_at', '-id')[:max(1, min(int(limit or 25), 100))]
+    items = []
+    for job in qs:
+        item = job.as_dict()
+        if job.kind == DataJob.EXPORT and job.status == DataJob.SUCCEEDED:
+            item['download_url'] = f'/api/v1/admin/data/export/{job.id}/download'
+        items.append(item)
+    return {'results': items}
+
+
+@api.post('/admin/data/import/preview', response=dict, auth=AUTH)
+def data_import_preview(request):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DataError, get_dataset, preview_import
+    from core.models import DataJob
+    key = str(request.POST.get('dataset') or '')
+    uploaded = request.FILES.get('file')
+    if uploaded is None:
+        return api.create_response(request, {'detail': 'Choose a file first.'},
+                                   status=400)
+    if uploaded.size > 8 * 1024 * 1024:
+        return api.create_response(
+            request, {'detail': 'The file is larger than 8 MB.'}, status=400)
+    try:
+        get_dataset(key)
+        preview = preview_import(uploaded, key)
+    except DataError as exc:
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+
+    # preview_import read the file to the end; rewind before storing it.
+    try:
+        uploaded.seek(0)
+    except (AttributeError, OSError):
+        pass
+    job = DataJob.objects.create(
+        kind=DataJob.IMPORT, dataset=key, status=DataJob.READY,
+        created_by=request.user, original_filename=(uploaded.name or '')[:255],
+        upload=uploaded, rows_total=preview['rows_total'], preview=preview,
+        message='Review the preview, then confirm the import.',
+    )
+    return {'job': job.as_dict(), 'preview': preview}
+
+
+@api.post('/admin/data/import/{job_id}/confirm', response=dict, auth=AUTH)
+def data_import_confirm(request, job_id: int):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.datahub import DataError, apply_import
+    from core.models import DataJob
+    job = DataJob.objects.filter(pk=job_id, kind=DataJob.IMPORT,
+                                 status=DataJob.READY).first()
+    if job is None:
+        return api.create_response(request, {'detail': 'This import is no longer waiting.'},
+                                   status=404)
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        payload = {}
+    mode = str(payload.get('mode') or 'merge')
+    if mode not in ('merge', 'skip'):
+        return api.create_response(request, {'detail': 'Unknown import mode.'},
+                                   status=400)
+    if not job.upload:
+        return api.create_response(
+            request, {'detail': 'The uploaded file is gone; upload it again.'},
+            status=400)
+
+    job.status = DataJob.RUNNING
+    job.save(update_fields=['status'])
+    try:
+        with job.upload.open('rb') as fh:
+            result = apply_import(fh, job.dataset, mode=mode)
+    except DataError as exc:
+        job.status = DataJob.FAILED
+        job.message = str(exc)
+        job.finished_at = datetime.now(timezone.utc)
+        job.save(update_fields=['status', 'message', 'finished_at'])
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+    except Exception as exc:  # noqa: BLE001 - mark the job and explain
+        job.status = DataJob.FAILED
+        job.message = f'Import failed: {exc}'
+        job.finished_at = datetime.now(timezone.utc)
+        job.save(update_fields=['status', 'message', 'finished_at'])
+        return api.create_response(request, {'detail': job.message}, status=500)
+
+    job.status = DataJob.SUCCEEDED
+    job.rows_total = result['total']
+    job.rows_inserted = result['inserted']
+    job.rows_updated = result['updated']
+    job.rows_skipped = result['skipped']
+    job.rows_failed = result['failed']
+    job.result = result
+    job.finished_at = datetime.now(timezone.utc)
+    job.message = (
+        f"{result['inserted']} added, {result['updated']} updated, "
+        f"{result['skipped']} skipped, {result['failed']} failed.")
+    # The workbook contains personal data: remove it once applied.
+    try:
+        job.upload.delete(save=False)
+    except Exception:  # noqa: BLE001
+        pass
+    job.upload = ''
+    job.save()
+    return {'job': job.as_dict(), 'result': result}
+
+
+@api.post('/admin/data/import/{job_id}/cancel', response=dict, auth=AUTH)
+def data_import_cancel(request, job_id: int):
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.models import DataJob
+    job = DataJob.objects.filter(pk=job_id, kind=DataJob.IMPORT,
+                                 status=DataJob.READY).first()
+    if job is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    try:
+        job.upload.delete(save=False)
+    except Exception:  # noqa: BLE001
+        pass
+    job.upload = ''
+    job.status = DataJob.CANCELLED
+    job.finished_at = datetime.now(timezone.utc)
+    job.message = 'Cancelled before applying.'
+    job.save()
+    return {'cancelled': True, 'job': job.as_dict()}

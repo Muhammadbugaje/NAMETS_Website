@@ -3,6 +3,7 @@ import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
 import Settings from './pages/Settings'
 import AdminMembers from './pages/AdminMembers'
+import AdminData from './pages/AdminData'
 import { AuthProvider } from './lib/auth'
 import ErrorBoundary from './components/ErrorBoundary'
 import NotFound from './pages/NotFound'
@@ -67,6 +68,7 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin/members" element={<AdminMembers />} />
+        <Route path="/admin/data" element={<AdminData />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
         <Route path="/executives" element={<Executives />} />

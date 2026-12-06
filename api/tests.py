@@ -7,6 +7,8 @@ Security contract locked here:
   - Announcement content is sanitised server-side (S-05 defense-in-depth for
     API consumers that render raw).
 """
+import json
+
 from django.test import Client, TestCase
 
 from academics.models import CBTCourse, Course, QuestionBank
@@ -241,6 +243,42 @@ class MemberDashboardApiTests(TestCase):
     def test_dashboard_requires_auth(self):
         self.assertEqual(Client().get('/api/v1/dashboard').status_code, 401)
 
+    def test_subscription_can_be_managed_from_dashboard(self):
+        from communications.models import Subscriber
+        self.assertIsNone(self.c.get('/api/v1/dashboard').json()['subscription'])
+
+        r = self.c.post('/api/v1/dashboard/subscription',
+                        data=json.dumps({'action': 'subscribe'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        sub = Subscriber.objects.get(email='dash@b.co')
+        self.assertTrue(sub.is_active)
+        self.assertTrue(sub.is_verified)
+
+        r = self.c.post('/api/v1/dashboard/subscription',
+                        data=json.dumps({'action': 'update',
+                                        'notify_events': False}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        sub.refresh_from_db()
+        self.assertFalse(sub.notify_events)
+        self.assertTrue(sub.notify_announcements)
+
+        r = self.c.post('/api/v1/dashboard/subscription',
+                        data=json.dumps({'action': 'unsubscribe'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        sub.refresh_from_db()
+        self.assertFalse(sub.is_active)
+
+        # A different account can never touch this address.
+        other = User.objects.create_user(email='other2@b.co', password='x')
+        c2 = Client(); c2.force_login(other)
+        r = c2.post('/api/v1/dashboard/subscription',
+                    data=json.dumps({'action': 'unsubscribe'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 404)
+
 
 class OfficeAdminApiTests(TestCase):
     """A3/D7: admins promote an EXISTING member; no account is recreated."""
@@ -314,3 +352,140 @@ class OfficeAdminApiTests(TestCase):
                         data={'office_id': 99999},
                         content_type='application/json')
         self.assertEqual(r.status_code, 404)
+
+
+class DataCentreApiTests(TestCase):
+    """D1–D3: export preview/workbook, duplicate-safe import, job history."""
+
+    def setUp(self):
+        from accounts.models import Department
+        self.admin = User.objects.create_superuser(
+            email='data-admin@b.co', password='x', first_name='Data')
+        self.department = Department.objects.create(name='Computer Engineering',
+                                                    code='CPE')
+        self.existing = User.objects.create_user(
+            email='old@b.co', password='x', first_name='Old',
+            last_name='Member', kind='student')
+        self.c = Client()
+        self.c.force_login(self.admin)
+
+    def _csv(self, text):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return SimpleUploadedFile('members.csv', text.encode('utf-8'),
+                                  content_type='text/csv')
+
+    def _preview_import(self, text, dataset='members'):
+        return self.c.post('/api/v1/admin/data/import/preview',
+                           {'dataset': dataset, 'file': self._csv(text)})
+
+    def test_regular_member_cannot_open_data_centre(self):
+        student = User.objects.create_user(email='plain@b.co', password='x')
+        c = Client(); c.force_login(student)
+        self.assertEqual(c.get('/api/v1/admin/data/datasets').status_code, 403)
+        self.assertEqual(c.get('/api/v1/admin/data/jobs').status_code, 403)
+
+    def test_export_preview_job_and_workbook_download(self):
+        r = self.c.get('/api/v1/admin/data/export/preview',
+                       {'dataset': 'members'})
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        body = r.json()
+        self.assertGreaterEqual(body['total'], 2)
+        self.assertIn('Email', [c['label'] for c in body['columns']])
+
+        r = self.c.post('/api/v1/admin/data/export',
+                        data=json.dumps({'dataset': 'members'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        job = r.json()
+        self.assertEqual(job['status'], 'succeeded')
+        self.assertGreaterEqual(job['rows_total'], 2)
+
+        r = self.c.get(f'/api/v1/admin/data/export/{job["id"]}/download')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b'PK'))
+        self.assertIn('spreadsheetml', r['Content-Type'])
+        self.assertIn('attachment', r['Content-Disposition'])
+
+        r = self.c.get('/api/v1/admin/data/jobs')
+        self.assertEqual(r.status_code, 200)
+        ids = [j['id'] for j in r.json()['results']]
+        self.assertIn(job['id'], ids)
+
+    def test_import_preview_detects_new_update_duplicates_and_errors(self):
+        csv_text = (
+            'email,first_name,last_name,matric_number,department_code\n'
+            'old@b.co,New,Name,CPE/21/100,CPE\n'
+            'fresh@b.co,Fresh,Person,CPE/21/101,cpe\n'
+            'fresh@b.co,Duplicate,Person,CPE/21/102,CPE\n'
+            'not-an-email,Bad,Row,,\n'
+        )
+        r = self._preview_import(csv_text)
+        self.assertEqual(r.status_code, 200, r.content[:500])
+        preview = r.json()['preview']
+        self.assertEqual(preview['counts']['new'], 1)
+        self.assertEqual(preview['counts']['update'], 1)
+        self.assertEqual(preview['counts']['duplicate'], 1)
+        self.assertEqual(preview['counts']['error'], 1)
+        self.assertEqual(preview['rows_total'], 4)
+
+        job_id = r.json()['job']['id']
+        r = self.c.post(f'/api/v1/admin/data/import/{job_id}/confirm',
+                        data=json.dumps({'mode': 'merge'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:500])
+        job = r.json()['job']
+        self.assertEqual(job['status'], 'succeeded')
+        self.assertEqual(job['rows_inserted'], 1)
+        self.assertEqual(job['rows_updated'], 1)
+        self.assertEqual(job['rows_skipped'], 1)
+        self.assertEqual(job['rows_failed'], 1)
+
+        self.existing.refresh_from_db()
+        self.assertEqual(self.existing.first_name, 'New')
+        self.assertEqual(self.existing.department_id, self.department.id)
+        created = User.objects.get(email='fresh@b.co')
+        self.assertEqual(created.kind, 'student')
+        self.assertEqual(created.matric_number, 'CPE/21/101')
+
+    def test_import_skip_mode_leaves_existing_rows(self):
+        csv_text = 'email,first_name\nold@b.co,Changed\nnew@b.co,Added\n'
+        r = self._preview_import(csv_text)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        job_id = r.json()['job']['id']
+        r = self.c.post(f'/api/v1/admin/data/import/{job_id}/confirm',
+                        data=json.dumps({'mode': 'skip'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.existing.refresh_from_db()
+        self.assertEqual(self.existing.first_name, 'Old')
+        self.assertTrue(User.objects.filter(email='new@b.co').exists())
+
+    def test_missing_required_column_is_rejected(self):
+        r = self._preview_import('first_name,last_name\nA,B\n')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('Missing required column', r.json()['detail'])
+
+    def test_import_can_be_cancelled_without_changes(self):
+        r = self._preview_import('email,first_name\nold@b.co,Changed\n')
+        job_id = r.json()['job']['id']
+        r = self.c.post(f'/api/v1/admin/data/import/{job_id}/cancel')
+        self.assertEqual(r.status_code, 200)
+        self.existing.refresh_from_db()
+        self.assertEqual(self.existing.first_name, 'Old')
+
+    def test_events_import_matches_on_slug(self):
+        csv_text = (
+            'slug,title,start_datetime,end_datetime,location,is_active\n'
+            'halaqa-2027,Weekly Halaqa,2027-01-08 17:00,2027-01-08 19:00,Main Hall,yes\n'
+        )
+        r = self._preview_import(csv_text, dataset='events')
+        self.assertEqual(r.status_code, 200, r.content[:400])
+        job_id = r.json()['job']['id']
+        r = self.c.post(f'/api/v1/admin/data/import/{job_id}/confirm',
+                        data=json.dumps({'mode': 'merge'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:400])
+        from events.models import Event
+        event = Event.objects.get(slug='halaqa-2027')
+        self.assertEqual(event.location, 'Main Hall')
+        self.assertTrue(event.is_active)

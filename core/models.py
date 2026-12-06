@@ -1,3 +1,4 @@
+from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
 
@@ -336,3 +337,72 @@ class HeroSlide(models.Model):
             .filter(models.Q(active_until__isnull=True) | models.Q(active_until__gte=now))
             .order_by('order', '-created_at')
         )
+
+class DataJob(models.Model):
+    """An export or import run from the member-data centre.
+
+    Exports are regenerated from the live tables when downloaded, so the job
+    is a durable record of what was exported without keeping copies of
+    personal data on disk. Imports keep the uploaded workbook until they are
+    confirmed or cancelled.
+    """
+
+    EXPORT, IMPORT = 'export', 'import'
+    KIND_CHOICES = [(EXPORT, 'Export'), (IMPORT, 'Import')]
+
+    QUEUED, READY, RUNNING = 'queued', 'ready', 'running'
+    SUCCEEDED, FAILED, CANCELLED = 'succeeded', 'failed', 'cancelled'
+    STATUS_CHOICES = [
+        (QUEUED, 'Queued'), (READY, 'Ready to confirm'),
+        (RUNNING, 'Running'), (SUCCEEDED, 'Done'),
+        (FAILED, 'Failed'), (CANCELLED, 'Cancelled'),
+    ]
+
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES)
+    dataset = models.CharField(max_length=40)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES,
+                              default=QUEUED, db_index=True)
+    created_by = models.ForeignKey(
+        'accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='data_jobs')
+    created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    original_filename = models.CharField(max_length=255, blank=True)
+    upload = models.FileField(
+        upload_to='datahub/imports/%Y/%m/', blank=True,
+        # Never send an import workbook (personal data) to the public media
+        # CDN. It lives on the server only until the import is applied.
+        storage=FileSystemStorage())
+    options = models.JSONField(default=dict, blank=True)
+    preview = models.JSONField(default=dict, blank=True)
+    result = models.JSONField(default=dict, blank=True)
+    rows_total = models.PositiveIntegerField(default=0)
+    rows_inserted = models.PositiveIntegerField(default=0)
+    rows_updated = models.PositiveIntegerField(default=0)
+    rows_skipped = models.PositiveIntegerField(default=0)
+    rows_failed = models.PositiveIntegerField(default=0)
+    message = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.get_kind_display()} {self.dataset} #{self.pk}'
+
+    def as_dict(self):
+        return {
+            'id': self.id, 'kind': self.kind, 'dataset': self.dataset,
+            'status': self.status, 'status_label': self.get_status_display(),
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'finished_at': self.finished_at.isoformat() if self.finished_at else None,
+            'created_by': (self.created_by.get_full_name() or self.created_by.email)
+                          if self.created_by_id else '',
+            'original_filename': self.original_filename,
+            'rows_total': self.rows_total,
+            'rows_inserted': self.rows_inserted,
+            'rows_updated': self.rows_updated,
+            'rows_skipped': self.rows_skipped,
+            'rows_failed': self.rows_failed,
+            'message': self.message,
+        }

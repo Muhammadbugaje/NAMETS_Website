@@ -141,14 +141,14 @@ export default function Home() {
         autoplay: false,
       })
     }
-  }, [data?.recent_gallery_images.length])
+  }, [data?.recent_gallery_images?.length])
 
   useEffect(() => {
-    const n = data?.hero_slides.length ?? 0
+    const n = data?.hero_slides?.length ?? 0
     if (n < 2) return
     const t = setInterval(() => setHeroIdx((i) => (i + 1) % n), 6000)
     return () => clearInterval(t)
-  }, [data?.hero_slides.length])
+  }, [data?.hero_slides?.length])
 
   return (
     <>
@@ -218,7 +218,7 @@ export default function Home() {
 
       {error && <p className="text-danger">{error}</p>}
 
-      {!!data?.pinned_announcements.length && (
+      {!!data?.pinned_announcements?.length && (
         <>
           <div className="section-heading reveal"><h2>Announcements</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-1">
@@ -242,7 +242,7 @@ export default function Home() {
         </>
       )}
 
-      {!!data?.upcoming_events.length && (
+      {!!data?.upcoming_events?.length && (
         <>
           <div className="section-heading reveal"><h2>Upcoming Events</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-2">
@@ -320,7 +320,7 @@ export default function Home() {
         </div>
       </section>
 
-      {!!data?.upcoming_sessions.length && (
+      {!!data?.upcoming_sessions?.length && (
         <>
           <div className="section-heading reveal"><h2>Upcoming Tutorials &amp; Islamiyya</h2><div className="section-heading-line"></div></div>
           <div className="glass session-list card-reveal" style={{ padding: '20px 24px' }}>
@@ -336,7 +336,7 @@ export default function Home() {
         </>
       )}
 
-      {!!data?.recent_lost_found.length && (
+      {!!data?.recent_lost_found?.length && (
         <>
           <div className="section-heading reveal"><h2>Recently Lost &amp; Found</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-1">
@@ -358,7 +358,7 @@ export default function Home() {
         </>
       )}
 
-      {!!data?.active_campaigns.length && (
+      {!!data?.active_campaigns?.length && (
         <>
           <div className="section-heading reveal"><h2>Support Our Causes</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-1">
@@ -416,7 +416,7 @@ export default function Home() {
         </div>
       </div>
 
-      {!!data?.recent_gallery_images.length && (
+      {!!data?.recent_gallery_images?.length && (
         <section className="home-gallery reveal">
           <h2 className="section-title">Recent Moments</h2>
           <div className="swiper gallery-swiper">

@@ -1,4 +1,5 @@
 import { accessToken, supabase } from './supabase'
+import type { UiPrefs } from './prefs'
 
 export interface Page<T> {
   count: number
@@ -252,10 +253,19 @@ export interface CBTOptions {
 export interface CBTHomeFull extends CBTHome { options: CBTOptions }
 export const apiCBTFull = () => get<CBTHomeFull>('/cbt')
 
+export interface Subscription {
+  email: string
+  is_active: boolean
+  is_verified: boolean
+  notify_announcements: boolean
+  notify_events: boolean
+  notify_prayer_changes: boolean
+}
+
 export interface DashboardPayload {
   profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
-  subscription: { email: string; notify_announcements: boolean; notify_events: boolean; notify_prayer_changes: boolean } | null
+  subscription: Subscription | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
   cbt_attempts: { id: number; course: string; score: number; total: number; percentage: number; taken_at: string }[]
   exam_results: { id: number; course: string; evaluation: string; marks: string; grade: string; created_at: string }[]
@@ -281,6 +291,9 @@ export const apiPinEvent = (eventId: number) =>
   post<{ pinned: boolean; event_id: number }>(`/dashboard/pin/${eventId}`)
 export const apiClearCBT = (attemptId: number) =>
   post<{ cleared: boolean; id: number }>(`/dashboard/cbt/${attemptId}/clear`)
+export const apiUpdateSubscription =
+  (body: Partial<Subscription> & { action?: 'subscribe' | 'update' | 'unsubscribe' }) =>
+    post<{ saved: boolean; subscription: Subscription }>('/dashboard/subscription', body)
 export const apiEnrollTutorial = (slug: string) =>
   post<{ enrolled: boolean; course: string }>(`/tutorials/${slug}/enroll`)
 
@@ -300,20 +313,55 @@ async function post<T>(path: string, body?: object): Promise<T> {
     const token = data?.session?.access_token
     if (token) res = await send({ Authorization: `Bearer ${token}` })
   }
-  if (!res.ok) throw new Error(`API ${res.status}`)
+  if (!res.ok) throw new Error(await errorText(res))
+  return (await res.json()) as T
+}
+
+async function errorText(res: Response): Promise<string> {
+  try {
+    const body = await res.json()
+    if (body?.detail) return String(body.detail)
+    if (body?.error) return String(body.error)
+    return `API ${res.status}`
+  } catch {
+    return `API ${res.status}`
+  }
+}
+
+async function postForm<T>(path: string, form: FormData): Promise<T> {
+  const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { Accept: 'application/json', 'X-CSRFToken': csrfToken(), ...auth },
+    body: form,
+  })
+  let res = await send(await authHeaders())
+  if (res.status === 401) {
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    const token = data?.session?.access_token
+    if (token) res = await send({ Authorization: `Bearer ${token}` })
+  }
+  if (!res.ok) throw new Error(await errorText(res))
   return (await res.json()) as T
 }
 
 export interface SettingsPayload {
   profile: { email: string; full_name: string; matric_number: string; level: string; department: string }
   prefs: Record<string, unknown>
+  ui: UiPrefs
+  ui_options: Record<string, string[]>
   dashboard_sections: Record<string, boolean>
   sections: string[]
 }
 
 export const apiSettings = () => get<SettingsPayload>('/settings', true)
-export const apiSaveSettings = (dashboard: Record<string, boolean>) =>
-  post<{ saved: boolean; dashboard_sections: Record<string, boolean> }>('/settings', { dashboard })
+export const apiSaveSettings = (
+  dashboard?: Record<string, boolean>,
+  ui?: Partial<UiPrefs>,
+) => post<{
+  saved: boolean; dashboard_sections: Record<string, boolean>
+  ui: UiPrefs
+}>('/settings', { dashboard, ui })
 
 export interface ProfilePayload {
   profile: {
@@ -357,3 +405,77 @@ export const apiSetOffice = (userId: number, officeId: number, active: boolean) 
   post<{ saved: boolean; member: AdminMember }>(`/admin/members/${userId}/office`, {
     office_id: officeId, active,
   })
+
+// D. Data centre — export, import preview/confirm, job history
+export interface DataDataset {
+  key: string; label: string; description: string
+  total: number; importable: boolean
+}
+export interface DataJob {
+  id: number; kind: 'export' | 'import'; dataset: string
+  status: string; status_label: string
+  created_at: string | null; finished_at: string | null
+  created_by: string; original_filename: string
+  rows_total: number; rows_inserted: number; rows_updated: number
+  rows_skipped: number; rows_failed: number; message: string
+  download_url?: string
+}
+export interface DataExportPreview {
+  dataset: string; label: string; description: string
+  columns: { key: string; label: string }[]
+  rows: Record<string, string>[]
+  total: number; importable: boolean
+}
+export interface DataImportPreview {
+  dataset: string; label: string; columns: string[]
+  rows_total: number
+  counts: { new: number; update: number; error: number; duplicate: number }
+  samples: { row: number; status: string; key?: string; message?: string; values: Record<string, string> }[]
+  errors: { row: number; error: string }[]
+  mode: string
+}
+export const apiDataDatasets = () =>
+  get<{ datasets: DataDataset[] }>('/admin/data/datasets', true)
+export const apiDataExportPreview = (dataset: string) =>
+  get<DataExportPreview>(`/admin/data/export/preview?dataset=${encodeURIComponent(dataset)}`, true)
+export const apiDataExportStart = (dataset: string) =>
+  post<DataJob>('/admin/data/export', { dataset })
+export const apiDataJobs = () =>
+  get<{ results: DataJob[] }>('/admin/data/jobs', true)
+export const apiDataImportPreview = (dataset: string, file: File) => {
+  const form = new FormData()
+  form.append('dataset', dataset)
+  form.append('file', file)
+  return postForm<{ job: DataJob; preview: DataImportPreview }>(
+    '/admin/data/import/preview', form)
+}
+export const apiDataImportConfirm = (jobId: number, mode: 'merge' | 'skip') =>
+  post<{ job: DataJob; result: Record<string, unknown> }>(
+    `/admin/data/import/${jobId}/confirm`, { mode })
+export const apiDataImportCancel = (jobId: number) =>
+  post<{ cancelled: boolean; job: DataJob }>(`/admin/data/import/${jobId}/cancel`)
+
+export async function apiDownloadExport(jobId: number, filename: string) {
+  let res = await fetch(`/api/v1/admin/data/export/${jobId}/download`, {
+    headers: await authHeaders(), credentials: 'same-origin',
+  })
+  if (res.status === 401) {
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    const token = data?.session?.access_token
+    if (token) {
+      res = await fetch(`/api/v1/admin/data/export/${jobId}/download`, {
+        headers: { Authorization: `Bearer ${token}` }, credentials: 'same-origin',
+      })
+    }
+  }
+  if (!res.ok) throw new Error(await errorText(res))
+  const blob = await res.blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename || `namets-export-${jobId}.xlsx`
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
