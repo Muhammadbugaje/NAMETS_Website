@@ -249,6 +249,45 @@ def course_detail(request, slug):
     }
 
 
+@api.get('/exams', response=dict, auth=None)
+def exams(request, course: str = '', limit: int = 100, offset: int = 0):
+    from academics.models import Evaluation
+    qs = (Evaluation.objects.filter(is_active=True).select_related('course')
+          .order_by('-date'))
+    if course:
+        qs = qs.filter(course__slug=course)
+    page = _page(qs, request, limit, offset)
+    page['results'] = [{
+        'id': ev.id, 'title': ev.title, 'description': ev.description,
+        'date': ev.date, 'total_marks': str(ev.total_marks),
+        'course_name': ev.course.name, 'course_slug': ev.course.slug,
+    } for ev in page['results']]
+    return page
+
+
+@api.get('/exams/{exam_id}', response=dict, auth=None)
+def exam_detail_api(request, exam_id: int, student: str = ''):
+    from academics.models import Evaluation
+    ev = (Evaluation.objects.filter(pk=exam_id, is_active=True)
+          .select_related('course').first())
+    if not ev:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    results = ev.results.all().order_by('student_name')
+    if student:
+        results = results.filter(student_name__icontains=student)
+    return {
+        'id': ev.id, 'title': ev.title, 'description': ev.description,
+        'date': ev.date, 'total_marks': str(ev.total_marks),
+        'course_name': ev.course.name, 'course_slug': ev.course.slug,
+        'results': [{
+            'id': r.id, 'student_name': r.student_name,
+            'registration_number': r.registration_number,
+            'marks_obtained': str(r.marks_obtained), 'grade': r.grade,
+            'remarks': r.remarks,
+        } for r in results[:500]],
+    }
+
+
 @api.get('/patrons', response=dict, auth=None)
 def patrons(request):
     from community.models import Patron

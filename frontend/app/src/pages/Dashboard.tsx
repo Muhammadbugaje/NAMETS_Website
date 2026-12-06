@@ -325,7 +325,7 @@ export default function Dashboard() {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <a className="btn btn-secondary btn-sm" href={`/events/calendar/${e.slug}/`}>Add to calendar</a>
                 <button className="btn btn-secondary btn-sm" onClick={() => unpin(e.event_id)}>Unpin</button>
-                <a className="btn btn-secondary btn-sm" href={`/events/${e.slug}/`}>Details</a>
+                <Link className="btn btn-secondary btn-sm" to={`/events/${e.slug}`}>Details</Link>
               </div>
             </div></div>
           ))}
@@ -340,7 +340,7 @@ export default function Dashboard() {
               <h3 className="card-title">{a.course || 'CBT'}</h3>
               <p className="card-desc">{a.score}/{a.total} · {Math.round(a.percentage)}%</p>
               <div style={{ display: 'flex', gap: 8 }}>
-                <a className="btn btn-secondary btn-sm" href="/academics/cbt/">Retake</a>
+                <Link className="btn btn-secondary btn-sm" to="/academics/cbt">Retake</Link>
                 <button className="btn btn-secondary btn-sm" onClick={() => clearCBT(a.id)}>Clear</button>
               </div>
             </div></div>
@@ -373,6 +373,7 @@ export default function Dashboard() {
 
       {show('exam_results') && <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
+          <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Course</th><th>Evaluation</th><th>Marks</th><th>Grade</th></tr></thead>
             <tbody>
@@ -381,8 +382,9 @@ export default function Dashboard() {
               ))}
             </tbody>
           </table>
+          </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <a className="btn btn-secondary btn-sm" href="/academics/exams/">Open exam centre</a>
+            <Link className="btn btn-secondary btn-sm" to="/academics/exams">Open exam centre</Link>
             {!!d?.exam_results.length && (
               <button className="btn btn-primary btn-sm" onClick={() => window.print()}>Print results</button>
             )}
@@ -392,6 +394,7 @@ export default function Dashboard() {
 
       {show('competition_results') && <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet." count={d?.competition_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
+          <div className="table-wrap">
           <table className="table">
             <thead><tr><th>Event</th><th>Category</th><th>Position</th><th>Points</th></tr></thead>
             <tbody>
@@ -400,7 +403,8 @@ export default function Dashboard() {
               ))}
             </tbody>
           </table>
-          <a className="btn btn-secondary btn-sm" href="/academics/competition-results/">All competitions</a>
+          </div>
+          <Link className="btn btn-secondary btn-sm" to="/competition-results">All competitions</Link>
         </div></div>
       </Section>}
 
@@ -453,7 +457,7 @@ export default function Dashboard() {
                 <span className="card-meta">Islamiyya · {a.session}</span>
                 <h3 className="card-title">{a.application_id}</h3>
                 <p className="card-desc">Payment: <Status s={a.payment_status} /></p>
-                <a className="btn btn-secondary btn-sm" href="/academics/islamiyya/status/">View status</a>
+                <Link className="btn btn-secondary btn-sm" to="/academics/islamiyya/status">View status</Link>
               </div></div>
             ))}
           </div>

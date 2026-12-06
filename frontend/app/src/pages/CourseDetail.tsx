@@ -29,18 +29,18 @@ export default function CourseDetail() {
 
       <div className="acad-body">
         <div className="quick-actions">
-          <a href={`/app/academics/courses/${c.slug}/materials`} className="qa-card">
+          <Link to={`/academics/courses/${c.slug}/materials`} className="qa-card">
             <div className="qa-icon mat">📚</div>
             <div className="qa-text"><strong>Materials</strong><span>Notes, past questions &amp; resources</span></div>
-          </a>
-          <a href={`/app/academics/courses/${c.slug}/exams`} className="qa-card">
+          </Link>
+          <Link to={`/academics/courses/${c.slug}/exams`} className="qa-card">
             <div className="qa-icon exam">📝</div>
             <div className="qa-text"><strong>Exams</strong><span>View all scheduled assessments</span></div>
-          </a>
-          <a href={`/academics/courses/${c.slug}/results/`} className="qa-card">
+          </Link>
+          <Link to="/academics/exams" className="qa-card">
             <div className="qa-icon res">📊</div>
             <div className="qa-text"><strong>Results</strong><span>Check your scores &amp; grades</span></div>
-          </a>
+          </Link>
         </div>
 
         {!!c.sessions.length && (

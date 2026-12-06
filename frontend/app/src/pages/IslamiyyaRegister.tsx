@@ -33,7 +33,7 @@ export default function IslamiyyaRegister() {
             ? `The ${data.settings.academic_session} session registration is closed.`
             : 'Please check back soon.'}
         </p>
-        <a href="/academics/islamiyya/status/" className="btn btn-secondary">Check my status</a>
+        <Link to="/academics/islamiyya/status" className="btn btn-secondary">Check my status</Link>
       </div>
     </>)
   }
@@ -110,7 +110,7 @@ export default function IslamiyyaRegister() {
         <input placeholder="Other course (not listed)" value={form.other_course} onChange={set('other_course')} />
         <button type="submit" className="btn btn-primary" disabled={done}>Register</button>
         {message && <p className={done ? 'subscription-note' : 'error'}>{message}</p>}
-        {done && <a href="/academics/islamiyya/" className="btn btn-secondary">Continue to payment →</a>}
+        {done && <Link to="/academics/islamiyya" className="btn btn-secondary">Continue to payment →</Link>}
       </form>
     </div>
     <div className="mt-md"><Link to="/academics/islamiyya" className="btn btn-link">← Back to Islamiyya</Link></div>

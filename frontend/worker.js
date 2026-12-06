@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://brandon-figured-during-stranger.trycloudflare.com';
+const DJANGO_ORIGIN = 'https://gage-texts-hong-water.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */

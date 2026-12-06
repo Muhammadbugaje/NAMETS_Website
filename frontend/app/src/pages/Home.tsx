@@ -118,7 +118,7 @@ function SubscribeCard() {
           </div>
         </form>
         {message && <p className="subscription-note">{message}</p>}
-        <p className="subscription-note">We respect your privacy. <a href="/communications/unsubscribe/" style={{ color: '#a89008', textDecoration: 'underline' }}><b>Unsubscribe</b></a> at any time.</p>
+        <p className="subscription-note">We respect your privacy. <Link to="/unsubscribe" style={{ color: '#a89008', textDecoration: 'underline' }}><b>Unsubscribe</b></Link> at any time.</p>
       </div>
     </div>
   )
@@ -211,7 +211,7 @@ export default function Home() {
           </p>
           <div className="hero-actions">
             <Link to="/events" className="btn btn-primary btn-lg" style={{ borderRadius: 13 }}>View Events</Link>
-            <a href="/app/about" className="btn btn-secondary btn-lg" style={{ borderRadius: 13 }}>About Us</a>
+            <Link to="/about" className="btn btn-secondary btn-lg" style={{ borderRadius: 13 }}>About Us</Link>
           </div>
         </section>
       )}
@@ -294,7 +294,7 @@ export default function Home() {
               <span className="split-pill"><i className="fas fa-ticket-alt"></i> Bookings</span>
               <span className="split-pill"><i className="fas fa-hand-holding-heart"></i> Donations</span>
             </div>
-            <a href="/business/" className="split-cta">Visit Business Hub <i className="fas fa-arrow-right"></i></a>
+            <Link to="/business" className="split-cta">Visit Business Hub <i className="fas fa-arrow-right"></i></Link>
           </div>
         </div>
       </section>
@@ -314,7 +314,7 @@ export default function Home() {
               <span className="split-pill"><i className="fas fa-quran"></i> Islamic References</span>
               <span className="split-pill"><i className="fas fa-cloud"></i> Digital Copies</span>
             </div>
-            <a href="/academics/library/" className="split-cta">Enter Library <i className="fas fa-arrow-right"></i></a>
+            <Link to="/academics/library" className="split-cta">Enter Library <i className="fas fa-arrow-right"></i></Link>
           </div>
           <div className="split-visual"><span className="visual-emoji">📖</span></div>
         </div>
@@ -367,12 +367,12 @@ export default function Home() {
                 <div className="card-body">
                   <h3 className="card-title">{c.title}</h3>
                   <p className="card-desc">{c.description?.slice(0, 120)}</p>
-                  <a href="/business/donations/" className="btn btn-primary btn-sm">Learn More</a>
+                  <Link to="/donations" className="btn btn-primary btn-sm">Learn More</Link>
                 </div>
               </div>
             ))}
           </div>
-          <div className="mt-md"><a href="/business/donations/" className="btn btn-link">View All Donations →</a></div>
+          <div className="mt-md"><Link to="/donations" className="btn btn-link">View All Donations →</Link></div>
         </>
       )}
 

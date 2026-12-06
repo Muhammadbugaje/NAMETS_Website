@@ -19,6 +19,7 @@ import CBTTest from './pages/CBTTest'
 import Library from './pages/Library'
 import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
+import { ExamDetail, ExamsIndex } from './pages/ExamPages'
 import Apply from './pages/Apply'
 import { BookDetail, ForgotPassword, Unsubscribe } from './pages/AccountPages'
 import { Bookings, FreeClaims, SellableForms, ShopItemPage } from './pages/BusinessPages'
@@ -53,6 +54,8 @@ export default function App() {
         <Route path="/academics/courses/:slug" element={<CourseDetail />} />
         <Route path="/academics/courses/:slug/materials" element={<Materials />} />
         <Route path="/academics/courses/:slug/exams" element={<Exams />} />
+        <Route path="/academics/exams" element={<ExamsIndex />} />
+        <Route path="/academics/exams/:id" element={<ExamDetail />} />
         <Route path="/academics/courses/:slug/evaluate" element={<EvaluateTutor />} />
         <Route path="/academics/cbt" element={<CBTHome />} />
         <Route path="/academics/cbt/:courseId" element={<CBTTest />} />

@@ -153,6 +153,20 @@ export interface CourseDetail extends Course {
 
 export const apiCourse = (slug: string) => get<CourseDetail>(`/courses/${slug}`)
 
+export interface ExamListItem {
+  id: number; title: string; description: string; date: string
+  total_marks: string; course_name: string; course_slug: string
+}
+export interface ExamResultRow {
+  id: number; student_name: string; registration_number: string
+  marks_obtained: string; grade: string; remarks: string
+}
+export interface ExamDetailPayload extends ExamListItem { results: ExamResultRow[] }
+export const apiExams = (course = '') =>
+  get<{ results: ExamListItem[]; count: number }>(`/exams${course ? `?course=${encodeURIComponent(course)}` : ''}`)
+export const apiExam = (id: number | string, student = '') =>
+  get<ExamDetailPayload>(`/exams/${id}${student ? `?student=${encodeURIComponent(student)}` : ''}`)
+
 export interface Patron { id: number; name: string; slug: string; designation: string; bio: string; image: string }
 export interface Executive { id: number; name: string; role: string; photo: string; year: string; contribution_summary: string }
 export interface Developer { id: number; name: string; role: string; bio: string; photo: string; github_link: string; linkedin_link: string }

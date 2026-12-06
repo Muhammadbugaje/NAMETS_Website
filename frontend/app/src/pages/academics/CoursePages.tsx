@@ -65,7 +65,7 @@ export function Exams() {
                 <div className="exam-icon">📝</div>
                 <span className="exam-date-badge">{ev.date}</span>
               </div>
-              <div className="exam-title"><a href={`/academics/exams/${ev.id}/`}>{ev.title}</a></div>
+              <div className="exam-title"><Link to={`/academics/exams/${ev.id}`}>{ev.title}</Link></div>
               <div className="exam-course"><span>📘</span> {data.name} · {ev.total_marks} marks</div>
               {ev.description && <div className="exam-desc">{ev.description.slice(0, 140)}</div>}
             </div>

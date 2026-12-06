@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { CBTHome as Payload, apiCBT } from '../lib/api'
 
 export default function CBTHome() {
@@ -65,7 +66,7 @@ export default function CBTHome() {
               <p className="card-desc">{c.description || 'Practice test'} · {c.questions} questions</p>
             </div>
             <div className="card-footer">
-              <a href={`/app/academics/cbt/${c.slug}`} className="btn btn-primary btn-sm">Start Test</a>
+              <Link to={`/academics/cbt/${c.slug}`} className="btn btn-primary btn-sm">Start Test</Link>
             </div>
           </div>
         ))}

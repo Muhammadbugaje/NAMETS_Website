@@ -23,7 +23,7 @@ export function Business() {
         <p className="card-desc">{x.description}</p>
       </div>
       <div className="card-footer">
-        <a href={`/business/shop/item/${x.id}/`} className="btn btn-primary btn-sm">{free ? 'Claim' : 'View Item'}</a>
+        <Link to={`/business/shop/${x.id}`} className="btn btn-primary btn-sm">{free ? 'Claim' : 'View Item'}</Link>
       </div>
     </div>
   )
@@ -54,7 +54,7 @@ export function Business() {
         <div className="explore-mini-grid">
           <Link to="/donations" className="explore-mini"><div className="em-icon gold">💝</div><div className="em-body"><div className="em-title">Donations</div><div className="em-sub">Support our causes</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
           <a href="/business/guest-lookup/" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Track Order</div><div className="em-sub">Look up · Download QR</div></div><i className="fas fa-arrow-right em-arrow"></i></a>
-          <a href="/business/forms/" className="explore-mini"><div className="em-icon blue">📄</div><div className="em-body"><div className="em-title">Forms</div><div className="em-sub">Purchase official forms</div></div><i className="fas fa-arrow-right em-arrow"></i></a>
+          <Link to="/business/forms" className="explore-mini"><div className="em-icon blue">📄</div><div className="em-body"><div className="em-title">Forms</div><div className="em-sub">Purchase official forms</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
         </div>
       </div>
     </>)}

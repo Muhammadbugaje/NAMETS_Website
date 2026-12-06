@@ -3,8 +3,9 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
-  api, apiAbout, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque,
-  apiPatrons, apiPrayerTimes, apiQuestions, apiSettings,
+  api, apiAbout, apiBusiness, apiCompetitionResults, apiDonations, apiExecutives,
+  apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons, apiPrayerTimes,
+  apiQuestions, apiResources, apiSettings,
 } from '../lib/api'
 import { applyUiPrefs } from '../lib/prefs'
 
@@ -23,16 +24,25 @@ const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = 
   '/lostfound': { key: 'lostfound', load: () => apiLostFound() },
   '/mosque': { key: 'mosque', load: () => apiMosque() },
   '/prayer-times': { key: 'prayer-times', load: () => apiPrayerTimes() },
+  '/business': { key: 'business', load: () => apiBusiness() },
+  '/donations': { key: 'donations', load: () => apiDonations() },
+  '/competition-results': { key: 'competition-results', load: () => apiCompetitionResults() },
+  '/resources': { key: 'resources', load: () => apiResources('') },
 }
 
-const NAV = [
+type NavLink = { label: string; to?: string; href?: string }
+type NavGroup = { label: string; to?: string; children: NavLink[] }
+
+const NAV: (NavGroup | NavLink)[] = [
   { label: 'Home', to: '/' },
   {
     label: 'About',
+    to: '/about',
     children: [
-      { label: 'Executives', href: '/app/executives' },
-      { label: 'Patrons', href: '/app/patrons' },
-      { label: 'Developers', href: '/app/developers' },
+      { label: 'About NAMETS', to: '/about' },
+      { label: 'Executives', to: '/executives' },
+      { label: 'Patrons', to: '/patrons' },
+      { label: 'Developers', to: '/developers' },
     ],
   },
   { label: 'Announcements', to: '/announcements' },
@@ -41,53 +51,59 @@ const NAV = [
     label: 'Academics',
     to: '/academics',
     children: [
-      { label: 'Tutorials', href: '/academics/tutorials/' },
-      { label: 'Islamiyya', href: '/academics/islamiyya/' },
-      { label: 'CBT Test', href: '/academics/cbt/' },
-      { label: 'Competition Results', href: '/academics/competition-results/' },
-      { label: 'More Resources', href: '/academics/resources/' },
-      { label: 'Library', href: '/academics/library/' },
+      { label: 'Tutorials', to: '/academics/tutorials' },
+      { label: 'Islamiyya', to: '/academics/islamiyya' },
+      { label: 'CBT Test', to: '/academics/cbt' },
+      { label: 'Competition Results', to: '/competition-results' },
+      { label: 'More Resources', to: '/resources' },
+      { label: 'Library', to: '/academics/library' },
     ],
   },
   { label: 'Lost & Found', to: '/lostfound' },
-  { label: 'Business', href: '/business/' },
+  { label: 'Business', to: '/business' },
   { label: 'Q&A', to: '/questions' },
   { label: 'Gallery', to: '/gallery' },
   { label: 'Mosque', to: '/mosque' },
 ]
 
-const DRAWER = [
+const DRAWER: NavLink[] = [
   { label: 'Home', to: '/' },
   { label: 'Events', to: '/events' },
   { label: 'Announcements', to: '/announcements' },
-  { label: 'Academics', href: '/academics/' },
+  { label: 'Academics', to: '/academics' },
   { label: 'Lost & Found', to: '/lostfound' },
-  { label: 'Business', href: '/business/' },
+  { label: 'Business', to: '/business' },
   { label: 'Prayer Times', to: '/prayer-times' },
   { label: 'Gallery', to: '/gallery' },
   { label: 'About', to: '/about' },
   { label: 'Mosque', to: '/mosque' },
-  { label: 'Developers', href: '/app/developers' },
+  { label: 'Developers', to: '/developers' },
 ]
 
-function NavItem({ item }: { item: (typeof NAV)[number] }) {
+function NavLinkItem({ item, className, onNavigate }: {
+  item: NavLink; className?: string; onNavigate?: () => void
+}) {
+  if (item.to) {
+    const warm = PREFETCH[item.to]
+    return <Link to={item.to} className={className} onClick={onNavigate}
+      onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
+      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{item.label}</Link>
+  }
+  return <a href={item.href} className={className} onClick={onNavigate}>{item.label}</a>
+}
+
+function NavItem({ item }: { item: NavGroup | NavLink }) {
   if ('children' in item && item.children) {
     return (
       <div className="dropdown">
-        <a href={item.children[0].href} className="dropbtn">{item.label}</a>
+        <NavLinkItem item={{ label: item.label, to: item.to }} className="dropbtn" />
         <div className="dropdown-content">
-          {item.children.map((c) => <a key={c.href} href={c.href}>{c.label}</a>)}
+          {item.children.map((c) => <NavLinkItem key={c.label} item={c} />)}
         </div>
       </div>
     )
   }
-  if ('to' in item && item.to) {
-    const warm = PREFETCH[item.to]
-    return <Link to={item.to}
-      onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
-      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{item.label}</Link>
-  }
-  return <a href={(item as { href: string }).href}>{item.label}</a>
+  return <NavLinkItem item={item as NavLink} />
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
@@ -149,9 +165,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           </button>
         </div>
         <nav className="drawer-nav">
-          {DRAWER.map((d) => d.to
-            ? <Link key={d.label} to={d.to} onClick={() => setDrawer(false)}>{d.label}</Link>
-            : <a key={d.label} href={d.href}>{d.label}</a>)}
+          {DRAWER.map((d) => (
+            <NavLinkItem key={d.label} item={d} onNavigate={() => setDrawer(false)} />
+          ))}
           {user
             ? <Link to="/dashboard" onClick={() => setDrawer(false)}>Dashboard</Link>
             : <Link to="/login" onClick={() => setDrawer(false)}>Sign in</Link>}
@@ -171,21 +187,21 @@ export default function Layout({ children }: { children: ReactNode }) {
             <h3 className="footer-heading">Quick Links</h3>
             <ul>
               <li><Link to="/">Home</Link></li>
-              <li><a href="/community/questions/">Q&amp;A</a></li>
-              <li><a href="/community/about/">About</a></li>
+              <li><Link to="/questions">Q&amp;A</Link></li>
+              <li><Link to="/about">About</Link></li>
               <li><Link to="/events">Events</Link></li>
-              <li><a href="/gallery/">Gallery</a></li>
-              <li><a href="/community/patrons/">Patrons</a></li>
-              <li><a href="/communications/mosque/">Mosque</a></li>
-              <li><a href="/community/executives/">Executive</a></li>
-              <li><a href="/business/">Business</a></li>
-              <li><a href="/communications/donations/">Donations</a></li>
-              <li><a href="/academics/">Academics</a></li>
-              <li><a href="/academics/cbt/">CBT Test</a></li>
-              <li><a href="/community/developers/">Developers</a></li>
-              <li><a href="/communications/unsubscribe/">Unsubscribe</a></li>
-              <li><a href="/communications/prayer-times/">Prayer Times</a></li>
-              <li><a href="/lostfound/">Lost &amp; Found</a></li>
+              <li><Link to="/gallery">Gallery</Link></li>
+              <li><Link to="/patrons">Patrons</Link></li>
+              <li><Link to="/mosque">Mosque</Link></li>
+              <li><Link to="/executives">Executive</Link></li>
+              <li><Link to="/business">Business</Link></li>
+              <li><Link to="/donations">Donations</Link></li>
+              <li><Link to="/academics">Academics</Link></li>
+              <li><Link to="/academics/cbt">CBT Test</Link></li>
+              <li><Link to="/developers">Developers</Link></li>
+              <li><Link to="/unsubscribe">Unsubscribe</Link></li>
+              <li><Link to="/prayer-times">Prayer Times</Link></li>
+              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
               <li><Link to="/announcements">Announcements</Link></li>
             </ul>
           </div>

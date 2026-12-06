@@ -89,19 +89,65 @@ export function Developers() {
   </>)
 }
 
+function Paras({ text }: { text: string }) {
+  const parts = text.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)
+  return <>{parts.length > 1
+    ? parts.map((p, i) => <p key={i}>{p}</p>)
+    : <p>{text}</p>}</>
+}
+
 export function About() {
   const { data, error } = useData('about', apiAbout)
   const a = data as AboutInfo | null
   return (<>
-    <PageHero badge="Who We Are" title="About NAMETS" subtitle="National Association of Muslim Engineering and Technology Students." />
+    <section className="about-hero">
+      <div className="about-hero-inner">
+        <span className="about-hero-eyebrow">🕌 Our Story</span>
+        <h1>About <span className="accent">NAMETS</span></h1>
+        <p>
+          The university-based Islamic student association fostering community,
+          knowledge, and faith on the campus of Ahmadu Bello University, Zaria.
+        </p>
+      </div>
+    </section>
     <ErrorLine error={error} />
     {!a ? <Loading /> : (
-      <div className="card-grid-1">
-        {a.mission_statement && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our Mission</h3><p className="card-desc">{a.mission_statement}</p></div></div>}
-        {a.vision_statement && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our Vision</h3><p className="card-desc">{a.vision_statement}</p></div></div>}
-        {a.history && <div className="glass-card card-reveal"><div className="card-body"><h3 className="card-title">Our History</h3><p className="card-desc">{a.history}</p></div></div>}
-        {a.established_year && <p className="text-muted">Established in {a.established_year}.</p>}
-      </div>
+      <section className="mvh-section">
+        <div className="mvh-grid-top">
+          {a.mission_statement && (
+            <div className="mvh-card mission">
+              <div className="mvh-icon">🎯</div>
+              <div className="mvh-label">Mission</div>
+              <h2>Our Purpose</h2>
+              <div className="mvh-body"><Paras text={a.mission_statement} /></div>
+            </div>
+          )}
+          {a.vision_statement && (
+            <div className="mvh-card vision">
+              <div className="mvh-icon">🌅</div>
+              <div className="mvh-label">Vision</div>
+              <h2>Where We&apos;re Going</h2>
+              <div className="mvh-body"><Paras text={a.vision_statement} /></div>
+            </div>
+          )}
+        </div>
+        {a.history && (
+          <div className="mvh-history-row">
+            <div className="mvh-card history">
+              <div className="mvh-icon">📜</div>
+              <div className="mvh-label">History</div>
+              <h2>Our Journey</h2>
+              <div className="mvh-body"><Paras text={a.history} /></div>
+              {a.established_year && (
+                <div className="mvh-established">
+                  <i className="fas fa-calendar-alt"></i>
+                  Established: <strong>{a.established_year}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
     )}
   </>)
 }
@@ -124,7 +170,7 @@ export function Questions() {
         ))}
       </div>
     )}
-    <div className="mt-md"><a href="/community/ask/" className="btn btn-primary">Ask a Question</a></div>
+    <div className="mt-md"><Link to="/ask" className="btn btn-primary">Ask a Question</Link></div>
   </>)
 }
 
@@ -189,7 +235,7 @@ export function Mosque() {
         </div>
       </div>
     )}
-    <div className="mt-md"><a href="/communications/prayer-times/" className="btn btn-primary">Prayer Times</a></div>
+    <div className="mt-md"><Link to="/prayer-times" className="btn btn-primary">Prayer Times</Link></div>
   </>)
 }
 

@@ -39,7 +39,7 @@ export default function Academics() {
               <span>{tutorials.length} courses</span>
             </div>
             <div className="card-actions">
-              <a href="/academics/tutorials/" className="btn btn-primary btn-sm">Explore Tutorials →</a>
+              <Link to="/academics/tutorials" className="btn btn-primary btn-sm">Explore Tutorials →</Link>
             </div>
           </div>
 
@@ -51,7 +51,7 @@ export default function Academics() {
               <span>{islamiyya.length} courses</span>
             </div>
             <div className="card-actions">
-              <a href="/academics/islamiyya/" className="btn btn-primary btn-sm">Explore Islamiyya →</a>
+              <Link to="/academics/islamiyya" className="btn btn-primary btn-sm">Explore Islamiyya →</Link>
             </div>
           </div>
 
@@ -62,7 +62,7 @@ export default function Academics() {
             <p className="card-desc">Test yourself with randomized questions across courses. Instant scoring, wrong-answer review, and a personalized AI report.</p>
             <div className="stats"><span>Unlimited retakes</span><span>Instant feedback</span></div>
             <div className="card-actions">
-              <a href="/academics/cbt/" className="btn btn-primary btn-sm">Start a Test →</a>
+              <Link to="/academics/cbt" className="btn btn-primary btn-sm">Start a Test →</Link>
             </div>
           </div>
 
@@ -71,7 +71,7 @@ export default function Academics() {
             <h3 className="card-title">Exam Results</h3>
             <p className="card-desc">View results for past exams across all courses. Search by student name or browse by exam.</p>
             <div className="card-actions">
-              <a href="/academics/exams/" className="btn btn-secondary btn-sm">View Results →</a>
+              <Link to="/academics/exams" className="btn btn-secondary btn-sm">View Results →</Link>
             </div>
           </div>
         </div>
