@@ -13,3 +13,5 @@ local_backup.json
 neon_dump.sql
 frontend/app/node_modules/
 frontend/app/tsconfig.tsbuildinfo
+.cache/
+artifacts/

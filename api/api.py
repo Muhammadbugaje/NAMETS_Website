@@ -968,6 +968,7 @@ def member_dashboard(request):
             'matric_number': matric, 'level': getattr(u, 'level', ''),
             'department': u.department.name if getattr(u, 'department', None) else '',
             'profile_completion': getattr(u, 'profile_completion_percentage', 0),
+            'can_assign_offices': _can_assign_offices(u),
             'missing': [label for field, label in PROFILE_REQUIRED
                         if not getattr(u, field, None)],
             'complete': all(getattr(u, field, None)
@@ -1084,3 +1085,145 @@ def clear_cbt(request, attempt_id: int):
     a.save(update_fields=['is_cleared'])
     return {'cleared': True, 'id': a.id}
 
+
+
+# ---------------------------------------------------------------------------
+# A3: office administration (existing members only, never a new account)
+# ---------------------------------------------------------------------------
+def _can_assign_offices(user):
+    """Same rule as the Django reassign screen (S-05).
+
+    Superuser, a user holding accounts.change_officeassignment directly/via a
+    group, or an exco whose active office grants that permission.
+    """
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if user.is_superuser or user.has_perm('accounts.change_officeassignment'):
+        return True
+    from accounts.models import OfficeAssignment
+    return OfficeAssignment.objects.filter(
+        user=user, is_active=True,
+        office__permissions__codename='change_officeassignment',
+        office__permissions__content_type__app_label='accounts',
+    ).exists()
+
+
+def _member_card(u):
+    active = u.office_assignments.filter(is_active=True).select_related('office')
+    return {
+        'id': u.id, 'email': u.email,
+        'full_name': u.get_full_name(), 'matric_number': u.matric_number,
+        'department': u.department.name if u.department_id else '',
+        'level': u.level, 'kind': getattr(u, 'kind', 'student'),
+        'is_exco': getattr(u, 'kind', '') == 'exco',
+        'is_staff': u.is_staff,
+        'date_joined': u.date_joined.isoformat() if u.date_joined else None,
+        'offices': [{'assignment_id': a.id, 'office_id': a.office_id,
+                     'name': a.office.name,
+                     'label': a.display_label or a.office.name}
+                    for a in active],
+    }
+
+
+@api.get('/admin/members', response=dict, auth=AUTH)
+def admin_members(request, q: str = ''):
+    if not _can_assign_offices(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    qs = User.objects.all().order_by('first_name', 'last_name')
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(
+            Q(email__icontains=q) | Q(matric_number__icontains=q) |
+            Q(first_name__icontains=q) | Q(last_name__icontains=q) |
+            Q(username__icontains=q))
+    qs = qs.prefetch_related('office_assignments__office')[:25]
+    return {'query': q, 'results': [_member_card(u) for u in qs]}
+
+
+@api.get('/admin/members/{user_id}', response=dict, auth=AUTH)
+def admin_member(request, user_id: int):
+    if not _can_assign_offices(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    from accounts.models import Office
+    User = get_user_model()
+    u = User.objects.filter(pk=user_id).first()
+    if u is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    assignments = {a.office_id: a
+                   for a in u.office_assignments.all().select_related('office')}
+    offices = []
+    for office in Office.objects.order_by('-is_protected', 'name'):
+        a = assignments.get(office.id)
+        offices.append({
+            'id': office.id, 'name': office.name,
+            'is_protected': office.is_protected,
+            'assignment_id': a.id if a else None,
+            'active': bool(a and a.is_active),
+            'display_label': a.display_label if a else '',
+        })
+    return {'member': _member_card(u), 'offices': offices,
+            'can_manage_protected': bool(request.user.is_superuser)}
+
+
+@api.post('/admin/members/{user_id}/office', response=dict, auth=AUTH)
+def admin_set_office(request, user_id: int):
+    """Grant or detach one office on an EXISTING member.
+
+    `kind` becomes 'exco' while at least one office is active and returns to
+    'student' when the last one is detached (D7: never re-register people).
+    """
+    if not _can_assign_offices(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    from accounts.models import Office, OfficeAssignment
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    User = get_user_model()
+    u = User.objects.filter(pk=user_id).first()
+    if u is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    try:
+        office_id = int(payload.get('office_id'))
+    except (TypeError, ValueError):
+        return api.create_response(request, {'detail': 'office_id required'},
+                                   status=400)
+    office = Office.objects.filter(pk=office_id).first()
+    if office is None:
+        return api.create_response(request, {'detail': 'Unknown office'},
+                                   status=404)
+    active = bool(payload.get('active', True))
+    if office.is_protected and not request.user.is_superuser:
+        return api.create_response(
+            request, {'detail': 'Only a superuser can change this office.'},
+            status=403)
+    if active and not u.is_active:
+        return api.create_response(
+            request, {'detail': 'This account is deactivated.'}, status=400)
+
+    assignment, created = OfficeAssignment.objects.get_or_create(
+        user=u, office=office,
+        defaults={'display_label': str(payload.get('display_label') or '')[:120]})
+    if not created and 'display_label' in payload:
+        assignment.display_label = str(payload['display_label'] or '')[:120]
+        assignment.save(update_fields=['display_label'])
+    if assignment.is_active != active:
+        assignment.is_active = active
+        assignment.save(update_fields=['is_active'])
+
+    still_active = u.office_assignments.filter(is_active=True).exists()
+    desired_kind = 'exco' if still_active else 'student'
+    if getattr(u, 'kind', 'student') != desired_kind:
+        # Never silently demote a tutor/alumni to student on detach; only the
+        # exco marker is derived from offices.
+        if still_active or getattr(u, 'kind', '') == 'exco':
+            u.kind = desired_kind
+            u.save(update_fields=['kind'])
+
+    return {'saved': True, 'member': _member_card(u),
+            'office': {'id': office.id, 'active': active,
+                       'assignment_id': assignment.id}}

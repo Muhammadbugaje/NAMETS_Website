@@ -10,6 +10,10 @@ Rules (D7):
   * Only a user admin promotes to Exco.
   * An UNVERIFIED email never links to an existing privileged account.
 """
+import json
+import os
+import time
+
 import jwt
 import requests
 from django.conf import settings
@@ -17,8 +21,9 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from ninja.security import HttpBearer
 
-JWKS_CACHE_KEY = 'supabase:jwks:v1'
+JWKS_CACHE_KEY = 'supabase:jwks:v2'
 JWKS_TTL = 3600
+JWKS_TIMEOUT = 10
 PRIVILEGED_KINDS = {'exco'}
 
 
@@ -34,19 +39,80 @@ def jwt_audience():
     return getattr(settings, 'SUPABASE_JWT_AUD', 'authenticated')
 
 
+def jwks_file():
+    """A small on-disk copy so a cold start can verify tokens even when the
+    JWKS endpoint is slow or briefly unreachable. Keys rotate rarely."""
+    override = getattr(settings, 'SUPABASE_JWKS_FILE', '') or ''
+    if override:
+        return override
+    base = getattr(settings, 'BASE_DIR', None) or os.getcwd()
+    return str(os.path.join(base, '.cache', 'supabase_jwks.json'))
+
+
+def _read_file():
+    try:
+        with open(jwks_file(), 'r', encoding='utf-8') as fh:
+            data = json.load(fh)
+        return data if data.get('keys') else None
+    except (OSError, ValueError):
+        return None
+
+
+def _write_file(data):
+    try:
+        path = jwks_file()
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(data, fh)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+
+def _fetch(url):
+    last_error = None
+    for attempt in range(2):
+        try:
+            resp = requests.get(url, timeout=JWKS_TIMEOUT)
+            resp.raise_for_status()
+            return resp.json()
+        except (requests.RequestException, ValueError) as exc:
+            last_error = exc
+            if attempt == 0:
+                time.sleep(0.5)
+    raise last_error
+
+
 def get_jwks(force=False):
-    """Fetch and cache the project's JWKS. Returns None when unconfigured."""
+    """Fetch and cache the project's JWKS. Returns None when unconfigured.
+
+    Order: in-process cache → disk copy → network. If the network fails we
+    fall back to the disk copy, so a slow Supabase endpoint never turns a
+    valid token into a 401 for the whole deployment.
+    """
     if not force:
         cached = cache.get(JWKS_CACHE_KEY)
         if cached:
             return cached
+        stored = _read_file()
+        if stored:
+            cache.set(JWKS_CACHE_KEY, stored, JWKS_TTL)
+            return stored
     url = jwks_url()
     if not url:
         return None
-    resp = requests.get(url, timeout=5)
-    resp.raise_for_status()
-    data = resp.json()
-    cache.set(JWKS_CACHE_KEY, data, JWKS_TTL)
+    try:
+        data = _fetch(url)
+    except requests.RequestException:
+        stored = _read_file()
+        if stored:
+            cache.set(JWKS_CACHE_KEY, stored, JWKS_TTL)
+            return stored
+        raise
+    if data.get('keys'):
+        cache.set(JWKS_CACHE_KEY, data, JWKS_TTL)
+        _write_file(data)
     return data
 
 
@@ -76,6 +142,10 @@ def verify_supabase_jwt(token):
         audience=jwt_audience(),
         issuer=jwt_issuer() or None,
         options={'require': ['exp', 'sub']},
+        # Supabase and this host can disagree by a second or two; without
+        # leeway a freshly-issued token is briefly "not yet valid" (iat) and
+        # the API returns 401 straight after sign-in.
+        leeway=60,
     )
 
 

@@ -253,7 +253,7 @@ export interface CBTHomeFull extends CBTHome { options: CBTOptions }
 export const apiCBTFull = () => get<CBTHomeFull>('/cbt')
 
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: { email: string; notify_announcements: boolean; notify_events: boolean; notify_prayer_changes: boolean } | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
@@ -338,3 +338,22 @@ export interface ProfileUpdate {
 export const apiProfile = () => get<ProfilePayload>('/profile', true)
 export const apiSaveProfile = (data: ProfileUpdate) =>
   post<{ saved: boolean; profile: ProfilePayload['profile'] }>('/profile', data)
+
+export interface AdminOffice {
+  id: number; name: string; is_protected: boolean
+  assignment_id: number | null; active: boolean; display_label: string
+}
+export interface AdminMember {
+  id: number; email: string; full_name: string; matric_number: string
+  department: string; level: string; kind: string; is_exco: boolean
+  is_staff: boolean; date_joined: string | null
+  offices: { assignment_id: number; office_id: number; name: string; label: string }[]
+}
+export const apiAdminMembers = (q: string) =>
+  get<{ query: string; results: AdminMember[] }>(`/admin/members?q=${encodeURIComponent(q)}`, true)
+export const apiAdminMember = (id: number) =>
+  get<{ member: AdminMember; offices: AdminOffice[]; can_manage_protected: boolean }>(`/admin/members/${id}`, true)
+export const apiSetOffice = (userId: number, officeId: number, active: boolean) =>
+  post<{ saved: boolean; member: AdminMember }>(`/admin/members/${userId}/office`, {
+    office_id: officeId, active,
+  })

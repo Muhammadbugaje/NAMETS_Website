@@ -187,6 +187,20 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
+      {d?.profile.can_assign_offices && (
+        <div className="glass-card card-reveal mt-md admin-strip">
+          <div className="card-body">
+            <div>
+              <h3 className="card-title" style={{ marginBottom: 4 }}>🛡️ Administration</h3>
+              <p className="card-desc" style={{ margin: 0 }}>
+                Search an existing member and grant or detach an office.
+              </p>
+            </div>
+            <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
+          </div>
+        </div>
+      )}
+
       {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
         {d?.subscription && (
           <div className="glass-card card-reveal"><div className="card-body">

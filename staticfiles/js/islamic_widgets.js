@@ -376,6 +376,14 @@ async function fetchVerse(surah, ayah) {
 
   /* ────────────────────────── Initialisation ────────────────────────── */
   async function init() {
+    // Only run on pages that actually contain the widgets' markup.
+    // Without this, every page without them throws on null .style access
+    // (renderSlide / renderPrayerTiles) - a real console error on /events/,
+    // /gallery/, /community/patrons/, /communications/announcements/.
+    if (!document.getElementById('nametsQsCard') &&
+        !document.getElementById('nametsPrayerTiles')) {
+      return;
+    }
     // 1. Fetch prayer times
     const { times, hijri } = await fetchPrayerData();
     prayerTimes = times;

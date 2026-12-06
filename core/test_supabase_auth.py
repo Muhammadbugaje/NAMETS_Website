@@ -63,6 +63,12 @@ class SupabaseJWTVerifyTests(TestCase):
         claims = verify_supabase_jwt(make_token())
         self.assertEqual(claims['email'], 'jwt@b.co')
 
+    def test_small_iat_skew_is_accepted(self):
+        """Supabase may issue a token a second or two "in the future" for us."""
+        import time
+        claims = verify_supabase_jwt(make_token(iat=int(time.time()) + 5))
+        self.assertEqual(claims['email'], 'jwt@b.co')
+
     def test_expired_token_rejected(self):
         with self.assertRaises(jwt.ExpiredSignatureError):
             verify_supabase_jwt(make_token(exp=1))
@@ -173,3 +179,48 @@ class SupabaseUserMappingTests(TestCase):
                             HTTP_AUTHORIZATION='Bearer ' + make_token())
         self.assertEqual(r.status_code, 200, r.content[:400])
         self.assertEqual(r.json()['email'], 'jwt@b.co')
+
+
+class SupabaseJWKSResilienceTests(TestCase):
+    """A slow/unreachable JWKS endpoint must not 401 the whole deployment."""
+
+    def setUp(self):
+        import tempfile
+        cache.clear()
+        self.dir = tempfile.mkdtemp()
+        self.path = self.dir + '/jwks.json'
+
+    def test_network_success_is_written_to_disk(self):
+        import json
+        from unittest import mock
+        fake = mock.Mock()
+        fake.json.return_value = KEYS.jwks
+        fake.raise_for_status.return_value = None
+        with mock.patch('core.supabase_auth.requests.get', return_value=fake):
+            with override_settings(SUPABASE_JWKS_FILE=self.path):
+                from core.supabase_auth import get_jwks
+                self.assertEqual(get_jwks(), KEYS.jwks)
+        with open(self.path) as fh:
+            self.assertEqual(json.load(fh), KEYS.jwks)
+
+    def test_network_failure_falls_back_to_disk_copy(self):
+        import json
+        import requests as rq
+        from unittest import mock
+        with open(self.path, 'w') as fh:
+            json.dump(KEYS.jwks, fh)
+        with mock.patch('core.supabase_auth.requests.get',
+                        side_effect=rq.RequestException('offline')):
+            with override_settings(SUPABASE_JWKS_FILE=self.path):
+                from core.supabase_auth import get_jwks
+                self.assertEqual(get_jwks(), KEYS.jwks)
+
+    def test_network_failure_without_disk_copy_raises(self):
+        import requests as rq
+        from unittest import mock
+        with mock.patch('core.supabase_auth.requests.get',
+                        side_effect=rq.RequestException('offline')):
+            with override_settings(SUPABASE_JWKS_FILE=self.path):
+                from core.supabase_auth import get_jwks
+                with self.assertRaises(rq.RequestException):
+                    get_jwks()

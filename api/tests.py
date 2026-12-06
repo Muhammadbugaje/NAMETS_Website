@@ -240,3 +240,77 @@ class MemberDashboardApiTests(TestCase):
 
     def test_dashboard_requires_auth(self):
         self.assertEqual(Client().get('/api/v1/dashboard').status_code, 401)
+
+
+class OfficeAdminApiTests(TestCase):
+    """A3/D7: admins promote an EXISTING member; no account is recreated."""
+
+    def setUp(self):
+        from accounts.models import Office
+        self.admin = User.objects.create_superuser(
+            email='admin@b.co', password='x', first_name='Admin')
+        self.member = User.objects.create_user(
+            email='candidate@b.co', password='x',
+            first_name='Halima', last_name='Sani', matric_number='CPE/21/009')
+        self.office = Office.objects.create(name='Welfare Officer')
+        self.protected = Office.objects.create(
+            name='ICT Head', is_protected=True)
+        self.c = Client()
+        self.c.force_login(self.admin)
+
+    def test_regular_member_cannot_administer(self):
+        self.c.force_login(self.member)
+        self.assertEqual(self.c.get('/api/v1/admin/members').status_code, 403)
+        r = self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                        data={'office_id': self.office.id},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_search_finds_existing_member_by_matric_and_email(self):
+        for q in ('CPE/21/009', 'candidate@b.co', 'Halima'):
+            r = self.c.get('/api/v1/admin/members', {'q': q})
+            self.assertEqual(r.status_code, 200)
+            emails = [m['email'] for m in r.json()['results']]
+            self.assertIn('candidate@b.co', emails, q)
+
+    def test_grant_office_promotes_without_new_account(self):
+        before = User.objects.count()
+        r = self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                        data={'office_id': self.office.id, 'active': True},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.kind, 'exco')
+        self.assertTrue(self.member.office_assignments.filter(
+            office=self.office, is_active=True).exists())
+        self.assertEqual(User.objects.count(), before, 'no duplicate account')
+
+    def test_detach_last_office_returns_to_student(self):
+        self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                    data={'office_id': self.office.id},
+                    content_type='application/json')
+        r = self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                        data={'office_id': self.office.id, 'active': False},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.member.refresh_from_db()
+        self.assertEqual(self.member.kind, 'student')
+        self.assertFalse(self.member.office_assignments.filter(
+            office=self.office, is_active=True).exists())
+
+    def test_protected_office_needs_superuser(self):
+        staff = User.objects.create_user(
+            email='staff@b.co', password='x', is_staff=True)
+        from accounts.models import Permission
+        # staff without the change permission is not an office admin at all
+        self.c.force_login(staff)
+        r = self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                        data={'office_id': self.protected.id},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_unknown_office_rejected(self):
+        r = self.c.post(f'/api/v1/admin/members/{self.member.id}/office',
+                        data={'office_id': 99999},
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 404)

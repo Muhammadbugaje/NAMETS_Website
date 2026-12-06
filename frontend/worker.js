@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://hampton-residential-explore-nancy.trycloudflare.com';
+const DJANGO_ORIGIN = 'https://accomplish-analysis-col-documentary.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
@@ -280,7 +280,7 @@ async function proxy(request, url, ctx) {
   const init = {
     method: request.method,
     headers: {
-      host: 'localhost',
+      host: new URL(DJANGO_ORIGIN).host,
       accept: request.headers.get('accept') || '*/*',
       'accept-encoding': request.headers.get('accept-encoding') || 'gzip',
       'content-type': request.headers.get('content-type') || '',
@@ -318,7 +318,7 @@ async function proxy(request, url, ctx) {
 
   try {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 15000);
+    const t = setTimeout(() => ctl.abort(), 100000);
     const r = await fetch(target, { ...init, signal: ctl.signal });
     clearTimeout(t);
     const headers = new Headers(r.headers);
