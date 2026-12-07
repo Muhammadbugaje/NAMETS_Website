@@ -250,6 +250,29 @@ export default function Layout({ children }: { children: ReactNode }) {
       (t) => () => prefetch(t.key, t.load)))
   }, [])
 
+  // Every navigation lands at the top of the new page (never stranded at
+  // the footer), and the mobile menu closes.
+  useEffect(() => {
+    setDrawer(false)
+    if (!window.location.hash) {
+      try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }) }
+      catch { window.scrollTo(0, 0) }
+    }
+  }, [pathname])
+
+  // Mobile menu: lock body scroll while open, close with Escape.
+  useEffect(() => {
+    if (!drawer) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setDrawer(false) }
+    document.addEventListener('keydown', onKey)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [drawer])
+
   // Signed-in appearance follows the account; guests keep their local choice.
   useEffect(() => {
     if (!ready || !user) return
@@ -286,34 +309,67 @@ export default function Layout({ children }: { children: ReactNode }) {
               </span>
             ))}
           </nav>
-          <button className="menu-btn" aria-label="Open menu"
-                  onClick={() => setDrawer(true)}>
-            <svg width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
+          <button type="button" className={`menu-btn hamburger${drawer ? ' open' : ''}`}
+                  aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer}
+                  onClick={() => setDrawer((v) => !v)}>
+            <span className="hamburger-line" aria-hidden="true" />
+            <span className="hamburger-line" aria-hidden="true" />
+            <span className="hamburger-line" aria-hidden="true" />
           </button>
         </div>
       </header>
 
       <div className={`drawer-overlay ${drawer ? 'open' : ''}`}
            onClick={() => setDrawer(false)} aria-hidden="true"></div>
-      <aside className={`drawer ${drawer ? 'open' : ''}`} role="dialog" aria-modal="true">
+      <aside className={`drawer${drawer ? ' open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
         <div className="drawer-header">
           <span className="logo">
             <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
-            <span>NAMETS</span>
+            <span className="drawer-brand-text">NAMETS</span>
           </span>
-          <button className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
-            <img src="/static/images/close_nav.svg" alt="Close menu" style={{ width: 35, height: 30 }} />
-          </button>
+          <span className="drawer-header-actions">
+            <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>
+            <button type="button" className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </span>
         </div>
-        <nav className="drawer-nav">
+        <div className="drawer-account">
+          {user ? (<>
+            <span className="drawer-account-id">
+              <span className="avatar-btn avatar-static">{initials(profileMini?.full_name || user.email || '', user.email || '')}</span>
+              <span className="drawer-account-text">
+                <strong>{profileMini?.full_name || user.email}</strong>
+                <span>{user.email}</span>
+              </span>
+            </span>
+            <span className="drawer-account-actions">
+              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>Dashboard</Link>
+              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>Profile</Link>
+            </span>
+          </>) : (<>
+            <span className="drawer-account-id">
+              <span className="drawer-account-text">
+                <strong>Assalamu Alaikum</strong>
+                <span>Sign in for your dashboard, results &amp; reminders</span>
+              </span>
+            </span>
+            <span className="drawer-account-actions">
+              <button type="button" className="btn btn-primary btn-sm"
+                      onClick={() => { setDrawer(false); openSignIn() }}>Sign in</button>
+              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>Create account</Link>
+            </span>
+          </>)}
+        </div>
+        <nav className="drawer-nav" aria-label="Mobile navigation">
           {DRAWER.map((d) => (
-            <NavLinkItem key={d.label} item={d} onNavigate={() => setDrawer(false)} />
+            <NavLinkItem key={d.label} item={d} className={pathname === d.to ? 'active' : undefined}
+                         onNavigate={() => setDrawer(false)} />
           ))}
-          {user
-            ? <Link to="/dashboard" onClick={() => setDrawer(false)}>Dashboard</Link>
-            : <button type="button" className="drawer-signin-btn"
-                onClick={() => { setDrawer(false); openSignIn() }}>Sign in</button>}
-          <span className="drawer-theme-row"><ThemeToggle /><span>Theme</span></span>
+          {user && (
+            <Link to="/settings" className={pathname === '/settings' ? 'active' : undefined}
+                  onClick={() => setDrawer(false)}>Settings</Link>
+          )}
         </nav>
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>

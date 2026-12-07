@@ -2,7 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { appUrl, config } from '../lib/config'
-import { apiDjangoLogin, apiRegister } from '../lib/api'
+import { apiDjangoLogin, apiRegister, apiSendVerification } from '../lib/api'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -65,10 +65,8 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     return () => window.clearTimeout(t)
   }, [cooldown])
 
-  if (!supabase) {
-    return <p className="auth-note">Sign-in is not configured on this deployment yet.</p>
-  }
-
+  // Supabase is optional here: NAMETS-native accounts (Django API below)
+  // work on every deployment, so the form never dead-ends.
   const checks = [
     { label: '8+ characters', ok: password.length >= 8 },
     { label: 'A number', ok: /\d/.test(password) },
@@ -126,7 +124,12 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     setBusyAction(mode); setMessage(''); setAwaiting(false)
     try {
       if (mode === 'login') {
-        const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
+        if (!supabase) {
+          if (await tryDjangoLogin()) return
+          setKind('error'); setMessage('We could not sign you in. Check your email and password, then try again.')
+          return
+        }
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
         if (error && await tryDjangoLogin()) return
         if (error) {
           if (/rate limit/i.test(error.message)) {
@@ -158,7 +161,12 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           }
           // Fall through to Supabase signup as a backup path.
         }
-        const { data, error } = await supabase!.auth.signUp({
+        if (!supabase) {
+          setKind('error')
+          setMessage('Could not create your account right now. Please check your connection and try again in a moment.')
+          return
+        }
+        const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
@@ -188,7 +196,21 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   }
 
   async function resend() {
-    if (!supabase || resendBusy || cooldown > 0) return
+    if (resendBusy || cooldown > 0) return
+    if (!supabase) {
+      setResendBusy(true); setMessage('')
+      try {
+        await apiSendVerification()
+        setKind('ok')
+        setMessage('A fresh verification link is on its way. Please check your inbox (and spam folder).')
+        setCooldown(60)
+      } catch {
+        setKind('error'); setMessage('Could not send the email right now — please try again shortly.')
+      } finally {
+        setResendBusy(false)
+      }
+      return
+    }
     setResendBusy(true); setMessage('')
     try {
       const { error } = await supabase.auth.resend({
@@ -220,6 +242,11 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   async function google() {
     if (busy) return
     setMessage('')
+    if (!supabase) {
+      setKind('error')
+      setMessage('Google sign-in is not available here — please use email sign-in below (it works right away).')
+      return
+    }
     // If the Google provider isn't enabled on the Supabase project yet,
     // fail politely here instead of bouncing to Supabase's raw error page.
     try {
@@ -234,7 +261,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
       }
     } catch { /* fall through to the OAuth attempt */ }
     setBusyAction('google')
-    const { error } = await supabase!.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: appUrl('/dashboard') },
     })
@@ -316,6 +343,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
             : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>
         </div>
 
+        {supabase && (<>
         <button type="button" className="auth-google" onClick={google} disabled={busy}>
           {busyAction === 'google'
             ? <span className="btn-spinner dark" aria-hidden="true"></span>
@@ -323,6 +351,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           {busyAction === 'google' ? 'Connecting…' : 'Continue with Google'}
         </button>
         <div className="auth-divider" aria-hidden="true"><span>or with email</span></div>
+        </>)}
 
         <form onSubmit={submit} noValidate={false}>
           {!isLogin && (

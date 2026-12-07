@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { apiEvent, EventDetail as Detail } from '../lib/api'
+import { useCachedData } from '../lib/cache'
+import PageLoading from '../components/PageSkeleton'
 import ShareButton from '../components/ShareButton'
 
 export default function EventDetail() {
@@ -10,15 +11,10 @@ export default function EventDetail() {
     || (() => { try { return sessionStorage.getItem('namets.eventsTab') } catch { return null } })()
     || 'upcoming'
   const backTo = `/events?tab=${fromTab}`
-  const [e, setE] = useState<Detail | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (slug) apiEvent(slug).then(setE).catch((err) => setError(String(err)))
-  }, [slug])
+  const { data: e, error } = useCachedData<Detail>(`event-${slug}`, () => apiEvent(String(slug)))
 
   if (error) return <p className="text-danger">{error}</p>
-  if (!e) return <p>Loading…</p>
+  if (!e) return <PageLoading label="Loading this event…" />
 
   const overlay = e.hero_layout === 'overlay' && e.image
   const nowMs = Date.now()

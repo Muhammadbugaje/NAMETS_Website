@@ -45,6 +45,7 @@ export interface Course {
   id: number
   name: string
   slug: string
+  course_type?: string
   description?: string
 }
 

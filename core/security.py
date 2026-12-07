@@ -50,6 +50,14 @@ class SecurityHeadersMiddleware:
         response.setdefault('Cross-Origin-Resource-Policy', 'same-site')
         if request.user.is_authenticated and 'Cache-Control' not in response:
             response['Cache-Control'] = 'private, no-store'
+        elif ('Cache-Control' not in response and request.method == 'GET'
+              and request.path.startswith('/api/v1/')
+              and not any(x in request.path for x in (
+                  '/auth/', '/dashboard', '/me', '/notifications', '/settings',
+                  '/admin/', '/profile', '/results', '/enrollment'))):
+            # Public catalogues (courses, events, gallery, ...) can be held
+            # briefly at the edge/browser, so repeat visits feel instant.
+            response['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300'
         return response
 
 

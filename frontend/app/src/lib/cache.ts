@@ -49,7 +49,7 @@ export function useCachedData<T>(key: string, load: () => Promise<T>) {
     return () => { alive = false }
   }, [key])
 
-  return { data, error, fresh }
+  return { data, error, fresh, loading: data === null && !error }
 }
 
 /** Warm the cache for a route the user is hovering/touching. */
@@ -76,4 +76,10 @@ export function prefetchWhenIdle(tasks: Array<() => void>): void {
     else setTimeout(next, 300)
   }
   schedule()
+}
+
+
+/** Warm a detail cache entry (e.g. event/announcement) before the click. */
+export function prefetchDetail<T>(key: string, load: () => Promise<T>): void {
+  prefetch(key, load)
 }

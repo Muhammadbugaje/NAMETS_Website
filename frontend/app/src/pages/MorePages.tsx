@@ -4,6 +4,7 @@ import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import { useCachedData } from '../lib/cache'
 import EmptyState from '../components/EmptyState'
+import PageLoading from '../components/PageSkeleton'
 import {
   apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundDetail,
   apiMagazines, apiQuestions, apiResources, BusinessPayload,
@@ -154,41 +155,87 @@ export function Business() {
 }
 
 export function Donations() {
-  const { data, error } = useCachedData<{ results: DonationCampaign[]; bank_accounts?: { id: number; bank_name: string; account_name: string; account_number: string }[] }>('donations', apiDonations)
+  const { data, error, loading } = useCachedData<{ results: DonationCampaign[]; bank_accounts?: { id: number; bank_name: string; account_name: string; account_number: string }[] }>('donations', apiDonations)
+  const [copiedId, setCopiedId] = useState<number | null>(null)
+
+  async function copyNumber(id: number, number: string) {
+    try {
+      await navigator.clipboard.writeText(number)
+      setCopiedId(id)
+      window.setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 2000)
+    } catch { /* clipboard unavailable */ }
+  }
+
   return (<>
-    <PageHero badge="Give" title="Support Our Causes" subtitle="Every contribution supports NAMETS programs and the masjid." />
+    <PageHero badge="Give" title="Support NAMETS" subtitle="Every contribution supports NAMETS programs, the masjid and our students. Jazakum Allahu khayran for giving." />
     <Err error={error} />
-    {!!data?.bank_accounts?.length && (
-      <div className="glass-card card-reveal mt-md">
-        <div className="card-body">
-          <h3 className="card-title">Bank Accounts</h3>
-          {data.bank_accounts.map((a) => (
-            <p key={a.id} className="card-desc">
-              <strong>{a.bank_name}</strong> · {a.account_number}
-              {a.account_name ? ` · ${a.account_name}` : ''}
-            </p>
-          ))}
-        </div>
-      </div>
-    )}
-    {!data ? <p>Loading…</p> : (
-      <div className="card-grid-1">
-        {data.results.map((c) => (
-          <div key={c.id} className="fr-donation-card glass-card hover-lift card-reveal">
-            <div className="card-body">
-              <h3 className="card-title">{c.title}</h3>
-              <p className="card-desc">{c.description}</p>
-              <p className="card-meta">Goal: ₦{Number(c.goal_amount).toLocaleString()}</p>
-              {c.bank_details && <p className="card-desc" style={{ whiteSpace: 'pre-line' }}>{c.bank_details}</p>}
-            </div>
+
+    <div className="donation-steps card-reveal" aria-label="How to donate">
+      <div className="donation-step"><span className="donation-step-num">1</span><div><strong>Choose a cause</strong><p>Pick a campaign below, or give generally.</p></div></div>
+      <div className="donation-step"><span className="donation-step-num">2</span><div><strong>Transfer to a NAMETS account</strong><p>Use the bank details below — tap copy for the account number.</p></div></div>
+      <div className="donation-step"><span className="donation-step-num">3</span><div><strong>Keep your receipt</strong><p>Your transfer receipt is your proof of donation.</p></div></div>
+    </div>
+
+    {loading ? <PageLoading label="Loading donation details…" /> : (<>
+      {!!data?.bank_accounts?.length && (
+        <section aria-label="Bank accounts">
+          <div className="section-heading reveal mt-lg"><h2>Bank Accounts</h2><div className="section-heading-line"></div></div>
+          <div className="donation-bank-grid">
+            {data.bank_accounts.map((a) => (
+              <div key={a.id} className="glass-card hover-lift card-reveal donation-bank-card">
+                <div className="card-body">
+                  <span className="donation-bank-icon" aria-hidden="true">🏦</span>
+                  <h3 className="card-title">{a.bank_name || 'NAMETS Account'}</h3>
+                  {a.account_name && <p className="card-desc"><strong>Account name:</strong> {a.account_name}</p>}
+                  <p className="donation-account-number">{a.account_number}</p>
+                  <div className="card-actions">
+                    <button type="button" className="btn btn-primary btn-sm"
+                            onClick={() => copyNumber(a.id, a.account_number)}>
+                      {copiedId === a.id ? '✓ Copied' : 'Copy account number'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
-        ))}
-        {!data.results.length && (
+        </section>
+      )}
+
+      <section aria-label="Donation campaigns">
+        <div className="section-heading reveal mt-lg"><h2>Active Campaigns</h2><div className="section-heading-line"></div></div>
+        {!data?.results.length ? (
           <EmptyState icon="🤲" title="No active campaigns right now"
-                      message="When a new donation campaign opens, it will appear here." />
+                      message="You can still give generally to any account above. When a new donation campaign opens, it will appear here." />
+        ) : (
+          <div className="card-grid-1">
+            {data.results.map((c) => (
+              <div key={c.id} className="glass-card hover-lift card-reveal fr-donation-card donation-campaign-card">
+                <div className="card-body">
+                  <span className="donation-campaign-badge">🤲 Donation Campaign</span>
+                  <h3 className="card-title">{c.title}</h3>
+                  <p className="card-desc">{c.description}</p>
+                  {!!c.goal_amount && Number(c.goal_amount) > 0 && (
+                    <p className="donation-goal">Goal: <strong>₦{Number(c.goal_amount).toLocaleString()}</strong></p>
+                  )}
+                  {c.bank_details ? (
+                    <div className="donation-bank-details">
+                      <strong>Bank details for this campaign</strong>
+                      <p style={{ whiteSpace: 'pre-line' }}>{c.bank_details}</p>
+                    </div>
+                  ) : (
+                    <p className="card-desc">Use any NAMETS bank account above and mention “{c.title}” as the transfer narration.</p>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
         )}
-      </div>
-    )}
+      </section>
+
+      {!data?.bank_accounts?.length && !data?.results.length && (
+        <p className="card-desc mt-md">Bank details will appear here as soon as they are published by the association.</p>
+      )}
+    </>)}
   </>)
 }
 

@@ -8,6 +8,7 @@ import {
   LostFoundItem, MagazineItem, MosqueInfo, Patron, PrayerDay, QuestionItem,
 } from '../lib/api'
 import { useCachedData } from '../lib/cache'
+import PageLoading from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
 
 function useData<T>(key: string, load: () => Promise<T>) {
@@ -16,7 +17,7 @@ function useData<T>(key: string, load: () => Promise<T>) {
   return { data, error }
 }
 
-const Loading = () => <p>Loading…</p>
+const Loading = () => <PageLoading label="Loading…" />
 const ErrorLine = ({ error }: { error: string }) =>
   error ? <p className="text-danger">{error}</p> : null
 

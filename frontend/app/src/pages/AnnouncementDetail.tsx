@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AnnouncementDetail as Detail, apiAnnouncement } from '../lib/api'
+import { useCachedData } from '../lib/cache'
+import PageLoading from '../components/PageSkeleton'
 import ShareButton from '../components/ShareButton'
 
 const CATEGORIES: Record<string, string> = {
@@ -9,15 +10,10 @@ const CATEGORIES: Record<string, string> = {
 
 export default function AnnouncementDetail() {
   const { slug } = useParams()
-  const [a, setA] = useState<Detail | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(() => {
-    if (slug) apiAnnouncement(slug).then(setA).catch((e) => setError(String(e)))
-  }, [slug])
+  const { data: a, error } = useCachedData<Detail>(`announcement-${slug}`, () => apiAnnouncement(String(slug)))
 
   if (error) return <p className="text-danger">{error}</p>
-  if (!a) return <p>Loading…</p>
+  if (!a) return <PageLoading label="Loading this announcement…" />
 
   return (
     <div className="announcement-detail-page">

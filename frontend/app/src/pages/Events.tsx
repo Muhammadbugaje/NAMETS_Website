@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, apiPinEvent, EventItem } from '../lib/api'
+import { api, apiEvent, apiPinEvent, EventItem } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { useCachedData } from '../lib/cache'
+import { useCachedData, prefetchDetail } from '../lib/cache'
+import { CardSkeletonGrid } from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
 
 type Tab = 'upcoming' | 'ongoing' | 'past'
@@ -97,7 +98,7 @@ export default function Events() {
       {error && <p className="text-danger">{error}</p>}
       {pinMsg && <p className="subscription-note">{pinMsg}</p>}
 
-      {!data ? <p>Loading…</p> : !filtered.length ? (
+      {!data ? <CardSkeletonGrid count={6} /> : !filtered.length ? (
         <EmptyState
           icon="📅"
           title={EMPTY_COPY[tab].title}
@@ -107,7 +108,10 @@ export default function Events() {
         <div className="event-grid">
           {filtered.map((e) => (
             <div key={e.id} className={`event-card${e.hero_layout === 'overlay' && e.image ? ' event-card-overlay' : ''}`}>
-              <Link to={`/events/${e.slug}`} state={{ fromTab: tab }} className="card-image" aria-label={`View ${e.title}`}>
+              <Link to={`/events/${e.slug}`} state={{ fromTab: tab }} className="card-image" aria-label={`View ${e.title}`}
+                    onMouseEnter={() => prefetchDetail(`event-${e.slug}`, () => apiEvent(e.slug))}
+                    onFocus={() => prefetchDetail(`event-${e.slug}`, () => apiEvent(e.slug))}
+                    onTouchStart={() => prefetchDetail(`event-${e.slug}`, () => apiEvent(e.slug))}>
                 {e.image
                   ? <img src={e.image} alt={e.title} loading="lazy"
                          onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
@@ -117,7 +121,9 @@ export default function Events() {
                 <div className="meta-top">
                   <span className="date-badge">{new Date(e.start_datetime).toLocaleDateString(undefined, { month: 'short', day: '2-digit' })}</span>
                 </div>
-                <div className="title"><Link to={`/events/${e.slug}`} state={{ fromTab: tab }}>{e.title}</Link></div>
+                <div className="title"><Link to={`/events/${e.slug}`} state={{ fromTab: tab }}
+                    onMouseEnter={() => prefetchDetail(`event-${e.slug}`, () => apiEvent(e.slug))}
+                    onFocus={() => prefetchDetail(`event-${e.slug}`, () => apiEvent(e.slug))}>{e.title}</Link></div>
                 <div className="meta">
                   <span><i className="far fa-clock"></i> {new Date(e.start_datetime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
                   <span><i className="fas fa-map-marker-alt"></i> {e.location || 'TBA'}</span>

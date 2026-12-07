@@ -187,16 +187,12 @@ function GpaCalculator() {
 }
 
 export default function Academics() {
-  const [courses, setCourses] = useState<Course[]>([])
-  const [error, setError] = useState('')
   const { data: home } = useCachedData('home', apiHome)
+  const { data: coursesData, error, loading: coursesLoading } = useCachedData<{ results: Course[] }>('courses', () => api.courses())
+  const courses = coursesData?.results ?? []
 
-  useEffect(() => {
-    api.courses().then((p) => setCourses(p.results)).catch((e) => setError(String(e)))
-  }, [])
-
-  const tutorials = courses.filter((c) => (c as Course & { course_type?: string }).course_type !== 'islamiyya')
-  const islamiyya = courses.filter((c) => (c as Course & { course_type?: string }).course_type === 'islamiyya')
+  const tutorials = courses.filter((c) => c.course_type !== 'islamiyya')
+  const islamiyya = courses.filter((c) => c.course_type === 'islamiyya')
   const sessions = home?.upcoming_sessions ?? []
 
   return (
@@ -222,7 +218,7 @@ export default function Academics() {
             <h3 className="card-title">Tutorials</h3>
             <p className="card-desc">Peer‑led academic support for university courses. Get help with challenging subjects, study in groups, and excel in your exams.</p>
             <div className="stats">
-              <span>{tutorials.length} courses</span>
+              <span>{coursesLoading ? '… courses' : `${tutorials.length} courses`}</span>
               <span>{sessions.length} upcoming sessions</span>
             </div>
             <div className="card-actions">
@@ -235,7 +231,7 @@ export default function Academics() {
             <h3 className="card-title">Islamiyya</h3>
             <p className="card-desc">Deepen your understanding of Islam through structured classes on Quran, Hadith, Fiqh, and Seerah. Open to all levels.</p>
             <div className="stats">
-              <span>{islamiyya.length} courses</span>
+              <span>{coursesLoading ? '… courses' : `${islamiyya.length} courses`}</span>
             </div>
             <div className="card-actions">
               <Link to="/academics/islamiyya" className="btn btn-primary btn-sm">Explore Islamiyya →</Link>

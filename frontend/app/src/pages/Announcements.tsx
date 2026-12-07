@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Announcement, api } from '../lib/api'
-import { useCachedData } from '../lib/cache'
+import { Announcement, api, apiAnnouncement } from '../lib/api'
+import { useCachedData, prefetchDetail } from '../lib/cache'
+import { CardSkeletonGrid } from '../components/PageSkeleton'
 
 const CATEGORIES: Record<string, string> = {
   general: 'General', ramadan: 'Ramadan', taaleem: 'Ta\u2019aleem', sale: 'Lapcoat / Sales',
 }
 
 export default function Announcements() {
-  const { data, error: loadError } = useCachedData<Announcement[]>(
+  const { data, error: loadError, loading } = useCachedData<Announcement[]>(
     'announcements', async () => (await api.announcements()).results)
   const items = data ?? []
   const error = loadError
@@ -50,11 +51,15 @@ export default function Announcements() {
 
       {error && <p className="text-danger">{error}</p>}
 
+      {loading ? <CardSkeletonGrid count={6} /> : (<>
       <div className="announcement-grid">
         {filtered.length ? filtered.map((a) => (
           <div key={a.id} className="announcement-card card-reveal">
             {a.image && (
-              <Link to={`/announcements/${a.slug}`} aria-label={`Read: ${a.title}`}>
+              <Link to={`/announcements/${a.slug}`} aria-label={`Read: ${a.title}`}
+                    onMouseEnter={() => prefetchDetail(`announcement-${a.slug}`, () => apiAnnouncement(a.slug))}
+                    onFocus={() => prefetchDetail(`announcement-${a.slug}`, () => apiAnnouncement(a.slug))}
+                    onTouchStart={() => prefetchDetail(`announcement-${a.slug}`, () => apiAnnouncement(a.slug))}>
                 <img className="announcement-thumb" src={a.image} alt={a.title} loading="lazy"
                      onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
               </Link>
@@ -89,6 +94,7 @@ export default function Announcements() {
           </div>
         )}
       </div>
+      </>)}
     </>
   )
 }
