@@ -485,6 +485,8 @@ html, body { overflow-x: hidden !important; }
     .cbt-review-question { font-size: 0.82rem; }
     .cbt-btn { font-size: 0.56rem; padding: 0.5rem 0.2rem; }
 }
+
+.flagged-list{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px}.flagged-list li{font-size:1rem;line-height:1.55}.flagged-topic{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;background:rgba(200,169,81,.18);color:#8a6a1a;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em;vertical-align:2px}
 </style>
 {% endblock %}
 
@@ -551,6 +553,17 @@ html, body { overflow-x: hidden !important; }
                 </div>
             </div>
         </div>
+    </div>
+    {% endif %}
+
+    {% if flagged_questions %}
+    <div class="cbt-panel">
+        <h3 class="cbt-panel-title"><i class="fas fa-flag" style="color:#d69e2e;"></i> You flagged {{ flagged_questions|length }} question{{ flagged_questions|length|pluralize }} for review</h3>
+        <ol class="flagged-list">
+            {% for q in flagged_questions %}
+            <li>{{ q.text }}{% if q.topic %} <span class="flagged-topic">{{ q.topic }}</span>{% endif %}</li>
+            {% endfor %}
+        </ol>
     </div>
     {% endif %}
 

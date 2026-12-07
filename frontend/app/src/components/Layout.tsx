@@ -314,44 +314,59 @@ export default function Layout({ children }: { children: ReactNode }) {
       <main className="main-content"><div className="container">{children}</div></main>
 
       <footer className="site-footer card-reveal">
+        <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
         <div className="container footer-grid">
           <div className="footer-col">
-            <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
-            <h3 className="footer-heading">NAMETS</h3>
-            <p>The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.</p>
+            <div className="footer-brand-row">
+              <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
+              <h3 className="footer-heading">NAMETS</h3>
+            </div>
+            <p className="footer-about">The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.</p>
+            <div className="footer-socials">
+              <a href="mailto:nametsabu@gmail.com" aria-label="Email NAMETS"><i className="fas fa-envelope"></i></a>
+              <a href="https://www.nametsabu.com.ng" target="_blank" rel="noreferrer" aria-label="Official NAMETS website"><i className="fas fa-globe"></i></a>
+              <a href="https://www.google.com/maps/search/Ahmadu+Bello+University+Zaria" target="_blank" rel="noreferrer" aria-label="Find ABU Zaria on the map"><i className="fas fa-map-marker-alt"></i></a>
+              <Link to="/guide" aria-label="Student guide"><i className="fas fa-book-open"></i></Link>
+            </div>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">Quick Links</h3>
+            <h3 className="footer-heading">Explore</h3>
             <ul>
               <li><Link to="/">Home</Link></li>
-              <li><Link to="/questions">Q&amp;A</Link></li>
               <li><Link to="/about">About</Link></li>
               <li><Link to="/events">Events</Link></li>
-              <li><Link to="/gallery">Gallery</Link></li>
-              <li><Link to="/patrons">Patrons</Link></li>
-              <li><Link to="/mosque">Mosque</Link></li>
-              <li><Link to="/executives">Executive</Link></li>
-              <li><Link to="/business">Business</Link></li>
-              <li><Link to="/donations">Donations</Link></li>
-              <li><Link to="/academics">Academics</Link></li>
-              <li><Link to="/academics/cbt">CBT Test</Link></li>
-              <li><Link to="/developers">Developers</Link></li>
-              <li><Link to="/unsubscribe">Unsubscribe</Link></li>
-              <li><Link to="/prayer-times">Prayer Times</Link></li>
-              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
               <li><Link to="/announcements">Announcements</Link></li>
+              <li><Link to="/gallery">Gallery</Link></li>
+              <li><Link to="/mosque">Mosque</Link></li>
+              <li><Link to="/prayer-times">Prayer Times</Link></li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3 className="footer-heading">Students</h3>
+            <ul>
+              <li><Link to="/academics">Academics</Link></li>
+              <li><Link to="/academics/cbt">CBT Practice</Link></li>
+              <li><Link to="/academics/exams">Exam Centre</Link></li>
+              <li><Link to="/academics/library">Library</Link></li>
+              <li><Link to="/questions">Q&amp;A</Link></li>
               <li><Link to="/guide">Student Guide</Link></li>
+              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
             </ul>
           </div>
           <div className="footer-col">
             <h3 className="footer-heading">Contact</h3>
-            <p>Ahmadu Bello University, Faculty of Engineering, Main Campus</p>
-            <p><a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a> | <a href="mailto:namets.notifications@gmail.com">namets.notifications@gmail.com</a></p>
+            <p>Faculty of Engineering, Main Campus<br />Ahmadu Bello University, Zaria</p>
+            <p>
+              <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a><br />
+              <a href="mailto:namets.notifications@gmail.com">namets.notifications@gmail.com</a>
+            </p>
+            <p><Link to="/business">Visit the Business Hub →</Link></p>
           </div>
         </div>
         <div className="footer-bottom">
-          <div className="container">
+          <div className="container footer-bottom-inner">
             <p>&copy; {new Date().getFullYear()} NAMETS. All rights reserved.</p>
+            <p className="footer-motto">“Technology for Creative Islamic Life”</p>
           </div>
         </div>
       </footer>

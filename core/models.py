@@ -1,3 +1,5 @@
+import os
+
 from django.core.files.storage import FileSystemStorage
 from django.db import models
 from django.utils import timezone
@@ -293,19 +295,34 @@ class HeroSlide(models.Model):
         return self.title or f"Hero slide #{self.pk}"
 
     # ---------- image URL helpers ----------
-    @property
-    def desktop_url(self):
+    def _local_url(self, field, kind):
+        """Prefer optimized copies committed under static/images/hero, then a
+        local MEDIA_ROOT file, then the configured storage (Cloudinary).
+        This keeps the homepage showcase working even if object storage
+        credentials are broken."""
+        from django.conf import settings
+        name = getattr(field, 'name', '') or ''
+        if name:
+            base = os.path.basename(name)
+            static_path = os.path.join(
+                settings.BASE_DIR, 'static', 'images', 'hero', kind, base)
+            if os.path.exists(static_path):
+                return f'/static/images/hero/{kind}/{base}'
+            media_root = getattr(settings, 'MEDIA_ROOT', '') or ''
+            if media_root and os.path.exists(os.path.join(media_root, name)):
+                return f"{getattr(settings, 'MEDIA_URL', '/media/')}{name}"
         try:
-            return self.desktop_image.url
+            return field.url
         except Exception:
             return ''
 
     @property
+    def desktop_url(self):
+        return self._local_url(self.desktop_image, 'desktop')
+
+    @property
     def mobile_url(self):
-        try:
-            return self.mobile_image.url
-        except Exception:
-            return ''
+        return self._local_url(self.mobile_image, 'mobile')
 
     # ---------- button helpers ----------
     @property

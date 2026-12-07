@@ -91,3 +91,12 @@ Neither reference has self-service sign-up or Google OAuth (admin-provisioned ac
 - [x] **DataHub in the Exco panel** (`/dashboard/datahub/`, superuser only): pick categories → ZIP archive export (manifest + JSON tables, no passwords/media); import with preview classifying every row new/update/unchanged/conflict by natural key, then transactional merge.
 - [x] **Floating Guide dock**: NBTE-style corner guide that ducks down when idle, expands on hover, opens a walkthrough panel with per-feature steps and deep links; dismissible for the session.
 - [x] **Profile rebuilt NBTE-style**: two-column layout, avatar header, sectioned form (Personal / Study / Contact), sticky sidebar with completeness ring/checklist, account card and quick links, sticky save bar.
+
+## Addendum — Phase 8: hero images, CBT upgrade, guide dock v2, footer (done)
+
+- [x] **Hero showcase images restored**: found the stored slides misplaced at repo-root `hero/` while the API pointed at broken Cloudinary URLs. Optimized copies (desktop ≤1600w, mobile ≤828w, WebP q68 — mobile files 380KB→137KB worst case) now live in `static/images/hero/` (edge-cached, ships with the repo) and `HeroSlide.desktop_url/mobile_url` prefers them, then MEDIA_ROOT, then storage. First slide gets `fetchpriority=high`.
+- [x] **CBT exam upgraded to EE Hub level** (EE Hub's engine was itself ported from NAMETS; we re-imported its best UX and went past it): question palette (desktop side panel + mobile bottom sheet) with answered/flagged/current states, legend, live counts and time-used bar; device autosave to localStorage with save-status pill + offline state (server session still authoritative); answered counter; candidate watermark; flagged questions now persist to the results page ("You flagged…" panel). Existing timer warnings, guard modal, fullscreen/strike anti-cheat, keyboard shortcuts, score ring, breakdowns and AI report retained.
+- [x] **Guide dock v2**: shine-sweep + pulse dot on the button, ducking when idle, searchable walkthrough panel with viewed ✓ ticks, press `?` anywhere to toggle.
+- [x] **Homepage gallery**: click any moment to open a full lightbox viewer (arrows, keyboard, counter, captions).
+- [x] **Footer slimmed**: 4-column layout (brand + socials, Explore, Students, Contact), seal watermark, thin bottom bar with motto.
+- [x] **Logo polish**: mosque windows cut into the silhouette across the whole set.

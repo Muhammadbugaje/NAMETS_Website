@@ -1105,6 +1105,13 @@ def cbt_submit(request):
         raw = request.POST.get(f'answers[{qid}]', '').strip().lower()
         answers[str(qid)] = raw if raw in ('a', 'b', 'c', 'd') else None
 
+    # Flags the student marked for review (for the results page).
+    flagged_ids = []
+    for part in (request.POST.get('flagged_ids') or '').split(','):
+        part = part.strip()
+        if part.isdigit():
+            flagged_ids.append(int(part))
+
     # 2. Grade
     result_core = _grade_test(test, answers)
 
@@ -1133,6 +1140,7 @@ def cbt_submit(request):
         'unanswered_ids': result_core['unanswered_ids'],
         'per_difficulty': result_core['per_difficulty'],
         'per_topic': result_core['per_topic'],
+        'flagged_ids': flagged_ids,
         'time_taken_seconds': time_taken,
         'time_limit_seconds': test.get('time_limit_seconds', 0),
         'student_name': test.get('student_name', ''),
@@ -1189,6 +1197,11 @@ def cbt_result(request):
         unanswered_qs = {q.id: q for q in QuestionBank.objects.filter(id__in=result['unanswered_ids'])}
         unanswered_questions = [unanswered_qs[qid] for qid in result['unanswered_ids'] if qid in unanswered_qs]
 
+    flagged_questions = []
+    if result.get('flagged_ids'):
+        flagged_qs = {q.id: q for q in QuestionBank.objects.filter(id__in=result['flagged_ids'])}
+        flagged_questions = [flagged_qs[qid] for qid in result['flagged_ids'] if qid in flagged_qs]
+
     # Band metadata for template
     band_meta = {
         'excellent': {'label': 'Excellent', 'color': '#38a169', 'icon': '🌟',
@@ -1206,6 +1219,7 @@ def cbt_result(request):
         'band_meta': band_meta,
         'show_answers': show_answers,
         'wrong_questions': wrong_questions,
+        'flagged_questions': flagged_questions,
         'unanswered_questions': unanswered_questions,
         'ai_report_enabled': _cbt_ai_report_enabled(),
         'allow_retake': _cbt_allow_retake(),

@@ -64,6 +64,10 @@ export default function GuideDock() {
   const [panelOpen, setPanelOpen] = useState(false)
   const [ducked, setDucked] = useState(false)
   const [dismissed, setDismissed] = useState(false)
+  const [query, setQuery] = useState('')
+  const [viewed, setViewed] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('namets.guideViewed') || '[]') } catch { return [] }
+  })
   const timer = useRef<number | null>(null)
   const { pathname } = useLocation()
 
@@ -85,6 +89,35 @@ export default function GuideDock() {
     }
   }, [])
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '?') return
+      const tag = (e.target as HTMLElement)?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      e.preventDefault()
+      setDismissed(false)
+      setPanelOpen((v) => !v)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  function markViewed(title: string) {
+    setViewed((prev) => {
+      if (prev.includes(title)) return prev
+      const next = [...prev, title]
+      try { localStorage.setItem('namets.guideViewed', JSON.stringify(next)) } catch { /* noop */ }
+      return next
+    })
+  }
+
+  const visibleSections = SECTIONS.filter((sec) => {
+    const q = query.trim().toLowerCase()
+    if (!q) return true
+    return sec.title.toLowerCase().includes(q)
+      || sec.steps.some((st) => st.toLowerCase().includes(q))
+  })
+
   if (dismissed || pathname === '/guide') return null
 
   return (
@@ -95,6 +128,9 @@ export default function GuideDock() {
             <div>
               <strong>Student Guide</strong>
               <span>Walkthroughs for everything on NAMETS</span>
+              <input className="guide-search" type="search" placeholder="Search help…  ( ? )"
+                     value={query} onChange={(e) => setQuery(e.target.value)}
+                     aria-label="Search the guide" />
             </div>
             <div className="guide-panel-actions">
               <Link to="/guide" className="linklike" onClick={() => setPanelOpen(false)}>Full guide →</Link>
@@ -105,9 +141,15 @@ export default function GuideDock() {
             </div>
           </div>
           <div className="guide-panel-body">
-            {SECTIONS.map((s, i) => (
-              <details key={s.title} className="guide-sec" open={i === 0}>
-                <summary>{s.icon} {s.title}</summary>
+            {!visibleSections.length && (
+              <p className="guide-nosearch">No help topics match “{query}”. Try “tutorial”, “results” or “sign in”.</p>
+            )}
+            {visibleSections.map((s, i) => (
+              <details key={s.title} className="guide-sec" open={i === 0 && !query}
+                       onToggle={(e) => { if (e.currentTarget.open) markViewed(s.title) }}>
+                <summary>{s.icon} {s.title}
+                  {viewed.includes(s.title) && <span className="guide-viewed" aria-label="viewed">✓</span>}
+                </summary>
                 <ol className="guide-steps">
                   {s.steps.map((step) => <li key={step}>{step}</li>)}
                 </ol>
@@ -133,7 +175,7 @@ export default function GuideDock() {
             <circle cx="12" cy="12" r="10" />
             <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
           </svg>
-          <span className="guide-dock-label">Guide</span>
+          <span className="guide-dock-label">Guide</span><span className="guide-dot" aria-hidden="true" />
         </button>
       </div>
     </div>

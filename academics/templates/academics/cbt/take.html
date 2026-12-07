@@ -877,12 +877,121 @@ body.cbt-locked textarea {
     .cbt-submitting-card p { font-size: 0.85rem; }
     .cbt-submitting-spinner { width: 56px; height: 56px; }
 }
+
+/* ---- EE Hub-style palette, autosave pill, watermark (ported & adapted) ---- */
+.take-page { position: relative; }
+.take-topbar, .progress-wrap, .take-main, .take-nav { position: relative; z-index: 1; }
+.cx-wmark {
+    position: fixed; inset: -25%; z-index: 0; pointer-events: none; overflow: hidden;
+    transform: rotate(-24deg); opacity: .05;
+    display: flex; flex-wrap: wrap; align-content: space-around; justify-content: space-around;
+}
+.cx-wmark span {
+    font-size: 13px; font-weight: 800; letter-spacing: 3px; text-transform: uppercase;
+    color: #0F3D2E; margin: 42px 30px; white-space: nowrap;
+}
+html[data-theme=dark] .cx-wmark span { color: #9fe0b7; }
+.save-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+    background: rgba(47,143,87,.13); color: #1a6b3c; font-size: 12.5px; font-weight: 700;
+}
+.save-pill.is-offline { background: rgba(217,154,0,.17); color: #8a5a00; }
+html[data-theme=dark] .save-pill { color: #9fe0b7; }
+.answered-chip {
+    margin-left: 10px; padding: 2px 11px; border-radius: 999px;
+    background: rgba(200,169,81,.2); color: #8a6a1a; font-size: 12px; font-weight: 800;
+}
+@media (min-width: 1024px) {
+    .take-main { display: grid; grid-template-columns: minmax(0,1fr) 302px; gap: 18px; max-width: 1180px; align-items: start; }
+    .cx-pal-toggle { display: none !important; }
+    .cx-pal-close { display: none !important; }
+}
+.cx-side {
+    background: #fff; border: 1px solid rgba(15,61,46,.1); border-radius: 20px; padding: 18px;
+    box-shadow: 0 12px 40px rgba(15,61,46,.08); position: sticky; top: 84px;
+}
+html[data-theme=dark] .cx-side { background: #0d2a1f; border-color: rgba(255,255,255,.12); }
+.cx-side-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.cx-side-head strong { font-size: 15px; }
+.cx-pal-count {
+    margin-left: auto; background: rgba(22,110,78,.13); color: #166e4e;
+    padding: 3px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+}
+html[data-theme=dark] .cx-pal-count { color: #9fe0b7; }
+.cx-pal-close {
+    width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; flex-shrink: 0;
+    background: rgba(15,61,46,.08); color: inherit; display: inline-flex; align-items: center; justify-content: center;
+}
+.cx-pal-grid { display: grid; grid-template-columns: repeat(6,1fr); gap: 7px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.pal-btn {
+    aspect-ratio: 1; border-radius: 10px; border: 1.5px solid rgba(15,61,46,.2);
+    background: #f4f7f5; font-weight: 700; font-size: 13px; cursor: pointer; position: relative;
+    color: #14231c; transition: transform .15s ease, background .2s ease;
+}
+html[data-theme=dark] .pal-btn { background: rgba(255,255,255,.06); color: #e8f1eb; border-color: rgba(255,255,255,.22); }
+.pal-btn:hover { border-color: #C8A951; transform: translateY(-1px); }
+.pal-btn.answered { background: #166e4e; border-color: #166e4e; color: #fff; }
+.pal-btn.current { outline: 2.5px solid #C8A951; outline-offset: 1px; }
+.pal-btn.flagged::after {
+    content: ''; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px;
+    border-radius: 50%; background: #e8a317; box-shadow: 0 0 0 1.5px #fff;
+}
+.cx-legend {
+    list-style: none; display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 14px 0;
+    padding: 12px 0; border-top: 1px solid rgba(15,61,46,.09); border-bottom: 1px solid rgba(15,61,46,.09);
+    font-size: 12px; color: #5c6b62;
+}
+html[data-theme=dark] .cx-legend { color: rgba(232,241,235,.75); border-color: rgba(255,255,255,.1); }
+.cx-legend li { display: inline-flex; align-items: center; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; border: 1.5px solid rgba(15,61,46,.3); }
+.sw-a { background: #166e4e; border-color: #166e4e; }
+.sw-f { background: #fff; border-color: #C8A951; }
+.sw-n { background: #f4f7f5; }
+.sw-c { background: #fff; outline: 2px solid #C8A951; }
+.cx-pal-summary { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; text-align: center; margin-bottom: 14px; }
+.cx-pal-summary div { background: #f4f7f5; border-radius: 12px; padding: 9px 4px; }
+html[data-theme=dark] .cx-pal-summary div { background: rgba(255,255,255,.06); }
+.cx-pal-summary span { display: block; font-size: 17px; font-weight: 800; }
+.cx-pal-summary small { font-size: 10.5px; text-transform: uppercase; letter-spacing: .05em; opacity: .65; font-weight: 700; }
+.cx-timeused-row { display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: #5c6b62; margin-bottom: 6px; }
+html[data-theme=dark] .cx-timeused-row { color: rgba(232,241,235,.75); }
+.cx-timeused-track { height: 8px; border-radius: 99px; background: rgba(15,61,46,.1); overflow: hidden; margin-bottom: 16px; }
+html[data-theme=dark] .cx-timeused-track { background: rgba(255,255,255,.12); }
+.cx-timeused-fill { height: 100%; width: 0; background: linear-gradient(90deg,#C8A951,#2f9e63); border-radius: 99px; transition: width .5s linear; }
+.cx-pal-submit {
+    width: 100%; min-height: 48px; border: 0; border-radius: 999px; cursor: pointer;
+    background: linear-gradient(135deg,#D9BC63,#C8A951); color: #0F3D2E;
+    font-weight: 800; font-size: 15px; box-shadow: 0 10px 24px rgba(200,169,81,.35);
+    transition: transform .15s ease;
+}
+.cx-pal-submit:hover { transform: translateY(-1px); }
+.cx-backdrop { display: none; }
+@media (max-width: 1023px) {
+    .cx-side {
+        position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 130;
+        border-radius: 24px 24px 0 0; transform: translateY(105%);
+        transition: transform .35s cubic-bezier(.32,.72,0,1);
+        max-height: 68vh; overflow-y: auto; padding-bottom: calc(18px + env(safe-area-inset-bottom));
+        box-shadow: 0 -18px 50px rgba(6,21,15,.3);
+    }
+    body.pal-open .cx-side { transform: none; }
+    .cx-pal-grid { grid-template-columns: repeat(8,1fr); max-height: 36vh; }
+    .cx-backdrop {
+        display: block; position: fixed; inset: 0; z-index: 120;
+        background: rgba(6,21,15,.45); backdrop-filter: blur(3px);
+        opacity: 0; pointer-events: none; transition: opacity .3s ease;
+    }
+    body.pal-open .cx-backdrop { opacity: 1; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) { .cx-side { transition: none; } }
+
 </style>
 {% endblock %}
 
 {% block content %}
 
 <div class="take-page">
+    <div class="cx-wmark" id="cxWmark" aria-hidden="true"></div>
 
     <!-- ============ TOP BAR ============ -->
     <div class="take-topbar">
@@ -891,6 +1000,9 @@ body.cbt-locked textarea {
             <span class="take-title">{{ test.student_name }}</span>
         </div>
         <div class="take-topbar-right">
+            <div class="save-pill" id="savePill" role="status">
+                <i class="fas fa-check-circle"></i> <span id="savePillText">Saved</span>
+            </div>
             <div class="strike-display" id="strikeDisplay">
                 <span class="strike-dot" id="strikeDot1"></span>
                 <span class="strike-dot" id="strikeDot2"></span>
@@ -917,6 +1029,7 @@ body.cbt-locked textarea {
                 <span class="num" id="currentQ">1</span>
                 <span style="color:#8a9b95;">/</span>
                 <span id="totalQ">{{ total_questions }}</span>
+                <span class="answered-chip" id="answeredChip">0 answered</span>
             </div>
         </div>
     </div>
@@ -940,7 +1053,37 @@ body.cbt-locked textarea {
 
             <div class="options-list" id="optionsList"></div>
         </div>
+
+        <aside class="cx-side" id="cxSide" aria-label="Question palette">
+            <div class="cx-side-head">
+                <strong>Questions</strong>
+                <span class="cx-pal-count" id="palAnswered">0 answered</span>
+                <button type="button" class="cx-pal-close" id="palClose" aria-label="Close palette">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="cx-pal-grid" id="qPalette"></div>
+            <ul class="cx-legend">
+                <li><span class="sw sw-a"></span> Answered</li>
+                <li><span class="sw sw-f"></span> Flagged</li>
+                <li><span class="sw sw-n"></span> Not answered</li>
+                <li><span class="sw sw-c"></span> Current</li>
+            </ul>
+            <div class="cx-pal-summary">
+                <div><span id="palAnsweredN">0</span><small>Answered</small></div>
+                <div><span id="palFlaggedN">0</span><small>Flagged</small></div>
+                <div><span id="palLeftN">0</span><small>Remaining</small></div>
+            </div>
+            <div class="cx-timeused">
+                <div class="cx-timeused-row"><span>Time used</span><span id="timeUsedText">0:00</span></div>
+                <div class="cx-timeused-track"><div class="cx-timeused-fill" id="timeUsedFill"></div></div>
+            </div>
+            <button type="button" class="cx-pal-submit" onclick="confirmSubmit()">
+                <i class="fas fa-paper-plane"></i> Submit test
+            </button>
+        </aside>
     </div>
+    <div class="cx-backdrop" id="palBackdrop"></div>
 
     <!-- ============ NAV ============ -->
     <div class="take-nav">
@@ -955,6 +1098,9 @@ body.cbt-locked textarea {
                 Next <i class="fas fa-chevron-right"></i>
             </button>
 
+            <button type="button" class="nav-btn cx-pal-toggle" id="palToggle">
+                <i class="fas fa-th"></i> Questions
+            </button>
             <button type="button" class="nav-btn nav-btn-submit" id="submitBtn" onclick="confirmSubmit()" style="display:none;">
                 <i class="fas fa-paper-plane"></i> Submit
             </button>
@@ -1095,6 +1241,46 @@ QUESTIONS.forEach(function(q) {
     if (q.flagged) flagged.add(q.id);
 });
 
+// ---------- Device autosave (EE Hub pattern): mirror answers locally so a
+// reload/crash never loses work; the server session remains authoritative.
+const SAVE_KEY = 'namets_cbt_answers_' + (attemptId || COURSE_ID || 'default');
+function setSaveStatus(mode, label) {
+    const pill = document.getElementById('savePill');
+    const txt = document.getElementById('savePillText');
+    if (!pill || !txt) return;
+    pill.classList.toggle('is-offline', mode === 'offline');
+    txt.textContent = label;
+}
+function persistAnswers() {
+    try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({
+            attemptId: attemptId, answers: answers,
+            flagged: Array.from(flagged), currentIndex: currentIndex, at: Date.now(),
+        }));
+        const t = new Date();
+        const hh = String(t.getHours()).padStart(2, '0');
+        const mm = String(t.getMinutes()).padStart(2, '0');
+        const ss = String(t.getSeconds()).padStart(2, '0');
+        setSaveStatus('saved', 'Saved ' + hh + ':' + mm + ':' + ss);
+    } catch (e) { /* storage unavailable — server session still holds work */ }
+}
+function restoreAnswers() {
+    try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (!d || d.attemptId !== attemptId) return;
+        Object.assign(answers, d.answers || {});
+        flagged = new Set(d.flagged || []);
+        if (typeof d.currentIndex === 'number' && d.currentIndex >= 0 && d.currentIndex < TOTAL) {
+            currentIndex = d.currentIndex;
+        }
+        setSaveStatus('saved', 'Restored saved answers');
+    } catch (e) { /* ignore corrupt local state */ }
+}
+window.addEventListener('offline', function() { setSaveStatus('offline', 'Offline — saved on this device'); });
+window.addEventListener('online', function() { persistAnswers(); });
+
 const csrfInput = document.querySelector('#submitForm input[name="csrfmiddlewaretoken"]');
 const CSRF = csrfInput ? csrfInput.value : '';
 
@@ -1231,6 +1417,7 @@ function renderQuestion() {
     qTextEl.style.animation = 'none';
     void qTextEl.offsetWidth;
     qTextEl.style.animation = 'qSlideIn 0.4s ease-out';
+    persistAnswers();
 }
 
 function selectAnswer(letter) {
@@ -1242,6 +1429,7 @@ function selectAnswer(letter) {
         else btn.classList.remove('selected');
     });
     updateDots();
+    persistAnswers();
 }
 
 function goPrev() { if (currentIndex > 0) { currentIndex--; renderQuestion(); } }
@@ -1268,8 +1456,43 @@ function updateDots() {
         dot.textContent = i + 1;
         dot.title = 'Question ' + (i + 1);
         dot.onclick = function() { jumpTo(i); };
+        dot.setAttribute('aria-label', 'Question ' + (i + 1)
+            + (answers[q.id] ? ', answered' : '')
+            + (flagged.has(q.id) ? ', flagged' : '')
+            + (i === currentIndex ? ', current' : ''));
         container.appendChild(dot);
     });
+
+    const pal = document.getElementById('qPalette');
+    if (pal) {
+        pal.innerHTML = '';
+        QUESTIONS.forEach(function(q, i) {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'pal-btn';
+            if (answers[q.id]) b.classList.add('answered');
+            if (flagged.has(q.id)) b.classList.add('flagged');
+            if (i === currentIndex) b.classList.add('current');
+            b.textContent = i + 1;
+            b.setAttribute('aria-label', 'Question ' + (i + 1)
+                + (answers[q.id] ? ', answered' : '')
+                + (flagged.has(q.id) ? ', flagged' : '')
+                + (i === currentIndex ? ', current' : ''));
+            b.onclick = function() { jumpTo(i); document.body.classList.remove('pal-open'); };
+            pal.appendChild(b);
+        });
+    }
+    const answeredN = Object.keys(answers).filter(function(k) { return answers[k]; }).length;
+    const chip = document.getElementById('answeredChip');
+    if (chip) chip.textContent = answeredN + ' answered';
+    const palCount = document.getElementById('palAnswered');
+    if (palCount) palCount.textContent = answeredN + ' answered';
+    const elA = document.getElementById('palAnsweredN');
+    if (elA) elA.textContent = answeredN;
+    const elF = document.getElementById('palFlaggedN');
+    if (elF) elF.textContent = flagged.size;
+    const elL = document.getElementById('palLeftN');
+    if (elL) elL.textContent = TOTAL - answeredN;
 }
 
 // ============================================================
@@ -1281,6 +1504,13 @@ function startTimer() {
 
     function tick() {
         text.textContent = formatTime(timeLeft);
+        const usedEl = document.getElementById('timeUsedFill');
+        const usedTxt = document.getElementById('timeUsedText');
+        if (usedEl && usedTxt && TIME_LIMIT > 0) {
+            const used = Math.max(0, TIME_LIMIT - timeLeft);
+            usedTxt.textContent = formatTime(used) + ' / ' + formatTime(TIME_LIMIT);
+            usedEl.style.width = Math.min(100, (used / TIME_LIMIT) * 100) + '%';
+        }
 
         if (timeLeft <= TIME_CRITICAL_SECONDS) {
             pill.className = 'timer-pill critical';
@@ -1410,8 +1640,15 @@ function submitTest(auto, reason) {
         form.appendChild(rf);
     }
 
+    const ff = document.createElement('input');
+    ff.type = 'hidden';
+    ff.name = 'flagged_ids';
+    ff.value = Array.from(flagged).join(',');
+    form.appendChild(ff);
+
     // Small delay so the overlay actually paints before navigation
     setTimeout(function() {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
         form.submit();
     }, 400);
 }
@@ -1669,9 +1906,29 @@ window.addEventListener('beforeunload', function(e) {
     }
 });
 
+// ---------- Palette (mobile sheet) + watermark ----------
+(function wirePalette() {
+    const palToggle = document.getElementById('palToggle');
+    const palClose = document.getElementById('palClose');
+    const palBackdrop = document.getElementById('palBackdrop');
+    if (palToggle) palToggle.addEventListener('click', function() { document.body.classList.toggle('pal-open'); });
+    if (palClose) palClose.addEventListener('click', function() { document.body.classList.remove('pal-open'); });
+    if (palBackdrop) palBackdrop.addEventListener('click', function() { document.body.classList.remove('pal-open'); });
+})();
+
+(function buildWatermark() {
+    const wm = document.getElementById('cxWmark');
+    if (!wm) return;
+    const label = ('{{ test.student_name|escapejs }}' || 'NAMETS') + ' \u00b7 {{ course.name|escapejs }}';
+    const span = document.createElement('span');
+    span.textContent = label;
+    for (let i = 0; i < 28; i++) wm.appendChild(span.cloneNode(true));
+})();
+
 // ============================================================
 //  INIT
 // ============================================================
+restoreAnswers();
 renderQuestion();
 startTimer();
 updateStrikeUI();

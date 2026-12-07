@@ -31,6 +31,19 @@
     <rect x="127" y="122" width="10" height="4"/>
     <rect x="131.6" y="64" width="1.6" height="8"/>
   </g>
+  <g fill="#ffffff">
+    <path d="M90 144 L90 134 A2.5 2.5 0 0 1 95 134 L95 144 Z"/>
+    <path d="M97.75 144 L97.75 131 A2.5 2.5 0 0 1 102.75 131 L102.75 144 Z"/>
+    <path d="M105 144 L105 134 A2.5 2.5 0 0 1 110 134 L110 144 Z"/>
+    <rect x="80" y="139" width="2.4" height="5"/>
+    <rect x="117.6" y="139" width="2.4" height="5"/>
+    <rect x="66.8" y="92" width="2.4" height="6"/>
+    <rect x="66.8" y="111" width="2.4" height="6"/>
+    <rect x="66.8" y="130" width="2.4" height="6"/>
+    <rect x="130.8" y="92" width="2.4" height="6"/>
+    <rect x="130.8" y="111" width="2.4" height="6"/>
+    <rect x="130.8" y="130" width="2.4" height="6"/>
+  </g>
   <path d="M16 166 L36 158 L36 190 L16 198 Z" fill="#0F3D2E"/>
   <path d="M184 166 L164 158 L164 190 L184 198 Z" fill="#0F3D2E"/>
   <path d="M30 156 L170 156 L170 192 Q100 204 30 192 Z" fill="#ffffff" stroke="#1a7a4a" stroke-width="2.5"/>
