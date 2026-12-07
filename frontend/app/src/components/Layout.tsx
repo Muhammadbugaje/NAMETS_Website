@@ -10,6 +10,7 @@ import {
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
 import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
+import GuideDock from './GuideDock'
 
 type ProfileMini = DashboardPayload['profile']
 
@@ -354,6 +355,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
+      <GuideDock />
     </>
   )
 }

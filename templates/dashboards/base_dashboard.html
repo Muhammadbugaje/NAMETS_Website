@@ -578,7 +578,7 @@
   <!-- ====== SIDEBAR ====== -->
   <aside class="dash-sidebar" id="dashSidebar">
     <div class="sidebar-brand">
-      <img src="{% static 'images/Namets.jpg' %}" alt="NAMETS">
+      <img src="{% static 'images/logo/namets-mark.svg' %}" alt="NAMETS">
       <span>NAMETS</span>
       <small>EXCO Dashboard</small>
     </div>
@@ -996,6 +996,23 @@
             <li><a href="{% url 'governance:handover_confirm' %}" class="{% if '/governance/handover/' in request.path %}active{% endif %}"><i class="fas fa-exchange-alt"></i> Handover</a></li>
             <li><a href="{% url 'governance:handover_history' %}" class="{% if '/governance/handover/history/' in request.path %}active{% endif %}"><i class="fas fa-book"></i> Handover History</a></li>
             {% endif %}
+          </ul>
+        </li>
+        {% endif %}
+
+        {% if user.is_superuser %}
+        <li class="nav-group" data-nav-group="datahub">
+          <button type="button" class="nav-group-toggle">
+            <i class="fas fa-database"></i> DataHub
+            <i class="fas fa-chevron-down chev"></i>
+          </button>
+          <ul class="nav-group-items">
+            <li>
+              <a href="{% url 'dashboards:datahub' %}"
+                class="{% if '/datahub/' in request.path %}active{% endif %}">
+                <i class="fas fa-box-archive"></i> Export / Import
+              </a>
+            </li>
           </ul>
         </li>
         {% endif %}

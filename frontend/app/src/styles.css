@@ -4803,3 +4803,136 @@ h1, h2, h3, .card-title, .page-hero-title, .hero-title, .section-heading h2, .ac
 .exam-card { border-radius: 20px; }
 .mvh-card { border-radius: 22px; }
 .dataset-card { border-radius: 18px; }
+
+/* ---- Hero redo: compact, editorial, image-led ---- */
+.page-hero {
+  text-align: left;
+  padding: 34px 32px 30px;
+  border-radius: 24px;
+  margin-bottom: 26px;
+}
+.page-hero-title { font-size: clamp(1.85rem, 3vw, 2.5rem); line-height: 1.12; margin: 10px 0 10px; }
+.page-hero-subtitle { max-width: 640px; margin: 0; }
+.page-hero-divider { margin: 18px 0 0; }
+.hero-crest-img {
+  position: absolute; right: -40px; top: 50%; transform: translateY(-50%);
+  width: 340px; height: 340px; opacity: .1; pointer-events: none; z-index: 0;
+}
+.hero-inner > * { position: relative; z-index: 2; }
+
+.acad-hero-inner { padding: 32px 30px; text-align: left; }
+.acad-hero h1 { text-align: left; }
+.events-hero { padding: 30px 32px; border-radius: 24px; }
+.about-hero-inner { padding: 38px 34px 32px; }
+.lib-hero-inner { padding: 34px 32px 30px; }
+.cbt-hero { padding: 36px 36px; border-radius: 24px; }
+
+.announcement-card, .event-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- Floating guide dock (NBTE reminder pattern): ducks when idle ---- */
+.guide-dock {
+  position: fixed; right: 18px; bottom: 18px; z-index: 240;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 12px;
+}
+.guide-dock-row { display: flex; align-items: center; gap: 10px; }
+.guide-dock-btn {
+  display: inline-flex; align-items: center; gap: 9px;
+  min-height: 52px; padding: 0 22px; border-radius: 999px; border: 0; cursor: pointer;
+  background: linear-gradient(135deg, #166e4e, #0F3D2E); color: #fff;
+  font-size: 14.5px; font-weight: 700;
+  box-shadow: 0 14px 34px rgba(6, 21, 15, .35);
+  transition: transform .35s var(--n-ease, cubic-bezier(.25,1,.5,1)), opacity .3s ease, padding .3s ease;
+}
+.guide-dock-btn:hover { transform: translateY(-2px); }
+.guide-dock.ducked .guide-dock-btn {
+  transform: translateY(52%) scale(.94);
+  opacity: .88;
+  padding: 0 16px;
+}
+.guide-dock.ducked .guide-dock-label { display: none; }
+.guide-dock.ducked:hover .guide-dock-btn { transform: translateY(30%) scale(.96); opacity: 1; }
+.guide-hide-btn {
+  background: var(--surface, #fff); color: var(--text-muted, #5c6b62);
+  border: 1px solid var(--border, rgba(15,61,46,.15)); border-radius: 999px;
+  padding: 8px 14px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  box-shadow: var(--shadow-sm, 0 4px 14px rgba(6,21,15,.12));
+}
+.guide-panel {
+  width: min(392px, calc(100vw - 32px));
+  max-height: min(72vh, 640px); overflow-y: auto;
+  border-radius: 22px; padding: 0;
+  animation: authPop .22s ease;
+}
+.guide-panel-head {
+  position: sticky; top: 0; z-index: 2;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 16px 18px 12px;
+  background: var(--surface-glass-strong, rgba(255,255,255,.92));
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--divider, rgba(15,61,46,.08));
+}
+.guide-panel-head strong { display: block; font-size: 16px; }
+.guide-panel-head span { font-size: 12.5px; opacity: .65; }
+.guide-panel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.guide-close {
+  width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer;
+  background: rgba(15,61,46,.08); color: inherit;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+html[data-theme=dark] .guide-close { background: rgba(255,255,255,.1); }
+.guide-sec { border-bottom: 1px solid var(--divider, rgba(15,61,46,.08)); padding: 13px 18px; }
+.guide-sec summary { cursor: pointer; font-weight: 700; font-size: 14.5px; list-style: none; }
+.guide-sec summary::-webkit-details-marker { display: none; }
+.guide-sec .guide-steps { margin-top: 10px; }
+@media (max-width: 640px) {
+  .guide-dock { right: 12px; bottom: 12px; }
+  .guide-panel { width: calc(100vw - 24px); }
+}
+
+/* Profile two-column layout (NBTE profile pattern) */
+.profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
+.profile-side { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 92px; }
+.profile-side .checklist-card { max-width: none; }
+.profile-side .checklist-body { flex-direction: column; align-items: center; text-align: center; }
+.profile-side .checklist-main { width: 100%; text-align: left; }
+.profile-head { display: flex; align-items: center; gap: 16px; }
+.profile-avatar {
+  flex: 0 0 58px; width: 58px; height: 58px; border-radius: 50%;
+  background: linear-gradient(135deg, #166e4e, #0F3D2E); color: #fff;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 20px; font-weight: 800; letter-spacing: .02em;
+  border: 2.5px solid #C8A951; box-shadow: 0 8px 22px rgba(15,61,46,.28);
+}
+.profile-head-id { flex: 1; min-width: 0; }
+.profile-pct { text-align: right; flex-shrink: 0; }
+.profile-section-title {
+  font-size: 12.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase;
+  opacity: .62; margin: 20px 0 2px;
+}
+.profile-done-ring {
+  width: 64px; height: 64px; margin: 0 auto; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(47,143,87,.14); color: #1a6b3c;
+  font-size: 30px; font-weight: 800; border: 2px solid rgba(47,143,87,.4);
+}
+html[data-theme=dark] .profile-done-ring { color: #9fe0b7; }
+.account-dl { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.account-dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.account-dl dt { opacity: .6; font-weight: 600; }
+.account-dl dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.profile-quick { display: flex; flex-direction: column; gap: 2px; }
+.profile-quick a {
+  padding: 9px 10px; border-radius: 10px; text-decoration: none; color: inherit;
+  font-size: 14px; font-weight: 600;
+}
+.profile-quick a:hover { background: rgba(15,61,46,.06); }
+html[data-theme=dark] .profile-quick a:hover { background: rgba(255,255,255,.06); }
+@media (max-width: 980px) {
+  .profile-layout { grid-template-columns: 1fr; }
+  .profile-side { position: static; }
+}
+.page-hero { margin-top: 14px; }

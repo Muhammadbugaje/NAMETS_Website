@@ -1,5 +1,6 @@
 from django.urls import path
 from . import views
+from . import datahub_views
 
 app_name = 'dashboards'
 
@@ -10,6 +11,12 @@ urlpatterns = [
     path('reassign/', views.reassign_office, name='reassign_office'),
     path('offices/', views.office_directory, name='office_directory'),
     path('activity/', views.activity_log, name='activity_log'),
+
+    # DataHub (superadmin archive export/import)
+    path('datahub/', datahub_views.datahub_index, name='datahub'),
+    path('datahub/export/', datahub_views.datahub_export, name='datahub_export'),
+    path('datahub/import/preview/', datahub_views.datahub_import_preview, name='datahub_import_preview'),
+    path('datahub/import/apply/', datahub_views.datahub_import_apply, name='datahub_import_apply'),
 
     path('alumni/', views.alumni_dashboard, name='alumni_dashboard'),
     path('directory/', views.alumni_directory, name='alumni_directory'),

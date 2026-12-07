@@ -100,6 +100,121 @@ export default function Profile() {
           : 'Finish these five details to unlock applications, subscriptions and results.'}
       />
 
+      <div className="profile-layout">
+      <div className="profile-main">
+      <div className="glass-card card-reveal">
+        <div className="card-body">
+          <div className="profile-head">
+            <span className="profile-avatar" aria-hidden="true">
+              {(p.full_name || p.email || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
+            </span>
+            <div className="profile-head-id">
+              <h3 className="card-title" style={{ margin: '0 0 2px' }}>
+                {p.full_name || 'Your details'}
+                {p.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
+                {p.is_alumni && <span className="badge badge-general" style={{ marginLeft: 6 }}>Alumni</span>}
+              </h3>
+              <p className="card-desc" style={{ marginBottom: 0 }}>{p.email}</p>
+            </div>
+            <div className="profile-pct">
+              <div style={{ fontSize: 22, fontWeight: 700 }}>{pct}%</div>
+              <div style={{ fontSize: 12, opacity: 0.7 }}>complete</div>
+            </div>
+          </div>
+          <div
+            aria-label={`Profile ${pct}% complete`}
+            style={{ height: 6, borderRadius: 99, background: 'rgba(127,127,127,.2)', margin: '12px 0 4px' }}
+          >
+            <div style={{
+              width: `${pct}%`, height: '100%', borderRadius: 99,
+              background: 'var(--accent, #0f766e)', transition: 'width .4s ease',
+            }} />
+          </div>
+
+          <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 18 }}>
+            <h4 className="profile-section-title">👤 Personal details</h4>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+              <label>First name
+                <input id="pf-first_name" value={form.first_name || ''} onChange={set('first_name')} required />
+              </label>
+              <label>Middle name
+                <input id="pf-middle_name" value={form.middle_name || ''} onChange={set('middle_name')} />
+              </label>
+              <label>Last name
+                <input id="pf-last_name" value={form.last_name || ''} onChange={set('last_name')} required />
+              </label>
+            </div>
+
+            <h4 className="profile-section-title">🎓 Study details</h4>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+              <label>Department
+                <select id="pf-department"
+                  value={form.department_id ?? ''}
+                  onChange={(e) => setForm((f) => ({
+                    ...f, department_id: e.target.value ? Number(e.target.value) : null,
+                  }))}
+                >
+                  <option value="">Choose department…</option>
+                  {data.departments.map((d) => (
+                    <option key={d.id} value={d.id}>{d.name} ({d.code})</option>
+                  ))}
+                </select>
+              </label>
+              <label>Level
+                <select id="pf-level" value={form.level || ''} onChange={set('level')}>
+                  <option value="">Choose level…</option>
+                  {data.levels.map((l) => <option key={l} value={l}>{l}</option>)}
+                </select>
+              </label>
+              <label>Gender
+                <select id="pf-gender" value={form.gender || ''} onChange={set('gender')}>
+                  <option value="">Choose…</option>
+                  {data.genders.map((g) => (
+                    <option key={g.value} value={g.value}>{g.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <h4 className="profile-section-title">📞 Contact</h4>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
+              <label>Matric / registration number
+                <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
+                       placeholder="e.g. CPE/22/001" />
+              </label>
+              <label>Phone number
+                <input id="pf-phone_number" value={form.phone_number || ''} onChange={set('phone_number')}
+                       placeholder="+234 801 234 5678" inputMode="tel" />
+              </label>
+            </div>
+
+            <label>Address
+              <textarea id="pf-address" rows={2} value={form.address || ''} onChange={set('address')} />
+            </label>
+
+            <div className="profile-save-bar">
+              <button type="submit" className="btn btn-primary" disabled={saving}>
+                {saving ? 'Saving…' : 'Save profile'}
+              </button>
+              <Link to="/dashboard" className="btn btn-link">Back to dashboard</Link>
+              <button type="button" className="btn btn-link" onClick={signOut}>Sign out</button>
+            </div>
+            {message && <p className="subscription-note">{message}</p>}
+            {error && <p className="error">{error}</p>}
+          </form>
+        </div>
+      </div>
+      </div>
+      <aside className="profile-side">
+      {p.complete ? (
+        <div className="glass-card card-reveal">
+          <div className="card-body" style={{ textAlign: 'center', padding: '26px 16px' }}>
+            <div className="profile-done-ring" aria-hidden="true">✓</div>
+            <h3 className="card-title" style={{ margin: '12px 0 4px' }}>Profile complete</h3>
+            <p className="card-desc" style={{ margin: 0 }}>Results, applications and subscriptions are all linked to this account.</p>
+          </div>
+        </div>
+      ) : null}
       {!p.complete && (
         <div className="glass-card card-reveal checklist-card">
           <div className="card-body checklist-body">
@@ -135,102 +250,30 @@ export default function Profile() {
           </div>
         </div>
       )}
-
-      <div className="glass-card card-reveal" style={{ maxWidth: 720 }}>
-        <div className="card-body">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <div>
-              <h3 className="card-title" style={{ marginBottom: 2 }}>
-                {p.full_name || 'Your details'}
-                {p.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
-                {p.is_alumni && <span className="badge badge-general" style={{ marginLeft: 6 }}>Alumni</span>}
-              </h3>
-              <p className="card-desc" style={{ marginBottom: 0 }}>{p.email}</p>
-            </div>
-            <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: 22, fontWeight: 700 }}>{pct}%</div>
-              <div style={{ fontSize: 12, opacity: 0.7 }}>complete</div>
-            </div>
+        <div className="glass-card card-reveal">
+          <div className="card-body">
+            <h3 className="card-title" style={{ marginTop: 0 }}>Account</h3>
+            <dl className="account-dl">
+              <div><dt>Email</dt><dd>{p.email}</dd></div>
+              <div><dt>Account type</dt><dd>{p.is_exco ? 'Executive' : p.is_alumni ? 'Alumni' : 'Student'}</dd></div>
+              <div><dt>Matric number</dt><dd>{p.matric_number || '—'}</dd></div>
+              <div><dt>Department</dt><dd>{p.department ? `${p.department.name} (${p.department.code})` : '—'}</dd></div>
+              <div><dt>Level</dt><dd>{p.level ? `Level ${p.level}` : '—'}</dd></div>
+            </dl>
           </div>
-          <div
-            aria-label={`Profile ${pct}% complete`}
-            style={{ height: 6, borderRadius: 99, background: 'rgba(127,127,127,.2)', margin: '12px 0 4px' }}
-          >
-            <div style={{
-              width: `${pct}%`, height: '100%', borderRadius: 99,
-              background: 'var(--accent, #0f766e)', transition: 'width .4s ease',
-            }} />
-          </div>
-
-          <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 18 }}>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>First name
-                <input id="pf-first_name" value={form.first_name || ''} onChange={set('first_name')} required />
-              </label>
-              <label>Middle name
-                <input id="pf-middle_name" value={form.middle_name || ''} onChange={set('middle_name')} />
-              </label>
-              <label>Last name
-                <input id="pf-last_name" value={form.last_name || ''} onChange={set('last_name')} required />
-              </label>
-            </div>
-
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>Department
-                <select id="pf-department"
-                  value={form.department_id ?? ''}
-                  onChange={(e) => setForm((f) => ({
-                    ...f, department_id: e.target.value ? Number(e.target.value) : null,
-                  }))}
-                >
-                  <option value="">Choose department…</option>
-                  {data.departments.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name} ({d.code})</option>
-                  ))}
-                </select>
-              </label>
-              <label>Level
-                <select id="pf-level" value={form.level || ''} onChange={set('level')}>
-                  <option value="">Choose level…</option>
-                  {data.levels.map((l) => <option key={l} value={l}>{l}</option>)}
-                </select>
-              </label>
-              <label>Gender
-                <select id="pf-gender" value={form.gender || ''} onChange={set('gender')}>
-                  <option value="">Choose…</option>
-                  {data.genders.map((g) => (
-                    <option key={g.value} value={g.value}>{g.label}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>Matric / registration number
-                <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
-                       placeholder="e.g. CPE/22/001" />
-              </label>
-              <label>Phone number
-                <input id="pf-phone_number" value={form.phone_number || ''} onChange={set('phone_number')}
-                       placeholder="+234 801 234 5678" inputMode="tel" />
-              </label>
-            </div>
-
-            <label>Address
-              <textarea id="pf-address" rows={2} value={form.address || ''} onChange={set('address')} />
-            </label>
-
-            <div className="profile-save-bar">
-              <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Saving…' : 'Save profile'}
-              </button>
-              <Link to="/dashboard" className="btn btn-link">Back to dashboard</Link>
-              <button type="button" className="btn btn-link" onClick={signOut}>Sign out</button>
-            </div>
-            {message && <p className="subscription-note">{message}</p>}
-            {error && <p className="error">{error}</p>}
-          </form>
         </div>
+        <div className="glass-card card-reveal">
+          <div className="card-body">
+            <h3 className="card-title" style={{ marginTop: 0 }}>Quick links</h3>
+            <nav className="profile-quick">
+              <Link to="/dashboard">🏠 My Dashboard</Link>
+              <Link to="/settings">⚙️ Settings &amp; appearance</Link>
+              <Link to="/guide">📘 Student Guide</Link>
+              <Link to="/ask">❓ Ask a Question</Link>
+            </nav>
+          </div>
+        </div>
+      </aside>
       </div>
     </>
   )

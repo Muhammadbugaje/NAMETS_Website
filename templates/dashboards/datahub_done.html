@@ -1,0 +1,37 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Import complete · NAMETS DataHub{% endblock %}
+
+{% block dash_content %}
+<style>
+  .dh-wrap { max-width: 860px; }
+  .dh-card { background:#fff; border:1px solid rgba(15,61,46,.1); border-radius:18px; padding:24px; margin-bottom:22px; box-shadow:0 8px 28px rgba(15,61,46,.06); }
+  .dh-table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  .dh-table th, .dh-table td { text-align:left; padding:10px 12px; border-bottom:1px solid rgba(15,61,46,.08); }
+  .dh-btn { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 22px; border-radius:999px; font-weight:700; font-size:.92rem; background:linear-gradient(135deg,#166e4e,#0F3D2E); color:#fff; text-decoration:none; }
+</style>
+
+<div class="dh-wrap">
+  <div class="activity-log-header">
+    <h1><i class="fas fa-check-circle"></i> Import complete</h1>
+    <p>The merge was applied in one transaction. Summary:</p>
+  </div>
+  <div class="dh-card" style="overflow-x:auto">
+    <table class="dh-table">
+      <thead><tr><th>Table</th><th>Created</th><th>Updated</th><th>Skipped</th></tr></thead>
+      <tbody>
+        {% for label, tally in counts.items %}
+        <tr>
+          <td><b>{{ label }}</b></td>
+          <td>{{ tally.created }}</td>
+          <td>{{ tally.updated }}</td>
+          <td>{{ tally.skipped }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <a href="{% url 'dashboards:datahub' %}" class="dh-btn"><i class="fas fa-database"></i> Back to DataHub</a>
+</div>
+{% endblock %}

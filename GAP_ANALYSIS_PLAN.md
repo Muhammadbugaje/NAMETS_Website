@@ -82,3 +82,12 @@ Neither reference has self-service sign-up or Google OAuth (admin-provisioned ac
 - [x] **3D hero** (three.js lazy-loaded, EE Hub fx pattern): rotating gold/star geometry behind the home hero; respects reduced motion.
 - [x] **Admin tutorial rosters**: per-course enrolled-student lists with counts and search.
 - [x] **Auth**: instant sign-in modal over any page + redesigned split-screen login/signup pages (Google, password reveal, Caps-Lock hint, strength meter), Supabase forgot/reset flow with recovery page, password change in Settings.
+
+## Addendum — Phase 7: official logo restoration, hero redo, DataHub, guide dock (done)
+
+- [x] **Official logo restored & recreated**: the official NAMETS crest (triangular frame, gear arc, red NAMETS ABU disc, mosque silhouette, motto ribbon) redrawn as clean SVG variants — primary, light (dark surfaces), seal (gear ring + full name), monochrome watermark, app icon. Used in header/drawer/auth/footer/favicon, Exco sidebar, and as print watermark.
+- [x] **Heroes redone**: three.js wireframe removed (heroes are for imagery); all page heroes compact and editorial (left-aligned, seal watermark, ~1/3 previous height); home hero is image-led with subtle seal crest.
+- [x] **NBTE component layer** under the legacy sheets: NBTE tokens (NAMETS palette) + verbatim button/card/badge/input CSS, softer surfaces (20-26px radii, solid surfaces, layered shadows), sans display type.
+- [x] **DataHub in the Exco panel** (`/dashboard/datahub/`, superuser only): pick categories → ZIP archive export (manifest + JSON tables, no passwords/media); import with preview classifying every row new/update/unchanged/conflict by natural key, then transactional merge.
+- [x] **Floating Guide dock**: NBTE-style corner guide that ducks down when idle, expands on hover, opens a walkthrough panel with per-feature steps and deep links; dismissible for the session.
+- [x] **Profile rebuilt NBTE-style**: two-column layout, avatar header, sectioned form (Personal / Study / Contact), sticky sidebar with completeness ring/checklist, account card and quick links, sticky save bar.

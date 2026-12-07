@@ -1,0 +1,68 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}DataHub · NAMETS EXCO{% endblock %}
+
+{% block dash_content %}
+<style>
+  .dh-wrap { max-width: 980px; }
+  .dh-card { background:#fff; border:1px solid rgba(15,61,46,.1); border-radius:18px; padding:24px; margin-bottom:22px; box-shadow:0 8px 28px rgba(15,61,46,.06); }
+  .dh-card h2 { margin:0 0 6px; font-size:1.25rem; }
+  .dh-card p { margin:0 0 16px; color:#5c6b62; }
+  .dh-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; margin-bottom:18px; }
+  .dh-cat { display:flex; gap:10px; align-items:flex-start; border:1.5px solid rgba(15,61,46,.14); border-radius:14px; padding:13px 14px; cursor:pointer; }
+  .dh-cat:has(input:checked) { border-color:#C8A951; background:rgba(200,169,81,.08); }
+  .dh-cat input { margin-top:3px; accent-color:#166e4e; width:17px; height:17px; }
+  .dh-cat b { display:block; font-size:.95rem; }
+  .dh-cat span { font-size:.8rem; color:#718076; }
+  .dh-btn { display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 22px; border-radius:999px; border:0; cursor:pointer; font-weight:700; font-size:.92rem; background:linear-gradient(135deg,#166e4e,#0F3D2E); color:#fff; text-decoration:none; }
+  .dh-btn:hover { filter:brightness(1.08); }
+  .dh-btn-gold { background:linear-gradient(135deg,#D9BC63,#C8A951); color:#0F3D2E; }
+  .dh-note { font-size:.85rem; color:#718076; margin-top:12px; }
+  .dh-file input[type=file] { padding:10px 0; }
+</style>
+
+<div class="dh-wrap">
+  <div class="activity-log-header">
+    <h1><i class="fas fa-database"></i> DataHub</h1>
+    <p>Export whole categories of NAMETS data as one ZIP archive — or import an archive with a full preview before anything changes. Super administrators only.</p>
+  </div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="dh-card" style="border-left:4px solid {% if message.tags == 'error' %}#b3423b{% else %}#2f9e63{% endif %}">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" action="{% url 'dashboards:datahub_export' %}">
+    {% csrf_token %}
+    <div class="dh-card">
+      <h2><i class="fas fa-file-export"></i> Export archive</h2>
+      <p>Tick the categories to include, then download one ZIP (manifest + JSON tables). Passwords are never exported; media files are not included.</p>
+      <div class="dh-grid">
+        {% for key, label, icon, total in categories %}
+        <label class="dh-cat">
+          <input type="checkbox" name="category" value="{{ key }}">
+          <span><b><i class="{{ icon }}"></i> {{ label }}</b><span>{{ total }} rows</span></span>
+        </label>
+        {% endfor %}
+      </div>
+      <button type="submit" class="dh-btn"><i class="fas fa-download"></i> Download ZIP archive</button>
+      <p class="dh-note">Tip: export related categories together (e.g. Courses &amp; exams + Exam results) so imports link up cleanly.</p>
+    </div>
+  </form>
+
+  <form method="post" action="{% url 'dashboards:datahub_import_preview' %}" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="dh-card">
+      <h2><i class="fas fa-file-import"></i> Import archive</h2>
+      <p>Upload a NAMETS DataHub ZIP. You will see a preview first — every row is classified as <b>new</b>, <b>update</b>, <b>unchanged</b> or <b>conflict</b> (matched by email/slug/natural key). Nothing is written until you confirm.</p>
+      <div class="dh-file">
+        <input type="file" name="archive" accept=".zip" required>
+      </div>
+      <button type="submit" class="dh-btn dh-btn-gold"><i class="fas fa-eye"></i> Preview import</button>
+      <p class="dh-note">Max 50 MB. Conflicts (same identity, different record) are always skipped — never overwritten silently.</p>
+    </div>
+  </form>
+</div>
+{% endblock %}
