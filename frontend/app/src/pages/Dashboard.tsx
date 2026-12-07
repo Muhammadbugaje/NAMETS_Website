@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import {
-  apiApply, apiClearCBT, apiDashboard, apiPinEvent, apiSettings, apiUpdateSubscription,
+  apiApply, apiClearCBT, apiDashboard, apiPinEvent, apiSendVerification, apiSettings, apiUpdateSubscription,
   ApplyInfo, DashboardPayload, SettingsPayload, Subscription,
 } from '../lib/api'
 
@@ -49,7 +49,7 @@ const SUB_FIELDS: { key: 'notify_announcements' | 'notify_events' | 'notify_pray
   { key: 'notify_prayer_changes', label: 'Prayer time changes', help: 'Only when the mosque timetable changes.' },
 ]
 
-function SubscriptionCard({ sub, onChanged }: { sub: Subscription | null; onChanged: () => void }) {
+function SubscriptionCard({ sub, onChanged, unverifiedBlocked }: { sub: Subscription | null; onChanged: () => void; unverifiedBlocked?: boolean }) {
   const [draft, setDraft] = useState<Subscription | null>(sub)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -80,9 +80,16 @@ function SubscriptionCard({ sub, onChanged }: { sub: Subscription | null; onChan
   }
 
   const active = !!draft?.is_active
+  const subscribeBlocked = !!unverifiedBlocked && !active
 
   return (
     <div className="glass-card card-reveal"><div className="card-body">
+      {subscribeBlocked && (
+        <p className="card-desc" style={{ borderLeft: '4px solid #C8A951', paddingLeft: 12 }}>
+          📧 <strong>Verify your email first</strong> to subscribe to announcement &amp; event reminders.
+          Use the verification button at the top of your dashboard — everything else still works meanwhile.
+        </p>
+      )}
       <div className="subscription-head">
         <div>
           <h3 className="card-title" style={{ marginBottom: 2 }}>{draft?.email || 'Your email'}</h3>
@@ -119,7 +126,7 @@ function SubscriptionCard({ sub, onChanged }: { sub: Subscription | null; onChan
                     onClick={() => run('unsubscribe')}>Pause updates</button>
           </>
         ) : (
-          <button className="btn btn-primary btn-sm" disabled={busy}
+          <button className="btn btn-primary btn-sm" disabled={busy || subscribeBlocked}
                   onClick={() => run('subscribe')}>Subscribe to updates</button>
         )}
       </div>
@@ -164,6 +171,22 @@ export default function Dashboard() {
   }, [justVerified])
 
   const [streak] = useState(() => visitStreak())
+  const [verifyBusy, setVerifyBusy] = useState(false)
+  const [verifyMsg, setVerifyMsg] = useState('')
+
+  async function sendVerification() {
+    setVerifyBusy(true); setVerifyMsg('')
+    try {
+      const r = await apiSendVerification()
+      setVerifyMsg(r.already_verified
+        ? 'Your email is already verified.'
+        : 'Verification email sent — check your inbox (and spam folder), then tap the link.')
+    } catch (e) {
+      setVerifyMsg(`Could not send (${String(e)}). Please try again in a few minutes.`)
+    } finally {
+      setVerifyBusy(false)
+    }
+  }
 
   useEffect(() => {
     if (ready && !user) navigate('/login')
@@ -251,6 +274,24 @@ export default function Dashboard() {
               </p>
             </div>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setJustVerified(false)}>Dismiss</button>
+          </div>
+        </div>
+      )}
+
+      {d && !d.profile.email_verified && (
+        <div className="glass-card card-reveal mt-md" style={{ borderLeft: '4px solid #C8A951' }}>
+          <div className="card-body">
+            <h3 className="card-title">📧 Verify your email</h3>
+            <p className="card-desc">
+              Marhaba, welcome to NAMETS! You are signed in and can browse, ask questions and register for tutorials.
+              {d.profile.permissions && !d.profile.permissions.subscribe
+                ? ' Verify your email to unlock announcement & event email reminders.'
+                : ' Tap the button to confirm your email address.'}
+            </p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={sendVerification} disabled={verifyBusy}>
+              {verifyBusy ? 'Sending…' : 'Send verification email'}
+            </button>
+            {verifyMsg && <p className="subscription-note">{verifyMsg}</p>}
           </div>
         </div>
       )}
@@ -443,7 +484,8 @@ export default function Dashboard() {
       )}
 
       {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
-        <SubscriptionCard sub={d?.subscription ?? null} onChanged={load} />
+        <SubscriptionCard sub={d?.subscription ?? null} onChanged={load}
+          unverifiedBlocked={!!d && !d.profile.email_verified && !d.profile.permissions?.subscribe} />
       </Section>}
 
       {show('notifications') && <Section title="Notifications" icon="🔔" count={d?.notifications.items.length ?? 0} empty="No notifications yet. Announcements, results and application updates will appear here.">

@@ -203,7 +203,7 @@ export interface AboutInfo {
 }
 
 export const apiPatrons = () => get<{ results: Patron[] }>('/patrons')
-export const apiExecutives = () => get<{ results: Executive[] }>('/executives')
+export const apiExecutives = () => get<{ results: Executive[]; default_year?: string; years?: string[] }>('/executives')
 export const apiDevelopers = () => get<{ results: Developer[] }>('/developers')
 export const apiAbout = () => get<AboutInfo>('/about')
 export const apiQuestions = () => get<{ results: QuestionItem[] }>('/questions')
@@ -309,7 +309,7 @@ export interface Subscription {
 }
 
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: Subscription | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
@@ -448,6 +448,11 @@ export interface TutorialRosterCourse {
   id: number; name: string; slug: string; enrolled: number
   students: TutorialRosterStudent[]
 }
+export const apiSendVerification = () => post<{ ok: boolean; sent?: boolean; already_verified?: boolean }>('/auth/send-verification', {})
+export const apiForgotPassword = (email: string) => post<{ ok: boolean }>('/auth/forgot-password', { email })
+export const apiResetPasswordDjango = (uid: string, token: string, password: string) =>
+  post<{ ok: boolean }>('/auth/reset-password', { uid, token, password })
+
 export const apiTutorialRoster = (q = '') =>
   get<{ total: number; courses: TutorialRosterCourse[] }>(
     `/admin/tutorial-enrollments${q ? `?q=${encodeURIComponent(q)}` : ''}`, true)

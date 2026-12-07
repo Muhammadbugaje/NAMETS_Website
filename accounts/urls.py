@@ -8,6 +8,7 @@ urlpatterns = [
     # Hidden login
     path('namets-exco/', custom_views.portal_entry, name='portal_entry'),
     path('change-password/', custom_views.force_password_change, name='force_password_change'),
+    path('verify-email/<uidb64>/<token>/', custom_views.verify_email, name='verify_email'),
     path('profile/', custom_views.profile_update, name='profile_update'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
     # Password reset — using custom view

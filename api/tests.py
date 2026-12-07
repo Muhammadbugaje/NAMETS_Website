@@ -247,6 +247,14 @@ class MemberDashboardApiTests(TestCase):
         from communications.models import Subscriber
         self.assertIsNone(self.c.get('/api/v1/dashboard').json()['subscription'])
 
+        # Unverified accounts cannot subscribe (Site Settings gate) until verified.
+        r = self.c.post('/api/v1/dashboard/subscription',
+                        data=json.dumps({'action': 'subscribe'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 403, r.content[:300])
+        self.user.email_verified = True
+        self.user.save(update_fields=['email_verified'])
+
         r = self.c.post('/api/v1/dashboard/subscription',
                         data=json.dumps({'action': 'subscribe'}),
                         content_type='application/json')

@@ -156,6 +156,12 @@ def user_for_claims(claims):
         return None
     verified = bool(claims.get('email_verified')) or bool(
         claims.get('user_metadata', {}).get('email_verified'))
+    provider = str((claims.get('app_metadata') or {}).get('provider') or '').lower()
+    # NAMETS runs its own verification flag: Google accounts arrive verified by
+    # Google; email accounts start unverified and become verified by clicking
+    # the NAMETS verification link (sent via Brevo/Gmail), so new users can use
+    # the dashboard immediately while privileged actions stay gated centrally.
+    trusted_verified = verified and provider == 'google'
     User = get_user_model()
     user = User.objects.filter(email__iexact=email).first()
     if user is not None:
@@ -163,11 +169,14 @@ def user_for_claims(claims):
                 user.kind in PRIVILEGED_KINDS
                 or user.is_staff or user.is_superuser):
             return None  # never link an unverified email to a privileged account
+        if trusted_verified and not getattr(user, 'email_verified', False):
+            user.email_verified = True
+            user.save(update_fields=['email_verified'])
         return user
     # Open registration: public user by default.
     user = User.objects.create_user(
         email=email, password=None, kind='student',
-        email_verified=verified,
+        email_verified=trusted_verified,
     )
     user.set_unusable_password()
     user.save(update_fields=['password'])

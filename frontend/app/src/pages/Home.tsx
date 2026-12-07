@@ -125,6 +125,89 @@ function SubscribeCard() {
 }
 
 
+
+/** Map legacy Django hero/explore links onto current SPA routes so showcase
+ *  buttons never bounce visitors onto the old styled Django pages. Returns
+ *  null for genuinely external/functional Django URLs (checkout, order
+ *  tracking, the Exco portal), which stay as plain anchors. */
+const LEGACY_PREFIXES: [string, string][] = [
+  ['/communications/prayer-times', '/prayer-times'],
+  ['/communications/announcements', '/announcements'],
+  ['/communications/magazine', '/magazines'],
+  ['/communications/articles', '/articles'],
+  ['/communications/mosque-info', '/mosque'],
+  ['/communications/mosque', '/mosque'],
+  ['/community/executives', '/executives'],
+  ['/community/patrons', '/patrons'],
+  ['/community/developers', '/developers'],
+  ['/community/questions', '/questions'],
+  ['/community/ask', '/ask'],
+  ['/community/about', '/about'],
+  ['/academics/library', '/academics/library'],
+  ['/academics/tutorials', '/academics/tutorials'],
+  ['/academics/islamiyya', '/academics/islamiyya'],
+  ['/academics/exams', '/academics/exams'],
+  ['/academics/cbt', '/academics/cbt'],
+  ['/academics/courses', '/academics/courses'],
+  ['/business/free-claims', '/business/free-claims'],
+  ['/business/bookings', '/business/bookings'],
+  ['/business/forms', '/business/forms'],
+  ['/business/donations', '/donations'],
+  ['/accounts/namets-exco', '/login'],
+  ['/accounts/login', '/login'],
+  ['/accounts/signup', '/signup'],
+  ['/accounts/register', '/signup'],
+  ['/django-home', '/'],
+]
+const SPA_PREFIXES = [
+  '/about', '/announcements', '/events', '/academics', '/lostfound', '/business',
+  '/questions', '/ask', '/gallery', '/mosque', '/prayer-times', '/articles',
+  '/magazines', '/patrons', '/executives', '/developers', '/contact', '/guide',
+  '/dashboard', '/login', '/signup', '/forgot-password', '/reset-password',
+  '/donations', '/resources', '/competition-results', '/profile', '/settings', '/unsubscribe',
+]
+const EXTERNAL_DJANGO = [
+  '/business/guest-lookup', '/business/shop/checkout', '/business/bookings/checkout',
+  '/business/forms/checkout', '/business/paystack', '/paystack',
+]
+
+function spaPath(raw?: string): string | null {
+  if (!raw?.trim()) return null
+  let parsed: URL
+  try {
+    const cleaned = raw.trim().startsWith('/') || /^https?:\/\//i.test(raw.trim())
+      ? raw.trim()
+      : '/' + raw.trim()
+    parsed = new URL(cleaned, window.location.origin)
+  } catch {
+    return null
+  }
+  let url = parsed.pathname.replace(/\/+$/, '') || '/'
+  const suffix = parsed.search || ''
+  if (EXTERNAL_DJANGO.some((pre) => url === pre || url.startsWith(pre + '/'))) return null
+  if (url === '/app' || url.startsWith('/app/')) url = url.slice(4) || '/'
+  if (url.startsWith('/dashboard/')) return null
+  for (const [from, to] of LEGACY_PREFIXES) {
+    if (url === from || url.startsWith(from + '/')) {
+      const mapped = to === '/' ? url.slice(from.length) || '/' : to + url.slice(from.length)
+      return mapped + suffix
+    }
+  }
+  if (SPA_PREFIXES.some((pre) => url === pre || url.startsWith(pre + '/'))) return url + suffix
+  return null
+}
+
+function HeroButton({ url, className, children }: {
+  url?: string
+  className: string
+  children: React.ReactNode
+}) {
+  const to = spaPath(url)
+  if (to) return <Link to={to} className={className}>{children}</Link>
+  if (url) return <a href={url} className={className}>{children}</a>
+  return null
+}
+
 export default function Home() {
   const { data, error } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
@@ -163,14 +246,14 @@ export default function Home() {
                   {(slide.primary_text || slide.secondary_text) && (
                     <div className="hero-actions">
                       {slide.primary_text && (
-                        <a href={slide.primary_url} className="hero-btn primary">
+                        <HeroButton url={slide.primary_url} className="hero-btn primary">
                           <span>{slide.primary_text}</span><i className="fas fa-arrow-right"></i>
-                        </a>
+                        </HeroButton>
                       )}
                       {slide.secondary_text && (
-                        <a href={slide.secondary_url} className="hero-btn ghost">
+                        <HeroButton url={slide.secondary_url} className="hero-btn ghost">
                           <span>{slide.secondary_text}</span><i className="fas fa-arrow-right"></i>
-                        </a>
+                        </HeroButton>
                       )}
                     </div>
                   )}
@@ -386,13 +469,14 @@ export default function Home() {
         <div className="explore-label">Explore NAMETS</div>
         <div className="explore-mini-grid">
           {[
-            ['📚', 'green', 'Academics', 'Tutorials · Islamiyya · CBT', '/app/academics'],
-            ['📖', 'teal', 'Library', 'Books · References · Digital', '/academics/library/'],
-            ['🛒', 'gold', 'Business', 'Shop · Forms · Bookings', '/business/'],
-            ['📅', 'blue', 'Events', 'Workshops · Lectures', '/app/events'],
-            ['👥', 'purple', 'Community', 'Executives · Patrons', '/app/about'],
+            ['📚', 'green', 'Academics', 'Tutorials · Islamiyya · CBT', '/academics'],
+            ['📖', 'teal', 'Library', 'Books · References · Digital', '/academics/library'],
+            ['🛒', 'gold', 'Business', 'Shop · Forms · Bookings', '/business'],
+            ['📅', 'blue', 'Events', 'Workshops · Lectures', '/events'],
+            ['👥', 'purple', 'Community', 'Executives · Patrons', '/about'],
             ['🔍', 'red', 'Track Order', 'Look up · Download QR', '/business/guest-lookup/'],
           ].map(([icon, tone, title, sub, href]) => (
+            href === '/business/guest-lookup/' ? (
             <a key={title} href={href} className="explore-mini">
               <div className={`em-icon ${tone}`}>{icon}</div>
               <div className="em-body">
@@ -401,6 +485,16 @@ export default function Home() {
               </div>
               <i className="fas fa-arrow-right em-arrow"></i>
             </a>
+            ) : (
+            <Link key={title} to={href} className="explore-mini">
+              <div className={`em-icon ${tone}`}>{icon}</div>
+              <div className="em-body">
+                <div className="em-title">{title}</div>
+                <div className="em-sub">{sub}</div>
+              </div>
+              <i className="fas fa-arrow-right em-arrow"></i>
+            </Link>
+            )
           ))}
         </div>
       </div>

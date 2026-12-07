@@ -315,6 +315,7 @@ N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
 PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '')
+SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 SUPABASE_JWKS_URL = os.environ.get(
     'SUPABASE_JWKS_URL',
     SUPABASE_URL + '/auth/v1/.well-known/jwks.json' if SUPABASE_URL else '')
@@ -326,6 +327,8 @@ WEBHOOK_SECRET = os.environ.get('WEBHOOK_SECRET', '')
 
 # Brevo — direct email sending (replaces n8n)
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
+GMAIL_EMAIL_USER = os.environ.get('GMAIL_EMAIL_USER', '')
+GMAIL_APP_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '<namets.notifications@gmail.com>')
 
 LOGIN_URL = '/accounts/namets-exco/'

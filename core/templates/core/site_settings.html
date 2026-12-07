@@ -569,6 +569,41 @@
             </div>
         </div>
 
+        <!-- Unverified accounts -->
+        <div class="ss-card">
+            <h2 class="ss-section-title"><i class="fas fa-shield-halved"></i> Unverified Accounts</h2>
+            <p style="margin:0 0 14px;opacity:.75;font-size:.9rem">What accounts that have <strong>not yet verified their email</strong> may do. Verified accounts (and staff) can always do everything.</p>
+
+            <div class="ss-row">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Email Reminders &amp; Subscriptions</div>
+                    <div class="ss-row-help">Subscribe to announcement, event and prayer-time reminders from the dashboard.</div>
+                </div>
+                <label class="ss-toggle">{{ form.unverified_can_subscribe }}<span class="ss-slider"></span></label>
+            </div>
+            <div class="ss-row">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Ask Questions (Q&amp;A)</div>
+                    <div class="ss-row-help">Submit questions on the Q&amp;A page.</div>
+                </div>
+                <label class="ss-toggle">{{ form.unverified_can_ask }}<span class="ss-slider"></span></label>
+            </div>
+            <div class="ss-row">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Register for Tutorials</div>
+                    <div class="ss-row-help">Enrol in tutorial courses from the course pages.</div>
+                </div>
+                <label class="ss-toggle">{{ form.unverified_can_tutorial }}<span class="ss-slider"></span></label>
+            </div>
+            <div class="ss-row">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Submit Applications</div>
+                    <div class="ss-row-help">Tutor and membership applications.</div>
+                </div>
+                <label class="ss-toggle">{{ form.unverified_can_apply }}<span class="ss-slider"></span></label>
+            </div>
+        </div>
+
         <!-- Pre-test screen -->
         <div class="ss-card">
             <h2 class="ss-section-title"><i class="fas fa-pray"></i> Pre-Test Screen</h2>

@@ -38,7 +38,7 @@ export default function EventDetail() {
             {meta}
           </div>
         </section>
-        <article className="glass-card card-reveal">
+        <article className="glass-card card-reveal event-detail-content">
           <div className="card-body">
             <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
           </div>
@@ -49,15 +49,17 @@ export default function EventDetail() {
           <h1 className="page-title">{e.title}</h1>
           <div className="title-underline"></div>
         </div>
-        <article className="glass-card card-reveal editorial-flow">
-          {e.image && (
-            <div className="editorial-media">
-              <img src={e.image} alt={e.title} className="content-image" />
+        <article className="glass-card card-reveal">
+          <div className="card-body event-detail-split">
+            {e.image && (
+              <div className="event-detail-media">
+                <img src={e.image} alt={e.title} className="content-image" />
+              </div>
+            )}
+            <div className="event-detail-body">
+              {meta}
+              <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
             </div>
-          )}
-          <div className="card-body">
-            {meta}
-            <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
           </div>
         </article>
       </>)}

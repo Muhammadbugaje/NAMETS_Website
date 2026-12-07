@@ -86,6 +86,24 @@ class SiteSettings(models.Model):
         help_text="Allow students to submit tutor evaluations?"
     )
 
+    # ============ UNVERIFIED ACCOUNTS (email not yet verified) ============
+    unverified_can_subscribe = models.BooleanField(
+        default=False,
+        help_text="Allow unverified accounts to subscribe to announcement/event/prayer reminders."
+    )
+    unverified_can_ask = models.BooleanField(
+        default=True,
+        help_text="Allow unverified accounts to ask questions on Q&A."
+    )
+    unverified_can_tutorial = models.BooleanField(
+        default=True,
+        help_text="Allow unverified accounts to register for tutorials."
+    )
+    unverified_can_apply = models.BooleanField(
+        default=False,
+        help_text="Allow unverified accounts to submit tutor/membership applications."
+    )
+
     # ============ INTRO TEXTS ============
     tutor_intro_text = models.TextField(
         blank=True,

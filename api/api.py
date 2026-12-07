@@ -360,8 +360,10 @@ def patrons(request):
 
 @api.get('/executives', response=dict, auth=None)
 def executives(request):
-    from community.models import Executive
-    qs = Executive.objects.filter(is_active=True).select_related('year').order_by('display_order', 'name')
+    from community.models import Executive, ExecutiveYear
+    qs = (Executive.objects.filter(is_active=True).select_related('year')
+          .order_by('year__display_order', 'display_order', 'name'))
+    years = [y.year_label for y in ExecutiveYear.objects.filter(is_active=True).order_by('display_order')]
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role,
          'slug': getattr(x, 'slug', '') or '',
@@ -370,7 +372,9 @@ def executives(request):
          'bio': getattr(x, 'bio', '') or '',
          'manifesto': getattr(x, 'manifesto', '') or '',
          'contributions': getattr(x, 'contributions', '') or '',
-         'contribution_summary': x.contribution_summary} for x in qs]}
+         'contribution_summary': x.contribution_summary} for x in qs],
+        'default_year': years[0] if years else '',
+        'years': years}
 
 
 @api.get('/developers', response=dict, auth=None)
@@ -870,6 +874,117 @@ def sellable_forms(request):
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------
+@api.post('/auth/send-verification', response=dict, auth=AUTH)
+def send_verification(request):
+    """Send the NAMETS verification email (Brevo -> Gmail) for the signed-in user."""
+    from django.contrib.auth.tokens import PasswordResetTokenGenerator
+    from django.utils.encoding import force_str
+    from django.utils.http import urlsafe_base64_encode
+    user = request.user
+    if _is_verified_account(user):
+        return {'ok': True, 'already_verified': True}
+    token = PasswordResetTokenGenerator().make_token(user, salt='namets-email-verify')
+    uid = urlsafe_base64_encode(force_str(user.pk).encode())
+    link = f"{_public_origin()}/accounts/verify-email/{uid}/{token}/"
+    first = (user.get_full_name().split()[0] if user.get_full_name() else '')
+    sent = _send_account_email(
+        user,
+        'Marhaba! Verify your NAMETS email',
+        f"Marhaba{', ' + first if first else ''} — welcome to NAMETS!",
+        'Assalamu Alaikum, and welcome to NAMETS. Please verify your email address to unlock '
+        'email reminders and full account features. You can already ask questions and register '
+        'for tutorials while you are here.',
+        'Verify your email', link, category='credentials',
+    )
+    if not sent:
+        return api.create_response(request, {
+            'detail': 'We could not send the verification email right now. Please try again in a few minutes.',
+        }, status=502)
+    return {'ok': True, 'sent': True}
+
+
+@api.post('/auth/forgot-password', response=dict, auth=None)
+def forgot_password(request):
+    """Enumeration-safe password reset email via Brevo/Gmail fallback.
+
+    If a Supabase service-role key is configured, a real Supabase recovery
+    link is generated; otherwise a NAMETS reset link (Django token) is sent.
+    """
+    import logging
+    logger = logging.getLogger(__name__)
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        payload = {}
+    email = str(payload.get('email') or '').strip().lower()
+    if email:
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.filter(email__iexact=email).first()
+        if user is not None:
+            link = None
+            service_key = (getattr(__import__('django.conf', fromlist=['settings']).settings,
+                                   'SUPABASE_SERVICE_ROLE_KEY', '') or '')
+            if service_key:
+                try:
+                    import requests as _rq
+                    from django.conf import settings as _s
+                    resp = _rq.post(
+                        f"{_s.SUPABASE_URL.rstrip('/')}/auth/v1/admin/generate_link",
+                        headers={'apikey': service_key, 'Authorization': f'Bearer {service_key}',
+                                 'Content-Type': 'application/json'},
+                        json={'type': 'recovery', 'email': email,
+                              'options': {'redirect_to': f"{_public_origin()}/app/reset-password"}},
+                        timeout=15,
+                    )
+                    if resp.ok:
+                        link = (resp.json().get('properties') or {}).get('action_link')
+                except Exception as exc:  # fall through to NAMETS link
+                    logger.warning('Supabase generate_link failed: %s', exc)
+            if not link:
+                from django.contrib.auth.tokens import PasswordResetTokenGenerator
+                from django.utils.encoding import force_str
+                from django.utils.http import urlsafe_base64_encode
+                token = PasswordResetTokenGenerator().make_token(user)
+                uid = urlsafe_base64_encode(force_str(user.pk).encode())
+                link = f"{_public_origin()}/app/reset-password?uid={uid}&token={token}"
+            _send_account_email(
+                user,
+                'Reset your NAMETS password',
+                'Reset your password',
+                'Assalamu Alaikum. We received a request to reset your NAMETS password. '
+                'Tap below to choose a new password. If you did not request this, ignore this email.',
+                'Reset my password', link, category='reset',
+            )
+    return {'ok': True}
+
+
+@api.post('/auth/reset-password', response=dict, auth=None)
+def reset_password_django(request):
+    """Complete a NAMETS (Django-token) password reset from the emailed link."""
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    password = str(payload.get('password') or '')
+    if len(password) < 8:
+        return api.create_response(request, {'detail': 'Password must be at least 8 characters.'}, status=400)
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.tokens import PasswordResetTokenGenerator
+    from django.utils.http import urlsafe_base64_decode
+    try:
+        uid = urlsafe_base64_decode(str(payload.get('uid') or '')).decode('utf-8')
+        user = get_user_model().objects.filter(pk=uid).first()
+    except Exception:
+        user = None
+    if user is None or not PasswordResetTokenGenerator().check_token(
+            user, str(payload.get('token') or '')):
+        return api.create_response(request, {'detail': 'This reset link is invalid or expired.'}, status=400)
+    user.set_password(password)
+    user.email_verified = True
+    user.save(update_fields=['password', 'email_verified'])
+    return {'ok': True}
+
+
 @api.get('/me', response=schemas.MeOut, auth=AUTH)
 def me(request):
     u = request.user
@@ -1291,6 +1406,8 @@ def member_dashboard(request):
             'department': u.department.name if getattr(u, 'department', None) else '',
             'profile_completion': getattr(u, 'profile_completion_percentage', 0),
             'can_assign_offices': _can_assign_offices(u),
+            'email_verified': _is_verified_account(u),
+            'permissions': account_permissions(u),
             'missing': [label for field, label in PROFILE_REQUIRED
                         if not getattr(u, field, None)],
             'complete': all(getattr(u, field, None)
@@ -1386,6 +1503,9 @@ def pin_event(request, event_id: int):
 
 @api.post('/tutorials/{slug}/enroll', response=dict, auth=AUTH)
 def enroll_tutorial(request, slug: str):
+    blocked = _block_unverified(request, 'tutorial')
+    if blocked is not None:
+        return blocked
     from academics.models import Course, TutorialEnrollment
     course = Course.objects.filter(slug=slug, is_active=True).first()
     if not course:
@@ -1428,6 +1548,10 @@ def update_subscription(request):
         return api.create_response(request, {'detail': 'No email on account'},
                                    status=400)
     action = str(payload.get('action') or 'update')
+    if action in ('subscribe', 'update'):
+        blocked = _block_unverified(request, 'subscribe')
+        if blocked is not None:
+            return blocked
     sub = Subscriber.objects.filter(email__iexact=email).first()
 
     if action == 'subscribe':
@@ -1479,6 +1603,80 @@ def update_subscription(request):
 # ---------------------------------------------------------------------------
 # A3: office administration (existing members only, never a new account)
 # ---------------------------------------------------------------------------
+
+def _is_verified_account(user) -> bool:
+    return bool(getattr(user, 'email_verified', False)
+                or getattr(user, 'is_staff', False)
+                or getattr(user, 'is_superuser', False))
+
+
+_UNVERIFIED_DEFAULTS = {
+    'subscribe': False, 'ask': True, 'tutorial': True, 'apply': False,
+}
+_UNVERIFIED_FIELDS = {
+    'subscribe': 'unverified_can_subscribe',
+    'ask': 'unverified_can_ask',
+    'tutorial': 'unverified_can_tutorial',
+    'apply': 'unverified_can_apply',
+}
+
+
+def unverified_allowed(capability: str) -> bool:
+    """Admin-configurable gate for accounts that have not verified email."""
+    try:
+        from core.models import SiteSettings
+        st = SiteSettings.objects.first()
+        if st is None:
+            return _UNVERIFIED_DEFAULTS.get(capability, False)
+        return bool(getattr(st, _UNVERIFIED_FIELDS[capability],
+                            _UNVERIFIED_DEFAULTS.get(capability, False)))
+    except Exception:
+        return _UNVERIFIED_DEFAULTS.get(capability, False)
+
+
+def account_permissions(user) -> dict:
+    if _is_verified_account(user):
+        return {'subscribe': True, 'ask': True, 'tutorial': True, 'apply': True}
+    return {cap: unverified_allowed(cap) for cap in _UNVERIFIED_DEFAULTS}
+
+
+def _block_unverified(request, capability: str):
+    """Return a 403 response when an unverified account hits a gated action."""
+    if _is_verified_account(request.user) or unverified_allowed(capability):
+        return None
+    return api.create_response(request, {
+        'detail': 'Please verify your email address first — use the verification button on your dashboard.',
+        'code': 'email_unverified',
+    }, status=403)
+
+
+def _public_origin() -> str:
+    from django.conf import settings as dj_settings
+    return (getattr(dj_settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+
+
+def _send_account_email(user, subject, heading, intro, button_label, link, category='credentials'):
+    """Branded NAMETS account email via Brevo -> Gmail fallback."""
+    from core.email_utils import send_email_with_fallback
+    crest = f"{_public_origin()}/static/images/logo/namets-mark.png"
+    html = (
+        '<div style="font-family:Arial,Helvetica,sans-serif;background:#f2f5f1;padding:28px 14px">'
+        '<div style="max-width:600px;margin:0 auto;background:#fff;border-radius:24px;overflow:hidden;border:1px solid #dce6df">'
+        '<div style="background:#0F3D2E;padding:26px;text-align:center">'
+        f'<img src="{crest}" width="72" height="72" alt="NAMETS crest" style="display:block;margin:0 auto 10px">'
+        '<div style="color:#fff;font-size:22px;font-weight:bold;letter-spacing:2px">NAMETS</div>'
+        '<div style="color:#C8A951;font-size:11px;letter-spacing:2px;margin-top:4px">TECHNOLOGY FOR CREATIVE ISLAMIC LIFE</div></div>'
+        f'<div style="padding:30px 34px"><h1 style="margin:0 0 12px;color:#0F3D2E;font-size:24px">{heading}</h1>'
+        f'<p style="font-size:15px;line-height:1.65;color:#3d4a43">{intro}</p>'
+        '<p style="text-align:center;margin:22px 0">'
+        f'<a href="{link}" style="display:inline-block;background:#166e4e;color:#fff;text-decoration:none;font-weight:bold;padding:14px 32px;border-radius:999px">{button_label}</a></p>'
+        f'<p style="font-size:12px;color:#718076;word-break:break-all">If the button does not work, open this link: {link}</p>'
+        '</div></div></div>'
+    )
+    text = heading + "\n\n" + intro + "\n\n" + button_label + ": " + link + "\n"
+    return send_email_with_fallback(subject, text, [user.email], html_message=html, category=category)
+
+
 def _can_assign_offices(user):
     """Same rule as the Django reassign screen (S-05).
 

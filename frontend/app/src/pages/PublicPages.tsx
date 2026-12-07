@@ -104,10 +104,13 @@ export function PatronDetail() {
 
 export function Executives() {
   const { data, error } = useData('executives', apiExecutives)
-  const [year, setYear] = useState('all')
+  const [year, setYear] = useState<string | null>(null)
   const all = data?.results ?? []
-  const years = [...new Set(all.map((x: Executive) => x.year).filter(Boolean))]
-  const items = year === 'all' ? all : all.filter((x: Executive) => x.year === year)
+  const years = data?.years?.length
+    ? data.years
+    : [...new Set(all.map((x: Executive) => x.year).filter(Boolean))]
+  const effectiveYear = year ?? (data?.default_year || 'all')
+  const items = effectiveYear === 'all' ? all : all.filter((x: Executive) => x.year === effectiveYear)
   return (<>
     <div className="exec-page">
       <div className="exec-head">
@@ -119,7 +122,7 @@ export function Executives() {
       <div className="exec-filter">
         <span className="exec-filter-label"><i className="fas fa-filter"></i> Filter by Year</span>
         <div className="exec-year-select">
-          <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Filter executives by year">
+          <select value={effectiveYear} onChange={(e) => setYear(e.target.value)} aria-label="Filter executives by year">
             <option value="all">🌍 All Years</option>
             {years.map((y) => <option key={String(y)} value={String(y)}>{String(y)}</option>)}
           </select>
@@ -153,7 +156,7 @@ export function Executives() {
         <div className="exec-empty">
           <span className="icon">🏛️</span>
           <h3>No executives to show</h3>
-          <p>{year !== 'all' ? `No executives recorded for ${year}.` : "Executive records haven't been added yet."}</p>
+          <p>{effectiveYear !== 'all' ? `No executives recorded for ${effectiveYear}.` : "Executive records haven't been added yet."}</p>
         </div>
       )}
     </div>

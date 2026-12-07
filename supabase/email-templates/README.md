@@ -42,7 +42,16 @@ The templates include the NAMETS crest
 signup, and a fallback plain-text link. If the public domain changes, update
 the logo `src` in both files to the new domain.
 
-## 3. Optional: send from a NAMETS address
+## 3. Instant dashboard after signup (recommended)
+
+End-users land on their dashboard immediately after signup when
+**Authentication → Providers → Email → "Confirm email" is OFF** — the SPA then
+shows a "verify your email" banner on the dashboard instead of blocking them.
+NAMETS tracks verification itself (`email_verified` on the user, set by the
+NAMETS verification link below) and Site Settings → **Unverified Accounts**
+controls what unverified users may do (subscribe / ask / tutorials / apply).
+
+## 4. Optional: send from a NAMETS address
 
 By default Supabase sends these emails itself (they arrive from a Supabase
 sender, but with the branded NAMETS body above). To send **from** a NAMETS

@@ -138,7 +138,12 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           }
           return
         }
-        if (data.session) { finish(); return }
+        if (data.session) {
+          // Instant dashboard (confirmation handled by the verify banner there).
+          if (onSuccess) onSuccess()
+          else navigate('/dashboard?welcome=1')
+          return
+        }
         showVerify('We sent a verification link to your email. Open it to finish creating your NAMETS account.')
       }
     } finally {

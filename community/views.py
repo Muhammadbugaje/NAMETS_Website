@@ -34,6 +34,23 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+def _unverified_blocked(email, capability):
+    """True when an account registered with this email exists, is not yet
+    verified, and Site Settings do not allow this action for unverified
+    accounts. Guests (no account) are not blocked."""
+    try:
+        from django.contrib.auth import get_user_model
+        from api.api import account_permissions, _is_verified_account
+        if not email:
+            return False
+        user = get_user_model().objects.filter(email__iexact=email.strip()).first()
+        if user is None or _is_verified_account(user):
+            return False
+        return not account_permissions(user).get(capability, False)
+    except Exception:
+        return False
+
+
 # ============================================================
 # PUBLIC VIEWS (Keep as they are)
 # ============================================================
@@ -90,6 +107,9 @@ def question_list(request):
 @rate_limit('public_form')
 def ask_question(request):
     if request.method == 'POST':
+        if _unverified_blocked(request.POST.get('email'), 'ask'):
+            messages.error(request, 'Please verify your email address first, then ask your question.')
+            return redirect('community:ask_question')
         form = AskQuestionForm(request.POST)
         if form.is_valid():
             question = form.save()
@@ -130,6 +150,9 @@ def tutor_application(request):
         return render(request, 'community/application_closed.html', {'type': 'tutor'})
 
     if request.method == 'POST':
+        if _unverified_blocked(request.POST.get('email'), 'apply'):
+            messages.error(request, 'Please verify your email address first, then submit your application.')
+            return redirect('community:tutor_application')
         form = TutorApplicationForm(request.POST)
         if form.is_valid():
             application = form.save()
@@ -157,6 +180,9 @@ def membership_application(request):
         return render(request, 'community/application_closed.html', {'type': 'membership'})
 
     if request.method == 'POST':
+        if _unverified_blocked(request.POST.get('email'), 'apply'):
+            messages.error(request, 'Please verify your email address first, then submit your application.')
+            return redirect('community:membership_application')
         form = MembershipApplicationForm(request.POST)
         if form.is_valid():
             application = form.save()

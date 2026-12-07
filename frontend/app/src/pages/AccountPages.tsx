@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
-import { apiLibraryDetail, BookDetail as BookDetailType } from '../lib/api'
+import { apiForgotPassword, apiLibraryDetail, apiResetPasswordDjango, BookDetail as BookDetailType } from '../lib/api'
 import { supabase } from '../lib/supabase'
 import { appUrl } from '../lib/config'
 import AuthShell from '../components/AuthShell'
@@ -17,6 +17,20 @@ export function ForgotPassword() {
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [fallbackBusy, setFallbackBusy] = useState(false)
+
+  async function sendNametsEmail() {
+    setFallbackBusy(true); setMessage('')
+    try {
+      await apiForgotPassword(email.trim())
+      setSent(true)
+      setMessage('If an account exists for that email, a NAMETS reset email is on its way. Check your inbox (and spam folder).')
+    } catch {
+      setMessage('We could not send that email right now. Please wait a few minutes and try again.')
+    } finally {
+      setFallbackBusy(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -33,18 +47,9 @@ export function ForgotPassword() {
           return
         }
       }
-      const res = await fetch('/accounts/password-reset/', {
-        method: 'POST',
-        headers: { 'X-CSRFToken': cookie('csrftoken') },
-        body: new URLSearchParams({ email }),
-        redirect: 'manual',
-      })
-      if (res.type === 'opaqueredirect' || res.status === 302) {
-        setSent(true)
-        setMessage('If an account exists for that email, a reset link is on its way.')
-      } else {
-        setMessage('Enter a valid email address.')
-      }
+      // Supabase could not send (e.g. its sending limit) — fall back to the
+      // NAMETS email engine (Brevo/Gmail) instead of failing silently.
+      await sendNametsEmail()
     } finally {
       setBusy(false)
     }
@@ -68,6 +73,12 @@ export function ForgotPassword() {
           </button>
         </form>
         {message && <p className={sent ? 'auth-ok' : 'auth-error'} role={sent ? 'status' : 'alert'}>{message}</p>}
+        <p className="auth-hint" style={{ marginTop: 10 }}>
+          Not receiving the email?{' '}
+          <button type="button" className="linklike" onClick={sendNametsEmail} disabled={fallbackBusy || !email.trim()}>
+            {fallbackBusy ? 'Sending…' : 'Send a NAMETS reset email instead'}
+          </button>
+        </p>
         <p className="auth-switch">Remembered it? <Link to="/login">Sign in</Link></p>
       </div>
     </AuthShell>
@@ -76,6 +87,13 @@ export function ForgotPassword() {
 
 export function ResetPassword() {
   const navigate = useNavigate()
+  const [djangoLink] = useState(() => {
+    const q = new URLSearchParams(window.location.search)
+    const uid = q.get('uid') || ''
+    const token = q.get('token') || ''
+    return uid && token ? { uid, token } : null
+  })
+  const [confirmPassword, setConfirmPassword] = useState('')
   const [ready, setReady] = useState(false)
   const [allowed, setAllowed] = useState(false)
   const [password, setPassword] = useState('')
@@ -84,6 +102,7 @@ export function ResetPassword() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    if (djangoLink) { setReady(true); setAllowed(true); return }
     if (!supabase) { setReady(true); return }
     let alive = true
     const allow = () => { if (alive) { setAllowed(true); setReady(true) } }
@@ -99,6 +118,20 @@ export function ResetPassword() {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
+    if (djangoLink) {
+      if (password.length < 8) { setMessage('Password must be at least 8 characters.'); return }
+      if (password !== confirmPassword) { setMessage('Passwords do not match.'); return }
+      setBusy(true); setMessage('')
+      try {
+        await apiResetPasswordDjango(djangoLink.uid, djangoLink.token, password)
+        navigate('/login')
+      } catch (err) {
+        setMessage(err instanceof Error ? err.message : 'This reset link is invalid or expired.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
     if (!supabase) return
     setBusy(true); setMessage('')
     const { error } = await supabase.auth.updateUser({ password })
@@ -139,6 +172,15 @@ export function ResetPassword() {
                 </button>
               </div>
             </div>
+            {djangoLink && (
+              <div className="auth-field" style={{ marginBottom: 0 }}>
+                <label htmlFor="reset-confirm">Confirm new password</label>
+                <input id="reset-confirm" type={showPw ? 'text' : 'password'}
+                       autoComplete="new-password" required minLength={8}
+                       placeholder="Repeat your new password" value={confirmPassword}
+                       onChange={(e) => setConfirmPassword(e.target.value)} />
+              </div>
+            )}
             <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
               {busy ? 'Saving…' : 'Set new password'}
             </button>

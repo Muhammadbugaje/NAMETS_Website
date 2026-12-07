@@ -21,6 +21,10 @@ class SiteSettingsForm(forms.ModelForm):
             'islamiyya_whatsapp_link',
             # Tutor Evaluations
             'tutor_evaluations_open',
+            'unverified_can_subscribe',
+            'unverified_can_ask',
+            'unverified_can_tutorial',
+            'unverified_can_apply',
             'evaluation_intro_text',
             # CBT — master
             'cbt_enabled',

@@ -12,6 +12,29 @@ from django.utils.html import strip_tags
 from .forms import CustomPasswordResetForm
 
 
+def verify_email(request, uidb64, token):
+    """NAMETS custom email verification (sent via Brevo/Gmail): clicking the
+    emailed link marks the account verified and lands on the dashboard."""
+    from django.contrib.auth.tokens import PasswordResetTokenGenerator
+    from django.contrib.auth import get_user_model
+    from django.utils.http import urlsafe_base64_decode
+    public = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+    ok = False
+    try:
+        uid = urlsafe_base64_decode(uidb64).decode('utf-8')
+        user = get_user_model().objects.filter(pk=uid).first()
+        if user is not None and PasswordResetTokenGenerator().check_token(
+                user, token, salt='namets-email-verify'):
+            ok = True
+            if not user.email_verified:
+                user.email_verified = True
+                user.save(update_fields=['email_verified'])
+    except Exception:
+        ok = False
+    target = '/app/dashboard?verified=1' if ok else '/app/login?verify=invalid'
+    return redirect(public + target if public else target)
+
+
 def _safe_next(request):
     """Only bounce to same-host destinations (A-05 S-03 open-redirect guard)."""
     from django.utils.http import url_has_allowed_host_and_scheme
