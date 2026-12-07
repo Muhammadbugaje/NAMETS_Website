@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AnnouncementDetail as Detail, apiAnnouncement } from '../lib/api'
+import ShareButton from '../components/ShareButton'
 
 const CATEGORIES: Record<string, string> = {
   general: 'General', ramadan: 'Ramadan', taaleem: 'Ta\u2019aleem', sale: 'Lapcoat / Sales',
@@ -18,8 +19,6 @@ export default function AnnouncementDetail() {
   if (error) return <p className="text-danger">{error}</p>
   if (!a) return <p>Loading…</p>
 
-  const url = encodeURIComponent(window.location.href)
-  const title = encodeURIComponent(a.title)
   return (
     <div className="announcement-detail-page">
       <div className="page-header">
@@ -38,17 +37,11 @@ export default function AnnouncementDetail() {
         <div className="content-text" dangerouslySetInnerHTML={{ __html: a.content }} />
       </article>
 
-      <div className="social-share">
-        <a className="share-icon whatsapp" href={`https://wa.me/?text=${title}%20${url}`} target="_blank" rel="noreferrer" aria-label="Share on WhatsApp"><i className="fab fa-whatsapp"></i></a>
-        <a className="share-icon twitter" href={`https://twitter.com/intent/tweet?text=${title}&url=${url}`} target="_blank" rel="noreferrer" aria-label="Share on Twitter"><i className="fab fa-twitter"></i></a>
-        <a className="share-icon facebook" href={`https://www.facebook.com/sharer/sharer.php?u=${url}`} target="_blank" rel="noreferrer" aria-label="Share on Facebook"><i className="fab fa-facebook-f"></i></a>
-        <a className="share-icon linkedin" href={`https://www.linkedin.com/shareArticle?mini=true&url=${url}&title=${title}`} target="_blank" rel="noreferrer" aria-label="Share on LinkedIn"><i className="fab fa-linkedin-in"></i></a>
-        <a className="share-icon telegram" href={`https://t.me/share/url?url=${url}&text=${title}`} target="_blank" rel="noreferrer" aria-label="Share on Telegram"><i className="fab fa-telegram-plane"></i></a>
+      <div className="detail-actions">
+        <Link to="/announcements" className="btn btn-secondary">← Back to Announcements</Link>
+        <ShareButton title={a.title} text={`NAMETS announcement: ${a.title}`} />
       </div>
 
-      <div className="back-link-wrapper">
-        <Link to="/announcements" className="btn btn-secondary">← Back to Announcements</Link>
-      </div>
     </div>
   )
 }

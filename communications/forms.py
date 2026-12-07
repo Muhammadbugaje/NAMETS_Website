@@ -196,13 +196,14 @@ class DonationCampaignForm(forms.ModelForm):
 class MosqueInfoForm(forms.ModelForm):
     class Meta:
         model = MosqueInfo
-        fields = ['location', 'description', 'imam_name', 'contact_email', 'contact_phone']
+        fields = ['location', 'description', 'imam_name', 'contact_email', 'contact_phone', 'photo']
         widgets = {
             'location': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
             'imam_name': forms.TextInput(attrs={'class': 'form-control'}),
             'contact_email': forms.EmailInput(attrs={'class': 'form-control'}),
             'contact_phone': forms.TextInput(attrs={'class': 'form-control'}),
+            'photo': forms.ClearableFileInput(attrs={'class': 'form-control'}),
         }
 
 

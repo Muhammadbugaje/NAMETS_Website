@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
+import EmptyState from '../components/EmptyState'
 import { useCachedData } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
-  apiBookings, apiFreeClaims, apiProfile, apiShopItem, apiSellableForms,
+  apiBooking, apiBookings, apiFreeClaims, apiProfile, apiShopItem, apiSellableForms,
   BookingItem, SellableForm, ShopItem, ShopItemDetail,
 } from '../lib/api'
 
@@ -33,6 +34,12 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
 }) {
   const csrf = useCsrf()
   const [qty, setQty] = useState(1)
+  const [name, setName] = useState(prefill.name)
+  const [email, setEmail] = useState(prefill.email)
+  const [phone, setPhone] = useState(prefill.phone)
+  useEffect(() => { if (!name && prefill.name) setName(prefill.name) }, [prefill.name, name])
+  useEffect(() => { if (!email && prefill.email) setEmail(prefill.email) }, [prefill.email, email])
+  useEffect(() => { if (!phone && prefill.phone) setPhone(prefill.phone) }, [prefill.phone, phone])
   const total = price * Math.max(1, qty || 1)
   return (
     <form method="post" action={action} className="order-form">
@@ -40,22 +47,22 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
       <div className="auth-field">
         <label htmlFor={`of-${prefix}-name`}>Full name</label>
         <input id={`of-${prefix}-name`} name={`${prefix}_name`} required autoComplete="name"
-               defaultValue={prefill.name} placeholder="Your full name" />
+               value={name} onChange={(e) => setName(e.target.value)} placeholder="Your full name" />
       </div>
       <div className="auth-field">
         <label htmlFor={`of-${prefix}-email`}>Email address</label>
         <input id={`of-${prefix}-email`} type="email" name={`${prefix}_email`} required autoComplete="email"
-               defaultValue={prefill.email} placeholder="you@example.com" />
+               value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
       </div>
       <div className="auth-field">
         <label htmlFor={`of-${prefix}-phone`}>Phone number</label>
         <input id={`of-${prefix}-phone`} name={`${prefix}_phone`} autoComplete="tel"
-               defaultValue={prefill.phone} placeholder="08012345678" />
+               value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08012345678" />
       </div>
       <div className="auth-field" style={{ maxWidth: 170 }}>
         <label htmlFor={`of-${prefix}-qty`}>Quantity</label>
         <input id={`of-${prefix}-qty`} type="number" name="quantity" required min={1}
-               max={maxQty} defaultValue={1} value={qty}
+               max={maxQty} value={qty}
                onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} />
       </div>
       <div className="order-form-foot">
@@ -94,38 +101,62 @@ export function ShopItemPage() {
   if (error) return <p className="text-danger">{error}</p>
   if (!data) return <p>Loading…</p>
   return (<>
-    <PageHero badge="NAMETS Shop" title={data.name} subtitle={`₦${Number(data.price).toLocaleString()} · ${data.stock} in stock`} />
-    <div className="glass-card card-reveal shop-detail-card">
-      {data.image && <img className="detail-img" src={data.image} alt={data.name} />}
-      <div className="card-body">
-        <p className="card-desc">{data.description}</p>
-        <OrderForm
-          action={`/business/shop/${data.id}/`}
-          prefix="buyer"
-          price={Number(data.price)}
-          maxQty={data.stock}
-          submitLabel={data.is_free ? 'Claim this item' : 'Continue to payment'}
-          prefill={prefill}
-        />
+    <div className="shop-detail-page">
+      <Link to="/business" className="back-link"><i className="fas fa-arrow-left"></i> Back to Business</Link>
+      <div className="detail-card card-reveal">
+        <div className="detail-image">
+          {data.image
+            ? <img src={data.image} alt={data.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />
+            : <div className="no-image">🛍️</div>}
+        </div>
+        <div className="detail-body">
+          <span className="category">{data.is_free ? 'Free Claim' : 'NAMETS Shop'}</span>
+          <h1>{data.name}</h1>
+          <div className="meta-list">
+            <span><i className="fas fa-box"></i> {data.stock} in stock</span>
+          </div>
+          <div className="big-price">
+            {data.is_free ? 'Free' : `₦${Number(data.price).toLocaleString()}`}
+          </div>
+          <p className="description">{data.description || 'No description provided.'}</p>
+          {data.stock > 0 ? (
+            <OrderForm
+              action={`/business/shop/${data.id}/`}
+              prefix="buyer"
+              price={Number(data.price)}
+              maxQty={data.stock}
+              submitLabel={data.is_free ? 'Claim this item' : 'Continue to payment'}
+              prefill={prefill}
+            />
+          ) : (
+            <div className="instructions"><strong>Out of stock.</strong> This item is currently unavailable — please check back later.</div>
+          )}
+        </div>
       </div>
     </div>
-    <div className="btn-row mt-md"><Link to="/business" className="btn btn-secondary">← Back to Business</Link></div>
   </>)
 }
 
-function ItemGrid({ items, href }: { items: ShopItem[]; href: (x: ShopItem) => string }) {
-  if (!items.length) return <div className="empty-state glass"><span className="empty-state-icon">🛒</span><h3>Nothing available right now</h3></div>
+function ItemGrid({ items }: { items: ShopItem[] }) {
+  if (!items.length) return (
+    <EmptyState icon="🎁" title="No free items right now"
+                message="Free claim items will appear here as soon as they are added." />
+  )
   return (
-    <div className="card-grid-2">
+    <div className="featured-grid">
       {items.map((x) => (
-        <div key={x.id} className="glass-card hover-lift card-reveal">
-          {x.image && <img className="card-img" src={x.image} alt={x.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />}
-          <div className="card-body">
-            <h3 className="card-title">{x.name}</h3>
-            <p className="card-desc">{x.description}</p>
+        <Link key={x.id} to={`/business/shop/${x.id}`} className="featured-card">
+          <div className="fc-image">
+            {x.image
+              ? <img src={x.image} alt={x.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              : '🎁'}
           </div>
-          <div className="card-footer"><a href={href(x)} className="btn btn-primary btn-sm">Open</a></div>
-        </div>
+          <div className="fc-body">
+            <div className="fc-name">{x.name}</div>
+            <div className="fc-price"><span className="free">🆓 Free</span></div>
+            <div className="fc-meta">{x.stock} available · Claim →</div>
+          </div>
+        </Link>
       ))}
     </div>
   )
@@ -134,75 +165,185 @@ function ItemGrid({ items, href }: { items: ShopItem[]; href: (x: ShopItem) => s
 export function FreeClaims() {
   const { data, error } = useCachedData<{ results: ShopItem[] }>('free-claims', apiFreeClaims)
   return (<>
-    <PageHero badge="NAMETS Shop" title="Free Claims" subtitle="Items you can claim at no cost." />
+    <PageHero badge="NAMETS Shop" title="Free Claims" subtitle="Items you can claim at no cost — while they last." />
     <Err e={error} />
-    {!data ? <p>Loading…</p> : <ItemGrid items={data.results} href={(x) => `/app/business/shop/${x.id}`} />}
+    {!data ? <p>Loading…</p> : <ItemGrid items={data.results} />}
   </>)
 }
 
+const fmtPrice = (n: string | number) => `₦${Number(n).toLocaleString()}`
+const fmtDate = (d: string | null) => d ? new Date(d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''
+const fmtTime = (d: string | null) => d ? new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''
+
 export function Bookings() {
-  const prefill = usePrefill()
   const { data, error } = useCachedData<{ results: BookingItem[] }>('bookings', apiBookings)
   return (<>
-    <PageHero badge="NAMETS Business" title="Bookings" subtitle="Reserve your spot for NAMETS programs." />
-    <Err e={error} />
-    {!data ? <p>Loading…</p> : (
-      <div className="card-grid-2">
-        {data.results.map((b) => (
-          <div key={b.id} className="glass-card hover-lift card-reveal">
-            {b.image && <img className="card-img" src={b.image} alt={b.title} />}
-            <div className="card-body">
-              <span className="card-meta">{b.date_time ? new Date(b.date_time).toLocaleString() : ''} · {b.available} left</span>
-              <h3 className="card-title">{b.title}</h3>
-              <p className="card-desc">{b.description}</p>
-              <p className="card-meta">₦{Number(b.price).toLocaleString()}</p>
-              <details className="bk-details mt-md">
-                <summary className="btn btn-primary btn-sm">Book this spot</summary>
-                <OrderForm
-                  action={`/business/bookings/${b.id}/`}
-                  prefix="booker"
-                  price={Number(b.price)}
-                  maxQty={b.available}
-                  submitLabel={Number(b.price) === 0 ? 'Book for free' : 'Continue to payment'}
-                  prefill={prefill}
-                />
-              </details>
-            </div>
-          </div>
-        ))}
+    <div className="bookings-page">
+      <div className="bookings-hero">
+        <span className="hero-badge">Bookings &amp; Tickets</span>
+        <h1>🎟️ Bookings &amp; Tickets</h1>
+        <p>Browse available events, workshops, and travel bookings.</p>
       </div>
-    )}
+      <Err e={error} />
+      {!data ? <p>Loading…</p> : !data.results.length ? (
+        <EmptyState icon="🎟️" title="No bookings available"
+                    message="Check back later for upcoming events and travel slots." />
+      ) : (
+        <div className="bookings-grid">
+          {data.results.map((b) => (
+            <Link key={b.id} to={`/business/bookings/${b.id}`} className="booking-card card-reveal">
+              <div className="image">
+                {b.image
+                  ? <img src={b.image} alt={b.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                  : <div className="no-image">🎟️</div>}
+                {b.category_display && <span className="category-badge">{b.category_display}</span>}
+              </div>
+              <div className="body">
+                <div className="title">{b.title}</div>
+                <div className="meta">
+                  {b.date_time && <span><i className="far fa-calendar-alt"></i> {fmtDate(b.date_time)}</span>}
+                  {b.date_time && <span><i className="far fa-clock"></i> {fmtTime(b.date_time)}</span>}
+                  {(b.venue || b.location) && <span><i className="fas fa-map-marker-alt"></i> {(b.venue || b.location)}</span>}
+                </div>
+                <div className="desc">{b.description || 'No description provided.'}</div>
+                <div className="footer">
+                  <span className="price">{fmtPrice(b.price)}</span>
+                  <span className="btn-book">Book →</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="mt-md"><Link to="/business" className="btn btn-secondary">← Back to Business</Link></div>
+    </div>
+  </>)
+}
+
+export function BookingDetail() {
+  const { id } = useParams()
+  const prefill = usePrefill()
+  const { data, error } = useCachedData<BookingItem>(`booking-${id}`, () => apiBooking(Number(id)))
+  if (error) return <p className="text-danger">{error}</p>
+  if (!data) return <p>Loading…</p>
+  const venue = data.venue || data.location
+  return (<>
+    <div className="booking-detail-page">
+      <Link to="/business/bookings" className="back-link"><i className="fas fa-arrow-left"></i> Back to Bookings</Link>
+      <div className="detail-card card-reveal">
+        <div className="detail-image">
+          {data.image
+            ? <img src={data.image} alt={data.title} onError={(e) => { e.currentTarget.style.display = 'none' }} />
+            : <div className="no-image">🎟️</div>}
+        </div>
+        <div className="detail-body">
+          <span className="category">{data.category_display || 'Booking'}</span>
+          <h1>{data.title}</h1>
+          <div className="meta-list">
+            {data.date_time && <span><i className="far fa-calendar-alt"></i> {new Date(data.date_time).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}</span>}
+            {data.date_time && <span><i className="far fa-clock"></i> {fmtTime(data.date_time)}</span>}
+            {venue && <span><i className="fas fa-map-marker-alt"></i> {venue}</span>}
+            <span><i className="fas fa-ticket-alt"></i> {data.available} left</span>
+          </div>
+          <div className="big-price">{fmtPrice(data.price)}</div>
+          <p className="description">{data.description || 'No description provided.'}</p>
+          {data.instructions && (
+            <div className="instructions"><strong>📌 Important:</strong> {data.instructions}</div>
+          )}
+          {data.available > 0 ? (
+            <OrderForm
+              action={`/business/bookings/${data.id}/`}
+              prefix="booker"
+              price={Number(data.price)}
+              maxQty={data.available}
+              submitLabel={Number(data.price) === 0 ? 'Book for free' : 'Continue to payment'}
+              prefill={prefill}
+            />
+          ) : (
+            <div className="instructions"><strong>Sold out.</strong> This booking is no longer available.</div>
+          )}
+        </div>
+      </div>
+    </div>
   </>)
 }
 
 export function SellableForms() {
-  const prefill = usePrefill()
   const { data, error } = useCachedData<{ results: SellableForm[] }>('sellable-forms', apiSellableForms)
   return (<>
-    <PageHero badge="NAMETS Business" title="Forms" subtitle="Purchase official NAMETS forms." />
-    <Err e={error} />
-    {!data ? <p>Loading…</p> : (
-      <div className="card-grid-2">
-        {data.results.map((x) => (
-          <div key={x.id} className="glass-card hover-lift card-reveal">
-            <div className="card-body">
-              <h3 className="card-title">{x.title}</h3>
-              <p className="card-desc">{x.description}</p>
-              <p className="card-meta">₦{Number(x.price).toLocaleString()}</p>
-              <details className="bk-details mt-md">
-                <summary className="btn btn-primary btn-sm">Purchase form</summary>
-                <OrderForm
-                  action={`/business/forms/${x.id}/purchase/`}
-                  prefix="buyer"
-                  price={Number(x.price)}
-                  submitLabel="Continue to payment"
-                  prefill={prefill}
-                />
-              </details>
-            </div>
-          </div>
-        ))}
+    <div className="forms-page">
+      <div className="forms-hero">
+        <span className="hero-badge">Paid Forms</span>
+        <h1>📄 Forms &amp; Registration</h1>
+        <p>Purchase access to registration forms and applications.</p>
       </div>
-    )}
+      <Err e={error} />
+      {!data ? <p>Loading…</p> : !data.results.length ? (
+        <EmptyState icon="📄" title="No forms available"
+                    message="Check back later for available forms." />
+      ) : (
+        <div className="forms-grid">
+          {data.results.map((x) => (
+            <Link key={x.id} to={`/business/forms/${x.id}`} className="form-card card-reveal">
+              {x.image ? (
+                <div className="form-card-image">
+                  <img src={x.image} alt={x.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                </div>
+              ) : (
+                <div className="icon">📄</div>
+              )}
+              <div className="title">{x.title}</div>
+              <div className="desc">{x.description || 'Click to purchase and get access.'}</div>
+              <div className="price">{fmtPrice(x.price)}</div>
+              <span className="btn-buy">Purchase →</span>
+              <div className="methods">Secure payment via Paystack</div>
+            </Link>
+          ))}
+        </div>
+      )}
+      <div className="mt-md"><Link to="/business" className="btn btn-secondary">← Back to Business</Link></div>
+    </div>
+  </>)
+}
+
+export function SellableFormDetail() {
+  const { id } = useParams()
+  const prefill = usePrefill()
+  const { data, error } = useCachedData<{ results: SellableForm[] }>('sellable-forms', apiSellableForms)
+  if (error) return <p className="text-danger">{error}</p>
+  if (!data) return <p>Loading…</p>
+  const form = data.results.find((x) => x.id === Number(id))
+  if (!form) return (<>
+    <div className="form-detail-page">
+      <Link to="/business/forms" className="back-link"><i className="fas fa-arrow-left"></i> Back to Forms</Link>
+      <EmptyState icon="📄" title="Form not found" message="This form is no longer available. Browse the other forms instead.">
+        <Link to="/business/forms" className="btn btn-primary btn-sm">← All Forms</Link>
+      </EmptyState>
+    </div>
+  </>)
+  return (<>
+    <div className="form-detail-page">
+      <Link to="/business/forms" className="back-link"><i className="fas fa-arrow-left"></i> Back to Forms</Link>
+      <div className="detail-card card-reveal">
+        <div className="detail-image">
+          {form.image
+            ? <img src={form.image} alt={form.title} onError={(e) => { e.currentTarget.style.display = 'none' }} />
+            : <div className="no-image">📄</div>}
+        </div>
+        <div className="detail-body">
+          <span className="category">Paid Form</span>
+          <h1>{form.title}</h1>
+          <div className="big-price">{fmtPrice(form.price)}</div>
+          <p className="description">{form.description || 'Click to purchase and get access.'}</p>
+          <OrderForm
+            action={`/business/forms/${form.id}/purchase/`}
+            prefix="buyer"
+            price={Number(form.price)}
+            submitLabel="Continue to payment"
+            prefill={prefill}
+          />
+        </div>
+      </div>
+    </div>
   </>)
 }

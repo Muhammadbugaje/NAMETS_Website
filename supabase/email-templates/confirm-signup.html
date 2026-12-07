@@ -1,0 +1,74 @@
+<!-- NAMETS: Confirm signup email template for Supabase Auth.
+     Subject: Marhaba! Verify your NAMETS email
+     Paste into Supabase Dashboard → Authentication → Email Templates → Confirm signup.
+     Update the logo URL domain if the public site domain changes. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Verify your NAMETS email</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f2f5f1;font-family:Arial,Helvetica,sans-serif;color:#14231c;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f2f5f1;padding:28px 14px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:24px;overflow:hidden;border:1px solid #dce6df;">
+          <tr>
+            <td style="background-color:#0F3D2E;padding:26px 28px;text-align:center;">
+              <img src="https://namets-web.muhammad-iliyasu2348.workers.dev/static/images/logo/namets-mark.png" width="72" height="72" alt="NAMETS crest" style="display:block;margin:0 auto 10px;border:0;">
+              <div style="color:#ffffff;font-size:22px;font-weight:bold;letter-spacing:2px;">NAMETS</div>
+              <div style="color:#C8A951;font-size:11px;letter-spacing:2px;margin-top:4px;">TECHNOLOGY FOR CREATIVE ISLAMIC LIFE</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:32px 34px 8px 34px;">
+              <h1 style="margin:0 0 14px 0;font-size:26px;line-height:1.25;color:#0F3D2E;">
+                Marhaba{{ if .Data.full_name }}, {{ .Data.full_name }}{{ end }} — welcome to NAMETS!
+              </h1>
+              <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#3d4a43;">
+                Assalamu Alaikum, and welcome to the National Association of Muslim Engineering and Technology Students.
+                We are delighted to have you join our community of faith, knowledge, and service at Ahmadu Bello University, Zaria.
+              </p>
+              <p style="margin:0 0 14px 0;font-size:15px;line-height:1.65;color:#3d4a43;">
+                To finish creating your account and unlock your personal dashboard — results, tutorial reminders,
+                purchases, applications, and answers to your questions — please verify your email address:
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:12px 34px 6px 34px;">
+              <a href="{{ .ConfirmationURL }}" target="_blank"
+                 style="display:inline-block;background-color:#166e4e;color:#ffffff;text-decoration:none;font-weight:bold;font-size:16px;padding:15px 34px;border-radius:999px;">
+                Verify your email
+              </a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:16px 34px 4px 34px;">
+              <p style="margin:0;font-size:13px;line-height:1.6;color:#718076;">
+                If the button does not work, copy and paste this link into your browser:
+              </p>
+              <p style="margin:6px 0 0 0;font-size:12px;line-height:1.5;word-break:break-all;">
+                <a href="{{ .ConfirmationURL }}" style="color:#8a6a1a;">{{ .ConfirmationURL }}</a>
+              </p>
+              <p style="margin:16px 0 0 0;font-size:13px;line-height:1.6;color:#718076;">
+                This link was sent to <strong style="color:#3d4a43;">{{ .Email }}</strong> and will expire soon.
+                If you did not create a NAMETS account, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:22px 34px 30px 34px;">
+              <div style="border-top:1px solid #e3eae4;padding-top:16px;font-size:12px;line-height:1.6;color:#8a9b95;text-align:center;">
+                NAMETS · Faculty of Engineering, Ahmadu Bello University, Zaria<br>
+                “Technology for Creative Islamic Life”
+              </div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

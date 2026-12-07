@@ -1,7 +1,7 @@
-import { FormEvent, KeyboardEvent, useState } from 'react'
+import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import { config } from '../lib/config'
+import { appUrl, config } from '../lib/config'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -39,6 +39,8 @@ interface Props {
   fullPage?: boolean
 }
 
+type BusyAction = 'login' | 'signup' | 'google' | null
+
 export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = false }: Props) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
   const [name, setName] = useState('')
@@ -46,10 +48,21 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   const [password, setPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
   const [caps, setCaps] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [busyAction, setBusyAction] = useState<BusyAction>(null)
   const [message, setMessage] = useState('')
   const [kind, setKind] = useState<'error' | 'ok'>('error')
+  const [awaiting, setAwaiting] = useState(false)
+  const [resendBusy, setResendBusy] = useState(false)
+  const [cooldown, setCooldown] = useState(0)
   const navigate = useNavigate()
+
+  const busy = busyAction !== null
+
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const t = window.setTimeout(() => setCooldown((c) => Math.max(0, c - 1)), 1000)
+    return () => window.clearTimeout(t)
+  }, [cooldown])
 
   if (!supabase) {
     return <p className="auth-note">Sign-in is not configured on this deployment yet.</p>
@@ -61,6 +74,8 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     { label: 'Upper & lower case', ok: /[A-Z]/.test(password) && /[a-z]/.test(password) },
   ]
   const strength = checks.filter((c) => c.ok).length
+  const firstName = name.trim().split(/\s+/).filter(Boolean)[0] || ''
+  const verifyRedirect = appUrl('/dashboard?welcome=1')
 
   function capsCheck(e: KeyboardEvent) {
     try { setCaps(Boolean(e.getModifierState?.('CapsLock'))) } catch { /* noop */ }
@@ -71,13 +86,28 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     else navigate('/dashboard')
   }
 
+  function showVerify(sentMessage: string) {
+    setAwaiting(true)
+    setKind('ok')
+    setMessage(sentMessage)
+    setCooldown(60)
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true); setMessage('')
+    if (busy) return
+    setBusyAction(mode); setMessage(''); setAwaiting(false)
     try {
       if (mode === 'login') {
         const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
-        if (error) { setKind('error'); setMessage(error.message); return }
+        if (error) {
+          if (/not confirmed|email not confirmed/i.test(error.message)) {
+            showVerify('Your email is not verified yet — we can send a fresh verification link below.')
+          } else {
+            setKind('error'); setMessage(error.message)
+          }
+          return
+        }
         finish()
       } else {
         const { data, error } = await supabase!.auth.signUp({
@@ -85,20 +115,49 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           password,
           options: {
             data: { full_name: name.trim() },
-            emailRedirectTo: `${window.location.origin}/app/dashboard`,
+            // Always the canonical public HTTPS origin — never localhost.
+            emailRedirectTo: verifyRedirect,
           },
         })
         if (error) { setKind('error'); setMessage(error.message); return }
         if (data.session) { finish(); return }
-        setKind('ok')
-        setMessage('Account created. Please check your email to confirm your address, then sign in — your dashboard will ask you to complete your profile.')
+        showVerify('We sent a verification link to your email. Open it to finish creating your NAMETS account.')
       }
     } finally {
-      setBusy(false)
+      setBusyAction(null)
+    }
+  }
+
+  async function resend() {
+    if (!supabase || resendBusy || cooldown > 0) return
+    setResendBusy(true); setMessage('')
+    try {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+        options: { emailRedirectTo: verifyRedirect },
+      })
+      if (error) {
+        if (/already.*confirm|confirmed/i.test(error.message)) {
+          setKind('ok')
+          setMessage('This email is already verified — sign in to continue.')
+          setAwaiting(false)
+          setMode('login')
+        } else {
+          setKind('error'); setMessage(error.message)
+        }
+        return
+      }
+      setKind('ok')
+      setMessage('A fresh verification link is on its way. Please check your inbox (and spam folder).')
+      setCooldown(60)
+    } finally {
+      setResendBusy(false)
     }
   }
 
   async function google() {
+    if (busy) return
     setMessage('')
     // If the Google provider isn't enabled on the Supabase project yet,
     // fail politely here instead of bouncing to Supabase's raw error page.
@@ -113,101 +172,175 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
         return
       }
     } catch { /* fall through to the OAuth attempt */ }
-    setBusy(true)
+    setBusyAction('google')
     const { error } = await supabase!.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/app/dashboard` },
+      options: { redirectTo: appUrl('/dashboard') },
     })
-    if (error) { setKind('error'); setMessage(error.message); setBusy(false) }
+    if (error) { setKind('error'); setMessage(error.message); setBusyAction(null) }
+  }
+
+  function switchMode(next: AuthMode) {
+    setMode(next)
+    setMessage('')
+    setAwaiting(false)
   }
 
   const isLogin = mode === 'login'
+  const busyTitle = busyAction === 'google'
+    ? 'Connecting to Google…'
+    : busyAction === 'signup'
+      ? 'Creating your account…'
+      : 'Signing you in…'
+  const busySub = busyAction === 'signup'
+    ? 'Sending your verification email — just a moment…'
+    : busyAction === 'google'
+      ? 'You will return to NAMETS right after.'
+      : 'Welcome back to NAMETS'
 
   return (
     <div className="auth-form">
-      <div className="auth-form-head">
-        <h2>{isLogin ? 'Welcome back' : 'Create your account'}</h2>
-        <p>{isLogin
-          ? 'Sign in to your NAMETS dashboard — results, subscriptions and applications in one place.'
-          : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>
-      </div>
-
-      <button type="button" className="auth-google" onClick={google} disabled={busy}>
-        <GoogleMark /> Continue with Google
-      </button>
-      <div className="auth-divider" aria-hidden="true"><span>or with email</span></div>
-
-      <form onSubmit={submit} noValidate={false}>
-        {!isLogin && (
-          <div className="auth-field">
-            <label htmlFor="auth-name">Full name</label>
-            <input id="auth-name" type="text" autoComplete="name" required
-                   placeholder="e.g. Fatima Bello" value={name}
-                   onChange={(e) => setName(e.target.value)} />
+      {busy && (
+        <div className="auth-loading-overlay" role="status" aria-live="polite">
+          <div className="auth-loading-crest">
+            <img src="/static/images/logo/namets-mark.svg" alt="" aria-hidden="true" />
+            <span className="auth-loading-ring" aria-hidden="true"></span>
           </div>
-        )}
-        <div className="auth-field">
-          <label htmlFor="auth-email">Email address</label>
-          <input id="auth-email" type="email" autoComplete="email" required
-                 placeholder="you@example.com" value={email}
-                 onChange={(e) => setEmail(e.target.value)} />
+          <strong>{busyTitle}</strong>
+          <span>{busySub}</span>
         </div>
-        <div className="auth-field">
-          <label htmlFor="auth-password">Password</label>
-          <div className="pw-wrap">
-            <input id="auth-password" type={showPw ? 'text' : 'password'}
-                   autoComplete={isLogin ? 'current-password' : 'new-password'}
-                   required minLength={isLogin ? undefined : 8}
-                   placeholder={isLogin ? 'Your password' : 'Create a password (min. 8 characters)'}
-                   value={password} onChange={(e) => setPassword(e.target.value)}
-                   onKeyUp={capsCheck} onKeyDown={capsCheck} />
-            <button type="button" className="pw-eye" tabIndex={-1}
-                    aria-label={showPw ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPw((v) => !v)}>
-              <EyeIcon open={showPw} />
-            </button>
-          </div>
-          {caps && <p className="auth-hint warn">Caps Lock is on</p>}
-          {!isLogin && password && (
-            <div className="pw-strength" aria-label={`Password strength ${strength} of 3`}>
-              {[0, 1, 2].map((i) => (
-                <span key={i} className={`pw-bar${i < strength ? ' on' : ''}`} />
-              ))}
-              <span className="pw-checks">
-                {checks.map((c) => (
-                  <span key={c.label} className={c.ok ? 'ok' : ''}>{c.ok ? '✓ ' : ''}{c.label}</span>
-                ))}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {isLogin && (
-          <div className="auth-row-end">
-            {fullPage
-              ? <Link to="/forgot-password">Forgot password?</Link>
-              : <button type="button" className="linklike" onClick={() => navigate('/forgot-password')}>Forgot password?</button>}
-          </div>
-        )}
-
-        <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
-          {busy ? (isLogin ? 'Signing in…' : 'Creating account…')
-            : isLogin ? 'Sign in' : 'Create account'}
-        </button>
-      </form>
-
-      {message && (
-        <p className={kind === 'error' ? 'auth-error' : 'auth-ok'} role={kind === 'error' ? 'alert' : 'status'}>
-          {message}
-        </p>
       )}
 
-      <p className="auth-switch">
-        {isLogin ? <>New to NAMETS?{' '}
-          <button type="button" className="linklike" onClick={() => { setMode('signup'); setMessage('') }}>Create an account</button></>
-        : <>Already have an account?{' '}
-          <button type="button" className="linklike" onClick={() => { setMode('login'); setMessage('') }}>Sign in</button></>}
-      </p>
+      {awaiting ? (
+        <div className="verify-panel">
+          <div className="verify-badge" aria-hidden="true">
+            <img src="/static/images/logo/namets-mark.svg" alt="" />
+            <span className="verify-ring"></span>
+          </div>
+          <div className="auth-form-head" style={{ marginBottom: 0 }}>
+            <h2>Marhaba{firstName ? `, ${firstName}` : ''} — welcome to NAMETS!</h2>
+            <p>
+              We sent a verification email to <strong>{email.trim() || 'your email address'}</strong>.
+              Open it and tap <strong>Verify your email</strong> to finish creating your account.
+            </p>
+          </div>
+          <ol className="verify-steps">
+            <li>Open the email from NAMETS (check spam/promotions if it is missing).</li>
+            <li>Tap <strong>Verify your email</strong> — the link opens NAMETS securely over HTTPS.</li>
+            <li>Complete your profile and everything links to you automatically.</li>
+          </ol>
+          {message && (
+            <p className={kind === 'error' ? 'auth-error' : 'auth-ok'} role={kind === 'error' ? 'alert' : 'status'}>
+              {message}
+            </p>
+          )}
+          <button type="button" className="btn btn-primary auth-submit" onClick={resend}
+                  disabled={resendBusy || cooldown > 0}>
+            {resendBusy && <span className="btn-spinner" aria-hidden="true"></span>}
+            {resendBusy ? 'Sending…' : cooldown > 0 ? `Resend verification email (${cooldown}s)` : 'Resend verification email'}
+          </button>
+          <p className="auth-hint" style={{ marginTop: 12 }}>
+            Already verified?{' '}
+            <button type="button" className="linklike" onClick={() => switchMode('login')}>Sign in</button>
+            {' · '}
+            <button type="button" className="linklike" onClick={() => setAwaiting(false)}>Use a different email</button>
+          </p>
+          <p className="auth-hint">If an account already exists for this email, sign in instead — verification emails are only sent for new accounts.</p>
+        </div>
+      ) : (<>
+        <div className="auth-form-head">
+          <h2>{isLogin ? 'Welcome back' : 'Create your account'}</h2>
+          <p>{isLogin
+            ? 'Sign in to your NAMETS dashboard — results, subscriptions and applications in one place.'
+            : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>
+        </div>
+
+        <button type="button" className="auth-google" onClick={google} disabled={busy}>
+          {busyAction === 'google'
+            ? <span className="btn-spinner dark" aria-hidden="true"></span>
+            : <GoogleMark />}
+          {busyAction === 'google' ? 'Connecting…' : 'Continue with Google'}
+        </button>
+        <div className="auth-divider" aria-hidden="true"><span>or with email</span></div>
+
+        <form onSubmit={submit} noValidate={false}>
+          {!isLogin && (
+            <div className="auth-field">
+              <label htmlFor="auth-name">Full name</label>
+              <input id="auth-name" type="text" autoComplete="name" required
+                     placeholder="e.g. Fatima Bello" value={name}
+                     onChange={(e) => setName(e.target.value)} />
+            </div>
+          )}
+          <div className="auth-field">
+            <label htmlFor="auth-email">Email address</label>
+            <input id="auth-email" type="email" autoComplete="email" required
+                   placeholder="you@example.com" value={email}
+                   onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <div className="auth-field">
+            <label htmlFor="auth-password">Password</label>
+            <div className="pw-wrap">
+              <input id="auth-password" type={showPw ? 'text' : 'password'}
+                     autoComplete={isLogin ? 'current-password' : 'new-password'}
+                     required minLength={isLogin ? undefined : 8}
+                     placeholder={isLogin ? 'Your password' : 'Create a password (min. 8 characters)'}
+                     value={password} onChange={(e) => setPassword(e.target.value)}
+                     onKeyUp={capsCheck} onKeyDown={capsCheck} />
+              <button type="button" className="pw-eye" tabIndex={-1}
+                      aria-label={showPw ? 'Hide password' : 'Show password'}
+                      onClick={() => setShowPw((v) => !v)}>
+                <EyeIcon open={showPw} />
+              </button>
+            </div>
+            {caps && <p className="auth-hint warn">Caps Lock is on</p>}
+            {!isLogin && password && (
+              <div className="pw-strength" aria-label={`Password strength ${strength} of 3`}>
+                {[0, 1, 2].map((i) => (
+                  <span key={i} className={`pw-bar${i < strength ? ' on' : ''}`} />
+                ))}
+                <span className="pw-checks">
+                  {checks.map((c) => (
+                    <span key={c.label} className={c.ok ? 'ok' : ''}>{c.ok ? '✓ ' : ''}{c.label}</span>
+                  ))}
+                </span>
+              </div>
+            )}
+          </div>
+
+          {isLogin && (
+            <div className="auth-row-end">
+              {fullPage
+                ? <Link to="/forgot-password">Forgot password?</Link>
+                : <button type="button" className="linklike" onClick={() => navigate('/forgot-password')}>Forgot password?</button>}
+            </div>
+          )}
+
+          <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+            {busy && <span className="btn-spinner" aria-hidden="true"></span>}
+            {busy ? (isLogin ? 'Signing in…' : 'Creating account…')
+              : isLogin ? 'Sign in' : 'Create account'}
+          </button>
+          {!isLogin && (
+            <p className="auth-hint" style={{ marginTop: 10, textAlign: 'center' }}>
+              We will email you a secure verification link to confirm your address.
+            </p>
+          )}
+        </form>
+
+        {message && (
+          <p className={kind === 'error' ? 'auth-error' : 'auth-ok'} role={kind === 'error' ? 'alert' : 'status'}>
+            {message}
+          </p>
+        )}
+
+        <p className="auth-switch">
+          {isLogin ? <>New to NAMETS?{' '}
+            <button type="button" className="linklike" onClick={() => switchMode('signup')}>Create an account</button></>
+          : <>Already have an account?{' '}
+            <button type="button" className="linklike" onClick={() => switchMode('login')}>Sign in</button></>}
+        </p>
+      </>)}
     </div>
   )
 }

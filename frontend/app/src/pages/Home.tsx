@@ -128,25 +128,6 @@ function SubscribeCard() {
 export default function Home() {
   const { data, error } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
-  const [lightbox, setLightbox] = useState<number | null>(null)
-
-  useEffect(() => {
-    if (lightbox === null) return
-    const imgs = data?.recent_gallery_images ?? []
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null)
-      if (e.key === 'ArrowRight') setLightbox((i) => (i === null ? i : (i + 1) % imgs.length))
-      if (e.key === 'ArrowLeft') setLightbox((i) => (i === null ? i : (i - 1 + imgs.length) % imgs.length))
-    }
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [lightbox, data?.recent_gallery_images])
-
-
 
   useEffect(() => {
     const n = data?.hero_slides?.length ?? 0
@@ -334,7 +315,7 @@ export default function Home() {
           <div className="glass session-list card-reveal" style={{ padding: '20px 24px' }}>
             <ul style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               {data.upcoming_sessions.map((s) => (
-                <li key={s.id} style={{ fontSize: 14, color: '#1A1A1A' }}>
+                <li key={s.id} style={{ fontSize: 14 }}>
                   <strong>{s.date}</strong> – {s.course} at {s.location}
                 </li>
               ))}
@@ -428,17 +409,27 @@ export default function Home() {
         <section className="home-gallery reveal">
           <div className="section-heading reveal"><h2>Recent Moments</h2><div className="section-heading-line"></div></div>
           <div className="g-grid">
-            {data.recent_gallery_images.slice(0, 7).map((g, gi) => (
-              <button key={g.id} type="button" className="g-tile" onClick={() => setLightbox(gi)}
-                      aria-label={`Enlarge photo${g.caption ? ': ' + g.caption : ''}`}>
-                <img src={g.image} alt={g.caption || g.gallery} loading="lazy"
+            {data.recent_gallery_images.slice(0, 7).map((g) => {
+              const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
+              return (
+              <Link key={g.id} to={g.gallery_id ? `/gallery/${g.gallery_id}` : '/gallery'}
+                      className="g-tile"
+                      aria-label={`View album: ${g.gallery || 'NAMETS gallery'}`}>
+                <img src={g.image} alt={caption} loading="lazy"
                      onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
                 <span className="g-tile-cap">
-                  <span>{g.caption || g.gallery || 'NAMETS moment'}</span>
-                  <span className="g-tile-view"><i className="fas fa-expand"></i></span>
+                  <span>
+                    <span>
+                      <span className="g-tile-album">{g.gallery || 'Gallery'}</span>
+                      <span>{caption}</span>
+                    </span>
+                    <span className="g-tile-view"><i className="fas fa-arrow-right"></i></span>
+                  </span>
+                  <span className="g-tile-cta"><i className="fas fa-folder-open"></i> View album</span>
                 </span>
-              </button>
-            ))}
+              </Link>
+              )
+            })}
           </div>
           <div className="text-center mt-md"><Link to="/gallery" className="btn btn-secondary">View Full Gallery →</Link></div>
         </section>
@@ -446,33 +437,6 @@ export default function Home() {
 
       <SubscribeCard />
 
-      {lightbox !== null && data?.recent_gallery_images?.[lightbox] && (
-        <div className="lightbox-backdrop" role="dialog" aria-modal="true"
-             aria-label="Gallery photo viewer" onClick={() => setLightbox(null)}>
-          <figure className="lightbox-card" onClick={(e) => e.stopPropagation()}>
-            <img src={data.recent_gallery_images[lightbox].image}
-                 alt={data.recent_gallery_images[lightbox].caption || 'Gallery photo'} />
-            <figcaption>
-              <span>{data.recent_gallery_images[lightbox].caption || 'NAMETS moment'}</span>
-              <span className="lightbox-count">
-                {lightbox + 1} / {data.recent_gallery_images.length}
-              </span>
-            </figcaption>
-            <button type="button" className="lightbox-nav prev" aria-label="Previous photo"
-                    onClick={() => setLightbox((lightbox - 1 + data.recent_gallery_images!.length) % data.recent_gallery_images!.length)}>
-              <i className="fas fa-chevron-left"></i>
-            </button>
-            <button type="button" className="lightbox-nav next" aria-label="Next photo"
-                    onClick={() => setLightbox((lightbox + 1) % data.recent_gallery_images!.length)}>
-              <i className="fas fa-chevron-right"></i>
-            </button>
-            <button type="button" className="lightbox-close" aria-label="Close viewer"
-                    onClick={() => setLightbox(null)}>
-              <i className="fas fa-times"></i>
-            </button>
-          </figure>
-        </div>
-      )}
     </>
   )
 }

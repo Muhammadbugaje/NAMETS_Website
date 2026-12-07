@@ -8,6 +8,7 @@ import {
   LostFoundItem, MagazineItem, MosqueInfo, Patron, PrayerDay, QuestionItem,
 } from '../lib/api'
 import { useCachedData } from '../lib/cache'
+import EmptyState from '../components/EmptyState'
 
 function useData<T>(key: string, load: () => Promise<T>) {
   // Cache-backed: revisits paint instantly from sessionStorage, then refresh.
@@ -51,7 +52,10 @@ export function Patrons() {
             </Link>
           ))}
         </div>
-        {!data.results.length && <p className="text-muted">Patron profiles will appear here soon.</p>}
+        {!data.results.length && (
+          <EmptyState icon="🤲" title="No patron profiles yet"
+                      message="Patron profiles will appear here once they are published." />
+        )}
       </div>
     )}
   </>)
@@ -173,6 +177,10 @@ export function Developers() {
             </div>
           </div>
         ))}
+        {!data.results.length && (
+          <EmptyState icon="💻" title="Developer credits not yet added"
+                      message="The team behind the NAMETS platform will be credited here soon." />
+        )}
       </div>
     )}
   </>)
@@ -352,32 +360,182 @@ export function About() {
 
 export function Questions() {
   const { data, error } = useData('questions', apiQuestions)
+  const [category, setCategory] = useState('')
+  const all = data?.results ?? []
+  const categories = [...new Set(all.map((q) => q.category).filter(Boolean))]
+  const countFor = (c: string) => c ? all.filter((q) => q.category === c).length : all.length
+  const items = category ? all.filter((q) => q.category === category) : all
   return (<>
-    <PageHero badge="Ask & Learn" title="Q&A" subtitle="Questions from the community, answered by NAMETS." />
-    <ErrorLine error={error} />
-    {!data ? <Loading /> : (
-      <div className="card-grid-1">
-        {data.results.map((q: QuestionItem) => (
-          <div key={q.id} className="glass-card card-reveal">
-            <div className="card-body">
-              {q.category && <span className="card-meta">{q.category}</span>}
-              <h3 className="card-title">{q.question_text}</h3>
-              <p className="card-desc">Asked by {q.name}</p>
-            </div>
-          </div>
-        ))}
+    <div className="questions-page">
+      <PageHero badge="Ask & Learn" title="Questions & Answers" subtitle="Questions from the community, answered by NAMETS." />
+      <ErrorLine error={error} />
+      <div className="qa-filter-bar">
+        <label htmlFor="qa-category">Filter by category</label>
+        <select id="qa-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+          <option value="">All categories ({all.length})</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>{c} ({countFor(c)})</option>
+          ))}
+        </select>
+        <span className="result-count">{items.length} question{items.length === 1 ? '' : 's'}</span>
+        <Link to="/ask" className="btn btn-primary btn-sm" style={{ marginLeft: 'auto' }}>Ask a Question</Link>
       </div>
-    )}
-    <div className="mt-md"><Link to="/ask" className="btn btn-primary">Ask a Question</Link></div>
+      {!data ? <Loading /> : !items.length ? (
+        <EmptyState
+          icon="💬"
+          title={category ? `No ${category} questions yet` : 'No questions yet'}
+          message={category
+            ? 'Be the first to ask in this category — our team answers regularly.'
+            : 'Questions from the community will appear here once they are answered. Ask the first one!'}
+        >
+          <Link to="/ask" className="btn btn-primary btn-sm">Ask a Question</Link>
+        </EmptyState>
+      ) : (
+        <div className="qa-list">
+          {items.map((q: QuestionItem) => (
+            <article key={q.id} className="qa-item card-reveal">
+              <div className="question">
+                <p className="question-meta">
+                  Asked by {q.name}
+                  {q.submitted_at ? ` · ${new Date(q.submitted_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
+                </p>
+                <h3 className="qa-question-text">{q.question_text}</h3>
+                {q.category && <span className="category-tag">{q.category}</span>}
+              </div>
+              {q.answer?.trim() ? (
+                <div className="answer">
+                  <span className="answer-label">
+                    <i className="fas fa-check-circle"></i> Answered by NAMETS
+                    {q.answered_at ? ` · ${new Date(q.answered_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}` : ''}
+                  </span>
+                  <p className="answer-text">{q.answer}</p>
+                </div>
+              ) : (
+                <p className="qa-pending-note">Answer coming soon — thank you for asking.</p>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
   </>)
+}
+
+function albumMedia(g: GalleryItem) {
+  const unique = [...new Set((g.images ?? []).map((i) => i.image).filter(Boolean))]
+  const main = g.cover_image || unique[0] || ''
+  const rest = unique.filter((src) => src !== main)
+  return { main, rest, total: g.images?.length ?? unique.length }
 }
 
 export function Gallery() {
   const { data, error } = useData('gallery', apiGallery)
-  const [albumId, setAlbumId] = useState<number | null>(null)
-  const [lightbox, setLightbox] = useState<number | null>(null)
+  const [previewId, setPreviewId] = useState<number | null>(null)
   const albums = data?.results ?? []
-  const album = albums.find((g) => g.id === albumId) ?? null
+  const preview = albums.find((g) => g.id === previewId) ?? null
+
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewId(null) }
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [preview])
+
+  return (<>
+    <div className="gallery-page">
+      <PageHero badge="Memories" title="Gallery" subtitle="Moments from NAMETS programs and events — pick an album to relive it." />
+      <ErrorLine error={error} />
+      {!data ? <Loading /> : !albums.length ? (
+        <EmptyState icon="🖼️" title="No albums yet"
+                    message="Photos from NAMETS programs and events will appear here soon in albums." />
+      ) : (
+        <div className="album-picker">
+          {albums.map((g) => {
+            const { main, rest, total } = albumMedia(g)
+            const tiles = total > 4 ? rest.slice(0, 2) : rest.slice(0, 3)
+            const hidden = Math.max(0, total - (main ? 1 : 0) - tiles.length)
+            return (
+              <article key={g.id} className="album-card glass-card hover-lift card-reveal">
+                <button type="button" className="album-card-collage"
+                        onClick={() => setPreviewId(g.id)}
+                        aria-label={`Preview album: ${g.title}`}
+                        style={{ display: 'block', width: '100%', padding: 0, border: 0, background: 'none', cursor: 'zoom-in' }}>
+                  <span className={`album-card-media${!rest.length ? ' single' : total > 4 ? ' many' : ''}`}>
+                    {main
+                      ? <img src={main} alt={g.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                      : <span className="album-card-empty">🖼️</span>}
+                    {tiles.map((src, i) => (
+                      <img key={`${src}-${i}`} src={src} alt="" loading="lazy"
+                           onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                    ))}
+                    {hidden > 0 && <span className="album-card-more">+{hidden} more</span>}
+                  </span>
+                </button>
+                <span className="album-card-body">
+                  <strong>{g.title}</strong>
+                  <span>{g.date || ''} · {total} photo{total === 1 ? '' : 's'}</span>
+                  <span className="album-card-actions">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPreviewId(g.id)}>
+                      <i className="fas fa-expand"></i> Preview
+                    </button>
+                    <Link to={`/gallery/${g.id}`} className="btn btn-primary btn-sm"
+                          onClick={(e) => e.stopPropagation()}>
+                      View entire album <i className="fas fa-arrow-right"></i>
+                    </Link>
+                  </span>
+                </span>
+              </article>
+            )
+          })}
+        </div>
+      )}
+    </div>
+
+    {preview && (
+      <div className="album-preview-backdrop" role="dialog" aria-modal="true"
+           aria-label={`Preview of ${preview.title}`} onClick={() => setPreviewId(null)}>
+        <div className="album-preview" onClick={(e) => e.stopPropagation()}>
+          <div className="album-preview-head">
+            <div>
+              <span className="card-meta">Gallery Album</span>
+              <h2>{preview.title}</h2>
+              <p>{preview.description || 'Photos from this NAMETS moment.'} · {preview.images.length} photo{preview.images.length === 1 ? '' : 's'}</p>
+            </div>
+            <button type="button" className="guide-close" aria-label="Close preview"
+                    onClick={() => setPreviewId(null)}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+            </button>
+          </div>
+          <div className="album-preview-grid">
+            {preview.images.slice(0, 9).map((img) => (
+              <img key={img.id} src={img.image} alt={img.caption || preview.title} loading="lazy"
+                   onError={(e) => { e.currentTarget.style.display = 'none' }} />
+            ))}
+          </div>
+          <div className="album-preview-foot">
+            <span className="card-meta">Showing a preview of this album</span>
+            <span className="btn-row" style={{ margin: 0 }}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => setPreviewId(null)}>Close</button>
+              <Link to={`/gallery/${preview.id}`} className="btn btn-primary btn-sm">
+                View entire album <i className="fas fa-arrow-right"></i>
+              </Link>
+            </span>
+          </div>
+        </div>
+      </div>
+    )}
+  </>)
+}
+
+export function GalleryDetail() {
+  const { id } = useParams()
+  const { data, error } = useData('gallery', apiGallery)
+  const [lightbox, setLightbox] = useState<number | null>(null)
+  const album = data?.results.find((g) => g.id === Number(id)) ?? null
 
   useEffect(() => {
     if (lightbox === null || !album) return
@@ -395,155 +553,239 @@ export function Gallery() {
   }, [lightbox, album])
 
   if (!data) return (<>
-    <PageHero badge="Memories" title="Gallery" subtitle="Moments from NAMETS programs and events." />
-    <ErrorLine error={error} />
+    <PageHero badge="Gallery Album" title="Gallery" subtitle="Loading this album…" />
     <Loading />
   </>)
 
-  if (album) {
-    return (<>
-      <PageHero badge="Gallery Album" title={album.title}
-                subtitle={album.description || 'Photos from this NAMETS moment.'} />
-      <ErrorLine error={error} />
-      <div className="btn-row" style={{ marginBottom: 18 }}>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAlbumId(null)}>
-          ← All albums
-        </button>
-        <span className="card-meta">{album.date || ''} · {album.images.length} photo{album.images.length === 1 ? '' : 's'}</span>
-      </div>
-      <div className="album-grid">
-        {album.images.map((img, ii) => (
-          <button key={img.id} type="button" className="album-tile" onClick={() => setLightbox(ii)}
-                  aria-label={`Enlarge photo${img.caption ? ': ' + img.caption : ''}`}>
-            <img src={img.image} alt={img.caption || album.title} loading="lazy"
-                 onError={(e) => { e.currentTarget.style.display = 'none' }} />
-            {img.caption && <span className="album-tile-cap">{img.caption}</span>}
-          </button>
-        ))}
-      </div>
-      {lightbox !== null && album.images[lightbox] && (
-        <div className="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Photo viewer"
-             onClick={() => setLightbox(null)}>
-          <figure className="lightbox-card" onClick={(e) => e.stopPropagation()}>
-            <img src={album.images[lightbox].image} alt={album.images[lightbox].caption || album.title} />
-            <figcaption>
-              <span>{album.images[lightbox].caption || album.title}</span>
-              <span className="lightbox-count">{lightbox + 1} / {album.images.length}</span>
-            </figcaption>
-            <button type="button" className="lightbox-nav prev" aria-label="Previous photo"
-                    onClick={() => setLightbox((lightbox - 1 + album.images.length) % album.images.length)}>
-              <i className="fas fa-chevron-left"></i>
-            </button>
-            <button type="button" className="lightbox-nav next" aria-label="Next photo"
-                    onClick={() => setLightbox((lightbox + 1) % album.images.length)}>
-              <i className="fas fa-chevron-right"></i>
-            </button>
-            <button type="button" className="lightbox-close" aria-label="Close viewer" onClick={() => setLightbox(null)}>
-              <i className="fas fa-times"></i>
-            </button>
-          </figure>
-        </div>
-      )}
-    </>)
-  }
+  if (error) return (<>
+    <PageHero badge="Gallery Album" title="Gallery" subtitle="This album could not be loaded." />
+    <ErrorLine error={error} />
+    <div className="mt-md"><Link to="/gallery" className="btn btn-secondary">← All albums</Link></div>
+  </>)
+
+  if (!album) return (<>
+    <div className="gallery-detail-page">
+      <PageHero badge="Gallery Album" title="Album not found" subtitle="This album may have been removed." />
+      <EmptyState icon="🖼️" title="Album not found"
+                  message="The album you are looking for could not be found. Browse the other albums instead.">
+        <Link to="/gallery" className="btn btn-primary btn-sm">← All albums</Link>
+      </EmptyState>
+    </div>
+  </>)
 
   return (<>
-    <PageHero badge="Memories" title="Gallery" subtitle="Pick an album to see its moments, full size." />
-    <ErrorLine error={error} />
-    <div className="album-picker">
-      {albums.map((g) => {
-        const cover = g.cover_image || g.images?.[0]?.image
-        return (
-          <button key={g.id} type="button" className="album-card glass-card hover-lift"
-                  onClick={() => setAlbumId(g.id)}>
-            {cover
-              ? <img src={cover} alt={g.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-              : <span className="album-card-empty">🖼️</span>}
-            <span className="album-card-body">
-              <strong>{g.title}</strong>
-              <span>{g.date || ''} · {g.images?.length ?? 0} photo{(g.images?.length ?? 0) === 1 ? '' : 's'}</span>
-              <span className="album-card-cta">View album <i className="fas fa-arrow-right"></i></span>
-            </span>
-          </button>
-        )
-      })}
-      {!albums.length && <p className="text-muted">No albums yet — photos will appear here soon.</p>}
+    <div className="gallery-detail-page">
+      <PageHero badge="Gallery Album" title={album.title}
+                subtitle={album.description || 'Photos from this NAMETS moment.'} />
+      <div className="btn-row" style={{ margin: '4px 0 22px' }}>
+        <Link to="/gallery" className="btn btn-secondary btn-sm">← All albums</Link>
+        <span className="card-meta">{album.date || ''} · {album.images.length} photo{album.images.length === 1 ? '' : 's'}</span>
+      </div>
+      {!album.images.length ? (
+        <EmptyState icon="🖼️" title="No photos in this album yet"
+                    message="Photos for this album will appear here as soon as they are added." />
+      ) : (
+        <div className="album-grid">
+          {album.images.map((img, ii) => (
+            <button key={img.id} type="button" className="album-tile" onClick={() => setLightbox(ii)}
+                    aria-label={`Enlarge photo${img.caption ? ': ' + img.caption : ''}`}>
+              <img src={img.image} alt={img.caption || album.title} loading="lazy"
+                   onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              {img.caption && <span className="album-tile-cap">{img.caption}</span>}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
+    {lightbox !== null && album.images[lightbox] && (
+      <div className="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Photo viewer"
+           onClick={() => setLightbox(null)}>
+        <figure className="lightbox-card" onClick={(e) => e.stopPropagation()}>
+          <img src={album.images[lightbox].image} alt={album.images[lightbox].caption || album.title} />
+          <figcaption>
+            <span>{album.images[lightbox].caption || album.title}</span>
+            <span className="lightbox-count">{lightbox + 1} / {album.images.length}</span>
+          </figcaption>
+          <button type="button" className="lightbox-nav prev" aria-label="Previous photo"
+                  onClick={() => setLightbox((lightbox - 1 + album.images.length) % album.images.length)}>
+            <i className="fas fa-chevron-left"></i>
+          </button>
+          <button type="button" className="lightbox-nav next" aria-label="Next photo"
+                  onClick={() => setLightbox((lightbox + 1) % album.images.length)}>
+            <i className="fas fa-chevron-right"></i>
+          </button>
+          <button type="button" className="lightbox-close" aria-label="Close viewer" onClick={() => setLightbox(null)}>
+            <i className="fas fa-times"></i>
+          </button>
+        </figure>
+      </div>
+    )}
   </>)
 }
 
+const LF_CATEGORIES: Record<string, string> = {
+  electronics: 'Electronics', clothing: 'Clothing', watches: 'Watches', caps: 'Caps',
+  accessories: 'Accessories', books: 'Books', other: 'Other',
+}
+const LF_STATUSES = ['lost', 'found', 'claimed'] as const
+
 export function LostFound() {
   const { data, error } = useData('lostfound', apiLostFound)
-  const [filter, setFilter] = useState<'all' | 'lost' | 'found' | 'claimed'>('all')
+  const [filter, setFilter] = useState<(typeof LF_STATUSES)[number]>('lost')
+  const [category, setCategory] = useState('')
   const [query, setQuery] = useState('')
   const all = data?.results ?? []
   const q = query.trim().toLowerCase()
   const items = all.filter((i) => {
-    const status = String(i.status || '').toLowerCase()
-    if (filter !== 'all' && status !== filter) return false
+    if (String(i.status || '').toLowerCase() !== filter) return false
+    if (category && i.category !== category) return false
     if (!q) return true
     return `${i.title} ${i.description} ${i.category}`.toLowerCase().includes(q)
   })
-  const countFor = (f: string) => f === 'all' ? all.length
-    : all.filter((i) => String(i.status || '').toLowerCase() === f).length
+  const countFor = (f: string) => all.filter((i) => String(i.status || '').toLowerCase() === f).length
   return (<>
-    <PageHero badge="Lost & Found" title="Lost & Found" subtitle="Report lost items or help return found ones." />
-    <ErrorLine error={error} />
-    <div className="filter-bar">
-      <div className="filter-tabs">
-        {(['all', 'lost', 'found', 'claimed'] as const).map((f) => (
-          <button key={f} type="button"
-                  className={`filter-tab${filter === f ? ' active' : ''}`}
-                  data-filter={f}
+    <div className="lf-page">
+      <h1 className="page-title">Lost &amp; Found</h1>
+      <ErrorLine error={error} />
+
+      <div className="lf-search-bar">
+        <form className="lf-search-form" onSubmit={(e) => e.preventDefault()}>
+          <div className="lf-search-group">
+            <input type="text" placeholder="Search by title or description"
+                   value={query} onChange={(e) => setQuery(e.target.value)}
+                   aria-label="Search by title or description" />
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter by category">
+              <option value="">All Categories</option>
+              {Object.entries(LF_CATEGORIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+            <button type="submit" className="btn btn-primary">Search</button>
+          </div>
+        </form>
+      </div>
+
+      <div className="lf-filter-tabs" role="tablist" aria-label="Filter by status">
+        {LF_STATUSES.map((f) => (
+          <button key={f} type="button" role="tab" aria-selected={filter === f}
+                  className={`lf-filter-tab${filter === f ? ' active' : ''}`} data-filter={f}
                   onClick={() => setFilter(f)}>
-            {f === 'all' ? 'All' : f[0].toUpperCase() + f.slice(1)} ({countFor(f)})
+            {f[0].toUpperCase() + f.slice(1)}
+            {filter !== f && countFor(f) > 0 && (
+              <span className="tab-count" aria-label={`${countFor(f)} items`}>{countFor(f)}</span>
+            )}
           </button>
         ))}
       </div>
-      <input type="text" className="search-input" placeholder="Search items…"
-             value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search lost and found items" />
-      <span className="result-count">{items.length} item{items.length === 1 ? '' : 's'}</span>
+
+      {!data ? <Loading /> : (
+        <div className="lf-item-grid">
+          {items.map((i: LostFoundItem) => (
+            <Link key={i.id} to={`/lostfound/${i.id}`} className="lf-item-card card-reveal">
+              {i.image ? (
+                <div className="lf-card-image">
+                  <img src={i.image} alt={i.title} loading="lazy"
+                       onError={(e) => { e.currentTarget.parentElement?.classList.add('no-image'); e.currentTarget.remove() }} />
+                </div>
+              ) : (
+                <div className="lf-card-image no-image"><span>No Image</span></div>
+              )}
+              <div className="lf-card-content">
+                <div className="lf-card-header">
+                  <span className={`badge badge-${i.status}`}>{i.status}</span>
+                  <span className="lf-category-tag">{LF_CATEGORIES[i.category] || i.category}</span>
+                </div>
+                <h3 className="lf-item-title">{i.title}</h3>
+                <p className="lf-item-description">{(i.description || '').split(/\s+/).slice(0, 15).join(' ')}</p>
+                <div className="lf-card-footer">
+                  <span className="date">{i.reported_at ? new Date(i.reported_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}</span>
+                  <span className="lf-click-indicator">Details →</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+          {!items.length && (
+            <EmptyState
+              icon="🔍"
+              title={q || category ? 'No items match that search' : `No ${filter} items right now`}
+              message={q || category
+                ? 'Try a different search term or category.'
+                : 'Lost or found something? It will appear here once reported.'}
+            />
+          )}
+        </div>
+      )}
     </div>
-    {!data ? <Loading /> : !items.length ? (
-      <div className="empty-card card-reveal">
-        <span className="empty-card-icon" aria-hidden="true">🔍</span>
-        <p>{q || filter !== 'all' ? 'No items match that search.' : 'Nothing here yet — lost or found something? It will appear here.'}</p>
-      </div>
-    ) : (
-      <div className="card-grid-2">
-        {items.map((i: LostFoundItem) => (
-          <div key={i.id} className="glass-card hover-lift card-reveal">
-            {i.image && <img className="card-img" src={i.image} alt={i.title} />}
-            <div className="card-body">
-              <span className="card-meta">{i.status} · {i.category}</span>
-              <h3 className="card-title">{i.title}</h3>
-              <p className="card-desc">{i.description}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    )}
   </>)
 }
 
 export function Mosque() {
   const { data, error } = useData('mosque', apiMosque)
   const m = data as MosqueInfo | null
+  const hasInfo = Boolean(m && (m.location || m.description || m.imam_name || m.contact_email || m.contact_phone))
+  const rules = m?.rules ?? []
   return (<>
-    <PageHero badge="The Masjid" title="NAMETS Mosque" subtitle="Our campus mosque and prayer community." />
-    <ErrorLine error={error} />
-    {!m ? <Loading /> : (
-      <div className="glass-card card-reveal">
-        <div className="card-body">
-          {m.location && <p className="card-desc"><i className="fas fa-map-marker-alt"></i> {m.location}</p>}
-          {m.description && <p className="card-desc">{m.description}</p>}
-          {m.imam_name && <p className="card-desc"><strong>Imam:</strong> {m.imam_name}</p>}
-          {m.contact_email && <p className="card-desc"><strong>Email:</strong> {m.contact_email}</p>}
-          {m.contact_phone && <p className="card-desc"><strong>Phone:</strong> {m.contact_phone}</p>}
-        </div>
+    <div className="mosque-page">
+      <ErrorLine error={error} />
+      {m?.photo && (
+        <img className="mosque-banner" src={m.photo} alt="The NAMETS mosque"
+             loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+      )}
+      <div className="info-card card-reveal">
+        <h1>🕌 Engineering Mosque</h1>
+        {!m ? <Loading /> : hasInfo ? (
+          <div className="info-detail">
+            {m.location && (
+              <div className="info-item">
+                <strong>Location:</strong>
+                <span className="value">{m.location}</span>
+              </div>
+            )}
+            {m.description && (
+              <div className="info-item">
+                <strong>Description:</strong>
+                <span className="value">{m.description}</span>
+              </div>
+            )}
+            {m.imam_name && (
+              <div className="info-item">
+                <strong>Imam:</strong>
+                <span className="value">{m.imam_name}</span>
+              </div>
+            )}
+            {(m.contact_email || m.contact_phone) && (
+              <div className="info-item">
+                <strong>Contact:</strong>
+                <span className="value">
+                  {m.contact_email}
+                  {m.contact_email && m.contact_phone ? ' | ' : ''}
+                  {m.contact_phone}
+                </span>
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="no-content">Mosque information has not been added yet.</p>
+        )}
       </div>
-    )}
-    <div className="mt-md"><Link to="/prayer-times" className="btn btn-primary">Prayer Times</Link></div>
+
+      <div className="rules-section card-reveal">
+        <h2>Mosque Rules &amp; Guidelines</h2>
+        {!m ? <Loading /> : rules.length ? (
+          <ol className="rules-list">
+            {rules.map((r) => (
+              <li key={r.id} className="rule-item">
+                <h3>{r.title}</h3>
+                {r.content.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <EmptyState icon="📜" title="No rules published yet"
+                      message="Mosque rules and guidelines will appear here once they are published by the Masjid Committee." />
+        )}
+      </div>
+
+      <div className="mt-md"><Link to="/prayer-times" className="btn btn-primary">Prayer Times</Link></div>
+    </div>
   </>)
 }
 
@@ -554,7 +796,10 @@ export function PrayerTimes() {
   return (<>
     <PageHero badge="Daily" title="Prayer Times" subtitle="Adhan and iqama times for today." />
     <ErrorLine error={error} />
-    {!data ? <Loading /> : !s ? <p>No prayer schedule published yet.</p> : (
+    {!data ? <Loading /> : !s ? (
+      <EmptyState icon="🕌" title="No prayer schedule published yet"
+                  message="Today's adhan and iqama times will appear here once the schedule is published." />
+    ) : (
       <div className="glass-card card-reveal">
         <div className="card-body">
           <p className="card-meta">{s.date}</p>
@@ -588,6 +833,10 @@ export function Articles() {
             </div>
           </div>
         ))}
+        {!data.results.length && (
+          <EmptyState icon="📄" title="No articles yet"
+                      message="Articles and interviews from the NAMETS community will appear here once published." />
+        )}
       </div>
     )}
   </>)
@@ -610,6 +859,10 @@ export function Magazines() {
             </div>
           </div>
         ))}
+        {!data.results.length && (
+          <EmptyState icon="📘" title="No magazine issues yet"
+                      message="Past and current Al-Irshad issues will appear here once uploaded." />
+        )}
       </div>
     )}
   </>)

@@ -142,7 +142,7 @@ def home(request):
     from gallery.selectors import get_recent_gallery_images
     patron = get_featured_patron()
     campaigns = list(get_active_donation_campaigns()[:1])
-    gallery_images = list(get_recent_gallery_images(6))
+    gallery_images = list(get_recent_gallery_images(8))
     return {
         'hero_slides': slides,
         'prayer': prayer,
@@ -182,7 +182,7 @@ def home(request):
              'goal_amount': str(c.goal_amount)} for c in campaigns],
         'recent_gallery_images': [
             {'id': g.pk, 'image': _media(g.image), 'caption': g.caption or '',
-             'gallery': g.gallery.title} for g in gallery_images],
+             'gallery': g.gallery.title, 'gallery_id': g.gallery_id} for g in gallery_images],
     }
 
 
@@ -405,11 +405,20 @@ def about(request):
 @api.get('/questions', response=dict, auth=None)
 def questions(request):
     from community.models import Question
-    qs = Question.objects.filter(is_public=True).order_by('-submitted_at')[:100]
-    return {'results': [
-        {'id': q.pk, 'name': q.name, 'question_text': q.question_text,
-         'category': q.category, 'submitted_at': q.submitted_at}
-        for q in qs]}
+    qs = Question.objects.filter(is_public=True).select_related('answer').order_by('-submitted_at')[:100]
+    results = []
+    for q in qs:
+        try:
+            ans = q.answer
+        except Exception:
+            ans = None
+        results.append({
+            'id': q.pk, 'name': q.name, 'question_text': q.question_text,
+            'category': q.category, 'submitted_at': q.submitted_at,
+            'answer': ans.answer_text if ans else '',
+            'answered_at': ans.responded_at if ans else None,
+        })
+    return {'results': results}
 
 
 @api.get('/gallery', response=dict, auth=None)
@@ -440,13 +449,23 @@ def lostfound(request):
 
 @api.get('/mosque', response=dict, auth=None)
 def mosque(request):
-    from communications.models import MosqueInfo
+    from communications.models import MosqueInfo, MosqueRule
+    from core.models import HeroSlide
     m = MosqueInfo.objects.first()
-    if not m:
-        return {}
-    return {'location': m.location, 'description': m.description,
-            'imam_name': m.imam_name, 'contact_email': m.contact_email,
-            'contact_phone': m.contact_phone}
+    hero = HeroSlide.active().first()
+    payload = {
+        'location': m.location if m else '',
+        'description': m.description if m else '',
+        'imam_name': m.imam_name if m else '',
+        'contact_email': m.contact_email if m else '',
+        'contact_phone': m.contact_phone if m else '',
+        'photo': _media(m.photo) if m and getattr(m, 'photo', None) else (hero.desktop_url if hero else ''),
+        'rules': [
+            {'id': r.pk, 'title': r.title, 'content': r.content}
+            for r in MosqueRule.objects.filter(is_active=True)
+        ],
+    }
+    return payload
 
 
 @api.get('/prayer-times', response=dict, auth=None)
@@ -574,6 +593,12 @@ def business_hub(request):
              'description': getattr(b, 'description', ''),
              'price': str(getattr(b, 'price', '')),
              'date_time': getattr(b, 'date_time', None),
+             'location': getattr(b, 'venue', ''),
+             'venue': getattr(b, 'venue', ''),
+             'category': getattr(b, 'category', ''),
+             'category_display': b.get_category_display() if hasattr(b, 'get_category_display') else '',
+             'instructions': getattr(b, 'instructions', ''),
+             'available': b.quantity_available,
              'image': _media(getattr(b, 'image', None))}
             for b in bookings],
     }
@@ -629,7 +654,11 @@ def lostfound_detail(request, item_id: int):
     return {'id': i.pk, 'title': i.title, 'description': i.description,
             'image': _media(i.image), 'status': i.status,
             'status_display': i.get_status_display(), 'category': i.category,
-            'reported_at': i.reported_at}
+            'category_display': i.get_category_display(),
+            'reported_at': i.reported_at,
+            'claimed_by_name': i.claimed_by_name,
+            'claimed_by_contact': i.claimed_by_contact,
+            'claimed_at': i.claimed_at}
 
 
 @api.get('/library/{book_id}', response=dict, auth=None)
@@ -725,9 +754,34 @@ def bookings(request):
          'description': getattr(x, 'description', ''),
          'price': str(getattr(x, 'price', '')),
          'date_time': getattr(x, 'date_time', None),
-         'location': getattr(x, 'location', ''),
+         'location': getattr(x, 'venue', '') or getattr(x, 'location', ''),
+         'venue': getattr(x, 'venue', ''),
+         'category': getattr(x, 'category', ''),
+         'category_display': x.get_category_display() if hasattr(x, 'get_category_display') else '',
+         'instructions': getattr(x, 'instructions', ''),
+         'collection_center': x.collection_center.name if getattr(x, 'collection_center', None) else '',
          'image': _media(getattr(x, 'image', None)),
          'available': x.quantity_available} for x in qs]}
+
+
+@api.get('/business/bookings/{booking_id}', response=dict, auth=None)
+def booking_detail(request, booking_id: int):
+    from business.models import BookingListing
+    x = BookingListing.objects.filter(pk=booking_id, is_active=True, is_public=True).first()
+    if not x:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {'id': x.pk, 'title': x.title,
+            'description': getattr(x, 'description', ''),
+            'price': str(getattr(x, 'price', '')),
+            'date_time': getattr(x, 'date_time', None),
+            'location': getattr(x, 'venue', ''),
+            'venue': getattr(x, 'venue', ''),
+            'category': getattr(x, 'category', ''),
+            'category_display': x.get_category_display() if hasattr(x, 'get_category_display') else '',
+            'instructions': getattr(x, 'instructions', ''),
+            'collection_center': x.collection_center.name if getattr(x, 'collection_center', None) else '',
+            'image': _media(getattr(x, 'image', None)),
+            'available': x.quantity_available}
 
 
 @api.get('/business/forms', response=dict, auth=None)

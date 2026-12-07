@@ -147,7 +147,7 @@
     </div>
 
     <!-- Mosque Info Form -->
-    <form method="post" class="form-card">
+    <form method="post" enctype="multipart/form-data" class="form-card">
         {% csrf_token %}
         <div class="form-row">
             <div class="form-group full">
@@ -180,6 +180,17 @@
                 <label for="id_contact_email">Contact Email</label>
                 {{ form.contact_email }}
                 {% if form.contact_email.errors %}<div class="error-text">{{ form.contact_email.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group full">
+                <label for="id_photo">Mosque picture</label>
+                {{ form.photo }}
+                <small style="display:block;margin-top:6px;color:var(--text-muted,#718076)">Optional. If no picture is uploaded, the mosque page uses a homepage showcase picture automatically.</small>
+                {% if info.photo %}
+                <div style="margin-top:12px"><img src="{{ info.photo.url }}" alt="Current mosque picture" style="max-width:320px;width:100%;height:auto;border-radius:14px"></div>
+                {% endif %}
+                {% if form.photo.errors %}<div class="error-text">{{ form.photo.errors }}</div>{% endif %}
             </div>
         </div>
         <div class="form-actions">

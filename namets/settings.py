@@ -312,6 +312,7 @@ N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
 
 # Supabase (Phase 5 auth): the SPA logs in via Supabase Auth; Django verifies
 # the access token against the project's JWKS.
+PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
 SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
 SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '')
 SUPABASE_JWKS_URL = os.environ.get(

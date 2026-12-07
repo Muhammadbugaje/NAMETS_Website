@@ -26,7 +26,8 @@
     <script>
       window.NAMETS_CONFIG = {
         supabaseUrl: "{{ supabase_url|escapejs }}",
-        supabaseAnonKey: "{{ supabase_anon_key|escapejs }}"
+        supabaseAnonKey: "{{ supabase_anon_key|escapejs }}",
+        publicOrigin: "{{ public_origin|escapejs }}"
       };
     </script>
     <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>

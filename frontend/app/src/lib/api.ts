@@ -53,8 +53,12 @@ export interface EventItem {
   title: string
   slug: string
   start_datetime: string
+  end_datetime?: string
+  status?: string
   location: string
   image?: string
+  description?: string
+  category?: string
 }
 
 export interface Announcement {
@@ -120,7 +124,7 @@ export interface HomePayload {
   recent_lost_found: { id: number; title: string; description: string; image: string; status: string; status_display: string }[]
   featured_patron: { id: number; name: string; designation: string; bio: string; image: string } | null
   active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
-  recent_gallery_images: { id: number; image: string; caption: string; gallery: string }[]
+  recent_gallery_images: { id: number; image: string; caption: string; gallery: string; gallery_id?: number }[]
 }
 
 export const apiHome = () => get<HomePayload>('/home')
@@ -177,9 +181,10 @@ export interface Executive { id: number; name: string; role: string; photo: stri
 export interface Developer { id: number; name: string; role: string; bio: string; photo: string; github_link: string; linkedin_link: string }
 export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; images: { id: number; image: string; caption: string }[] }
 export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
-export interface MosqueInfo { location: string; description: string; imam_name: string; contact_email: string; contact_phone: string }
+export interface MosqueRuleItem { id: number; title: string; content: string }
+export interface MosqueInfo { location: string; description: string; imam_name: string; contact_email: string; contact_phone: string; photo?: string; rules?: MosqueRuleItem[] }
 export interface PrayerDay { date: string; Fajr: { adhan: string; iqama: string }; Dhuhr: { adhan: string; iqama: string }; Asr: { adhan: string; iqama: string }; Maghrib: { adhan: string; iqama: string }; Isha: { adhan: string; iqama: string } }
-export interface QuestionItem { id: number; name: string; question_text: string; category: string; submitted_at: string }
+export interface QuestionItem { id: number; name: string; question_text: string; category: string; submitted_at: string; answer?: string; answered_at?: string | null }
 export interface ArticleItem { id: number; title: string; slug: string; category: string; author: string; content: string; image: string; published_at: string }
 export interface MagazineItem { id: number; title: string; slug: string; description: string; cover_image: string; pdf: string; published_date: string }
 export interface AboutDocument { id: number; title: string; description: string; file: string; uploaded_at: string }
@@ -211,11 +216,12 @@ export const apiLibrary = (q = '', category = 0) =>
   get<LibraryPayload>(`/library?q=${encodeURIComponent(q)}&category=${category}`)
 
 export interface ShopItem { id: number; name: string; description: string; price: string; is_free: boolean; image: string; stock: number }
-export interface BusinessPayload { shop_items: ShopItem[]; free_items: ShopItem[]; bookings: { id: number; title: string; description: string; price: string; date_time: string | null; image: string }[] }
+export interface BusinessBooking { id: number; title: string; description: string; price: string; date_time: string | null; image: string; location?: string; venue?: string; category?: string; category_display?: string; instructions?: string; available?: number }
+export interface BusinessPayload { shop_items: ShopItem[]; free_items: ShopItem[]; bookings: BusinessBooking[] }
 export interface DonationCampaign { id: number; title: string; description: string; goal_amount: string; bank_details: string }
 export interface ResourceItem { id: number; title: string; description: string; file: string; submitted_at: string }
 export interface CompetitionResult { id: number; event: string; category: string; position: string; participant: string; department: string; points: string; year: string }
-export interface LostFoundDetail extends LostFoundItem { status_display: string }
+export interface LostFoundDetail extends LostFoundItem { status_display: string; category_display?: string; claimed_by_name?: string; claimed_by_contact?: string; claimed_at?: string | null }
 
 export const apiBusiness = () => get<BusinessPayload>('/business')
 export const apiDonations = () => get<{ results: DonationCampaign[]; bank_accounts?: BankAccount[] }>('/donations')
@@ -252,13 +258,14 @@ export interface BookDetail extends BookItem { description: string }
 export const apiLibraryDetail = (id: number) => get<BookDetail>(`/library/${id}`)
 
 export interface ShopItemDetail extends ShopItem {}
-export interface BookingItem { id: number; title: string; description: string; price: string; date_time: string | null; location: string; image: string; available: number }
+export interface BookingItem { id: number; title: string; description: string; price: string; date_time: string | null; location: string; venue?: string; category?: string; category_display?: string; instructions?: string; collection_center?: string; image: string; available: number }
 export interface SellableForm { id: number; title: string; description: string; price: string; image: string }
 export interface BankAccount { id: number; bank_name: string; account_name: string; account_number: string }
 
 export const apiShopItem = (id: number) => get<ShopItemDetail>(`/business/shop/${id}`)
 export const apiFreeClaims = () => get<{ results: ShopItem[] }>('/business/free-claims')
 export const apiBookings = () => get<{ results: BookingItem[] }>('/business/bookings')
+export const apiBooking = (id: number) => get<BookingItem>(`/business/bookings/${id}`)
 export const apiSellableForms = () => get<{ results: SellableForm[] }>('/business/forms')
 
 export interface CBTOptions {

@@ -4,6 +4,7 @@ import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
 import { apiLibraryDetail, BookDetail as BookDetailType } from '../lib/api'
 import { supabase } from '../lib/supabase'
+import { appUrl } from '../lib/config'
 import AuthShell from '../components/AuthShell'
 
 function cookie(n: string): string {
@@ -24,7 +25,7 @@ export function ForgotPassword() {
       // SPA accounts live in Supabase — reset there; Django fallback for legacy accounts.
       if (supabase) {
         const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-          redirectTo: `${window.location.origin}/app/reset-password`,
+          redirectTo: appUrl('/reset-password'),
         })
         if (!error) {
           setSent(true)

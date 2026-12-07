@@ -3,11 +3,12 @@ import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import { useCachedData } from '../lib/cache'
+import EmptyState from '../components/EmptyState'
 import {
   apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundDetail,
   apiMagazines, apiQuestions, apiResources, BusinessPayload,
   CompetitionResult, DonationCampaign, LostFoundDetail as LFDetail,
-  MagazineItem, ResourceItem, ShopItem,
+  MagazineItem, QuestionItem, ResourceItem, ShopItem,
 } from '../lib/api'
 
 const Err = ({ error }: { error: string }) => error ? <p className="text-danger">{error}</p> : null
@@ -18,65 +19,137 @@ export function Business() {
   const { data, error } = useCachedData<BusinessPayload>('business', apiBusiness)
   const q = query.trim().toLowerCase()
   const matchQ = (t: string, d: string) => !q || `${t} ${d}`.toLowerCase().includes(q)
-  const Card = ({ x, free }: { x: ShopItem; free?: boolean }) => (
-    <div className="glass-card hover-lift card-reveal">
-      {x.image && <img className="card-img" src={x.image} alt={x.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />}
-      <div className="card-body">
-        <span className="card-meta">{free ? 'Free claim' : `₦${Number(x.price).toLocaleString()}`}</span>
-        <h3 className="card-title">{x.name}</h3>
-        <p className="card-desc">{x.description}</p>
-      </div>
-      <div className="card-footer">
-        <Link to={`/business/shop/${x.id}`} className="btn btn-primary btn-sm">{free ? 'Claim' : 'View Item'}</Link>
-      </div>
-    </div>
-  )
+  const shopItems = (data?.shop_items ?? []).filter((x) => matchQ(x.name, x.description))
+  const bookings = (data?.bookings ?? []).filter((b) => matchQ(b.title, b.description || ''))
+  const trackHref = user ? '/dashboard' : '/business/guest-lookup/'
+  const services: { icon: string; tone: string; title: string; desc: string; cta: string; href: string }[] = [
+    { icon: '🛒', tone: 'green', title: 'Shop', desc: 'Browse merchandise, stationery, books, lab coats and more — pay online and collect at your convenience.', cta: 'Visit Shop', href: '#featured-shop' },
+    { icon: '🎁', tone: 'teal', title: 'Free Claims', desc: 'Claim free items on a first-come basis. Reserve yours now and pick it up from any collection center.', cta: 'Claim Free Items', href: '/business/free-claims' },
+    { icon: '🎟️', tone: 'purple', title: 'Bookings & Tickets', desc: 'Reserve your spot for events, workshops, and travel slots. Get a QR-code ticket for entry.', cta: 'Browse Bookings', href: '/business/bookings' },
+    { icon: '📄', tone: 'blue', title: 'Forms & Registration', desc: 'Purchase access to registration forms for Islamiyyah, workshops, and other NAMETS programs.', cta: 'View Forms', href: '/business/forms' },
+    { icon: '🤲', tone: 'orange', title: 'Donate', desc: 'Support NAMETS programs and campaigns. View verified bank accounts and contribute securely.', cta: 'Donate Now', href: '/donations' },
+    { icon: '🔍', tone: 'gold', title: 'Track Your Order', desc: 'Enter your code or contact info to check the status of any order, claim, booking, or form purchase.', cta: 'Track Now', href: trackHref },
+  ]
   return (<>
-    <section className="biz-hero">
-      <span className="hero-badge">NAMETS Business</span>
-      <h1>Business &amp; Services</h1>
-      <p>Shop, free claims, bookings, forms, donations and order tracking in one hub.</p>
-    </section>
-    <div className="filter-bar biz-search">
-      <input type="text" className="search-input" placeholder="Search shop items…"
-             value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search shop items" />
-    </div>
-    <Err error={error} />
-    {!data ? <p>Loading…</p> : (<>
-      <div className="section-heading reveal mt-lg"><h2>🛍️ Shop</h2><div className="section-heading-line"></div></div>
-      <div className="card-grid-2">{data.shop_items.filter((x) => !x.is_free && matchQ(x.name, x.description)).map((x) => <Card key={x.id} x={x} />)}</div>
-      {!!q && !data.shop_items.some((x) => !x.is_free && matchQ(x.name, x.description)) && (
-        <p className="text-muted">No shop items match “{query}”.</p>
-      )}
-      {!!data.free_items.length && <>
-        <div className="section-heading reveal mt-lg"><h2>🎁 Free Claims</h2><div className="section-heading-line"></div></div>
-        <div className="card-grid-2">{data.free_items.map((x) => <Card key={x.id} x={x} free />)}</div>
-      </>}
-      {!!data.bookings.length && <>
-        <div className="section-heading reveal mt-lg"><h2>🎟️ Bookings</h2><div className="section-heading-line"></div></div>
-        <div className="card-grid-2">{data.bookings.map((b) => (
-          <div key={b.id} className="glass-card hover-lift card-reveal">
-            <div className="card-body">
-              <span className="card-meta">{b.date_time ? new Date(b.date_time).toLocaleString() : ''}</span>
-              <h3 className="card-title">{b.title}</h3>
-              <p className="card-desc">{b.description}</p>
-            </div>
-          </div>
-        ))}</div>
-      </>}
-      <div className="explore-strip-bottom">
-        <div className="explore-label">More Business</div>
-        <div className="explore-mini-grid">
-          <Link to="/donations" className="explore-mini"><div className="em-icon gold">💝</div><div className="em-body"><div className="em-title">Donations</div><div className="em-sub">Support our causes</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
+    <div className="landing-page">
+      <div className="landing-hero">
+        <span className="hero-badge">NAMETS Business &amp; Services</span>
+        <h1>Everything NAMETS Offers,<br />In One Place</h1>
+        <p>
+          Browse our shop, claim free items, book events and workshops, purchase
+          registration forms, support our mission — and track all your orders
+          with a single code.
+        </p>
+        <div className="hero-actions">
+          <a href="#featured-shop" className="hero-btn hero-btn-primary">
+            <i className="fas fa-shopping-bag"></i> Browse Shop
+          </a>
           {user ? (
-            <Link to="/dashboard" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Your Orders</div><div className="em-sub">Receipts &amp; status on your dashboard</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
+            <Link to="/dashboard" className="hero-btn hero-btn-outline">
+              <i className="fas fa-search"></i> Track Your Order
+            </Link>
           ) : (
-            <a href="/business/guest-lookup/" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Track Order</div><div className="em-sub">Look up · Download QR</div></div><i className="fas fa-arrow-right em-arrow"></i></a>
+            <a href="/business/guest-lookup/" className="hero-btn hero-btn-outline">
+              <i className="fas fa-search"></i> Track Your Order
+            </a>
           )}
-          <Link to="/business/forms" className="explore-mini"><div className="em-icon blue">📄</div><div className="em-body"><div className="em-title">Forms</div><div className="em-sub">Purchase official forms</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
         </div>
       </div>
-    </>)}
+
+      <h2 className="section-title">🧭 Explore Our Services</h2>
+      <div className="services-grid">
+        {services.map((svc) => (
+          svc.href.startsWith('#') || svc.href.startsWith('/business/guest') ? (
+            <a key={svc.title} href={svc.href} className="service-card">
+              <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
+              <div className="svc-title">{svc.title}</div>
+              <div className="svc-desc">{svc.desc}</div>
+              <span className="svc-link">{svc.cta} <i className="fas fa-arrow-right"></i></span>
+            </a>
+          ) : (
+            <Link key={svc.title} to={svc.href} className="service-card">
+              <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
+              <div className="svc-title">{svc.title}</div>
+              <div className="svc-desc">{svc.desc}</div>
+              <span className="svc-link">{svc.cta} <i className="fas fa-arrow-right"></i></span>
+            </Link>
+          )
+        ))}
+      </div>
+
+      <Err error={error} />
+      {!data ? <p>Loading…</p> : (<>
+        <div className="filter-bar biz-search" style={{ marginTop: 26 }}>
+          <input type="text" className="search-input" placeholder="Search shop items & bookings…"
+                 value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search shop items and bookings" />
+          <span className="result-count">{shopItems.length + bookings.length} result{shopItems.length + bookings.length === 1 ? '' : 's'}</span>
+        </div>
+
+        <h2 className="section-title" id="featured-shop">🛍️ Featured Shop Items</h2>
+        {shopItems.length ? (
+          <div className="featured-grid">
+            {shopItems.map((x) => (
+              <Link key={x.id} to={`/business/shop/${x.id}`} className="featured-card">
+                <div className="fc-image">
+                  {x.image
+                    ? <img src={x.image} alt={x.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                    : '🛍️'}
+                </div>
+                <div className="fc-body">
+                  <div className="fc-name">{x.name}</div>
+                  <div className="fc-price">
+                    {x.is_free ? <span className="free">🆓 Free</span> : `₦${Number(x.price).toLocaleString()}`}
+                  </div>
+                  <div className="fc-meta">{x.stock} in stock · View item →</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon="🛍️" title={q ? 'No shop items match your search' : 'No shop items right now'}
+                      message={q ? 'Try a different search term.' : 'New items will appear here as soon as they are added to the shop.'} />
+        )}
+
+        <h2 className="section-title">🎟️ Upcoming Bookings</h2>
+        {bookings.length ? (
+          <div className="featured-grid">
+            {bookings.map((b) => (
+              <Link key={b.id} to={`/business/bookings/${b.id}`} className="featured-card">
+                <div className="fc-image">
+                  {b.image
+                    ? <img src={b.image} alt={b.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                    : '🎟️'}
+                </div>
+                <div className="fc-body">
+                  <div className="fc-name">{b.title.length > 34 ? `${b.title.slice(0, 34)}…` : b.title}</div>
+                  <div className="fc-price">₦{Number(b.price).toLocaleString()}</div>
+                  <div className="fc-meta">
+                    {b.date_time ? new Date(b.date_time).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
+                    {b.venue ? ` · ${b.venue}` : ''}
+                    {typeof b.available === 'number' ? ` · ${b.available} left` : ''} · Book →
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <EmptyState icon="🎟️" title={q ? 'No bookings match your search' : 'No bookings available right now'}
+                      message={q ? 'Try a different search term.' : 'Event tickets and travel slots will appear here once they are published.'} />
+        )}
+
+        <div className="cta-banner">
+          <div className="cta-text">
+            <h3>Already placed an order?</h3>
+            <p>Track it instantly with your code or contact details.</p>
+          </div>
+          {user ? (
+            <Link to="/dashboard" className="cta-btn"><i className="fas fa-search"></i> Track My Order</Link>
+          ) : (
+            <a href="/business/guest-lookup/" className="cta-btn"><i className="fas fa-search"></i> Track My Order</a>
+          )}
+        </div>
+      </>)}
+    </div>
   </>)
 }
 
@@ -110,6 +183,10 @@ export function Donations() {
             </div>
           </div>
         ))}
+        {!data.results.length && (
+          <EmptyState icon="🤲" title="No active campaigns right now"
+                      message="When a new donation campaign opens, it will appear here." />
+        )}
       </div>
     )}
   </>)
@@ -136,6 +213,10 @@ export function Resources() {
             {r.file && <div className="card-footer"><a className="btn btn-primary btn-sm" href={r.file}>Download</a></div>}
           </div>
         ))}
+        {!data.results.filter((r) => !q || r.title.toLowerCase().includes(q.toLowerCase())).length && (
+          <EmptyState icon="📚" title={q ? 'No resources match that search' : 'No resources yet'}
+                      message={q ? 'Try a different search term.' : 'Community-contributed materials will appear here once shared.'} />
+        )}
       </div>
     )}
   </>)
@@ -154,7 +235,10 @@ export function CompetitionResults() {
       <span className="result-count">{data?.results.filter((r) => !event || r.event === event).length ?? 0} entries</span>
     </div>
     <Err error={error} />
-    {!data ? <p>Loading…</p> : (
+    {!data ? <p>Loading…</p> : !data.results.filter((r) => !event || r.event === event).length ? (
+      <EmptyState icon="🏆" title={event ? 'No results for this event yet' : 'No competition results yet'}
+                  message="Published competition results will appear here once they are released." />
+    ) : (
       <div className="glass-card card-reveal"><div className="card-body">
         <table className="table">
           <thead><tr><th>Event</th><th>Category</th><th>Position</th><th>Participant</th><th>Points</th></tr></thead>
@@ -175,15 +259,27 @@ export function LostFoundDetail() {
   if (error) return <p className="text-danger">{error}</p>
   if (!data) return <p>Loading…</p>
   return (<>
-    <PageHero badge="Lost & Found" title={data.title} subtitle={data.status_display} />
-    <div className="glass-card card-reveal">
-      {data.image && <img className="card-img detail-img" src={data.image} alt={data.title} />}
-      <div className="card-body">
-        <p className="card-desc">{data.description}</p>
-        <p className="card-meta">Reported {new Date(data.reported_at).toLocaleDateString()} · {data.category}</p>
-      </div>
+    <div className="lf-page">
+      <article className="lf-item-detail card-reveal">
+        <h1>{data.title}</h1>
+        <div className="meta">
+          <span className={`badge badge-${data.status}`}>{data.status_display || data.status}</span>
+          <span className="lf-category-tag">{data.category_display || data.category}</span>
+        </div>
+        {data.image && <img src={data.image} alt={data.title} className="lf-detail-image" />}
+        <p className="description">{data.description}</p>
+        <p className="text-muted">Reported: {new Date(data.reported_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>
+        {data.status === 'claimed' && (
+          <div className="lf-claimant-info">
+            <h3>Claimed by:</h3>
+            <p><strong>Name:</strong> {data.claimed_by_name || 'Not provided'}</p>
+            <p><strong>Contact:</strong> {data.claimed_by_contact || 'Not provided'}</p>
+            <p><strong>Date claimed:</strong> {data.claimed_at ? new Date(data.claimed_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '—'}</p>
+          </div>
+        )}
+      </article>
+      <Link to="/lostfound" className="btn btn-link lf-back-link">← Back to List</Link>
     </div>
-    <div className="mt-md"><Link to="/lostfound" className="btn btn-secondary">← Back to Lost & Found</Link></div>
   </>)
 }
 
@@ -211,7 +307,7 @@ export function AskQuestion() {
   const [email, setEmail] = useState('')
   const [question, setQuestion] = useState('')
   const [message, setMessage] = useState('')
-  const { data } = useCachedData<{ results: { id: number; question_text: string; name: string; category: string }[] }>('questions', apiQuestions)
+  const { data } = useCachedData<{ results: QuestionItem[] }>('questions', apiQuestions)
 
   useEffect(() => {
     if (!user) return
@@ -265,13 +361,23 @@ export function AskQuestion() {
     </div>
     {!!data?.results.length && <>
       <div className="section-heading reveal mt-lg"><h2>Public Questions</h2><div className="section-heading-line"></div></div>
-      <div className="card-grid-1">
+      <div className="qa-list">
         {data.results.map((q) => (
-          <div key={q.id} className="glass-card card-reveal"><div className="card-body">
-            {q.category && <span className="card-meta">{q.category}</span>}
-            <h3 className="card-title">{q.question_text}</h3>
-            <p className="card-desc">Asked by {q.name}</p>
-          </div></div>
+          <article key={q.id} className="qa-item card-reveal">
+            <div className="question">
+              <p className="question-meta">Asked by {q.name}</p>
+              <h3 className="qa-question-text">{q.question_text}</h3>
+              {q.category && <span className="category-tag">{q.category}</span>}
+            </div>
+            {q.answer?.trim() ? (
+              <div className="answer">
+                <span className="answer-label"><i className="fas fa-check-circle"></i> Answered by NAMETS</span>
+                <p className="answer-text">{q.answer}</p>
+              </div>
+            ) : (
+              <p className="qa-pending-note">Answer coming soon — thank you for asking.</p>
+            )}
+          </article>
         ))}
       </div>
     </>}

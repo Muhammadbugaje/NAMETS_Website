@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { apiEvent, EventDetail as Detail } from '../lib/api'
+import ShareButton from '../components/ShareButton'
 
 export default function EventDetail() {
   const { slug } = useParams()
@@ -31,8 +32,9 @@ export default function EventDetail() {
           <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
         </div>
       </article>
-      <div className="back-link-wrapper">
+      <div className="detail-actions">
         <Link to="/events" className="btn btn-secondary">← Back to Events</Link>
+        <ShareButton title={e.title} text={`NAMETS event: ${e.title}`} />
       </div>
     </div>
   )

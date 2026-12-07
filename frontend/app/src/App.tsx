@@ -25,7 +25,7 @@ import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
 import { ExamDetail, ExamsIndex } from './pages/ExamPages'
 import Apply from './pages/Apply'
 import { BookDetail, ForgotPassword, ResetPassword, Unsubscribe } from './pages/AccountPages'
-import { Bookings, FreeClaims, SellableForms, ShopItemPage } from './pages/BusinessPages'
+import { BookingDetail, Bookings, FreeClaims, SellableFormDetail, SellableForms, ShopItemPage } from './pages/BusinessPages'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
@@ -33,7 +33,7 @@ import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Signup from './pages/Signup'
 import {
-  About, ArticleDetail, Articles, Developers, Executives, Gallery, LostFound,
+  About, ArticleDetail, Articles, Developers, Executives, Gallery, GalleryDetail, LostFound,
   Magazines, Mosque, PatronDetail, Patrons, PrayerTimes, Questions,
 } from './pages/PublicPages'
 import {
@@ -85,6 +85,7 @@ export default function App() {
         <Route path="/developers" element={<Developers />} />
         <Route path="/questions" element={<Questions />} />
         <Route path="/gallery" element={<Gallery />} />
+        <Route path="/gallery/:id" element={<GalleryDetail />} />
         <Route path="/lostfound" element={<LostFound />} />
         <Route path="/mosque" element={<Mosque />} />
         <Route path="/prayer-times" element={<PrayerTimes />} />
@@ -95,7 +96,9 @@ export default function App() {
         <Route path="/business/shop/:id" element={<ShopItemPage />} />
         <Route path="/business/free-claims" element={<FreeClaims />} />
         <Route path="/business/bookings" element={<Bookings />} />
+        <Route path="/business/bookings/:id" element={<BookingDetail />} />
         <Route path="/business/forms" element={<SellableForms />} />
+        <Route path="/business/forms/:id" element={<SellableFormDetail />} />
         <Route path="/donations" element={<Donations />} />
         <Route path="/resources" element={<Resources />} />
         <Route path="/competition-results" element={<CompetitionResults />} />

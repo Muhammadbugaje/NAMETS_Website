@@ -155,6 +155,14 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<SettingsPayload | null>(null)
   const [applyInfo, setApplyInfo] = useState<ApplyInfo | null>(null)
   const [error, setError] = useState('')
+  const [justVerified, setJustVerified] = useState(
+    () => new URLSearchParams(window.location.search).get('welcome') === '1')
+
+  useEffect(() => {
+    if (!justVerified) return
+    window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+  }, [justVerified])
+
   const [streak] = useState(() => visitStreak())
 
   useEffect(() => {
@@ -230,6 +238,20 @@ export default function Dashboard() {
               <span>{label}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {justVerified && (
+        <div className="glass-card card-reveal mt-md welcome-verified-card" role="status">
+          <div className="card-body welcome-verified-body">
+            <div>
+              <h3 className="card-title" style={{ marginBottom: 4 }}>✅ Email verified — Marhaba, welcome to NAMETS!</h3>
+              <p className="card-desc" style={{ margin: 0 }}>
+                Your account is confirmed. Complete your profile next so your results, purchases and applications link to you automatically.
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setJustVerified(false)}>Dismiss</button>
+          </div>
         </div>
       )}
 

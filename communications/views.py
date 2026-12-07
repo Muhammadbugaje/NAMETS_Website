@@ -621,7 +621,7 @@ def admin_mosque_edit(request):
         )
 
     if request.method == 'POST':
-        form = MosqueInfoForm(request.POST, instance=info)
+        form = MosqueInfoForm(request.POST, request.FILES, instance=info)
         if form.is_valid():
             form.save()
             messages.success(request, "✅ Mosque info updated.")

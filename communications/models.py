@@ -180,6 +180,8 @@ class MosqueInfo(models.Model):
     imam_name = models.CharField(max_length=100, blank=True)
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
+    photo = CloudinaryField('image', folder='mosque/', blank=True, null=True,
+                            help_text='Optional mosque picture. If empty, the homepage showcase picture is used.')
 
     class Meta:
         verbose_name_plural = "Mosque info"
