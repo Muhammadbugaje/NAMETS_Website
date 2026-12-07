@@ -34,6 +34,10 @@ class SiteSettingsForm(forms.ModelForm):
             # CBT — defaults
             'cbt_default_question_count',
             'cbt_default_time_minutes',
+            'cbt_timing_mode',
+            'cbt_seconds_easy',
+            'cbt_seconds_medium',
+            'cbt_seconds_hard',
             'cbt_min_questions',
             'cbt_max_questions',
             # CBT — integrity
@@ -65,6 +69,15 @@ class SiteSettingsForm(forms.ModelForm):
             }),
             'cbt_default_time_minutes': forms.NumberInput(attrs={
                 'class': 'ss-input', 'min': 1, 'max': 300,
+            }),
+            'cbt_seconds_easy': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 5, 'max': 1200,
+            }),
+            'cbt_seconds_medium': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 5, 'max': 1200,
+            }),
+            'cbt_seconds_hard': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 5, 'max': 1800,
             }),
             'cbt_min_questions': forms.NumberInput(attrs={
                 'class': 'ss-input', 'min': 1,

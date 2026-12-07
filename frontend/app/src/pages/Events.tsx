@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { api, apiPinEvent, EventItem } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useCachedData } from '../lib/cache'
@@ -32,8 +32,21 @@ const EMPTY_COPY: Record<Tab, { title: string; message: string }> = {
   },
 }
 
+function isTab(v: string | null): v is Tab {
+  return v === 'upcoming' || v === 'ongoing' || v === 'past'
+}
+
 export default function Events() {
-  const [tab, setTab] = useState<Tab>('upcoming')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const paramTab = searchParams.get('tab')
+  const [tabState, setTabState] = useState<Tab>(() => (isTab(paramTab) ? paramTab : 'upcoming'))
+  // Keep the URL in sync so Back from a detail page returns to this tab.
+  const tab = isTab(paramTab) ? paramTab : tabState
+  const setTab = (next: Tab) => {
+    setTabState(next)
+    setSearchParams({ tab: next }, { replace: true })
+    try { sessionStorage.setItem('namets.eventsTab', next) } catch { /* noop */ }
+  }
   const [now] = useState(() => Date.now())
   const { user } = useAuth()
   const [pinMsg, setPinMsg] = useState('')
@@ -93,8 +106,8 @@ export default function Events() {
       ) : (
         <div className="event-grid">
           {filtered.map((e) => (
-            <div key={e.id} className="event-card">
-              <Link to={`/events/${e.slug}`} className="card-image" aria-label={`View ${e.title}`}>
+            <div key={e.id} className={`event-card${e.hero_layout === 'overlay' && e.image ? ' event-card-overlay' : ''}`}>
+              <Link to={`/events/${e.slug}`} state={{ fromTab: tab }} className="card-image" aria-label={`View ${e.title}`}>
                 {e.image
                   ? <img src={e.image} alt={e.title} loading="lazy"
                          onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
@@ -104,13 +117,13 @@ export default function Events() {
                 <div className="meta-top">
                   <span className="date-badge">{new Date(e.start_datetime).toLocaleDateString(undefined, { month: 'short', day: '2-digit' })}</span>
                 </div>
-                <div className="title"><Link to={`/events/${e.slug}`}>{e.title}</Link></div>
+                <div className="title"><Link to={`/events/${e.slug}`} state={{ fromTab: tab }}>{e.title}</Link></div>
                 <div className="meta">
                   <span><i className="far fa-clock"></i> {new Date(e.start_datetime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
                   <span><i className="fas fa-map-marker-alt"></i> {e.location || 'TBA'}</span>
                 </div>
                 <div className="footer">
-                  <Link to={`/events/${e.slug}`} className="btn-detail">Details <i className="fas fa-arrow-right"></i></Link>
+                  <Link to={`/events/${e.slug}`} state={{ fromTab: tab }} className="btn-detail">Details <i className="fas fa-arrow-right"></i></Link>
                   <button className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }}
                           onClick={async () => {
                             if (!user) { setPinMsg('Sign in to pin events.'); return }

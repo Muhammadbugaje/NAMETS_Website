@@ -28,9 +28,9 @@ export default function AnnouncementDetail() {
         <p className="publish-date">{String(a.publish_at).slice(0, 10)}</p>
       </div>
 
-      <article className="glass-card announcement-content card-reveal">
+      <article className="glass-card announcement-content card-reveal editorial-flow">
         {a.image && (
-          <div className="content-image-wrapper">
+          <div className="content-image-wrapper editorial-media">
             <img src={a.image} alt={a.title} className="content-image" />
           </div>
         )}

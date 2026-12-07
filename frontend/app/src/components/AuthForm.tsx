@@ -86,6 +86,16 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     else navigate('/dashboard')
   }
 
+  function friendlyAuthError(raw: string): string {
+    if (/rate limit/i.test(raw)) {
+      return 'Too many emails were requested just now, so sending is paused for a short while. Please wait a few minutes (the resend timer below counts down), then try again — if an earlier verification email arrived, its link may still work.'
+    }
+    if (/already registered|already exists/i.test(raw)) {
+      return 'An account with this email already exists — try signing in instead.'
+    }
+    return raw
+  }
+
   function showVerify(sentMessage: string) {
     setAwaiting(true)
     setKind('ok')
@@ -101,10 +111,12 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
       if (mode === 'login') {
         const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
         if (error) {
-          if (/not confirmed|email not confirmed/i.test(error.message)) {
+          if (/rate limit/i.test(error.message)) {
+            setKind('error'); setMessage(friendlyAuthError(error.message)); setCooldown(180)
+          } else if (/not confirmed|email not confirmed/i.test(error.message)) {
             showVerify('Your email is not verified yet — we can send a fresh verification link below.')
           } else {
-            setKind('error'); setMessage(error.message)
+            setKind('error'); setMessage(friendlyAuthError(error.message))
           }
           return
         }
@@ -119,7 +131,13 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
             emailRedirectTo: verifyRedirect,
           },
         })
-        if (error) { setKind('error'); setMessage(error.message); return }
+        if (error) {
+          setKind('error'); setMessage(friendlyAuthError(error.message))
+          if (/rate limit/i.test(error.message)) {
+            setAwaiting(true); setCooldown(180)
+          }
+          return
+        }
         if (data.session) { finish(); return }
         showVerify('We sent a verification link to your email. Open it to finish creating your NAMETS account.')
       }
@@ -138,13 +156,15 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
         options: { emailRedirectTo: verifyRedirect },
       })
       if (error) {
-        if (/already.*confirm|confirmed/i.test(error.message)) {
+        if (/rate limit/i.test(error.message)) {
+          setKind('error'); setMessage(friendlyAuthError(error.message)); setCooldown(180)
+        } else if (/already.*confirm|confirmed/i.test(error.message)) {
           setKind('ok')
           setMessage('This email is already verified — sign in to continue.')
           setAwaiting(false)
           setMode('login')
         } else {
-          setKind('error'); setMessage(error.message)
+          setKind('error'); setMessage(friendlyAuthError(error.message))
         }
         return
       }
@@ -237,7 +257,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           <button type="button" className="btn btn-primary auth-submit" onClick={resend}
                   disabled={resendBusy || cooldown > 0}>
             {resendBusy && <span className="btn-spinner" aria-hidden="true"></span>}
-            {resendBusy ? 'Sending…' : cooldown > 0 ? `Resend verification email (${cooldown}s)` : 'Resend verification email'}
+            {resendBusy ? 'Sending…' : cooldown > 0 ? `Resend verification email (${Math.floor(cooldown / 60)}:${String(cooldown % 60).padStart(2, '0')})` : 'Resend verification email'}
           </button>
           <p className="auth-hint" style={{ marginTop: 12 }}>
             Already verified?{' '}

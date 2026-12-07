@@ -55,6 +55,7 @@ export interface EventItem {
   start_datetime: string
   end_datetime?: string
   status?: string
+  hero_layout?: string
   location: string
   image?: string
   description?: string
@@ -177,8 +178,15 @@ export const apiExam = (id: number | string, student = '') =>
   get<ExamDetailPayload>(`/exams/${id}${student ? `?student=${encodeURIComponent(student)}` : ''}`)
 
 export interface Patron { id: number; name: string; slug: string; designation: string; bio: string; image: string }
-export interface Executive { id: number; name: string; role: string; photo: string; year: string; contribution_summary: string }
-export interface Developer { id: number; name: string; role: string; bio: string; photo: string; github_link: string; linkedin_link: string }
+export interface Executive { id: number; name: string; role: string; slug?: string; photo: string; year: string; bio?: string; manifesto?: string; contributions?: string; contribution_summary: string }
+export interface Developer { id: number; name: string; role: string; slug?: string; bio: string; photo: string; github_link: string; linkedin_link: string }
+export interface Contributor { id: number; name: string; role: string; contribution: string; bio: string; photo: string; github_link: string; linkedin_link: string }
+export interface ContactPayload {
+  general_emails: string[]
+  phones: { id: number; label: string; phone_number: string }[]
+  socials: { id: number; platform: string; label: string; url: string }[]
+  mosque: { location: string; imam_name: string; contact_email: string; contact_phone: string }
+}
 export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; images: { id: number; image: string; caption: string }[] }
 export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
 export interface MosqueRuleItem { id: number; title: string; content: string }
@@ -208,18 +216,20 @@ export const apiMagazines = () => get<{ results: MagazineItem[] }>('/magazines')
 
 export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number; icon?: string }
 export interface CBTHome { enabled: boolean; courses: CBTCourse[]; total_questions: number }
-export interface BookItem { id: number; title: string; author: string; category: string; cover: string; file: string }
-export interface LibraryPayload { total_books: number; categories: { id: number; name: string }[]; results: BookItem[] }
+export interface BookItem { id: number; title: string; author: string; category: string; category_icon?: string; cover: string; file: string; file_extension?: string; is_featured?: boolean }
+export interface LibraryPayload { total_books: number; categories: { id: number; name: string; count?: number; icon?: string }[]; featured?: BookItem[]; results: BookItem[] }
 
 export const apiCBT = () => get<CBTHome>('/cbt')
-export const apiLibrary = (q = '', category = 0) =>
-  get<LibraryPayload>(`/library?q=${encodeURIComponent(q)}&category=${category}`)
+export const apiLibrary = (q = '', category = 0, sort = 'title') =>
+  get<LibraryPayload>(`/library?q=${encodeURIComponent(q)}&category=${category}&sort=${encodeURIComponent(sort)}`)
+export const apiContributors = () => get<{ results: Contributor[] }>('/contributors')
+export const apiContact = () => get<ContactPayload>('/contact')
 
 export interface ShopItem { id: number; name: string; description: string; price: string; is_free: boolean; image: string; stock: number }
 export interface BusinessBooking { id: number; title: string; description: string; price: string; date_time: string | null; image: string; location?: string; venue?: string; category?: string; category_display?: string; instructions?: string; available?: number }
 export interface BusinessPayload { shop_items: ShopItem[]; free_items: ShopItem[]; bookings: BusinessBooking[] }
 export interface DonationCampaign { id: number; title: string; description: string; goal_amount: string; bank_details: string }
-export interface ResourceItem { id: number; title: string; description: string; file: string; submitted_at: string }
+export interface ResourceItem { id: number; title: string; description: string; file: string; submitted_by?: string; download_count?: number; submitted_at: string }
 export interface CompetitionResult { id: number; event: string; category: string; position: string; participant: string; department: string; points: string; year: string }
 export interface LostFoundDetail extends LostFoundItem { status_display: string; category_display?: string; claimed_by_name?: string; claimed_by_contact?: string; claimed_at?: string | null }
 
@@ -276,6 +286,10 @@ export interface CBTOptions {
   min_count: number
   max_count: number
   default_minutes: number
+  timing_mode?: string
+  seconds_easy?: number
+  seconds_medium?: number
+  seconds_hard?: number
   grace_seconds: number
   tab_warning: number
   pre_test_message: string

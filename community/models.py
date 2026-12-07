@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from cloudinary.models import CloudinaryField
 from core.models import SiteSettings  # for toggling
 from django.utils import timezone
+from django.utils.text import slugify
 
 
 # Create your models here.
@@ -48,11 +49,30 @@ class ExecutiveYear(models.Model):
 class Executive(models.Model):
     name = models.CharField(max_length=200)
     role = models.CharField(max_length=200)
+    slug = models.SlugField(max_length=220, blank=True, db_index=True)
     photo = CloudinaryField('image', folder='executives', blank=True, null=True)
+    bio = models.TextField(blank=True, help_text='About this executive, in their own words.')
+    manifesto = models.TextField(blank=True, help_text='Their manifesto / agenda when elected or appointed.')
+    contributions = models.TextField(blank=True, help_text='What they have contributed during their tenure.')
     contribution_summary = models.TextField(blank=True)
     year = models.ForeignKey(ExecutiveYear, on_delete=models.CASCADE, related_name='executives')
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
+
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = (slugify(f"{self.name} {self.role}") or 'executive')[:200]
+            slug = base
+            counter = 2
+            qs = Executive.objects.all()
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            while qs.filter(slug=slug).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
     class Meta:
         ordering = ['display_order']
 
@@ -63,6 +83,7 @@ class Executive(models.Model):
 class Developer(models.Model):
     name = models.CharField(max_length=200)
     role = models.CharField(max_length=200, help_text="e.g., Backend Developer")
+    slug = models.SlugField(max_length=220, blank=True, db_index=True)
     bio = models.TextField(blank=True)
     photo = CloudinaryField('image', folder='developers', blank=True, null=True)
     github_link = models.URLField(blank=True)
@@ -70,8 +91,44 @@ class Developer(models.Model):
     display_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
 
+    def save(self, *args, **kwargs):
+        if not self.slug:
+            base = (slugify(f"{self.name} {self.role}") or 'developer')[:200]
+            slug = base
+            counter = 2
+            qs = Developer.objects.all()
+            if self.pk:
+                qs = qs.exclude(pk=self.pk)
+            while qs.filter(slug=slug).exists():
+                slug = f"{base}-{counter}"
+                counter += 1
+            self.slug = slug
+        super().save(*args, **kwargs)
+
     class Meta:
         ordering = ['display_order']
+
+    def __str__(self):
+        return self.name
+
+
+class WebsiteContributor(models.Model):
+    """People who contributed to building/running the NAMETS website
+    (beyond the core Developers) — testers, designers, content, support."""
+    name = models.CharField(max_length=200)
+    role = models.CharField(max_length=200, help_text='e.g., Website Tester, UI Designer')
+    contribution = models.TextField(blank=True, help_text='What they contributed to the website.')
+    bio = models.TextField(blank=True)
+    photo = CloudinaryField('image', folder='contributors', blank=True, null=True)
+    github_link = models.URLField(blank=True)
+    linkedin_link = models.URLField(blank=True)
+    display_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, help_text='Uncheck to hide from the public page.')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['display_order', 'name']
+        verbose_name = 'Website Contributor'
 
     def __str__(self):
         return self.name

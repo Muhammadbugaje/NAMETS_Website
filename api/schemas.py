@@ -44,6 +44,7 @@ class EventOut(BaseModel):
     end_datetime: datetime
     location: str
     status: str = ''
+    hero_layout: str = 'overlay'
 
     model_config = {'from_attributes': True}
 

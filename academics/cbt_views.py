@@ -85,6 +85,43 @@ def _cbt_default_minutes() -> int:
     return int(_cbt_flag('cbt_default_time_minutes', 20) or 20)
 
 
+def _cbt_timing_mode() -> str:
+    mode = str(_cbt_flag('cbt_timing_mode', 'per_question') or 'per_question').strip().lower()
+    return 'per_question' if mode.startswith('per') else 'fixed'
+
+
+def _cbt_seconds_for(difficulty: str) -> int:
+    key = {
+        'easy': 'cbt_seconds_easy',
+        'medium': 'cbt_seconds_medium',
+        'hard': 'cbt_seconds_hard',
+    }.get(str(difficulty or '').strip().lower(), 'cbt_seconds_medium')
+    defaults = {'cbt_seconds_easy': 30, 'cbt_seconds_medium': 60, 'cbt_seconds_hard': 90}
+    try:
+        return max(5, int(_cbt_flag(key, defaults[key]) or defaults[key]))
+    except Exception:
+        return defaults[key]
+
+
+def _cbt_allocations(question_ids) -> dict:
+    """Per-question seconds for the picked questions (0 in fixed mode)."""
+    if _cbt_timing_mode() != 'per_question' or not question_ids:
+        return {}
+    rows = (QuestionBank.objects.filter(id__in=question_ids)
+            .values_list('id', 'difficulty'))
+    return {str(qid): _cbt_seconds_for(diff) for qid, diff in rows}
+
+
+def _cbt_time_limit_seconds(course, question_ids) -> int:
+    """Dynamic total: per-question sum by difficulty, or the fixed course/global minutes."""
+    if _cbt_timing_mode() == 'per_question' and question_ids:
+        total = sum(_cbt_allocations(question_ids).values())
+        if total > 0:
+            return total
+    minutes = course.get_default_time_minutes() if course else _cbt_default_minutes()
+    return max(60, int(minutes) * 60)
+
+
 def _cbt_min_questions() -> int:
     return int(_cbt_flag('cbt_min_questions', 5) or 5)
 
@@ -916,6 +953,10 @@ def cbt_setup(request):
         'max_questions': _cbt_max_questions(),
         'allow_difficulty': _cbt_allow_difficulty(),
         'allow_topic': _cbt_allow_topic(),
+        'timing_mode': _cbt_timing_mode(),
+        'seconds_easy': _cbt_seconds_for('easy'),
+        'seconds_medium': _cbt_seconds_for('medium'),
+        'seconds_hard': _cbt_seconds_for('hard'),
         'no_questions': False,
     }
     return render(request, 'academics/cbt/setup.html', context)
@@ -975,9 +1016,10 @@ def cbt_start(request):
 
     question_ids = _pick_random_questions(pool, num_questions)
 
-    # 4. Time limit
-    time_minutes = course.get_default_time_minutes()
-    time_limit_seconds = time_minutes * 60
+    # 4. Time limit — dynamic: per-question seconds by difficulty (or fixed total)
+    allocations = _cbt_allocations(question_ids)
+    time_limit_seconds = _cbt_time_limit_seconds(course, question_ids)
+    time_minutes = round(time_limit_seconds / 60, 1)
 
     # 5. Clear any prior state, then save new test to session
     _clear_cbt_session(request)
@@ -990,6 +1032,8 @@ def cbt_start(request):
         'num_questions': num_questions,
         'time_limit_seconds': time_limit_seconds,
         'time_limit_minutes': time_minutes,
+        'timing_mode': _cbt_timing_mode(),
+        'allocations': allocations,
         'started_at': timezone.now().isoformat(),
         'question_ids': question_ids,
         'answers': {},
@@ -1026,6 +1070,7 @@ def cbt_pretest(request):
         'course': course,
         'verse': settings_obj.cbt_pre_test_verse if settings_obj else '',
         'message': settings_obj.cbt_pre_test_message if settings_obj else '',
+        'timing_mode': test.get('timing_mode', _cbt_timing_mode()),
         'tab_warning_threshold': _cbt_tab_switch_threshold(),
     })
 
@@ -1068,6 +1113,7 @@ def cbt_take(request):
                 'd': q.option_d,
             },
             'difficulty': q.difficulty,
+            'allocated_seconds': int((test.get('allocations') or {}).get(str(q.id), 0) or 0),
             'topic': q.topic,
             'saved_answer': test.get('answers', {}).get(str(q.id)),
             'flagged': q.id in test.get('flagged', []),
@@ -1081,6 +1127,7 @@ def cbt_take(request):
         'questions_json': json.dumps(payload),
         'total_questions': len(payload),
         'time_left_seconds': time_left,
+        'timing_mode': test.get('timing_mode', _cbt_timing_mode()),
         'tab_warning_threshold': _cbt_tab_switch_threshold(),
     })
 

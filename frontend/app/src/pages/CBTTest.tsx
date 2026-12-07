@@ -1,7 +1,9 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { CBTHomeFull, apiCBTFull } from '../lib/api'
 import { useCachedData } from '../lib/cache'
+import { useAuth } from '../lib/auth'
+import { apiProfile } from '../lib/api'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
@@ -15,12 +17,41 @@ export default function CBTTest() {
   const [difficulty, setDifficulty] = useState('mixed')
   const [count, setCount] = useState(10)
   const [message, setMessage] = useState('')
+  const [studentName, setStudentName] = useState('')
+  const [studentEmail, setStudentEmail] = useState('')
+  const { user } = useAuth()
 
   const o = data?.options
 
+  useEffect(() => {
+    if (!user) return
+    setStudentEmail((cur) => cur || user.email || '')
+    const metaName = (user.user_metadata?.full_name as string) || ''
+    if (metaName) setStudentName((cur) => cur || metaName)
+    apiProfile().then((d) => {
+      if (d.profile.full_name) setStudentName((cur) => cur || d.profile.full_name)
+      if (d.profile.email) setStudentEmail((cur) => cur || d.profile.email)
+    }).catch(() => {})
+  }, [user])
+
+  const perQuestion = o?.timing_mode === 'per_question'
+  const perSeconds = difficulty === 'easy' ? (o?.seconds_easy ?? 30)
+    : difficulty === 'hard' ? (o?.seconds_hard ?? 90)
+    : difficulty === 'medium' ? (o?.seconds_medium ?? 60)
+    : Math.round(((o?.seconds_easy ?? 30) + (o?.seconds_medium ?? 60) + (o?.seconds_hard ?? 90)) / 3)
+  const estSeconds = perQuestion ? perSeconds * Math.max(0, count || 0) : (o?.default_minutes ?? 20) * 60
+  const estText = perQuestion
+    ? `~${Math.floor(estSeconds / 60)} min${estSeconds % 60 ? ` ${estSeconds % 60}s` : ''} (${perSeconds}s per ${difficulty} question)`
+    : `${o?.default_minutes ?? 20} minutes total (fixed)`
+
   async function start(e: FormEvent) {
     e.preventDefault()
-    const body = new URLSearchParams({ course, count: String(count) })
+    const body = new URLSearchParams({
+      course,
+      num_questions: String(count),
+      student_name: studentName.trim(),
+      student_email: studentEmail.trim(),
+    })
     if (o?.allow_difficulty) body.append('difficulty', difficulty)
     const res = await fetch('/academics/cbt/start/', {
       method: 'POST',
@@ -32,7 +63,7 @@ export default function CBTTest() {
       // The exam engine (timer, anti-cheat) lives in Django; go there.
       window.location.href = '/academics/cbt/'
     } else {
-      setMessage('Could not start the test. Please sign in on the main site and try again.')
+      setMessage('Could not start the test. Please add your name and email above and try again.')
     }
   }
 
@@ -92,8 +123,28 @@ export default function CBTTest() {
             <input type="number" value={count} min={o?.min_count ?? 5} max={o?.max_count ?? 30}
                    onChange={(e) => setCount(Number(e.target.value))} />
             <p className="cr-meta">
-              {o ? `${o.min_count}–${o.max_count} questions · ${o.default_minutes} minutes by default` : ''}
+              {o ? `${o.min_count}–${o.max_count} questions · ${perQuestion ? `time allocated per question (${perSeconds}s for ${difficulty})` : `${o.default_minutes} minutes fixed total`}` : ''}
             </p>
+            {o && (
+              <p className="subscription-note" style={{ marginTop: 8 }}>
+                ⏱ Estimated time: <strong>{estText}</strong>
+                {perQuestion ? ' — half the questions at half the time.' : ''}
+              </p>
+            )}
+          </div>
+
+          <div className="setup-section">
+            <div className="sec-label"><i className="fas fa-user"></i> Your Details</div>
+            <div className="auth-field" style={{ marginBottom: 10 }}>
+              <label htmlFor="cbt-name">Full name</label>
+              <input id="cbt-name" autoComplete="name" required placeholder="Your full name"
+                     value={studentName} onChange={(e) => setStudentName(e.target.value)} />
+            </div>
+            <div className="auth-field">
+              <label htmlFor="cbt-email">Email address</label>
+              <input id="cbt-email" type="email" autoComplete="email" required placeholder="you@example.com"
+                     value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} />
+            </div>
           </div>
 
           {o?.pre_test_message && <p className="subscription-note">{o.pre_test_message}</p>}

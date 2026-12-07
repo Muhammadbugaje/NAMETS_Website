@@ -511,6 +511,30 @@
                     {% if form.cbt_default_time_minutes.errors %}<div class="ss-field-error">{{ form.cbt_default_time_minutes.errors|join:" " }}</div>{% endif %}
                 </div>
                 <div class="ss-field">
+                    <label class="ss-field-label" for="{{ form.cbt_timing_mode.id_for_label }}">Timing Mode</label>
+                    {{ form.cbt_timing_mode }}
+                    <div class="ss-field-help">Per-question: time is allocated per question by difficulty (5 easy questions at 60s each = 5 minutes). Fixed: every test gets the Default Time above.</div>
+                    {% if form.cbt_timing_mode.errors %}<div class="ss-field-error">{{ form.cbt_timing_mode.errors|join:" " }}</div>{% endif %}
+                </div>
+                <div class="ss-field">
+                    <label class="ss-field-label" for="{{ form.cbt_seconds_easy.id_for_label }}">Seconds per Easy Question</label>
+                    {{ form.cbt_seconds_easy }}
+                    <div class="ss-field-help">Used in per-question timing mode.</div>
+                    {% if form.cbt_seconds_easy.errors %}<div class="ss-field-error">{{ form.cbt_seconds_easy.errors|join:" " }}</div>{% endif %}
+                </div>
+                <div class="ss-field">
+                    <label class="ss-field-label" for="{{ form.cbt_seconds_medium.id_for_label }}">Seconds per Medium Question</label>
+                    {{ form.cbt_seconds_medium }}
+                    <div class="ss-field-help">Used in per-question timing mode.</div>
+                    {% if form.cbt_seconds_medium.errors %}<div class="ss-field-error">{{ form.cbt_seconds_medium.errors|join:" " }}</div>{% endif %}
+                </div>
+                <div class="ss-field">
+                    <label class="ss-field-label" for="{{ form.cbt_seconds_hard.id_for_label }}">Seconds per Hard Question</label>
+                    {{ form.cbt_seconds_hard }}
+                    <div class="ss-field-help">Used in per-question timing mode.</div>
+                    {% if form.cbt_seconds_hard.errors %}<div class="ss-field-error">{{ form.cbt_seconds_hard.errors|join:" " }}</div>{% endif %}
+                </div>
+                <div class="ss-field">
                     <label class="ss-field-label" for="{{ form.cbt_min_questions.id_for_label }}">Minimum Questions</label>
                     {{ form.cbt_min_questions }}
                     <div class="ss-field-help">Smallest test a student can request.</div>

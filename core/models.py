@@ -139,7 +139,28 @@ class SiteSettings(models.Model):
     )
     cbt_default_time_minutes = models.PositiveIntegerField(
         default=20,
-        help_text="Default test duration in minutes."
+        help_text="Default test duration in minutes (used in 'fixed total time' mode)."
+    )
+    CBT_TIMING_MODE_CHOICES = [
+        ('per_question', 'Per-question timing (recommended)'),
+        ('fixed', 'Fixed total time'),
+    ]
+    cbt_timing_mode = models.CharField(
+        max_length=20, choices=CBT_TIMING_MODE_CHOICES, default='per_question',
+        help_text="Per-question: total time = seconds per question by difficulty, summed. "
+                  "Fixed: every test gets cbt_default_time_minutes regardless of question count."
+    )
+    cbt_seconds_easy = models.PositiveIntegerField(
+        default=30,
+        help_text="Seconds allocated per EASY question in per-question mode."
+    )
+    cbt_seconds_medium = models.PositiveIntegerField(
+        default=60,
+        help_text="Seconds allocated per MEDIUM question in per-question mode."
+    )
+    cbt_seconds_hard = models.PositiveIntegerField(
+        default=90,
+        help_text="Seconds allocated per HARD question in per-question mode."
     )
     cbt_min_questions = models.PositiveIntegerField(
         default=5,

@@ -4,7 +4,7 @@ import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
   api, apiAbout, apiBusiness, apiCompetitionResults, apiDashboard, apiDonations,
-  apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
+  apiContact, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
   apiPrayerTimes, apiQuestions, apiResources, apiSaveSettings, apiSettings, DashboardPayload,
 } from '../lib/api'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
@@ -142,6 +142,7 @@ const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = 
   '/gallery': { key: 'gallery', load: () => apiGallery() },
   '/lostfound': { key: 'lostfound', load: () => apiLostFound() },
   '/mosque': { key: 'mosque', load: () => apiMosque() },
+  '/contact': { key: 'contact', load: () => apiContact() },
   '/prayer-times': { key: 'prayer-times', load: () => apiPrayerTimes() },
   '/business': { key: 'business', load: () => apiBusiness() },
   '/donations': { key: 'donations', load: () => apiDonations() },
@@ -197,6 +198,7 @@ const DRAWER: NavLink[] = [
   { label: 'Gallery', to: '/gallery' },
   { label: 'About', to: '/about' },
   { label: 'Mosque', to: '/mosque' },
+  { label: 'Contact', to: '/contact' },
   { label: 'Developers', to: '/developers' },
   { label: 'Student Guide', to: '/guide' },
 ]
@@ -344,18 +346,34 @@ export default function Layout({ children }: { children: ReactNode }) {
               <li><Link to="/gallery">Gallery</Link></li>
               <li><Link to="/mosque">Mosque</Link></li>
               <li><Link to="/prayer-times">Prayer Times</Link></li>
+              <li><Link to="/business">Business Hub</Link></li>
+              <li><Link to="/questions">Q&amp;A</Link></li>
+              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
+              <li><Link to="/contact">Contact Us</Link></li>
             </ul>
           </div>
           <div className="footer-col">
             <h3 className="footer-heading">Students</h3>
             <ul>
               <li><Link to="/academics">Academics</Link></li>
+              <li><Link to="/academics/tutorials">Tutorials</Link></li>
+              <li><Link to="/academics/islamiyya">Islamiyya</Link></li>
               <li><Link to="/academics/cbt">CBT Practice</Link></li>
               <li><Link to="/academics/exams">Exam Centre</Link></li>
               <li><Link to="/academics/library">Library</Link></li>
               <li><Link to="/questions">Q&amp;A</Link></li>
               <li><Link to="/guide">Student Guide</Link></li>
               <li><Link to="/lostfound">Lost &amp; Found</Link></li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3 className="footer-heading">Account</h3>
+            <ul>
+              <li><Link to="/login">Sign In</Link></li>
+              <li><Link to="/signup">Register</Link></li>
+              <li><Link to="/dashboard">My Dashboard</Link></li>
+              <li><Link to="/profile">Complete Profile</Link></li>
+              <li><Link to="/guide">Student Guide</Link></li>
             </ul>
           </div>
           <div className="footer-col">
@@ -366,6 +384,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <a href="mailto:namets.notifications@gmail.com">namets.notifications@gmail.com</a>
             </p>
             <p><Link to="/business">Visit the Business Hub →</Link></p>
+            <p><Link to="/contact">All contacts &amp; social media →</Link></p>
           </div>
         </div>
         <div className="footer-bottom">

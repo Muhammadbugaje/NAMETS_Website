@@ -878,6 +878,9 @@ body.cbt-locked textarea {
     .cbt-submitting-spinner { width: 56px; height: 56px; }
 }
 
+.q-meta-chip.time { background: rgba(200,169,81,.18); color: #8a6a1a; }
+html[data-theme=dark] .q-meta-chip.time { background: rgba(200,169,81,.22); color: #e6d39a; }
+
 /* ---- EE Hub-style palette, autosave pill, watermark (ported & adapted) ---- */
 .take-page { position: relative; }
 .take-topbar, .progress-wrap, .take-main, .take-nav { position: relative; z-index: 1; }
@@ -1369,6 +1372,7 @@ function renderQuestion() {
 
     const chips = document.getElementById('metaChips');
     let chipHtml = `<span class="q-meta-chip ${esc(q.difficulty)}">${esc(q.difficulty)}</span>`;
+    if (q.allocated_seconds) chipHtml += `<span class="q-meta-chip time">⏱ ~${q.allocated_seconds}s for this question</span>`;
     if (q.topic) chipHtml += `<span class="q-meta-chip topic">${esc(q.topic)}</span>`;
     chips.innerHTML = chipHtml;
 

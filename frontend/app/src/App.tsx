@@ -31,9 +31,10 @@ import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
+import Contact from './pages/Contact'
 import Signup from './pages/Signup'
 import {
-  About, ArticleDetail, Articles, Developers, Executives, Gallery, GalleryDetail, LostFound,
+  About, ArticleDetail, Articles, DeveloperDetail, Developers, ExecutiveDetail, Executives, Gallery, GalleryDetail, LostFound,
   Magazines, Mosque, PatronDetail, Patrons, PrayerTimes, Questions,
 } from './pages/PublicPages'
 import {
@@ -82,7 +83,10 @@ export default function App() {
         <Route path="/patrons" element={<Patrons />} />
         <Route path="/patrons/:slug" element={<PatronDetail />} />
         <Route path="/executives" element={<Executives />} />
+        <Route path="/executives/:slug" element={<ExecutiveDetail />} />
         <Route path="/developers" element={<Developers />} />
+        <Route path="/developers/:slug" element={<DeveloperDetail />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/questions" element={<Questions />} />
         <Route path="/gallery" element={<Gallery />} />
         <Route path="/gallery/:id" element={<GalleryDetail />} />

@@ -509,6 +509,13 @@
                     <div class="sum-body" id="summaryText">
                         <strong>{{ default_count }}</strong> questions · Mixed difficulty · ~{{ default_minutes }} minutes
                     </div>
+                    <div class="sum-body" style="font-size:.8rem;opacity:.75;margin-top:2px;">
+                        {% if timing_mode == 'per_question' %}
+                        Time is allocated per question: Easy {{ seconds_easy }}s · Medium {{ seconds_medium }}s · Hard {{ seconds_hard }}s
+                        {% else %}
+                        Fixed total time: {{ default_minutes }} minutes for this test
+                        {% endif %}
+                    </div>
                 </div>
             </div>
 
@@ -602,11 +609,24 @@
         const diffInput = document.querySelector('input[name="difficulty"]:checked');
         const diffText = diffInput ? diffInput.value : 'mixed';
 
-        const minutes = Math.max(1, Math.round(count * 1.2));
+        const TIMING_MODE = '{{ timing_mode }}';
+        const SECONDS = { easy: {{ seconds_easy }}, medium: {{ seconds_medium }}, hard: {{ seconds_hard }} };
+        let timeText;
+        if (TIMING_MODE === 'per_question') {
+            const per = (SECONDS[diffText] || Math.round((SECONDS.easy + SECONDS.medium + SECONDS.hard) / 3));
+            const totalSec = per * count;
+            const mins = Math.floor(totalSec / 60);
+            const secs = totalSec % 60;
+            timeText = mins > 0
+                ? `~${mins} min${secs ? ' ' + secs + 's' : ''} (${per}s per question)`
+                : `~${secs}s (${per}s per question)`;
+        } else {
+            const minutes = Math.max(1, Math.round(count * 1.2));
+            timeText = `~${minutes} minute${minutes > 1 ? 's' : ''}`;
+        }
         summary.innerHTML =
             `<strong>${count}</strong> question${count > 1 ? 's' : ''} · ` +
-            `${diffText.charAt(0).toUpperCase() + diffText.slice(1)} · ` +
-            `~${minutes} minute${minutes > 1 ? 's' : ''}`;
+            `${diffText.charAt(0).toUpperCase() + diffText.slice(1)} · ${timeText}`;
     }
 
     if (slider) slider.addEventListener('input', updateSummary);

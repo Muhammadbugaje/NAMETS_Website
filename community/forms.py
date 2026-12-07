@@ -109,11 +109,14 @@ class ExecutiveYearForm(forms.ModelForm):
 class ExecutiveForm(forms.ModelForm):
     class Meta:
         model = Executive
-        fields = ['name', 'role', 'photo', 'contribution_summary', 'year', 'display_order', 'is_active']
+        fields = ['name', 'role', 'photo', 'bio', 'manifesto', 'contributions', 'contribution_summary', 'year', 'display_order', 'is_active']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'role': forms.TextInput(attrs={'class': 'form-control'}),
             'photo': forms.FileInput(attrs={'class': 'form-control'}),
+            'bio': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'manifesto': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'contributions': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
             'contribution_summary': forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
             'year': forms.Select(attrs={'class': 'form-control'}),
             'display_order': forms.NumberInput(attrs={'class': 'form-control'}),

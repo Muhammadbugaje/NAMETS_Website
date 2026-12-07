@@ -1,6 +1,6 @@
 from unfold.admin import ModelAdmin, TabularInline
 from django.contrib import admin
-from .models import ContactPhone, Patron, ExecutiveYear, Executive, Developer, Question, Answer, AboutPage, Skill, TutorApplication, MembershipApplication, NAMETSDocument
+from .models import ContactPhone, Patron, ExecutiveYear, Executive, Developer, WebsiteContributor, Question, Answer, AboutPage, Skill, TutorApplication, MembershipApplication, NAMETSDocument
 from utils.admin_helpers import cloudinary_thumbnail
 from django.http import HttpResponse
 import openpyxl
@@ -195,3 +195,13 @@ class NAMETSDocumentAdmin(ModelAdmin):
     list_display = ('title', 'uploaded_at', 'is_active')
     list_filter = ('is_active',)
     search_fields = ('title',)
+
+@admin.register(WebsiteContributor)
+class WebsiteContributorAdmin(ModelAdmin):
+    list_display = ('image_thumbnail', 'name', 'role', 'display_order', 'is_active')
+    list_editable = ('display_order', 'is_active')
+    search_fields = ('name', 'role')
+
+    def image_thumbnail(self, obj):
+        return cloudinary_thumbnail(obj.photo)
+    image_thumbnail.short_description = 'Photo'

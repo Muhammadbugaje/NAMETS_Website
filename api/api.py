@@ -217,6 +217,7 @@ def event_detail(request, slug):
         'start_datetime': e.start_datetime, 'end_datetime': e.end_datetime,
         'location': e.location, 'image': _media(e.image),
         'category': e.category.name if e.category else '',
+        'hero_layout': getattr(e, 'hero_layout', 'overlay') or 'overlay',
     }
 
 
@@ -360,11 +361,15 @@ def patrons(request):
 @api.get('/executives', response=dict, auth=None)
 def executives(request):
     from community.models import Executive
-    qs = Executive.objects.filter(is_active=True).order_by('display_order', 'name')
+    qs = Executive.objects.filter(is_active=True).select_related('year').order_by('display_order', 'name')
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role,
+         'slug': getattr(x, 'slug', '') or '',
          'photo': _media(x.photo),
          'year': x.year.year_label if x.year else '',
+         'bio': getattr(x, 'bio', '') or '',
+         'manifesto': getattr(x, 'manifesto', '') or '',
+         'contributions': getattr(x, 'contributions', '') or '',
          'contribution_summary': x.contribution_summary} for x in qs]}
 
 
@@ -374,8 +379,19 @@ def developers(request):
     qs = Developer.objects.filter(is_active=True).order_by('display_order', 'name')
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
+         'slug': getattr(x, 'slug', '') or '',
          'photo': _media(x.photo), 'github_link': x.github_link,
          'linkedin_link': x.linkedin_link} for x in qs]}
+
+
+@api.get('/contributors', response=dict, auth=None)
+def contributors(request):
+    from community.models import WebsiteContributor
+    qs = WebsiteContributor.objects.filter(is_active=True).order_by('display_order', 'name')
+    return {'results': [
+        {'id': x.pk, 'name': x.name, 'role': x.role, 'contribution': x.contribution,
+         'bio': x.bio, 'photo': _media(x.photo),
+         'github_link': x.github_link, 'linkedin_link': x.linkedin_link} for x in qs]}
 
 
 @api.get('/about', response=dict, auth=None)
@@ -389,6 +405,7 @@ def about(request):
         'established_year': a.established_year if a else '',
         'developers': [
             {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
+             'slug': getattr(x, 'slug', '') or '',
              'photo': _media(x.photo), 'github_link': x.github_link,
              'linkedin_link': x.linkedin_link}
             for x in Developer.objects.filter(is_active=True).order_by('display_order', 'name')
@@ -468,6 +485,35 @@ def mosque(request):
     return payload
 
 
+@api.get('/contact', response=dict, auth=None)
+def contact(request):
+    """All public contact channels: phones, emails, mosque office, socials."""
+    from community.models import ContactPhone, SocialMediaLink
+    from communications.models import MosqueInfo
+    m = MosqueInfo.objects.first()
+    emails = []
+    for e in ['nametsabu@gmail.com', 'namets.notifications@gmail.com']:
+        if e not in emails:
+            emails.append(e)
+    if m and m.contact_email and m.contact_email not in emails:
+        emails.append(m.contact_email)
+    return {
+        'general_emails': emails,
+        'phones': [
+            {'id': x.pk, 'label': x.label, 'phone_number': x.phone_number}
+            for x in ContactPhone.objects.filter(is_active=True).order_by('order', 'label')],
+        'socials': [
+            {'id': x.pk, 'platform': x.platform, 'label': x.get_platform_display(), 'url': x.url}
+            for x in SocialMediaLink.objects.filter(is_active=True).order_by('order', 'platform')],
+        'mosque': {
+            'location': m.location if m else '',
+            'imam_name': m.imam_name if m else '',
+            'contact_email': m.contact_email if m else '',
+            'contact_phone': m.contact_phone if m else '',
+        },
+    }
+
+
 @api.get('/prayer-times', response=dict, auth=None)
 def prayer_times_api(request):
     from communications.selectors import get_today_prayer_schedule
@@ -534,6 +580,10 @@ def cbt_home(request):
             'min_count': st.cbt_min_questions if st else 5,
             'max_count': st.cbt_max_questions if st else 30,
             'default_minutes': st.cbt_default_time_minutes if st else 15,
+            'timing_mode': getattr(st, 'cbt_timing_mode', 'per_question') if st else 'per_question',
+            'seconds_easy': getattr(st, 'cbt_seconds_easy', 30) if st else 30,
+            'seconds_medium': getattr(st, 'cbt_seconds_medium', 60) if st else 60,
+            'seconds_hard': getattr(st, 'cbt_seconds_hard', 90) if st else 90,
             'grace_seconds': st.cbt_grace_seconds if st else 0,
             'tab_warning': st.cbt_tab_switch_warning_threshold if st else 3,
             'pre_test_message': st.cbt_pre_test_message if st else '',
@@ -543,24 +593,44 @@ def cbt_home(request):
 
 
 @api.get('/library', response=dict, auth=None)
-def library(request, q: str = '', category: int = 0):
+def library(request, q: str = '', category: int = 0, sort: str = 'title'):
+    from django.db.models import Count, Q as DQ
     from academics.models import Book, BookCategory
-    qs = Book.objects.all()
+    qs = Book.objects.select_related('category').filter(is_published=True)
     if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(author__icontains=q))
+        qs = qs.filter(Q(title__icontains=q) | Q(author__icontains=q)
+                       | Q(isbn__icontains=q) | Q(description__icontains=q))
     if category:
         qs = qs.filter(category_id=category)
-    qs = qs.order_by('-id')[:200]
+    if sort == 'author':
+        qs = qs.order_by('author', 'title')
+    elif sort == 'recent':
+        qs = qs.order_by('-created_at')
+    else:
+        qs = qs.order_by('order', 'title')
+    qs = qs[:200]
+
+    def book_item(b):
+        return {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
+                'category': b.category.name if getattr(b, 'category_id', None) else '',
+                'category_icon': getattr(b.category, 'icon', '') if getattr(b, 'category_id', None) else '',
+                'cover': getattr(b, 'cover_url', '') or _media(getattr(b, 'cover_image', None)),
+                'file': getattr(b, 'download_url', '') or _media(getattr(b, 'file', None)),
+                'file_extension': getattr(b, 'file_extension', '') or '',
+                'is_featured': bool(getattr(b, 'is_featured', False))}
+
+    featured = Book.objects.select_related('category').filter(
+        is_featured=True, is_published=True).order_by('order', 'title')[:6]
+    categories = (BookCategory.objects.annotate(
+        count=Count('books', filter=DQ(books__is_published=True)))
+        .order_by('order', 'name'))
     return {
-        'total_books': Book.objects.count(),
-        'categories': [{'id': c.pk, 'name': c.name}
-                       for c in BookCategory.objects.all()],
-        'results': [
-            {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
-             'category': b.category.name if getattr(b, 'category_id', None) else '',
-             'cover': _media(getattr(b, 'cover', None)),
-             'file': _media(getattr(b, 'file', None))}
-            for b in qs],
+        'total_books': Book.objects.filter(is_published=True).count(),
+        'categories': [{'id': c.pk, 'name': c.name, 'count': c.count,
+                        'icon': getattr(c, 'icon', '') or ''}
+                       for c in categories],
+        'featured': [book_item(b) for b in featured],
+        'results': [book_item(b) for b in qs],
     }
 
 
@@ -630,6 +700,8 @@ def resources(request, q: str = ''):
         {'id': r.pk, 'title': r.title,
          'description': getattr(r, 'description', ''),
          'file': _media(getattr(r, 'file', None)),
+         'submitted_by': getattr(r, 'submitted_by', '') or '',
+         'download_count': getattr(r, 'download_count', 0) or 0,
          'submitted_at': r.submitted_at} for r in qs[:100]]}
 
 

@@ -184,6 +184,33 @@
 
         <div class="form-row">
             <div class="form-group full">
+                <label for="id_bio">About (Bio)</label>
+                {{ form.bio }}
+                <div class="help-text">A short introduction about this executive.</div>
+                {% if form.bio.errors %}<div class="error-text">{{ form.bio.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group full">
+                <label for="id_manifesto">Manifesto</label>
+                {{ form.manifesto }}
+                <div class="help-text">Their manifesto or agenda.</div>
+                {% if form.manifesto.errors %}<div class="error-text">{{ form.manifesto.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group full">
+                <label for="id_contributions">Contributions</label>
+                {{ form.contributions }}
+                <div class="help-text">What they contributed during their tenure (shown on their detail page).</div>
+                {% if form.contributions.errors %}<div class="error-text">{{ form.contributions.errors }}</div>{% endif %}
+            </div>
+        </div>
+
+        <div class="form-row">
+            <div class="form-group full">
                 <label for="id_contribution_summary">Contribution Summary</label>
                 {{ form.contribution_summary }}
                 <div class="help-text">Brief summary of their contributions.</div>

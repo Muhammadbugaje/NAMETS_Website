@@ -195,61 +195,142 @@ export function Donations() {
 export function Resources() {
   const [q, setQ] = useState('')
   const { data, error } = useCachedData<{ results: ResourceItem[] }>('resources', () => apiResources(q))
+  const items = data?.results ?? []
   return (<>
-    <PageHero badge="Academics" title="More Resources" subtitle="Community-contributed materials, notes and references." />
-    <form className="filter-bar" onSubmit={(e: FormEvent) => e.preventDefault()}>
-      <input className="search-input" placeholder="Search resources…" value={q} onChange={(e) => setQ(e.target.value)} />
-      <span className="result-count">{data?.results.length ?? 0} resources</span>
-    </form>
-    <Err error={error} />
-    {!data ? <p>Loading…</p> : (
-      <div className="card-grid-2">
-        {data.results.filter((r) => !q || r.title.toLowerCase().includes(q.toLowerCase())).map((r) => (
-          <div key={r.id} className="glass-card hover-lift card-reveal">
-            <div className="card-body">
-              <h3 className="card-title">{r.title}</h3>
-              <p className="card-desc">{r.description}</p>
-            </div>
-            {r.file && <div className="card-footer"><a className="btn btn-primary btn-sm" href={r.file}>Download</a></div>}
-          </div>
-        ))}
-        {!data.results.filter((r) => !q || r.title.toLowerCase().includes(q.toLowerCase())).length && (
-          <EmptyState icon="📚" title={q ? 'No resources match that search' : 'No resources yet'}
-                      message={q ? 'Try a different search term.' : 'Community-contributed materials will appear here once shared.'} />
-        )}
+    <div className="resources-page">
+      <div className="resources-header">
+        <h1>📚 More Resources</h1>
+        <p>Hand‑picked and community‑shared materials approved by NAMETS admin</p>
       </div>
-    )}
+      <Err error={error} />
+      <div className="resources-search-bar">
+        <form className="resources-search-form" onSubmit={(e: FormEvent) => e.preventDefault()}>
+          <input type="text" placeholder="Search by title or description..."
+                 value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search resources" />
+          <button type="submit">Search</button>
+        </form>
+      </div>
+      <div className="resources-action-buttons">
+        <a href="/academics/submit-resource/" className="resources-submit-button">
+          ✍️ Submit a Resource
+        </a>
+      </div>
+      {!data ? <p>Loading…</p> : !items.length ? (
+        <EmptyState icon="📚" title={q ? `No resources match “${q}”` : 'No resources yet'}
+                    message={q ? 'Try a different search term.' : 'Be the first to share something useful with the community.'}>
+          {q && <button type="button" className="btn btn-secondary btn-sm" onClick={() => setQ('')}>Clear search</button>}
+        </EmptyState>
+      ) : (
+        <div className="resources-grid">
+          {items.map((r) => (
+            <div key={r.id} className="resource-card card-reveal">
+              <h3 className="resource-title">{r.title}</h3>
+              <p className="resource-description">
+                {(r.description || '').split(/\s+/).filter(Boolean).slice(0, 30).join(' ')}
+              </p>
+              <div className="resource-meta">
+                {r.submitted_by && <span className="submitted-by">👤 {r.submitted_by}</span>}
+                <span className="resource-spacer" />
+                <span className="download-area">
+                  <a href={`/academics/download/${r.id}/`} className="btn-download" download>📥 Download</a>
+                  <span className="download-count" title="Downloads">⬇️ {r.download_count ?? 0}</span>
+                </span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="mt-md"><Link to="/academics" className="btn btn-secondary">Back to Academics</Link></div>
+    </div>
   </>)
 }
 
 export function CompetitionResults() {
   const { data, error } = useCachedData<{ results: CompetitionResult[]; events: string[] }>('competition-results', apiCompetitionResults)
   const [event, setEvent] = useState('')
+  const [category, setCategory] = useState('')
+  const [year, setYear] = useState('')
+  const all = data?.results ?? []
+  const categories = [...new Set(all.map((r) => r.category).filter(Boolean))]
+  const years = [...new Set(all.map((r) => r.year).filter(Boolean))]
+  const filtered = all.filter((r) =>
+    (!event || r.event === event) && (!category || r.category === category) && (!year || r.year === year))
+  const grouped = new Map<string, CompetitionResult[]>()
+  filtered.forEach((r) => {
+    const list = grouped.get(r.event) ?? []
+    list.push(r)
+    grouped.set(r.event, list)
+  })
+  const posClass = (pos: string) =>
+    pos === '1st' ? 'comp-position-1st' : pos === '2nd' ? 'comp-position-2nd' : pos === '3rd' ? 'comp-position-3rd' : ''
+  const fmtPoints = (v: string) => {
+    const n = Number(v)
+    return Number.isFinite(n) && v !== '' ? String(Number.isInteger(n) ? n : n) : (v || '—')
+  }
   return (<>
-    <PageHero badge="Academics" title="Competition Results" subtitle="Musabaqah, quizzes and other NAMETS competitions." />
-    <div className="filter-bar">
-      <select value={event} onChange={(e) => setEvent(e.target.value)}>
-        <option value="">All events</option>
-        {data?.events.map((e) => <option key={e} value={e}>{e}</option>)}
-      </select>
-      <span className="result-count">{data?.results.filter((r) => !event || r.event === event).length ?? 0} entries</span>
+    <div className="comp-page">
+      <div className="comp-header">
+        <h1>🏆 Competition Results</h1>
+        <p>Celebrating excellence in academics and Qur'an competitions</p>
+      </div>
+      <Err error={error} />
+      <form className="comp-filter-bar" onSubmit={(e: FormEvent) => e.preventDefault()}>
+        <div className="comp-filter-group">
+          <label htmlFor="comp-event">Event Name</label>
+          <select id="comp-event" value={event} onChange={(e) => setEvent(e.target.value)}>
+            <option value="">All Events</option>
+            {(data?.events ?? []).map((e) => <option key={e} value={e}>{e}</option>)}
+          </select>
+        </div>
+        <div className="comp-filter-group">
+          <label htmlFor="comp-category">Category</label>
+          <select id="comp-category" value={category} onChange={(e) => setCategory(e.target.value)}>
+            <option value="">All Categories</option>
+            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+          </select>
+        </div>
+        <div className="comp-filter-group">
+          <label htmlFor="comp-year">Year</label>
+          <select id="comp-year" value={year} onChange={(e) => setYear(e.target.value)}>
+            <option value="">All Years</option>
+            {years.map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </div>
+        <div className="comp-filter-actions">
+          <button type="submit" className="comp-btn-filter">Apply Filters</button>
+          <button type="button" className="comp-btn-clear"
+                  onClick={() => { setEvent(''); setCategory(''); setYear('') }}>Clear</button>
+        </div>
+      </form>
+
+      {!data ? <p>Loading…</p> : !grouped.size ? (
+        <div className="comp-empty">
+          <p>No competition results match your selection. Try a different filter.</p>
+        </div>
+      ) : [...grouped.entries()].map(([eventName, results]) => (
+        <div key={eventName} className="comp-event-section">
+          <h2 className="comp-event-title">{eventName}</h2>
+          <div className="comp-glass">
+            <table className="comp-table">
+              <thead>
+                <tr><th>Position</th><th>Participant</th><th>Department</th><th>Points / Score</th></tr>
+              </thead>
+              <tbody>
+                {results.map((r) => (
+                  <tr key={r.id}>
+                    <td><span className={`comp-position-badge ${posClass(r.position)}`}>{r.position}</span></td>
+                    <td className="comp-participant-name">{r.participant || '—'}</td>
+                    <td className="comp-department">{r.department || '—'}</td>
+                    <td className="comp-points">{fmtPoints(r.points)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+      <div className="mt-md"><Link to="/academics" className="btn btn-secondary">Back to Academics</Link></div>
     </div>
-    <Err error={error} />
-    {!data ? <p>Loading…</p> : !data.results.filter((r) => !event || r.event === event).length ? (
-      <EmptyState icon="🏆" title={event ? 'No results for this event yet' : 'No competition results yet'}
-                  message="Published competition results will appear here once they are released." />
-    ) : (
-      <div className="glass-card card-reveal"><div className="card-body">
-        <table className="table">
-          <thead><tr><th>Event</th><th>Category</th><th>Position</th><th>Participant</th><th>Points</th></tr></thead>
-          <tbody>
-            {data.results.filter((r) => !event || r.event === event).map((r) => (
-              <tr key={r.id}><td>{r.event}</td><td>{r.category}</td><td>{r.position}</td><td>{r.participant}</td><td>{r.points}</td></tr>
-            ))}
-          </tbody>
-        </table>
-      </div></div>
-    )}
   </>)
 }
 
@@ -294,7 +375,9 @@ export function MagazineDetail() {
       {m.cover_image && <img className="card-img" src={m.cover_image} alt={m.title} />}
       <div className="card-body">
         <p className="card-desc">{m.description}</p>
-        {m.pdf && <a className="btn btn-primary" href={m.pdf} target="_blank" rel="noreferrer">Read Issue</a>}
+        {m.pdf
+          ? <a className="magazine-download-btn" href={m.pdf} download target="_blank" rel="noreferrer">📥 Download PDF</a>
+          : <span className="btn btn-secondary disabled">PDF coming soon</span>}
       </div>
     </div>
     <div className="mt-md"><Link to="/magazines" className="btn btn-secondary">← All Issues</Link></div>
