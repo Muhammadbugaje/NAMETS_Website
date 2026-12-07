@@ -22,44 +22,133 @@ const ErrorLine = ({ error }: { error: string }) =>
 export function Patrons() {
   const { data, error } = useData('patrons', apiPatrons)
   return (<>
-    <PageHero badge="Our Guides" title="Patrons" subtitle="The respected patrons of NAMETS." />
+    <section className="patron-hero">
+      <div className="patron-hero-inner">
+        <div className="patron-hero-content">
+          <span className="patron-eyebrow">🤲 Guidance &amp; Support</span>
+          <h1>Our Patrons</h1>
+          <p>Esteemed scholars, lecturers, and community leaders who guide, support, and mentor NAMETS.</p>
+        </div>
+      </div>
+    </section>
     <ErrorLine error={error} />
     {!data ? <Loading /> : (
-      <div className="card-grid-2">
-        {data.results.map((p: Patron) => (
-          <div key={p.id} className="glass-card hover-lift card-reveal">
-            {p.image && <img className="card-img" src={p.image} alt={p.name} />}
-            <div className="card-body">
-              <h3 className="card-title">{p.name}</h3>
-              <span className="card-meta">{p.designation}</span>
-              <p className="card-desc">{p.bio}</p>
-            </div>
-          </div>
-        ))}
+      <div className="patron-container">
+        <div className="patron-grid">
+          {data.results.map((p: Patron) => (
+            <Link key={p.id} to={`/patrons/${p.slug}`} className="patron-card">
+              <div className="patron-photo-wrap">
+                {p.image
+                  ? <img src={p.image} alt={p.name} className="patron-photo" loading="lazy" />
+                  : <div className="patron-photo-placeholder"><span>{p.name.charAt(0)}</span></div>}
+              </div>
+              <div className="patron-body">
+                <h3 className="patron-name">{p.name}</h3>
+                <div className="patron-designation">{p.designation}</div>
+                <p className="patron-bio">{(p.bio || '').split(/\s+/).slice(0, 28).join(' ')}</p>
+                <div className="patron-read-more">Read Profile <i className="fas fa-arrow-right"></i></div>
+              </div>
+            </Link>
+          ))}
+        </div>
+        {!data.results.length && <p className="text-muted">Patron profiles will appear here soon.</p>}
       </div>
     )}
   </>)
 }
 
+export function PatronDetail() {
+  const { slug } = useParams()
+  const { data, error } = useData('patrons', apiPatrons)
+  const patron = data?.results.find((x: Patron) => x.slug === slug)
+  if (!data) return <Loading />
+  if (error) return <ErrorLine error={error} />
+  if (!patron) {
+    return (<>
+      <PageHero badge="🤲 Guidance & Support" title="Patron not found" subtitle="This patron profile could not be found." />
+      <div className="mt-md"><Link to="/patrons" className="btn btn-secondary">← All Patrons</Link></div>
+    </>)
+  }
+  return (<>
+    <section className="patron-hero">
+      <div className="patron-hero-inner">
+        <div className="patron-hero-content">
+          <span className="patron-eyebrow">🤲 Guidance &amp; Support</span>
+          <h1>{patron.name}</h1>
+          <p>{patron.designation}</p>
+        </div>
+      </div>
+    </section>
+    <div className="patron-container">
+      <div className="glass-card card-reveal"><div className="card-body">
+        {patron.image && <img className="detail-img" src={patron.image} alt={patron.name} style={{ borderRadius: 16, marginBottom: 18 }} />}
+        <div className="patron-dets">
+          {patron.bio.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}
+        </div>
+        <div className="btn-row mt-md">
+          <Link to="/patrons" className="btn btn-secondary">← All Patrons</Link>
+          <Link to="/about" className="btn btn-secondary">About NAMETS</Link>
+        </div>
+      </div></div>
+    </div>
+  </>)
+}
+
 export function Executives() {
   const { data, error } = useData('executives', apiExecutives)
+  const [year, setYear] = useState('all')
+  const all = data?.results ?? []
+  const years = [...new Set(all.map((x: Executive) => x.year).filter(Boolean))]
+  const items = year === 'all' ? all : all.filter((x: Executive) => x.year === year)
   return (<>
-    <PageHero badge="Leadership" title="Executives" subtitle="The NAMETS executive council." />
-    <ErrorLine error={error} />
-    {!data ? <Loading /> : (
-      <div className="card-grid-2">
-        {data.results.map((x: Executive) => (
-          <div key={x.id} className="glass-card hover-lift card-reveal">
-            {x.photo && <img className="card-img" src={x.photo} alt={x.name} />}
-            <div className="card-body">
-              <h3 className="card-title">{x.name}</h3>
-              <span className="card-meta">{x.role}{x.year ? ` · ${x.year}` : ''}</span>
-              <p className="card-desc">{x.contribution_summary}</p>
-            </div>
-          </div>
-        ))}
+    <div className="exec-page">
+      <div className="exec-head">
+        <span className="exec-eyebrow">🏛️ Leadership</span>
+        <h1>Executives</h1>
+        <p>The brothers and sisters who serve and have served NAMETS — past and present.</p>
       </div>
-    )}
+      <ErrorLine error={error} />
+      <div className="exec-filter">
+        <span className="exec-filter-label"><i className="fas fa-filter"></i> Filter by Year</span>
+        <div className="exec-year-select">
+          <select value={year} onChange={(e) => setYear(e.target.value)} aria-label="Filter executives by year">
+            <option value="all">🌍 All Years</option>
+            {years.map((y) => <option key={String(y)} value={String(y)}>{String(y)}</option>)}
+          </select>
+        </div>
+        <span className="exec-count-chip"><i className="fas fa-users"></i> {items.length} total</span>
+      </div>
+      {!data ? <Loading /> : items.length ? (
+        <div className="exec-grid">
+          {items.map((x: Executive) => (
+            <div key={x.id} className="exec-card">
+              <div className="exec-photo">
+                {x.photo
+                  ? <img src={x.photo} alt={x.name} loading="lazy" />
+                  : <div className="exec-photo-placeholder">
+                      <svg viewBox="0 0 24 24" width="52" height="52" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                      </svg>
+                    </div>}
+              </div>
+              <div className="exec-body">
+                <h3 className="exec-name">{x.name}</h3>
+                <span className="exec-role">{x.role}{x.year ? ` · ${x.year}` : ''}</span>
+                {x.contribution_summary && (
+                  <p className="exec-desc">{x.contribution_summary.split(/\s+/).slice(0, 14).join(' ')}</p>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="exec-empty">
+          <span className="icon">🏛️</span>
+          <h3>No executives to show</h3>
+          <p>{year !== 'all' ? `No executives recorded for ${year}.` : "Executive records haven't been added yet."}</p>
+        </div>
+      )}
+    </div>
   </>)
 }
 
@@ -285,23 +374,101 @@ export function Questions() {
 
 export function Gallery() {
   const { data, error } = useData('gallery', apiGallery)
-  return (<>
+  const [albumId, setAlbumId] = useState<number | null>(null)
+  const [lightbox, setLightbox] = useState<number | null>(null)
+  const albums = data?.results ?? []
+  const album = albums.find((g) => g.id === albumId) ?? null
+
+  useEffect(() => {
+    if (lightbox === null || !album) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightbox(null)
+      if (e.key === 'ArrowRight') setLightbox((i) => (i === null ? i : (i + 1) % album.images.length))
+      if (e.key === 'ArrowLeft') setLightbox((i) => (i === null ? i : (i - 1 + album.images.length) % album.images.length))
+    }
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [lightbox, album])
+
+  if (!data) return (<>
     <PageHero badge="Memories" title="Gallery" subtitle="Moments from NAMETS programs and events." />
     <ErrorLine error={error} />
-    {!data ? <Loading /> : data.results.map((g: GalleryItem) => (
-      <section key={g.id} className="mt-lg">
-        <div className="section-heading reveal"><h2>{g.title}</h2><div className="section-heading-line"></div></div>
-        <p className="text-muted">{g.description}</p>
-        <div className="card-grid-2">
-          {g.images.map((img) => (
-            <figure key={img.id} className="glass-card card-reveal">
-              <img className="card-img" src={img.image} alt={img.caption || g.title} />
-              {img.caption && <figcaption className="card-body card-desc">{img.caption}</figcaption>}
-            </figure>
-          ))}
+    <Loading />
+  </>)
+
+  if (album) {
+    return (<>
+      <PageHero badge="Gallery Album" title={album.title}
+                subtitle={album.description || 'Photos from this NAMETS moment.'} />
+      <ErrorLine error={error} />
+      <div className="btn-row" style={{ marginBottom: 18 }}>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setAlbumId(null)}>
+          ← All albums
+        </button>
+        <span className="card-meta">{album.date || ''} · {album.images.length} photo{album.images.length === 1 ? '' : 's'}</span>
+      </div>
+      <div className="album-grid">
+        {album.images.map((img, ii) => (
+          <button key={img.id} type="button" className="album-tile" onClick={() => setLightbox(ii)}
+                  aria-label={`Enlarge photo${img.caption ? ': ' + img.caption : ''}`}>
+            <img src={img.image} alt={img.caption || album.title} loading="lazy"
+                 onError={(e) => { e.currentTarget.style.display = 'none' }} />
+            {img.caption && <span className="album-tile-cap">{img.caption}</span>}
+          </button>
+        ))}
+      </div>
+      {lightbox !== null && album.images[lightbox] && (
+        <div className="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Photo viewer"
+             onClick={() => setLightbox(null)}>
+          <figure className="lightbox-card" onClick={(e) => e.stopPropagation()}>
+            <img src={album.images[lightbox].image} alt={album.images[lightbox].caption || album.title} />
+            <figcaption>
+              <span>{album.images[lightbox].caption || album.title}</span>
+              <span className="lightbox-count">{lightbox + 1} / {album.images.length}</span>
+            </figcaption>
+            <button type="button" className="lightbox-nav prev" aria-label="Previous photo"
+                    onClick={() => setLightbox((lightbox - 1 + album.images.length) % album.images.length)}>
+              <i className="fas fa-chevron-left"></i>
+            </button>
+            <button type="button" className="lightbox-nav next" aria-label="Next photo"
+                    onClick={() => setLightbox((lightbox + 1) % album.images.length)}>
+              <i className="fas fa-chevron-right"></i>
+            </button>
+            <button type="button" className="lightbox-close" aria-label="Close viewer" onClick={() => setLightbox(null)}>
+              <i className="fas fa-times"></i>
+            </button>
+          </figure>
         </div>
-      </section>
-    ))}
+      )}
+    </>)
+  }
+
+  return (<>
+    <PageHero badge="Memories" title="Gallery" subtitle="Pick an album to see its moments, full size." />
+    <ErrorLine error={error} />
+    <div className="album-picker">
+      {albums.map((g) => {
+        const cover = g.cover_image || g.images?.[0]?.image
+        return (
+          <button key={g.id} type="button" className="album-card glass-card hover-lift"
+                  onClick={() => setAlbumId(g.id)}>
+            {cover
+              ? <img src={cover} alt={g.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+              : <span className="album-card-empty">🖼️</span>}
+            <span className="album-card-body">
+              <strong>{g.title}</strong>
+              <span>{g.date || ''} · {g.images?.length ?? 0} photo{(g.images?.length ?? 0) === 1 ? '' : 's'}</span>
+              <span className="album-card-cta">View album <i className="fas fa-arrow-right"></i></span>
+            </span>
+          </button>
+        )
+      })}
+      {!albums.length && <p className="text-muted">No albums yet — photos will appear here soon.</p>}
+    </div>
   </>)
 }
 

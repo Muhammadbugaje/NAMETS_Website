@@ -54,6 +54,7 @@ export interface EventItem {
   slug: string
   start_datetime: string
   location: string
+  image?: string
 }
 
 export interface Announcement {

@@ -565,7 +565,15 @@
         transition-duration: 0.01ms !important;
       }
     }
-  </style>
+  
+    @media (min-width: 1024px) {
+      .site-header .container { max-width: none !important; padding-left: 28px; padding-right: 28px; }
+    }
+    .dj-header-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgba(15,61,46,.18); }
+    .dj-theme-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .dj-signin-btn { background: linear-gradient(135deg,#166e4e,#0F3D2E); color: #fff !important; padding: 9px 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+    .dj-dash-btn { background: linear-gradient(135deg,#D9BC63,#C8A951); color: #0F3D2E !important; padding: 9px 18px; border-radius: 999px; font-weight: 800; text-decoration: none; }
+</style>
 
   {% block extra_css %}{% endblock %}
 </head>
@@ -1483,5 +1491,6 @@
 </script>
 
 {% block extra_js %}{% endblock %}
+  {% include 'dashboards/includes/exco_guide_dock.html' %}
 </body>
 </html>

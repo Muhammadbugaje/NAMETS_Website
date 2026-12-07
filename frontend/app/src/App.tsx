@@ -34,7 +34,7 @@ import Profile from './pages/Profile'
 import Signup from './pages/Signup'
 import {
   About, ArticleDetail, Articles, Developers, Executives, Gallery, LostFound,
-  Magazines, Mosque, Patrons, PrayerTimes, Questions,
+  Magazines, Mosque, PatronDetail, Patrons, PrayerTimes, Questions,
 } from './pages/PublicPages'
 import {
   AskQuestion, Business, CompetitionResults, Donations, LostFoundDetail,
@@ -80,6 +80,7 @@ export default function App() {
         <Route path="/guide" element={<Guide />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
+        <Route path="/patrons/:slug" element={<PatronDetail />} />
         <Route path="/executives" element={<Executives />} />
         <Route path="/developers" element={<Developers />} />
         <Route path="/questions" element={<Questions />} />

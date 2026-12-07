@@ -14,7 +14,10 @@ const Err = ({ error }: { error: string }) => error ? <p className="text-danger"
 
 export function Business() {
   const { user } = useAuth()
+  const [query, setQuery] = useState('')
   const { data, error } = useCachedData<BusinessPayload>('business', apiBusiness)
+  const q = query.trim().toLowerCase()
+  const matchQ = (t: string, d: string) => !q || `${t} ${d}`.toLowerCase().includes(q)
   const Card = ({ x, free }: { x: ShopItem; free?: boolean }) => (
     <div className="glass-card hover-lift card-reveal">
       {x.image && <img className="card-img" src={x.image} alt={x.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />}
@@ -29,11 +32,22 @@ export function Business() {
     </div>
   )
   return (<>
-    <PageHero badge="NAMETS Business" title="Business & Services" subtitle="Shop, free claims, bookings, forms, donations and order tracking in one hub." />
+    <section className="biz-hero">
+      <span className="hero-badge">NAMETS Business</span>
+      <h1>Business &amp; Services</h1>
+      <p>Shop, free claims, bookings, forms, donations and order tracking in one hub.</p>
+    </section>
+    <div className="filter-bar biz-search">
+      <input type="text" className="search-input" placeholder="Search shop items…"
+             value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search shop items" />
+    </div>
     <Err error={error} />
     {!data ? <p>Loading…</p> : (<>
       <div className="section-heading reveal mt-lg"><h2>🛍️ Shop</h2><div className="section-heading-line"></div></div>
-      <div className="card-grid-2">{data.shop_items.filter((x) => !x.is_free).map((x) => <Card key={x.id} x={x} />)}</div>
+      <div className="card-grid-2">{data.shop_items.filter((x) => !x.is_free && matchQ(x.name, x.description)).map((x) => <Card key={x.id} x={x} />)}</div>
+      {!!q && !data.shop_items.some((x) => !x.is_free && matchQ(x.name, x.description)) && (
+        <p className="text-muted">No shop items match “{query}”.</p>
+      )}
       {!!data.free_items.length && <>
         <div className="section-heading reveal mt-lg"><h2>🎁 Free Claims</h2><div className="section-heading-line"></div></div>
         <div className="card-grid-2">{data.free_items.map((x) => <Card key={x.id} x={x} free />)}</div>
@@ -163,7 +177,7 @@ export function LostFoundDetail() {
   return (<>
     <PageHero badge="Lost & Found" title={data.title} subtitle={data.status_display} />
     <div className="glass-card card-reveal">
-      {data.image && <img className="card-img" src={data.image} alt={data.title} />}
+      {data.image && <img className="card-img detail-img" src={data.image} alt={data.title} />}
       <div className="card-body">
         <p className="card-desc">{data.description}</p>
         <p className="card-meta">Reported {new Date(data.reported_at).toLocaleDateString()} · {data.category}</p>

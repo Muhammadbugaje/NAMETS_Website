@@ -53,6 +53,8 @@ export default function Announcements() {
       <div className="announcement-grid">
         {filtered.length ? filtered.map((a) => (
           <div key={a.id} className="announcement-card card-reveal">
+            {a.image && <img className="announcement-thumb" src={a.image} alt={a.title} loading="lazy"
+                              onError={(ev) => { ev.currentTarget.style.display = 'none' }} />}
             <div className="card-content">
               <div>
                 <div className="card-header">

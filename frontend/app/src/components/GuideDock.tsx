@@ -69,6 +69,7 @@ export default function GuideDock() {
     try { return JSON.parse(localStorage.getItem('namets.guideViewed') || '[]') } catch { return [] }
   })
   const timer = useRef<number | null>(null)
+  const dockRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
 
   useEffect(() => {
@@ -118,10 +119,19 @@ export default function GuideDock() {
       || sec.steps.some((st) => st.toLowerCase().includes(q))
   })
 
+  useEffect(() => {
+    if (!panelOpen) return
+    const onDoc = (e: MouseEvent) => {
+      if (dockRef.current && !dockRef.current.contains(e.target as Node)) setPanelOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [panelOpen])
+
   if (dismissed || pathname === '/') return null
 
   return (
-    <div className={`guide-dock${ducked && !panelOpen ? ' ducked' : ''}`}>
+    <div ref={dockRef} className={`guide-dock${ducked && !panelOpen ? ' ducked' : ''}`}>
       {panelOpen && (
         <div className="guide-panel glass-card" role="dialog" aria-label="Student guide">
           <div className="guide-panel-head">

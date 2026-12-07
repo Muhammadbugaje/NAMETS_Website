@@ -58,7 +58,10 @@ export default function Events() {
         {filtered.map((e) => (
           <div key={e.id} className="event-card">
             <div className="card-image">
-              <div className="no-image-placeholder">📅</div>
+              {e.image
+                ? <img src={e.image} alt={e.title} loading="lazy"
+                       onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
+                : <div className="no-image-placeholder">📅</div>}
             </div>
             <div className="card-body">
               <div className="meta-top">

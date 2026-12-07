@@ -4,6 +4,7 @@ import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
 import { apiLibraryDetail, BookDetail as BookDetailType } from '../lib/api'
 import { supabase } from '../lib/supabase'
+import AuthShell from '../components/AuthShell'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
@@ -48,24 +49,28 @@ export function ForgotPassword() {
     }
   }
 
-  return (<>
-    <PageHero badge="Account" title="Reset Password"
-              subtitle="We'll email you a secure link to set a new password." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 520 }}>
-      <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="auth-field" style={{ marginBottom: 0 }}>
-          <label htmlFor="forgot-email">Email address</label>
-          <input id="forgot-email" type="email" autoComplete="email" placeholder="Your email address" required
-                 value={email} onChange={(e) => setEmail(e.target.value)} />
+  return (
+    <AuthShell>
+      <div className="auth-form">
+        <div className="auth-form-head">
+          <h2>Reset your password</h2>
+          <p>Enter the email you registered with and we’ll send you a secure link to set a new password.</p>
         </div>
-        <button type="submit" className="btn btn-primary auth-submit" disabled={sent || busy}>
-          {busy ? 'Sending…' : 'Send reset link'}
-        </button>
+        <form onSubmit={submit}>
+          <div className="auth-field">
+            <label htmlFor="forgot-email">Email address</label>
+            <input id="forgot-email" type="email" autoComplete="email" placeholder="you@example.com" required
+                   value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          <button type="submit" className="btn btn-primary auth-submit" disabled={sent || busy}>
+            {busy ? 'Sending…' : 'Send reset link'}
+          </button>
+        </form>
         {message && <p className={sent ? 'auth-ok' : 'auth-error'} role={sent ? 'status' : 'alert'}>{message}</p>}
-      </form>
-    </div>
-    <div className="mt-md"><Link to="/login" className="btn btn-link">← Back to sign in</Link></div>
-  </>)
+        <p className="auth-switch">Remembered it? <Link to="/login">Sign in</Link></p>
+      </div>
+    </AuthShell>
+  )
 }
 
 export function ResetPassword() {
@@ -101,21 +106,24 @@ export function ResetPassword() {
     navigate('/dashboard')
   }
 
-  return (<>
-    <PageHero badge="Account" title="Set a New Password"
-              subtitle="Choose a strong new password for your NAMETS account." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 520 }}>
-      {!ready ? <div className="card-body"><p>Checking your reset link…</p></div>
+  return (
+    <AuthShell>
+      <div className="auth-form">
+        <div className="auth-form-head">
+          <h2>Set a new password</h2>
+          <p>Choose a strong new password for your NAMETS account.</p>
+        </div>
+      {!ready ? <p className="auth-note">Checking your reset link…</p>
         : !allowed ? (
-          <div className="card-body">
-            <p className="card-desc">
+          <div>
+            <p className="auth-note">
               This reset link has expired or already been used. Request a fresh link and
               open it in the same browser.
             </p>
-            <Link to="/forgot-password" className="btn btn-primary btn-sm">Request a new link</Link>
+            <Link to="/forgot-password" className="btn btn-primary auth-submit" style={{ textAlign: 'center' }}>Request a new link</Link>
           </div>
         ) : (
-          <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <form onSubmit={submit}>
             <div className="auth-field" style={{ marginBottom: 0 }}>
               <label htmlFor="reset-password">New password</label>
               <div className="pw-wrap">
@@ -136,8 +144,9 @@ export function ResetPassword() {
             {message && <p className="auth-error" role="alert">{message}</p>}
           </form>
         )}
-    </div>
-  </>)
+      </div>
+    </AuthShell>
+  )
 }
 
 export function Unsubscribe() {
@@ -159,11 +168,14 @@ export function Unsubscribe() {
       : 'If that email was subscribed, it has been unsubscribed.')
   }
 
-  return (<>
-    <PageHero badge="Stay in touch" title="Unsubscribe"
-              subtitle="You will stop receiving NAMETS notification emails." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 520 }}>
-      <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+  return (
+    <AuthShell>
+      <div className="auth-form">
+        <div className="auth-form-head">
+          <h2>Unsubscribe</h2>
+          <p>You will stop receiving NAMETS notification emails. You can resubscribe anytime from your dashboard.</p>
+        </div>
+      <form onSubmit={submit}>
         <div className="auth-field" style={{ marginBottom: 0 }}>
           <label htmlFor="unsub-email">Email address</label>
           <input id="unsub-email" type="email" autoComplete="email" placeholder="Your subscribed email" required
@@ -172,8 +184,9 @@ export function Unsubscribe() {
         <button type="submit" className="btn btn-secondary auth-submit" disabled={done}>Unsubscribe</button>
         {message && <p className="subscription-note">{message}</p>}
       </form>
-    </div>
-  </>)
+      </div>
+    </AuthShell>
+  )
 }
 
 export function BookDetail() {
