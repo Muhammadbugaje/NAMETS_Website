@@ -5,6 +5,42 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0F3D2E">
+  <script>
+    try {
+      var p = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
+      var t = p.theme || 'auto';
+      document.documentElement.setAttribute('data-theme',
+        t === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t);
+    } catch (e) { document.documentElement.setAttribute('data-theme', 'light'); }
+  </script>
+  <style>
+    .brand-logo { display: inline-flex; align-items: center; line-height: 0; }
+    .brand-logo .brand-logo__dark { display: none; }
+    html[data-theme=dark] .brand-logo .brand-logo__light { display: none; }
+    html[data-theme=dark] .brand-logo .brand-logo__dark { display: block; }
+    @media print {
+      .brand-logo .brand-logo__light { display: block !important; }
+      .brand-logo .brand-logo__dark { display: none !important; }
+    }
+    html[data-theme=dark] body { background: #06150f; color: #e8f1eb; }
+    html[data-theme=dark] .site-header { background: rgba(7,25,18,.95); border-bottom-color: rgba(255,255,255,.1); }
+    html[data-theme=dark] .logo-text { color: #f2f8f4; }
+    html[data-theme=dark] .desktop-nav a, html[data-theme=dark] .dropbtn, html[data-theme=dark] .drawer-nav a { color: #e8f1eb; }
+    html[data-theme=dark] .main-content { background: transparent; }
+    html[data-theme=dark] .glass-card, html[data-theme=dark] .card { background: rgba(17,44,33,.88); border-color: rgba(255,255,255,.12); color: #e8f1eb; }
+    html[data-theme=dark] .card-title, html[data-theme=dark] h1, html[data-theme=dark] h2, html[data-theme=dark] h3 { color: #f2f8f4; }
+    html[data-theme=dark] p, html[data-theme=dark] .card-desc { color: rgba(232,241,235,.85); }
+    html[data-theme=dark] .dropdown-content, html[data-theme=dark] .drawer { background: #0d2a1f; }
+    html[data-theme=dark] .dropdown-content a { color: #e8f1eb; }
+    html[data-theme=dark] input, html[data-theme=dark] select, html[data-theme=dark] textarea { background: rgba(255,255,255,.07); color: #e8f1eb; border-color: rgba(255,255,255,.2); }
+    .dj-header-actions { display: inline-flex; align-items: center; gap: 10px; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgba(15,61,46,.18); }
+    .dj-theme-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .dj-theme-btn:hover { background: rgba(15,61,46,.08); }
+    html[data-theme=dark] .dj-theme-btn:hover { background: rgba(255,255,255,.1); }
+    .dj-signin-btn { background: linear-gradient(135deg,#166e4e,#0F3D2E); color: #fff !important; padding: 9px 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
+    .dj-dash-btn { background: linear-gradient(135deg,#D9BC63,#C8A951); color: #0F3D2E !important; padding: 9px 18px; border-radius: 999px; font-weight: 800; text-decoration: none; }
+    .dj-drawer-actions { display: flex; align-items: center; gap: 10px; padding: 10px 4px; }
+  </style>
   <title>{% block title %}NAMETS - Islamic Student Association{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,14 +66,14 @@
   <header class="site-header">
     <div class="container header-inner">
       <div>
-        <a href="{% url 'core:homepage' %}" class="logo">
-          <img src="{% static 'images/Namets.jpg' %}" class="logo-icon">
+        <a href="/app/" class="logo">
+          <span class="brand-logo"><img src="{% static 'images/logo/namets-mark.svg' %}" class="brand-logo__light logo-icon" alt="NAMETS" style="width:40px;height:40px"><img src="{% static 'images/logo/namets-mark-light.svg' %}" class="brand-logo__dark logo-icon" alt="" style="width:40px;height:40px"></span>
           <span class="logo-text">NAMETS</span>
         </a>
       </div>
       <!-- Desktop Navigation -->
       <nav class="desktop-nav" aria-label="Main navigation">
-        <a href="{% url 'core:homepage' %}">Home</a>
+        <a href="/app/">Home</a>
         <div class="dropdown">
             <a href="{% url 'community:about' %}" class="dropbtn">About</a>
             <div class="dropdown-content">
@@ -64,6 +100,12 @@
         <a href="{% url 'community:question_list' %}">Q&amp;A</a>
         <a href="{% url 'gallery:list' %}">Gallery</a>
         <a href="{% url 'communications:mosque_info' %}">Mosque</a>
+        <a href="/app/guide">Guide</a>
+        <span class="dj-header-actions">
+          <button type="button" class="dj-theme-btn" aria-label="Toggle theme"></button>
+          <a href="/app/login" class="dj-signin-btn dj-signin-link">Sign in</a>
+          <a href="/app/dashboard" class="dj-dash-btn dj-dashboard-link" style="display:none">Dashboard</a>
+        </span>
       </nav>
 
       <!-- Mobile Menu Button -->
@@ -80,7 +122,7 @@
   <aside class="drawer" id="drawer" role="dialog" aria-label="Mobile navigation" aria-modal="true">
     <div class="drawer-header">
       <span class="logo">
-        <img src="{% static 'images/Namets.jpg' %}" class="logo-icon">
+        <span class="brand-logo"><img src="{% static 'images/logo/namets-mark.svg' %}" class="brand-logo__light logo-icon" alt="NAMETS" style="width:40px;height:40px"><img src="{% static 'images/logo/namets-mark-light.svg' %}" class="brand-logo__dark logo-icon" alt="" style="width:40px;height:40px"></span>
         <span>NAMETS</span>
       </span>
       <button class="drawer-close" id="drawer-close-btn" aria-label="Close menu">
@@ -88,7 +130,7 @@
       </button>
     </div>
     <nav class="drawer-nav" id="drawer-nav">
-      <a href="{% url 'core:homepage' %}">Home</a>
+      <a href="/app/">Home</a>
       <a href="{% url 'events:list' %}">Events</a>
       <a href="{% url 'communications:announcement_list' %}">Announcements</a>
       <a href="{% url 'academics:course_list' %}">Academics</a>
@@ -98,8 +140,14 @@
       <a href="{% url 'gallery:list' %}">Gallery</a>
       <a href="{% url 'community:about' %}">About</a>
       <a href="{% url 'communications:mosque_info' %}">Mosque</a>
+      <a href="/app/guide">Student Guide</a>
       <a href="{% url 'community:developer_list' %}">Developers</a>
     </nav>
+    <div class="dj-drawer-actions">
+      <button type="button" class="dj-theme-btn" aria-label="Toggle theme"></button>
+      <a href="/app/login" class="dj-signin-btn dj-signin-link">Sign in</a>
+      <a href="/app/dashboard" class="dj-dash-btn dj-dashboard-link" style="display:none">Dashboard</a>
+    </div>
     <div class="drawer-footer">
       <p>Assalamu Alaikum</p>
     </div>
@@ -156,7 +204,7 @@
       <div class="footer-col">
         <h3 class="footer-heading">Quick Links</h3>
         <ul>
-          <li><a href="{% url 'core:homepage' %}">Home</a></li>
+          <li><a href="/app/">Home</a></li>
           <li><a href="{% url 'community:question_list' %}">Q&amp;A</a></li>
           <li><a href="{% url 'community:about' %}">About</a></li>
           <li><a href="{% url 'events:list' %}">Events</a></li>
@@ -263,5 +311,39 @@
   <script src="{% static 'js/islamic_widgets.js' %}"></script>
   <script src="{% static 'js/prayer_topbar.js' %}"></script>
   {% block extra_js %}{% endblock %}
+<script>
+(function () {
+  var SUN = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+  var MOON = '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+  function syncThemeIcons() {
+    var dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    document.querySelectorAll('.dj-theme-btn').forEach(function (b) {
+      b.innerHTML = dark ? SUN : MOON;
+      b.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+    });
+  }
+  document.querySelectorAll('.dj-theme-btn').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      try {
+        var p = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
+        p.theme = next;
+        localStorage.setItem('namets.prefs', JSON.stringify(p));
+      } catch (e) {}
+      syncThemeIcons();
+    });
+  });
+  syncThemeIcons();
+  var signedIn = false;
+  try {
+    for (var i = 0; i < localStorage.length; i++) {
+      if ((localStorage.key(i) || '').indexOf('sb-') === 0) { signedIn = true; break; }
+    }
+  } catch (e) {}
+  document.querySelectorAll('.dj-signin-link').forEach(function (el) { el.style.display = signedIn ? 'none' : ''; });
+  document.querySelectorAll('.dj-dashboard-link').forEach(function (el) { el.style.display = signedIn ? '' : 'none'; });
+})();
+</script>
 </body>
 </html>

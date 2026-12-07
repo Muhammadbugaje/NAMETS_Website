@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 from . import views_hero
 
@@ -6,7 +7,8 @@ app_name = 'core'
 
 urlpatterns = [
     path("health/", views.health_check, name="health_check"),
-    path('', views.homepage, name='homepage'),
+    path('', RedirectView.as_view(url='/app/', permanent=False), name='root_redirect'),
+    path('django-home/', views.homepage, name='homepage'),
     path('settings/', views.site_settings_view, name='site_settings'),
     # Phase 7 SPA shell (client-side routing under /app/)
     path('app/', views.spa, name='spa'),

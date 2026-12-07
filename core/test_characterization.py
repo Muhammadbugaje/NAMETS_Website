@@ -71,9 +71,12 @@ class RoutePermissionMatrixTests(TestCase):
         self.public_user = make_user('public@b.co')
 
     def test_anonymous_homepage_and_health_ok(self):
-        for url in ('/', '/health/'):
-            r = self.c.get(url)
-            self.assertEqual(r.status_code, 200, url)
+        # Root now redirects to the SPA; the Django homepage lives at /django-home/.
+        r = self.c.get('/')
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.url, '/app/')
+        self.assertEqual(self.c.get('/django-home/').status_code, 200)
+        self.assertEqual(self.c.get('/health/').status_code, 200)
 
     def test_anonymous_office_directory_ok(self):
         """office_directory has NO decorator — public by design."""
@@ -976,7 +979,7 @@ class FixedBugRegressionTests(TestCase):
 
 class HomepageContextTests(TestCase):
     def test_homepage_context_keys(self):
-        r = Client().get('/')
+        r = Client().get('/django-home/')
         self.assertEqual(r.status_code, 200)
         for key in ('next_prayer', 'prayer_times_json',
                     'pinned_announcements', 'featured_event',
