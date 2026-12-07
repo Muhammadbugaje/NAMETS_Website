@@ -118,7 +118,7 @@ export default function GuideDock() {
       || sec.steps.some((st) => st.toLowerCase().includes(q))
   })
 
-  if (dismissed || pathname === '/guide') return null
+  if (dismissed || pathname === '/') return null
 
   return (
     <div className={`guide-dock${ducked && !panelOpen ? ' ducked' : ''}`}>

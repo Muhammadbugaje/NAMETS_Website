@@ -159,6 +159,7 @@ const NAV: (NavGroup | NavLink)[] = [
     to: '/about',
     children: [
       { label: 'About NAMETS', to: '/about' },
+      { label: 'Student Guide', to: '/guide' },
       { label: 'Executives', to: '/executives' },
       { label: 'Patrons', to: '/patrons' },
       { label: 'Developers', to: '/developers' },
