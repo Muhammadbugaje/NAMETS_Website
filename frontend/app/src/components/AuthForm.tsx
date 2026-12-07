@@ -2,6 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { appUrl, config } from '../lib/config'
+import { apiDjangoLogin, apiRegister } from '../lib/api'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -86,6 +87,22 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     else navigate('/dashboard')
   }
 
+  function storeDjangoToken(token: string) {
+    try { localStorage.setItem('namets.djangoToken', token) } catch { /* noop */ }
+    window.dispatchEvent(new Event('namets-django-auth'))
+  }
+
+  async function tryDjangoLogin(): Promise<boolean> {
+    try {
+      const r = await apiDjangoLogin(email.trim(), password)
+      storeDjangoToken(r.token)
+      finish()
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function friendlyAuthError(raw: string): string {
     if (/rate limit/i.test(raw)) {
       return 'Too many emails were requested just now, so sending is paused for a short while. Please wait a few minutes (the resend timer below counts down), then try again — if an earlier verification email arrived, its link may still work.'
@@ -110,6 +127,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     try {
       if (mode === 'login') {
         const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
+        if (error && await tryDjangoLogin()) return
         if (error) {
           if (/rate limit/i.test(error.message)) {
             setKind('error'); setMessage(friendlyAuthError(error.message)); setCooldown(180)
@@ -122,6 +140,24 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
         }
         finish()
       } else {
+        // NAMETS-native registration first: instant dashboard access, then
+        // verification happens from the dashboard banner (Brevo/Gmail email).
+        try {
+          const r = await apiRegister(name.trim(), email.trim(), password)
+          storeDjangoToken(r.token)
+          if (onSuccess) onSuccess()
+          else navigate('/dashboard?welcome=1')
+          return
+        } catch (regErr) {
+          const regMsg = regErr instanceof Error ? regErr.message : ''
+          if (/already exists/i.test(regMsg)) {
+            setKind('error')
+            setMessage('An account with this email already exists. Please sign in instead.')
+            setMode('login')
+            return
+          }
+          // Fall through to Supabase signup as a backup path.
+        }
         const { data, error } = await supabase!.auth.signUp({
           email: email.trim(),
           password,

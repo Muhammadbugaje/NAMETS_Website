@@ -448,6 +448,11 @@ export interface TutorialRosterCourse {
   id: number; name: string; slug: string; enrolled: number
   students: TutorialRosterStudent[]
 }
+export const apiRegister = (name: string, email: string, password: string) =>
+  post<{ ok: boolean; token: string }>('/auth/register', { name, email, password })
+export const apiDjangoLogin = (email: string, password: string) =>
+  post<{ ok: boolean; token: string }>('/auth/login', { email, password })
+
 export const apiSendVerification = () => post<{ ok: boolean; sent?: boolean; already_verified?: boolean }>('/auth/send-verification', {})
 export const apiForgotPassword = (email: string) => post<{ ok: boolean }>('/auth/forgot-password', { email })
 export const apiResetPasswordDjango = (uid: string, token: string, password: string) =>

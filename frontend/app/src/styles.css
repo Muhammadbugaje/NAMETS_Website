@@ -6979,3 +6979,81 @@ html[data-theme=dark] .sp-divider { background: rgba(255,255,255,.12); }
 html[data-theme=dark] .setup-page .btn-back { color: #e8f1eb; border-color: rgba(255,255,255,.25); }
 html[data-theme=dark] .setup-page .btn-back:hover { background: #166e4e; border-color: #166e4e; color: #fff; }
 html[data-theme=dark] .cbt-home .glass-card { background: #1c1c1e; border-color: rgba(255,255,255,.12); }
+
+/* ===== Event detail overlay (restored Django design: text on full-bleed image) ===== */
+.event-detail-page .detail-hero.overlay {
+  position: relative; border-radius: 24px; overflow: hidden;
+  display: flex; align-items: flex-end; margin-bottom: 2rem;
+  background: linear-gradient(135deg, #0F3D2E 0%, #1a5a44 100%);
+  aspect-ratio: 16 / 8; padding: 2.5rem 2.5rem 2rem;
+}
+.event-detail-page .detail-hero.overlay .hero-image {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  object-fit: cover; object-position: center; z-index: 0;
+}
+.event-detail-page .detail-hero.overlay .hero-overlay {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: linear-gradient(0deg, rgba(0,0,0,.74) 0%, rgba(0,0,0,.28) 55%, transparent 100%);
+  z-index: 1;
+}
+.event-detail-page .detail-hero.overlay .hero-content { position: relative; z-index: 2; color: #fff; max-width: 760px; }
+.event-detail-page .status-badge {
+  display: inline-block; padding: .3rem 1rem; border-radius: 50px;
+  font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; margin-bottom: .5rem;
+}
+.event-detail-page .status-badge.upcoming { background: #0F3D2E; color: #fff; }
+.event-detail-page .status-badge.ongoing { background: #C8A951; color: #0F3D2E; }
+.event-detail-page .status-badge.past { background: #6b6b6b; color: #fff; }
+.event-detail-page .detail-hero.overlay h1 {
+  color: #fff !important; font-size: clamp(1.8rem, 4vw, 2.5rem); font-weight: 800;
+  margin: .2rem 0 .6rem; text-shadow: 0 2px 20px rgba(0,0,0,.35); line-height: 1.2; letter-spacing: -.01em;
+}
+.event-detail-page .detail-hero.overlay .meta {
+  display: flex; flex-wrap: wrap; gap: .6rem 1.4rem; font-size: .95rem; opacity: .95;
+}
+.event-detail-page .detail-hero.overlay .meta span { display: inline-flex; align-items: center; gap: .35rem; color: #fff !important; }
+.event-detail-page .hero-actions-row { margin-top: 1.4rem; display: flex; gap: .75rem; flex-wrap: wrap; align-items: center; }
+.event-detail-page .hero-outline-btn {
+  display: inline-flex; align-items: center; gap: .45rem; padding: .55rem 1.3rem; border-radius: 999px;
+  border: 1.5px solid rgba(255,255,255,.65); color: #fff !important; background: rgba(255,255,255,.1);
+  backdrop-filter: blur(6px); font-weight: 700; font-size: .85rem; text-decoration: none; transition: all .2s ease;
+}
+.event-detail-page .hero-outline-btn:hover { background: rgba(255,255,255,.26); transform: translateY(-2px); }
+.event-detail-page .hero-actions-row .btn-secondary { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.4); backdrop-filter: blur(6px); }
+@media (max-width: 700px) {
+  .event-detail-page .detail-hero.overlay { aspect-ratio: auto; min-height: 340px; padding: 1.6rem 1.3rem 1.4rem; }
+  .event-detail-page .detail-hero.overlay h1 { font-size: 1.65rem; }
+  .event-detail-page .detail-hero.overlay .meta { flex-direction: column; gap: .4rem; }
+}
+
+/* ===== Developer/contributor cards: full photo left, details right ===== */
+.dev-person-card { display: flex; overflow: hidden; padding: 0 !important; align-items: stretch; }
+.dev-person-photo {
+  flex: 0 0 172px; min-height: 196px; display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0F3D2E, #1a5a44); overflow: hidden; text-decoration: none;
+}
+.dev-person-photo img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.dev-person-card .card-body { flex: 1; min-width: 0; }
+.dev-person-card .person-photo-initials { font-size: 52px; }
+@media (max-width: 560px) {
+  .dev-person-card { flex-direction: column; }
+  .dev-person-photo { flex-basis: auto; height: 230px; }
+  .dev-person-photo img { object-position: top center; }
+}
+
+.event-detail-page .detail-hero.overlay .hero-image { object-position: center 22%; }
+
+/* Developer/contributor cards on phones: full photo visible */
+@media (max-width: 560px) {
+  .dev-person-photo { height: 270px; }
+  .dev-person-photo img { object-fit: contain !important; object-position: center !important; background: #eef4f0; }
+  html[data-theme=dark] .dev-person-photo img { background: #242426; }
+}
+
+/* Guide dock: compact symbol-only button until clicked */
+.guide-dock-btn { width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%; justify-content: center; }
+.guide-dock-label { display: none; }
+.guide-dock .guide-dot { top: 5px; right: 6px; }
+@media (max-width: 640px) {
+  .guide-dock-btn { width: 48px; height: 48px; min-height: 48px; }
+}

@@ -203,3 +203,45 @@ class SupabaseJWTAuth(HttpBearer):
             # so bind the verified user explicitly.
             request.user = user
         return user
+
+
+DJANGO_TOKEN_AUDIENCE = 'namets'
+DJANGO_TOKEN_BUDGET_SECONDS = 30 * 24 * 3600
+
+
+def issue_django_token(user):
+    """Short-lived signed token for NAMETS-native (Django) email accounts."""
+    now = int(time.time())
+    payload = {
+        'sub': str(user.pk),
+        'email': (user.email or '').lower(),
+        'aud': DJANGO_TOKEN_AUDIENCE,
+        'iat': now,
+        'exp': now + DJANGO_TOKEN_BUDGET_SECONDS,
+        'typ': 'namets-access',
+    }
+    return jwt.encode(payload, settings.SECRET_KEY, algorithm='HS256')
+
+
+class DjangoTokenAuth(HttpBearer):
+    """Accepts NAMETS-issued tokens (see issue_django_token) for accounts
+    registered through the Django API — used so a new user can reach their
+    dashboard immediately, before any Supabase email confirmation."""
+
+    def authenticate(self, request, token):
+        try:
+            claims = jwt.decode(
+                token, settings.SECRET_KEY, algorithms=['HS256'],
+                audience=DJANGO_TOKEN_AUDIENCE,
+                options={'require': ['exp', 'sub']},
+                leeway=60,
+            )
+        except jwt.PyJWTError:
+            return None
+        email = (claims.get('email') or '').strip().lower()
+        if not email:
+            return None
+        user = get_user_model().objects.filter(email__iexact=email).first()
+        if user is not None and request is not None:
+            request.user = user
+        return user

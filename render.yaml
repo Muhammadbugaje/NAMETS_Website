@@ -56,6 +56,14 @@ services:
         sync: false
       - key: LOGO_URL
         sync: false
+      - key: PUBLIC_SITE_URL
+        value: "https://namets-web.muhammad-iliyasu2348.workers.dev"
+      - key: GMAIL_EMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
       - key: SUPABASE_URL
         sync: false
       - key: SUPABASE_ANON_KEY

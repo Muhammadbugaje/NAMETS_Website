@@ -497,3 +497,57 @@ class DataCentreApiTests(TestCase):
         event = Event.objects.get(slug='halaqa-2027')
         self.assertEqual(event.location, 'Main Hall')
         self.assertTrue(event.is_active)
+
+
+class NativeAuthTests(TestCase):
+    """NAMETS-native email registration: instant dashboard token while
+    unverified, with gated subscription until the verification link."""
+
+    def test_register_token_reaches_dashboard_unverified(self):
+        r = self.client.post('/api/v1/auth/register',
+                             data=json.dumps({'name': 'New Student',
+                                              'email': 'newbie@b.co',
+                                              'password': 'Correct-horse-9'}),
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        token = r.json()['token']
+        dash = self.client.get('/api/v1/dashboard',
+                               HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(dash.status_code, 200, dash.content[:300])
+        profile = dash.json()['profile']
+        self.assertFalse(profile['email_verified'])
+        self.assertFalse(profile['permissions']['subscribe'])
+        self.assertTrue(profile['permissions']['ask'])
+
+        sub = self.client.post('/api/v1/dashboard/subscription',
+                               data=json.dumps({'action': 'subscribe'}),
+                               content_type='application/json',
+                               HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(sub.status_code, 403)
+
+    def test_register_rejects_existing_account(self):
+        r = self.client.post('/api/v1/auth/register',
+                             data=json.dumps({'name': 'New Student',
+                                              'email': 'twice@b.co',
+                                              'password': 'Correct-horse-9'}),
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        r2 = self.client.post('/api/v1/auth/register',
+                              data=json.dumps({'name': 'New Student',
+                                               'email': 'twice@b.co',
+                                               'password': 'Correct-horse-9'}),
+                              content_type='application/json')
+        self.assertEqual(r2.status_code, 400)
+
+    def test_native_login_issues_token(self):
+        self.client.post('/api/v1/auth/register',
+                         data=json.dumps({'name': 'New Student',
+                                          'email': 'loginme@b.co',
+                                          'password': 'Correct-horse-9'}),
+                         content_type='application/json')
+        r = self.client.post('/api/v1/auth/login',
+                             data=json.dumps({'email': 'loginme@b.co',
+                                              'password': 'Correct-horse-9'}),
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertIn('token', r.json())

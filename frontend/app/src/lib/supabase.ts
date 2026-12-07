@@ -7,7 +7,10 @@ export const supabase = supabaseConfigured
   : null
 
 export async function accessToken(): Promise<string | null> {
-  if (!supabase) return null
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token ?? null
+  if (supabase) {
+    const { data } = await supabase.auth.getSession()
+    if (data.session?.access_token) return data.session.access_token
+  }
+  // NAMETS-native accounts (registered via the Django API) use our own token.
+  try { return localStorage.getItem('namets.djangoToken') } catch { return null }
 }

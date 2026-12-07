@@ -13,7 +13,7 @@ from django.db import connection
 from django.db.models import Count, Q
 from ninja import NinjaAPI
 from ninja.security import django_auth
-from core.supabase_auth import SupabaseJWTAuth
+from core.supabase_auth import SupabaseJWTAuth, DjangoTokenAuth, issue_django_token
 
 from academics.models import CBTCourse, Course, QuestionBank, Result
 from communications.models import Announcement
@@ -24,7 +24,7 @@ from namets_notifications.models import Notification
 from . import schemas
 
 # Phase 5: session auth for the Django-rendered pages, Supabase JWT for the SPA.
-AUTH = [django_auth, SupabaseJWTAuth()]
+AUTH = [django_auth, SupabaseJWTAuth(), DjangoTokenAuth()]
 
 api = NinjaAPI(
     title='NAMETS API',
@@ -874,6 +874,70 @@ def sellable_forms(request):
 # ---------------------------------------------------------------------------
 # Authenticated
 # ---------------------------------------------------------------------------
+@api.post('/auth/register', response=dict, auth=None)
+def register_account(request):
+    """NAMETS-native email registration: creates the account and returns a
+    signed token so the user lands on their dashboard immediately. Email
+    verification happens afterwards via the Brevo/Gmail link (the dashboard
+    keeps reminding until it is clicked)."""
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    email = str(payload.get('email') or '').strip().lower()
+    password = str(payload.get('password') or '')
+    name = str(payload.get('name') or '').strip()
+    if '@' not in email or len(password) < 8:
+        return api.create_response(request, {
+            'detail': 'Enter a valid email and a password of at least 8 characters.'}, status=400)
+    # Gentle per-IP throttle against credential stuffing.
+    from core.security import client_ip
+    from django.core.cache import cache as _cache
+    throttle_key = f'auth-register:{client_ip(request)}'
+    try:
+        hits = int(_cache.get(throttle_key, 0) or 0)
+        if hits >= 10:
+            return api.create_response(request, {'detail': 'Too many attempts — please wait a few minutes.'}, status=429)
+        _cache.set(throttle_key, hits + 1, 3600)
+    except Exception:
+        pass
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    user = User.objects.filter(email__iexact=email).first()
+    if user is not None:
+        return api.create_response(request, {
+            'detail': 'An account with this email already exists. Please sign in.'}, status=400)
+    parts = name.split()
+    first = parts[0] if parts else ''
+    last = ' '.join(parts[1:]) if len(parts) > 1 else ''
+    user = User.objects.create_user(
+        email=email, password=password, kind='student',
+        first_name=first, last_name=last, email_verified=False)
+    return {'ok': True, 'token': issue_django_token(user),
+            'user': {'email': user.email, 'full_name': user.get_full_name(),
+                     'email_verified': bool(getattr(user, 'email_verified', False))}}
+
+
+@api.post('/auth/login', response=dict, auth=None)
+def login_account(request):
+    """NAMETS-native email login (for accounts registered through /auth/register
+    and legacy Django accounts). Returns a signed token on success."""
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    email = str(payload.get('email') or '').strip().lower()
+    password = str(payload.get('password') or '')
+    from django.contrib.auth import authenticate as _django_authenticate
+    user = _django_authenticate(request, username=email, password=password)
+    if user is None:
+        return api.create_response(request, {'detail': 'Invalid email or password.'}, status=401)
+    return {'ok': True, 'token': issue_django_token(user),
+            'user': {'email': user.email, 'full_name': user.get_full_name(),
+                     'email_verified': bool(getattr(user, 'email_verified', False)
+                                            or user.is_staff or user.is_superuser)}}
+
+
 @api.post('/auth/send-verification', response=dict, auth=AUTH)
 def send_verification(request):
     """Send the NAMETS verification email (Brevo -> Gmail) for the signed-in user."""

@@ -21,6 +21,13 @@ export default function EventDetail() {
   if (!e) return <p>Loading…</p>
 
   const overlay = e.hero_layout === 'overlay' && e.image
+  const nowMs = Date.now()
+  const startMs = new Date(e.start_datetime).getTime()
+  const endMs = e.end_datetime ? new Date(e.end_datetime).getTime() : startMs
+  const status = startMs > nowMs ? 'upcoming' : endMs < nowMs ? 'past' : 'ongoing'
+  const statusLabel = status === 'upcoming' ? 'Upcoming' : status === 'ongoing' ? 'Ongoing' : 'Past'
+  const fmtDay = new Date(e.start_datetime).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+  const fmtTime = (d: string) => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
   const meta = (
     <div className="meta">
       <span><i className="far fa-calendar-alt"></i> {new Date(e.start_datetime).toLocaleString()}</span>
@@ -30,16 +37,24 @@ export default function EventDetail() {
   return (
     <div className="event-detail-page">
       {overlay ? (<>
-        <section className="event-hero-split">
-          <div className="event-hero-media">
-            <img src={e.image} alt={e.title} />
-          </div>
-          <div className="event-hero-panel">
-            {e.category && <span className="badge">{e.category}</span>}
-            <h1 className="page-title">{e.title}</h1>
-            {meta}
-            <div className="event-hero-actions">
-              <Link to={backTo} className="btn btn-secondary btn-sm">← All Events</Link>
+        <section className="detail-hero overlay">
+          <img src={e.image} alt={e.title} className="hero-image" />
+          <div className="hero-overlay"></div>
+          <div className="hero-content">
+            <span className={`status-badge ${status}`}>{statusLabel}</span>
+            <h1>{e.title}</h1>
+            <div className="meta">
+              <span><i className="far fa-calendar-alt"></i> {fmtDay}</span>
+              <span><i className="far fa-clock"></i> {fmtTime(e.start_datetime)}{e.end_datetime ? ` – ${fmtTime(e.end_datetime)}` : ''}</span>
+              <span><i className="fas fa-map-marker-alt"></i> {e.location || 'TBA'}</span>
+              {e.category && <span><i className="fas fa-tag"></i> {e.category}</span>}
+            </div>
+            <div className="hero-actions-row">
+              {status === 'upcoming' && (
+                <a href={`/events/calendar/${e.slug}/`} className="hero-outline-btn">
+                  <i className="fas fa-calendar-plus"></i> Add to Calendar
+                </a>
+              )}
               <ShareButton title={e.title} text={`NAMETS event: ${e.title}`} />
             </div>
           </div>

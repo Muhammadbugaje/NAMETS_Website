@@ -236,8 +236,12 @@ export function Developers() {
     {!data ? <Loading /> : (
       <div className="card-grid-2">
         {data.results.map((d: Developer) => (
-          <div key={d.id} className="glass-card hover-lift card-reveal">
-            {d.photo && <img className="card-img developer-photo" src={d.photo} alt={d.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
+          <div key={d.id} className="glass-card hover-lift card-reveal dev-person-card">
+            <Link to={`/developers/${d.slug || d.id}`} className="dev-person-photo" aria-label={`View ${d.name}`}>
+              {d.photo
+                ? <img src={d.photo} alt={d.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                : <span className="person-photo-initials">{d.name.charAt(0)}</span>}
+            </Link>
             <div className="card-body">
               <h3 className="card-title"><Link to={`/developers/${d.slug || d.id}`}>{d.name}</Link></h3>
               <span className="card-meta">{d.role}</span>
@@ -320,10 +324,12 @@ export function ContributorsSection() {
     ) : (
       <div className="card-grid-2">
         {items.map((c: Contributor) => (
-          <div key={c.id} className="glass-card hover-lift card-reveal">
-            {c.photo
-              ? <img className="card-img developer-photo" src={c.photo} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-              : <div className="contributor-avatar" aria-hidden="true">{c.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</div>}
+          <div key={c.id} className="glass-card hover-lift card-reveal dev-person-card">
+            <div className="dev-person-photo">
+              {c.photo
+                ? <img src={c.photo} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
+                : <span className="person-photo-initials">{c.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
+            </div>
             <div className="card-body">
               <h3 className="card-title">{c.name}</h3>
               <span className="card-meta">{c.role}</span>

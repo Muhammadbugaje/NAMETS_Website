@@ -162,8 +162,10 @@ export default function Dashboard() {
   const [settings, setSettings] = useState<SettingsPayload | null>(null)
   const [applyInfo, setApplyInfo] = useState<ApplyInfo | null>(null)
   const [error, setError] = useState('')
-  const [justVerified, setJustVerified] = useState(
-    () => new URLSearchParams(window.location.search).get('welcome') === '1')
+  const [justVerified, setJustVerified] = useState(() => {
+    const q = new URLSearchParams(window.location.search)
+    return q.get('welcome') === '1' || q.get('verified') === '1'
+  })
 
   useEffect(() => {
     if (!justVerified) return
@@ -266,7 +268,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {justVerified && (
+      {justVerified && d?.profile.email_verified && (
         <div className="glass-card card-reveal mt-md welcome-verified-card" role="status">
           <div className="card-body welcome-verified-body">
             <div>
