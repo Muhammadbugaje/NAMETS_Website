@@ -1,6 +1,7 @@
 import { FormEvent, KeyboardEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { config } from '../lib/config'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -98,7 +99,21 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   }
 
   async function google() {
-    setBusy(true); setMessage('')
+    setMessage('')
+    // If the Google provider isn't enabled on the Supabase project yet,
+    // fail politely here instead of bouncing to Supabase's raw error page.
+    try {
+      const res = await fetch(`${config.supabaseUrl}/auth/v1/settings`, {
+        headers: { apikey: config.supabaseAnonKey },
+      })
+      const j = await res.json().catch(() => null)
+      if (j?.external && j.external.google === false) {
+        setKind('error')
+        setMessage('Google sign-in is not enabled on this deployment yet — please use email sign-in below (it works right away).')
+        return
+      }
+    } catch { /* fall through to the OAuth attempt */ }
+    setBusy(true)
     const { error } = await supabase!.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}/app/dashboard` },

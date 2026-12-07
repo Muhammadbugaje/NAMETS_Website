@@ -380,13 +380,26 @@ def developers(request):
 
 @api.get('/about', response=dict, auth=None)
 def about(request):
-    from community.models import AboutPage
+    from community.models import AboutPage, Developer, NAMETSDocument
     a = AboutPage.objects.first()
-    if not a:
-        return {}
-    return {'mission_statement': a.mission_statement,
-            'vision_statement': a.vision_statement,
-            'history': a.history, 'established_year': a.established_year}
+    payload = {
+        'mission_statement': a.mission_statement if a else '',
+        'vision_statement': a.vision_statement if a else '',
+        'history': a.history if a else '',
+        'established_year': a.established_year if a else '',
+        'developers': [
+            {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
+             'photo': _media(x.photo), 'github_link': x.github_link,
+             'linkedin_link': x.linkedin_link}
+            for x in Developer.objects.filter(is_active=True).order_by('display_order', 'name')
+        ],
+        'documents': [
+            {'id': x.pk, 'title': x.title, 'description': x.description,
+             'file': _media(x.file), 'uploaded_at': x.uploaded_at}
+            for x in NAMETSDocument.objects.filter(is_active=True)
+        ],
+    }
+    return payload
 
 
 @api.get('/questions', response=dict, auth=None)

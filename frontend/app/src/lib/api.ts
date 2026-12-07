@@ -181,7 +181,12 @@ export interface PrayerDay { date: string; Fajr: { adhan: string; iqama: string 
 export interface QuestionItem { id: number; name: string; question_text: string; category: string; submitted_at: string }
 export interface ArticleItem { id: number; title: string; slug: string; category: string; author: string; content: string; image: string; published_at: string }
 export interface MagazineItem { id: number; title: string; slug: string; description: string; cover_image: string; pdf: string; published_date: string }
-export interface AboutInfo { mission_statement?: string; vision_statement?: string; history?: string; established_year?: number }
+export interface AboutDocument { id: number; title: string; description: string; file: string; uploaded_at: string }
+export interface AboutInfo {
+  mission_statement?: string; vision_statement?: string; history?: string
+  established_year?: number | string
+  developers?: Developer[]; documents?: AboutDocument[]
+}
 
 export const apiPatrons = () => get<{ results: Patron[] }>('/patrons')
 export const apiExecutives = () => get<{ results: Executive[] }>('/executives')

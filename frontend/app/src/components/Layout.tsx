@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
@@ -11,6 +11,7 @@ import { applyUiPrefs, UiPrefs } from '../lib/prefs'
 import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
 import GuideDock from './GuideDock'
+import PrayerBar from './PrayerBar'
 
 type ProfileMini = DashboardPayload['profile']
 
@@ -227,6 +228,7 @@ function NavItem({ item }: { item: NavGroup | NavLink }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
+  const { pathname } = useLocation()
   const { user, ready, signOut } = useAuth()
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
@@ -253,6 +255,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <>
       <div id="scroll-progress" aria-hidden="true"></div>
+      {pathname === '/' && <PrayerBar />}
       <header className="site-header">
         <div className="container header-inner">
           <div>

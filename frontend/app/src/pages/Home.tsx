@@ -124,6 +124,7 @@ function SubscribeCard() {
   )
 }
 
+
 export default function Home() {
   const { data, error } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
