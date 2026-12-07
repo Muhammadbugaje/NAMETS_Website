@@ -1,8 +1,9 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
-import { apiIslamiyya, IslamiyyaPayload } from '../lib/api'
+import { apiIslamiyya, apiProfile, IslamiyyaPayload } from '../lib/api'
+import { useAuth } from '../lib/auth'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
@@ -16,11 +17,29 @@ const EMPTY = {
 
 export default function IslamiyyaRegister() {
   const { data } = useCachedData<IslamiyyaPayload>('islamiyya', apiIslamiyya)
+  const { user } = useAuth()
   const [form, setForm] = useState(EMPTY)
   const [courses, setCourses] = useState<number[]>([])
   const [photo, setPhoto] = useState<File | null>(null)
   const [message, setMessage] = useState('')
   const [done, setDone] = useState(false)
+
+  // Signed-in students: prefill from their NAMETS profile.
+  useEffect(() => {
+    if (!user) return
+    apiProfile().then((d) => {
+      const p = d.profile
+      setForm((f) => ({
+        ...f,
+        name: f.name || p.full_name || '',
+        email: f.email || p.email || '',
+        phone: f.phone || p.phone_number || '',
+        department: f.department || p.department?.name || '',
+        registration_number: f.registration_number || p.matric_number || '',
+        gender: f.gender || p.gender || '',
+      }))
+    }).catch(() => {})
+  }, [user])
 
   if (data && !data.open) {
     return (<>

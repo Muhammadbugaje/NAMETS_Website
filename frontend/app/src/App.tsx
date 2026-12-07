@@ -4,7 +4,10 @@ import Dashboard from './pages/Dashboard'
 import Settings from './pages/Settings'
 import AdminMembers from './pages/AdminMembers'
 import AdminData from './pages/AdminData'
+import AdminTutorials from './pages/AdminTutorials'
+import Guide from './pages/Guide'
 import { AuthProvider } from './lib/auth'
+import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
 import NotFound from './pages/NotFound'
 import Home from './pages/Home'
@@ -21,7 +24,7 @@ import IslamiyyaRegister from './pages/IslamiyyaRegister'
 import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
 import { ExamDetail, ExamsIndex } from './pages/ExamPages'
 import Apply from './pages/Apply'
-import { BookDetail, ForgotPassword, Unsubscribe } from './pages/AccountPages'
+import { BookDetail, ForgotPassword, ResetPassword, Unsubscribe } from './pages/AccountPages'
 import { Bookings, FreeClaims, SellableForms, ShopItemPage } from './pages/BusinessPages'
 import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
@@ -42,6 +45,7 @@ export default function App() {
   return (
     <AuthProvider>
     <ErrorBoundary>
+    <AuthModalProvider>
     <Layout>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -72,6 +76,8 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/data" element={<AdminData />} />
+        <Route path="/admin/tutorials" element={<AdminTutorials />} />
+        <Route path="/guide" element={<Guide />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
         <Route path="/executives" element={<Executives />} />
@@ -97,10 +103,12 @@ export default function App() {
         <Route path="/ask" element={<AskQuestion />} />
         <Route path="/apply/:type" element={<Apply />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
         <Route path="/academics/library/:id" element={<BookDetail />} />
       </Routes>
     </Layout>
+    </AuthModalProvider>
     </ErrorBoundary>
     </AuthProvider>
   )

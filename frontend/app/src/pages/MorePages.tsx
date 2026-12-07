@@ -13,6 +13,7 @@ import {
 const Err = ({ error }: { error: string }) => error ? <p className="text-danger">{error}</p> : null
 
 export function Business() {
+  const { user } = useAuth()
   const { data, error } = useCachedData<BusinessPayload>('business', apiBusiness)
   const Card = ({ x, free }: { x: ShopItem; free?: boolean }) => (
     <div className="glass-card hover-lift card-reveal">
@@ -53,7 +54,11 @@ export function Business() {
         <div className="explore-label">More Business</div>
         <div className="explore-mini-grid">
           <Link to="/donations" className="explore-mini"><div className="em-icon gold">💝</div><div className="em-body"><div className="em-title">Donations</div><div className="em-sub">Support our causes</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
-          <a href="/business/guest-lookup/" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Track Order</div><div className="em-sub">Look up · Download QR</div></div><i className="fas fa-arrow-right em-arrow"></i></a>
+          {user ? (
+            <Link to="/dashboard" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Your Orders</div><div className="em-sub">Receipts &amp; status on your dashboard</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
+          ) : (
+            <a href="/business/guest-lookup/" className="explore-mini"><div className="em-icon red">🔍</div><div className="em-body"><div className="em-title">Track Order</div><div className="em-sub">Look up · Download QR</div></div><i className="fas fa-arrow-right em-arrow"></i></a>
+          )}
           <Link to="/business/forms" className="explore-mini"><div className="em-icon blue">📄</div><div className="em-body"><div className="em-title">Forms</div><div className="em-sub">Purchase official forms</div></div><i className="fas fa-arrow-right em-arrow"></i></Link>
         </div>
       </div>
@@ -224,11 +229,20 @@ export function AskQuestion() {
     <PageHero badge="Ask & Learn" title="Ask a Question" subtitle="Your question is reviewed before it appears publicly." />
     <div className="glass-card card-reveal" style={{ maxWidth: 640 }}>
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input placeholder="Your name" value={name} required onChange={(e) => setName(e.target.value)} />
-        <input type="email" placeholder="Email (optional — links the answer to your dashboard)" value={email}
-               onChange={(e) => setEmail(e.target.value)} />
-        <textarea rows={4} placeholder="Your question" value={question} required onChange={(e) => setQuestion(e.target.value)} />
-        <button type="submit" className="btn btn-primary">Submit Question</button>
+        <div className="auth-field" style={{ marginBottom: 0 }}>
+          <label htmlFor="ask-name">Your name</label>
+          <input id="ask-name" autoComplete="name" placeholder="Your name" value={name} required onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="auth-field" style={{ marginBottom: 0 }}>
+          <label htmlFor="ask-email">Email <span style={{ opacity: .6, fontWeight: 400 }}>(optional — links the answer to your dashboard)</span></label>
+          <input id="ask-email" type="email" autoComplete="email" placeholder="you@example.com" value={email}
+                 onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="auth-field" style={{ marginBottom: 0 }}>
+          <label htmlFor="ask-question">Your question</label>
+          <textarea id="ask-question" rows={4} placeholder="Write your question…" value={question} required onChange={(e) => setQuestion(e.target.value)} />
+        </div>
+        <button type="submit" className="btn btn-primary auth-submit" style={{ width: 'auto', padding: '12px 28px' }}>Submit Question</button>
         {message && <p className="subscription-note">{message}</p>}
         {user && <p className="card-desc" style={{ margin: 0 }}>
           Answers to questions you submit with this email appear under <strong>My Questions</strong> on your dashboard.

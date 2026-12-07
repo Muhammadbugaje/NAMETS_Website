@@ -1,18 +1,50 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { CourseDetail as Detail, apiCourse, apiEnrollTutorial } from '../lib/api'
+import {
+  CourseDetail as Detail, apiCourse, apiCourseEnrollment, apiEnrollTutorial,
+} from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { useAuthModal } from '../components/SignInModal'
 
 export default function CourseDetail() {
   const { slug } = useParams()
   const [c, setC] = useState<Detail | null>(null)
   const [error, setError] = useState('')
   const [enrollMsg, setEnrollMsg] = useState('')
+  const [enrolled, setEnrolled] = useState<boolean | null>(null)
+  const [enrolling, setEnrolling] = useState(false)
   const { user } = useAuth()
+  const { openSignIn } = useAuthModal()
 
   useEffect(() => {
     if (slug) apiCourse(slug).then(setC).catch((e) => setError(String(e)))
   }, [slug])
+
+  useEffect(() => {
+    if (!user || !slug) { setEnrolled(null); return }
+    let alive = true
+    apiCourseEnrollment(slug)
+      .then((r) => { if (alive) setEnrolled(r.enrolled) })
+      .catch(() => { if (alive) setEnrolled(false) })
+    return () => { alive = false }
+  }, [user, slug])
+
+  async function toggleEnroll() {
+    if (!c) return
+    if (!user) { openSignIn(); return }
+    setEnrolling(true); setEnrollMsg('')
+    try {
+      const r = await apiEnrollTutorial(c.slug)
+      setEnrolled(r.enrolled)
+      setEnrollMsg(r.enrolled
+        ? `Registered for ${r.course}. Class reminders will appear on your dashboard.`
+        : `You have left ${r.course}.`)
+    } catch {
+      setEnrollMsg('Could not update your registration. Please try again.')
+    } finally {
+      setEnrolling(false)
+    }
+  }
 
   if (error) return <p className="text-danger">{error}</p>
   if (!c) return <p>Loading…</p>
@@ -28,6 +60,36 @@ export default function CourseDetail() {
       </div>
 
       <div className="acad-body">
+        <div className="glass-card card-reveal enroll-cta">
+          <div className="card-body enroll-cta-body">
+            <div className="enroll-cta-text">
+              <h3 className="card-title" style={{ marginTop: 0 }}>
+                {enrolled ? '✓ You are registered for this tutorial' : 'Register for this tutorial'}
+              </h3>
+              <p className="card-desc" style={{ margin: 0 }}>
+                {enrolled
+                  ? 'Class reminders will appear on your dashboard, and you can evaluate your tutors when evaluations open.'
+                  : 'Join this class to get timetable reminders on your dashboard and unlock tutor evaluations.'}
+              </p>
+              {enrollMsg && <p className="subscription-note" style={{ marginBottom: 0 }}>{enrollMsg}</p>}
+            </div>
+            <div className="enroll-cta-actions">
+              {enrolled ? (
+                <>
+                  <Link to="/dashboard" className="btn btn-secondary btn-sm">View reminders</Link>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={enrolling} onClick={toggleEnroll}>
+                    {enrolling ? 'Leaving…' : 'Leave tutorial'}
+                  </button>
+                </>
+              ) : (
+                <button type="button" className="btn btn-primary" disabled={enrolling || enrolled === null && !!user} onClick={toggleEnroll}>
+                  {enrolling ? 'Registering…' : user ? '🎓 Register for this tutorial' : '🎓 Sign in to register'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         <div className="quick-actions">
           <Link to={`/academics/courses/${c.slug}/materials`} className="qa-card">
             <div className="qa-icon mat">📚</div>
@@ -83,18 +145,11 @@ export default function CourseDetail() {
           </div>
         )}
 
-        <div className="bottom-actions">
-          <Link to="/academics" className="btn-back">← Back to Courses</Link>
-          <button className="btn btn-primary" style={{ marginLeft: 12 }}
-                  onClick={async () => {
-                    if (!user) { setEnrollMsg('Sign in to enroll in this tutorial.'); return }
-                    const r = await apiEnrollTutorial(c.slug)
-                    setEnrollMsg(r.enrolled
-                      ? `Enrolled in ${r.course}. Your class reminders are on your dashboard.`
-                      : `Left ${r.course}.`)
-                  }}>🎓 Enroll in this tutorial</button>
+        <div className="btn-row mt-md">
+          <Link to="/academics" className="btn btn-secondary">← Back to Courses</Link>
+          <Link to={`/academics/courses/${c.slug}/evaluate`} className="btn btn-secondary">⭐ Evaluate tutor</Link>
+          <Link to="/dashboard" className="btn btn-secondary">My Dashboard</Link>
         </div>
-        {enrollMsg && <p className="subscription-note">{enrollMsg}</p>}
       </div>
     </>
   )

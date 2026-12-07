@@ -1,0 +1,198 @@
+import { FormEvent, KeyboardEvent, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { supabase } from '../lib/supabase'
+
+export type AuthMode = 'login' | 'signup'
+
+function GoogleMark() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z" />
+      <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z" />
+      <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z" />
+      <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z" />
+    </svg>
+  )
+}
+
+function EyeIcon({ open }: { open: boolean }) {
+  return open ? (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9.9 4.24A9.2 9.2 0 0 1 12 4c7 0 10 8 10 8a13.16 13.16 0 0 1-1.67 2.68" />
+      <path d="M6.61 6.61A13.5 13.5 0 0 0 2 12s3 8 10 8a10.74 10.74 0 0 0 5.39-1.61" />
+      <line x1="2" y1="2" x2="22" y2="22" />
+      <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+    </svg>
+  ) : (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  )
+}
+
+interface Props {
+  initialMode?: AuthMode
+  onSuccess?: () => void
+  /** Rendered outside the SPA router (full pages still fine). */
+  fullPage?: boolean
+}
+
+export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = false }: Props) {
+  const [mode, setMode] = useState<AuthMode>(initialMode)
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPw, setShowPw] = useState(false)
+  const [caps, setCaps] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const [kind, setKind] = useState<'error' | 'ok'>('error')
+  const navigate = useNavigate()
+
+  if (!supabase) {
+    return <p className="auth-note">Sign-in is not configured on this deployment yet.</p>
+  }
+
+  const checks = [
+    { label: '8+ characters', ok: password.length >= 8 },
+    { label: 'A number', ok: /\d/.test(password) },
+    { label: 'Upper & lower case', ok: /[A-Z]/.test(password) && /[a-z]/.test(password) },
+  ]
+  const strength = checks.filter((c) => c.ok).length
+
+  function capsCheck(e: KeyboardEvent) {
+    try { setCaps(Boolean(e.getModifierState?.('CapsLock'))) } catch { /* noop */ }
+  }
+
+  function finish() {
+    if (onSuccess) onSuccess()
+    else navigate('/dashboard')
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setMessage('')
+    try {
+      if (mode === 'login') {
+        const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password })
+        if (error) { setKind('error'); setMessage(error.message); return }
+        finish()
+      } else {
+        const { data, error } = await supabase!.auth.signUp({
+          email: email.trim(),
+          password,
+          options: {
+            data: { full_name: name.trim() },
+            emailRedirectTo: `${window.location.origin}/app/dashboard`,
+          },
+        })
+        if (error) { setKind('error'); setMessage(error.message); return }
+        if (data.session) { finish(); return }
+        setKind('ok')
+        setMessage('Account created. Please check your email to confirm your address, then sign in — your dashboard will ask you to complete your profile.')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function google() {
+    setBusy(true); setMessage('')
+    const { error } = await supabase!.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/app/dashboard` },
+    })
+    if (error) { setKind('error'); setMessage(error.message); setBusy(false) }
+  }
+
+  const isLogin = mode === 'login'
+
+  return (
+    <div className="auth-form">
+      <div className="auth-form-head">
+        <h2>{isLogin ? 'Welcome back' : 'Create your account'}</h2>
+        <p>{isLogin
+          ? 'Sign in to your NAMETS dashboard — results, subscriptions and applications in one place.'
+          : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>
+      </div>
+
+      <button type="button" className="auth-google" onClick={google} disabled={busy}>
+        <GoogleMark /> Continue with Google
+      </button>
+      <div className="auth-divider" aria-hidden="true"><span>or with email</span></div>
+
+      <form onSubmit={submit} noValidate={false}>
+        {!isLogin && (
+          <div className="auth-field">
+            <label htmlFor="auth-name">Full name</label>
+            <input id="auth-name" type="text" autoComplete="name" required
+                   placeholder="e.g. Fatima Bello" value={name}
+                   onChange={(e) => setName(e.target.value)} />
+          </div>
+        )}
+        <div className="auth-field">
+          <label htmlFor="auth-email">Email address</label>
+          <input id="auth-email" type="email" autoComplete="email" required
+                 placeholder="you@example.com" value={email}
+                 onChange={(e) => setEmail(e.target.value)} />
+        </div>
+        <div className="auth-field">
+          <label htmlFor="auth-password">Password</label>
+          <div className="pw-wrap">
+            <input id="auth-password" type={showPw ? 'text' : 'password'}
+                   autoComplete={isLogin ? 'current-password' : 'new-password'}
+                   required minLength={isLogin ? undefined : 8}
+                   placeholder={isLogin ? 'Your password' : 'Create a password (min. 8 characters)'}
+                   value={password} onChange={(e) => setPassword(e.target.value)}
+                   onKeyUp={capsCheck} onKeyDown={capsCheck} />
+            <button type="button" className="pw-eye" tabIndex={-1}
+                    aria-label={showPw ? 'Hide password' : 'Show password'}
+                    onClick={() => setShowPw((v) => !v)}>
+              <EyeIcon open={showPw} />
+            </button>
+          </div>
+          {caps && <p className="auth-hint warn">Caps Lock is on</p>}
+          {!isLogin && password && (
+            <div className="pw-strength" aria-label={`Password strength ${strength} of 3`}>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className={`pw-bar${i < strength ? ' on' : ''}`} />
+              ))}
+              <span className="pw-checks">
+                {checks.map((c) => (
+                  <span key={c.label} className={c.ok ? 'ok' : ''}>{c.ok ? '✓ ' : ''}{c.label}</span>
+                ))}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {isLogin && (
+          <div className="auth-row-end">
+            {fullPage
+              ? <Link to="/forgot-password">Forgot password?</Link>
+              : <button type="button" className="linklike" onClick={() => navigate('/forgot-password')}>Forgot password?</button>}
+          </div>
+        )}
+
+        <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
+          {busy ? (isLogin ? 'Signing in…' : 'Creating account…')
+            : isLogin ? 'Sign in' : 'Create account'}
+        </button>
+      </form>
+
+      {message && (
+        <p className={kind === 'error' ? 'auth-error' : 'auth-ok'} role={kind === 'error' ? 'alert' : 'status'}>
+          {message}
+        </p>
+      )}
+
+      <p className="auth-switch">
+        {isLogin ? <>New to NAMETS?{' '}
+          <button type="button" className="linklike" onClick={() => { setMode('signup'); setMessage('') }}>Create an account</button></>
+        : <>Already have an account?{' '}
+          <button type="button" className="linklike" onClick={() => { setMode('login'); setMessage('') }}>Sign in</button></>}
+      </p>
+    </div>
+  )
+}

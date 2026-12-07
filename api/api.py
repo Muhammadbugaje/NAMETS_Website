@@ -249,6 +249,65 @@ def course_detail(request, slug):
     }
 
 
+@api.get('/courses/{slug}/enrollment', response=dict, auth=AUTH)
+def course_enrollment(request, slug):
+    """Is the signed-in user registered for this tutorial course?"""
+    from academics.models import Course, TutorialEnrollment
+    c = Course.objects.filter(slug=slug, is_active=True).first()
+    if not c:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    enr = TutorialEnrollment.objects.filter(user=request.user, course=c).first()
+    return {
+        'enrolled': bool(enr and enr.status == 'enrolled'),
+        'status': enr.status if enr else '',
+        'course': c.name, 'slug': c.slug,
+    }
+
+
+@api.post('/courses/{slug}/evaluate', response=dict, auth=AUTH)
+def course_evaluate(request, slug):
+    """Tutor evaluation — only students enrolled in this tutorial may submit.
+    The student name is taken from the account, never from the client."""
+    from academics.models import (Course, Tutor, TutorEvaluation,
+                                  TutorialEnrollment)
+    from core.models import SiteSettings
+    st = SiteSettings.objects.first()
+    if not st or not st.tutor_evaluations_open:
+        return api.create_response(
+            request, {'detail': 'Tutor evaluations are closed right now.'}, status=403)
+    c = Course.objects.filter(slug=slug, is_active=True).first()
+    if not c:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    if not TutorialEnrollment.objects.filter(
+            user=request.user, course=c, status='enrolled').exists():
+        return api.create_response(request, {
+            'detail': 'Only students registered for this tutorial can evaluate '
+                      'its tutors. Register on the course page first.',
+        }, status=403)
+    try:
+        payload = json.loads(request.body or '{}')
+    except (ValueError, TypeError):
+        return api.create_response(request, {'detail': 'Invalid request body.'}, status=400)
+    tutor = Tutor.objects.filter(pk=payload.get('tutor_id'), courses=c, is_active=True).first()
+    if not tutor:
+        return api.create_response(
+            request, {'detail': 'Choose a tutor for this course.'}, status=400)
+    try:
+        rating = int(payload.get('rating') or 0)
+    except (TypeError, ValueError):
+        rating = 0
+    if rating < 1 or rating > 5:
+        return api.create_response(
+            request, {'detail': 'Choose a rating from 1 to 5.'}, status=400)
+    ev = TutorEvaluation.objects.create(
+        course=c, tutor=tutor,
+        student_name=request.user.get_full_name() or request.user.email,
+        rating=rating,
+        comments=str(payload.get('comments') or '')[:2000],
+    )
+    return {'ok': True, 'id': ev.id}
+
+
 @api.get('/exams', response=dict, auth=None)
 def exams(request, course: str = '', limit: int = 100, offset: int = 0):
     from academics.models import Evaluation
@@ -605,6 +664,7 @@ def apply_info(request):
     return {
         'tutor_open': bool(st and st.tutor_applications_open),
         'membership_open': bool(st and st.membership_applications_open),
+        'tutor_evaluations_open': bool(st and st.tutor_evaluations_open),
         'tutor_intro': st.tutor_intro_text if st else '',
         'membership_intro': st.membership_intro_text if st else '',
         'skills': [{'id': x.pk, 'name': x.name}
@@ -733,6 +793,60 @@ def notifications(request, limit: int = 20, offset: int = 0):
         recipient=request.user, is_read=False
     ).count()
     return page
+
+
+@api.post('/notifications/{notification_id}/read', response=dict, auth=AUTH)
+def notification_read(request, notification_id: int):
+    n = Notification.objects.filter(pk=notification_id, recipient=request.user).first()
+    if not n:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    n.mark_read()
+    unread = Notification.objects.filter(recipient=request.user, is_read=False).count()
+    return {'ok': True, 'id': n.id, 'is_read': True, 'unread': unread}
+
+
+@api.post('/notifications/read-all', response=dict, auth=AUTH)
+def notifications_read_all(request):
+    from django.utils import timezone
+    Notification.objects.filter(recipient=request.user, is_read=False).update(
+        is_read=True, read_at=timezone.now())
+    return {'ok': True, 'unread': 0}
+
+
+@api.get('/admin/tutorial-enrollments', response=dict, auth=AUTH)
+def admin_tutorial_enrollments(request, q: str = ''):
+    """Per-course tutorial rosters for the academic committee / admins."""
+    if not _can_use_datahub(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from academics.models import Course, TutorialEnrollment
+    enrollments = (TutorialEnrollment.objects
+                   .select_related('user', 'course')
+                   .order_by('course__name', 'user__first_name', 'user__last_name'))
+    if q:
+        enrollments = enrollments.filter(
+            Q(user__email__icontains=q) | Q(user__first_name__icontains=q)
+            | Q(user__last_name__icontains=q)
+            | Q(user__matric_number__icontains=q))
+    courses = []
+    by_course = {}
+    for e in enrollments[:2000]:
+        by_course.setdefault(e.course_id, {
+            'id': e.course_id, 'name': e.course.name, 'slug': e.course.slug,
+            'students': [],
+        })['students'].append({
+            'name': e.user.get_full_name() or e.user.email,
+            'email': e.user.email,
+            'matric_number': getattr(e.user, 'matric_number', '') or '',
+            'department': (e.user.department.name
+                           if getattr(e.user, 'department', None) else ''),
+            'level': getattr(e.user, 'level', '') or '',
+            'status': e.status,
+            'enrolled_at': e.created_at,
+        })
+    for _, group in sorted(by_course.items(), key=lambda kv: kv[1]['name']):
+        group['enrolled'] = len(group['students'])
+        courses.append(group)
+    return {'courses': courses, 'total': sum(c['enrolled'] for c in courses)}
 
 
 # ---------------------------------------------------------------------------

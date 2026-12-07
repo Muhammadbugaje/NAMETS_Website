@@ -5,6 +5,18 @@ import { useAuth } from '../lib/auth'
 import { apiProfile, apiSaveProfile, ProfilePayload, ProfileUpdate } from '../lib/api'
 import { supabase } from '../lib/supabase'
 
+const REQUIRED_FIELDS: [string, string][] = [
+  ['department', 'Department'], ['level', 'Level'], ['gender', 'Gender'],
+  ['matric_number', 'Matric number'], ['phone_number', 'Phone number'],
+]
+
+function jumpTo(field: string) {
+  const el = document.getElementById(`pf-${field}`)
+  if (!el) return
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  window.setTimeout(() => el.focus({ preventScroll: true }), 400)
+}
+
 export default function Profile() {
   const { user, ready } = useAuth()
   const [data, setData] = useState<ProfilePayload | null>(null)
@@ -89,12 +101,37 @@ export default function Profile() {
       />
 
       {!p.complete && (
-        <div className="glass-card card-reveal" style={{ borderLeft: '4px solid var(--accent, #0f766e)' }}>
-          <div className="card-body">
-            <h3 className="card-title">Complete your profile</h3>
-            <p className="card-desc">
-              Still needed: <strong>{p.missing.join(', ')}</strong>
-            </p>
+        <div className="glass-card card-reveal checklist-card">
+          <div className="card-body checklist-body">
+            <svg className="checklist-ring" width="72" height="72" viewBox="0 0 72 72" role="img"
+                 aria-label={`Profile ${pct}% complete`}>
+              <circle cx="36" cy="36" r="30" className="ring-track" />
+              <circle cx="36" cy="36" r="30" className="ring-fill"
+                      strokeDasharray={`${(2 * Math.PI * 30).toFixed(1)}`}
+                      strokeDashoffset={`${(2 * Math.PI * 30 * (1 - pct / 100)).toFixed(1)}`} />
+              <text x="36" y="41" textAnchor="middle" className="ring-text">{pct}%</text>
+            </svg>
+            <div className="checklist-main">
+              <h3 className="card-title" style={{ marginTop: 0 }}>Complete your profile</h3>
+              <p className="card-desc" style={{ marginTop: 0 }}>
+                Tap anything still missing to jump straight to it. A complete profile
+                links your results, applications and subscriptions automatically.
+              </p>
+              <ul className="checklist">
+                {REQUIRED_FIELDS.map(([field, label]) => {
+                  const done = !p.missing.includes(label)
+                  return (
+                    <li key={field} className={done ? 'done' : ''}>
+                      <button type="button" onClick={() => jumpTo(field)} disabled={done}>
+                        <span className="checklist-box" aria-hidden="true">{done ? '✓' : ''}</span>
+                        {label}
+                        {!done && <span className="checklist-go">add →</span>}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
           </div>
         </div>
       )}
@@ -128,19 +165,19 @@ export default function Profile() {
           <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 18 }}>
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>First name
-                <input value={form.first_name || ''} onChange={set('first_name')} required />
+                <input id="pf-first_name" value={form.first_name || ''} onChange={set('first_name')} required />
               </label>
               <label>Middle name
-                <input value={form.middle_name || ''} onChange={set('middle_name')} />
+                <input id="pf-middle_name" value={form.middle_name || ''} onChange={set('middle_name')} />
               </label>
               <label>Last name
-                <input value={form.last_name || ''} onChange={set('last_name')} required />
+                <input id="pf-last_name" value={form.last_name || ''} onChange={set('last_name')} required />
               </label>
             </div>
 
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>Department
-                <select
+                <select id="pf-department"
                   value={form.department_id ?? ''}
                   onChange={(e) => setForm((f) => ({
                     ...f, department_id: e.target.value ? Number(e.target.value) : null,
@@ -153,13 +190,13 @@ export default function Profile() {
                 </select>
               </label>
               <label>Level
-                <select value={form.level || ''} onChange={set('level')}>
+                <select id="pf-level" value={form.level || ''} onChange={set('level')}>
                   <option value="">Choose level…</option>
                   {data.levels.map((l) => <option key={l} value={l}>{l}</option>)}
                 </select>
               </label>
               <label>Gender
-                <select value={form.gender || ''} onChange={set('gender')}>
+                <select id="pf-gender" value={form.gender || ''} onChange={set('gender')}>
                   <option value="">Choose…</option>
                   {data.genders.map((g) => (
                     <option key={g.value} value={g.value}>{g.label}</option>
@@ -170,20 +207,20 @@ export default function Profile() {
 
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>Matric / registration number
-                <input value={form.matric_number || ''} onChange={set('matric_number')}
+                <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
                        placeholder="e.g. CPE/22/001" />
               </label>
               <label>Phone number
-                <input value={form.phone_number || ''} onChange={set('phone_number')}
+                <input id="pf-phone_number" value={form.phone_number || ''} onChange={set('phone_number')}
                        placeholder="+234 801 234 5678" inputMode="tel" />
               </label>
             </div>
 
             <label>Address
-              <textarea rows={2} value={form.address || ''} onChange={set('address')} />
+              <textarea id="pf-address" rows={2} value={form.address || ''} onChange={set('address')} />
             </label>
 
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+            <div className="profile-save-bar">
               <button type="submit" className="btn btn-primary" disabled={saving}>
                 {saving ? 'Saving…' : 'Save profile'}
               </button>

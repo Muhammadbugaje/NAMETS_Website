@@ -1,13 +1,130 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
-  api, apiAbout, apiBusiness, apiCompetitionResults, apiDonations, apiExecutives,
-  apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons, apiPrayerTimes,
-  apiQuestions, apiResources, apiSettings,
+  api, apiAbout, apiBusiness, apiCompetitionResults, apiDashboard, apiDonations,
+  apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
+  apiPrayerTimes, apiQuestions, apiResources, apiSaveSettings, apiSettings, DashboardPayload,
 } from '../lib/api'
-import { applyUiPrefs } from '../lib/prefs'
+import { applyUiPrefs, UiPrefs } from '../lib/prefs'
+import { useAuthModal } from './SignInModal'
+import NotificationBell from './NotificationBell'
+
+type ProfileMini = DashboardPayload['profile']
+
+function initials(name: string, email: string): string {
+  const words = (name || '').trim().split(/\s+/).filter(Boolean)
+  if (words.length >= 2) return (words[0][0] + words[words.length - 1][0]).toUpperCase()
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  return (email[0] || '?').toUpperCase()
+}
+
+function UserMenu({ profile, email, onSignOut }: {
+  profile: ProfileMini | null
+  email: string
+  onSignOut: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const wrapRef = useRef<HTMLSpanElement>(null)
+  const name = profile?.full_name || email
+  const pct = profile?.profile_completion ?? 0
+  const isAdmin = Boolean(profile?.can_assign_offices)
+  const isExco = Boolean(profile?.is_exco || isAdmin)
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', onDoc)
+    return () => document.removeEventListener('mousedown', onDoc)
+  }, [open])
+
+  const close = () => setOpen(false)
+
+  return (
+    <span className="menu-wrap" ref={wrapRef}>
+      <button type="button" className="avatar-btn" aria-label="Your account menu"
+              aria-expanded={open} onClick={() => setOpen((v) => !v)}
+              title={name}>
+        {initials(name, email)}
+      </button>
+      {open && (
+        <div className="menu-pop user-pop" role="menu">
+          <div className="user-pop-head">
+            <span className="avatar-btn avatar-static">{initials(name, email)}</span>
+            <span className="user-pop-id">
+              <strong>{name}</strong>
+              <span>{email}</span>
+            </span>
+          </div>
+          <div className="user-pop-progress">
+            <span>Profile {pct}% complete</span>
+            <span className="user-pop-bar"><span style={{ width: `${pct}%` }} /></span>
+            {pct < 100 && (
+              <Link to="/profile" onClick={close} className="user-pop-complete">
+                Complete your profile →
+              </Link>
+            )}
+          </div>
+          <nav className="user-pop-items">
+            <Link to="/dashboard" onClick={close}>🏠 My Dashboard</Link>
+            <Link to="/profile" onClick={close}>👤 Edit Profile</Link>
+            <Link to="/settings" onClick={close}>⚙️ Settings</Link>
+            {isAdmin && <Link to="/admin/members" onClick={close}>🛡️ Manage Members</Link>}
+            {isAdmin && <Link to="/admin/tutorials" onClick={close}>🎓 Tutorial Rosters</Link>}
+            {isAdmin && <Link to="/admin/data" onClick={close}>🗄️ Data Centre</Link>}
+            {isExco && <a href="/accounts/namets-exco/">🏛️ NAMETS Exco Panel</a>}
+          </nav>
+          <button type="button" className="user-pop-signout"
+                  onClick={() => { close(); onSignOut() }}>
+            Sign out
+          </button>
+        </div>
+      )}
+    </span>
+  )
+}
+
+function ThemeToggle() {
+  const { user } = useAuth()
+  const [dark, setDark] = useState(
+    () => document.documentElement.getAttribute('data-theme') === 'dark')
+
+  useEffect(() => {
+    const root = document.documentElement
+    const obs = new MutationObserver(
+      () => setDark(root.getAttribute('data-theme') === 'dark'))
+    obs.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => obs.disconnect()
+  }, [])
+
+  function toggle() {
+    const next = dark ? 'light' : 'dark'
+    let stored: Partial<UiPrefs> = {}
+    try { stored = JSON.parse(localStorage.getItem('namets.prefs') || '{}') } catch { /* noop */ }
+    applyUiPrefs({ ...stored, theme: next as UiPrefs['theme'] })
+    if (user) apiSaveSettings(undefined, { theme: next as UiPrefs['theme'] }).catch(() => {})
+  }
+
+  return (
+    <button type="button" className="icon-btn theme-toggle-btn" onClick={toggle}
+            aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
+            title={dark ? 'Light theme' : 'Dark theme'}>
+      {dark ? (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+        </svg>
+      ) : (
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
+      )}
+    </button>
+  )
+}
 
 // Warm the data cache as soon as the user hovers a nav link.
 // key must equal the cache key the page itself uses
@@ -109,6 +226,16 @@ function NavItem({ item }: { item: NavGroup | NavLink }) {
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
   const { user, ready, signOut } = useAuth()
+  const { openSignIn } = useAuthModal()
+  const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
+
+  // Lightweight identity for the avatar menu (name, completeness, admin flags).
+  useEffect(() => {
+    if (!user) { setProfileMini(null); return }
+    let alive = true
+    apiDashboard().then((d) => { if (alive) setProfileMini(d.profile) }).catch(() => {})
+    return () => { alive = false }
+  }, [user])
 
   // After first paint, warm every main page so navigation is instant.
   useEffect(() => {
@@ -128,7 +255,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="container header-inner">
           <div>
             <Link to="/" className="logo">
-              <img src="/static/images/Namets.jpg" className="logo-icon" alt="" />
+              <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
               <span className="logo-text">NAMETS</span>
             </Link>
           </div>
@@ -136,13 +263,19 @@ export default function Layout({ children }: { children: ReactNode }) {
             {NAV.map((item) => <NavItem key={item.label} item={item} />)}
             {ready && (user ? (
               <span className="auth-nav">
-                <Link to="/dashboard" className="nav-dashboard">Dashboard</Link>
-                <Link to="/settings" className="nav-dashboard">Settings</Link>
-                <button className="nav-signout" onClick={signOut}
-                        title={user.email}>Sign out</button>
+                <ThemeToggle />
+                <NotificationBell />
+                <Link to="/dashboard" className="header-dash-btn">Dashboard</Link>
+                <UserMenu profile={profileMini} email={user.email || ''} onSignOut={signOut} />
               </span>
             ) : (
-              <Link to="/login" className="nav-signin">Sign in</Link>
+              <span className="auth-nav">
+                <ThemeToggle />
+                <Link to="/signup" className="header-join-btn">Join NAMETS</Link>
+                <button type="button" className="header-signin-btn" onClick={openSignIn}>
+                  Sign in
+                </button>
+              </span>
             ))}
           </nav>
           <button className="menu-btn" aria-label="Open menu"
@@ -157,7 +290,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <aside className={`drawer ${drawer ? 'open' : ''}`} role="dialog" aria-modal="true">
         <div className="drawer-header">
           <span className="logo">
-            <img src="/static/images/Namets.jpg" className="logo-icon" alt="" />
+            <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
             <span>NAMETS</span>
           </span>
           <button className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
@@ -170,7 +303,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           ))}
           {user
             ? <Link to="/dashboard" onClick={() => setDrawer(false)}>Dashboard</Link>
-            : <Link to="/login" onClick={() => setDrawer(false)}>Sign in</Link>}
+            : <button type="button" className="drawer-signin-btn"
+                onClick={() => { setDrawer(false); openSignIn() }}>Sign in</button>}
+          <span className="drawer-theme-row"><ThemeToggle /><span>Theme</span></span>
         </nav>
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>
@@ -180,6 +315,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <footer className="site-footer card-reveal">
         <div className="container footer-grid">
           <div className="footer-col">
+            <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
             <h3 className="footer-heading">NAMETS</h3>
             <p>The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.</p>
           </div>
@@ -203,6 +339,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <li><Link to="/prayer-times">Prayer Times</Link></li>
               <li><Link to="/lostfound">Lost &amp; Found</Link></li>
               <li><Link to="/announcements">Announcements</Link></li>
+              <li><Link to="/guide">Student Guide</Link></li>
             </ul>
           </div>
           <div className="footer-col">

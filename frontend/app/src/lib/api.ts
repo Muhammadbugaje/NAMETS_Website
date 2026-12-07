@@ -152,6 +152,10 @@ export interface CourseDetail extends Course {
 }
 
 export const apiCourse = (slug: string) => get<CourseDetail>(`/courses/${slug}`)
+export const apiCourseEnrollment = (slug: string) =>
+  get<{ enrolled: boolean; status: string; course: string; slug: string }>(`/courses/${slug}/enrollment`, true)
+export const apiEvaluateTutor = (slug: string, body: { tutor_id: number; rating: number; comments: string }) =>
+  post<{ ok: boolean; id: number }>(`/courses/${slug}/evaluate`, body)
 
 export interface ExamListItem {
   id: number; title: string; description: string; date: string
@@ -226,6 +230,7 @@ export const apiIslamiyya = () => get<IslamiyyaPayload>('/islamiyya')
 export interface ApplyInfo {
   tutor_open: boolean
   membership_open: boolean
+  tutor_evaluations_open?: boolean
   tutor_intro: string
   membership_intro: string
   skills: { id: number; name: string }[]
@@ -396,6 +401,29 @@ export interface ProfileUpdate {
   phone_number?: string; matric_number?: string; level?: string
   gender?: string; address?: string; department_id?: number | null
 }
+
+export interface NotificationItem {
+  id: number; title: string; message: string; notification_type: string
+  is_read: boolean; created_at: string
+}
+export const apiNotifications = (limit = 8) =>
+  get<{ results: NotificationItem[]; unread_count: number }>(`/notifications?limit=${limit}`, true)
+export const apiMarkNotificationRead = (id: number) =>
+  post<{ ok: boolean; unread: number }>(`/notifications/${id}/read`, {})
+export const apiMarkAllNotificationsRead = () =>
+  post<{ ok: boolean; unread: number }>('/notifications/read-all', {})
+
+export interface TutorialRosterStudent {
+  name: string; email: string; matric_number: string; department: string
+  level: string; status: string; enrolled_at: string
+}
+export interface TutorialRosterCourse {
+  id: number; name: string; slug: string; enrolled: number
+  students: TutorialRosterStudent[]
+}
+export const apiTutorialRoster = (q = '') =>
+  get<{ total: number; courses: TutorialRosterCourse[] }>(
+    `/admin/tutorial-enrollments${q ? `?q=${encodeURIComponent(q)}` : ''}`, true)
 
 export const apiProfile = () => get<ProfilePayload>('/profile', true)
 export const apiSaveProfile = (data: ProfileUpdate) =>

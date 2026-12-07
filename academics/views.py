@@ -226,6 +226,16 @@ def evaluate_tutor(request, slug):
         return render(request, 'academics/evaluation_closed.html', {'type': 'tutor'})
 
     course = get_object_or_404(Course, slug=slug, is_active=True)
+    if request.user.is_authenticated:
+        # Signed-in users must be registered for this tutorial to evaluate.
+        from academics.models import TutorialEnrollment
+        if not TutorialEnrollment.objects.filter(
+                user=request.user, course=course, status='enrolled').exists():
+            messages.warning(
+                request,
+                'Only students registered for this tutorial can evaluate its tutors. '
+                'Register on the course page first.')
+            return redirect('academics:course_detail', slug=course.slug)
     if request.method == 'POST':
         form = TutorEvaluationForm(request.POST, course=course)
         if form.is_valid():

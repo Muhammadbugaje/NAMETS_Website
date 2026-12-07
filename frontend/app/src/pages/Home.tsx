@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { HomePayload, apiHome } from '../lib/api'
+import HeroRelic from '../components/HeroRelic'
 import { useCachedData } from '../lib/cache'
 
 /* A small, deterministic Quran card (same markup/classes as the partial). */
@@ -155,6 +156,7 @@ export default function Home() {
       {data?.hero_slides?.length ? (
         <section className="hero-carousel" id="heroCarousel">
           <div className="hero-track">
+            <HeroRelic />
             {data.hero_slides.map((slide, idx) => (
             <div key={slide.id} className={`hero-slide ${idx === heroIdx ? 'active' : ''}`}>
               {slide.desktop_image && (

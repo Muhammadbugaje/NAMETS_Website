@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
-import { accessToken } from '../lib/supabase'
+import { accessToken, supabase } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 import {
   ACCENTS, DENSITIES, THEMES, UiPrefs, applyUiPrefs,
@@ -14,6 +14,41 @@ const LABELS: Record<string, string> = {
   cbt_attempts: 'CBT Results', tutorials: 'My Tutorials', class_reminders: 'Class Reminders',
   exam_results: 'Exam Results', competition_results: 'Competition Results',
   purchases: 'Purchases', applications: 'Applications', questions: 'My Questions',
+}
+
+function PasswordCard() {
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const [ok, setOk] = useState(false)
+
+  if (!supabase) return null
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    setBusy(true); setMsg('')
+    const { error } = await supabase!.auth.updateUser({ password: pw })
+    setBusy(false)
+    if (error) { setOk(false); setMsg(error.message) }
+    else { setOk(true); setMsg('Password changed. Use it next time you sign in.'); setPw('') }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-lg" style={{ maxWidth: 420 }}>
+      <h3 className="card-title" style={{ marginTop: 0 }}>🔒 Change password</h3>
+      <p className="card-desc">For email accounts. Google sign-in accounts manage their password with Google.</p>
+      <div className="auth-field">
+        <label htmlFor="settings-new-password">New password</label>
+        <input id="settings-new-password" type="password" autoComplete="new-password"
+               required minLength={8} placeholder="At least 8 characters"
+               value={pw} onChange={(e) => setPw(e.target.value)} />
+      </div>
+      <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+        {busy ? 'Changing…' : 'Change password'}
+      </button>
+      {msg && <p className={ok ? 'auth-ok' : 'auth-error'} role={ok ? 'status' : 'alert'} style={{ display: 'inline-block', margin: '10px 0 0 12px' }}>{msg}</p>}
+    </form>
+  )
 }
 
 export default function Settings() {
@@ -142,6 +177,8 @@ export default function Settings() {
               <Link to="/dashboard" className="btn btn-secondary btn-sm">Back to dashboard</Link>
               <button className="btn btn-secondary btn-sm" onClick={signOut}>Sign out</button>
             </div>
+
+            <PasswordCard />
 
             <h3 className="card-title mt-lg">Dashboard sections</h3>
             <p className="card-desc">Turn off anything you don't want to see on your dashboard.</p>

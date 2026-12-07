@@ -1,7 +1,12 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
-import { apiCourse, CourseDetail } from '../../lib/api'
+import {
+  apiApply, apiCourse, apiCourseEnrollment, apiEnrollTutorial,
+  apiEvaluateTutor, apiProfile, CourseDetail,
+} from '../../lib/api'
+import { useAuth } from '../../lib/auth'
+import { useAuthModal } from '../../components/SignInModal'
 
 function useCourse() {
   const { slug } = useParams()
@@ -79,25 +84,64 @@ export function Exams() {
 
 export function EvaluateTutor() {
   const { data, error } = useCourse()
+  const { user } = useAuth()
+  const { openSignIn } = useAuthModal()
   const [tutor, setTutor] = useState('')
   const [studentName, setStudentName] = useState('')
   const [rating, setRating] = useState('')
   const [comments, setComments] = useState('')
   const [message, setMessage] = useState('')
   const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [enrolled, setEnrolled] = useState<boolean | null>(null)
+  const [evalOpen, setEvalOpen] = useState<boolean | null>(null)
+
+  useEffect(() => {
+    if (!user || !data?.slug) return
+    let alive = true
+    apiCourseEnrollment(data.slug)
+      .then((r) => { if (alive) setEnrolled(r.enrolled) })
+      .catch(() => { if (alive) setEnrolled(false) })
+    apiProfile().then((r) => {
+      if (alive) setStudentName(r.profile.full_name || r.profile.email)
+    }).catch(() => {})
+    return () => { alive = false }
+  }, [user, data?.slug])
+
+  useEffect(() => {
+    apiApply().then((r) => setEvalOpen(Boolean(r.tutor_evaluations_open))).catch(() => {})
+  }, [])
+
+  async function enrollNow() {
+    if (!data) return
+    setBusy(true); setMessage('')
+    try {
+      const r = await apiEnrollTutorial(data.slug)
+      setEnrolled(r.enrolled)
+      setMessage(r.enrolled
+        ? 'Registered! You can now evaluate your tutors below.'
+        : 'Could not register — please try again.')
+    } catch {
+      setMessage('Could not register right now. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const res = await fetch(`/academics/evaluate/${data!.slug}/`, {
-      method: 'POST',
-      headers: { 'X-CSRFToken': cookie('csrftoken') },
-      body: new URLSearchParams({ tutor, student_name: studentName, rating, comments }),
-      redirect: 'manual',
-    })
-    if (res.type === 'opaqueredirect' || res.status === 302) {
-      setDone(true); setMessage('Thank you for your feedback!')
-    } else {
-      setMessage('Please fill every required field.')
+    if (!data) return
+    setBusy(true); setMessage('')
+    try {
+      await apiEvaluateTutor(data.slug, {
+        tutor_id: Number(tutor), rating: Number(rating), comments,
+      })
+      setDone(true)
+      setMessage('Thank you for your feedback!')
+    } catch (err) {
+      setMessage(String(err).replace(/^Error \d+:\s*/, '') || 'Could not submit. Please try again.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -105,37 +149,79 @@ export function EvaluateTutor() {
   if (!data) return <p>Loading…</p>
 
   return (<>
-    <div className="academics-page">
-      <h1 className="page-title">Evaluate Tutor: {data.name}</h1>
+    <div className="acad-hero"><div className="acad-hero-inner">
+      <div className="acad-hero-badge">⭐ Tutor Evaluation</div>
+      <h1>Evaluate your tutor</h1>
+      <p>Only students registered for {data.name} can send an evaluation — it keeps feedback honest and fair.</p>
+    </div></div>
+    <div className="acad-body">
       <div className="glass-card form-container">
-        <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div className="form-field">
-            <label>Tutor</label>
-            <select required value={tutor} onChange={(e) => setTutor(e.target.value)}>
-              <option value="">---------</option>
-              {data.tutors.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-            </select>
+        {evalOpen === false ? (
+          <div className="empty-state" style={{ border: 0, background: 'transparent' }}>
+            <span className="empty-state-icon">📝</span>
+            <h3>Evaluations are closed</h3>
+            <p>Tutor evaluations are not open right now. Please check back later.</p>
           </div>
-          <div className="form-field">
-            <label>Your name</label>
-            <input value={studentName} onChange={(e) => setStudentName(e.target.value)} />
+        ) : !user ? (
+          <div className="empty-state" style={{ border: 0, background: 'transparent' }}>
+            <span className="empty-state-icon">🔐</span>
+            <h3>Sign in to evaluate</h3>
+            <p>Evaluations are linked to your student account, so only registered students can submit. Sign in and your details will be filled in for you.</p>
+            <button type="button" className="btn btn-primary" onClick={openSignIn}>Sign in</button>
           </div>
-          <div className="form-field">
-            <label>Rating</label>
-            <select required value={rating} onChange={(e) => setRating(e.target.value)}>
-              <option value="">---------</option>
-              {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+        ) : enrolled === null ? (
+          <p style={{ padding: 18 }}>Checking your registration…</p>
+        ) : !enrolled ? (
+          <div className="empty-state" style={{ border: 0, background: 'transparent' }}>
+            <span className="empty-state-icon">🎓</span>
+            <h3>Register for this tutorial first</h3>
+            <p>You are not registered for {data.name} yet. Register once and evaluations (plus class reminders on your dashboard) unlock automatically.</p>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={enrollNow}>
+              {busy ? 'Registering…' : `🎓 Register for ${data.name}`}
+            </button>
+            {message && <p className="subscription-note">{message}</p>}
           </div>
-          <div className="form-field">
-            <label>Comments</label>
-            <textarea rows={4} value={comments} onChange={(e) => setComments(e.target.value)} />
-          </div>
-          <button type="submit" className="btn btn-primary" disabled={done}>Submit Evaluation</button>
-          {message && <p className={done ? 'subscription-note' : 'error'}>{message}</p>}
-        </form>
+        ) : (
+          <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <p className="card-desc" style={{ margin: 0 }}>
+              ✓ You are registered for this tutorial. Your name below comes from your profile —
+              evaluations are recorded against your student account.
+            </p>
+            <div className="form-field">
+              <label htmlFor="eval-tutor">Tutor</label>
+              <select id="eval-tutor" required value={tutor} onChange={(e) => setTutor(e.target.value)}>
+                <option value="">Choose your tutor…</option>
+                {data.tutors.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="eval-name">Your name (from your profile)</label>
+              <input id="eval-name" value={studentName} readOnly aria-readonly="true" />
+            </div>
+            <div className="form-field">
+              <label htmlFor="eval-rating">Rating</label>
+              <select id="eval-rating" required value={rating} onChange={(e) => setRating(e.target.value)}>
+                <option value="">Choose a rating…</option>
+                {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} of 5</option>)}
+              </select>
+            </div>
+            <div className="form-field">
+              <label htmlFor="eval-comments">Comments</label>
+              <textarea id="eval-comments" rows={4} value={comments}
+                        placeholder="What did your tutor do well? What could improve?"
+                        onChange={(e) => setComments(e.target.value)} />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={done || busy}>
+              {busy ? 'Sending…' : 'Submit Evaluation'}
+            </button>
+            {message && <p className={done ? 'subscription-note' : 'auth-error'} role={done ? 'status' : 'alert'}>{message}</p>}
+          </form>
+        )}
       </div>
-      <Link to={`/academics/courses/${data.slug}`} className="btn btn-secondary" style={{ borderRadius: 23 }}>← Back to Course</Link>
+      <div className="btn-row mt-md">
+        <Link to={`/academics/courses/${data.slug}`} className="btn btn-secondary">← Back to Course</Link>
+        <Link to="/dashboard" className="btn btn-secondary">My Dashboard</Link>
+      </div>
     </div>
   </>)
 }

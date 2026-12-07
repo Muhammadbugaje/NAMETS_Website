@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
 import {
-  apiClearCBT, apiDashboard, apiPinEvent, apiSettings, apiUpdateSubscription,
-  DashboardPayload, SettingsPayload, Subscription,
+  apiApply, apiClearCBT, apiDashboard, apiPinEvent, apiSettings, apiUpdateSubscription,
+  ApplyInfo, DashboardPayload, SettingsPayload, Subscription,
 } from '../lib/api'
 
 function Section({ title, icon, empty, count, children }: {
@@ -128,12 +128,34 @@ function SubscriptionCard({ sub, onChanged }: { sub: Subscription | null; onChan
   )
 }
 
+function visitStreak(): number {
+  try {
+    const key = 'namets.visitDays'
+    const day = (d: Date) => d.toISOString().slice(0, 10)
+    const days: string[] = JSON.parse(localStorage.getItem(key) || '[]')
+    const today = day(new Date())
+    if (!days.includes(today)) days.push(today)
+    localStorage.setItem(key, JSON.stringify(days.slice(-150)))
+    let streak = 0
+    const cursor = new Date(today)
+    while (days.includes(day(cursor))) {
+      streak++
+      cursor.setDate(cursor.getDate() - 1)
+    }
+    return streak
+  } catch {
+    return 0
+  }
+}
+
 export default function Dashboard() {
   const { user, ready, signOut } = useAuth()
   const navigate = useNavigate()
   const [d, setD] = useState<DashboardPayload | null>(null)
   const [settings, setSettings] = useState<SettingsPayload | null>(null)
+  const [applyInfo, setApplyInfo] = useState<ApplyInfo | null>(null)
   const [error, setError] = useState('')
+  const [streak] = useState(() => visitStreak())
 
   useEffect(() => {
     if (ready && !user) navigate('/login')
@@ -144,6 +166,7 @@ export default function Dashboard() {
       if (!t) return
       apiDashboard().then(setD).catch((e) => setError(String(e)))
       apiSettings().then(setSettings).catch(() => {})
+      apiApply().then(setApplyInfo).catch(() => {})
     })
   }
   useEffect(load, [user])
@@ -174,12 +197,18 @@ export default function Dashboard() {
     <div className="dashboard-page">
       <section className="page-hero card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
         <div className="page-hero-deco page-hero-deco-1" aria-hidden="true"></div>
+        <img className="crest-watermark" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
         <span className="page-hero-badge">Member Dashboard</span>
         <h1 className="page-hero-title">
           Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name}` : ''}
           {d?.profile.is_exco && <span title="NAMETS executive" style={{ marginLeft: 8 }}>✅</span>}
         </h1>
         <p className="page-hero-subtitle">{user.email}</p>
+        {streak > 0 && (
+          <p style={{ marginTop: 10 }}>
+            <span className="streak-chip">🔥 {streak}-day streak</span>
+          </p>
+        )}
         <div className="page-hero-divider"></div>
       </section>
 
@@ -283,10 +312,112 @@ export default function Dashboard() {
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
+              <Link to="/admin/tutorials" className="btn btn-secondary btn-sm">Tutorial rosters</Link>
               <Link to="/admin/data" className="btn btn-secondary btn-sm">Data centre</Link>
+              <a href="/accounts/namets-exco/" className="btn btn-primary btn-sm">🏛️ Exco Panel</a>
             </div>
           </div>
         </div>
+      )}
+
+      <div className="section-heading reveal mt-lg">
+        <h2>⚡ Quick Actions</h2>
+        <div className="section-heading-line"></div>
+      </div>
+      <div className="qa-grid">
+        {[
+          { icon: '📖', title: 'Register for Islamiyya', desc: 'Qur’an, Hadith, Fiqh & Seerah classes', to: '/academics/islamiyya/register' },
+          { icon: '🎓', title: 'Browse Tutorials', desc: 'Open courses, timetable & enrolment', to: '/academics/tutorials' },
+          { icon: '🧠', title: 'CBT Practice', desc: 'Timed practice tests with instant scoring', to: '/academics/cbt' },
+          { icon: '📝', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
+          { icon: '❓', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
+          { icon: '📘', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },
+        ].map((a) => (
+          <Link key={a.title} to={a.to} className="qa-tile glass-card hover-lift card-reveal">
+            <span className="qa-tile-icon" aria-hidden="true">{a.icon}</span>
+            <span className="qa-tile-body">
+              <strong>{a.title}</strong>
+              <span>{a.desc}</span>
+            </span>
+            <span className="qa-tile-arrow" aria-hidden="true">→</span>
+          </Link>
+        ))}
+        <Link to="/apply/tutor" className="qa-tile glass-card hover-lift card-reveal">
+          <span className="qa-tile-icon" aria-hidden="true">👨‍🏫</span>
+          <span className="qa-tile-body">
+            <strong>Apply to be a Tutor</strong>
+            <span>Teach a NAMETS tutorial course</span>
+          </span>
+          <span className={`badge ${applyInfo?.tutor_open ? 'badge-general' : 'badge-sale'}`}>
+            {applyInfo?.tutor_open ? '● Open' : 'Closed'}
+          </span>
+        </Link>
+        <Link to="/apply/membership" className="qa-tile glass-card hover-lift card-reveal">
+          <span className="qa-tile-icon" aria-hidden="true">🙋</span>
+          <span className="qa-tile-body">
+            <strong>Membership Application</strong>
+            <span>Join NAMETS as a member</span>
+          </span>
+          <span className={`badge ${applyInfo?.membership_open ? 'badge-general' : 'badge-sale'}`}>
+            {applyInfo?.membership_open ? '● Open' : 'Closed'}
+          </span>
+        </Link>
+      </div>
+
+      {d && (
+        <>
+          <div className="section-heading reveal mt-lg">
+            <h2>📈 Your Activity</h2>
+            <div className="section-heading-line"></div>
+          </div>
+          <div className="glass-card card-reveal"><div className="card-body">
+            <div className="activity-bars">
+              {([
+                ['📌 Pinned events', d.pinned_events.length],
+                ['🧠 CBT attempts', d.cbt_attempts.length],
+                ['🎓 Tutorials', d.tutorials.length],
+                ['📊 Exam results', d.exam_results.length],
+                ['🛍️ Purchases', d.purchases.shop_orders.length + d.purchases.bookings.length
+                  + d.purchases.form_purchases.length + d.purchases.free_claims.length],
+                ['📝 Applications', d.applications.tutor.length + d.applications.membership.length
+                  + d.applications.islamiyya.length],
+                ['🔔 Notifications', d.notifications.items.length],
+              ] as [string, number][]).map(([label, value]) => {
+                const max = Math.max(1, d.pinned_events.length, d.cbt_attempts.length,
+                  d.tutorials.length, d.exam_results.length,
+                  d.purchases.shop_orders.length + d.purchases.bookings.length
+                    + d.purchases.form_purchases.length + d.purchases.free_claims.length,
+                  d.applications.tutor.length + d.applications.membership.length
+                    + d.applications.islamiyya.length, d.notifications.items.length)
+                return (
+                  <div className="activity-row" key={label}>
+                    <span className="activity-label">{label}</span>
+                    <span className="activity-track">
+                      <span className="activity-fill" style={{ width: `${Math.round((value / max) * 100)}%` }} />
+                    </span>
+                    <strong className="activity-count">{value}</strong>
+                  </div>
+                )
+              })}
+            </div>
+            {!!d.cbt_attempts.length && (
+              <>
+                <h3 className="card-title mt-md">CBT scores</h3>
+                <div className="activity-bars">
+                  {d.cbt_attempts.slice(0, 6).map((a) => (
+                    <div className="activity-row" key={a.id}>
+                      <span className="activity-label">{a.course}</span>
+                      <span className="activity-track">
+                        <span className="activity-fill score" style={{ width: `${Math.min(100, Math.max(2, Math.round(a.percentage)))}%` }} />
+                      </span>
+                      <strong className="activity-count">{Math.round(a.percentage)}%</strong>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </div></div>
+        </>
       )}
 
       {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
