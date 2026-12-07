@@ -32,6 +32,7 @@ import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Contact from './pages/Contact'
+import SubmitResource from './pages/SubmitResource'
 import Signup from './pages/Signup'
 import {
   About, ArticleDetail, Articles, DeveloperDetail, Developers, ExecutiveDetail, Executives, Gallery, GalleryDetail, LostFound,
@@ -105,6 +106,7 @@ export default function App() {
         <Route path="/business/forms/:id" element={<SellableFormDetail />} />
         <Route path="/donations" element={<Donations />} />
         <Route path="/resources" element={<Resources />} />
+        <Route path="/resources/submit" element={<SubmitResource />} />
         <Route path="/competition-results" element={<CompetitionResults />} />
         <Route path="/lostfound/:id" element={<LostFoundDetail />} />
         <Route path="/magazines/:slug" element={<MagazineDetail />} />

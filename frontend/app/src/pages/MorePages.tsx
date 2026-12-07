@@ -211,9 +211,9 @@ export function Resources() {
         </form>
       </div>
       <div className="resources-action-buttons">
-        <a href="/academics/submit-resource/" className="resources-submit-button">
+        <Link to="/resources/submit" className="resources-submit-button">
           ✍️ Submit a Resource
-        </a>
+        </Link>
       </div>
       {!data ? <p>Loading…</p> : !items.length ? (
         <EmptyState icon="📚" title={q ? `No resources match “${q}”` : 'No resources yet'}

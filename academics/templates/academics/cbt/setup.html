@@ -360,6 +360,28 @@
     .btn-start, .btn-back { width: 100%; justify-content: center; }
     .setup-toast { max-width: calc(100vw - 2rem); font-size: 0.82rem; padding: 0.75rem 1rem; }
 }
+
+/* Dark mode */
+html[data-theme=dark] .setup-card { background:#0d2a1f; border-color:rgba(255,255,255,.12); box-shadow:none; }
+html[data-theme=dark] .setup-head h1 { color:#f2f8f4; }
+html[data-theme=dark] .setup-head p { color:rgba(232,241,235,.72); }
+html[data-theme=dark] .setup-section .sec-label { color:#e6d39a; }
+html[data-theme=dark] .course-radio { background:rgba(255,255,255,.05); }
+html[data-theme=dark] .course-radio:hover { background:rgba(200,169,81,.12); }
+html[data-theme=dark] .course-radio.selected { background:rgba(47,143,87,.20); border-color:#2f9e63; }
+html[data-theme=dark] .cr-name { color:#f2f8f4; }
+html[data-theme=dark] .cr-meta { color:rgba(232,241,235,.6); }
+html[data-theme=dark] .chip-radio { background:rgba(255,255,255,.05); color:#e8f1eb; }
+html[data-theme=dark] .chip-radio.selected { background:#166e4e; color:#fff; border-color:#166e4e; }
+html[data-theme=dark] .setup-card input[type="text"], html[data-theme=dark] .setup-card input[type="email"],
+html[data-theme=dark] .setup-card input[type="number"], html[data-theme=dark] .setup-card select {
+  background:rgba(255,255,255,.07); color:#e8f1eb; border-color:rgba(255,255,255,.22);
+}
+html[data-theme=dark] .summary-preview { background:rgba(255,255,255,.05); border-color:rgba(255,255,255,.12); }
+html[data-theme=dark] .sum-body { color:#e8f1eb; }
+html[data-theme=dark] .field-help { color:rgba(232,241,235,.6); }
+html[data-theme=dark] .btn-back { color:#e8f1eb; border-color:rgba(255,255,255,.25); }
+
 </style>
 {% endblock %}
 

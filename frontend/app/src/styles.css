@@ -6942,3 +6942,40 @@ html[data-theme=dark] .dashboard-page .kpi b { color: #f2f8f4; }
 html[data-theme=dark] .dashboard-page .kpi span { color: rgba(232,241,235,.62); }
 html[data-theme=dark] .checkbox-label { color: #e8f1eb; }
 html[data-theme=dark] .preferences { color: #e8f1eb; }
+
+/* ===== CBT pages: proper dark mode ===== */
+html[data-theme=dark] .cbt-home .section-title { color: #f2f8f4; }
+html[data-theme=dark] .step-card {
+  background: #1c1c1e; border-color: rgba(255,255,255,.13); box-shadow: none;
+}
+html[data-theme=dark] .step-card h3 { color: #f2f8f4; }
+html[data-theme=dark] .step-card p { color: rgba(232,241,235,.72); }
+html[data-theme=dark] .step-num { background: #C8A951; color: #12291f; }
+html[data-theme=dark] .setup-card {
+  background: #1c1c1e; border-color: rgba(255,255,255,.13); box-shadow: none;
+}
+html[data-theme=dark] .setup-head h1 { color: #f2f8f4; }
+html[data-theme=dark] .setup-head p { color: rgba(232,241,235,.72); }
+html[data-theme=dark] .setup-section .sec-label { color: #e6d39a; }
+html[data-theme=dark] .setup-section .sec-label::after { background: linear-gradient(90deg, rgba(200,169,81,.45), transparent); }
+html[data-theme=dark] .course-radio { background: rgba(255,255,255,.05); }
+html[data-theme=dark] .course-radio:hover { background: rgba(200,169,81,.12); }
+html[data-theme=dark] .course-radio.selected { background: rgba(47,143,87,.18); border-color: #2f9e63; }
+html[data-theme=dark] .cr-name { color: #f2f8f4; }
+html[data-theme=dark] .cr-meta { color: rgba(232,241,235,.6); }
+html[data-theme=dark] .chip-radio { background: rgba(255,255,255,.05); color: #e8f1eb; }
+html[data-theme=dark] .chip-radio.selected { background: #166e4e; color: #fff; border-color: #166e4e; }
+html[data-theme=dark] .setup-page select,
+html[data-theme=dark] .setup-page input[type="number"],
+html[data-theme=dark] .setup-page input[type="text"],
+html[data-theme=dark] .setup-page input[type="email"] {
+  background: rgba(255,255,255,.07); color: #e8f1eb; border-color: rgba(255,255,255,.22);
+}
+html[data-theme=dark] .sp-step { color: rgba(232,241,235,.55); }
+html[data-theme=dark] .sp-step .num { background: rgba(255,255,255,.08); color: rgba(232,241,235,.7); }
+html[data-theme=dark] .sp-step.active { color: #f2f8f4; }
+html[data-theme=dark] .sp-step.active .num { background: #C8A951; color: #12291f; }
+html[data-theme=dark] .sp-divider { background: rgba(255,255,255,.12); }
+html[data-theme=dark] .setup-page .btn-back { color: #e8f1eb; border-color: rgba(255,255,255,.25); }
+html[data-theme=dark] .setup-page .btn-back:hover { background: #166e4e; border-color: #166e4e; color: #fff; }
+html[data-theme=dark] .cbt-home .glass-card { background: #1c1c1e; border-color: rgba(255,255,255,.12); }
