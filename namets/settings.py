@@ -313,8 +313,11 @@ N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
 # Supabase (Phase 5 auth): the SPA logs in via Supabase Auth; Django verifies
 # the access token against the project's JWKS.
 PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
-SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/')
-SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '')
+# Public project URL + anon (publishable) key: safe defaults so the SPA
+# config is never empty even if the host's env vars were left blank.
+# The anon key is protected by RLS; the service-role key below stays secret.
+SUPABASE_URL = os.environ.get('SUPABASE_URL', '').rstrip('/') or 'https://iznegnzeaexzrnznxudz.supabase.co'
+SUPABASE_ANON_KEY = os.environ.get('SUPABASE_ANON_KEY', '') or 'sb_publishable_lPRsVMDMkceD_rsYsbZNgA_Ps5K0phn'
 SUPABASE_SERVICE_ROLE_KEY = os.environ.get('SUPABASE_SERVICE_ROLE_KEY', '')
 SUPABASE_JWKS_URL = os.environ.get(
     'SUPABASE_JWKS_URL',
