@@ -196,6 +196,7 @@ const DRAWER: NavLink[] = [
   { label: 'About', to: '/about' },
   { label: 'Mosque', to: '/mosque' },
   { label: 'Developers', to: '/developers' },
+  { label: 'Student Guide', to: '/guide' },
 ]
 
 function NavLinkItem({ item, className, onNavigate }: {

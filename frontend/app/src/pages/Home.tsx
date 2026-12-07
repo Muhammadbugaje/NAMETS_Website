@@ -145,20 +145,7 @@ export default function Home() {
     }
   }, [lightbox, data?.recent_gallery_images])
 
-  useEffect(() => {
-    const w = window as unknown as { Swiper?: new (sel: string, opts: object) => unknown }
-    if (w.Swiper && document.querySelector('.gallery-swiper')) {
-      new w.Swiper('.gallery-swiper', {
-        slidesPerView: 1,
-        spaceBetween: 16,
-        loop: true,
-        pagination: { el: '.swiper-pagination', clickable: true },
-        navigation: { nextEl: '.swiper-button-next', prevEl: '.swiper-button-prev' },
-        breakpoints: { 720: { slidesPerView: 2 }, 1024: { slidesPerView: 3 } },
-        autoplay: false,
-      })
-    }
-  }, [data?.recent_gallery_images?.length])
+
 
   useEffect(() => {
     const n = data?.hero_slides?.length ?? 0
@@ -438,25 +425,21 @@ export default function Home() {
 
       {!!data?.recent_gallery_images?.length && (
         <section className="home-gallery reveal">
-          <h2 className="section-title">Recent Moments</h2>
-          <div className="swiper gallery-swiper">
-            <div className="swiper-wrapper">
-              {data.recent_gallery_images.map((g, gi) => (
-                <div key={g.id} className="swiper-slide">
-                  <button type="button" className="g-thumb" onClick={() => setLightbox(gi)}
-                          aria-label={`Enlarge photo${g.caption ? ': ' + g.caption : ''}`}>
-                    <img src={g.image} alt={g.caption || g.gallery} loading="lazy"
-                         onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
-                    {g.caption && <p className="slide-caption">{g.caption}</p>}
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="swiper-pagination"></div>
-            <div className="swiper-button-prev" style={{ color: 'rgba(0,0,0,0.5)' }}></div>
-            <div className="swiper-button-next" style={{ color: 'rgba(0,0,0,0.5)' }}></div>
+          <div className="section-heading reveal"><h2>Recent Moments</h2><div className="section-heading-line"></div></div>
+          <div className="g-grid">
+            {data.recent_gallery_images.slice(0, 7).map((g, gi) => (
+              <button key={g.id} type="button" className="g-tile" onClick={() => setLightbox(gi)}
+                      aria-label={`Enlarge photo${g.caption ? ': ' + g.caption : ''}`}>
+                <img src={g.image} alt={g.caption || g.gallery} loading="lazy"
+                     onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
+                <span className="g-tile-cap">
+                  <span>{g.caption || g.gallery || 'NAMETS moment'}</span>
+                  <span className="g-tile-view"><i className="fas fa-expand"></i></span>
+                </span>
+              </button>
+            ))}
           </div>
-          <div className="text-center mt-md"><Link to="/gallery" className="btn btn-link">View Full Gallery →</Link></div>
+          <div className="text-center mt-md"><Link to="/gallery" className="btn btn-secondary">View Full Gallery →</Link></div>
         </section>
       )}
 
