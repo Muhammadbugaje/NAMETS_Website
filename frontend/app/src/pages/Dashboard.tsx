@@ -226,22 +226,25 @@ export default function Dashboard() {
 
   return (
     <div className="dashboard-page">
-      <section className="page-hero card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
-        <div className="page-hero-deco page-hero-deco-1" aria-hidden="true"></div>
-        <img className="crest-watermark" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
-        <span className="page-hero-badge">Member Dashboard</span>
-        <h1 className="page-hero-title">
-          Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name}` : ''}
-          {d?.profile.is_exco && <span title="NAMETS executive" style={{ marginLeft: 8 }}>✅</span>}
-        </h1>
-        <p className="page-hero-subtitle">{user.email}</p>
-        {streak > 0 && (
-          <p style={{ marginTop: 10 }}>
-            <span className="streak-chip">🔥 {streak}-day streak</span>
+      <header className="dash-head">
+        <div className="dash-avatar" aria-hidden="true">
+          {((d?.profile.full_name || user.email || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('')).toUpperCase()}
+        </div>
+        <div className="dash-head-text">
+          <p className="dash-eyebrow">Member Dashboard</p>
+          <h1>Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name.split(/\s+/)[0]}` : ''}{d?.profile.is_exco && <span title="NAMETS executive" style={{ marginLeft: 8 }}>✓</span>}</h1>
+          <p className="dash-meta">
+            {user.email}
+            {d?.profile.department ? ` · ${d.profile.department}` : ''}
+            {d?.profile.level ? ` · ${d.profile.level}` : ''}
+            {d?.profile.kind ? ` · ${d.profile.kind}` : ''}
           </p>
-        )}
-        <div className="page-hero-divider"></div>
-      </section>
+        </div>
+        <div className="dash-head-actions">
+          {streak > 0 && <span className="streak-chip">🔥 {streak}-day streak</span>}
+          <Link to="/profile" className="btn btn-secondary btn-sm">Edit profile</Link>
+        </div>
+      </header>
 
       {error && <p className="text-danger">{error}</p>}
 
@@ -254,9 +257,8 @@ export default function Dashboard() {
             ['📊', d.exam_results.length, 'Exam results'],
             ['🛍️', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
             ['📝', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
-          ].map(([icon, num, label]) => (
-            <div key={String(label)} className="kpi glass-card">
-              <span>{icon}</span>
+          ].map(([, num, label]) => (
+            <div key={String(label)} className="kpi">
               <b>{num}</b>
               <span>{label}</span>
             </div>

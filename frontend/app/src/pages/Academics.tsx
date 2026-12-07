@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom'
 import { api, apiHome, Course } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import EmptyState from '../components/EmptyState'
+import { LEVEL_12_COURSES } from '../data/level12Courses'
 
 const SCALES: Record<string, Record<string, number>> = {
-  '5.0': { A: 5, B: 4, C: 3, D: 2, E: 1, F: 0 },
+  '5.0': { A: 5, B: 4, C: 3, D: 2, F: 0 },
   '4.0': { A: 4, B: 3, C: 2, D: 1, F: 0 },
 }
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
@@ -13,10 +14,12 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'] as const
 function GpaCalculator() {
   const [scaleKey, setScaleKey] = useState('5.0')
   const [custom, setCustom] = useState<Record<string, string>>({ A: '5.0', B: '4.0', C: '3.0', D: '2.0', E: '1.0', F: '0.0' })
-  const [rows, setRows] = useState<{ units: string; grade: string }[]>([{ units: '3', grade: 'A' }])
+  const [rows, setRows] = useState<{ name: string; code: string; units: string; grade: string }[]>([{ name: '', code: '', units: '3', grade: 'A' }])
   const [prevGpa, setPrevGpa] = useState('')
   const [prevUnits, setPrevUnits] = useState('')
   const [copied, setCopied] = useState(false)
+  const [loadLevel, setLoadLevel] = useState(100)
+  const [loadSem, setLoadSem] = useState(1)
 
   const points = useMemo(() => {
     if (scaleKey === 'custom') {
@@ -47,14 +50,33 @@ function GpaCalculator() {
     return units > 0 ? { gpa: pts / units, units, points: pts } : null
   }, [rows, points, prevGpa, prevUnits])
 
-  function setRow(i: number, patch: Partial<{ units: string; grade: string }>) {
+  const degreeClass = result
+    ? result.gpa >= 4.5 ? 'First Class'
+    : result.gpa >= 3.5 ? 'Second Class (Upper Division)'
+    : result.gpa >= 2.4 ? 'Second Class (Lower Division)'
+    : result.gpa >= 1.5 ? 'Third Class'
+    : 'Below 1.50 — academic probation'
+    : ''
+
+  function setRow(i: number, patch: Partial<{ name: string; code: string; units: string; grade: string }>) {
     setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, ...patch } : r)))
+  }
+
+  function loadCourses() {
+    const list = LEVEL_12_COURSES.filter((c) => c.level === loadLevel && c.semester === loadSem)
+    setRows(list.map((c) => ({
+      name: c.title,
+      code: c.code,
+      units: c.units > 0 ? String(c.units) : '0',
+      grade: 'A',
+    })))
   }
 
   async function copyResults() {
     if (!result) return
-    const lines = rows.map((r, i) => `Course ${i + 1}: ${r.units || '0'} units — ${r.grade}`).join('\n')
-    const text = `NAMETS GPA Calculator\n${lines}\nTotal Units: ${result.units}\nGPA: ${result.gpa.toFixed(2)}`
+    const lines = rows.map((r, i) =>
+      `${r.code || `Course ${i + 1}`}${r.name ? ` — ${r.name}` : ''}: ${r.units || '0'} units · ${r.grade}`).join('\n')
+    const text = `NAMETS CGPA Calculator\n${lines}\nTotal Units: ${result.units}\nCGPA: ${result.gpa.toFixed(2)} (${degreeClass})`
     try {
       await navigator.clipboard.writeText(text)
       setCopied(true)
@@ -64,19 +86,40 @@ function GpaCalculator() {
 
   return (
     <div className="gpa-calculator glass-card card-reveal">
+      <div className="gpa-prefill">
+        <label>
+          <span className="card-meta">Level</span>
+          <select className="gpa-input" value={loadLevel} onChange={(e) => setLoadLevel(Number(e.target.value))}>
+            <option value={100}>Level 1 (100)</option>
+            <option value={200}>Level 2 (200)</option>
+          </select>
+        </label>
+        <label>
+          <span className="card-meta">Semester</span>
+          <select className="gpa-input" value={loadSem} onChange={(e) => setLoadSem(Number(e.target.value))}>
+            <option value={1}>First Semester</option>
+            <option value={2}>Second Semester</option>
+          </select>
+        </label>
+        <button type="button" className="btn btn-primary btn-sm" onClick={loadCourses}>
+          Load Level {loadLevel} · Semester {loadSem} courses
+        </button>
+        <span className="card-meta">Prefills course name, code &amp; credit units — just pick each grade.</span>
+      </div>
+
       <div className="gpa-controls" style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
         <label>
           <span className="card-meta">Grading Scale</span>
           <select className="gpa-input" value={scaleKey} onChange={(e) => setScaleKey(e.target.value)}>
-            <option value="5.0">5.0 Scale</option>
+            <option value="5.0">5.0 Scale (ABU)</option>
             <option value="4.0">4.0 Scale</option>
             <option value="custom">Custom</option>
           </select>
         </label>
         <span className="btn-row" style={{ margin: 0 }}>
           <button type="button" className="btn btn-secondary btn-sm"
-                  onClick={() => setRows((cur) => [...cur, { units: '3', grade: 'A' }])}>+ Add Course</button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={copyResults} disabled={!result}>
+                  onClick={() => setRows((cur) => [...cur, { name: '', code: '', units: '3', grade: 'A' }])}>+ Add Course</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={copyResults} disabled={!result}>
             {copied ? 'Copied ✓' : 'Copy Results'}
           </button>
         </span>
@@ -94,19 +137,23 @@ function GpaCalculator() {
         </div>
       )}
 
+      <div className="gpa-head-row" aria-hidden="true">
+        <span>Course Name</span><span>Code</span><span>Units</span><span>Grade</span><span></span>
+      </div>
       {rows.map((r, i) => (
-        <div key={i} className="gpa-row">
-          <label>Course {i + 1} Units
-            <input type="number" min="0" step="1" value={r.units}
-                   onChange={(e) => setRow(i, { units: e.target.value })} />
-          </label>
-          <label>Grade
-            <select value={r.grade} onChange={(e) => setRow(i, { grade: e.target.value })}>
-              {LETTERS.filter((g) => typeof points[g] === 'number').map((g) => (
-                <option key={g} value={g}>{g} ({points[g]})</option>
-              ))}
-            </select>
-          </label>
+        <div key={i} className="gpa-row gpa-row2">
+          <input type="text" placeholder="Course name" value={r.name} aria-label={`Course ${i + 1} name`}
+                 onChange={(e) => setRow(i, { name: e.target.value })} />
+          <input type="text" placeholder="e.g. MATH101" value={r.code} aria-label={`Course ${i + 1} code`}
+                 onChange={(e) => setRow(i, { code: e.target.value })} />
+          <input type="number" min="0" step="1" value={r.units} aria-label={`Course ${i + 1} units`}
+                 onChange={(e) => setRow(i, { units: e.target.value })} />
+          <select value={r.grade} aria-label={`Course ${i + 1} grade`}
+                  onChange={(e) => setRow(i, { grade: e.target.value })}>
+            {LETTERS.filter((g) => typeof points[g] === 'number').map((g) => (
+              <option key={g} value={g}>{g} ({points[g]})</option>
+            ))}
+          </select>
           <button type="button" className="btn btn-secondary btn-sm" aria-label={`Remove course ${i + 1}`}
                   disabled={rows.length <= 1}
                   onClick={() => setRows((cur) => cur.filter((_, idx) => idx !== i))}>×</button>
@@ -115,7 +162,7 @@ function GpaCalculator() {
 
       <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', marginTop: 14 }}>
         <label style={{ width: 170 }}>
-          <span className="card-meta">Previous GPA (optional)</span>
+          <span className="card-meta">Previous CGPA (optional)</span>
           <input className="gpa-input" type="number" step="0.01" min="0" placeholder="e.g. 3.50"
                  value={prevGpa} onChange={(e) => setPrevGpa(e.target.value)} />
         </label>
@@ -128,10 +175,10 @@ function GpaCalculator() {
 
       {result && (
         <div className="gpa-result" role="status">
-          <div className="card-meta">Your GPA</div>
+          <div className="card-meta">Your CGPA</div>
           <div className="gpa-value">{result.gpa.toFixed(2)}</div>
           <div className="card-desc" style={{ margin: 0 }}>
-            {result.units} units · {result.points.toFixed(1)} quality points
+            {result.units} units · {result.points.toFixed(1)} quality points · <strong>{degreeClass}</strong>
           </div>
         </div>
       )}

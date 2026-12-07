@@ -30,15 +30,21 @@ export default function EventDetail() {
   return (
     <div className="event-detail-page">
       {overlay ? (<>
-        <section className="event-hero-overlay">
-          <img src={e.image} alt={e.title} />
-          <div className="event-hero-shade">
+        <section className="event-hero-split">
+          <div className="event-hero-media">
+            <img src={e.image} alt={e.title} />
+          </div>
+          <div className="event-hero-panel">
             {e.category && <span className="badge">{e.category}</span>}
             <h1 className="page-title">{e.title}</h1>
             {meta}
+            <div className="event-hero-actions">
+              <Link to={backTo} className="btn btn-secondary btn-sm">← All Events</Link>
+              <ShareButton title={e.title} text={`NAMETS event: ${e.title}`} />
+            </div>
           </div>
         </section>
-        <article className="glass-card card-reveal event-detail-content">
+        <article className="glass-card card-reveal">
           <div className="card-body">
             <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
           </div>
