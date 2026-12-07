@@ -10,7 +10,7 @@
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://nitrogen-dns-electron-drink.trycloudflare.com';
+const DJANGO_ORIGIN = 'https://discretion-carl-shirt-treaty.trycloudflare.com';
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
