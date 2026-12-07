@@ -352,8 +352,11 @@ async function proxy(request, url, ctx) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    // "/" is the real NAMETS homepage served by Django - the Worker is a
-    // pure reverse proxy with edge caching for assets.
+    // The public entry point is the SPA (sign-in modal, guide dock, theme
+    // toggle, dashboard). The Django homepage remains at /django-home/.
+    if (url.pathname === '/' || url.pathname === '') {
+      return Response.redirect(new URL('/app/', url).toString(), 302);
+    }
     return proxy(request, url, ctx);
   },
 };
