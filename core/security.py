@@ -58,6 +58,14 @@ class SecurityHeadersMiddleware:
             # Public catalogues (courses, events, gallery, ...) can be held
             # briefly at the edge/browser, so repeat visits feel instant.
             response['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300'
+            # Kick the hourly Supabase-cache refresh in the background
+            # (no-op without a service-role key configured).
+            try:
+                from core.supabase_cache import maybe_schedule_refresh
+                full = request.path + (('?' + request.META.get('QUERY_STRING', '')) if request.META.get('QUERY_STRING') else '')
+                maybe_schedule_refresh(full)
+            except Exception:
+                pass
         return response
 
 

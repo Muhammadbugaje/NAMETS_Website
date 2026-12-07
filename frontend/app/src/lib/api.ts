@@ -23,7 +23,60 @@ async function authHeaders(): Promise<Record<string, string>> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+// ---- Supabase content cache (front layer) ----
+// Public catalogues are mirrored into Supabase (namets_content_cache) and
+// refreshed hourly from Render. Reads here hit Supabase first so normal
+// navigation never waits for a cold Render instance; on any miss/stale/
+// error we fall through to the Render API below.
+const SUPABASE_CACHE_TTL_MS = 60 * 60 * 1000
+
+function supabaseCacheKey(path: string): string | null {
+  if (path.startsWith('/events?when=past')) return 'events-past'
+  if (path.startsWith('/events?when=upcoming')) return 'events-upcoming'
+  const clean = path.split('?')[0]
+  const parts = clean.split('/').filter(Boolean)
+  if (parts.length === 2 && parts[0] === 'events') return `event-${parts[1]}`
+  if (parts.length === 2 && parts[0] === 'announcements') return `announcement-${parts[1]}`
+  if (parts.length === 2 && parts[0] === 'courses') return `course-${parts[1]}`
+  if (clean === '/resources' && /[?&]q=[^&]+/.test(path)) return null
+  if (clean === '/library' && path !== '/library?q=&category=0&sort=title') return null
+  if (clean === '/exams' && path.includes('course=')) return null
+  const MAP: Record<string, string> = {
+    '/home': 'home', '/announcements': 'announcements', '/courses': 'courses',
+    '/patrons': 'patrons', '/executives': 'executives', '/developers': 'developers',
+    '/contributors': 'contributors', '/gallery': 'gallery', '/lostfound': 'lostfound',
+    '/mosque': 'mosque', '/contact': 'contact', '/business': 'business',
+    '/donations': 'donations', '/competition-results': 'competition-results',
+    '/resources': 'resources', '/about': 'about', '/prayer-times': 'prayer-times',
+    '/questions': 'questions', '/library': 'library', '/exams': 'exams', '/cbt': 'cbt',
+  }
+  return MAP[clean] ?? null
+}
+
+async function fetchSupabaseCache(key: string): Promise<unknown> {
+  if (!supabase) return null
+  try {
+    const query = supabase.from('namets_content_cache')
+      .select('payload,updated_at').eq('key', key).maybeSingle()
+    const timeout = new Promise<null>((res) => window.setTimeout(() => res(null), 2500))
+    const result = await Promise.race([query, timeout]) as any
+    const row = result?.data
+    if (!row?.payload) return null
+    const age = Date.now() - new Date(row.updated_at).getTime()
+    return age <= SUPABASE_CACHE_TTL_MS ? row.payload : null
+  } catch {
+    return null
+  }
+}
+
 async function get<T>(path: string, auth = false): Promise<T> {
+  if (!auth) {
+    const cacheKey = supabaseCacheKey(path)
+    if (cacheKey) {
+      const cached = await fetchSupabaseCache(cacheKey)
+      if (cached !== null) return cached as T
+    }
+  }
   const headers: Record<string, string> = { Accept: 'application/json' }
   let res = await fetch(`/api/v1${path}`, {
     headers: { ...headers, ...(auth ? await authHeaders() : {}) },

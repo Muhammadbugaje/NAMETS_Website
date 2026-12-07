@@ -65,9 +65,9 @@ services:
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
       - key: SUPABASE_URL
-        sync: false
+        value: "https://iznegnzeaexzrnznxudz.supabase.co"
       - key: SUPABASE_ANON_KEY
-        sync: false
+        value: "sb_publishable_lPRsVMDMkceD_rsYsbZNgA_Ps5K0phn"
       - key: R2_BUCKET
         sync: false
       - key: R2_ACCESS_KEY_ID
