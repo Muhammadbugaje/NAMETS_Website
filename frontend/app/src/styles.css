@@ -7564,3 +7564,159 @@ html[data-theme=dark] .dash-shell .profile-section-title { color: #9db3a7; }
 html[data-theme=dark] .dash-shell .profile-section-title i { color: #7fb99b; }
 .dash-shell .empty-card { border-radius: 14px; box-shadow: none; }
 .dash-shell .glass-card::after, .dash-shell .glass-card::before { display: none !important; content: none !important; }
+
+
+/* ============================================================
+   Premium composite (Apple liquid-glass system x NAMETS):
+   AsmrProg unified panels + floating sidebar, TailPanel KPI/delta
+   discipline, NBTE green structure, NAMETS green as the single
+   brand colour on neutral grey ground. Glass only where layers
+   overlap: sticky topbar, hero chips, sidebar icon tiles.
+   ============================================================ */
+.dash-shell {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
+}
+.dash-shell .section-heading h2 { letter-spacing: -0.02em; font-size: 20px; }
+.dash-shell .card-title { letter-spacing: -0.01em; }
+.dash-shell .activity-count, .dash-shell .kpi b { font-variant-numeric: tabular-nums; }
+
+/* Floating sidebar (heavy structural material) */
+.dash-side { border-radius: 24px; padding: 20px 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 14px 40px rgba(6,21,15,.18); }
+.dash-side-icon {
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #e8f3ec;
+}
+.dash-side-link.active .dash-side-icon { background: rgba(15,61,46,0.08); color: #0F3D2E; border-color: transparent; }
+.dash-side-link { border-radius: 14px; }
+
+/* Glass sticky topbar (overlap layer) */
+.dash-topbar {
+  position: sticky; top: 86px; z-index: 40;
+  background: rgba(255,255,255,0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid rgba(0,0,0,0.07);
+  border-radius: 18px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 10px 30px rgba(0,0,0,.05);
+  margin-bottom: 20px;
+}
+html[data-theme=dark] .dash-topbar {
+  background: rgba(28,28,30,0.72);
+  border-color: rgba(255,255,255,0.1);
+  box-shadow: 0 1px 3px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+}
+.dash-topbar-title strong { letter-spacing: -0.02em; font-size: 18px; }
+
+/* Hero: solid NAMETS green panel, glass chips refracting soft orbs */
+.nbte-hero { border-radius: 26px; padding: 30px 32px; box-shadow: 0 1px 3px rgba(0,0,0,.06), 0 18px 44px rgba(6,21,15,.22); }
+.nbte-hero::before {
+  display: block !important; content: '' !important;
+  right: -70px; top: -110px; width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(200,169,81,0.38), transparent 65%);
+  pointer-events: none;
+}
+.nbte-hero::after {
+  content: ''; position: absolute; left: -90px; bottom: -140px;
+  width: 280px; height: 280px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(47,158,99,0.4), transparent 65%);
+  pointer-events: none;
+}
+.nbte-hero h1 { letter-spacing: -0.03em; }
+.nbte-chip {
+  background: rgba(255,255,255,0.16);
+  border: 1px solid rgba(255,255,255,0.24);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+.nbte-chip.gold { background: #C8A951; border-color: transparent; backdrop-filter: none; }
+.nbte-next { border-radius: 22px; }
+
+/* Unified KPI panel (one surface, hairline dividers) */
+.dash-shell .kpis {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0;
+  background: #ffffff;
+  border: 1px solid rgba(0,0,0,0.07);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 14px 40px rgba(0,0,0,.05);
+  margin-top: 20px !important;
+}
+html[data-theme=dark] .dash-shell .kpis { background: #1c1c1e; border-color: rgba(255,255,255,0.1); box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.dash-shell .kpi {
+  border: 0; border-right: 1px solid rgba(0,0,0,0.07);
+  border-radius: 0; box-shadow: none; background: transparent;
+  padding: 20px 18px;
+}
+.dash-shell .kpi:last-child { border-right: 0; }
+html[data-theme=dark] .dash-shell .kpi { border-right-color: rgba(255,255,255,0.09); background: transparent; }
+.dash-shell .kpi b { font-size: 28px; letter-spacing: -0.02em; }
+@media (max-width: 760px) {
+  .dash-shell .kpis { grid-template-columns: repeat(3, 1fr); }
+  .dash-shell .kpi { border-bottom: 1px solid rgba(0,0,0,0.07); }
+  html[data-theme=dark] .dash-shell .kpi { border-bottom-color: rgba(255,255,255,0.09); }
+}
+
+/* Unified list panels: hairline rows, quiet hover */
+.dash-shell .glass-card { border-radius: 22px; box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 14px 40px rgba(0,0,0,.05); }
+html[data-theme=dark] .dash-shell .glass-card { box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.dash-shell .notification-list { list-style: none; margin: 0; padding: 0; }
+.dash-shell .notification-list li { border-bottom: 1px solid rgba(0,0,0,0.07); padding: 13px 4px; }
+.dash-shell .notification-list li:last-child { border-bottom: 0; }
+html[data-theme=dark] .dash-shell .notification-list li { border-bottom-color: rgba(255,255,255,0.09); }
+
+/* Activity bars */
+.dash-shell .activity-track { background: #e8e8ed; height: 8px; border-radius: 999px; overflow: hidden; }
+.dash-shell .activity-fill { background: #0F3D2E; border-radius: 999px; height: 100%; transition: width .7s cubic-bezier(.32,.72,0,1); }
+html[data-theme=dark] .dash-shell .activity-track { background: #2c2c2e; }
+html[data-theme=dark] .dash-shell .activity-fill { background: #2f9e63; }
+
+/* Reactive buttons: pill, spring press */
+.dash-shell .btn {
+  border-radius: 999px; min-height: 40px;
+  transition: transform .18s cubic-bezier(.32,.72,0,1), background .18s ease;
+}
+.dash-shell .btn:hover { transform: translateY(-1px); }
+.dash-shell .btn:active { transform: scale(.97); }
+.dash-shell input, .dash-shell select, .dash-shell textarea { border-radius: 12px; min-height: 44px; }
+
+/* Notifications page */
+.notif-page-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin: 4px 2px 18px; }
+.notif-page-head h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+.notif-page-head p { margin: 4px 0 0; color: #6e6e73; font-size: 13.5px; }
+html[data-theme=dark] .notif-page-head p { color: #9a9aa0; }
+.notif-full-list { list-style: none; margin: 0; padding: 4px 0; overflow: hidden; }
+.notif-full-list li { border-bottom: 1px solid rgba(0,0,0,0.07); }
+.notif-full-list li:last-child { border-bottom: 0; }
+html[data-theme=dark] .notif-full-list li { border-bottom-color: rgba(255,255,255,0.09); }
+.notif-full-list li.unread { background: rgba(200,169,81,0.06); }
+.notif-full-item {
+  display: flex; align-items: flex-start; gap: 14px; width: 100%;
+  background: none; border: 0; cursor: pointer; text-align: left;
+  padding: 16px 20px; font-family: inherit; color: inherit;
+  transition: background .15s ease;
+}
+.notif-full-item:hover { background: #fbfbfd; }
+html[data-theme=dark] .notif-full-item:hover { background: rgba(255,255,255,0.04); }
+.notif-full-item:active { background: rgba(15,61,46,0.05); }
+.notif-full-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.notif-full-text strong { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.notif-dot { width: 9px; height: 9px; border-radius: 50%; background: #C8A951; flex-shrink: 0; margin-top: 8px; }
+.notif-chevron { color: #aeaeb2; font-size: 12px; margin-top: 7px; flex-shrink: 0; }
+.notif-page-foot { margin-top: 16px; font-size: 13.5px; color: #6e6e73; }
+.notif-item-btn .notif-icon i, .notif-full-item .notification-icon i { font-size: 16px; }
+.notif-full-item .notification-icon {
+  flex: 0 0 40px; width: 40px; height: 40px; border-radius: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(15,61,46,0.07); color: #0F3D2E;
+}
+html[data-theme=dark] .notif-full-item .notification-icon { background: rgba(255,255,255,0.08); color: #7fb99b; }
+
+@media (prefers-reduced-motion: reduce) {
+  .dash-shell *, .notif-page * { transition: none !important; animation: none !important; }
+}

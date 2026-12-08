@@ -551,3 +551,37 @@ class NativeAuthTests(TestCase):
                              content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         self.assertIn('token', r.json())
+
+
+class NotificationLinkTests(TestCase):
+    """Notifications carry a link so the bell/page can take the user
+    straight to the item they relate to."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='notiflink', email='notiflink@b.co', password='Correct-horse-9')
+
+    def _make(self, ntype, admin_link=''):
+        from namets_notifications.models import Notification
+        return Notification.objects.create(
+            recipient=self.user, notification_type=ntype,
+            title='T', message='M', admin_link=admin_link)
+
+    def test_event_notification_links_to_events(self):
+        self._make('event')
+        self.client.force_login(self.user)
+        r = self.client.get('/api/v1/notifications?limit=5')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(r.json()['results'][0]['link'], '/events')
+
+    def test_admin_link_dashboard_normalized(self):
+        self._make('general', admin_link='/dashboard/inbox/')
+        self.client.force_login(self.user)
+        r = self.client.get('/api/v1/notifications?limit=5')
+        self.assertEqual(r.json()['results'][0]['link'], '/dashboard')
+
+    def test_unknown_type_falls_back_to_notifications_page(self):
+        self._make('general')
+        self.client.force_login(self.user)
+        r = self.client.get('/api/v1/notifications?limit=5')
+        self.assertEqual(r.json()['results'][0]['link'], '/notifications')

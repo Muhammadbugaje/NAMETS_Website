@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
+import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
 import AdminMembers from './pages/AdminMembers'
 import AdminData from './pages/AdminData'
@@ -75,6 +76,7 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/data" element={<AdminData />} />

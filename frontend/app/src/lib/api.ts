@@ -485,7 +485,7 @@ export interface ProfileUpdate {
 
 export interface NotificationItem {
   id: number; title: string; message: string; notification_type: string
-  is_read: boolean; created_at: string
+  is_read: boolean; created_at: string; link?: string
 }
 export const apiNotifications = (limit = 8) =>
   get<{ results: NotificationItem[]; unread_count: number }>(`/notifications?limit=${limit}`, true)

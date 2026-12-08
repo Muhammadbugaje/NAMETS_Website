@@ -1095,6 +1095,35 @@ def results(request, limit: int = 50, offset: int = 0):
     return page
 
 
+_NOTIF_LINK_MAP = {
+    'announcement': '/announcements', 'event': '/events',
+    'membership': '/dashboard', 'tutor_app': '/dashboard',
+    'islamiyya': '/academics/islamiyya/status', 'lostfound': '/lostfound',
+    'qa': '/questions', 'gallery': '/gallery',
+    'shop_order': '/dashboard', 'form_purchase': '/dashboard',
+    'booking': '/business/bookings', 'free_claim': '/business/free-claims',
+    'equipment': '/business/bookings', 'cbt': '/academics/cbt',
+    'resource': '/resources', 'task': '/dashboard',
+    'proposal': '/dashboard', 'vote': '/dashboard',
+    'nomination': '/dashboard', 'oath': '/dashboard',
+    'handover': '/dashboard', 'governance': '/dashboard',
+    'general': '/notifications',
+}
+
+
+def _notification_link(n):
+    """Where a notification should take the user (SPA route)."""
+    raw = (getattr(n, 'admin_link', '') or '').strip()
+    if raw:
+        for prefix, target in (('/dashboard', '/dashboard'),
+                               ('/accounts/namets-exco', '/accounts/namets-exco/')):
+            if raw.startswith(prefix):
+                return target
+        if raw.startswith('/'):
+            return raw
+    return _NOTIF_LINK_MAP.get(n.notification_type, '/notifications')
+
+
 @api.get('/notifications', response=dict, auth=AUTH)
 def notifications(request, limit: int = 20, offset: int = 0):
     qs = Notification.objects.filter(recipient=request.user).order_by('-created_at')
@@ -1104,6 +1133,7 @@ def notifications(request, limit: int = 20, offset: int = 0):
             'id': n.id, 'title': n.title, 'message': n.message,
             'notification_type': n.notification_type, 'is_read': n.is_read,
             'created_at': n.created_at,
+            'link': _notification_link(n),
         }
         for n in page['results']
     ]
@@ -1483,7 +1513,8 @@ def member_dashboard(request):
             'unread': unread_notifications,
             'items': [{'id': n.id, 'title': n.title, 'message': n.message,
                        'type': n.notification_type, 'is_read': n.is_read,
-                       'created_at': _dt(n.created_at)} for n in inbox],
+                       'created_at': _dt(n.created_at),
+                       'link': _notification_link(n)} for n in inbox],
         },
         'subscription': (
             {'email': sub.email, 'is_active': sub.is_active,

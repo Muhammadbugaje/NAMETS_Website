@@ -13,6 +13,7 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
       { to: '/profile', icon: 'fas fa-user', label: 'My Profile' },
       { to: '/settings', icon: 'fas fa-gear', label: 'Settings' },
       { to: '/guide', icon: 'far fa-compass', label: 'Student Guide' },
+      { to: '/notifications', icon: 'fas fa-bell', label: 'Notifications' },
     ],
   },
   {

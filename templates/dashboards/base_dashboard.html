@@ -573,7 +573,30 @@
     .dj-theme-btn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: transparent; color: inherit; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .dj-signin-btn { background: linear-gradient(135deg,#166e4e,#0F3D2E); color: #fff !important; padding: 9px 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
     .dj-dash-btn { background: linear-gradient(135deg,#D9BC63,#C8A951); color: #0F3D2E !important; padding: 9px 18px; border-radius: 999px; font-weight: 800; text-decoration: none; }
-</style>
+
+    /* Premium restyle (NAMETS): cool ground, unified white panels,
+       hairlines, tabular numbers — matches the member dashboard. */
+    body { background: #f5f5f7; }
+    .dash-topbar {
+      background: rgba(255,255,255,0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+    }
+    .dash-hero {
+      background: #0d3527;
+      border-radius: 26px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 14px 40px rgba(0,0,0,.08);
+    }
+    .office-tasks-card {
+      background: #fff;
+      border: 1px solid rgba(0,0,0,0.07);
+      border-radius: 22px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.05), 0 14px 40px rgba(0,0,0,.05);
+    }
+    .ots-pill { border-radius: 18px; font-variant-numeric: tabular-nums; }
+    .dash-main { background: transparent; }
+  </style>
 
   {% block extra_css %}{% endblock %}
 </head>

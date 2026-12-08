@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   NotificationItem, apiMarkAllNotificationsRead, apiMarkNotificationRead,
   apiNotifications,
 } from '../lib/api'
 
 const TYPE_ICON: Record<string, string> = {
-  announcement: '📢', event: '📅', membership: '🙋', tutor_app: '👨‍🏫',
-  islamiyya: '📖', lostfound: '🔍', qa: '❓', gallery: '🖼️', task: '✅',
-  proposal: '🗳️', vote: '🗳️', nomination: '🕌', oath: '🤝', handover: '🎓',
-  governance: '🏛️', shop_order: '🛍️', booking: '🎟️', free_claim: '🎁',
-  form_purchase: '📄', equipment: '🔧', cbt: '🧠', resource: '📚', general: 'ℹ️',
+  announcement: 'fas fa-bullhorn', event: 'far fa-calendar-alt', membership: 'fas fa-hand-holding-heart',
+  tutor_app: 'fas fa-chalkboard-teacher', islamiyya: 'fas fa-book-open', lostfound: 'fas fa-magnifying-glass',
+  qa: 'far fa-circle-question', gallery: 'far fa-image', task: 'fas fa-list-check',
+  proposal: 'fas fa-landmark', vote: 'fas fa-check-to-slot', nomination: 'fas fa-mosque',
+  oath: 'fas fa-handshake', handover: 'fas fa-graduation-cap', governance: 'fas fa-landmark',
+  shop_order: 'fas fa-bag-shopping', booking: 'fas fa-ticket', free_claim: 'fas fa-gift',
+  form_purchase: 'far fa-rectangle-list', equipment: 'fas fa-screwdriver-wrench',
+  cbt: 'fas fa-brain', resource: 'fas fa-folder-open', general: 'fas fa-circle-info',
+}
+
+function isInternal(link?: string): boolean {
+  return Boolean(link && link.startsWith('/') && !link.startsWith('/accounts')
+    && !link.startsWith('/admin') && !link.startsWith('/django'))
 }
 
 function timeAgo(iso: string): string {
@@ -28,6 +36,7 @@ export default function NotificationBell() {
   const [unread, setUnread] = useState(0)
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
+  const navigate = useNavigate()
 
   const load = useCallback(async () => {
     try {
@@ -90,8 +99,13 @@ export default function NotificationBell() {
             <ul className="notif-list">
               {items.map((n) => (
                 <li key={n.id} className={n.is_read ? '' : 'unread'}>
-                  <button type="button" className="notif-item-btn" onClick={() => markOne(n.id)}>
-                    <span className="notif-icon" aria-hidden="true">{TYPE_ICON[n.notification_type] || 'ℹ️'}</span>
+                  <button type="button" className="notif-item-btn" onClick={() => {
+                    markOne(n.id)
+                    setOpen(false)
+                    if (isInternal(n.link)) navigate(n.link as string)
+                    else if (n.link) window.location.href = n.link
+                  }}>
+                    <span className="notif-icon" aria-hidden="true"><i className={TYPE_ICON[n.notification_type] || 'fas fa-circle-info'} /></span>
                     <span className="notif-text">
                       <strong>{n.title}</strong>
                       {n.message && <span className="notif-msg">{n.message}</span>}
@@ -104,8 +118,8 @@ export default function NotificationBell() {
           ) : (
             <p className="menu-pop-empty">No notifications yet. Announcements, results and reminders will appear here.</p>
           )}
-          <Link to="/dashboard" className="menu-pop-foot" onClick={() => setOpen(false)}>
-            View all on your dashboard →
+          <Link to="/notifications" className="menu-pop-foot" onClick={() => setOpen(false)}>
+            View all notifications
           </Link>
         </div>
       )}

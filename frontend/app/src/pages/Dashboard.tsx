@@ -321,32 +321,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {d && (
-        <div className="nbte-journey glass-card card-reveal mt-md">
-          <div className="card-body">
-            <div className="nbte-journey-head">
-              <h3 className="card-title" style={{ margin: 0 }}>Your journey with NAMETS</h3>
-              <span>{d.profile.complete && d.profile.email_verified ? 'You are all set' : 'Small steps unlock everything'}</span>
-            </div>
-            <ol className="nbte-steps">
-              {([
-                ['Account created', 'Welcome to NAMETS', true, false],
-                ['Profile completed', d.profile.complete ? 'All details in' : 'A few details left', d.profile.complete, !d.profile.complete],
-                ['Email verified', d.profile.email_verified ? 'Confirmed' : 'Check your inbox', d.profile.email_verified, !d.profile.email_verified && d.profile.complete],
-                ['Explore NAMETS', (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) > 0 ? 'You have activity' : 'Try a CBT test or pin an event', (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) > 0, d.profile.complete && d.profile.email_verified && (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) === 0],
-              ] as [string, string, boolean, boolean][]).map(([label, sub, done, current]) => (
-                <li key={label} className={`nbte-step${done ? ' done' : ''}${current ? ' current' : ''}`}>
-                  <span className="nbte-step-dot" aria-hidden="true">{done ? '✓' : ''}</span>
-                  <strong>{label}</strong>
-                  <span>{sub}</span>
-                  {current && <em className="nbte-step-here">You are here</em>}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </div>
-      )}
-
       {show('profile') && d && <Section title="My Profile" icon="fas fa-user">
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="profile-summary">
