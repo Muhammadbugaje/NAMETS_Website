@@ -1,28 +1,19 @@
-from django.db import migrations, models
+from django.db import migrations
 
 
 class Migration(migrations.Migration):
+    """ formerly a duplicate CreateModel('Certificate') with a stale schema.
+
+    The real Certificate model (kind/number/status/...) is created by
+    0001_initial. This migration intentionally has no operations so
+    existing databases (where 0001 already created the table) migrate
+    cleanly. Field additions for module/path live in 0003.
+    """
 
     dependencies = [
         ('islamcenter', '0001_initial'),
     ]
 
     operations = [
-        migrations.CreateModel(
-            name='Certificate',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False)),
-                ('user', models.ForeignKey(on_delete=models.CASCADE, related_name='islam_certificates', to='auth.user')),
-                ('learning_path', models.ForeignKey(on_delete=models.CASCADE, related_name='certificates', to='islamcenter.learningpath')),
-                ('title', models.CharField(max_length=200)),
-                ('description', models.TextField(blank=True)),
-                ('issued_at', models.DateTimeField(auto_now_add=True)),
-                ('verification_code', models.CharField(max_length=64, unique=True)),
-                ('is_published', models.BooleanField(default=False)),
-                ('requirements_met', models.JSONField(default=dict)),
-            ],
-            options={
-                'ordering': ['-issued_at'],
-            },
-        ),
+        migrations.RunPython(migrations.RunPython.noop, migrations.RunPython.noop),
     ]
