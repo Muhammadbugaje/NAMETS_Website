@@ -21,7 +21,7 @@ function bytes(n: number) {
 
 function JobStatus({ job }: { job: DataJob }) {
   return <span className={`badge badge-${STATUS_TONE[job.status] || 'general'}`}>
-    {job.status === 'succeeded' ? '✓ ' : ''}{job.status_label}
+    {job.status_label}
   </span>
 }
 
@@ -178,9 +178,9 @@ export default function AdminData() {
 
       <div className="data-tabs" role="tablist">
         {([
-          ['export', '⬇️ Export'],
-          ['import', '⬆️ Import'],
-          ['history', '🕘 History'],
+          ['export', 'Export'],
+          ['import', 'Import'],
+          ['history', 'History'],
         ] as [Tab, string][]).map(([key, label]) => (
           <button key={key} role="tab" aria-selected={tab === key}
                   className={tab === key ? 'active' : ''}
@@ -242,7 +242,7 @@ export default function AdminData() {
 
                 {exportJob && (
                   <div className="export-ready">
-                    <span>✅ {exportJob.message}</span>
+                    <span>{exportJob.message}</span>
                     <button className="btn btn-primary btn-sm" onClick={() => download(exportJob)}>
                       Download {exportJob.rows_total.toLocaleString()} rows
                     </button>
@@ -277,7 +277,7 @@ export default function AdminData() {
               <label className="dropzone">
                 <input ref={fileRef} type="file" accept=".xlsx,.xlsm,.csv"
                        onChange={(e) => pickFile(e.target.files?.[0])} />
-                <span className="dropzone-icon" aria-hidden="true">📄</span>
+                <span className="dropzone-icon" aria-hidden="true"><i className="far fa-file-lines" /></span>
                 <strong>{busy === 'import' ? 'Checking the file…' : 'Choose an Excel or CSV file'}</strong>
                 <small>Nothing is written until you confirm the preview.</small>
               </label>
@@ -374,7 +374,7 @@ export default function AdminData() {
 
                 {importJob.status === 'succeeded' && (
                   <div className="import-done">
-                    <span className="import-done-icon" aria-hidden="true">✅</span>
+                    <span className="import-done-icon" aria-hidden="true"><i className="far fa-circle-check" /></span>
                     <div>
                       <h3 className="card-title">Import complete</h3>
                       <p className="card-desc">{importJob.message}</p>

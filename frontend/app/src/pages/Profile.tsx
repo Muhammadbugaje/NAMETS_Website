@@ -78,7 +78,7 @@ export default function Profile() {
   if (!user) {
     return (
       <section className="empty-state glass card-reveal">
-        <span className="empty-state-icon">🔐</span>
+        <span className="empty-state-icon"><i className="fas fa-lock" aria-hidden="true" /></span>
         <h2>Please sign in</h2>
         <p>Your profile is private to your account.</p>
         <Link to="/login" className="btn btn-primary">Sign in</Link>
@@ -112,7 +112,7 @@ export default function Profile() {
             <div className="profile-head-id">
               <h3 className="card-title" style={{ margin: '0 0 2px' }}>
                 {p.full_name || 'Your details'}
-                {p.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
+                {p.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>Exco</span>}
                 {p.is_alumni && <span className="badge badge-general" style={{ marginLeft: 6 }}>Alumni</span>}
               </h3>
               <p className="card-desc" style={{ marginBottom: 0 }}>{p.email}</p>
@@ -133,7 +133,7 @@ export default function Profile() {
           </div>
 
           <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 18 }}>
-            <h4 className="profile-section-title">👤 Personal details</h4>
+            <h4 className="profile-section-title"><i className="fas fa-user" aria-hidden="true" /> Personal details</h4>
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>First name
                 <input id="pf-first_name" value={form.first_name || ''} onChange={set('first_name')} required />
@@ -146,7 +146,7 @@ export default function Profile() {
               </label>
             </div>
 
-            <h4 className="profile-section-title">🎓 Study details</h4>
+            <h4 className="profile-section-title"><i className="fas fa-graduation-cap" aria-hidden="true" /> Study details</h4>
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>Department
                 <select id="pf-department"
@@ -177,7 +177,7 @@ export default function Profile() {
               </label>
             </div>
 
-            <h4 className="profile-section-title">📞 Contact</h4>
+            <h4 className="profile-section-title"><i className="fas fa-phone" aria-hidden="true" /> Contact</h4>
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
               <label>Matric / registration number
                 <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
@@ -241,7 +241,7 @@ export default function Profile() {
                       <button type="button" onClick={() => jumpTo(field)} disabled={done}>
                         <span className="checklist-box" aria-hidden="true">{done ? '✓' : ''}</span>
                         {label}
-                        {!done && <span className="checklist-go">add →</span>}
+                        {!done && <span className="checklist-go">Add</span>}
                       </button>
                     </li>
                   )
@@ -267,10 +267,10 @@ export default function Profile() {
           <div className="card-body">
             <h3 className="card-title" style={{ marginTop: 0 }}>Quick links</h3>
             <nav className="profile-quick">
-              <Link to="/dashboard">🏠 My Dashboard</Link>
-              <Link to="/settings">⚙️ Settings &amp; appearance</Link>
-              <Link to="/guide">📘 Student Guide</Link>
-              <Link to="/ask">❓ Ask a Question</Link>
+              <Link to="/dashboard"><i className="fas fa-house" aria-hidden="true" /> My Dashboard</Link>
+              <Link to="/settings"><i className="fas fa-gear" aria-hidden="true" /> Settings &amp; appearance</Link>
+              <Link to="/guide"><i className="far fa-compass" aria-hidden="true" /> Student Guide</Link>
+              <Link to="/ask"><i className="far fa-circle-question" aria-hidden="true" /> Ask a Question</Link>
             </nav>
           </div>
         </div>

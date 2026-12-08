@@ -101,7 +101,7 @@ export default function AdminMembers() {
                   >
                     <strong>{m.full_name || m.email}</strong>
                     <span>{m.matric_number || '—'} · {m.department || 'No department'}</span>
-                    {m.is_exco && <em className="badge badge-general">✓ Exco</em>}
+                    {m.is_exco && <em className="badge badge-general">Exco</em>}
                   </button>
                 </li>
               ))}
@@ -115,7 +115,7 @@ export default function AdminMembers() {
             <div className="card-body">
               <h3 className="card-title">
                 {selected.full_name || selected.email}
-                {selected.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
+                {selected.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>Exco</span>}
               </h3>
               <p className="card-desc">
                 {selected.email} · {selected.matric_number || 'no matric'} ·{' '}

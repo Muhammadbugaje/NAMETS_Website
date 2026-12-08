@@ -36,7 +36,7 @@ function PasswordCard() {
 
   return (
     <form onSubmit={submit} className="mt-lg" style={{ maxWidth: 420 }}>
-      <h3 className="card-title" style={{ marginTop: 0 }}>🔒 Change password</h3>
+      <h3 className="card-title" style={{ marginTop: 0 }}>Change password</h3>
       <p className="card-desc">For email accounts. Google sign-in accounts manage their password with Google.</p>
       <div className="auth-field">
         <label htmlFor="settings-new-password">New password</label>

@@ -9,19 +9,19 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
   {
     label: 'Start here',
     links: [
-      { to: '/dashboard', icon: '🏠', label: 'Home' },
-      { to: '/profile', icon: '👤', label: 'My Profile' },
-      { to: '/settings', icon: '⚙️', label: 'Settings' },
-      { to: '/guide', icon: '🧭', label: 'Student Guide' },
+      { to: '/dashboard', icon: 'fas fa-house', label: 'Home' },
+      { to: '/profile', icon: 'fas fa-user', label: 'My Profile' },
+      { to: '/settings', icon: 'fas fa-gear', label: 'Settings' },
+      { to: '/guide', icon: 'far fa-compass', label: 'Student Guide' },
     ],
   },
   {
     label: 'My NAMETS',
     links: [
-      { to: '/academics/tutorials', icon: '🎓', label: 'Tutorials' },
-      { to: '/academics/cbt', icon: '🧠', label: 'CBT Practice' },
-      { to: '/academics/exams', icon: '📊', label: 'Exam Centre' },
-      { to: '/donations', icon: '🤲', label: 'Donations' },
+      { to: '/academics/tutorials', icon: 'fas fa-graduation-cap', label: 'Tutorials' },
+      { to: '/academics/cbt', icon: 'fas fa-brain', label: 'CBT Practice' },
+      { to: '/academics/exams', icon: 'fas fa-chart-column', label: 'Exam Centre' },
+      { to: '/donations', icon: 'fas fa-heart', label: 'Donations' },
     ],
   },
 ]
@@ -55,9 +55,9 @@ export default function DashboardShell({ title, children }: { title: string; chi
     groups.push({
       label: 'Administration',
       links: [
-        { to: '/admin/members', icon: '🛡️', label: 'Members & Offices' },
-        { to: '/admin/tutorials', icon: '🎓', label: 'Tutorial Rosters' },
-        { to: '/admin/data', icon: '🗄️', label: 'Data Centre' },
+        { to: '/admin/members', icon: 'fas fa-shield-halved', label: 'Members & Offices' },
+        { to: '/admin/tutorials', icon: 'fas fa-users', label: 'Tutorial Rosters' },
+        { to: '/admin/data', icon: 'fas fa-database', label: 'Data Centre' },
       ],
     })
   }
@@ -98,7 +98,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
               {g.links.map((l) => (
                 <Link key={l.to} to={l.to}
                       className={`dash-side-link${pathname === l.to ? ' active' : ''}`}>
-                  <span className="dash-side-icon" aria-hidden="true">{l.icon}</span>
+                  <span className="dash-side-icon" aria-hidden="true"><i className={l.icon} /></span>
                   <span>{l.label}</span>
                 </Link>
               ))}
@@ -108,7 +108,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
             <div className="dash-side-group">
               <span className="dash-side-group-label">Executives</span>
               <a className="dash-side-link" href="/accounts/namets-exco/">
-                <span className="dash-side-icon" aria-hidden="true">🏛️</span>
+                <span className="dash-side-icon" aria-hidden="true"><i className="fas fa-landmark" /></span>
                 <span>Exco Panel</span>
               </a>
             </div>
@@ -117,7 +117,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
 
         {user && (
           <button type="button" className="dash-side-signout" onClick={handleSignOut}>
-            🚪 Sign out
+            <i className="fas fa-sign-out-alt" aria-hidden="true" /> Sign out
           </button>
         )}
       </aside>

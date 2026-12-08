@@ -19,12 +19,12 @@ function Section({ title, icon, empty, count, children }: {
   return (
     <>
       <div className="section-heading reveal mt-lg">
-        <h2>{icon} {title}{isDefined && count! > 0 && <span className="section-count">{count}</span>}</h2>
+        <h2><i className={`${icon} section-fa`} aria-hidden="true" /> {title}{isDefined && count! > 0 && <span className="section-count">{count}</span>}</h2>
         <div className="section-heading-line"></div>
       </div>
       {isEmpty ? (
         <div className="empty-card card-reveal">
-          <span className="empty-card-icon" aria-hidden="true">{icon}</span>
+          <span className="empty-card-icon" aria-hidden="true"><i className={icon} /></span>
           <p>{empty || 'Nothing here yet.'}</p>
         </div>
       ) : children}
@@ -33,11 +33,11 @@ function Section({ title, icon, empty, count, children }: {
 }
 
 const TONES: Record<string, [string, string]> = {
-  paid: ['general', '✓ paid'], collected: ['general', '✓ collected'],
-  processed: ['general', '✓ processed'], enrolled: ['general', '✓ enrolled'],
-  completed: ['general', '✓ completed'], pending: ['sale', '… pending'],
-  cancelled: ['sale', '✕ cancelled'], refunded: ['sale', '↺ refunded'],
-  waived: ['general', '✓ waived'], manual: ['sale', '… manual'],
+  paid: ['general', 'Paid'], collected: ['general', 'Collected'],
+  processed: ['general', 'Processed'], enrolled: ['general', 'Enrolled'],
+  completed: ['general', 'Completed'], pending: ['sale', 'Pending'],
+  cancelled: ['sale', 'Cancelled'], refunded: ['sale', 'Refunded'],
+  waived: ['general', 'Waived'], manual: ['sale', 'Manual'],
 }
 const Status = ({ s }: { s: string }) => {
   const [tone, label] = TONES[s] || ['general', s]
@@ -87,7 +87,7 @@ function SubscriptionCard({ sub, onChanged, unverifiedBlocked }: { sub: Subscrip
     <div className="glass-card card-reveal"><div className="card-body">
       {subscribeBlocked && (
         <p className="card-desc" style={{ borderLeft: '4px solid #C8A951', paddingLeft: 12 }}>
-          📧 <strong>Verify your email first</strong> to subscribe to announcement &amp; event reminders.
+          <strong>Verify your email first</strong> to subscribe to announcement &amp; event reminders.
           Use the verification button at the top of your dashboard — everything else still works meanwhile.
         </p>
       )}
@@ -100,7 +100,7 @@ function SubscriptionCard({ sub, onChanged, unverifiedBlocked }: { sub: Subscrip
               : (draft ? 'Updates are paused for this address.' : 'Get announcements, events and prayer-time changes by email.')}
           </p>
         </div>
-        <span className={`badge badge-${active ? 'general' : 'sale'}`}>{active ? '✓ subscribed' : '… paused'}</span>
+        <span className={`badge badge-${active ? 'general' : 'sale'}`}>{active ? 'Subscribed' : 'Paused'}</span>
       </div>
 
       {draft && (
@@ -221,10 +221,10 @@ export default function Dashboard() {
   }
 
   const NOTIF_ICON: Record<string, string> = {
-    announcement: '📢', event: '📅', membership: '🙋', tutor_app: '👨‍🏫',
-    islamiyya: '📖', lostfound: '🔍', qa: '❓', gallery: '🖼️',
-    shop_order: '🛍️', booking: '🎟️', free_claim: '🎁', form_purchase: '🧾',
-    cbt: '🧠', resource: '📚', task: '✅', governance: '🏛️', general: 'ℹ️',
+    announcement: 'fas fa-bullhorn', event: 'far fa-calendar-alt', membership: 'fas fa-hand-holding-heart', tutor_app: 'fas fa-chalkboard-teacher',
+    islamiyya: 'fas fa-book-open', lostfound: 'fas fa-magnifying-glass', qa: 'far fa-circle-question', gallery: 'far fa-image',
+    shop_order: 'fas fa-bag-shopping', booking: 'fas fa-ticket', free_claim: 'fas fa-gift', form_purchase: 'far fa-rectangle-list',
+    cbt: 'fas fa-brain', resource: 'fas fa-folder-open', task: 'fas fa-list-check', governance: 'fas fa-landmark', general: 'fas fa-circle-info',
   }
 
   return (
@@ -232,8 +232,8 @@ export default function Dashboard() {
     <div className="dashboard-page">
       <section className="nbte-hero" aria-label="Welcome">
         <div className="nbte-hero-main">
-          <span className="nbte-badge">🏛️ Member Dashboard</span>
-          <h1>Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name.split(/\s+/)[0]}` : ''}{d?.profile.is_exco && <span title="NAMETS executive" style={{ marginLeft: 8 }}>✓</span>}</h1>
+          <span className="nbte-badge">Member Dashboard</span>
+          <h1>Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name.split(/\s+/)[0]}` : ''}</h1>
           <p>{d && !d.profile.email_verified
             ? 'One thing needs you now — verify your email below. Everything else is listed further down.'
             : !d?.profile.complete
@@ -244,7 +244,7 @@ export default function Dashboard() {
             {d?.profile.department && <span className="nbte-chip">{d.profile.department}</span>}
             {d?.profile.level && <span className="nbte-chip">Level {d.profile.level}</span>}
             {d?.profile.kind && <span className="nbte-chip">{d.profile.kind}</span>}
-            {streak > 0 && <span className="nbte-chip gold">🔥 {streak}-day streak</span>}
+            {streak > 0 && <span className="nbte-chip gold">{streak}-day streak</span>}
             <span className="nbte-chip">{user.email}</span>
           </div>
         </div>
@@ -264,12 +264,12 @@ export default function Dashboard() {
       {d && (
         <div className="kpis" style={{ marginTop: 18 }}>
           {[
-            ['📌', d.pinned_events.length, 'Pinned events'],
-            ['🧠', d.cbt_attempts.length, 'CBT attempts'],
-            ['🎓', d.tutorials.length, 'Tutorials'],
-            ['📊', d.exam_results.length, 'Exam results'],
-            ['🛍️', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
-            ['📝', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
+            ['', d.pinned_events.length, 'Pinned events'],
+            ['', d.cbt_attempts.length, 'CBT attempts'],
+            ['', d.tutorials.length, 'Tutorials'],
+            ['', d.exam_results.length, 'Exam results'],
+            ['', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
+            ['', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
           ].map(([, num, label]) => (
             <div key={String(label)} className="kpi">
               <b>{num}</b>
@@ -283,7 +283,7 @@ export default function Dashboard() {
         <div className="glass-card card-reveal mt-md welcome-verified-card" role="status">
           <div className="card-body welcome-verified-body">
             <div>
-              <h3 className="card-title" style={{ marginBottom: 4 }}>✅ Email verified — Marhaba, welcome to NAMETS!</h3>
+              <h3 className="card-title" style={{ marginBottom: 4 }}>Email verified — Marhaba, welcome to NAMETS!</h3>
               <p className="card-desc" style={{ margin: 0 }}>
                 Your account is confirmed. Complete your profile next so your results, purchases and applications link to you automatically.
               </p>
@@ -295,7 +295,7 @@ export default function Dashboard() {
 
       {d && (!d.profile.email_verified || !d.profile.complete) && (
         <div className="nbte-next card-reveal" role="status">
-          <span className="nbte-next-icon" aria-hidden="true">{d.profile.email_verified ? '👤' : '📧'}</span>
+          <span className="nbte-next-icon" aria-hidden="true"><i className={d.profile.email_verified ? 'fas fa-user-check' : 'far fa-envelope'} /></span>
           <div className="nbte-next-main">
             <span className="nbte-next-eyebrow">Your next step</span>
             <h3 className="card-title" style={{ margin: '2px 0 6px' }}>{d.profile.email_verified ? 'Complete your profile' : 'Verify your email'}</h3>
@@ -316,7 +316,7 @@ export default function Dashboard() {
               {verifyBusy ? 'Sending…' : 'Send verification email'}
             </button>
           ) : (
-            <Link to="/profile" className="btn btn-primary">Complete profile →</Link>
+            <Link to="/profile" className="btn btn-primary">Complete profile</Link>
           )}
         </div>
       )}
@@ -326,7 +326,7 @@ export default function Dashboard() {
           <div className="card-body">
             <div className="nbte-journey-head">
               <h3 className="card-title" style={{ margin: 0 }}>Your journey with NAMETS</h3>
-              <span>{d.profile.complete && d.profile.email_verified ? 'You are all set 🎉' : 'Small steps unlock everything'}</span>
+              <span>{d.profile.complete && d.profile.email_verified ? 'You are all set' : 'Small steps unlock everything'}</span>
             </div>
             <ol className="nbte-steps">
               {([
@@ -347,7 +347,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      {show('profile') && d && <Section title="My Profile" icon="👤">
+      {show('profile') && d && <Section title="My Profile" icon="fas fa-user">
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="profile-summary">
             <div className="profile-facts">
@@ -371,7 +371,7 @@ export default function Dashboard() {
                 <span className="profile-fact-label">Account</span>
                 <span style={{ textTransform: 'capitalize' }}>
                   {d.profile.kind || 'student'}
-                  {d.profile.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>✓ Exco</span>}
+                  {d.profile.is_exco && <span className="badge badge-general" style={{ marginLeft: 8 }}>Exco</span>}
                 </span>
               </div>
               {!!d.profile.offices.length && (
@@ -406,7 +406,7 @@ export default function Dashboard() {
         <div className="glass-card card-reveal mt-md admin-strip">
           <div className="card-body">
             <div>
-              <h3 className="card-title" style={{ marginBottom: 4 }}>🛡️ Administration</h3>
+              <h3 className="card-title" style={{ marginBottom: 4 }}>Administration</h3>
               <p className="card-desc" style={{ margin: 0 }}>
                 Search an existing member and grant or detach an office.
               </p>
@@ -415,52 +415,52 @@ export default function Dashboard() {
               <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
               <Link to="/admin/tutorials" className="btn btn-secondary btn-sm">Tutorial rosters</Link>
               <Link to="/admin/data" className="btn btn-secondary btn-sm">Data centre</Link>
-              <a href="/accounts/namets-exco/" className="btn btn-primary btn-sm">🏛️ Exco Panel</a>
+              <a href="/accounts/namets-exco/" className="btn btn-primary btn-sm">Exco Panel</a>
             </div>
           </div>
         </div>
       )}
 
       <div className="section-heading reveal mt-lg">
-        <h2>⚡ Quick Actions</h2>
+        <h2>Quick Actions</h2>
         <div className="section-heading-line"></div>
       </div>
       <div className="qa-grid">
         {[
-          { icon: '📖', title: 'Register for Islamiyya', desc: 'Qur’an, Hadith, Fiqh & Seerah classes', to: '/academics/islamiyya/register' },
-          { icon: '🎓', title: 'Browse Tutorials', desc: 'Open courses, timetable & enrolment', to: '/academics/tutorials' },
-          { icon: '🧠', title: 'CBT Practice', desc: 'Timed practice tests with instant scoring', to: '/academics/cbt' },
-          { icon: '📝', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
-          { icon: '❓', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
-          { icon: '📘', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },
+          { icon: 'fas fa-book-open', title: 'Register for Islamiyya', desc: 'Qur’an, Hadith, Fiqh & Seerah classes', to: '/academics/islamiyya/register' },
+          { icon: 'fas fa-graduation-cap', title: 'Browse Tutorials', desc: 'Open courses, timetable & enrolment', to: '/academics/tutorials' },
+          { icon: 'fas fa-brain', title: 'CBT Practice', desc: 'Timed practice tests with instant scoring', to: '/academics/cbt' },
+          { icon: 'fas fa-chart-column', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
+          { icon: 'far fa-circle-question', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
+          { icon: 'far fa-compass', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },
         ].map((a) => (
           <Link key={a.title} to={a.to} className="qa-tile glass-card hover-lift card-reveal">
-            <span className="qa-tile-icon" aria-hidden="true">{a.icon}</span>
+            <span className="qa-tile-icon" aria-hidden="true"><i className={a.icon} /></span>
             <span className="qa-tile-body">
               <strong>{a.title}</strong>
               <span>{a.desc}</span>
             </span>
-            <span className="qa-tile-arrow" aria-hidden="true">→</span>
+            <span className="qa-tile-arrow" aria-hidden="true"><i className="fas fa-arrow-right" /></span>
           </Link>
         ))}
         <Link to="/apply/tutor" className="qa-tile glass-card hover-lift card-reveal">
-          <span className="qa-tile-icon" aria-hidden="true">👨‍🏫</span>
+          <span className="qa-tile-icon" aria-hidden="true"><i className="fas fa-chalkboard-teacher" /></span>
           <span className="qa-tile-body">
             <strong>Apply to be a Tutor</strong>
             <span>Teach a NAMETS tutorial course</span>
           </span>
           <span className={`badge ${applyInfo?.tutor_open ? 'badge-general' : 'badge-sale'}`}>
-            {applyInfo?.tutor_open ? '● Open' : 'Closed'}
+            {applyInfo?.tutor_open ? 'Open' : 'Closed'}
           </span>
         </Link>
         <Link to="/apply/membership" className="qa-tile glass-card hover-lift card-reveal">
-          <span className="qa-tile-icon" aria-hidden="true">🙋</span>
+          <span className="qa-tile-icon" aria-hidden="true"><i className="fas fa-hand-holding-heart" /></span>
           <span className="qa-tile-body">
             <strong>Membership Application</strong>
             <span>Join NAMETS as a member</span>
           </span>
           <span className={`badge ${applyInfo?.membership_open ? 'badge-general' : 'badge-sale'}`}>
-            {applyInfo?.membership_open ? '● Open' : 'Closed'}
+            {applyInfo?.membership_open ? 'Open' : 'Closed'}
           </span>
         </Link>
       </div>
@@ -468,21 +468,21 @@ export default function Dashboard() {
       {d && (
         <>
           <div className="section-heading reveal mt-lg">
-            <h2>📈 Your Activity</h2>
+            <h2>Your Activity</h2>
             <div className="section-heading-line"></div>
           </div>
           <div className="glass-card card-reveal"><div className="card-body">
             <div className="activity-bars">
               {([
-                ['📌 Pinned events', d.pinned_events.length],
-                ['🧠 CBT attempts', d.cbt_attempts.length],
-                ['🎓 Tutorials', d.tutorials.length],
-                ['📊 Exam results', d.exam_results.length],
-                ['🛍️ Purchases', d.purchases.shop_orders.length + d.purchases.bookings.length
+                ['Pinned events', d.pinned_events.length],
+                ['CBT attempts', d.cbt_attempts.length],
+                ['Tutorials', d.tutorials.length],
+                ['Exam results', d.exam_results.length],
+                ['Purchases', d.purchases.shop_orders.length + d.purchases.bookings.length
                   + d.purchases.form_purchases.length + d.purchases.free_claims.length],
-                ['📝 Applications', d.applications.tutor.length + d.applications.membership.length
+                ['Applications', d.applications.tutor.length + d.applications.membership.length
                   + d.applications.islamiyya.length],
-                ['🔔 Notifications', d.notifications.items.length],
+                ['Notifications', d.notifications.items.length],
               ] as [string, number][]).map(([label, value]) => {
                 const max = Math.max(1, d.pinned_events.length, d.cbt_attempts.length,
                   d.tutorials.length, d.exam_results.length,
@@ -521,12 +521,12 @@ export default function Dashboard() {
         </>
       )}
 
-      {show('subscription') && <Section title="Subscription" icon="📬" empty="You are not subscribed to NAMETS updates yet.">
+      {show('subscription') && <Section title="Subscription" icon="far fa-envelope-open" empty="You are not subscribed to NAMETS updates yet.">
         <SubscriptionCard sub={d?.subscription ?? null} onChanged={load}
           unverifiedBlocked={!!d && !d.profile.email_verified && !d.profile.permissions?.subscribe} />
       </Section>}
 
-      {show('notifications') && <Section title="Notifications" icon="🔔" count={d?.notifications.items.length ?? 0} empty="No notifications yet. Announcements, results and application updates will appear here.">
+      {show('notifications') && <Section title="Notifications" icon="fas fa-bell" count={d?.notifications.items.length ?? 0} empty="No notifications yet. Announcements, results and application updates will appear here.">
         <div className="glass-card card-reveal"><div className="card-body">
           {!!d?.notifications.unread && (
             <p className="card-desc" style={{ marginTop: 0 }}>
@@ -536,7 +536,7 @@ export default function Dashboard() {
           <ul className="notification-list">
             {d?.notifications.items.map((n) => (
               <li key={n.id} className={n.is_read ? '' : 'unread'}>
-                <span className="notification-icon" aria-hidden="true">{NOTIF_ICON[n.type] || '🔔'}</span>
+                <span className="notification-icon" aria-hidden="true"><i className={NOTIF_ICON[n.type] || 'fas fa-bell'} /></span>
                 <div>
                   <strong>{n.title}</strong>
                   {n.message && <p className="card-desc">{n.message}</p>}
@@ -548,7 +548,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('pinned_events') && <Section title="Pinned Events" icon="📌" empty="Pin an event from the Events page to keep it here as a reminder." count={d?.pinned_events.length ?? 0}>
+      {show('pinned_events') && <Section title="Pinned Events" icon="fas fa-thumbtack" empty="Pin an event from the Events page to keep it here as a reminder." count={d?.pinned_events.length ?? 0}>
         <div className="card-grid-2">
           {d?.pinned_events.map((e) => (
             <div key={e.pin_id} className="glass-card card-reveal"><div className="card-body">
@@ -565,7 +565,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('cbt_attempts') && <Section title="CBT Results" icon="🧠" empty="No saved CBT attempts. Take a practice test to see your scores here." count={d?.cbt_attempts.length ?? 0}>
+      {show('cbt_attempts') && <Section title="CBT Results" icon="fas fa-brain" empty="No saved CBT attempts. Take a practice test to see your scores here." count={d?.cbt_attempts.length ?? 0}>
         <div className="card-grid-2">
           {d?.cbt_attempts.map((a) => (
             <div key={a.id} className="glass-card card-reveal"><div className="card-body">
@@ -581,7 +581,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('tutorials') && <Section title="My Tutorials" icon="🎓" empty="You are not enrolled in any tutorial. Open a course and press Enroll." count={d?.tutorials.length ?? 0}>
+      {show('tutorials') && <Section title="My Tutorials" icon="fas fa-graduation-cap" empty="You are not enrolled in any tutorial. Open a course and press Enroll." count={d?.tutorials.length ?? 0}>
         <div className="card-grid-2">
           {d?.tutorials.map((t) => (
             <div key={t.id} className="glass-card card-reveal"><div className="card-body">
@@ -593,7 +593,7 @@ export default function Dashboard() {
         </div>
       </Section>}
 
-      {show('class_reminders') && <Section title="Class Reminders" icon="⏰" empty="No upcoming classes for your enrolled tutorials." count={d?.class_reminders.length ?? 0}>
+      {show('class_reminders') && <Section title="Class Reminders" icon="far fa-clock" empty="No upcoming classes for your enrolled tutorials." count={d?.class_reminders.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           {d?.class_reminders.map((x) => (
             <p key={x.id} className="card-desc">
@@ -604,7 +604,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('exam_results') && <Section title="Exam Results" icon="📊" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
+      {show('exam_results') && <Section title="Exam Results" icon="fas fa-chart-column" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="table-wrap">
           <table className="table">
@@ -625,7 +625,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('competition_results') && <Section title="Competition Results" icon="🏆" empty="No competition results matched to your name yet." count={d?.competition_results.length ?? 0}>
+      {show('competition_results') && <Section title="Competition Results" icon="fas fa-trophy" empty="No competition results matched to your name yet." count={d?.competition_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="table-wrap">
           <table className="table">
@@ -641,7 +641,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('purchases') && <Section title="Purchases" icon="🛍️" empty="Nothing bought yet." count={d ? d.purchases.shop_orders.length + d.purchases.free_claims.length + d.purchases.bookings.length + d.purchases.form_purchases.length : 0}>
+      {show('purchases') && <Section title="Purchases" icon="fas fa-bag-shopping" empty="Nothing bought yet." count={d ? d.purchases.shop_orders.length + d.purchases.free_claims.length + d.purchases.bookings.length + d.purchases.form_purchases.length : 0}>
         {d && (
           <div className="glass-card card-reveal"><div className="card-body">
             <h3 className="card-title">Shop orders</h3>
@@ -668,7 +668,7 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('applications') && <Section title="Applications" icon="📝" empty="No applications yet." count={d ? d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length : 0}>
+      {show('applications') && <Section title="Applications" icon="far fa-file-lines" empty="No applications yet." count={d ? d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length : 0}>
         {d && (
           <div className="card-grid-2">
             {d.applications.tutor.map((a) => (
@@ -697,13 +697,13 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('questions') && <Section title="My Questions" icon="❓" empty="You have not asked any questions." count={d?.questions.length ?? 0}>
+      {show('questions') && <Section title="My Questions" icon="far fa-circle-question" empty="You have not asked any questions." count={d?.questions.length ?? 0}>
         <div className="card-grid-1">
           {d?.questions.map((q) => (
             <div key={q.id} className="glass-card card-reveal"><div className="card-body">
               <h3 className="card-title">{q.question}</h3>
               {q.answers.length ? q.answers.map((an) => (
-                <p key={an.id} className="card-desc">↳ {an.answer}</p>
+                <p key={an.id} className="card-desc">{an.answer}</p>
               )) : <p className="card-desc">{q.is_public ? 'Published, awaiting an answer.' : 'Private question, awaiting a reply.'}</p>}
             </div></div>
           ))}

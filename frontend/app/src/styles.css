@@ -7452,3 +7452,115 @@ html[data-theme=dark] .nbte-step-here { color: #e6d39a; }
 html[data-theme=dark] .dash-shell .kpi { background: #1c1c1e; border-color: rgba(255,255,255,.12); border-top-color: #2f9e63; }
 .dash-shell .kpi b { display: block; font-size: 26px; line-height: 1.1; color: inherit; }
 .dash-shell .kpi span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .62; }
+
+
+/* ============================================================
+   Professional flat restyle for dashboard pages:
+   solid colours (no gradients), no decorative lines, calm cards,
+   consistent flat forms. Overrides the v10 NBTE block above.
+   ============================================================ */
+.dash-side {
+  background: #0d3527 !important;
+  box-shadow: none;
+  border: 1px solid #0d3527;
+}
+.dash-side-link { transition: background .15s ease; }
+.dash-side-link:hover { transform: none; }
+.dash-side-icon i { font-size: 15px; }
+.nbte-hero {
+  background: #0d3527 !important;
+  box-shadow: none;
+  border-radius: 16px;
+}
+.nbte-hero::before { display: none !important; }
+.nbte-next-icon { background: #0F3D2E !important; box-shadow: none !important; }
+.nbte-next-icon i { color: #fff; font-size: 24px; }
+.nbte-next { box-shadow: none; border-radius: 14px; }
+.dash-shell .glass-card {
+  background: #ffffff;
+  border: 1px solid #e2e9e4;
+  border-radius: 14px;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-theme=dark] .dash-shell .glass-card {
+  background: #1b1b1d;
+  border-color: rgba(255,255,255,.12);
+}
+.dash-shell .section-heading-line { display: none !important; }
+.dash-shell .section-heading { margin-bottom: 10px; }
+.dash-shell .section-heading h2 { font-size: 19px; letter-spacing: -.01em; }
+.section-fa { font-size: 16px; margin-right: 8px; color: #0F3D2E; }
+html[data-theme=dark] .section-fa { color: #7fb99b; }
+.empty-card-icon i { font-size: 22px; }
+.dash-shell .kpi { border-top: 1px solid #e2e9e4; border-radius: 14px; box-shadow: none; }
+html[data-theme=dark] .dash-shell .kpi { border-top-color: rgba(255,255,255,.12); }
+.dash-shell .btn-primary {
+  background: #0F3D2E !important;
+  background-image: none !important;
+  border-color: #0F3D2E !important;
+  box-shadow: none !important;
+  border-radius: 10px;
+}
+.dash-shell .btn-primary:hover { background: #14532d !important; transform: none; }
+.dash-shell .btn-secondary {
+  background: #fff !important; background-image: none !important;
+  border: 1px solid #ccd6d0 !important; color: #14231c !important;
+  box-shadow: none !important; border-radius: 10px;
+}
+html[data-theme=dark] .dash-shell .btn-secondary { background: #262628 !important; color: #e8f1eb !important; border-color: rgba(255,255,255,.18) !important; }
+.qa-tile-icon i { font-size: 22px; color: #0F3D2E; }
+html[data-theme=dark] .qa-tile-icon i { color: #7fb99b; }
+.notification-icon i { font-size: 15px; color: #0F3D2E; }
+html[data-theme=dark] .notification-icon i { color: #7fb99b; }
+.nbte-step::before { background: #dfe7e2; height: 2px; }
+html[data-theme=dark] .nbte-step::before { background: rgba(255,255,255,.16); }
+.nbte-journey-head span { font-size: 12.5px; }
+
+/* Flat, consistent forms inside the dashboard frame */
+.dash-shell label { font-weight: 600; font-size: 13px; }
+.dash-shell input[type="text"],
+.dash-shell input[type="email"],
+.dash-shell input[type="password"],
+.dash-shell input[type="number"],
+.dash-shell input[type="search"],
+.dash-shell input[type="tel"],
+.dash-shell select,
+.dash-shell textarea {
+  border: 1px solid #ccd6d0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #14231c;
+  padding: 10px 12px;
+  font-size: 14px;
+  box-shadow: none;
+}
+html[data-theme=dark] .dash-shell input[type="text"],
+html[data-theme=dark] .dash-shell input[type="email"],
+html[data-theme=dark] .dash-shell input[type="password"],
+html[data-theme=dark] .dash-shell input[type="number"],
+html[data-theme=dark] .dash-shell input[type="search"],
+html[data-theme=dark] .dash-shell input[type="tel"],
+html[data-theme=dark] .dash-shell select,
+html[data-theme=dark] .dash-shell textarea {
+  background: #262628; border-color: rgba(255,255,255,.18); color: #e8f1eb;
+}
+.dash-shell input:focus,
+.dash-shell select:focus,
+.dash-shell textarea:focus {
+  outline: none;
+  border-color: #0F3D2E;
+  box-shadow: 0 0 0 3px rgba(15,61,46,.16);
+}
+html[data-theme=dark] .dash-shell input:focus,
+html[data-theme=dark] .dash-shell select:focus,
+html[data-theme=dark] .dash-shell textarea:focus {
+  border-color: #7fb99b; box-shadow: 0 0 0 3px rgba(127,185,155,.18);
+}
+.dash-shell .profile-section-title { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: #5c6b62; }
+html[data-theme=dark] .dash-shell .profile-section-title { color: #9db3a7; }
+.dash-shell .profile-section-title i { margin-right: 7px; color: #0F3D2E; }
+html[data-theme=dark] .dash-shell .profile-section-title i { color: #7fb99b; }
+.dash-shell .empty-card { border-radius: 14px; box-shadow: none; }
+.dash-shell .glass-card::after, .dash-shell .glass-card::before { display: none !important; content: none !important; }

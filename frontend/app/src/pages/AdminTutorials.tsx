@@ -47,7 +47,7 @@ export default function AdminTutorials() {
       {!courses && !error && <p>Loading rosters…</p>}
       {courses && !courses.length && !error && (
         <div className="empty-card card-reveal">
-          <span className="empty-card-icon" aria-hidden="true">🎓</span>
+          <span className="empty-card-icon" aria-hidden="true"><i className="fas fa-graduation-cap" /></span>
           <p>{debounced ? 'No students match that search.' : 'No tutorial enrolments yet. When students enrol from a course page, they will appear here.'}</p>
         </div>
       )}
@@ -55,7 +55,7 @@ export default function AdminTutorials() {
       {courses?.map((c) => (
         <section key={c.id} className="mt-lg" aria-label={`${c.name} roster`}>
           <div className="section-heading reveal">
-            <h2>🎓 {c.name}<span className="section-count">{c.enrolled}</span></h2>
+            <h2><i className="fas fa-graduation-cap section-fa" aria-hidden="true" /> {c.name}<span className="section-count">{c.enrolled}</span></h2>
             <div className="section-heading-line"></div>
           </div>
           <div className="glass-card card-reveal"><div className="card-body">
