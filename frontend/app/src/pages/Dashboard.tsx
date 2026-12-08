@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
 import IslamQuick from '../components/IslamQuick'
 import NotificationSettings from '../components/NotificationSettings'
+import IslamCenterSettings from '../components/IslamCenterSettings'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
@@ -361,7 +362,7 @@ export default function Dashboard() {
       <div className="dash-home-main">
       <IslamQuick />
 
-      <NotificationSettings />
+      <NotificationSettings /><IslamCenterSettings />
 
       {show('profile') && d && <Section title="My Profile" icon="fas fa-user">
         <div className="glass-card card-reveal"><div className="card-body">
