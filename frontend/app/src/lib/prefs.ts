@@ -2,12 +2,14 @@ export type Theme = 'auto' | 'light' | 'dark'
 export type Accent = 'emerald' | 'gold' | 'sapphire' | 'teal' | 'violet' | 'rose'
 export type Density = 'comfortable' | 'compact' | 'roomy'
 export type Motion = 'on' | 'off'
+export type Layout = 'rail' | 'wide' | 'compact'
 
 export interface UiPrefs {
   theme: Theme
   accent: Accent
   density: Density
   motion: Motion
+  layout: Layout
 }
 
 export const DEFAULT_UI: UiPrefs = {
@@ -15,6 +17,7 @@ export const DEFAULT_UI: UiPrefs = {
   accent: 'emerald',
   density: 'comfortable',
   motion: 'on',
+  layout: 'rail',
 }
 
 export const THEMES: { value: Theme; label: string; hint: string }[] = [
@@ -30,6 +33,12 @@ export const ACCENTS: { value: Accent; label: string }[] = [
   { value: 'teal', label: 'Teal' },
   { value: 'violet', label: 'Violet' },
   { value: 'rose', label: 'Rose' },
+]
+
+export const LAYOUTS: { value: Layout; label: string; hint: string }[] = [
+  { value: 'rail', label: 'Rail', hint: 'Content + right rail' },
+  { value: 'wide', label: 'Wide', hint: 'Full-width content' },
+  { value: 'compact', label: 'Compact', hint: 'Denser, focused' },
 ]
 
 export const DENSITIES: { value: Density; label: string }[] = [
@@ -56,6 +65,7 @@ export function applyUiPrefs(ui: Partial<UiPrefs> | null | undefined) {
   root.setAttribute('data-accent', prefs.accent)
   root.setAttribute('data-density', prefs.density)
   root.setAttribute('data-motion', prefs.motion)
+  root.setAttribute('data-layout', prefs.layout || 'rail')
   root.style.colorScheme = theme
   try {
     localStorage.setItem('namets.prefs', JSON.stringify(prefs))

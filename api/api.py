@@ -1257,12 +1257,13 @@ def _dashboard_prefs(u):
 
 LEVELS = ('100', '200', '300', '400', '500', '600', '700')
 UI_DEFAULTS = {'theme': 'auto', 'accent': 'emerald', 'density': 'comfortable',
-               'motion': 'on'}
+               'motion': 'on', 'layout': 'rail'}
 UI_CHOICES = {
     'theme': ('auto', 'light', 'dark'),
     'accent': ('emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose'),
     'density': ('comfortable', 'compact', 'roomy'),
     'motion': ('on', 'off'),
+    'layout': ('rail', 'wide', 'compact'),
 }
 
 

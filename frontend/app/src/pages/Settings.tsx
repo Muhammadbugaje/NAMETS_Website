@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
 import { Link, useNavigate } from 'react-router-dom'
 import PageHero from '../components/PageHero'
@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 import {
-  ACCENTS, DENSITIES, THEMES, UiPrefs, applyUiPrefs,
+  ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
 } from '../lib/prefs'
 
 const LABELS: Record<string, string> = {
@@ -58,10 +58,11 @@ export default function Settings() {
   const [data, setData] = useState<SettingsPayload | null>(null)
   const [sections, setSections] = useState<Record<string, boolean>>({})
   const [ui, setUi] = useState<UiPrefs>({
-    theme: 'auto', accent: 'emerald', density: 'comfortable', motion: 'on',
+    theme: 'auto', accent: 'emerald', density: 'comfortable', motion: 'on', layout: 'rail',
   })
   const [saved, setSaved] = useState('')
   const [busy, setBusy] = useState(false)
+  const uiTouched = useRef(false)
 
   useEffect(() => { if (ready && !user) navigate('/login') }, [ready, user, navigate])
   useEffect(() => {
@@ -70,17 +71,20 @@ export default function Settings() {
       apiSettings().then((d) => {
         setData(d)
         setSections(d.dashboard_sections)
+        if (uiTouched.current) return
         setUi({
           theme: (d.ui.theme as UiPrefs['theme']) || 'auto',
           accent: (d.ui.accent as UiPrefs['accent']) || 'emerald',
           density: (d.ui.density as UiPrefs['density']) || 'comfortable',
           motion: (d.ui.motion as UiPrefs['motion']) || 'on',
+          layout: (d.ui.layout as UiPrefs['layout']) || 'rail',
         })
       })
     })
   }, [user])
 
   function preview(next: Partial<UiPrefs>) {
+    uiTouched.current = true
     const merged = { ...ui, ...next }
     setUi(merged)
     applyUiPrefs(merged)
@@ -135,6 +139,20 @@ export default function Settings() {
                           onClick={() => preview({ accent: a.value })}>
                     <span className={`dot accent-${a.value}`} aria-hidden="true" />
                     {a.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="choice-group">
+              <legend>Dashboard layout</legend>
+              <div className="choice-row">
+                {LAYOUTS.map((l) => (
+                  <button key={l.value}
+                          className={`choice-card${ui.layout === l.value ? ' active' : ''}`}
+                          onClick={() => preview({ layout: l.value })}>
+                    <strong>{l.label}</strong>
+                    <span>{l.hint}</span>
                   </button>
                 ))}
               </div>

@@ -136,6 +136,22 @@ function SubscriptionCard({ sub, onChanged, unverifiedBlocked }: { sub: Subscrip
   )
 }
 
+function visitDays14(): { label: string; dow: string; visited: boolean }[] {
+  let days: string[] = []
+  try { days = JSON.parse(localStorage.getItem('namets.visitDays') || '[]') } catch { /* noop */ }
+  const out: { label: string; dow: string; visited: boolean }[] = []
+  for (let i = 13; i >= 0; i--) {
+    const dt = new Date()
+    dt.setDate(dt.getDate() - i)
+    out.push({
+      label: dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }),
+      dow: dt.toLocaleDateString(undefined, { weekday: 'narrow' }),
+      visited: days.includes(dt.toISOString().slice(0, 10)),
+    })
+  }
+  return out
+}
+
 function visitStreak(): number {
   try {
     const key = 'namets.visitDays'
@@ -228,7 +244,7 @@ export default function Dashboard() {
   }
 
   return (
-    <DashboardShell title="Home">
+    <DashboardShell title={d?.profile.full_name ? `Assalamu Alaikum, ${d.profile.full_name.split(/\s+/)[0]}` : 'Home'}>
     <div className="dashboard-page">
       {error && <p className="text-danger">{error}</p>}
 
@@ -306,6 +322,36 @@ export default function Dashboard() {
           ) : (
             <Link to="/profile" className="btn btn-primary">Complete profile</Link>
           )}
+        </div>
+      )}
+
+      {d && (
+        <div className="dash-charts">
+          <div className="chart-card">
+            <div className="chart-head"><h3>Visits</h3><span>Last 14 days</span></div>
+            <div className="chart-bars" role="img" aria-label="Visits in the last 14 days">
+              {visitDays14().map((v, i) => (
+                <span key={i} className={`chart-bar${v.visited ? '' : ' off'}`} style={{ height: v.visited ? '100%' : '18%' }} title={`${v.label}: ${v.visited ? 'visited' : 'no visit'}`} />
+              ))}
+            </div>
+            <div className="chart-days" aria-hidden="true">
+              {visitDays14().map((v, i) => <span key={i}>{v.dow}</span>)}
+            </div>
+          </div>
+          <div className="chart-card">
+            <div className="chart-head"><h3>CBT scores</h3><span>Recent attempts</span></div>
+            {d.cbt_attempts.length ? (
+              <div className="chart-bars" role="img" aria-label="Recent CBT scores">
+                {[...d.cbt_attempts].slice(0, 6).reverse().map((a) => (
+                  <span key={a.id} className="chart-bar score" style={{ height: `${Math.max(12, Math.min(100, a.percentage || 0))}%` }} title={`${a.course || 'CBT'}: ${Math.round(a.percentage || 0)}%`}>
+                    <em>{Math.round(a.percentage || 0)}%</em>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="chart-empty">No CBT attempts yet. <Link to="/academics/cbt">Take a practice test</Link></p>
+            )}
+          </div>
         </div>
       )}
 
