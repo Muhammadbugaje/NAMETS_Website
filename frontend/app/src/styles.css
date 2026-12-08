@@ -7679,3 +7679,18 @@ html[data-theme=dark] .dash-shell .kpi-card:hover, html[data-theme=dark] .dash-s
 }
 .dash-shell .chart-bar:hover { filter: brightness(1.12); }
 .dash-shell .settings-grid { margin-top: 2px; }
+
+/* ---- v21 containment + spacing fixes (audit) ---- */
+.dash-shell .page-hero { margin: 0 0 18px; width: auto; max-width: none; }
+.dash-topbar { margin-bottom: 20px; }
+.dash-shell .settings-grid { gap: 18px; margin-top: 4px; }
+.dash-shell .card-body .card-title { margin: 22px 0 8px; }
+.dash-shell .card-body .card-title:first-child { margin-top: 0; }
+.dash-shell .card-body form .card-title { margin-top: 26px; }
+@media (max-width: 640px) {
+  .dash-shell .kpi-ring-card { flex-direction: row; align-items: center; grid-column: span 2; }
+  .dash-shell .kpi-ring-wrap { width: 58px; height: 58px; }
+  .dash-shell .kpi-ring { width: 58px; height: 58px; }
+  .dash-shell .kpi-ring-text { font-size: 13px; }
+  .dash-shell .kpi-ring-card .kpi-value { font-size: 20px; }
+}
