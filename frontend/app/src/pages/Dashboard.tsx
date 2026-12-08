@@ -230,50 +230,38 @@ export default function Dashboard() {
   return (
     <DashboardShell title="Home">
     <div className="dashboard-page">
-      <section className="nbte-hero" aria-label="Welcome">
-        <div className="nbte-hero-main">
-          <span className="nbte-badge">Member Dashboard</span>
-          <h1>Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name.split(/\s+/)[0]}` : ''}</h1>
-          <p>{d && !d.profile.email_verified
-            ? 'One thing needs you now — verify your email below. Everything else is listed further down.'
-            : !d?.profile.complete
-              ? 'Finish setting up your profile below — it unlocks applications, subscriptions and results.'
-              : 'Everything is set up. Your activity is listed further down.'}</p>
-          <div className="nbte-chips">
-            {d?.profile.matric_number && <span className="nbte-chip gold">{d.profile.matric_number}</span>}
-            {d?.profile.department && <span className="nbte-chip">{d.profile.department}</span>}
-            {d?.profile.level && <span className="nbte-chip">Level {d.profile.level}</span>}
-            {d?.profile.kind && <span className="nbte-chip">{d.profile.kind}</span>}
-            {streak > 0 && <span className="nbte-chip gold">{streak}-day streak</span>}
-            <span className="nbte-chip">{user.email}</span>
-          </div>
-        </div>
-        <div className="nbte-ring-wrap" role="img" aria-label={`${d?.profile.profile_completion ?? 0}% profile complete`}>
-          <svg className="nbte-ring" viewBox="0 0 120 120" aria-hidden="true">
-            <circle className="nbte-ring-track" cx="60" cy="60" r="52" />
-            <circle className="nbte-ring-value" cx="60" cy="60" r="52"
-                    strokeDasharray={326.7}
-                    strokeDashoffset={326.7 * (1 - (d?.profile.profile_completion ?? 0) / 100)} />
-          </svg>
-          <div className="nbte-ring-text"><strong>{d?.profile.profile_completion ?? 0}%</strong><span>profile<br />complete</span></div>
-        </div>
-      </section>
-
       {error && <p className="text-danger">{error}</p>}
 
       {d && (
-        <div className="kpis" style={{ marginTop: 18 }}>
-          {[
-            ['', d.pinned_events.length, 'Pinned events'],
-            ['', d.cbt_attempts.length, 'CBT attempts'],
-            ['', d.tutorials.length, 'Tutorials'],
-            ['', d.exam_results.length, 'Exam results'],
-            ['', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
-            ['', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
-          ].map(([, num, label]) => (
-            <div key={String(label)} className="kpi">
-              <b>{num}</b>
-              <span>{label}</span>
+        <div className="kpi-row">
+          <div className="kpi-card kpi-ring-card">
+            <div className="kpi-ring-wrap" role="img" aria-label={`${d.profile.profile_completion}% profile complete`}>
+              <svg className="kpi-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle className="kpi-ring-track" cx="60" cy="60" r="52" />
+                <circle className="kpi-ring-value" cx="60" cy="60" r="52"
+                        strokeDasharray={326.7}
+                        strokeDashoffset={326.7 * (1 - d.profile.profile_completion / 100)} />
+              </svg>
+              <div className="kpi-ring-text">{d.profile.profile_completion}%</div>
+            </div>
+            <div>
+              <span className="kpi-label">Profile complete</span>
+              <strong className="kpi-value">{d.profile.profile_completion}%</strong>
+              <span className="kpi-sub">{d.profile.complete ? 'All set — everything links to you' : 'A few details to add'}</span>
+            </div>
+          </div>
+          {([
+            ['fas fa-brain', '#e8f0fe', '#2f6fed', d.cbt_attempts.length, 'CBT attempts'],
+            ['fas fa-graduation-cap', '#e6f4ea', '#2f9e63', d.tutorials.length, 'Tutorials enrolled'],
+            ['fas fa-bag-shopping', '#fdeef2', '#e5487f', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
+            ['far fa-file-lines', '#fdf3e0', '#b07d1e', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
+          ] as [string, string, string, number, string][]).map(([icon, bg, fg, num, label]) => (
+            <div key={label} className="kpi-card">
+              <span className="kpi-tile-icon" style={{ background: bg, color: fg }} aria-hidden="true"><i className={icon} /></span>
+              <div>
+                <strong className="kpi-value">{num}</strong>
+                <span className="kpi-label">{label}</span>
+              </div>
             </div>
           ))}
         </div>
@@ -321,6 +309,8 @@ export default function Dashboard() {
         </div>
       )}
 
+      <div className="dash-home-grid">
+      <div className="dash-home-main">
       {show('profile') && d && <Section title="My Profile" icon="fas fa-user">
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="profile-summary">
@@ -684,6 +674,54 @@ export default function Dashboard() {
         </div>
         <div className="mt-md"><Link to="/ask" className="btn btn-primary">Ask a Question</Link></div>
       </Section>}
+      </div>
+      {d && (
+        <aside className="dash-rail" aria-label="Your summary">
+          <div className="rail-card">
+            <img className="rail-crest" src="/static/images/logo/namets-mark.svg" alt="" aria-hidden="true" />
+            <h3>{d.profile.full_name || user.email}</h3>
+            <p className="rail-sub">
+              {[d.profile.department, d.profile.level ? `Level ${d.profile.level}` : '', d.profile.matric_number].filter(Boolean).join(' · ') || 'NAMETS member'}
+            </p>
+            <Link to="/profile" className="btn btn-primary btn-sm">Edit profile</Link>
+          </div>
+          {show('class_reminders') && (
+            <div className="rail-card rail-card-left">
+              <h3>Coming up</h3>
+              {d.class_reminders.length ? d.class_reminders.slice(0, 3).map((x) => (
+                <div key={x.id} className="rail-item">
+                  <span className="rail-item-icon" style={{ background: '#e6f4ea', color: '#2f9e63' }} aria-hidden="true"><i className="far fa-clock" /></span>
+                  <span className="rail-item-text">
+                    <strong>{x.course}{x.title ? ` · ${x.title}` : ''}</strong>
+                    <span>{new Date(x.date).toLocaleDateString()} · {x.start_time}{x.location ? ` · ${x.location}` : ''}</span>
+                  </span>
+                </div>
+              )) : (
+                <p className="rail-sub" style={{ marginBottom: 0 }}>No upcoming classes yet. Enrol in a tutorial and classes will appear here.</p>
+              )}
+              <Link to="/academics/tutorials" className="rail-add">+ Browse tutorials</Link>
+            </div>
+          )}
+          {show('notifications') && (
+            <div className="rail-card rail-card-left">
+              <h3>Notifications</h3>
+              {d.notifications.items.length ? d.notifications.items.slice(0, 4).map((n: any) => (
+                <div key={n.id} className="rail-item">
+                  <span className="rail-item-icon" style={{ background: '#fdf3e0', color: '#b07d1e' }} aria-hidden="true"><i className="fas fa-bell" /></span>
+                  <span className="rail-item-text">
+                    <strong>{n.title}</strong>
+                    <span>{n.created_at ? new Date(n.created_at).toLocaleDateString() : ''}</span>
+                  </span>
+                </div>
+              )) : (
+                <p className="rail-sub" style={{ marginBottom: 0 }}>Nothing new right now.</p>
+              )}
+              <Link to="/notifications" className="rail-viewall">View all notifications</Link>
+            </div>
+          )}
+        </aside>
+      )}
+      </div>
     </div></DashboardShell>
   )
 }

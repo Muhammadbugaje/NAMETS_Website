@@ -39,6 +39,17 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const [profile, setProfile] = useState<Mini | null>(null)
 
   useEffect(() => {
+    const id = 'namets-poppins-font'
+    if (!document.getElementById(id)) {
+      const link = document.createElement('link')
+      link.id = id
+      link.rel = 'stylesheet'
+      link.href = 'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap'
+      document.head.appendChild(link)
+    }
+  }, [])
+
+  useEffect(() => {
     if (!user) { setProfile(null); return }
     let alive = true
     apiDashboard().then((d) => { if (alive) setProfile(d.profile) }).catch(() => {})

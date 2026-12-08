@@ -596,6 +596,48 @@
     }
     .ots-pill { border-radius: 18px; font-variant-numeric: tabular-nums; }
     .dash-main { background: transparent; }
+  
+    /* Composite restyle (AsmrProg/TailPanel): floating white sidebar,
+       soft grey ground, white hero panel — matches member dashboard. */
+    body { background: #eef1f8; }
+    .dash-sidebar {
+      background: #ffffff;
+      border: 1px solid rgba(0,0,0,0.05);
+      border-radius: 28px;
+      margin: 18px 0 18px 18px;
+      height: calc(100vh - 36px);
+      top: 18px;
+      box-shadow: 0 10px 30px rgba(31,38,135,0.08);
+    }
+    .sidebar-nav li a { border-radius: 16px; margin: 2px 12px; color: #5b6b82; border-left: 0; }
+    .sidebar-nav li a:hover { background: #f4f6fb; }
+    .sidebar-nav li a.active { background: #e6f2ec; color: #0F3D2E; font-weight: 700; }
+    .dash-topbar {
+      background: rgba(255,255,255,0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0,0,0,0.07);
+    }
+    body .dash-hero {
+      background: #ffffff !important;
+      border-radius: 28px;
+      box-shadow: 0 10px 30px rgba(31,38,135,0.08);
+    }
+    body .dash-hero::before { color: #0F3D2E; opacity: 0.05; }
+    body .dash-hero-left h1 { color: #232946 !important; font-family: 'Poppins','Inter',sans-serif; }
+    body .dash-hero-left p { color: #7d8aa5 !important; }
+    body .dash-hero-left .office-badge { background: #e6f2ec; color: #0F3D2E; }
+    body .dash-clock { background: #f4f6fb; border: 1px solid #e3e8f2; }
+    body .dash-clock .lbl { color: #b07d1e; }
+    body .dash-clock .val { color: #232946; }
+    body .dash-clock .sub { color: #7d8aa5; }
+    .office-tasks-card {
+      background: #ffffff;
+      border: 1px solid rgba(0,0,0,0.05);
+      border-radius: 28px;
+      box-shadow: 0 10px 30px rgba(31,38,135,0.07);
+    }
+    .ots-pill { border-radius: 18px; font-variant-numeric: tabular-nums; }
   </style>
 
   {% block extra_css %}{% endblock %}
