@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
+import IslamQuick from '../components/IslamQuick'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
@@ -238,7 +239,7 @@ export default function Dashboard() {
 
   const NOTIF_ICON: Record<string, string> = {
     announcement: 'fas fa-bullhorn', event: 'far fa-calendar-alt', membership: 'fas fa-hand-holding-heart', tutor_app: 'fas fa-chalkboard-teacher',
-    islamiyya: 'fas fa-book-open', lostfound: 'fas fa-magnifying-glass', qa: 'far fa-circle-question', gallery: 'far fa-image',
+    islamiyya: 'fas fa-book-open', lostfound: 'fas fa-search', qa: 'far fa-question-circle', gallery: 'far fa-image',
     shop_order: 'fas fa-bag-shopping', booking: 'fas fa-ticket', free_claim: 'fas fa-gift', form_purchase: 'far fa-rectangle-list',
     cbt: 'fas fa-brain', resource: 'fas fa-folder-open', task: 'fas fa-list-check', governance: 'fas fa-landmark', general: 'fas fa-circle-info',
   }
@@ -263,7 +264,7 @@ export default function Dashboard() {
             <div>
               <span className="kpi-label">Profile complete</span>
               <strong className="kpi-value">{d.profile.profile_completion}%</strong>
-              <span className="kpi-sub">{d.profile.complete ? 'All set — everything links to you' : 'A few details to add'}</span>
+              <span className="kpi-sub">{d.profile.complete ? 'All set' : 'Add your details'}</span>
             </div>
           </div>
           {([
@@ -357,6 +358,10 @@ export default function Dashboard() {
 
       <div className="dash-home-grid">
       <div className="dash-home-main">
+      <IslamQuick />
+
+      <NotificationSettings />
+
       {show('profile') && d && <Section title="My Profile" icon="fas fa-user">
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="profile-summary">
@@ -440,8 +445,8 @@ export default function Dashboard() {
           { icon: 'fas fa-book-open', title: 'Register for Islamiyya', desc: 'Qur’an, Hadith, Fiqh & Seerah classes', to: '/academics/islamiyya/register' },
           { icon: 'fas fa-graduation-cap', title: 'Browse Tutorials', desc: 'Open courses, timetable & enrolment', to: '/academics/tutorials' },
           { icon: 'fas fa-brain', title: 'CBT Practice', desc: 'Timed practice tests with instant scoring', to: '/academics/cbt' },
-          { icon: 'fas fa-chart-column', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
-          { icon: 'far fa-circle-question', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
+          { icon: 'fas fa-chart-bar', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
+          { icon: 'far fa-question-circle', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
           { icon: 'far fa-compass', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },
         ].map((a) => (
           <Link key={a.title} to={a.to} className="qa-tile glass-card hover-lift card-reveal">
@@ -614,7 +619,7 @@ export default function Dashboard() {
         </div></div>
       </Section>}
 
-      {show('exam_results') && <Section title="Exam Results" icon="fas fa-chart-column" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
+      {show('exam_results') && <Section title="Exam Results" icon="fas fa-chart-bar" empty="No exam results published for your registration number or email yet." count={d?.exam_results.length ?? 0}>
         <div className="glass-card card-reveal"><div className="card-body">
           <div className="table-wrap">
           <table className="table">
@@ -707,7 +712,7 @@ export default function Dashboard() {
         )}
       </Section>}
 
-      {show('questions') && <Section title="My Questions" icon="far fa-circle-question" empty="You have not asked any questions." count={d?.questions.length ?? 0}>
+      {show('questions') && <Section title="My Questions" icon="far fa-question-circle" empty="You have not asked any questions." count={d?.questions.length ?? 0}>
         <div className="card-grid-1">
           {d?.questions.map((q) => (
             <div key={q.id} className="glass-card card-reveal"><div className="card-body">

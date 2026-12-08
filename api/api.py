@@ -33,6 +33,10 @@ api = NinjaAPI(
     docs_url='/docs',
 )
 
+# Islam Center — Quran, hadith, duas, learning paths, progress.
+from islamcenter.api import router as islam_router  # noqa: E402
+api.add_router('/islam', islam_router)
+
 
 def _page(qs, request, limit: int = 50, offset: int = 0):
     limit = max(1, min(limit, 100))
@@ -1132,8 +1136,7 @@ def notifications(request, limit: int = 20, offset: int = 0):
         {
             'id': n.id, 'title': n.title, 'message': n.message,
             'notification_type': n.notification_type, 'is_read': n.is_read,
-            'created_at': n.created_at,
-            'link': _notification_link(n),
+            'created_at': n.created_at, 'link': _notification_link(n),
         }
         for n in page['results']
     ]

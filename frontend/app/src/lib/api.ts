@@ -69,7 +69,7 @@ async function fetchSupabaseCache(key: string): Promise<unknown> {
   }
 }
 
-async function get<T>(path: string, auth = false): Promise<T> {
+export async function get<T>(path: string, auth = false): Promise<T> {
   if (!auth) {
     const cacheKey = supabaseCacheKey(path)
     if (cacheKey) {

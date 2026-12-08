@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
@@ -43,13 +44,28 @@ import {
   AskQuestion, Business, CompetitionResults, Donations, LostFoundDetail,
   IslamiyyaStatus, MagazineDetail, Resources,
 } from './pages/MorePages'
-
+/* Islam Center is code-split: its bundle only downloads when a /islam route
+   is opened, keeping the main app's first paint unchanged. */
+const IslamShell = lazy(() => import('./pages/islam/IslamShell'))
+const IslamHub = lazy(() => import('./pages/islam/IslamHub'))
+const QuranIndex = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranIndex })))
+const QuranReader = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranReader })))
+const HadithIndex = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithIndex })))
+const HadithCollectionPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithCollectionPage })))
+const HadithDetailPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithDetailPage })))
+const Duas = lazy(() => import('./pages/islam/Duas'))
+const LearnIndex = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnIndex })))
+const LearnPathPage = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnPathPage })))
+const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.ModulePage })))
+const UnitPage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.UnitPage })))
+const Sources = lazy(() => import('./pages/islam/Sources'))
 export default function App() {
   return (
     <AuthProvider>
     <ErrorBoundary>
     <AuthModalProvider>
     <Layout>
+      <Suspense fallback={<div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--is-muted)' }}>Loading…</div>}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
@@ -118,7 +134,22 @@ export default function App() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
         <Route path="/academics/library/:id" element={<BookDetail />} />
+        <Route path="/islam" element={<IslamShell />}>
+          <Route index element={<IslamHub />} />
+          <Route path="quran" element={<QuranIndex />} />
+          <Route path="quran/:surah" element={<QuranReader />} />
+          <Route path="hadith" element={<HadithIndex />} />
+          <Route path="hadith/:collection" element={<HadithCollectionPage />} />
+          <Route path="hadith/:collection/:number" element={<HadithDetailPage />} />
+          <Route path="duas" element={<Duas />} />
+          <Route path="learn" element={<LearnIndex />} />
+          <Route path="learn/:slug" element={<LearnPathPage />} />
+          <Route path="lesson/:moduleSlug/:unitSlug" element={<UnitPage />} />
+          <Route path="sources" element={<Sources />} />
+          <Route path=":moduleSlug" element={<ModulePage />} />
+        </Route>
       </Routes>
+      </Suspense>
     </Layout>
     </AuthModalProvider>
     </ErrorBoundary>

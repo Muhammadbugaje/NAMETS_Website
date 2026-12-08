@@ -9,11 +9,25 @@ export default defineConfig({
   build: {
     outDir: '../../static/spa',
     emptyOutDir: true,
+    // One stylesheet keeps the fixed `app.css` filename the Django shell loads.
+    cssCodeSplit: false,
     rollupOptions: {
       output: {
         entryFileNames: 'app.js',
         chunkFileNames: 'chunk-[name].js',
         assetFileNames: 'app.[ext]',
+        // Keep React and the router in one stable vendor chunk. Without this,
+        // lazy chunks import shared code from the entry file, and the entry is
+        // loaded as `app.js?v=…` by Django — a different URL, so the browser
+        // would evaluate a second copy of React and break hooks.
+        manualChunks(id: string) {
+          if (id.includes('node_modules')) return 'vendor'
+          // Shared client helpers (api, cache, islam, auth, prefs) also live in
+          // the stable chunk, so lazy chunks never import from the versioned
+          // entry file.
+          if (id.includes('/src/lib/')) return 'vendor'
+          return undefined
+        },
       },
     },
   },

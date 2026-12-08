@@ -266,6 +266,18 @@ export default function Academics() {
           <div className="section-heading-line"></div>
         </div>
         <div className="explore-more-grid">
+          <Link to="/islam" className="explore-card v-green reveal">
+            <span className="ex-badge">🕌 Islam Center</span>
+            <div className="ex-icon-wrap">☪</div>
+            <h3 className="ex-title">The Islam Center</h3>
+            <p className="ex-desc">
+              The Quran in full, nine graded hadith collections, duas and structured
+              learning paths — every claim traceable to a named source, with progress
+              and certificates as you study.
+            </p>
+            <span className="ex-cta">Enter the Center <i className="fas fa-arrow-right"></i></span>
+          </Link>
+
           <Link to="/competition-results" className="explore-card v-gold reveal">
             <span className="ex-badge">🏆 Achievements</span>
             <div className="ex-icon-wrap">🏆</div>

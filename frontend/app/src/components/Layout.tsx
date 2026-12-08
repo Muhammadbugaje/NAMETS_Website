@@ -72,6 +72,7 @@ function UserMenu({ profile, email, onSignOut }: {
           </div>
           <nav className="user-pop-items">
             <Link to="/dashboard" onClick={close}>🏠 My Dashboard</Link>
+            <Link to="/islam" onClick={close}>🕌 Islam Center</Link>
             <Link to="/profile" onClick={close}>👤 Edit Profile</Link>
             <Link to="/settings" onClick={close}>⚙️ Settings</Link>
             {isAdmin && <Link to="/admin/members" onClick={close}>🛡️ Manage Members</Link>}
@@ -180,9 +181,24 @@ const NAV: (NavGroup | NavLink)[] = [
       { label: 'Library', to: '/academics/library' },
     ],
   },
+  {
+    label: 'Islam Center',
+    to: '/islam',
+    children: [
+      { label: 'Islam Hub', to: '/islam' },
+      { label: 'Quran Reader', to: '/islam/quran' },
+      { label: 'Hadith', to: '/islam/hadith' },
+      { label: 'Duas & Dhikr', to: '/islam/duas' },
+      { label: 'Learning Paths', to: '/islam/learn' },
+      { label: 'Sirah & History', to: '/islam/sirah' },
+      { label: 'The Prophets', to: '/islam/prophets' },
+      { label: 'Sources & Credits', to: '/islam/sources' },
+    ],
+  },
   { label: 'Lost & Found', to: '/lostfound' },
   { label: 'Business', to: '/business' },
   { label: 'Q&A', to: '/questions' },
+  { label: 'Islam Center', to: '/islam' },
   { label: 'Gallery', to: '/gallery' },
   { label: 'Mosque', to: '/mosque' },
 ]
@@ -192,7 +208,7 @@ const DRAWER: NavLink[] = [
   { label: 'Events', to: '/events' },
   { label: 'Announcements', to: '/announcements' },
   { label: 'Academics', to: '/academics' },
-  { label: 'Lost & Found', to: '/lostfound' },
+  { label: 'Islam Center', to: '/islam' },
   { label: 'Business', to: '/business' },
   { label: 'Prayer Times', to: '/prayer-times' },
   { label: 'Gallery', to: '/gallery' },
@@ -399,6 +415,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <li><Link to="/about">About</Link></li>
               <li><Link to="/events">Events</Link></li>
               <li><Link to="/announcements">Announcements</Link></li>
+              <li><Link to="/islam">Islam Center</Link></li>
               <li><Link to="/gallery">Gallery</Link></li>
               <li><Link to="/mosque">Mosque</Link></li>
               <li><Link to="/prayer-times">Prayer Times</Link></li>

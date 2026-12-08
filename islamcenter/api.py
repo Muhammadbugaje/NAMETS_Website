@@ -50,7 +50,35 @@ def _surah(s: QuranSurah) -> dict:
     }
 
 
-def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None) -> dict:
+def _surah_offsets() -> dict[int, int]:
+    """Ayah number offset for each surah, e.g. surah 2 starts at 7."""
+    global _OFFSETS
+    if _OFFSETS is None:
+        offsets: dict[int, int] = {}
+        running = 0
+        for number, verses in QuranSurah.objects.values_list('number', 'verses_count'):
+            offsets[number] = running
+            running += verses
+        _OFFSETS = offsets
+    return _OFFSETS
+
+
+_OFFSETS: dict[int, int] | None = None
+
+RECITERS = [
+    {'id': 'ar.alafasy', 'name': 'Mishary Rashid al-Afasy', 'style': 'murattal'},
+    {'id': 'ar.husary', 'name': 'Mahmoud Khalil al-Husary', 'style': 'murattal'},
+    {'id': 'ar.minshawi', 'name': 'Mohamed Siddiq al-Minshawi', 'style': 'murattal'},
+]
+AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/128'
+
+
+def _global_ayah_number(surah: int, ayah: int) -> int:
+    return _surah_offsets().get(surah, 0) + ayah
+
+
+def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None,
+          tafsir_slugs: list[str] | None = None) -> dict:
     translations = []
     qs = a.translations.select_related('edition')
     if translation_slugs:
@@ -62,15 +90,24 @@ def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None) -> dict:
             'language': t.edition.language,
             'text': t.text,
         })
-    return {
+    data = {
         'surah': a.surah.number,
         'number': a.number,
+        'global': _global_ayah_number(a.surah.number, a.number),
         'text_uthmani': a.text_uthmani,
         'juz': a.juz,
         'page': a.page,
         'sajda': a.sajda,
         'translations': translations,
     }
+    if tafsir_slugs:
+        data['tafsirs'] = [{
+            'edition': t.edition.slug,
+            'name': t.edition.name,
+            'language': t.edition.language,
+            'text': t.text,
+        } for t in a.tafsirs.select_related('edition').filter(edition__slug__in=tafsir_slugs)]
+    return data
 
 
 def _hadith(h: Hadith) -> dict:
@@ -216,23 +253,42 @@ def quran_surahs(request):
 
 @router.get('/quran/editions', auth=None)
 def quran_editions(request):
-    return {'results': [{
-        'slug': e.slug, 'name': e.name, 'language': e.language,
-        'translator': e.translator, 'license': e.license,
-    } for e in QuranEdition.objects.filter(enabled=True, kind='translation')]}
+    rows = []
+    for e in QuranEdition.objects.filter(enabled=True):
+        if e.kind == QuranEdition.KIND_TAFSIR:
+            count = e.tafsirs.count()
+        else:
+            count = e.translations.count()
+        rows.append({
+            'slug': e.slug, 'name': e.name, 'language': e.language,
+            'translator': e.translator, 'license': e.license,
+            'kind': e.kind, 'count': count, 'is_default': e.is_default,
+        })
+    return {'results': rows}
+
+
+@router.get('/quran/reciters', auth=None)
+def quran_reciters(request):
+    return {
+        'base': AUDIO_BASE,
+        'results': RECITERS,
+    }
 
 
 @router.get('/quran/surahs/{number}', auth=None)
-def quran_surah(request, number: int, translations: str = 'en.saheeh'):
+def quran_surah(request, number: int, translations: str = 'en.saheeh',
+                tafsir: str = ''):
     try:
         surah = QuranSurah.objects.get(number=number)
     except QuranSurah.DoesNotExist:
         return {'error': 'not_found'}
     slugs = [s.strip() for s in translations.split(',') if s.strip()]
-    ayahs = surah.ayahs.prefetch_related('translations__edition').order_by('number')
+    tafsir_slugs = [s.strip() for s in tafsir.split(',') if s.strip()]
+    ayahs = list(surah.ayahs.prefetch_related('translations__edition', 'tafsirs__edition')
+                 .order_by('number'))
     return {
         **_surah(surah),
-        'ayahs': [_ayah(a, slugs) for a in ayahs],
+        'ayahs': [_ayah(a, slugs, tafsir_slugs) for a in ayahs],
     }
 
 

@@ -2,34 +2,26 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { HomePayload, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
+import { apiIslam } from '../lib/islam'
+import IslamBand from '../components/IslamBand'
 
-/* A small, deterministic Quran card (same markup/classes as the partial). */
+/* A small, deterministic Quran card. The ayah comes from our own imported
+   corpus (same origin, same citation as the reader) rather than a third-party
+   widget API — one less network hop and nothing to break at the edge. */
 const REFS: [number, number][] = [
   [2, 286], [3, 139], [13, 28], [65, 3], [94, 6], [103, 3], [39, 53], [2, 152],
 ]
 
+function ayahOfTheDay() {
+  const day = Math.floor(Date.now() / 86400000)
+  return REFS[day % REFS.length]
+}
+
 function QuranSection() {
-  const [verse, setVerse] = useState<{ arabic: string; translation: string; reference: string } | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [surah, ayah] = ayahOfTheDay()
+  const { data: verse, error } = useCachedData(`islam:votd:${surah}:${ayah}`, () => apiIslam.ayah(surah, ayah))
 
-  useEffect(() => {
-    const day = Math.floor(Date.now() / 86400000)
-    const [surah] = REFS[day % REFS.length]
-    fetch(`https://api.alquran.cloud/v1/ayah/${surah}:${REFS[day % REFS.length][1]}/editions/quran-uthmani,en.asad`)
-      .then((r) => r.json())
-      .then((j) => {
-        const [ar, en] = j.data
-        const su = ar.surah || {}
-        setVerse({
-          arabic: ar.text,
-          translation: (en || ar).text,
-          reference: `${su.englishName || 'Quran'} ${su.number || ''}:${ar.numberInSurah}`,
-        })
-      })
-      .catch((e) => { console.error('quran-widget', e); setFailed(true) })
-  }, [])
-
-  if (failed) return null
+  if (error) return null
   return (
     <section className="namets-quran-section" id="nametsQuranSection">
       <div className="namets-qs-inner">
@@ -48,9 +40,14 @@ function QuranSection() {
             <div className="namets-qs-content" style={{ display: 'flex' }}>
               <div className="namets-qs-ornament">❧</div>
               <div className="namets-qs-quran">
-                <div className="namets-qs-arabic" dir="rtl">{verse.arabic}</div>
-                <div className="namets-qs-translation">{verse.translation}</div>
-                <div className="namets-qs-reference">{verse.reference}</div>
+                <div className="namets-qs-arabic" dir="rtl">{verse.text_uthmani}</div>
+                <div className="namets-qs-translation">{verse.translations[0]?.text}</div>
+                <div className="namets-qs-reference">
+                  Quran {verse.surah}:{verse.number} · {verse.translations[0]?.name}
+                </div>
+                <Link to={`/islam/quran/${verse.surah}?ayah=${verse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
+                  Read in the Islam Center →
+                </Link>
               </div>
             </div>
           )}
@@ -352,6 +349,8 @@ export default function Home() {
       </section>
 
       <QuranSection />
+
+      <IslamBand />
 
       <section className="split-banner business">
         <div className="split-inner">
