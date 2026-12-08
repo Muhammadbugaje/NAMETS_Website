@@ -1,7 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
 import { Link, useNavigate } from 'react-router-dom'
-import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
@@ -106,9 +105,6 @@ export default function Settings() {
 
   return (
     <DashboardShell title="Settings">
-      <PageHero badge="Account" title="Settings"
-                subtitle="Control what appears on your dashboard, how the app looks, and the details on your profile." />
-
       <div className="settings-grid">
         <div className="glass-card card-reveal">
           <div className="card-body">
