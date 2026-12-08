@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
 import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
 import AdminMembers from './pages/AdminMembers'
+import ExcoHome from './pages/ExcoHome'
 import AdminData from './pages/AdminData'
 import AdminTutorials from './pages/AdminTutorials'
 import Guide from './pages/Guide'
@@ -95,6 +96,10 @@ export default function App() {
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin/members" element={<AdminMembers />} />
+        <Route path="/exco" element={<ExcoHome />} />
+        <Route path="/exco/members" element={<AdminMembers />} />
+        <Route path="/exco/tutorials" element={<AdminTutorials />} />
+        <Route path="/exco/data" element={<AdminData />} />
         <Route path="/admin/data" element={<AdminData />} />
         <Route path="/admin/tutorials" element={<AdminTutorials />} />
         <Route path="/guide" element={<Guide />} />

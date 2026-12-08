@@ -119,6 +119,10 @@ export default function DashboardShell({ title, children }: { title: string; chi
           {isExco && (
             <div className="dash-side-group">
               <span className="dash-side-group-label">Executives</span>
+              <Link to="/exco" className={`dash-side-link${pathname === '/exco' ? ' active' : ''}`}>
+                <span className="dash-side-icon" aria-hidden="true"><i className="fas fa-landmark" /></span>
+                <span>Exco Home</span>
+              </Link>
               <a className="dash-side-link" href="/accounts/namets-exco/">
                 <span className="dash-side-icon" aria-hidden="true"><i className="fas fa-landmark" /></span>
                 <span>Exco Panel</span>
