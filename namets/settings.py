@@ -210,6 +210,17 @@ CSRF_TRUSTED_ORIGINS = [
         + (',https://*.ngrok-free.dev' if DEBUG else ''),
     ).split(',') if o.strip()
 ]
+# Our public origins must always be trusted, whichever host serves the
+# admin (the Cloudflare Worker frontend proxies to Render; without this
+# the Origin header workers.dev fails CSRF origin checking on POSTs).
+for _required_origin in (
+    'https://namets-web.muhammad-iliyasu2348.workers.dev',
+    'https://namets-website.onrender.com',
+):
+    if _required_origin not in CSRF_TRUSTED_ORIGINS:
+        CSRF_TRUSTED_ORIGINS.append(_required_origin)
+if 'namets-web.muhammad-iliyasu2348.workers.dev' not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append('namets-web.muhammad-iliyasu2348.workers.dev')
 
 
 

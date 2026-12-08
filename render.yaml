@@ -23,7 +23,7 @@ services:
       - key: ALLOWED_HOSTS
         value: namets-website.onrender.com
       - key: CSRF_TRUSTED_ORIGINS
-        value: https://namets-website.onrender.com
+        value: https://namets-website.onrender.com,https://namets-web.muhammad-iliyasu2348.workers.dev
       - key: SITE_BASE_URL
         value: https://namets-website.onrender.com/
       - key: DATABASE_URL
