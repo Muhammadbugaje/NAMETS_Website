@@ -7509,3 +7509,66 @@ html[data-theme=dark] .notif-full-item .notification-icon { color: #7fb99b; }
   .dash-side-nav { flex-direction: row !important; overflow-x: auto; }
   .dash-side-group { flex-direction: row !important; align-items: center; gap: 6px; flex-shrink: 0; }
 }
+
+/* ---- v14 polish fixes (audit): containment, next-step, hero, topbar ---- */
+.dash-shell .kpi-row { grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr)); }
+.dash-shell .kpi-card { min-width: 0; overflow: hidden; }
+.dash-shell .kpi-card > div { min-width: 0; }
+.dash-shell .kpi-label { overflow-wrap: anywhere; }
+.dash-shell .kpi-sub { display: block; }
+.nbte-next { flex-wrap: nowrap; }
+.nbte-next-icon { flex: 0 0 56px; width: 56px; height: 56px; }
+.nbte-next-icon i { font-size: 24px; }
+.nbte-next-main { min-width: 0; }
+.nbte-next .btn { flex-shrink: 0; }
+@media (max-width: 640px) {
+  .nbte-next { flex-wrap: wrap; }
+  .nbte-next .btn { width: 100%; justify-content: center; }
+  .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .kpi-ring-card { grid-column: span 2; }
+  .dash-topbar-user span { display: none; }
+  .dash-topbar-title strong { font-size: 22px; }
+}
+.dash-shell .page-hero::before, .dash-shell .page-hero::after { display: none !important; content: none !important; }
+.dash-shell .page-hero-deco, .dash-shell .page-hero-deco-1, .dash-shell .page-hero-deco-2 { display: none !important; }
+.dash-shell .page-hero, .dash-shell .page-hero * { text-align: left !important; }
+.dash-shell .page-hero-subtitle { max-width: 640px; }
+.dash-shell .profile-head { min-width: 0; }
+.dash-shell .profile-head > div { min-width: 0; }
+.dash-shell .profile-facts dd, .dash-shell .profile-summary dd { overflow-wrap: anywhere; }
+.dash-shell .rail-item-text strong, .dash-shell .rail-item-text span { overflow-wrap: anywhere; }
+.dash-topbar-title { min-width: 0; }
+.dash-topbar-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-shell .choice-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.dash-shell .choice-card { flex: 1 1 130px; min-width: 0; }
+
+/* ---- v15 fixes: icon tile display, KPI label containment, hero watermark, profile head ---- */
+.nbte-next-icon { display: inline-flex !important; align-items: center; justify-content: center; }
+.dash-shell .crest-watermark { display: none !important; }
+.dash-shell .page-hero .page-hero-subtitle { text-align: left !important; margin-left: 0 !important; margin-right: auto !important; }
+.dash-shell .page-hero .page-hero-title { text-align: left !important; }
+.dash-shell .profile-head-id { min-width: 0; flex: 1; }
+.dash-shell .profile-head-id .card-desc { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-shell .profile-pct { flex-shrink: 0; text-align: right; }
+.dash-shell .kpi-label { overflow-wrap: normal; }
+.dash-shell .kpi-ring-card { flex-direction: column; align-items: flex-start; gap: 12px; }
+.dash-shell .kpi-ring-card .kpi-label { font-size: 13px; }
+
+/* ---- v16 fixes: next-step flex row, KPI tile fit, email ellipsis ---- */
+.nbte-next { display: flex; align-items: center; gap: 18px; flex-wrap: nowrap; }
+.nbte-next-main { flex: 1 1 auto; min-width: 0; }
+.dash-shell .kpi-tile-icon { width: 46px; height: 46px; font-size: 19px; border-radius: 14px; }
+.dash-shell .kpi-card { padding: 18px; gap: 12px; }
+.dash-shell .kpi-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+.dash-shell .kpi-value { font-size: 24px; }
+.dash-shell .profile-facts dd { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; overflow-wrap: normal; }
+@media (max-width: 1280px) {
+  .dash-shell .kpi-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .nbte-next { flex-wrap: wrap; }
+}
+
+/* KPI tiles: vertical layout so labels never clip */
+.dash-shell .kpi-card { flex-direction: column; align-items: flex-start; gap: 10px; }
+.dash-shell .kpi-card .kpi-label { font-size: 12px; }

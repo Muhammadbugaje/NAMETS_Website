@@ -251,8 +251,8 @@ export default function Dashboard() {
             </div>
           </div>
           {([
-            ['fas fa-brain', '#e8f0fe', '#2f6fed', d.cbt_attempts.length, 'CBT attempts'],
-            ['fas fa-graduation-cap', '#e6f4ea', '#2f9e63', d.tutorials.length, 'Tutorials enrolled'],
+            ['fas fa-brain', '#e8f0fe', '#2f6fed', d.cbt_attempts.length, 'CBT'],
+            ['fas fa-graduation-cap', '#e6f4ea', '#2f9e63', d.tutorials.length, 'Tutorials'],
             ['fas fa-bag-shopping', '#fdeef2', '#e5487f', d.purchases.shop_orders.length + d.purchases.bookings.length + d.purchases.form_purchases.length, 'Purchases'],
             ['far fa-file-lines', '#fdf3e0', '#b07d1e', d.applications.tutor.length + d.applications.membership.length + d.applications.islamiyya.length, 'Applications'],
           ] as [string, string, string, number, string][]).map(([icon, bg, fg, num, label]) => (
@@ -439,7 +439,7 @@ export default function Dashboard() {
             <div className="activity-bars">
               {([
                 ['Pinned events', d.pinned_events.length],
-                ['CBT attempts', d.cbt_attempts.length],
+                ['CBT', d.cbt_attempts.length],
                 ['Tutorials', d.tutorials.length],
                 ['Exam results', d.exam_results.length],
                 ['Purchases', d.purchases.shop_orders.length + d.purchases.bookings.length

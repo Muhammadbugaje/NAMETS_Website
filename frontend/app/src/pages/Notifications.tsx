@@ -10,12 +10,12 @@ import {
 
 const TYPE_ICON: Record<string, string> = {
   announcement: 'fas fa-bullhorn', event: 'far fa-calendar-alt', membership: 'fas fa-hand-holding-heart',
-  tutor_app: 'fas fa-chalkboard-teacher', islamiyya: 'fas fa-book-open', lostfound: 'fas fa-magnifying-glass',
-  qa: 'far fa-circle-question', gallery: 'far fa-image', task: 'fas fa-list-check',
-  proposal: 'fas fa-landmark', vote: 'fas fa-check-to-slot', nomination: 'fas fa-mosque',
+  tutor_app: 'fas fa-chalkboard-teacher', islamiyya: 'fas fa-book-open', lostfound: 'fas fa-search',
+  qa: 'far fa-question-circle', gallery: 'far fa-image', task: 'fas fa-list-check',
+  proposal: 'fas fa-landmark', vote: 'fas fa-vote-yea', nomination: 'fas fa-place-of-worship',
   oath: 'fas fa-handshake', handover: 'fas fa-graduation-cap', governance: 'fas fa-landmark',
   shop_order: 'fas fa-bag-shopping', booking: 'fas fa-ticket', free_claim: 'fas fa-gift',
-  form_purchase: 'far fa-rectangle-list', equipment: 'fas fa-screwdriver-wrench',
+  form_purchase: 'far fa-rectangle-list', equipment: 'fas fa-tools',
   cbt: 'fas fa-brain', resource: 'fas fa-folder-open', general: 'fas fa-circle-info',
 }
 

@@ -9,7 +9,7 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
   {
     label: 'Start here',
     links: [
-      { to: '/dashboard', icon: 'fas fa-house', label: 'Home' },
+      { to: '/dashboard', icon: 'fas fa-home', label: 'Home' },
       { to: '/profile', icon: 'fas fa-user', label: 'My Profile' },
       { to: '/settings', icon: 'fas fa-gear', label: 'Settings' },
       { to: '/guide', icon: 'far fa-compass', label: 'Student Guide' },
@@ -21,7 +21,7 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
     links: [
       { to: '/academics/tutorials', icon: 'fas fa-graduation-cap', label: 'Tutorials' },
       { to: '/academics/cbt', icon: 'fas fa-brain', label: 'CBT Practice' },
-      { to: '/academics/exams', icon: 'fas fa-chart-column', label: 'Exam Centre' },
+      { to: '/academics/exams', icon: 'fas fa-chart-bar', label: 'Exam Centre' },
       { to: '/donations', icon: 'fas fa-heart', label: 'Donations' },
     ],
   },
@@ -67,7 +67,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
     groups.push({
       label: 'Administration',
       links: [
-        { to: '/admin/members', icon: 'fas fa-shield-halved', label: 'Members & Offices' },
+        { to: '/admin/members', icon: 'fas fa-shield-alt', label: 'Members & Offices' },
         { to: '/admin/tutorials', icon: 'fas fa-users', label: 'Tutorial Rosters' },
         { to: '/admin/data', icon: 'fas fa-database', label: 'Data Centre' },
       ],

@@ -267,10 +267,10 @@ export default function Profile() {
           <div className="card-body">
             <h3 className="card-title" style={{ marginTop: 0 }}>Quick links</h3>
             <nav className="profile-quick">
-              <Link to="/dashboard"><i className="fas fa-house" aria-hidden="true" /> My Dashboard</Link>
+              <Link to="/dashboard"><i className="fas fa-home" aria-hidden="true" /> My Dashboard</Link>
               <Link to="/settings"><i className="fas fa-gear" aria-hidden="true" /> Settings &amp; appearance</Link>
               <Link to="/guide"><i className="far fa-compass" aria-hidden="true" /> Student Guide</Link>
-              <Link to="/ask"><i className="far fa-circle-question" aria-hidden="true" /> Ask a Question</Link>
+              <Link to="/ask"><i className="far fa-question-circle" aria-hidden="true" /> Ask a Question</Link>
             </nav>
           </div>
         </div>
