@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DashboardShell from '../components/DashboardShell'
 import PageHero from '../components/PageHero'
 import { TutorialRosterCourse, apiTutorialRoster } from '../lib/api'
 
@@ -30,7 +31,7 @@ export default function AdminTutorials() {
   }, [debounced])
 
   return (
-    <>
+    <DashboardShell title="Tutorial Rosters">
       <PageHero badge="Administration" title="Tutorial Rosters"
         subtitle="Every student registered for each tutorial course — use these lists to arrange classes, CBT tests and reminders." />
 
@@ -81,6 +82,6 @@ export default function AdminTutorials() {
           </div></div>
         </section>
       ))}
-    </>
+    </DashboardShell>
   )
 }

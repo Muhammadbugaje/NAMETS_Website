@@ -13,6 +13,8 @@ repo. Fork-only tests were deliberately NOT ported and are tracked instead:
   - test_default_logo_in_pages (namets-logo.svg) -> main repo uses a different
     logo asset
 """
+import json
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, SimpleTestCase, TestCase
@@ -384,3 +386,25 @@ class SettingsHardeningTests(SimpleTestCase):
         self.assertEqual(settings.WEBHOOK_SECRET, os.environ.get('WEBHOOK_SECRET', ''))
         self.assertEqual(settings.PAYSTACK_SECRET_KEY, os.environ.get('PAYSTACK_SECRET_KEY', ''))
         self.assertEqual(settings.PAYSTACK_PUBLIC_KEY, os.environ.get('PAYSTACK_PUBLIC_KEY', ''))
+
+
+class TokenApiCsrfExemptTests(TestCase):
+    """Regression: Bearer-token API POSTs must not die with
+    'CSRF check Failed' (the Profile page bug). Token auth uses no
+    ambient credentials, so CSRF does not apply to it."""
+
+    def test_profile_post_with_bearer_token_no_cookie(self):
+        self.client = Client(enforce_csrf_checks=True)
+        r = self.client.post('/api/v1/auth/register',
+                             data=json.dumps({'name': 'Csrf Tester',
+                                              'email': 'csrf.tester@b.co',
+                                              'password': 'Correct-horse-9'}),
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        token = r.json()['token']
+        r2 = self.client.post('/api/v1/profile',
+                              data=json.dumps({'first_name': 'Csrf'}),
+                              content_type='application/json',
+                              HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(r2.status_code, 200, r2.content[:300])
+        self.assertNotIn(b'CSRF', r2.content)

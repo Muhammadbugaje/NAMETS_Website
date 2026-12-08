@@ -7251,3 +7251,204 @@ html[data-theme=dark] .donation-bank-details { border-color: rgba(230,211,154,.4
   .glass-card > img.card-img, .glass-card img.card-img { width: 100%; }
   .skeleton-grid { grid-template-columns: 1fr; }
 }
+
+
+/* ============================================================
+   NBTE-style dashboard frame (copied from the NBTE ICT project):
+   green grouped sidebar, welcome hero + ring, next-step card,
+   journey stepper, stat tiles.
+   ============================================================ */
+.dash-shell {
+  display: grid; grid-template-columns: 254px minmax(0, 1fr);
+  gap: 22px; align-items: start; margin-top: 6px;
+}
+.dash-side {
+  position: sticky; top: 92px;
+  background: linear-gradient(180deg, #14532d 0%, #0F3D2E 55%, #0a2e22 100%);
+  color: #eaf4ee; border-radius: 20px; padding: 18px 14px;
+  box-shadow: 0 18px 40px rgba(6, 21, 15, .28);
+  display: flex; flex-direction: column; gap: 14px;
+  max-height: calc(100vh - 112px); overflow-y: auto;
+}
+.dash-side-brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 4px; }
+.dash-side-brand .brand-logo__img { width: 34px; height: 34px; }
+.dash-side-brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.dash-side-brand-text strong { font-size: 17px; letter-spacing: .04em; color: #fff; }
+.dash-side-brand-text small { font-size: 9.5px; letter-spacing: .18em; opacity: .66; }
+.dash-side-user {
+  display: flex; align-items: center; gap: 10px; min-width: 0;
+  background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14);
+  border-radius: 14px; padding: 10px 12px;
+}
+.dash-side-avatar {
+  flex: 0 0 38px; width: 38px; height: 38px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #C8A951; color: #0F3D2E; font-weight: 800; font-size: 14px;
+}
+.dash-side-avatar.small { flex-basis: 32px; width: 32px; height: 32px; font-size: 12px; }
+.dash-side-user-text { display: flex; flex-direction: column; min-width: 0; }
+.dash-side-user-text strong { font-size: 13.5px; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dash-side-user-text small { font-size: 11.5px; opacity: .72; }
+.dash-side-nav { display: flex; flex-direction: column; gap: 16px; }
+.dash-side-group { display: flex; flex-direction: column; gap: 4px; }
+.dash-side-group-label {
+  font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+  opacity: .55; padding: 0 8px 4px;
+}
+.dash-side-link {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 12px; border-radius: 12px;
+  color: #dcebe2 !important; font-size: 14px; font-weight: 600; text-decoration: none;
+  transition: background .18s ease, transform .18s ease, color .18s ease;
+}
+.dash-side-link:hover { background: rgba(255,255,255,.1); color: #fff !important; transform: translateX(2px); }
+.dash-side-link.active { background: #fff; color: #0F3D2E !important; box-shadow: 0 6px 16px rgba(0,0,0,.22); }
+.dash-side-icon {
+  flex: 0 0 30px; width: 30px; height: 30px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.1); font-size: 14px;
+}
+.dash-side-link.active .dash-side-icon { background: rgba(15,61,46,.1); }
+.dash-side-signout {
+  margin-top: auto; background: rgba(255,255,255,.08); color: #dcebe2;
+  border: 1px solid rgba(255,255,255,.16); border-radius: 12px;
+  padding: 10px 12px; font-weight: 700; font-size: 13.5px; cursor: pointer;
+  transition: background .18s ease;
+}
+.dash-side-signout:hover { background: rgba(255,255,255,.16); color: #fff; }
+.dash-body { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dash-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  background: var(--surface, #fff); border: 1px solid rgba(15,61,46,.12);
+  border-radius: 16px; padding: 12px 18px; margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(6,21,15,.06);
+}
+html[data-theme=dark] .dash-topbar { background: #1c1c1e; border-color: rgba(255,255,255,.12); }
+.dash-topbar-title { display: flex; flex-direction: column; line-height: 1.2; }
+.dash-topbar-title small { font-size: 12px; opacity: .6; }
+.dash-topbar-title strong { font-size: 17px; }
+.dash-topbar-user { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: 13.5px; text-decoration: none; color: inherit; }
+@media (max-width: 920px) {
+  .dash-shell { grid-template-columns: 1fr; }
+  .dash-side { position: static; max-height: none; padding: 12px; }
+  .dash-side-nav { flex-direction: row; overflow-x: auto; gap: 18px; padding-bottom: 4px; scrollbar-width: none; }
+  .dash-side-nav::-webkit-scrollbar { display: none; }
+  .dash-side-group { flex-direction: row; align-items: center; gap: 6px; flex-shrink: 0; }
+  .dash-side-group-label { display: none; }
+  .dash-side-link { white-space: nowrap; padding: 8px 12px; }
+  .dash-side-signout { margin-top: 0; }
+}
+
+/* NBTE welcome hero */
+.nbte-hero {
+  position: relative; overflow: hidden;
+  display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap;
+  background: linear-gradient(120deg, #166e4e 0%, #0F3D2E 55%, #0a2e22 100%);
+  color: #fff; border-radius: 22px; padding: 26px 28px;
+  box-shadow: 0 18px 40px rgba(6,21,15,.28);
+}
+.nbte-hero::before {
+  content: ''; position: absolute; right: -70px; top: -90px;
+  width: 300px; height: 300px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(200,169,81,.28), transparent 65%);
+  pointer-events: none;
+}
+.nbte-hero-main { position: relative; min-width: 0; flex: 1 1 320px; }
+.nbte-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24);
+  padding: 5px 14px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+}
+.nbte-hero h1 { color: #fff !important; font-size: clamp(1.6rem, 3.4vw, 2.3rem); margin: 12px 0 6px; letter-spacing: -.01em; }
+.nbte-hero p { margin: 0; opacity: .88; font-size: 14.5px; max-width: 560px; }
+.nbte-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.nbte-chip {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+  color: #fff; padding: 5px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.nbte-chip.gold { background: #C8A951; border-color: #C8A951; color: #0F3D2E; }
+.nbte-ring-wrap { position: relative; width: 124px; height: 124px; flex-shrink: 0; margin: 0 auto; }
+.nbte-ring { width: 124px; height: 124px; transform: rotate(-90deg); }
+.nbte-ring-track { fill: none; stroke: rgba(255,255,255,.18); stroke-width: 10; }
+.nbte-ring-value {
+  fill: none; stroke: #C8A951; stroke-width: 10; stroke-linecap: round;
+  transition: stroke-dashoffset .8s cubic-bezier(.32,.72,0,1);
+}
+.nbte-ring-text {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; line-height: 1.15;
+}
+.nbte-ring-text strong { font-size: 24px; color: #fff; }
+.nbte-ring-text span { font-size: 10.5px; opacity: .78; }
+
+/* NBTE next-step card */
+.nbte-next {
+  display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  margin-top: 18px; padding: 20px 22px; border-radius: 18px;
+  background: var(--surface, #fff); border: 1px solid rgba(15,61,46,.12);
+  border-left: 6px solid #C8A951;
+  box-shadow: 0 10px 28px rgba(6,21,15,.1);
+}
+html[data-theme=dark] .nbte-next { background: #1c1c1e; border-color: rgba(255,255,255,.12); border-left-color: #C8A951; }
+.nbte-next-icon {
+  flex: 0 0 58px; width: 58px; height: 58px; border-radius: 18px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 26px;
+  background: linear-gradient(135deg, #166e4e, #0F3D2E); color: #fff;
+  box-shadow: 0 10px 22px rgba(15,61,46,.35);
+}
+.nbte-next-main { flex: 1 1 280px; min-width: 0; }
+.nbte-next-eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: #b3423b; }
+html[data-theme=dark] .nbte-next-eyebrow { color: #e6a49a; }
+
+/* NBTE journey stepper */
+.nbte-journey { margin-top: 18px; }
+.nbte-journey-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.nbte-journey-head span { font-size: 13px; opacity: .65; }
+.nbte-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.nbte-step { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-top: 2px; }
+.nbte-step::before {
+  content: ''; position: absolute; left: 34px; right: -8px; top: 15px; height: 3px;
+  background: rgba(15,61,46,.15); border-radius: 3px;
+}
+.nbte-step:last-child::before { display: none; }
+.nbte-step.done::before { background: #2f9e63; }
+.nbte-step-dot {
+  position: relative; z-index: 1;
+  width: 30px; height: 30px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #e6efea; color: #0F3D2E; font-weight: 800; font-size: 13px;
+  border: 2px solid rgba(15,61,46,.18); margin-bottom: 8px;
+}
+.nbte-step.done .nbte-step-dot { background: #2f9e63; border-color: #2f9e63; color: #fff; }
+.nbte-step.current .nbte-step-dot { background: #C8A951; border-color: #e6d39a; color: #0F3D2E; box-shadow: 0 0 0 5px rgba(200,169,81,.22); }
+html[data-theme=dark] .nbte-step-dot { background: #2a2a2c; color: #e8f1eb; border-color: rgba(255,255,255,.2); }
+.nbte-step strong { font-size: 14px; }
+.nbte-step > span:last-of-type { font-size: 12.5px; opacity: .68; }
+.nbte-step-here {
+  font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  background: rgba(200,169,81,.2); color: #8a6a1a; border-radius: 999px; padding: 2px 9px; margin-top: 4px;
+}
+html[data-theme=dark] .nbte-step-here { color: #e6d39a; }
+@media (max-width: 640px) {
+  .nbte-steps { grid-template-columns: 1fr 1fr; gap: 18px 10px; }
+  .nbte-step::before { display: none; }
+  .nbte-next { padding: 16px; }
+  .nbte-hero { padding: 20px 18px; }
+}
+
+/* NBTE stat tiles for the dashboard KPIs */
+.dash-shell .kpis {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 12px; margin-top: 18px !important;
+}
+.dash-shell .kpi {
+  background: var(--surface, #fff); border: 1px solid rgba(15,61,46,.12);
+  border-top: 4px solid #0F3D2E; border-radius: 16px;
+  padding: 16px 14px; text-align: left;
+  box-shadow: 0 4px 16px rgba(6,21,15,.06);
+}
+html[data-theme=dark] .dash-shell .kpi { background: #1c1c1e; border-color: rgba(255,255,255,.12); border-top-color: #2f9e63; }
+.dash-shell .kpi b { display: block; font-size: 26px; line-height: 1.1; color: inherit; }
+.dash-shell .kpi span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .62; }

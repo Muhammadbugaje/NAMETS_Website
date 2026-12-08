@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import DashboardShell from '../components/DashboardShell'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import {
@@ -168,7 +169,7 @@ export default function AdminData() {
   const selectedImport = datasets.find((d) => d.key === importKey)
 
   return (
-    <>
+    <DashboardShell title="Data Centre">
       <PageHero
         badge="Administration"
         title="Data Centre"
@@ -437,6 +438,6 @@ export default function AdminData() {
           </div>
         </div>
       )}
-    </>
+    </DashboardShell>
   )
 }

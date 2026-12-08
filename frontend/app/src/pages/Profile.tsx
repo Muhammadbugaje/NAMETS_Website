@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react'
+import DashboardShell from '../components/DashboardShell'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
@@ -91,7 +92,7 @@ export default function Profile() {
   const pct = p.profile_completion
 
   return (
-    <>
+    <DashboardShell title="My Profile">
       <PageHero
         badge={p.is_exco ? 'Executive' : 'My Account'}
         title={p.full_name || p.email}
@@ -275,6 +276,6 @@ export default function Profile() {
         </div>
       </aside>
       </div>
-    </>
+    </DashboardShell>
   )
 }

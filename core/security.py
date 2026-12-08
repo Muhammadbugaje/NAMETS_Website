@@ -35,6 +35,28 @@ def csp_header():
 CSP = csp_header()
 
 
+class TokenApiCsrfMiddleware:
+    """Bearer-token API requests skip CSRF (no ambient credentials are used,
+    so there is nothing for CSRF to forge with), and API GET responses issue
+    the csrftoken cookie so cookie-based posts keep working too."""
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if request.path.startswith('/api/v1/'):
+            auth = request.headers.get('Authorization', '')
+            if auth.lower().startswith('bearer '):
+                request._dont_enforce_csrf_checks = True
+        response = self.get_response(request)
+        if request.path.startswith('/api/v1/') and request.method == 'GET':
+            try:
+                from django.middleware.csrf import get_token
+                get_token(request)
+            except Exception:
+                pass
+        return response
+
+
 class SecurityHeadersMiddleware:
     """Adds CSP (report-only until CSP_ENFORCE), Permissions-Policy and cache rules for private pages."""
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DashboardShell from '../components/DashboardShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
@@ -227,26 +228,36 @@ export default function Dashboard() {
   }
 
   return (
+    <DashboardShell title="Home">
     <div className="dashboard-page">
-      <header className="dash-head">
-        <div className="dash-avatar" aria-hidden="true">
-          {((d?.profile.full_name || user.email || '?').trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('')).toUpperCase()}
-        </div>
-        <div className="dash-head-text">
-          <p className="dash-eyebrow">Member Dashboard</p>
+      <section className="nbte-hero" aria-label="Welcome">
+        <div className="nbte-hero-main">
+          <span className="nbte-badge">🏛️ Member Dashboard</span>
           <h1>Assalamu Alaikum{d?.profile.full_name ? `, ${d.profile.full_name.split(/\s+/)[0]}` : ''}{d?.profile.is_exco && <span title="NAMETS executive" style={{ marginLeft: 8 }}>✓</span>}</h1>
-          <p className="dash-meta">
-            {user.email}
-            {d?.profile.department ? ` · ${d.profile.department}` : ''}
-            {d?.profile.level ? ` · ${d.profile.level}` : ''}
-            {d?.profile.kind ? ` · ${d.profile.kind}` : ''}
-          </p>
+          <p>{d && !d.profile.email_verified
+            ? 'One thing needs you now — verify your email below. Everything else is listed further down.'
+            : !d?.profile.complete
+              ? 'Finish setting up your profile below — it unlocks applications, subscriptions and results.'
+              : 'Everything is set up. Your activity is listed further down.'}</p>
+          <div className="nbte-chips">
+            {d?.profile.matric_number && <span className="nbte-chip gold">{d.profile.matric_number}</span>}
+            {d?.profile.department && <span className="nbte-chip">{d.profile.department}</span>}
+            {d?.profile.level && <span className="nbte-chip">Level {d.profile.level}</span>}
+            {d?.profile.kind && <span className="nbte-chip">{d.profile.kind}</span>}
+            {streak > 0 && <span className="nbte-chip gold">🔥 {streak}-day streak</span>}
+            <span className="nbte-chip">{user.email}</span>
+          </div>
         </div>
-        <div className="dash-head-actions">
-          {streak > 0 && <span className="streak-chip">🔥 {streak}-day streak</span>}
-          <Link to="/profile" className="btn btn-secondary btn-sm">Edit profile</Link>
+        <div className="nbte-ring-wrap" role="img" aria-label={`${d?.profile.profile_completion ?? 0}% profile complete`}>
+          <svg className="nbte-ring" viewBox="0 0 120 120" aria-hidden="true">
+            <circle className="nbte-ring-track" cx="60" cy="60" r="52" />
+            <circle className="nbte-ring-value" cx="60" cy="60" r="52"
+                    strokeDasharray={326.7}
+                    strokeDashoffset={326.7 * (1 - (d?.profile.profile_completion ?? 0) / 100)} />
+          </svg>
+          <div className="nbte-ring-text"><strong>{d?.profile.profile_completion ?? 0}%</strong><span>profile<br />complete</span></div>
         </div>
-      </header>
+      </section>
 
       {error && <p className="text-danger">{error}</p>}
 
@@ -282,33 +293,56 @@ export default function Dashboard() {
         </div>
       )}
 
-      {d && !d.profile.email_verified && (
-        <div className="glass-card card-reveal mt-md" style={{ borderLeft: '4px solid #C8A951' }}>
-          <div className="card-body">
-            <h3 className="card-title">📧 Verify your email</h3>
-            <p className="card-desc">
-              Marhaba, welcome to NAMETS! You are signed in and can browse, ask questions and register for tutorials.
-              {d.profile.permissions && !d.profile.permissions.subscribe
-                ? ' Verify your email to unlock announcement & event email reminders.'
-                : ' Tap the button to confirm your email address.'}
+      {d && (!d.profile.email_verified || !d.profile.complete) && (
+        <div className="nbte-next card-reveal" role="status">
+          <span className="nbte-next-icon" aria-hidden="true">{d.profile.email_verified ? '👤' : '📧'}</span>
+          <div className="nbte-next-main">
+            <span className="nbte-next-eyebrow">Your next step</span>
+            <h3 className="card-title" style={{ margin: '2px 0 6px' }}>{d.profile.email_verified ? 'Complete your profile' : 'Verify your email'}</h3>
+            <p className="card-desc" style={{ margin: 0 }}>
+              {!d.profile.email_verified ? (
+                <>Marhaba, welcome to NAMETS! You are signed in and can browse, ask questions and register for tutorials.
+                {d.profile.permissions && !d.profile.permissions.subscribe
+                  ? ' Verify your email to unlock announcement & event email reminders.'
+                  : ' Tap the button to confirm your email address.'}</>
+              ) : (
+                <>Still needed: <strong>{d.profile.missing.join(', ')}</strong>. These unlock applications, subscriptions, results and competition entries.</>
+              )}
             </p>
-            <button type="button" className="btn btn-primary btn-sm" onClick={sendVerification} disabled={verifyBusy}>
-              {verifyBusy ? 'Sending…' : 'Send verification email'}
-            </button>
             {verifyMsg && <p className="subscription-note">{verifyMsg}</p>}
           </div>
+          {!d.profile.email_verified ? (
+            <button type="button" className="btn btn-primary" onClick={sendVerification} disabled={verifyBusy}>
+              {verifyBusy ? 'Sending…' : 'Send verification email'}
+            </button>
+          ) : (
+            <Link to="/profile" className="btn btn-primary">Complete profile →</Link>
+          )}
         </div>
       )}
 
-      {d && !d.profile.complete && (
-        <div className="glass-card card-reveal mt-md" style={{ borderLeft: '4px solid #0f766e' }}>
+      {d && (
+        <div className="nbte-journey glass-card card-reveal mt-md">
           <div className="card-body">
-            <h3 className="card-title">Finish setting up your account</h3>
-            <p className="card-desc">
-              Still needed: <strong>{d.profile.missing.join(', ')}</strong>. These unlock
-              applications, subscriptions, results and competition entries.
-            </p>
-            <Link to="/profile" className="btn btn-primary btn-sm">Complete profile</Link>
+            <div className="nbte-journey-head">
+              <h3 className="card-title" style={{ margin: 0 }}>Your journey with NAMETS</h3>
+              <span>{d.profile.complete && d.profile.email_verified ? 'You are all set 🎉' : 'Small steps unlock everything'}</span>
+            </div>
+            <ol className="nbte-steps">
+              {([
+                ['Account created', 'Welcome to NAMETS', true, false],
+                ['Profile completed', d.profile.complete ? 'All details in' : 'A few details left', d.profile.complete, !d.profile.complete],
+                ['Email verified', d.profile.email_verified ? 'Confirmed' : 'Check your inbox', d.profile.email_verified, !d.profile.email_verified && d.profile.complete],
+                ['Explore NAMETS', (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) > 0 ? 'You have activity' : 'Try a CBT test or pin an event', (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) > 0, d.profile.complete && d.profile.email_verified && (d.cbt_attempts.length + d.tutorials.length + d.pinned_events.length) === 0],
+              ] as [string, string, boolean, boolean][]).map(([label, sub, done, current]) => (
+                <li key={label} className={`nbte-step${done ? ' done' : ''}${current ? ' current' : ''}`}>
+                  <span className="nbte-step-dot" aria-hidden="true">{done ? '✓' : ''}</span>
+                  <strong>{label}</strong>
+                  <span>{sub}</span>
+                  {current && <em className="nbte-step-here">You are here</em>}
+                </li>
+              ))}
+            </ol>
           </div>
         </div>
       )}
@@ -676,6 +710,6 @@ export default function Dashboard() {
         </div>
         <div className="mt-md"><Link to="/ask" className="btn btn-primary">Ask a Question</Link></div>
       </Section>}
-    </div>
+    </div></DashboardShell>
   )
 }

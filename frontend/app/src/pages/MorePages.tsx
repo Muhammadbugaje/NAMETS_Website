@@ -167,13 +167,13 @@ export function Donations() {
   }
 
   return (<>
-    <PageHero badge="Give" title="Support NAMETS" subtitle="Every contribution supports NAMETS programs, the masjid and our students. Jazakum Allahu khayran for giving." />
+    <PageHero badge="Give" title="Support NAMETS" subtitle="Every gift given for Allah supports NAMETS programs, the masjid and our students. May Allah accept it from you and repay you in folds." />
     <Err error={error} />
 
     <div className="donation-steps card-reveal" aria-label="How to donate">
       <div className="donation-step"><span className="donation-step-num">1</span><div><strong>Choose a cause</strong><p>Pick a campaign below, or give generally.</p></div></div>
       <div className="donation-step"><span className="donation-step-num">2</span><div><strong>Transfer to a NAMETS account</strong><p>Use the bank details below — tap copy for the account number.</p></div></div>
-      <div className="donation-step"><span className="donation-step-num">3</span><div><strong>Keep your receipt</strong><p>Your transfer receipt is your proof of donation.</p></div></div>
+      <div className="donation-step"><span className="donation-step-num">3</span><div><strong>Give sincerely, for Allah</strong><p>You donate for Allah alone — He is your Witness, and He will repay you many times over. No proof is needed beyond His pleasure.</p></div></div>
     </div>
 
     {loading ? <PageLoading label="Loading donation details…" /> : (<>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import DashboardShell from '../components/DashboardShell'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import {
@@ -67,7 +68,7 @@ export default function AdminMembers() {
   if (!user) return <p className="error">Sign in to manage members.</p>
 
   return (
-    <>
+    <DashboardShell title="Members & Offices">
       <PageHero
         badge="Administration"
         title="Members & Offices"
@@ -150,6 +151,6 @@ export default function AdminMembers() {
           </div>
         )}
       </div>
-    </>
+    </DashboardShell>
   )
 }
