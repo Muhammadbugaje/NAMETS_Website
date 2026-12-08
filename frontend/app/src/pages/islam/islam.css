@@ -1,0 +1,265 @@
+/* ======================================================================
+   Quran Display Modes
+   - view-page: single page mode (default)
+   - view-dual: two pages side by side
+   - view-single: single large page
+   - view-modern: modern layout with controls
+   ====================================================================== */
+
+.quran-layout {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.quran-layout.quran-layout-dual .quran-main {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  overflow-x: auto;
+}
+
+.quran-layout.quran-layout-single .quran-main {
+  padding: 0 20px;
+}
+
+.quran-layout.quran-layout-modern .quran-main {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.quran-main {
+  flex: 1;
+  padding: 24px;
+  overflow-x: hidden;
+  transition: background .2s ease, color .2s ease;
+}
+
+/* ===== Single Page Visuals (default) ===== */
+
+.quran-ayah {
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: var(--is-surface);
+  border: 1px solid var(--is-border);
+  box-shadow: var(--is-shadow);
+  margin-bottom: 14px;
+  scroll-margin-top: 90px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.quran-ayah:hover { border-color: var(--is-border-strong); }
+.quran-ayah:target,
+.quran-ayah.is-highlighted {
+  border-color: color-mix(in srgb, var(--is-gold) 55%, var(--is-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--is-gold) 14%, transparent), var(--is-shadow);
+}
+
+.quran-ayah.is-target {
+  border-color: color-mix(in srgb, var(--is-emerald) 55%, var(--is-border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--is-emerald) 12%, transparent), var(--is-shadow);
+}
+
+/* ===== Dual Page View (side by side) ===== */
+
+.quran-layout.quran-layout-dual .quran-ayah {
+  padding: 20px;
+  border-radius: 12px;
+  min-height: 400px; /* Keep consistent height for dual view */
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.quran-layout.quran-layout-dual .quran-ayah-top {
+  flex: 0 0 auto;
+}
+
+.quran-layout.quran-layout-dual .quran-ayah-num {
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.quran-layout.quran-layout-dual .quran-ayah-actions {
+  margin-top: auto;
+  flex-direction: row;
+  justify-content: space-between;
+}
+
+/* ===== Single Large Page View ===== */
+
+.quran-layout.quran-layout-single .quran-ayah {
+  padding: 32px 24px;
+  margin: 8px 0;
+  border-radius: 16px;
+  font-size: 1.2rem;
+}
+
+/* ===== Modern View ===== */
+
+.quran-layout.quran-layout-modern .quran-ayah {
+  margin: 16px 0;
+  padding: 20px;
+  border-radius: 10px;
+}
+
+/* ===== Controls ===== */
+
+.quran-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  flex-wrap: wrap;
+}
+
+.quran-controls select {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--is-border);
+  border-radius: 6px;
+  background: var(--is-surface-2);
+  color: var(--is-ink);
+  font-size: 13px;
+}
+
+.quran-controls button {
+  padding: 6px 12px;
+  border: 1px solid var(--is-border);
+  border-radius: 6px;
+  background: var(--is-surface-2);
+  color: var(--is-ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* ===== Fullscreen Mode ===== */
+
+.btn-fullscreen {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 20px;
+  background: var(--is-gold);
+  color: #10241c;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--is-shadow);
+  transition: transform .15s ease, background .15s ease;
+}
+
+.btn-fullscreen:hover { background: #e6d6a6; transform: translateY(-1px); }
+.btn-fullscreen:focus { outline: 2px solid var(--is-border); outline-offset: 2px; }
+
+/* When body has fullscreen class, hide other UI */
+body.fullscreen-mode .quran-layout > *:not(.btn-fullscreen) {
+  filter: blur(8px);
+  pointer-events: none;
+}
+
+body.fullscreen-mode .quran-main {
+  filter: none;
+  pointer-events: auto;
+}
+
+/* ===== Ayah Number Display ===== */
+
+.quran-ayah-num {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--is-faint);
+  letter-spacing: .04em;
+}
+
+.quran-ayah-num b {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--is-surface-3);
+  color: var(--is-emerald-2);
+  font-size: 11px;
+}
+
+/* Page mark shown at page turns */
+.quran-page-mark {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--is-faint);
+  opacity: .8;
+}
+
+/* ===== Transliteration/Translation boxes ===== */
+
+.translation {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--is-ink);
+  white-space: pre-line;
+}
+
+.translation.muted { color: var(--is-muted); }
+
+/* ===== Tafsir box ===== */
+
+.quran-tafsir {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--is-surface-3);
+  border: 1px dashed var(--is-border);
+}
+
+.quran-tafsir-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--is-gold);
+}
+
+.quran-tafsir .arabic {
+  margin-top: 8px;
+  font-size: 19px;
+  line-height: 1.95;
+}
+
+/* ===== Desktop 2-page side-by-side hint ===== */
+
+@media (min-width: 1024px) {
+  .quran-layout.quran-layout-dual::after {
+    content: '💡 Double-tap or use view mode toggle for side-by-side view';
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--is-surface);
+    border: 1px solid var(--is-border);
+    padding: 8px 12px;
+    font-size: 12px;
+    color: var(--is-ink);
+    z-index: 100;
+    border-radius: 6px;
+    line-height: 1.4;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .quran-ayah {
+    transition: none;
+  }
+  .quran-layout.quran-layout-dual .quran-ayah {
+    transition: none;
+  }
+}

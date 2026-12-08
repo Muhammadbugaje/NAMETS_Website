@@ -1,0 +1,117 @@
+/* Dashboard summary of the Islam Center. Light, quiet, and readable in both
+   themes: the dashboard is a work surface, not a poster. */
+.di {
+  margin: 26px 0 6px;
+  padding: 22px 24px 24px;
+  border-radius: 18px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border, rgba(15, 61, 46, .12));
+}
+
+.di-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.di-eyebrow {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+  color: #0d7a6b;
+}
+
+.di-head h2 {
+  margin: 6px 0 4px;
+  font-family: Merriweather, Georgia, serif;
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -.01em;
+}
+
+.di-head p {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted, #5b6b63);
+}
+
+.di-all {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0d7a6b;
+  text-decoration: none;
+  white-space: nowrap;
+  padding-top: 4px;
+}
+.di-all:hover { text-decoration: underline; }
+
+.di-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.di-card {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  padding: 13px 16px;
+  border-radius: 13px;
+  border: 1px solid var(--border, rgba(15, 61, 46, .12));
+  background: var(--surface-2, #f7f8f6);
+  text-decoration: none;
+  color: inherit;
+  transition: border-color .18s ease, transform .18s ease, background .18s ease;
+}
+.di-card:hover {
+  border-color: rgba(13, 122, 107, .45);
+  transform: translateY(-1px);
+}
+
+.di-icon {
+  grid-row: 1 / span 3;
+  align-self: center;
+  font-size: 20px;
+  line-height: 1;
+  color: #0d7a6b;
+}
+
+.di-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--muted, #5b6b63);
+}
+
+.di-card strong {
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.di-meta {
+  font-size: 12px;
+  color: var(--muted, #5b6b63);
+  line-height: 1.4;
+}
+
+html[data-theme=dark] .di { background: #0d1512; border-color: rgba(255,255,255,.08); }
+html[data-theme=dark] .di-eyebrow,
+html[data-theme=dark] .di-all,
+html[data-theme=dark] .di-icon { color: #5fd0ad; }
+html[data-theme=dark] .di-card { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.08); }
+html[data-theme=dark] .di-card:hover { border-color: rgba(95,208,173,.5); }
+html[data-theme=dark] .di-label,
+html[data-theme=dark] .di-meta,
+html[data-theme=dark] .di-head p { color: rgba(232,241,235,.62); }
+
+@media (max-width: 860px) {
+  .di { padding: 18px 16px 20px; }
+}

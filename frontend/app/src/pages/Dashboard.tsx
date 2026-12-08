@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
 import IslamQuick from '../components/IslamQuick'
+import NotificationSettings from '../components/NotificationSettings'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken } from '../lib/supabase'
@@ -449,7 +450,8 @@ export default function Dashboard() {
           { icon: 'far fa-question-circle', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
           { icon: 'far fa-compass', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },
         ].map((a) => (
-          <Link key={a.title} to={a.to} className="qa-tile glass-card hover-lift card-reveal">
+          <Link key={a.title} to={a.to} className="qa-tile glass-card hover-lift card-reveal"
+                    onClick={a.to === '/academics/islamiyya/register' ? (e) => { e.preventDefault(); window.location.href = '/academics/islamiyya/register/' } : undefined}>
             <span className="qa-tile-icon" aria-hidden="true"><i className={a.icon} /></span>
             <span className="qa-tile-body">
               <strong>{a.title}</strong>

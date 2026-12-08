@@ -318,7 +318,8 @@ class SettingsHardeningTests(SimpleTestCase):
 
     PROD_SCRIPT = (
         "import namets.settings as s; "
-        "assert s.ALLOWED_HOSTS == ['example.com'], s.ALLOWED_HOSTS; "
+        "assert s.ALLOWED_HOSTS == ['example.com', 'namets-web.muhammad-iliyasu2348.workers.dev'], s.ALLOWED_HOSTS; "
+        "assert 'https://namets-web.muhammad-iliyasu2348.workers.dev' in s.CSRF_TRUSTED_ORIGINS, s.CSRF_TRUSTED_ORIGINS; "
         "assert s.SESSION_COOKIE_SECURE and s.CSRF_COOKIE_SECURE, 'secure cookies'; "
         "assert s.SECURE_SSL_REDIRECT, 'ssl redirect'; "
         "assert s.SECURE_HSTS_SECONDS == 31536000, s.SECURE_HSTS_SECONDS; "

@@ -401,7 +401,19 @@ def islamiyya_register(request):
             messages.success(request, 'Registration successful!')
             return redirect('academics:islamiyya_dashboard')
     else:
-        form = IslamiyyaRegistrationForm()
+        initial = {}
+        if request.user.is_authenticated:
+            u = request.user
+            _gender_map = {'male': 'M', 'female': 'F'}
+            initial = {
+                'name': u.get_full_name() or '',
+                'email': u.email or '',
+                'phone': getattr(u, 'phone_number', '') or '',
+                'registration_number': getattr(u, 'matric_number', '') or '',
+                'department': (u.department.name if getattr(u, 'department', None) else ''),
+                'gender': _gender_map.get((getattr(u, 'gender', '') or '').lower(), ''),
+            }
+        form = IslamiyyaRegistrationForm(initial=initial)
     return render(request, 'academics/islamiyya_register.html', {
         'form': form,
         'settings': current,

@@ -390,7 +390,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>
 
-      <main className="main-content"><div className="container">{children}</div></main>
+      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}>{children}</div></main>
 
       <footer className="site-footer card-reveal">
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
@@ -422,7 +422,6 @@ export default function Layout({ children }: { children: ReactNode }) {
               <li><Link to="/business">Business Hub</Link></li>
               <li><Link to="/questions">Q&amp;A</Link></li>
               <li><Link to="/lostfound">Lost &amp; Found</Link></li>
-              <li><Link to="/contact">Contact Us</Link></li>
             </ul>
           </div>
           <div className="footer-col">
@@ -434,9 +433,6 @@ export default function Layout({ children }: { children: ReactNode }) {
               <li><Link to="/academics/cbt">CBT Practice</Link></li>
               <li><Link to="/academics/exams">Exam Centre</Link></li>
               <li><Link to="/academics/library">Library</Link></li>
-              <li><Link to="/questions">Q&amp;A</Link></li>
-              <li><Link to="/guide">Student Guide</Link></li>
-              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
             </ul>
           </div>
           <div className="footer-col">
@@ -456,7 +452,6 @@ export default function Layout({ children }: { children: ReactNode }) {
               <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a><br />
               <a href="mailto:namets.notifications@gmail.com">namets.notifications@gmail.com</a>
             </p>
-            <p><Link to="/business">Visit the Business Hub →</Link></p>
             <p><Link to="/contact">All contacts &amp; social media →</Link></p>
           </div>
         </div>

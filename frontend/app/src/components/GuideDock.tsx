@@ -163,7 +163,8 @@ export default function GuideDock() {
                 <ol className="guide-steps">
                   {s.steps.map((step) => <li key={step}>{step}</li>)}
                 </ol>
-                <Link to={s.to} className="btn btn-primary btn-sm mt-md" onClick={() => setPanelOpen(false)}>
+                <Link to={s.to} className="btn btn-primary btn-sm mt-md"
+                      onClick={(e) => { setPanelOpen(false); if (s.to === '/academics/islamiyya/register') { e.preventDefault(); window.location.href = '/academics/islamiyya/register/' } }}>
                   {s.cta} →
                 </Link>
               </details>
