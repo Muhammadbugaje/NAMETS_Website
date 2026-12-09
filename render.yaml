@@ -9,6 +9,7 @@ services:
     runtime: python
     plan: free
     buildCommand: |
+      cd frontend/app && npm run build
       pip install -r requirements.txt
       python manage.py collectstatic --noinput
       python manage.py migrate
@@ -21,7 +22,7 @@ services:
       - key: DEBUG
         value: "false"
       - key: ALLOWED_HOSTS
-        value: namets-website.onrender.com
+        value: namets-website.onrender.com,namets-web.muhammad-iliyasu2348.workers.dev
       - key: CSRF_TRUSTED_ORIGINS
         value: https://namets-website.onrender.com,https://namets-web.muhammad-iliyasu2348.workers.dev
       - key: SITE_BASE_URL
