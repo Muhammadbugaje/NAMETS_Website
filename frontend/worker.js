@@ -277,6 +277,110 @@ setInterval(async function () {
 </html>`;
 }
 
+/* ------------------------------------------------------- content cache */
+/**
+ * GET /api/cache/<key>            -> one namets_content_cache row (edge-cached)
+ * GET /api/cache/__manifest       -> key + updated_at list for local invalidation
+ *
+ * The SPA reads public catalogues here instead of querying Supabase from every
+ * browser. Cloudflare caches each payload for ~45s per data centre, so many
+ * users share a single Supabase read. Payloads come from the same table the
+ * Django backend writes when content changes.
+ */
+async function contentCache(request, url, env, ctx) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+  }
+
+  const cacheKey = new Request(url.toString(), { method: 'GET' });
+  const cache = caches.default;
+  try {
+    const hit = await cache.match(cacheKey);
+    if (hit) {
+      const headers = new Headers(hit.headers);
+      headers.set('x-namets-cache', 'HIT');
+      return new Response(request.method === 'HEAD' ? null : hit.body, { status: hit.status, headers });
+    }
+  } catch (e) { /* cache API unavailable: fall through */ }
+
+  const supabaseUrl = (env && env.SUPABASE_URL) || process.env.SUPABASE_URL || '';
+  const anonKey = (env && env.SUPABASE_ANON_KEY) || process.env.SUPABASE_ANON_KEY || '';
+  if (!supabaseUrl || !anonKey) {
+    return new Response(JSON.stringify({ error: 'cache not configured' }), {
+      status: 503,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  const rawKey = url.pathname.slice('/api/cache/'.length);
+  const isManifest = rawKey === '__manifest';
+  const key = decodeURIComponent(rawKey);
+  if (!isManifest && !/^[A-Za-z0-9:_-]{1,120}$/.test(key)) {
+    return new Response(JSON.stringify({ error: 'invalid key' }), {
+      status: 400,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  const table = `${supabaseUrl.replace(/\/$/, '')}/rest/v1/namets_content_cache`;
+  const target = isManifest
+    ? `${table}?select=key,updated_at&order=key.asc&limit=500`
+    : `${table}?select=payload,updated_at&key=eq.${encodeURIComponent(key)}&limit=1`;
+
+  let upstream;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 5000);
+    upstream = await fetch(target, {
+      signal: ctl.signal,
+      headers: {
+        apikey: anonKey,
+        authorization: `Bearer ${anonKey}`,
+        accept: 'application/json',
+      },
+    });
+    clearTimeout(timer);
+  } catch (e) {
+    return new Response(JSON.stringify({ error: 'cache unavailable' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  if (!upstream.ok) {
+    return new Response(JSON.stringify({ error: 'cache lookup failed' }), {
+      status: 502,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+    });
+  }
+
+  const rows = await upstream.json();
+  let body;
+  if (isManifest) {
+    body = JSON.stringify({ rows: Array.isArray(rows) ? rows : [] });
+  } else {
+    if (!Array.isArray(rows) || !rows.length) {
+      return new Response(JSON.stringify({ error: 'not cached' }), {
+        status: 404,
+        headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      });
+    }
+    body = JSON.stringify(rows[0]);
+  }
+
+  const maxAge = isManifest ? 60 : 45;
+  const response = new Response(request.method === 'HEAD' ? null : body, {
+    status: 200,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': `public, max-age=30, s-maxage=${maxAge}, stale-while-revalidate=600`,
+      'x-namets-cache': 'MISS',
+    },
+  });
+  if (ctx) ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  return response;
+}
+
 /* ----------------------------------------------------------------- proxy */
 async function proxy(request, url, ctx) {
   const target = DJANGO_ORIGIN + url.pathname + url.search;
@@ -374,6 +478,10 @@ export default {
 
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    // Shared edge cache for public catalogue payloads (see contentCache).
+    if (url.pathname.startsWith('/api/cache/')) {
+      return contentCache(request, url, env, ctx);
+    }
     // The public entry point is the SPA (sign-in modal, guide dock, theme
     // toggle, dashboard). The Django homepage remains at /django-home/.
     if (url.pathname === '/' || url.pathname === '') {

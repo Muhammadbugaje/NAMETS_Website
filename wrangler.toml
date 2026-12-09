@@ -9,6 +9,10 @@ compatibility_flags = ["nodejs_compat"]
 # worker.js also has this value as a code fallback.
 [vars]
 WORKER_DJANGO_ORIGIN = "https://namets-website.onrender.com"
+# Public read-only keys for the /api/cache edge layer (same values the SPA
+# already receives in its page config). Never put the service-role key here.
+SUPABASE_URL = "https://iznegnzeaexzrnznxudz.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_lPRsVMDMkceD_rsYsbZNgA_Ps5K0phn"
 
 # Keep the free Render instance awake (it sleeps after ~15 min idle).
 [triggers]

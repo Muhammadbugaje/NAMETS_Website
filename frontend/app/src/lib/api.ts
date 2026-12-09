@@ -24,23 +24,73 @@ async function authHeaders(): Promise<Record<string, string>> {
 }
 
 // ---- Supabase content cache (front layer) ----
-// Public catalogues are mirrored into Supabase (namets_content_cache) and
-// refreshed hourly from Render. Reads here hit Supabase first so normal
-// navigation never waits for a cold Render instance; on any miss/stale/
-// error we fall through to the Render API below.
-const SUPABASE_CACHE_TTL_MS = 60 * 60 * 1000
+// Public catalogues (including the Quran reader and Islam Center) are mirrored
+// into Supabase (namets_content_cache). Reads go through the Worker's
+// /api/cache/<key> endpoint first, which edge-caches the row for every user;
+// on a miss they fall back to Supabase directly, then Render. The browser also
+// keeps a 30s memory copy and dedupes in-flight reads, so a page with several
+// components asking for the same catalogue makes at most one request.
+const SUPABASE_HARD_TTL_MS = 7 * 24 * 60 * 60 * 1000
+const SUPABASE_MEMORY_TTL_MS = 30 * 1000
+
+const supabaseMemory = new Map<string, { exp: number; value: unknown }>()
+const supabaseInflight = new Map<string, Promise<unknown | null>>()
 
 function supabaseCacheKey(path: string): string | null {
   if (path.startsWith('/events?when=past')) return 'events-past'
   if (path.startsWith('/events?when=upcoming')) return 'events-upcoming'
-  const clean = path.split('?')[0]
+
+  const qIndex = path.indexOf('?')
+  const clean = qIndex === -1 ? path : path.slice(0, qIndex)
+  const query = new URLSearchParams(qIndex === -1 ? '' : path.slice(qIndex + 1))
   const parts = clean.split('/').filter(Boolean)
+
   if (parts.length === 2 && parts[0] === 'events') return `event-${parts[1]}`
   if (parts.length === 2 && parts[0] === 'announcements') return `announcement-${parts[1]}`
   if (parts.length === 2 && parts[0] === 'courses') return `course-${parts[1]}`
-  if (clean === '/resources' && /[?&]q=[^&]+/.test(path)) return null
+  if (clean === '/resources' && query.get('q')) return null
   if (clean === '/library' && path !== '/library?q=&category=0&sort=title') return null
   if (clean === '/exams' && path.includes('course=')) return null
+
+  /* ---- Islam Center: the heaviest traffic, so it caches the deepest ---- */
+  if (clean === '/islam/stats') return 'islam-stats'
+  if (clean === '/islam/modules') return 'islam-modules'
+  if (parts.length === 3 && parts[1] === 'modules') return `islam-module-${parts[2]}`
+
+  if (clean === '/islam/quran/surahs') return 'islam-surahs'
+  if (/^\/islam\/quran\/surahs\/\d+$/.test(clean)) {
+    const translation = query.get('translations') || 'en.saheeh'
+    if (translation !== 'en.saheeh' || query.get('tafsir')) return null
+    return `islam-surah-${parts[3]}`
+  }
+  if (clean === '/islam/quran/editions') return 'islam-editions'
+  if (clean === '/islam/quran/reciters') return 'islam-reciters'
+  if (/^\/islam\/quran\/ayah\/\d+\/\d+$/.test(clean)) return `islam-ayah-${parts[3]}-${parts[4]}`
+  if (clean === '/islam/quran/search') return null
+
+  if (clean === '/islam/hadith/collections') return 'islam-hadith-collections'
+  if (clean === '/islam/hadith/daily') return 'islam-hadith-daily'
+  if (parts.length === 4 && parts[1] === 'hadith' && parts[2] === 'collections') {
+    if (query.get('q')) return null
+    const page = query.get('page') || '1'
+    const chapter = query.get('chapter') || '0'
+    return `islam-hadith-${parts[3]}-p${page}-c${chapter}`
+  }
+  if (parts.length === 5 && parts[1] === 'hadith' && parts[2] === 'collections') {
+    if (parts[4] === 'chapters') return `islam-hadith-${parts[3]}-chapters`
+    if (/^\d+$/.test(parts[4])) return `islam-hadith-${parts[3]}-${parts[4]}`
+  }
+
+  if (clean === '/islam/duas/categories') return 'islam-dua-categories'
+  if (clean === '/islam/duas') {
+    if (query.get('q')) return null
+    return `islam-duas-${query.get('category') || 'all'}`
+  }
+
+  if (clean === '/islam/learn/paths') return 'islam-paths'
+  if (parts.length === 4 && parts[1] === 'learn' && parts[2] === 'paths') return `islam-path-${parts[3]}`
+  if (parts.length === 4 && parts[1] === 'units') return `islam-unit-${parts[2]}-${parts[3]}`
+
   const MAP: Record<string, string> = {
     '/home': 'home', '/announcements': 'announcements', '/courses': 'courses',
     '/patrons': 'patrons', '/executives': 'executives', '/developers': 'developers',
@@ -53,20 +103,62 @@ function supabaseCacheKey(path: string): string | null {
   return MAP[clean] ?? null
 }
 
-async function fetchSupabaseCache(key: string): Promise<unknown> {
+function acceptCacheRow(row: any): unknown | null {
+  if (!row?.payload) return null
+  const stamp = new Date(row.updated_at || 0).getTime()
+  if (Number.isFinite(stamp) && stamp > 0 && Date.now() - stamp > SUPABASE_HARD_TTL_MS) return null
+  return row.payload
+}
+
+async function readSupabaseCache(key: string): Promise<unknown | null> {
+  // 1) Cloudflare Worker -> shared edge cache (one Supabase read per key per edge)
+  try {
+    const ctl = new AbortController()
+    const timer = window.setTimeout(() => ctl.abort(), 2500)
+    const res = await fetch(`/api/cache/${encodeURIComponent(key)}`, {
+      headers: { accept: 'application/json' },
+      signal: ctl.signal,
+    })
+    clearTimeout(timer)
+    if (res.ok) {
+      const row = await res.json()
+      const value = acceptCacheRow(row)
+      if (value !== null) return value
+    }
+  } catch { /* Worker cache unavailable: try Supabase directly */ }
+
+  // 2) Direct Supabase read (also covers `wrangler dev` without the route)
   if (!supabase) return null
   try {
-    const query = supabase.from('namets_content_cache')
-      .select('payload,updated_at').eq('key', key).maybeSingle()
-    const timeout = new Promise<null>((res) => window.setTimeout(() => res(null), 2500))
-    const result = await Promise.race([query, timeout]) as any
-    const row = result?.data
-    if (!row?.payload) return null
-    const age = Date.now() - new Date(row.updated_at).getTime()
-    return age <= SUPABASE_CACHE_TTL_MS ? row.payload : null
+    const timeout = new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 2500))
+    const result = await Promise.race([
+      supabase.from('namets_content_cache').select('payload,updated_at').eq('key', key).maybeSingle(),
+      timeout,
+    ]) as any
+    return acceptCacheRow(result?.data)
   } catch {
     return null
   }
+}
+
+async function fetchSupabaseCache(key: string): Promise<unknown | null> {
+  const hit = supabaseMemory.get(key)
+  if (hit && hit.exp > Date.now()) return hit.value
+
+  const running = supabaseInflight.get(key)
+  if (running) return running
+
+  const task = readSupabaseCache(key)
+    .then((value) => {
+      if (value !== null) {
+        supabaseMemory.set(key, { exp: Date.now() + SUPABASE_MEMORY_TTL_MS, value })
+      }
+      return value
+    })
+    .finally(() => { supabaseInflight.delete(key) })
+
+  supabaseInflight.set(key, task)
+  return task
 }
 
 export async function get<T>(path: string, auth = false): Promise<T> {

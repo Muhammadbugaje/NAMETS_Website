@@ -12,6 +12,7 @@ import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
 import GuideDock from './GuideDock'
 import PrayerBar from './PrayerBar'
+import TopLoader from './TopLoader'
 
 type ProfileMini = DashboardPayload['profile']
 
@@ -291,6 +292,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [ready, user])
   return (
     <>
+      <TopLoader />
       <div id="scroll-progress" aria-hidden="true"></div>
       {pathname === '/' && <PrayerBar />}
       <header className="site-header">

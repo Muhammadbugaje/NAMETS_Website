@@ -12,6 +12,7 @@ import Guide from './pages/Guide'
 import { AuthProvider } from './lib/auth'
 import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
+import PageLoading from './components/PageSkeleton'
 import NotFound from './pages/NotFound'
 import Home from './pages/Home'
 import Login from './pages/Login'
@@ -66,7 +67,7 @@ export default function App() {
     <ErrorBoundary>
     <AuthModalProvider>
     <Layout>
-      <Suspense fallback={<div style={{ padding: '48px 0', textAlign: 'center', color: 'var(--is-muted)' }}>Loading…</div>}>
+      <Suspense fallback={<PageLoading label="Opening…" />}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />

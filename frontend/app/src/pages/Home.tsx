@@ -4,6 +4,7 @@ import { HomePayload, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
+import PageLoading from '../components/PageSkeleton'
 
 /* A small, deterministic Quran card. The ayah comes from our own imported
    corpus (same origin, same citation as the reader) rather than a third-party
@@ -209,7 +210,7 @@ function HeroButton({ url, className, children }: {
 }
 
 export default function Home() {
-  const { data, error } = useCachedData<HomePayload>('home', apiHome)
+  const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
 
   useEffect(() => {
@@ -287,6 +288,8 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {loading && <PageLoading label="Loading the latest from NAMETS…" />}
 
       {error && <p className="text-danger">{error}</p>}
 

@@ -280,9 +280,11 @@ export function QuranReader() {
 
   /* ----- display preferences effects ----- */
   useEffect(() => {
-    // font size → root style
+    // font size → root style (restore when leaving the reader)
     const map: Record<'s'|'m'|'l', number> = { s: 22, m: 30, l: 38 }
+    const previous = document.documentElement.style.fontSize
     document.documentElement.style.fontSize = `${map[font]}px`
+    return () => { document.documentElement.style.fontSize = previous }
   }, [font])
 
   useEffect(() => {
@@ -471,12 +473,12 @@ export function QuranReader() {
           <div className="quran-header-top">
             <h2>{detail.data?.name_en || `Surah ${number}`}</h2>
             <div className="quran-header-meta">
-              <span className="islam-chip">{detail.data?.verses_count} ayahs</span>
-              <span className="islam-chip">{detail.data?.revelation_place}</span>
-              <span>
+              <span className="islam-chip">{detail.data ? `${detail.data.verses_count} ayahs` : 'Loading ayahs…'}</span>
+              <span className="islam-chip">{detail.data?.revelation_place || '…'}</span>
+              <span className="quran-translation-pick">
                 <select
                   className="islam-select"
-                  style={{ height: 36, maxWidth: 260 }}
+                  style={{ height: 36, width: '100%', maxWidth: 280 }}
                   value={translation}
                   onChange={(e) => setTranslation(e.target.value)}
                   aria-label="Choose a translation"
@@ -522,7 +524,9 @@ export function QuranReader() {
                 ))}
               </div>
               <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--is-muted)' }}>
-                {total} ayahs · juz {detail.data?.ayahs?.[0]?.juz ?? 1}–{detail.data?.ayahs?.[total - 1]?.juz ?? 1}
+                {detail.data
+                  ? `${total} ayahs · juz ${detail.data?.ayahs?.[0]?.juz ?? 1}–${detail.data?.ayahs?.[total - 1]?.juz ?? 1}`
+                  : 'Loading…'}
               </span>
             </div>
           </div>
@@ -585,7 +589,9 @@ export function QuranReader() {
                     ))}
                   </div>
                   <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--is-muted)' }}>
-                    {total} ayahs · juz {detail.data?.ayahs?.[0]?.juz ?? 1}–{detail.data?.ayahs?.[total - 1]?.juz ?? 1}
+                    {detail.data
+                  ? `${total} ayahs · juz ${detail.data?.ayahs?.[0]?.juz ?? 1}–${detail.data?.ayahs?.[total - 1]?.juz ?? 1}`
+                  : 'Loading…'}
                   </span>
                 </div>
 
