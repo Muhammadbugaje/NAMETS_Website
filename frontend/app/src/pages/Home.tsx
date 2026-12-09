@@ -41,9 +41,13 @@ function QuranSection() {
               <div className="namets-qs-ornament">❧</div>
               <div className="namets-qs-quran">
                 <div className="namets-qs-arabic" dir="rtl">{verse.text_uthmani}</div>
-                <div className="namets-qs-translation">{verse.translations[0]?.text}</div>
+                <div className="namets-qs-translation">
+                  {verse.translations?.[0]?.text ?? 'No translation available'}
+                </div>
                 <div className="namets-qs-reference">
-                  Quran {verse.surah}:{verse.number} · {verse.translations[0]?.name}
+                  Quran {verse.surah}:{verse.number}
+                  {verse.translations?.[0]?.name && ` · ${verse.translations?.[0]?.name}`}
+                </div>
                 </div>
                 <Link to={`/islam/quran/${verse.surah}?ayah=${verse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
                   Read in the Islam Center →

@@ -361,12 +361,18 @@ export function QuranReader() {
         {a.text_uthmani}
       </div>
 
-      {a.translations.map((t: any) => (
+      {a.translations?.map((t: any) => (
         <div className="translation" key={t.edition}>
           <span className="edition">{t.name}</span>
           {t.text}
         </div>
       ))}
+      {!a.translations?.length && (
+        <div className="translation muted">
+          <span className="edition">Translation</span>
+          No translation available
+        </div>
+      )}
 
       {tafsirOn && a.tafsirs?.map((t: any) => (
         <div className="quran-tafsir" key={t.edition}>
@@ -404,12 +410,18 @@ export function QuranReader() {
       <div className="arabic" dir="rtl" style={{ fontSize: arabicSize }}>
         {a.text_uthmani}
       </div>
-      {a.translations.map((t: any) => (
+      {a.translations?.map((t: any) => (
         <div className="translation" key={t.edition}>
           <span className="edition">{t.name}</span>
           {t.text}
         </div>
       ))}
+      {!a.translations?.length && (
+        <div className="translation muted">
+          <span className="edition">Translation</span>
+          No translation available
+        </div>
+      )}
 
       <div style={{ marginTop: 8, display: 'flex', gap: 6 }}>
         <button
