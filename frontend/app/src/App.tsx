@@ -64,6 +64,7 @@ const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ 
 const UnitPage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.UnitPage })))
 const Sources = lazy(() => import('./pages/islam/Sources'))
 const ExcoIslam = lazy(() => import('./pages/ExcoIslam'))
+const CbtStudio = lazy(() => import('./pages/CbtStudio'))
 const ExcoRoles = lazy(() => import('./pages/ExcoRoles'))
 const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
 export default function App() {
@@ -110,6 +111,7 @@ export default function App() {
         <Route path="/settings-studio" element={<ExcoSettings />} />
         <Route path="/executives-studio" element={<ExcoExecutives />} />
         <Route path="/roles-studio" element={<ExcoRoles />} />
+        <Route path="/cbt-studio" element={<CbtStudio />} />
         <Route path="/guide" element={<Guide />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />

@@ -119,18 +119,30 @@ def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None,
 
 
 def _hadith(h: Hadith) -> dict:
+    from .hadith_text import hadith_parts
+    parts = hadith_parts(h.arabic, h.translation)
     return {
         'id': h.pk,
         'collection': h.collection.slug,
         'collection_name': h.collection.name_en,
         'number': h.number_in_book,
         'chapter': h.chapter.title_en if h.chapter else '',
+        'chapter_number': h.chapter.number if h.chapter else 0,
+        'chapter_title_ar': h.chapter.title_ar if h.chapter else '',
         'arabic': h.arabic,
         'translation': h.translation,
         'grade': h.grade,
         'graded_by': h.graded_by,
         'is_publishable': h.is_publishable,
         'source_url': h.source_url,
+        # Readable split: main text (matn) vs narration chain/context.
+        'narrator': parts['narrator'],
+        'matn_ar': parts['matn_ar'],
+        'isnad_ar': parts['isnad_ar'],
+        'post_ar': parts['post_ar'],
+        'matn_en': parts['matn_en'],
+        'isnad_en': parts['isnad_en'],
+        'post_en': parts['post_en'],
     }
 
 
@@ -380,7 +392,7 @@ def hadith_list(request, slug: str, chapter: int = 0, q: str = '',
         collection = HadithCollection.objects.get(slug=slug)
     except HadithCollection.DoesNotExist:
         return {'error': 'not_found'}
-    qs = collection.hadiths.select_related('chapter', 'collection')
+    qs = collection.hadiths.select_related('chapter', 'collection').order_by('number_in_book')
     if chapter:
         qs = qs.filter(chapter__number=chapter)
     if q:
@@ -403,7 +415,14 @@ def hadith_detail(request, slug: str, number: int):
             collection__slug=slug, number_in_book=number)
     except Hadith.DoesNotExist:
         return {'error': 'not_found'}
-    return _hadith(h)
+    data = _hadith(h)
+    prev_q = (Hadith.objects.filter(collection=h.collection, number_in_book__lt=number)
+              .order_by('-number_in_book').values_list('number_in_book', flat=True).first())
+    next_q = (Hadith.objects.filter(collection=h.collection, number_in_book__gt=number)
+              .order_by('number_in_book').values_list('number_in_book', flat=True).first())
+    data['prev_number'] = prev_q
+    data['next_number'] = next_q
+    return data
 
 
 @router.get('/hadith/daily', auth=None)

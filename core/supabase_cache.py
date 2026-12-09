@@ -55,8 +55,8 @@ LIST_PATHS = {
     'islam-surahs': '/api/v1/islam/quran/surahs',
     'islam-editions': '/api/v1/islam/quran/editions',
     'islam-reciters': '/api/v1/islam/quran/reciters',
-    'islam-hadith-collections': '/api/v1/islam/hadith/collections',
-    'islam-hadith-daily': '/api/v1/islam/hadith/daily',
+    'islam-hadith-v2-collections': '/api/v1/islam/hadith/collections',
+    'islam-hadith-v2-daily': '/api/v1/islam/hadith/daily',
     'islam-dua-categories': '/api/v1/islam/duas/categories',
     'islam-paths': '/api/v1/islam/learn/paths',
 }
@@ -109,22 +109,22 @@ def _islam_cache_key(clean, qs):
         return f'islam-ayah-{m.group(1)}-{m.group(2)}'
 
     if clean == base + '/hadith/collections':
-        return 'islam-hadith-collections'
+        return 'islam-hadith-v2-collections'
     if clean == base + '/hadith/daily':
-        return 'islam-hadith-daily'
+        return 'islam-hadith-v2-daily'
     m = re.fullmatch(re.escape(base) + r'/hadith/collections/([^/]+)', clean)
     if m:
         if q('q'):
             return None  # searches stay on Render
         page = q('page', '1') or '1'
         chapter = q('chapter', '0') or '0'
-        return f'islam-hadith-{m.group(1)}-p{page}-c{chapter}'
+        return f'islam-hadith-v2-{m.group(1)}-p{page}-c{chapter}'
     m = re.fullmatch(re.escape(base) + r'/hadith/collections/([^/]+)/chapters', clean)
     if m:
-        return f'islam-hadith-{m.group(1)}-chapters'
+        return f'islam-hadith-v2-{m.group(1)}-chapters'
     m = re.fullmatch(re.escape(base) + r'/hadith/collections/([^/]+)/(\d+)', clean)
     if m:
-        return f'islam-hadith-{m.group(1)}-{m.group(2)}'
+        return f'islam-hadith-v2-{m.group(1)}-{m.group(2)}'
 
     if clean == base + '/duas/categories':
         return 'islam-dua-categories'

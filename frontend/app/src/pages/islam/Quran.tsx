@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition } from '../../lib/islam'
@@ -364,6 +365,26 @@ export function QuranReader() {
   const [bookSpread, setBookSpread] = useState<boolean>(() => {
     try { return localStorage.getItem('namets:quran-book-spread') !== '0' } catch { return true }
   })
+  const [isWide, setIsWide] = useState<boolean>(
+    () => typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : true)
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)')
+    const onChange = () => setIsWide(mq.matches)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  // Double-page spreads only make sense on wide screens; phones always
+  // show a single page.
+  const effectiveSpread = bookSpread && isWide
+  const [railOpen, setRailOpen] = useState(false)
+  const [mobileSheet, setMobileSheet] = useState(false)
+  const [dockIdle, setDockIdle] = useState(false)
+  const dockTimer = useRef(0)
+  const bumpDock = useCallback(() => {
+    setDockIdle(false)
+    window.clearTimeout(dockTimer.current)
+    dockTimer.current = window.setTimeout(() => setDockIdle(true), 3800)
+  }, [])
   const bookInitSurah = useRef(0)
   useEffect(() => {
     try { localStorage.setItem('namets:quran-book-spread', bookSpread ? '1' : '0') } catch { /* ignore */ }
@@ -606,10 +627,19 @@ export function QuranReader() {
 
   const railListRef = useRef<HTMLDivElement | null>(null)
 
-  // Surah rail memory: stay where the list was scrolled, even across reloads.
+  // Surah rail memory: the current surah is always scrolled into view
+  // (when you switch surah or reopen the dock); otherwise the saved
+  // list position is restored.
+  const prevSurahRef = useRef(number)
   useEffect(() => {
     const el = railListRef.current
     if (!el) return
+    const surahChanged = prevSurahRef.current !== number
+    prevSurahRef.current = number
+    if (surahChanged || railOpen) {
+      el.querySelector('.quran-rail-item.is-active')?.scrollIntoView({ block: 'center' })
+      return
+    }
     try {
       const saved = parseInt(localStorage.getItem('namets:quran-rail-scroll') || '', 10)
       if (!Number.isNaN(saved) && saved > 0) {
@@ -618,7 +648,7 @@ export function QuranReader() {
       }
     } catch { /* ignore */ }
     el.querySelector('.quran-rail-item.is-active')?.scrollIntoView({ block: 'center' })
-  }, [surahs.data, number])
+  }, [surahs.data, number, railOpen])
 
   function rememberRailScroll() {
     const el = railListRef.current
@@ -721,26 +751,30 @@ export function QuranReader() {
   const renderBook = () => {
     const idx = Math.min(bookPageIdx, Math.max(0, bookPages.length - 1))
     const current = bookPages[idx]
-    const nextPage = bookSpread ? bookPages[idx + 1] : undefined
+    const step = effectiveSpread ? 2 : 1
+    const nextPage = effectiveSpread ? bookPages[idx + 1] : undefined
     const visibleAyahs = [...(current?.ayahs ?? []), ...(nextPage?.ayahs ?? [])]
     return (
       <div className={`quran-book-wrap qbook-${prefs.bookTheme ?? 'madani'}`}>
         <div className="quran-book-nav" dir="ltr">
           <button type="button" className="islam-chip" disabled={idx === 0}
-                  onClick={() => setBookPageIdx(Math.max(0, idx - 1))}>
-            ← Page {bookPages[idx - 1]?.page ?? ''}
+                  onClick={() => setBookPageIdx(Math.max(0, idx - step))}>
+            ← Page {bookPages[idx - step]?.page ?? ''}
           </button>
-          <span>Page {current?.page ?? '–'} · Juz {current?.ayahs[0]?.juz ?? '–'} · {idx + 1}/{bookPages.length}</span>
-          <button type="button" className="islam-chip" disabled={idx >= bookPages.length - 1}
-                  onClick={() => setBookPageIdx(Math.min(bookPages.length - 1, idx + 1))}>
-            Page {bookPages[idx + 1]?.page ?? ''} →
+          <span>Page {current?.page ?? '–'}{nextPage ? `–${nextPage.page}` : ''} · Juz {current?.ayahs[0]?.juz ?? '–'} · {idx + 1}/{bookPages.length}</span>
+          <button type="button" className="islam-chip" disabled={idx + step >= bookPages.length}
+                  onClick={() => setBookPageIdx(Math.min(bookPages.length - 1, idx + step))}>
+            Page {bookPages[idx + step]?.page ?? ''} →
           </button>
-          <span className="quran-seg">
-            <button type="button" aria-pressed={!bookSpread} className={!bookSpread ? 'active' : ''} onClick={() => setBookSpread(false)}>Single</button>
-            <button type="button" aria-pressed={bookSpread} className={bookSpread ? 'active' : ''} onClick={() => setBookSpread(true)}>Double</button>
-          </span>
+          {isWide && (
+            <span className="quran-seg">
+              <button type="button" aria-pressed={!bookSpread} className={!bookSpread ? 'active' : ''} onClick={() => setBookSpread(false)}>Single</button>
+              <button type="button" aria-pressed={bookSpread} className={bookSpread ? 'active' : ''}
+                      onClick={() => { setBookSpread(true); setBookPageIdx((i) => i - (i % 2)) }}>Double</button>
+            </span>
+          )}
         </div>
-        <div key={`${idx}-${bookSpread ? 'd' : 's'}`} className={`quran-book-pages${bookSpread ? ' double' : ''}`}>
+        <div key={`${idx}-${effectiveSpread ? 'd' : 's'}`} className={`quran-book-pages${effectiveSpread ? ' double' : ''}`}>
           {current && renderBookPage(current)}
           {nextPage && renderBookPage(nextPage)}
         </div>
@@ -899,10 +933,21 @@ export function QuranReader() {
     </article>
   )
 
-  /* ----- UI ----- */
-  return (
-    <div className={`quran-layout islam-fade${prefs.style === 'book' ? ' quran-layout-bookfull' : ''}`}>
-      <aside className="quran-rail" aria-label="Surah list">
+  const togglePlayStandalone = useCallback(() => {
+    if (nowPlaying != null) { stopPlayback(); return }
+    const from = resumePos && resumePos.surah === number ? resumePos.ayah : (playback.fromAyah || 1)
+    startRangePlayback(from, playback.toAyah || ayahList.length || 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nowPlaying, resumePos, number, playback.fromAyah, playback.toAyah, ayahList.length])
+
+  const railAside = (
+<aside className={`quran-rail${prefs.style === 'book' && effectiveSpread ? ' quran-rail-dock' : ''}${railOpen ? ' is-open' : ''}`} aria-label="Surah list">
+        <button type="button" className="quran-rail-slim-toggle" onClick={() => setRailOpen(true)}
+                aria-label="Open the surah list" title="Surahs">
+          <span className="quran-rail-slim-lines" aria-hidden="true">☰</span>
+          <span className="quran-rail-slim-num">{number}</span>
+          <span className="quran-rail-slim-name">{detail.data?.name_translit || `Surah ${number}`}</span>
+        </button>
         <div className="quran-rail-head">
           <label className="islam-input" style={{ height: 38 }}>
             <Icon name="search" size={15} />
@@ -910,6 +955,7 @@ export function QuranReader() {
               value={railQuery || ''} onChange={(e) => setRailQuery(e.target.value)}
               placeholder="Find a surah…" aria-label="Find a surah" />
           </label>
+          <button type="button" className="quran-rail-close" onClick={() => setRailOpen(false)} aria-label="Close surah list">×</button>
         </div>
         <div className="quran-rail-list" ref={railListRef} onScroll={rememberRailScroll}>
           {(surahs.data?.results ?? []).filter((s: any) => !railQuery || (s.name_translit || '').toLowerCase().includes(railQuery.toLowerCase()) || (s.name_en || '').toLowerCase().includes(railQuery.toLowerCase())).map((s) => (
@@ -917,6 +963,7 @@ export function QuranReader() {
               key={s.number}
               to={`/islam/quran/${s.number}`}
               className={`quran-rail-item${s.number === number ? ' is-active' : ''}`}
+              onClick={() => setRailOpen(false)}
             >
               <span className="quran-rail-num">{s.number}</span>
               <span className="quran-rail-text">
@@ -927,6 +974,95 @@ export function QuranReader() {
           ))}
         </div>
       </aside>
+  )
+
+  const railPortaled = (prefs.style === 'book' && effectiveSpread) || railOpen
+
+  const playbackPanel = (
+            <section className="quran-playback-panel" aria-label="Playback settings">
+              <div className="quran-playback-head">
+                <strong>Playback settings</strong>
+                <button type="button" className="islam-chip" onClick={() => setShowPlayback(false)}>Close</button>
+              </div>
+              <div className="quran-playback-grid">
+                <label>Starting verse
+                  <select className="islam-select" value={playback.fromAyah}
+                          onChange={(e) => setPlayback((p) => ({ ...p, fromAyah: Number(e.target.value) }))}
+                          aria-label="Starting verse">
+                    {ayahList.map((a: any) => (
+                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>Ending verse
+                  <select className="islam-select" value={playback.toAyah || ayahList.length}
+                          onChange={(e) => setPlayback((p) => ({ ...p, toAyah: Number(e.target.value) }))}
+                          aria-label="Ending verse">
+                    {ayahList.map((a: any) => (
+                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
+                    ))}
+                  </select>
+                </label>
+                <div className="quran-playback-row">
+                  <span>Pause between verses</span>
+                  <div className="quran-seg">
+                    {([[0, 'Straight'], [500, '0.5s'], [1000, '1s'], [2000, '2s'], [3000, '3s']] as const).map(([v, l]) => (
+                      <button key={v} type="button" aria-pressed={playback.pauseMs === v}
+                              className={playback.pauseMs === v ? 'active' : ''}
+                              onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="quran-playback-row">
+                  <span>Play speed</span>
+                  <div className="quran-seg">
+                    {([0.5, 0.75, 1, 1.25, 1.5, 1.75] as const).map((v) => (
+                      <button key={v} type="button" aria-pressed={playback.speed === v}
+                              className={playback.speed === v ? 'active' : ''}
+                              onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="quran-playback-row">
+                  <span>Play each verse</span>
+                  <div className="quran-seg">
+                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
+                      <button key={v} type="button" aria-pressed={playback.repeatAyah === v}
+                              className={playback.repeatAyah === v ? 'active' : ''}
+                              onClick={() => setPlayback((p) => ({ ...p, repeatAyah: v }))}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="quran-playback-row">
+                  <span>Play the range</span>
+                  <div className="quran-seg">
+                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
+                      <button key={v} type="button" aria-pressed={playback.repeatRange === v}
+                              className={playback.repeatRange === v ? 'active' : ''}
+                              onClick={() => setPlayback((p) => ({ ...p, repeatRange: v }))}>{l}</button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="quran-playback-actions">
+                <button type="button" className="islam-btn primary" disabled={!ayahList.length}
+                        onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || ayahList.length)}>
+                  <Icon name="play" size={15} /> Play Audio
+                </button>
+                <button type="button" className="islam-btn ghost" onClick={stopPlayback}>Stop</button>
+                <span className="quran-tool-note">Downloaded ayahs play offline too — no restart after network drops.</span>
+              </div>
+            </section>
+  )
+
+  /* ----- UI ----- */
+  return (
+    <div className={`quran-layout islam-fade${prefs.style === 'book' ? ` quran-layout-bookfull ${effectiveSpread ? 'book-double' : 'book-single'}` : ''}${railOpen ? ' rail-open' : ''}${immersiveActive ? ' is-immersive' : ''}`}
+         onPointerDownCapture={() => bumpDock()}>
+      {railOpen && (prefs.style === 'book' ? effectiveSpread : !isWide || immersiveActive) && (
+        createPortal(<button type="button" className="quran-rail-scrim" aria-label="Close surah list" onClick={() => setRailOpen(false)} />, document.body)
+      )}
+      {railPortaled ? createPortal(railAside, document.body) : railAside}
 
       <main ref={readerMainRef} className={`${viewClassMap[prefs.viewMode]} qstyle-${prefs.style}`} aria-label="Quran text"
             onPointerDownCapture={() => { if (immersiveActive) bumpChrome() }}>
@@ -1177,83 +1313,7 @@ export function QuranReader() {
             </section>
           )}
 
-          {showPlayback && (
-            <section className="quran-playback-panel" aria-label="Playback settings">
-              <div className="quran-playback-head">
-                <strong>Playback settings</strong>
-                <button type="button" className="islam-chip" onClick={() => setShowPlayback(false)}>Close</button>
-              </div>
-              <div className="quran-playback-grid">
-                <label>Starting verse
-                  <select className="islam-select" value={playback.fromAyah}
-                          onChange={(e) => setPlayback((p) => ({ ...p, fromAyah: Number(e.target.value) }))}
-                          aria-label="Starting verse">
-                    {ayahList.map((a: any) => (
-                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
-                    ))}
-                  </select>
-                </label>
-                <label>Ending verse
-                  <select className="islam-select" value={playback.toAyah || ayahList.length}
-                          onChange={(e) => setPlayback((p) => ({ ...p, toAyah: Number(e.target.value) }))}
-                          aria-label="Ending verse">
-                    {ayahList.map((a: any) => (
-                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
-                    ))}
-                  </select>
-                </label>
-                <div className="quran-playback-row">
-                  <span>Pause between verses</span>
-                  <div className="quran-seg">
-                    {([[0, 'Straight'], [500, '0.5s'], [1000, '1s'], [2000, '2s'], [3000, '3s']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.pauseMs === v}
-                              className={playback.pauseMs === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play speed</span>
-                  <div className="quran-seg">
-                    {([0.5, 0.75, 1, 1.25, 1.5, 1.75] as const).map((v) => (
-                      <button key={v} type="button" aria-pressed={playback.speed === v}
-                              className={playback.speed === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play each verse</span>
-                  <div className="quran-seg">
-                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.repeatAyah === v}
-                              className={playback.repeatAyah === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, repeatAyah: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play the range</span>
-                  <div className="quran-seg">
-                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.repeatRange === v}
-                              className={playback.repeatRange === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, repeatRange: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div className="quran-playback-actions">
-                <button type="button" className="islam-btn primary" disabled={!ayahList.length}
-                        onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || ayahList.length)}>
-                  <Icon name="play" size={15} /> Play Audio
-                </button>
-                <button type="button" className="islam-btn ghost" onClick={stopPlayback}>Stop</button>
-                <span className="quran-tool-note">Downloaded ayahs play offline too — no restart after network drops.</span>
-              </div>
-            </section>
-          )}
-
+          {showPlayback && playbackPanel}
           <div className="quran-main">
             {detail.loading && (
               <>
@@ -1413,6 +1473,163 @@ export function QuranReader() {
             </div>
           </div>
         )}
+
+        {immersiveActive && (
+          <div className="quran-edge-dock" aria-label="Reader shortcuts">
+            <button type="button" onClick={() => { bumpChrome(); setRailOpen(true) }} aria-label="Surah list" title="Surahs">☰</button>
+            <button type="button" aria-label={nowPlaying != null && !paused ? 'Pause recitation' : 'Play recitation'}
+                    onClick={() => {
+                      bumpChrome()
+                      if (nowPlaying != null) {
+                        const a = ayahList.find((x: any) => x.number === nowPlaying)
+                        if (a) playAyah(a)
+                      } else togglePlayStandalone()
+                    }}>
+              <Icon name={nowPlaying != null && !paused ? 'pause' : 'play'} size={17} />
+            </button>
+            <button type="button" aria-label="Reader settings" title="Settings"
+                    onClick={() => { bumpChrome(); if (!isWide) setMobileSheet(true) }}>⚙</button>
+            <button type="button" onClick={() => { bumpChrome(); toggleImmersive() }} aria-label="Exit immersive view" title="Exit">
+              <Icon name="expand" size={16} />
+            </button>
+          </div>
+        )}
+
+        {createPortal((
+        <div className={`quran-phone-dock${dockIdle && !mobileSheet ? ' is-idle' : ''}`}
+             onPointerEnter={() => bumpDock()} onPointerDown={() => bumpDock()}
+             role="toolbar" aria-label="Reader controls">
+          <button type="button" className="quran-phone-dock-btn" onClick={() => setRailOpen(true)} aria-label="Surah list">
+            <span aria-hidden="true">☰</span><small>Surahs</small>
+          </button>
+          <button type="button" className="quran-phone-dock-btn" onClick={() => setMobileSheet(true)} aria-label="Reading and playback settings">
+            <span aria-hidden="true">⚙</span><small>Settings</small>
+          </button>
+          <button type="button" className="quran-phone-dock-play" onClick={togglePlayStandalone}
+                  aria-label={nowPlaying != null ? 'Stop recitation' : 'Play recitation'}>
+            <Icon name={nowPlaying != null && !paused ? 'pause' : 'play'} size={18} />
+            <span>{nowPlaying != null ? `Ayah ${nowPlaying}` : 'Play'}</span>
+          </button>
+          <button type="button" className="quran-phone-dock-btn" onClick={() => setMobileSheet(true)} aria-label="Text size and display settings">
+            <span aria-hidden="true" className="quran-phone-dock-aa">Aa</span><small>Display</small>
+          </button>
+        </div>
+        ), document.body)}
+
+        {mobileSheet && createPortal((
+          <div className="quran-mobile-sheet-scrim" onClick={() => setMobileSheet(false)}>
+            <div className="quran-mobile-sheet" role="dialog" aria-label="Reading and playback settings"
+                 onClick={(e) => e.stopPropagation()}>
+              <div className="quran-mobile-sheet-head">
+                <strong>Reading &amp; playback</strong>
+                <button type="button" className="islam-chip" onClick={() => setMobileSheet(false)} aria-label="Close settings">×</button>
+              </div>
+
+              <section className="quran-mobile-group">
+                <h3>Reciter &amp; translation</h3>
+                <label className="quran-sheet-row">
+                  <span>Reciter</span>
+                  <select className="islam-select" value={reciter} onChange={(e) => setReciter(e.target.value)} aria-label="Choose a reciter">
+                    {(reciters.data?.results ?? []).map((r: any) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="quran-sheet-row">
+                  <span>Translation</span>
+                  <select className="islam-select" value={translation} onChange={(e) => setTranslation(e.target.value)} aria-label="Choose a translation">
+                    {(editions.data?.results ?? []).filter((e) => e.kind === 'translation').map((e) => (
+                      <option key={e.slug} value={e.slug}>
+                        {LANGUAGE_LABEL[e.language] || e.language.toUpperCase()} — {e.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="button" className={`islam-chip${tafsirOn ? ' accent' : ''}`} style={{ cursor: 'pointer' }}
+                        aria-pressed={tafsirOn} onClick={() => setTafsirOn((v) => !v)}>
+                  <Icon name="scroll" size={13} /> Tafsir al-Muyassar
+                </button>
+              </section>
+
+              <section className="quran-mobile-group">
+                <h3>What to show</h3>
+                <div className="quran-seg quran-mobile-seg" role="group" aria-label="Content to show">
+                  {([['arabic', 'Arabic'], ['arabic-translation', 'Arabic + Translation'], ['arabic-translit', 'Arabic + Transliteration'], ['translation-only', 'Translation only']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={prefs.layout === v}
+                            className={prefs.layout === v ? 'active' : ''}
+                            onClick={() => { setLayout(v); if (v !== 'arabic' && prefs.style === 'book') setStyle('web') }}>{l}</button>
+                  ))}
+                </div>
+                <h3>Reading style</h3>
+                <div className="quran-seg quran-mobile-seg" role="group" aria-label="Reading style">
+                  {([['web', 'Web'], ['mushaf', 'Mushaf page'], ['book', 'Book'], ['color', 'Colour'], ['bw', 'Black & white']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={prefs.style === v}
+                            className={prefs.style === v ? 'active' : ''}
+                            onClick={() => setStyle(v)}>{l}</button>
+                  ))}
+                </div>
+                {prefs.style === 'book' && (
+                  <>
+                    <h3>Book design</h3>
+                    <div className="quran-seg quran-mobile-seg" role="group" aria-label="Mushaf page design">
+                      {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
+                        <button key={v} type="button" aria-pressed={prefs.bookTheme === v}
+                                className={prefs.bookTheme === v ? 'active' : ''}
+                                onClick={() => setBookTheme(v)}>{l}</button>
+                      ))}
+                    </div>
+                    {isWide && (
+                      <div className="quran-seg quran-mobile-seg" role="group" aria-label="Book spread">
+                        <button type="button" aria-pressed={!bookSpread} className={!bookSpread ? 'active' : ''} onClick={() => setBookSpread(false)}>Single page</button>
+                        <button type="button" aria-pressed={bookSpread} className={bookSpread ? 'active' : ''}
+                                onClick={() => { setBookSpread(true); setBookPageIdx((i) => i - (i % 2)) }}>Double page</button>
+                      </div>
+                    )}
+                  </>
+                )}
+                <h3>View</h3>
+                <div className="quran-seg quran-mobile-seg" role="group" aria-label="Page view">
+                  {([['page', 'Page'], ['dual', 'Spread'], ['modern', 'Modern']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={prefs.viewMode === v}
+                            className={prefs.viewMode === v ? 'active' : ''}
+                            onClick={() => toggleView(v)}>{l}</button>
+                  ))}
+                </div>
+                <h3>Text size · {fontPx}px</h3>
+                <div className="quran-fontrow quran-mobile-fontrow">
+                  <button type="button" onClick={() => setFontPx(Math.max(20, fontPx - 2))} aria-label="Smaller Arabic text">A−</button>
+                  <input type="range" min={20} max={48} value={fontPx}
+                         onChange={(e) => setFontPx(Number(e.target.value))} aria-label="Arabic text size" />
+                  <button type="button" onClick={() => setFontPx(Math.min(48, fontPx + 2))} aria-label="Larger Arabic text">A+</button>
+                </div>
+              </section>
+
+              <section className="quran-mobile-group">
+                <div className="quran-mobile-sheet-head" style={{ marginBottom: 0 }}>
+                  <h3 style={{ margin: 0 }}>Playback settings</h3>
+                  <button type="button" className="islam-chip" aria-expanded={showPlayback}
+                          onClick={() => setShowPlayback((v) => !v)}>{showPlayback ? 'Hide' : 'Show'}</button>
+                </div>
+                {showPlayback && playbackPanel}
+                <div className="quran-playback-actions">
+                  <button type="button" className="islam-btn ghost" disabled={download.busy || !ayahList.length} onClick={downloadSurah}>
+                    <Icon name="download" size={14} />{' '}
+                    {download.busy ? `Downloading ${download.done}/${download.total}…` : downloadedCount > 0 ? `Offline: ${downloadedCount} ayahs` : 'Download for offline'}
+                  </button>
+                  <button type="button" className="islam-btn ghost" onClick={toggleImmersive}>
+                    <Icon name="expand" size={14} /> Immerse
+                  </button>
+                </div>
+              </section>
+
+              <button type="button" className="quran-mobile-playbig" onClick={togglePlayStandalone}
+                      aria-label={nowPlaying != null ? 'Stop recitation' : 'Play audio'}>
+                <Icon name={nowPlaying != null && !paused ? 'pause' : 'play'} size={18} />
+                {nowPlaying != null ? 'Stop' : 'Play Audio'}
+              </button>
+            </div>
+          </div>
+        ), document.body)}
       </main>
     </div>
   )

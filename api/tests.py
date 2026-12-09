@@ -585,3 +585,91 @@ class NotificationLinkTests(TestCase):
         self.client.force_login(self.user)
         r = self.client.get('/api/v1/notifications?limit=5')
         self.assertEqual(r.json()['results'][0]['link'], '/notifications')
+
+
+class PublicCbtFlowTests(TestCase):
+    """The TypeScript public exam: start -> begin -> autosave -> submit,
+    graded server-side; answer keys never appear before submission."""
+
+    def setUp(self):
+        self.c = Client()
+        SiteSettings.objects.create(cbt_enabled=True)
+        self.course = CBTCourse.objects.create(
+            name='Fiqh Basics', slug='fiqh-basics', icon='📘')
+        for i in range(6):
+            QuestionBank.objects.create(
+                course=self.course, question_text=f'Question {i + 1}?',
+                option_a='Right', option_b='Wrong B', option_c='Wrong C', option_d='Wrong D',
+                correct_option='a', difficulty='easy', topic='Salah', is_active=True)
+
+    def _start(self):
+        return self.c.post('/api/v1/cbt/start', data=json.dumps({
+            'course': 'fiqh-basics', 'difficulty': 'mixed', 'num_questions': 5,
+            'student_name': 'Test Student', 'student_email': 'test@example.com',
+        }), content_type='application/json')
+
+    def test_full_flow_grades_and_saves_attempt(self):
+        r = self._start()
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        payload = r.json()
+        key = payload['session_key']
+        self.assertEqual(len(payload['questions']), 5)
+        self.assertIsNone(payload['started_at'])
+        blob = json.dumps(payload)
+        self.assertNotIn('correct_option', blob)
+        self.assertNotIn('explanation', blob)
+
+        r = self.c.post(f'/api/v1/cbt/{key}/begin', data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        begun = r.json()
+        self.assertIsNotNone(begun['started_at'])
+        self.assertGreater(begun['time_limit_seconds'], 0)
+
+        first = begun['questions'][0]
+        r = self.c.post(f'/api/v1/cbt/{key}/answers', data=json.dumps({
+            'answers': {str(first['id']): 'a'}, 'flagged': [first['id']],
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['answered'], 1)
+
+        state = self.c.get(f'/api/v1/cbt/{key}/state')
+        self.assertEqual(state.status_code, 200)
+        saved = {q['id']: q for q in state.json()['questions']}[first['id']]
+        self.assertEqual(saved['saved_answer'], 'a')
+        self.assertTrue(saved['flagged'])
+
+        answers = {str(q['id']): 'a' for q in begun['questions']}
+        r = self.c.post(f'/api/v1/cbt/{key}/submit', data=json.dumps({
+            'answers': answers, 'flagged': [first['id']],
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        result = r.json()
+        self.assertEqual(result['score'], result['total'])
+        self.assertEqual(result['percentage'], 100.0)
+        self.assertEqual(len(result['review']), 5)
+        self.assertEqual(result['review'][0]['correct_option'], 'a')
+
+        from academics.models import CBTAttempt
+        self.assertEqual(CBTAttempt.objects.count(), 1)
+
+        # Session is consumed by submission.
+        self.assertEqual(self.c.get(f'/api/v1/cbt/{key}/state').status_code, 404)
+
+    def test_tab_switch_warning_at_threshold(self):
+        key = self._start().json()['session_key']
+        self.c.post(f'/api/v1/cbt/{key}/begin', data='{}', content_type='application/json')
+        flags = []
+        for _ in range(3):
+            r = self.c.post(f'/api/v1/cbt/{key}/tab-switch', data='{}', content_type='application/json')
+            flags.append(r.json()['should_warn'])
+        self.assertEqual(flags, [False, False, True])
+
+    def test_start_validation_and_disabled(self):
+        r = self.c.post('/api/v1/cbt/start', data=json.dumps({
+            'course': 'fiqh-basics', 'num_questions': 5,
+            'student_name': '', 'student_email': 'not-an-email',
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+
+        SiteSettings.objects.update(cbt_enabled=False)
+        self.assertEqual(self._start().status_code, 403)

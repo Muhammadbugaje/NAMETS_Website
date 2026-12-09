@@ -81,12 +81,23 @@ export interface Hadith {
   collection_name: string
   number: number
   chapter: string
+  chapter_number?: number
+  chapter_title_ar?: string
   arabic: string
   translation: string
   grade: string
   graded_by: string
   is_publishable: boolean
   source_url: string
+  narrator?: string
+  matn_ar?: string
+  isnad_ar?: string
+  post_ar?: string
+  matn_en?: string
+  isnad_en?: string
+  post_en?: string
+  prev_number?: number | null
+  next_number?: number | null
 }
 
 export interface HadithPage {

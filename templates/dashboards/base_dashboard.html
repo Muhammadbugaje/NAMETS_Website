@@ -1033,6 +1033,9 @@
             {% if perms.academics.view_cbtcourse or perms.academics.view_questionbank %}
             <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;">🧠 CBT</li>
             <li><a href="{% url 'academics:admin_cbt_dashboard' %}" class="{% if request.path == '/academics/admin/cbt/' %}active{% endif %}"><i class="fas fa-brain"></i> CBT Dashboard</a></li>
+            {% if perms.academics.view_questionbank or user.is_superuser %}
+            <li><a href="/dashboard/cbt-studio/"><i class="fas fa-brain"></i> CBT Studio (TS)</a></li>
+            {% endif %}
             {% if perms.academics.view_cbtcourse %}
             <li><a href="{% url 'academics:admin_cbt_course_list' %}" class="{% if '/academics/admin/cbt/courses/' in request.path %}active{% endif %}"><i class="fas fa-book-open"></i> CBT Courses</a></li>
             {% endif %}

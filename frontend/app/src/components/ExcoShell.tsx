@@ -14,6 +14,7 @@ const TITLES: Record<string, { eyebrow: string; title: string }> = {
   '/settings-studio': { eyebrow: 'Workspace', title: 'Settings' },
   '/executives-studio': { eyebrow: 'Community', title: 'Executives & manifestos' },
   '/roles-studio': { eyebrow: 'Access', title: 'Roles & permissions' },
+  '/cbt-studio': { eyebrow: 'Academics', title: 'CBT Studio' },
 }
 
 interface NavItem { to: string; icon: string; label: string; note?: string; external?: boolean }
@@ -91,6 +92,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
         ...(canData ? [{ to: '/dashboard/datahub/', icon: 'fas fa-database', label: 'Data Hub', note: 'ZIP · audit', external: true }] : []),
         ...(canRoles ? [{ to: '/roles-studio', icon: 'fas fa-key', label: 'Roles & permissions' }] : []),
         ...(canSettings ? [{ to: '/settings-studio', icon: 'fas fa-sliders', label: 'Workspace settings' }] : []),
+        { to: '/cbt-studio', icon: 'fas fa-brain', label: 'CBT Studio', note: 'Question bank' },
       ],
     },
   ]

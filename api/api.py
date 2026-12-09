@@ -572,12 +572,23 @@ def cbt_home(request):
         CBTCourse.objects.filter(is_active=True)
         .annotate(q_total=Count('questions', filter=MQ(questions__is_active=True)))
         .filter(q_total__gte=1).order_by('order', 'name'))
+    topics_map = {}
+    if st and getattr(st, 'cbt_allow_topic_filter', False):
+        topic_rows = (QuestionBank.objects.filter(is_active=True, course__in=list(courses))
+                      .exclude(topic='')
+                      .values('course_id', 'topic')
+                      .annotate(n=Count('id')).order_by('-n'))
+        for row in topic_rows:
+            bucket = topics_map.setdefault(row['course_id'], [])
+            if len(bucket) < 40:
+                bucket.append({'topic': row['topic'], 'count': row['n']})
     return {
         'enabled': True,
         'courses': [{'id': c.pk, 'name': c.name, 'slug': getattr(c, 'slug', ''),
                      'description': getattr(c, 'description', ''),
                      'icon': getattr(c, 'icon', '') or '📘',
-                     'questions': c.q_total} for c in courses],
+                     'questions': c.q_total,
+                     'topics': topics_map.get(c.pk, [])} for c in courses],
         'total_questions': QuestionBank.objects.filter(
             is_active=True, course__is_active=True).count(),
         'options': {
@@ -1205,6 +1216,116 @@ def admin_tutorial_enrollments(request, q: str = ''):
 # ---------------------------------------------------------------------------
 # CBT (auth required; answer keys NEVER leave the server — A-005)
 # ---------------------------------------------------------------------------
+def _can_cbt_admin(user):
+    return _has_office_permission(user, 'academics.view_questionbank')
+
+
+@api.get('/admin/cbt/overview', response=dict, auth=AUTH)
+def admin_cbt_overview(request):
+    """CBT question-bank health for the portal studio (mirrors the Django
+    CBT dashboard numbers: courses, difficulty mix, per-course counts,
+    low-performing questions)."""
+    if not _can_cbt_admin(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.db.models import Avg, Count, Q as DjQ, Sum
+    from academics.models import CBTCourse, CBTAttempt, QuestionBank
+
+    courses = []
+    for c in (CBTCourse.objects.annotate(
+            q_count=Count('questions', filter=DjQ(questions__is_active=True)),
+            q_total=Count('questions'),
+            att=Count('attempts'))
+            .order_by('order', 'name')):
+        courses.append({
+            'id': c.pk, 'name': c.name, 'slug': c.slug, 'icon': c.icon,
+            'is_active': c.is_active, 'questions': c.q_count,
+            'questions_total': c.q_total, 'attempts': c.att,
+        })
+    agg = QuestionBank.objects.aggregate(ans=Sum('times_answered'), cor=Sum('times_correct'))
+    rate = round(agg['cor'] * 100 / agg['ans'], 1) if agg['ans'] else None
+    low = []
+    for q in (QuestionBank.objects.filter(is_active=True, times_answered__gte=5)
+              .order_by('times_correct', '-times_answered')[:60]):
+        pct = q.correct_rate
+        if pct is not None and pct < 40:
+            low.append({
+                'id': q.pk, 'text': q.question_text[:160], 'course': q.course.name,
+                'topic': q.topic, 'difficulty': q.difficulty,
+                'attempts': q.times_answered, 'correct_pct': pct,
+            })
+        if len(low) >= 15:
+            break
+    low.sort(key=lambda r: r['correct_pct'])
+    return {
+        'stats': {
+            'courses': CBTCourse.objects.count(),
+            'active_courses': CBTCourse.objects.filter(is_active=True).count(),
+            'questions': QuestionBank.objects.count(),
+            'active_questions': QuestionBank.objects.filter(is_active=True).count(),
+            'attempts': CBTAttempt.objects.count(),
+            'avg_correct_rate': rate,
+            'needs_review': len(low),
+        },
+        'difficulty': {
+            'easy': QuestionBank.objects.filter(is_active=True, difficulty='easy').count(),
+            'medium': QuestionBank.objects.filter(is_active=True, difficulty='medium').count(),
+            'hard': QuestionBank.objects.filter(is_active=True, difficulty='hard').count(),
+        },
+        'courses': courses,
+        'low_performers': low,
+    }
+
+
+@api.get('/admin/cbt/questions', response=dict, auth=AUTH)
+def admin_cbt_questions(request, q: str = '', course: int = 0, difficulty: str = ''):
+    if not _can_cbt_admin(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from academics.models import QuestionBank
+    qs = QuestionBank.objects.select_related('course').order_by('-updated_at')
+    if course:
+        qs = qs.filter(course_id=course)
+    if difficulty in ('easy', 'medium', 'hard'):
+        qs = qs.filter(difficulty=difficulty)
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(Q(question_text__icontains=q) | Q(topic__icontains=q))
+    rows = [{
+        'id': x.pk, 'text': x.question_text[:220], 'course': x.course.name,
+        'course_id': x.course_id, 'topic': x.topic, 'difficulty': x.difficulty,
+        'is_active': x.is_active, 'source': x.source,
+        'attempts': x.times_answered, 'correct_pct': x.correct_rate,
+    } for x in qs[:150]]
+    return {'results': rows}
+
+
+@api.post('/admin/cbt/course/{course_id}/toggle', response=dict, auth=AUTH)
+def admin_cbt_course_toggle(request, course_id: int):
+    if not _can_cbt_admin(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from academics.models import CBTCourse
+    data = _json_payload(request) or {}
+    course = CBTCourse.objects.filter(pk=course_id).first()
+    if course is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    course.is_active = bool(data.get('is_active', not course.is_active))
+    course.save(update_fields=['is_active'])
+    return {'saved': True, 'id': course.pk, 'is_active': course.is_active}
+
+
+@api.post('/admin/cbt/question/{question_id}/toggle', response=dict, auth=AUTH)
+def admin_cbt_question_toggle(request, question_id: int):
+    if not _can_cbt_admin(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from academics.models import QuestionBank
+    data = _json_payload(request) or {}
+    question = QuestionBank.objects.filter(pk=question_id).first()
+    if question is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    question.is_active = bool(data.get('is_active', not question.is_active))
+    question.save(update_fields=['is_active'])
+    return {'saved': True, 'id': question.pk, 'is_active': question.is_active}
+
+
 @api.get('/cbt/courses', response=dict, auth=AUTH)
 def cbt_courses(request, limit: int = 50, offset: int = 0):
     qs = (
@@ -1243,6 +1364,335 @@ def cbt_questions(request, course: str, limit: int = 100, offset: int = 0):
         for q in page['results']
     ]
     return page
+
+
+# ---------------------------------------------------------------------------
+# Public CBT taking flow (TypeScript exam; answer keys never leave the server)
+#
+# The public test used to be a Django session + template round trip. These
+# endpoints keep the same server-side grading (academics.cbt_views helpers)
+# but the SPA drives setup -> pretest -> timed test -> result in one page.
+# Test state lives in a DB-backed Django session under an opaque key the
+# client echoes back, so answer autosave/resume works across workers and
+# the correct_option never appears in any payload.
+# ---------------------------------------------------------------------------
+def _cbt_store_new(payload, ttl):
+    from django.contrib.sessions.backends.db import SessionStore
+    store = SessionStore()
+    store['cbt'] = payload
+    store.create()
+    store.set_expiry(max(120, int(ttl)))
+    store.save()
+    return store.session_key
+
+
+def _cbt_store_get(key):
+    if not key:
+        return None
+    from django.contrib.sessions.backends.db import SessionStore
+    try:
+        data = SessionStore(session_key=key).get('cbt')
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _cbt_store_put(key, payload, ttl):
+    from django.contrib.sessions.backends.db import SessionStore
+    store = SessionStore(session_key=key)
+    store['cbt'] = payload
+    store.set_expiry(max(120, int(ttl)))
+    store.save()
+
+
+def _cbt_store_del(key):
+    from django.contrib.sessions.backends.db import SessionStore
+    try:
+        SessionStore(session_key=key).delete()
+    except Exception:
+        pass
+
+
+def _cbt_detect_user(request):
+    user = getattr(request, 'user', None)
+    if user is not None and getattr(user, 'is_authenticated', False):
+        return user
+    header = request.META.get('HTTP_AUTHORIZATION', '') or ''
+    if header.lower().startswith('bearer '):
+        token = header[7:].strip()
+        for auth in AUTH:
+            authenticate = getattr(auth, 'authenticate', None)
+            if not callable(authenticate):
+                continue
+            try:
+                candidate = authenticate(request, token)
+            except Exception:
+                continue
+            if candidate is not None and getattr(candidate, 'is_authenticated', False):
+                return candidate
+    return None
+
+
+def _cbt_questions_payload(test):
+    rows = {q.id: q for q in QuestionBank.objects.filter(id__in=test['question_ids'])}
+    answers = test.get('answers') or {}
+    flagged = set(test.get('flagged') or [])
+    out = []
+    for qid in test['question_ids']:
+        q = rows.get(qid)
+        if not q:
+            continue
+        out.append({
+            'id': q.id, 'text': q.question_text,
+            'options': {'a': q.option_a, 'b': q.option_b, 'c': q.option_c, 'd': q.option_d},
+            'difficulty': q.difficulty, 'topic': q.topic,
+            'allocated_seconds': int((test.get('allocations') or {}).get(str(q.id), 0) or 0),
+            'saved_answer': answers.get(str(qid)),
+            'flagged': q.id in flagged,
+        })
+    return out
+
+
+def _cbt_public_payload(key, test):
+    from academics.cbt_views import _cbt_flag, _cbt_tab_switch_threshold, _test_is_expired
+    course = CBTCourse.objects.filter(id=test.get('course_id')).first()
+    return {
+        'session_key': key,
+        'course': ({
+            'id': course.id, 'name': course.name, 'slug': course.slug,
+            'icon': course.icon or '📘', 'description': course.description or '',
+            'instructions': getattr(course, 'instructions', '') or '',
+        } if course else None),
+        'difficulty': test.get('difficulty', 'mixed'),
+        'topic': test.get('topic', ''),
+        'timing_mode': test.get('timing_mode', 'per_question'),
+        'started_at': test.get('started_at'),
+        'time_limit_seconds': int(test.get('time_limit_seconds') or 0),
+        'tab_warning_threshold': _cbt_tab_switch_threshold(),
+        'tab_switches': int(test.get('tab_switches') or 0),
+        'expired': bool(test.get('started_at') and _test_is_expired(test)),
+        'pretest': {
+            'verse': _cbt_flag('cbt_pre_test_verse', '') or '',
+            'message': _cbt_flag('cbt_pre_test_message', '') or '',
+        },
+        'questions': _cbt_questions_payload(test),
+    }
+
+
+def _cbt_ttl_for(test, extra=1800):
+    from academics.cbt_views import _cbt_grace_seconds
+    return int(test.get('time_limit_seconds') or 1200) + int(_cbt_grace_seconds()) + extra
+
+
+def _cbt_clean_answers(test, raw_answers):
+    valid_ids = {str(qid) for qid in test.get('question_ids') or []}
+    cleaned = {}
+    for key, value in (raw_answers or {}).items():
+        key = str(key)
+        if key not in valid_ids:
+            continue
+        letter = str(value or '').strip().lower()
+        cleaned[key] = letter if letter in ('a', 'b', 'c', 'd') else None
+    return cleaned
+
+
+@api.post('/cbt/start', response=dict, auth=None)
+def cbt_public_start(request):
+    from academics.cbt_views import (
+        _build_question_pool, _pick_random_questions, _cbt_allocations,
+        _cbt_allow_difficulty, _cbt_allow_topic, _cbt_default_count,
+        _cbt_enabled, _cbt_max_questions, _cbt_min_questions,
+        _cbt_time_limit_seconds, _cbt_timing_mode,
+    )
+    if not _cbt_enabled():
+        return api.create_response(request, {'detail': 'CBT is currently disabled.'}, status=403)
+    data = _json_payload(request) or {}
+    course_slug = str(data.get('course') or '').strip()
+    course = CBTCourse.objects.filter(slug=course_slug, is_active=True).first()
+    if not course:
+        return api.create_response(request, {'detail': 'Please select a valid course.'}, status=400)
+    student_name = str(data.get('student_name') or '').strip()
+    student_email = str(data.get('student_email') or '').strip()
+    if not student_name:
+        return api.create_response(request, {'detail': 'Please enter your full name.'}, status=400)
+    if '@' not in student_email or '.' not in student_email.rsplit('@', 1)[-1]:
+        return api.create_response(request, {'detail': 'Please enter a valid email address.'}, status=400)
+    try:
+        num_questions = int(data.get('num_questions') or _cbt_default_count())
+    except (TypeError, ValueError):
+        num_questions = _cbt_default_count()
+    num_questions = max(_cbt_min_questions(), min(_cbt_max_questions(), num_questions))
+    difficulty = str(data.get('difficulty') or 'mixed').strip().lower()
+    if difficulty not in ('easy', 'medium', 'hard', 'mixed') or not _cbt_allow_difficulty():
+        difficulty = 'mixed'
+    topic = str(data.get('topic') or '').strip() if _cbt_allow_topic() else ''
+    pool = _build_question_pool(course, difficulty=difficulty, topic=topic)
+    if not pool:
+        return api.create_response(
+            request, {'detail': 'No questions are available for that selection. Try different filters.'}, status=400)
+    if len(pool) < num_questions:
+        num_questions = len(pool)
+    question_ids = _pick_random_questions(pool, num_questions)
+    test = {
+        'course_id': course.id, 'course_slug': course.slug,
+        'difficulty': difficulty, 'topic': topic,
+        'num_questions': num_questions,
+        'time_limit_seconds': 0, 'timing_mode': _cbt_timing_mode(),
+        'allocations': _cbt_allocations(question_ids),
+        'started_at': None, 'question_ids': question_ids,
+        'answers': {}, 'flagged': [], 'tab_switches': 0, 'warning_shown': False,
+        'student_name': student_name[:200], 'student_email': student_email[:254],
+    }
+    provisional = _cbt_time_limit_seconds(course, question_ids)
+    key = _cbt_store_new(test, provisional + 3600)
+    return _cbt_public_payload(key, test)
+
+
+@api.post('/cbt/{session_key}/begin', response=dict, auth=None)
+def cbt_public_begin(request, session_key: str):
+    from django.utils import timezone as dj_timezone
+    from academics.cbt_views import _cbt_allocations, _cbt_enabled, _cbt_time_limit_seconds
+    if not _cbt_enabled():
+        return api.create_response(request, {'detail': 'CBT is currently disabled.'}, status=403)
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    if not test.get('started_at'):
+        course = CBTCourse.objects.filter(id=test.get('course_id')).first()
+        test['allocations'] = _cbt_allocations(test['question_ids'])
+        test['time_limit_seconds'] = _cbt_time_limit_seconds(course, test['question_ids'])
+        test['started_at'] = dj_timezone.now().isoformat()
+        _cbt_store_put(session_key, test, _cbt_ttl_for(test))
+    return _cbt_public_payload(session_key, test)
+
+
+@api.get('/cbt/{session_key}/state', response=dict, auth=None)
+def cbt_public_state(request, session_key: str):
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    return _cbt_public_payload(session_key, test)
+
+
+@api.post('/cbt/{session_key}/answers', response=dict, auth=None)
+def cbt_public_answers(request, session_key: str):
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    data = _json_payload(request) or {}
+    answers = dict(test.get('answers') or {})
+    answers.update(_cbt_clean_answers(test, data.get('answers')))
+    test['answers'] = answers
+    valid_ids = {int(q) for q in test.get('question_ids') or []}
+    if isinstance(data.get('flagged'), list):
+        test['flagged'] = [int(f) for f in data['flagged'] if str(f).isdigit() and int(f) in valid_ids]
+    _cbt_store_put(session_key, test, _cbt_ttl_for(test))
+    answered = sum(1 for v in answers.values() if v)
+    return {'saved': True, 'answered': answered}
+
+
+@api.post('/cbt/{session_key}/tab-switch', response=dict, auth=None)
+def cbt_public_tab_switch(request, session_key: str):
+    from academics.cbt_views import _cbt_tab_switch_threshold
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired.'}, status=404)
+    data = _json_payload(request) or {}
+    try:
+        delta = max(1, min(5, int(data.get('delta') or 1)))
+    except (TypeError, ValueError):
+        delta = 1
+    test['tab_switches'] = int(test.get('tab_switches') or 0) + delta
+    threshold = _cbt_tab_switch_threshold()
+    should_warn = test['tab_switches'] >= threshold and not test.get('warning_shown')
+    if should_warn:
+        test['warning_shown'] = True
+    _cbt_store_put(session_key, test, _cbt_ttl_for(test))
+    return {
+        'ok': True, 'switches': test['tab_switches'], 'threshold': threshold,
+        'should_warn': should_warn,
+    }
+
+
+@api.post('/cbt/{session_key}/submit', response=dict, auth=None)
+def cbt_public_submit(request, session_key: str):
+    from django.utils import timezone as dj_timezone
+    from academics.cbt_views import (
+        _canned_report, _cbt_allow_retake, _cbt_enabled,
+        _cbt_show_answers, _grade_test, _increment_question_stats, _test_is_expired,
+        _test_seconds_elapsed,
+    )
+    if not _cbt_enabled():
+        return api.create_response(request, {'detail': 'CBT is currently disabled.'}, status=403)
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    data = _json_payload(request) or {}
+    answers = dict(test.get('answers') or {})
+    answers.update(_cbt_clean_answers(test, data.get('answers')))
+    valid_ids = [int(q) for q in test.get('question_ids') or []]
+    flagged_ids = []
+    if isinstance(data.get('flagged'), list):
+        flagged_ids = [int(f) for f in data['flagged'] if str(f).isdigit() and int(f) in set(valid_ids)]
+    result_core = _grade_test(test, answers)
+    questions = {q.id: q for q in QuestionBank.objects.filter(id__in=valid_ids)}
+    _increment_question_stats(valid_ids, answers, questions)
+    course = CBTCourse.objects.filter(id=test.get('course_id')).first()
+    show_answers = _cbt_show_answers()
+    review = []
+    if show_answers:
+        flagged_set = set(flagged_ids)
+        for qid in valid_ids:
+            q = questions.get(qid)
+            if not q:
+                continue
+            your = answers.get(str(qid))
+            review.append({
+                'id': q.id, 'text': q.question_text,
+                'options': {'a': q.option_a, 'b': q.option_b, 'c': q.option_c, 'd': q.option_d},
+                'difficulty': q.difficulty, 'topic': q.topic,
+                'your_answer': your, 'correct_option': q.correct_option,
+                'is_correct': your == q.correct_option,
+                'explanation': q.explanation or '', 'flagged': q.id in flagged_set,
+            })
+    result = {
+        'course_id': test.get('course_id'),
+        'course_name': course.name if course else '—',
+        'course_slug': course.slug if course else '',
+        'difficulty': test.get('difficulty', 'mixed'),
+        'score': result_core['score'], 'total': result_core['total'],
+        'percentage': result_core['percentage'], 'band': result_core['band'],
+        'per_difficulty': result_core['per_difficulty'],
+        'per_topic': result_core['per_topic'],
+        'flagged_ids': flagged_ids,
+        'time_taken_seconds': _test_seconds_elapsed(test) if test.get('started_at') else 0,
+        'time_limit_seconds': int(test.get('time_limit_seconds') or 0),
+        'expired': bool(test.get('started_at') and _test_is_expired(test)),
+        'submitted_at': dj_timezone.now().isoformat(),
+        'show_answers': show_answers, 'allow_retake': _cbt_allow_retake(),
+        'review': review,
+    }
+    result['report'] = _canned_report({
+        'band': result['band'],
+        'student_name': test.get('student_name', ''),
+    })
+    try:
+        from academics.models import CBTAttempt
+        user = _cbt_detect_user(request)
+        CBTAttempt.objects.create(
+            user=user if (user is not None and getattr(user, 'is_authenticated', False)) else None,
+            student_email=(test.get('student_email') or '')[:254],
+            student_name=(test.get('student_name') or '')[:200],
+            course=course, course_name=(course.name if course else '')[:200],
+            score=result['score'], total=result['total'],
+            percentage=result['percentage'], difficulty=result['difficulty'],
+        )
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('Public CBT attempt save failed')
+    _cbt_store_del(session_key)
+    result_key = _cbt_store_new(result, 1800)
+    return {**result, 'result_key': result_key}
 
 
 # ---------------------------------------------------------------------------

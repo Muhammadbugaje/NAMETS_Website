@@ -515,6 +515,70 @@ export default {
         });
       }
     }
+    // Legacy Django-rendered public pages now live in the TypeScript app:
+    // send those paths to their /app/ equivalents (portal/admin paths,
+    // auth email flows and file downloads are untouched).
+    const LEGACY_PUBLIC = [
+      ['/django-home/', '/app/'],
+      ['/academics/competition-results/', '/app/competition-results/'],
+      ['/academics/islamiyya/register/', '/app/academics/islamiyya/register/'],
+      ['/academics/islamiyya/status/', '/app/academics/islamiyya/status/'],
+      ['/academics/islamiyya/dashboard/', '/app/dashboard'],
+      ['/academics/islamiyya/', '/app/academics/islamiyya/'],
+      ['/academics/tutorials/', '/app/academics/tutorials/'],
+      ['/academics/courses/', '/app/academics/courses/'],
+      ['/academics/exams/', '/app/academics/exams/'],
+      ['/academics/results/', '/app/academics/exams/'],
+      ['/academics/resources/', '/app/resources/'],
+      ['/academics/submit-resource/', '/app/resources/submit/'],
+      ['/academics/cbt/', '/app/academics/cbt/'],
+      ['/academics/', '/app/courses/'],
+      ['/events/upcoming/', '/app/events/'],
+      ['/events/past/', '/app/events/'],
+      ['/events/', '/app/events/'],
+      ['/gallery/', '/app/gallery/'],
+      ['/patrons/', '/app/patrons/'],
+      ['/executives/', '/app/executives/'],
+      ['/questions/', '/app/questions/'],
+      ['/ask/', '/app/ask/'],
+      ['/about/', '/app/about/'],
+      ['/developers/', '/app/developers/'],
+      ['/apply/tutor/', '/app/apply/tutor/'],
+      ['/apply/membership/', '/app/apply/membership/'],
+      ['/announcements/', '/app/announcements/'],
+      ['/prayer-times/', '/app/prayer-times/'],
+      ['/donations/', '/app/donations/'],
+      ['/mosque/', '/app/mosque/'],
+      ['/article/', '/app/articles/'],
+      ['/magazine/', '/app/magazines/'],
+      ['/shop/', '/app/business/'],
+      ['/free-claims/', '/app/business/free-claims/'],
+      ['/bookings/', '/app/business/'],
+      ['/forms/', '/app/business/forms/'],
+    ];
+    const LEGACY_EXCLUDED = [
+      '/academics/admin/', '/academics/students/', '/academics/material/',
+      '/academics/download/', '/academics/islamiyya/pay',
+    ];
+    if (!LEGACY_EXCLUDED.some((pre) => url.pathname.startsWith(pre))
+        && !url.pathname.includes('/admin/')
+        && !url.pathname.startsWith('/dashboard/')
+        && !url.pathname.startsWith('/app/')
+        && !url.pathname.startsWith('/api/')
+        && !url.pathname.startsWith('/static/')
+        && !url.pathname.startsWith('/media/')
+        && !url.pathname.startsWith('/accounts/')) {
+      const courseResults = url.pathname.match(/^\/academics\/courses\/([^/]+)\/results\/?$/);
+      if (courseResults) {
+        return Response.redirect(new URL(`/app/academics/courses/${courseResults[1]}/exams/` + url.search, url).toString(), 302);
+      }
+      for (const [from, to] of LEGACY_PUBLIC) {
+        if (url.pathname === from || url.pathname.startsWith(from)) {
+          return Response.redirect(new URL(to + url.pathname.slice(from.length) + url.search, url).toString(), 302);
+        }
+      }
+    }
+
     if (url.pathname === '/' || url.pathname === '') {
       return Response.redirect(new URL('/app/', url).toString(), 302);
     }

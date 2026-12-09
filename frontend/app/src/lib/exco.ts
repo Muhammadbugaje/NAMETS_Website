@@ -233,6 +233,37 @@ export interface MemorizationPlanAdmin {
 export const apiAdminMemorizationPlans = () =>
   get<{ results: MemorizationPlanAdmin[] }>('/admin/islam/memorization', true)
 
+export interface CbtCourseRow {
+  id: number; name: string; slug: string; icon: string
+  is_active: boolean; questions: number; questions_total: number; attempts: number
+}
+export interface CbtOverview {
+  stats: {
+    courses: number; active_courses: number; questions: number; active_questions: number
+    attempts: number; avg_correct_rate: number | null; needs_review: number
+  }
+  difficulty: { easy: number; medium: number; hard: number }
+  courses: CbtCourseRow[]
+  low_performers: {
+    id: number; text: string; course: string; topic: string; difficulty: string
+    attempts: number; correct_pct: number
+  }[]
+}
+export interface CbtQuestionRow {
+  id: number; text: string; course: string; course_id: number; topic: string
+  difficulty: string; is_active: boolean; source: string
+  attempts: number; correct_pct: number | null
+}
+
+export const apiAdminCbtOverview = () => get<CbtOverview>('/admin/cbt/overview', true)
+export const apiAdminCbtQuestions = (q = '', course = 0, difficulty = '') =>
+  get<{ results: CbtQuestionRow[] }>(
+    `/admin/cbt/questions?q=${encodeURIComponent(q)}&course=${course}&difficulty=${difficulty}`, true)
+export const apiToggleCbtCourse = (id: number, isActive: boolean) =>
+  post<{ saved: boolean; is_active: boolean }>(`/admin/cbt/course/${id}/toggle`, { is_active: isActive })
+export const apiToggleCbtQuestion = (id: number, isActive: boolean) =>
+  post<{ saved: boolean; is_active: boolean }>(`/admin/cbt/question/${id}/toggle`, { is_active: isActive })
+
 export const apiAdminRoles = () => get<RolesPayload>('/admin/roles', true)
 
 export interface SiteSettingsPayload {

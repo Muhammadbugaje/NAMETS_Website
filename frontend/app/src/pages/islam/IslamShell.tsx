@@ -1,5 +1,4 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { useEffect } from 'react'
+import { NavLink, Outlet } from 'react-router-dom'
 import Icon from './Icon'
 import './islam.css'
 
@@ -19,10 +18,7 @@ const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
 
 /** Shared chrome for every Islam Center route. */
 export default function IslamShell() {
-  const { pathname } = useLocation()
-
-  // Each Islam page starts at the top; a reader jump is handled inside the page.
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'auto' }) }, [pathname])
+  // Scroll position (incl. Back restoration) is owned by Layout.
 
   return (
     <div className="islam-app">

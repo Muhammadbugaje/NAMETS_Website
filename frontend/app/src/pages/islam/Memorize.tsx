@@ -22,9 +22,12 @@ export default function MemorizePage() {
   )
   const reciters = useCachedData('islam:reciters', () => apiIslam.reciters())
   const audioBase = reciters.data?.base || 'https://cdn.islamic.network/quran/audio/128'
-  const [reciter] = useState<string>(() => {
+  const [reciter, setReciter] = useState<string>(() => {
     try { return localStorage.getItem('islam:reciter') || 'ar.alafasy' } catch { return 'ar.alafasy' }
   })
+  useEffect(() => {
+    try { localStorage.setItem('islam:reciter', reciter) } catch { /* ignore */ }
+  }, [reciter])
 
   const plan = plansQuery.data?.results?.find((p) => p.surah === number && p.is_active)
   const [checked, setChecked] = useState<Set<number>>(new Set())
@@ -39,6 +42,14 @@ export default function MemorizePage() {
     try { return Number(localStorage.getItem('namets:learnWordRepeat')) || 2 } catch { return 2 }
   })
   const [recState, setRecState] = useState<Record<number, { status: 'listening' | 'scored' | 'manual'; score?: number; passed?: boolean }>>({})
+  const [applied, setApplied] = useState(() => ({
+    mode: 'ayah' as 'ayah' | 'word', speed: learnSpeed, wordRepeat, repeat, reciter,
+  }))
+  const appliedRef = useRef(applied)
+  appliedRef.current = applied
+  const [appliedMsg, setAppliedMsg] = useState('')
+  const settingsDirty = applied.mode !== learnMode || applied.speed !== learnSpeed
+    || applied.wordRepeat !== wordRepeat || applied.repeat !== repeat || applied.reciter !== reciter
   const wordRef = useRef<{ words: string[]; weights: number[]; total: number; idx: number; repsLeft: number; starts: number[]; ends: number[] } | null>(null)
   const [layout, setLayout] = useState<'cards' | 'book'>('cards')
   const [doneMsg, setDoneMsg] = useState('')
@@ -77,11 +88,13 @@ export default function MemorizePage() {
     window.clearInterval(timerRef.current)
     wordRef.current = null
     audioRef.current?.pause()
+    playingRef.current = null
     setPlaying(null)
     setWordIdx(-1)
   }
 
   function playWordByWord(a: any) {
+    if (recordingRef.current) return
     const el = audioRef.current
     if (!el) return
     stopAudio()
@@ -92,11 +105,12 @@ export default function MemorizePage() {
     const ends: number[] = []
     let acc = 0
     for (const w of weights) { starts.push(acc); acc += w; ends.push(acc) }
-    wordRef.current = { words, weights, total, idx: 0, repsLeft: wordRepeat, starts, ends }
+    wordRef.current = { words, weights, total, idx: 0, repsLeft: appliedRef.current.wordRepeat, starts, ends }
+    playingRef.current = a.number
     setPlaying(a.number)
     setWordIdx(0)
-    el.src = `${audioBase}/${reciter}/${a.global}.mp3`
-    el.playbackRate = learnSpeed
+    el.src = `${audioBase}/${appliedRef.current.reciter}/${a.global}.mp3`
+    el.playbackRate = appliedRef.current.speed
     const seekToWord = () => {
       const st = wordRef.current
       if (!st || !el.duration || Number.isNaN(el.duration)) return
@@ -118,7 +132,7 @@ export default function MemorizePage() {
             el.play().catch(() => {})
           } else if (st.idx < st.words.length - 1) {
             st.idx += 1
-            st.repsLeft = wordRepeat
+            st.repsLeft = appliedRef.current.wordRepeat
             setWordIdx(st.idx)
             el.currentTime = (st.starts[st.idx] / st.total) * el.duration
             el.play().catch(() => {})
@@ -134,17 +148,19 @@ export default function MemorizePage() {
   }
 
   function playAyah(a: any) {
+    if (recordingRef.current) return
     const el = audioRef.current
     if (!el) return
     if (playing === a.number) { stopAudio(); return }
-    if (learnMode === 'word') { playWordByWord(a); return }
+    if (appliedRef.current.mode === 'word') { playWordByWord(a); return }
     window.clearInterval(timerRef.current)
     wordRef.current = null
     playCountRef.current = 0
+    playingRef.current = a.number
     setPlaying(a.number)
     setWordIdx(0)
-    el.src = `${audioBase}/${reciter}/${a.global}.mp3`
-    el.playbackRate = learnSpeed
+    el.src = `${audioBase}/${appliedRef.current.reciter}/${a.global}.mp3`
+    el.playbackRate = appliedRef.current.speed
     el.play().catch(() => { setPlaying(null) })
     const words = wordsOf(a)
     const weights = words.map((w) => w.length)
@@ -166,7 +182,7 @@ export default function MemorizePage() {
     if (wordRef.current) return
     playCountRef.current += 1
     const el = audioRef.current
-    if (el && playCountRef.current < repeat) {
+    if (el && playCountRef.current < appliedRef.current.repeat) {
       el.currentTime = 0
       setWordIdx(0)
       el.play().catch(() => {})
@@ -205,33 +221,245 @@ export default function MemorizePage() {
     }
   }
 
+  /* ---------- microphone: shared stream, level + waveform ---------- */
+  const micStreamRef = useRef<MediaStream | null>(null)
+  const micCtxRef = useRef<AudioContext | null>(null)
+  const analyserRef = useRef<AnalyserNode | null>(null)
+  const rafRef = useRef(0)
+  const recogRef = useRef<any>(null)
+  const recordingRef = useRef(false)
+  const playingRef = useRef<number | null>(null)
+  const [activeRecAyah, setActiveRecAyah] = useState<number | null>(null)
+  const [micTest, setMicTest] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle')
+  const [micLevel, setMicLevel] = useState(0)
+  const [micHeard, setMicHeard] = useState(false)
+  const [micMsg, setMicMsg] = useState('')
+  const micRunRef = useRef(false)
+  const micMaxRef = useRef(0)
+  const testCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const recCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [audioError, setAudioError] = useState('')
+
+  useEffect(() => () => {
+    micRunRef.current = false
+    cancelAnimationFrame(rafRef.current)
+    try { recogRef.current?.stop() } catch { /* ignore */ }
+    micStreamRef.current?.getTracks().forEach((t) => t.stop())
+    void micCtxRef.current?.close().catch(() => {})
+  }, [])
+
+  async function ensureMic(): Promise<AnalyserNode | null> {
+    if (analyserRef.current) return analyserRef.current
+    if (!navigator.mediaDevices?.getUserMedia) return null
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const Ctx = window.AudioContext || (window as any).webkitAudioContext
+      const ctx: AudioContext = new Ctx()
+      const source = ctx.createMediaStreamSource(stream)
+      const analyser = ctx.createAnalyser()
+      analyser.fftSize = 1024
+      source.connect(analyser)
+      micStreamRef.current = stream
+      micCtxRef.current = ctx
+      analyserRef.current = analyser
+      return analyser
+    } catch {
+      return null
+    }
+  }
+
+  function micLevelOf(analyser: AnalyserNode | null): number {
+    if (!analyser) return 0
+    const data = new Uint8Array(analyser.fftSize)
+    analyser.getByteTimeDomainData(data)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) {
+      const v = (data[i] - 128) / 128
+      sum += v * v
+    }
+    return Math.sqrt(sum / Math.max(1, data.length / 4))
+  }
+
+  function drawWave(canvas: HTMLCanvasElement | null, analyser: AnalyserNode | null) {
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return
+    const w = canvas.width
+    const h = canvas.height
+    ctx.clearRect(0, 0, w, h)
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark'
+    ctx.strokeStyle = dark ? '#35c08a' : '#166e4e'
+    ctx.lineWidth = 2.4
+    ctx.beginPath()
+    if (analyser) {
+      const data = new Uint8Array(analyser.fftSize)
+      analyser.getByteTimeDomainData(data)
+      const step = Math.max(1, Math.floor(data.length / w))
+      for (let x = 0; x < w; x += 1) {
+        const v = (data[x * step] - 128) / 128
+        const y = h / 2 + v * (h / 2 - 3)
+        if (x === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+    } else {
+      ctx.moveTo(0, h / 2)
+      ctx.lineTo(w, h / 2)
+    }
+    ctx.stroke()
+  }
+
+  function startWaveLoop(canvas: () => HTMLCanvasElement | null, onLevel?: (level: number) => void) {
+    cancelAnimationFrame(rafRef.current)
+    const tick = () => {
+      const analyser = analyserRef.current
+      drawWave(canvas(), analyser)
+      onLevel?.(micLevelOf(analyser))
+      rafRef.current = requestAnimationFrame(tick)
+    }
+    rafRef.current = requestAnimationFrame(tick)
+  }
+
+  function finishRecording() {
+    if (!recordingRef.current) return
+    recordingRef.current = false
+    setActiveRecAyah(null)
+    cancelAnimationFrame(rafRef.current)
+    try { recogRef.current?.stop() } catch { /* ignore */ }
+    recogRef.current = null
+  }
+
+  async function runMicTest() {
+    setMicTest('testing')
+    setMicHeard(false)
+    setMicLevel(0)
+    setMicMsg('Say: “Bismillah ir-Rahman ir-Rahim” — بسم الله الرحمن الرحيم')
+    micMaxRef.current = 0
+    micRunRef.current = true
+    const analyser = await ensureMic()
+    if (!micRunRef.current) return
+    if (!analyser) {
+      micRunRef.current = false
+      setMicTest('fail')
+      setMicMsg('Microphone permission was denied, or no microphone was found. Allow mic access in your browser settings, then test again.')
+      return
+    }
+    const started = Date.now()
+    startWaveLoop(() => testCanvasRef.current, (level) => {
+      setMicLevel(level)
+      if (level > micMaxRef.current) micMaxRef.current = level
+      if (level > 0.06) setMicHeard(true)
+      if (Date.now() - started > 6000 && micRunRef.current) finishMicTest()
+    })
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (SR) {
+      try {
+        const rec = new SR()
+        rec.lang = 'ar-SA'
+        rec.interimResults = true
+        rec.maxAlternatives = 1
+        recogRef.current = rec
+        rec.onresult = (ev: any) => {
+          const transcript = ev.results?.[0]?.[0]?.transcript || ''
+          if (transcript) { setMicHeard(true); setMicMsg(`Heard: “${transcript}”`) }
+        }
+        rec.onerror = () => { /* level meter still proves the mic */ }
+        rec.onend = () => { if (recogRef.current === rec) recogRef.current = null }
+        rec.start()
+      } catch { /* ignore */ }
+    } else {
+      setMicMsg('Say: “Bismillah ir-Rahman ir-Rahim” — بسم الله الرحمن الرحيم (this browser has no speech check; the meter proves your mic)')
+    }
+  }
+
+  function finishMicTest() {
+    if (!micRunRef.current) return
+    micRunRef.current = false
+    cancelAnimationFrame(rafRef.current)
+    try { recogRef.current?.stop() } catch { /* ignore */ }
+    recogRef.current = null
+    if (micMaxRef.current > 0.05 || micHeard) {
+      setMicTest('ok')
+      setMicMsg('Your microphone works ✓ You can recite with confidence.')
+    } else {
+      setMicTest('fail')
+      setMicMsg('We couldn’t hear much. Move closer to the mic, check your input device, then test again — or keep using manual tick-off.')
+    }
+  }
+
+  function stopMicTest() { finishMicTest() }
+
   function startRecitation(a: any) {
+    // Recording and playback are mutually exclusive, always: stop the
+    // recitation first, and while recording every play path is blocked.
+    stopAudio()
+    finishRecording()
+    recordingRef.current = true
+    setActiveRecAyah(a.number)
+    setRecState((m) => ({ ...m, [a.number]: { status: 'listening' } }))
+    void ensureMic().then((analyser) => {
+      if (!recordingRef.current) return
+      startWaveLoop(() => recCanvasRef.current)
+      void analyser
+    })
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
     if (!SR) {
       setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      finishRecording()
       return
     }
-    stopAudio()
     const rec = new SR()
+    recogRef.current = rec
     rec.lang = 'ar-SA'
-    rec.interimResults = false
+    rec.interimResults = true
     rec.maxAlternatives = 1
-    setRecState((m) => ({ ...m, [a.number]: { status: 'listening' } }))
     rec.onresult = (ev: any) => {
       const transcript = ev.results?.[0]?.[0]?.transcript || ''
+      recordingRef.current = false
+      cancelAnimationFrame(rafRef.current)
+      setActiveRecAyah(null)
       void handleReciteScore(a, recitationScore(transcript, a.text_uthmani))
     }
     rec.onerror = () => {
+      finishRecording()
       setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
     }
     rec.onend = () => {
-      setRecState((m) => (m[a.number]?.status === 'listening'
-        ? { ...m, [a.number]: { status: 'manual' as const } }
-        : m))
+      if (recordingRef.current) {
+        finishRecording()
+        setRecState((m) => (m[a.number]?.status === 'listening'
+          ? { ...m, [a.number]: { status: 'manual' as const } }
+          : m))
+      }
     }
     try { rec.start() } catch {
+      finishRecording()
       setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
     }
+  }
+
+  function applySettings() {
+    const next = { mode: learnMode, speed: learnSpeed, wordRepeat, repeat, reciter }
+    appliedRef.current = next
+    setApplied(next)
+    const cur = chunkAyahs.find((a: any) => a.number === playingRef.current)
+    if (cur) {
+      stopAudio()
+      window.setTimeout(() => playAyah(cur), 60)
+      setAppliedMsg(`Updated ✓ — restarting ayah ${cur.number} with the new settings.`)
+    } else {
+      setAppliedMsg('Updated ✓ — your new settings apply from the next ayah you play.')
+    }
+  }
+
+  function stepAyah(dir: 1 | -1) {
+    if (recordingRef.current) return
+    const list = chunkAyahs
+    if (!list.length) return
+    const idx = list.findIndex((a: any) => a.number === playingRef.current)
+    const target = idx === -1
+      ? list[dir > 0 ? 0 : list.length - 1]
+      : list[Math.max(0, Math.min(list.length - 1, idx + dir))]
+    if (target) playAyah(target)
   }
 
   function toggleChecked(n: number) {
@@ -306,6 +534,9 @@ export default function MemorizePage() {
   }
 
   const allChecked = chunkAyahs.length > 0 && chunkAyahs.every((a: any) => checked.has(a.number))
+  const playingAyah = chunkAyahs.find((a: any) => a.number === playing) ?? null
+  const playingIdx = playingAyah ? chunkAyahs.indexOf(playingAyah) : -1
+  const playingReciterName = reciters.data?.results?.find((r: any) => r.id === applied.reciter)?.name || applied.reciter
 
   return (
     <div className="islam-fade memorize-wrap" ref={wrapRef}>
@@ -370,9 +601,33 @@ export default function MemorizePage() {
             </div>
           </div>
         )}
+        <div className="quran-tool">
+          <span>Reciter</span>
+          <select className="islam-select" value={reciter} onChange={(e) => setReciter(e.target.value)}
+                  aria-label="Choose a reciter">
+            {(reciters.data?.results ?? []).map((r: any) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
+          </select>
+        </div>
+        <div className="quran-tool">
+          <span>Apply changes</span>
+          <div className="quran-seg">
+            <button type="button" className={settingsDirty ? 'mem-update-needs' : ''}
+                    disabled={!settingsDirty} onClick={applySettings}
+                    aria-label="Apply the settings above">
+              {settingsDirty ? '⟳ Update settings' : '✓ Settings applied'}
+            </button>
+          </div>
+          <span className="quran-tool-note" role="status">
+            {appliedMsg || (settingsDirty ? 'Changed something? Tap Update — the current ayah restarts with the new settings.' : 'Speed, repeats, style and reciter are live.')}
+          </span>
+        </div>
         <div className="quran-tool quran-tool-actions">
           <span>Session</span>
           <div className="quran-seg">
+            <button type="button" disabled={!chunkAyahs.length} onClick={() => stepAyah(-1)} aria-label="Previous ayah">⏮ Prev ayah</button>
+            <button type="button" disabled={!chunkAyahs.length} onClick={() => stepAyah(1)} aria-label="Next ayah">Next ayah ⏭</button>
             <button type="button" onClick={toggleImmersive}>
               <Icon name="expand" size={13} /> Immerse
             </button>
@@ -380,6 +635,36 @@ export default function MemorizePage() {
           </div>
         </div>
       </div>
+
+      {plan.today_range && (
+        <section className="mem-micpanel" aria-label="Microphone test">
+          <div className="mem-micpanel-top">
+            <strong>🎤 Microphone check</strong>
+            {micTest === 'ok' && <span className="mem-mic-badge ok">Works ✓</span>}
+            {micTest === 'fail' && <span className="mem-mic-badge fail">Not heard yet</span>}
+            {micTest === 'testing' ? (
+              <button type="button" className="islam-btn ghost btn-sm" onClick={stopMicTest}>Stop test</button>
+            ) : (
+              <button type="button" className="islam-btn primary btn-sm" onClick={() => void runMicTest()}>Test my microphone</button>
+            )}
+          </div>
+          <p className="mem-micprompt">
+            Say: “Bismillah ir-Rahman ir-Rahim”{' '}
+            <span dir="rtl" lang="ar">بسم الله الرحمن الرحيم</span>
+          </p>
+          {micTest === 'testing' && (
+            <>
+              <canvas ref={testCanvasRef} width={640} height={64} className="mem-wave" aria-hidden="true" />
+              <div className="mem-miclevel" aria-hidden="true"><i style={{ width: `${Math.min(100, Math.round(micLevel * 400))}%` }} /></div>
+              <p className="mem-recite-status listening" role="status">
+                {micHeard ? 'I can hear you ✓ — keep going…' : 'Listening… speak up a little.'}
+              </p>
+            </>
+          )}
+          {micMsg && <p className={`mem-recite-status ${micTest === 'ok' ? 'pass' : micTest === 'fail' ? 'retry' : 'manual'}`} role="status">{micMsg}</p>}
+          <p className="mem-mic-note">When you press Recite, playback stops automatically — the mic never records the reciter. Audio stays on your device.</p>
+        </section>
+      )}
 
       {detail.loading && <div className="skeleton" style={{ height: 160, marginBottom: 14 }} />}
 
@@ -415,7 +700,7 @@ export default function MemorizePage() {
                           aria-label={playing === a.number ? 'Stop recitation' : `Play ayah ${a.number}`}>
                     <Icon name={playing === a.number ? 'pause' : 'play'} size={15} />
                   </button>
-                  <button type="button" onClick={() => startRecitation(a)}
+                  <button type="button" className="mem-recite-btn" onClick={() => startRecitation(a)}
                           aria-label={`Recite ayah ${a.number} aloud for checking`}
                           title="Recite aloud — checked in your browser (audio never leaves your device)">
                     <Icon name="mic" size={15} /> Recite
@@ -439,7 +724,16 @@ export default function MemorizePage() {
                 </div>
               )}
               {recState[a.number]?.status === 'listening' && (
-                <p className="mem-recite-status listening">Listening… recite the ayah aloud now.</p>
+                <div className="mem-listen">
+                  <canvas ref={recCanvasRef} width={640} height={64} className="mem-wave" aria-hidden="true" />
+                  <p className="mem-recite-status listening" role="status">
+                    Listening… recite aloud — the wave follows your voice (quiet = flat line). Playback is paused while recording.
+                  </p>
+                  <button type="button" className="islam-btn ghost btn-sm"
+                          onClick={() => { finishRecording(); setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } })) }}>
+                    Stop listening
+                  </button>
+                </div>
               )}
               {recState[a.number]?.status === 'scored' && recState[a.number].passed && (
                 <p className="mem-recite-status pass">✓ Recited — {recState[a.number].score}% match. Masha Allah!</p>
@@ -474,7 +768,30 @@ export default function MemorizePage() {
 
       {doneMsg && <p className="quran-tool-note" role="status" style={{ marginTop: 12, fontSize: 14 }}>{doneMsg}</p>}
 
+      {playingAyah && (
+        <div className="mem-tray" role="region" aria-label="Now playing">
+          <button type="button" disabled={playingIdx <= 0} onClick={() => stepAyah(-1)} aria-label="Previous ayah">⏮</button>
+          <button type="button" onClick={() => playAyah(playingAyah)}
+                  aria-label={playing === playingAyah.number ? 'Stop recitation' : 'Play recitation'}>
+            <Icon name={playing === playingAyah.number ? 'pause' : 'play'} size={16} />
+          </button>
+          <button type="button" disabled={playingIdx >= chunkAyahs.length - 1} onClick={() => stepAyah(1)} aria-label="Next ayah">⏭</button>
+          <span className="mem-tray-label">
+            Surah {number} · Ayah {playingAyah.number} · {playingReciterName} ·{' '}
+            {applied.mode === 'word' ? 'Word by word' : 'Whole ayah'}
+            {applied.mode === 'word' && wordIdx >= 0 ? ` · word ${wordIdx + 1}/${wordsOf(playingAyah).length}` : ''}
+            {audioError ? ` · ⚠ ${audioError}` : ''}
+          </span>
+          <span className="mem-tray-progress">{checked.size}/{chunkAyahs.length} recited</span>
+          <button type="button" className="mem-tray-recite" onClick={() => startRecitation(playingAyah)}>
+            <Icon name="mic" size={14} /> Recite
+          </button>
+        </div>
+      )}
+
       <audio ref={audioRef} preload="none"
+             onPlay={() => { if (recordingRef.current) audioRef.current?.pause() }}
+             onError={() => setAudioError('reciter audio failed to load — check your connection and tap play again')}
              onEnded={() => { const a = chunkAyahs.find((x: any) => x.number === playing); if (a) onEnded(a) }} />
       {celebrate && (
         <div className="masha-overlay" aria-hidden="true">

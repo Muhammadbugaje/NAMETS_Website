@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigationType } from 'react-router-dom'
+import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
@@ -244,14 +245,18 @@ function NavItem({ item }: { item: NavGroup | NavLink }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
+  const navigationType = useNavigationType()
+  const urlNow = `${pathname}${search}`
+  const urlRef = useRef(urlNow)
+  urlRef.current = urlNow
   const { user, ready, signOut } = useAuth()
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
 
   // The Exco studio is an app surface: it does not need the marketing header,
   // footer or catalogue prefetch. Keep its first paint focused on the studio.
-  const inStudio = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio'].some((p) => pathname.startsWith(p))
+  const inStudio = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio', '/cbt-studio'].some((p) => pathname.startsWith(p))
 
   // Lightweight identity for the avatar menu (name, completeness, admin flags).
   useEffect(() => {
@@ -270,15 +275,33 @@ export default function Layout({ children }: { children: ReactNode }) {
       (t) => () => prefetch(t.key, t.load)))
   }, [inStudio])
 
-  // Every navigation lands at the top of the new page (never stranded at
-  // the footer), and the mobile menu closes.
+  // Remember where the reader was on every URL; browser Back/Forward
+  // (POP) returns to that exact spot, fresh navigations land at the top,
+  // and in-page query changes (pagination/filters) keep position.
+  useEffect(() => {
+    let raf = 0
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => rememberScroll(urlRef.current, window.scrollY))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      cancelAnimationFrame(raf)
+      rememberScroll(urlRef.current, window.scrollY)
+    }
+  }, [])
+
   useEffect(() => {
     setDrawer(false)
-    if (!window.location.hash) {
+    if (window.location.hash) return
+    if (navigationType === 'POP') {
+      restoreScroll(recallScroll(`${pathname}${search}`))
+    } else if (navigationType === 'PUSH') {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }) }
       catch { window.scrollTo(0, 0) }
     }
-  }, [pathname])
+  }, [pathname, search, navigationType])
 
   // Mobile menu: lock body scroll while open, close with Escape.
   useEffect(() => {

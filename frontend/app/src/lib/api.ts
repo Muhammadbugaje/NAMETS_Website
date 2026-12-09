@@ -68,17 +68,17 @@ function supabaseCacheKey(path: string): string | null {
   if (/^\/islam\/quran\/ayah\/\d+\/\d+$/.test(clean)) return `islam-ayah-${parts[3]}-${parts[4]}`
   if (clean === '/islam/quran/search') return null
 
-  if (clean === '/islam/hadith/collections') return 'islam-hadith-collections'
-  if (clean === '/islam/hadith/daily') return 'islam-hadith-daily'
+  if (clean === '/islam/hadith/collections') return 'islam-hadith-v2-collections'
+  if (clean === '/islam/hadith/daily') return 'islam-hadith-v2-daily'
   if (parts.length === 4 && parts[1] === 'hadith' && parts[2] === 'collections') {
     if (query.get('q')) return null
     const page = query.get('page') || '1'
     const chapter = query.get('chapter') || '0'
-    return `islam-hadith-${parts[3]}-p${page}-c${chapter}`
+    return `islam-hadith-v2-${parts[3]}-p${page}-c${chapter}`
   }
   if (parts.length === 5 && parts[1] === 'hadith' && parts[2] === 'collections') {
-    if (parts[4] === 'chapters') return `islam-hadith-${parts[3]}-chapters`
-    if (/^\d+$/.test(parts[4])) return `islam-hadith-${parts[3]}-${parts[4]}`
+    if (parts[4] === 'chapters') return `islam-hadith-v2-${parts[3]}-chapters`
+    if (/^\d+$/.test(parts[4])) return `islam-hadith-v2-${parts[3]}-${parts[4]}`
   }
 
   if (clean === '/islam/duas/categories') return 'islam-dua-categories'
@@ -360,7 +360,7 @@ export const apiPrayerTimes = () => get<{ schedule: PrayerDay | null }>('/prayer
 export const apiArticles = () => get<{ results: ArticleItem[] }>('/articles')
 export const apiMagazines = () => get<{ results: MagazineItem[] }>('/magazines')
 
-export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number; icon?: string }
+export interface CBTCourse { id: number; name: string; slug: string; description: string; questions: number; icon?: string; topics?: { topic: string; count: number }[] }
 export interface CBTHome { enabled: boolean; courses: CBTCourse[]; total_questions: number }
 export interface BookItem { id: number; title: string; author: string; category: string; category_icon?: string; cover: string; file: string; file_extension?: string; is_featured?: boolean }
 export interface LibraryPayload { total_books: number; categories: { id: number; name: string; count?: number; icon?: string }[]; featured?: BookItem[]; results: BookItem[] }
