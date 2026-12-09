@@ -589,7 +589,7 @@ export function QuranReader() {
                   </span>
                 </div>
 
-                {detail.data.ayahs.map((a: any, i: number) => renderAyahSingle(a, i))}
+                {detail.data?.ayahs?.map((a: any, i: number) => renderAyahSingle(a, i))}
               </>
             )}
           </div>
