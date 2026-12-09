@@ -72,6 +72,11 @@ RECITERS = [
     {'id': 'ar.alafasy', 'name': 'Mishary Rashid al-Afasy', 'style': 'murattal'},
     {'id': 'ar.husary', 'name': 'Mahmoud Khalil al-Husary', 'style': 'murattal'},
     {'id': 'ar.minshawi', 'name': 'Mohamed Siddiq al-Minshawi', 'style': 'murattal'},
+    {'id': 'ar.muhammadayyoub', 'name': 'Muhammad Ayyoub', 'style': 'murattal'},
+    {'id': 'ar.hudhaify', 'name': 'Ali al-Hudhaify', 'style': 'muratta'.replace('muratta','murattal')},
+    {'id': 'ar.shaatree', 'name': 'Abu Bakr al-Shatri', 'style': 'murattal'},
+    {'id': 'ar.mahermuaiqly', 'name': 'Maher al-Muaiqly', 'style': 'murattal'},
+    {'id': 'ar.ahmedajamy', 'name': 'Ahmed ibn Ali al-Ajamy', 'style': 'murattal'},
 ]
 AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/128'
 

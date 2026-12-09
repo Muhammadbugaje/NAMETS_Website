@@ -58,6 +58,25 @@ def spa(request, rest=None):
     })
 
 
+def service_worker(request):
+    """Serve the offline/notification service worker at the origin root so
+    its scope covers /app/ (a script under /static/spa/ could not control
+    pages outside that path)."""
+    import os
+    from django.conf import settings as dj_settings
+    from django.http import HttpResponse
+    path = os.path.join(dj_settings.BASE_DIR, 'static', 'spa', 'sw.js')
+    try:
+        with open(path, 'rb') as fh:
+            body = fh.read()
+    except OSError:
+        body = b"self.addEventListener('fetch', function(){});\n"
+    response = HttpResponse(body, content_type='application/javascript; charset=utf-8')
+    response['Service-Worker-Allowed'] = '/'
+    response['Cache-Control'] = 'no-cache'
+    return response
+
+
 def homepage(request):
     # Build prayer times JSON for the JS countdown (homepage only)
     schedule = get_today_prayer_schedule()

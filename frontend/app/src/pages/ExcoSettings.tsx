@@ -19,6 +19,7 @@ const SITE_BOOLS: { key: keyof SiteSettingsPayload['settings']; label: string; h
   { key: 'islamic_pattern', label: 'Islamic pattern', hint: 'Decorative geometric texture in public heroes.' },
   { key: 'show_bismillah', label: 'Bismillah on public pages', hint: 'Show the opening line above article and page titles.' },
   { key: 'watermark_enabled', label: 'Printed watermark', hint: 'Faint crest behind printed pages and PDFs.' },
+  { key: 'browser_notifications_enabled', label: 'Browser notifications', hint: 'Master switch for prayer-time and reminder alerts students allow in their browsers. Turn off during exams or holidays; their own choices are kept.' },
 ]
 
 function localPrefs(): UiPrefs {

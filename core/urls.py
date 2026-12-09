@@ -7,6 +7,7 @@ app_name = 'core'
 
 urlpatterns = [
     path("health/", views.health_check, name="health_check"),
+    path('sw.js', views.service_worker, name='service_worker'),
     path('', RedirectView.as_view(url='/app/', permanent=False), name='root_redirect'),
     path('django-home/', views.homepage, name='homepage'),
     path('settings/', views.site_settings_view, name='site_settings'),

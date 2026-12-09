@@ -5,6 +5,10 @@ import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 import {
+  loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
+  NOTIFY_EVENT, NotifyPrefs,
+} from '../lib/notify'
+import {
   ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
 } from '../lib/prefs'
 
@@ -48,6 +52,77 @@ function PasswordCard() {
       </button>
       {msg && <p className={ok ? 'auth-ok' : 'auth-error'} role={ok ? 'status' : 'alert'} style={{ display: 'inline-block', margin: '10px 0 0 12px' }}>{msg}</p>}
     </form>
+  )
+}
+
+const NOTIFY_CATEGORIES: { key: keyof NotifyPrefs; label: string; hint: string }[] = [
+  { key: 'prayer', label: 'Prayer times', hint: 'Adhan alert as each prayer time enters, while NAMETS is open.' },
+  { key: 'announcements', label: 'Announcements', hint: 'New association announcements for members.' },
+  { key: 'events', label: 'Events', hint: 'New events and event updates.' },
+  { key: 'reminders', label: 'Reminders', hint: 'Application and account reminders.' },
+  { key: 'islam', label: 'Islam Center', hint: 'New lessons, certificates and Islam Center notices.' },
+]
+
+function NotificationsCard({ adminEnabled }: { adminEnabled?: boolean }) {
+  const [prefs, setPrefs] = useState<NotifyPrefs>(() => loadNotifyPrefs())
+  const [perm, setPerm] = useState(() => notifyPermission())
+
+  useEffect(() => {
+    const sync = () => { setPrefs(loadNotifyPrefs()); setPerm(notifyPermission()) }
+    window.addEventListener(NOTIFY_EVENT, sync)
+    return () => window.removeEventListener(NOTIFY_EVENT, sync)
+  }, [])
+
+  async function enable() {
+    const result = await requestNotifyPermission()
+    setPerm(result)
+    if (result === 'granted') saveNotifyPrefs({ ...prefs, enabled: true })
+  }
+
+  function toggle(key: keyof NotifyPrefs, value: boolean) {
+    const next = { ...prefs, [key]: value }
+    setPrefs(next)
+    saveNotifyPrefs(next)
+  }
+
+  if (perm === 'unsupported') return null
+
+  return (
+    <div style={{ marginTop: 22 }}>
+      <h3 className="card-title" style={{ marginTop: 0 }}>Browser notifications</h3>
+      <p className="card-desc">
+        Prayer-time alerts and the categories you choose, shown by your browser while
+        NAMETS is open. {adminEnabled === false
+          ? 'The association has currently paused browser notifications (for example during examinations or holidays). Your choices below are kept and will apply when they switch it back on.'
+          : 'The association can pause these site-wide during examinations or holidays; your choices stay saved.'}
+      </p>
+      {perm === 'granted' ? (
+        <>
+          <label className="pref-toggle">
+            <input type="checkbox" checked={prefs.enabled}
+                   onChange={(e) => toggle('enabled', e.target.checked)} />
+            <span><strong>Enable browser notifications on this device</strong>
+              <small>{prefs.enabled ? 'On — watch for prayer alerts as times enter.' : 'Off — no browser alerts from NAMETS.'}</small>
+            </span>
+          </label>
+          <div className="section-toggles" style={{ marginTop: 10 }}>
+            {NOTIFY_CATEGORIES.map((row) => (
+              <label key={row.key} className="pref-toggle">
+                <input type="checkbox" checked={Boolean(prefs[row.key])} disabled={!prefs.enabled}
+                       onChange={(e) => toggle(row.key, e.target.checked)} />
+                <span><strong>{row.label}</strong><small>{row.hint}</small></span>
+              </label>
+            ))}
+          </div>
+        </>
+      ) : perm === 'denied' ? (
+        <p className="card-desc">Your browser is blocking NAMETS notifications. Re-enable them in your browser site settings, then reload this page.</p>
+      ) : (
+        <button type="button" className="btn btn-primary btn-sm" onClick={enable}>
+          Allow browser notifications
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -206,6 +281,8 @@ export default function Settings() {
                 </label>
               ))}
             </div>
+
+            <NotificationsCard adminEnabled={data?.notifications_enabled} />
           </div>
         </div>
       </div>

@@ -1390,6 +1390,7 @@ def update_profile(request):
 
 @api.get('/settings', response=dict, auth=AUTH)
 def get_settings(request):
+    from core.models import SiteSettings
     u = request.user
     return {
         'profile': {'email': u.email, 'full_name': u.get_full_name(),
@@ -1401,6 +1402,10 @@ def get_settings(request):
         'ui_options': UI_CHOICES,
         'dashboard_sections': _dashboard_prefs(u),
         'sections': list(DASHBOARD_SECTIONS),
+        # Admin master switch for browser notifications (school vs holiday).
+        'notifications_enabled': bool(
+            (lambda st: st.browser_notifications_enabled if st else True)(
+                SiteSettings.objects.first())),
     }
 
 
@@ -1418,6 +1423,12 @@ def save_settings(request):
             dash[key] = bool(value)
     if dash:
         prefs['dashboard'] = dash
+    if isinstance(payload.get('notifications'), dict):
+        notes = dict(prefs.get('notifications', {}))
+        for key in ('prayer', 'announcements', 'events', 'reminders', 'islam'):
+            if key in payload['notifications']:
+                notes[key] = bool(payload['notifications'][key])
+        prefs['notifications'] = notes
     if isinstance(payload.get('ui'), dict):
         ui = dict(prefs.get('ui', {}))
         for key in UI_CHOICES:
@@ -1430,7 +1441,8 @@ def save_settings(request):
     u.save(update_fields=['prefs'])
     _invalidate_member_caches(request.user)
     return {'saved': True, 'prefs': prefs, 'ui': _ui_prefs(u),
-            'dashboard_sections': _dashboard_prefs(u)}
+            'dashboard_sections': _dashboard_prefs(u),
+            'notifications': prefs.get('notifications', {})}
 def _dt(v):
     return v.isoformat() if v else None
 
@@ -2858,7 +2870,8 @@ SITE_SETTING_FIELDS = (
     'default_theme', 'default_accent', 'islamic_pattern', 'show_bismillah',
     'tutor_applications_open', 'membership_applications_open',
     'islamiyya_registration_open', 'tutor_evaluations_open',
-    'watermark_enabled', 'watermark_opacity', 'print_motto', 'print_footer',
+    'watermark_enabled', 'browser_notifications_enabled',
+    'watermark_opacity', 'print_motto', 'print_footer',
     'hero_style', 'hero_glass_headline', 'hero_glass_text',
 )
 
@@ -2889,6 +2902,7 @@ def admin_site_settings_save(request):
         'islamic_pattern', 'show_bismillah', 'tutor_applications_open',
         'membership_applications_open', 'islamiyya_registration_open',
         'tutor_evaluations_open', 'watermark_enabled',
+        'browser_notifications_enabled',
     }
     for field in SITE_SETTING_FIELDS:
         if field not in data:

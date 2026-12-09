@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import ExcoShell from './ExcoShell'
@@ -38,6 +38,27 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [profile, setProfile] = useState<Mini | null>(null)
+  const sideNavRef = useRef<HTMLElement | null>(null)
+  const sideScrollRaf = useRef(0)
+
+  // Sidebar scroll memory: stay where you were in the menu after navigating.
+  useEffect(() => {
+    const el = sideNavRef.current
+    if (!el) return
+    try {
+      const saved = parseInt(localStorage.getItem('namets-member-side-scroll') || '', 10)
+      if (!Number.isNaN(saved) && saved > 0) el.scrollTop = saved
+    } catch { /* ignore */ }
+  }, [])
+
+  function rememberSideScroll() {
+    const el = sideNavRef.current
+    if (!el || sideScrollRaf.current) return
+    sideScrollRaf.current = requestAnimationFrame(() => {
+      sideScrollRaf.current = 0
+      try { localStorage.setItem('namets-member-side-scroll', String(el.scrollTop)) } catch { /* ignore */ }
+    })
+  }
 
   useEffect(() => {
     const id = 'namets-poppins-font'
@@ -111,7 +132,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
           </div>
         )}
 
-        <nav className="dash-side-nav">
+        <nav className="dash-side-nav" ref={sideNavRef} onScroll={rememberSideScroll}>
           {groups.map((g) => (
             <div key={g.label} className="dash-side-group">
               <span className="dash-side-group-label">{g.label}</span>
@@ -127,13 +148,9 @@ export default function DashboardShell({ title, children }: { title: string; chi
           {isExco && (
             <div className="dash-side-group">
               <span className="dash-side-group-label">Executives</span>
-              <Link to="/exco" className={`dash-side-link${pathname === '/exco' ? ' active' : ''}`}>
+              <a className="dash-side-link" href="/dashboard/">
                 <span className="dash-side-icon" aria-hidden="true"><i className="fas fa-landmark" /></span>
-                <span>Exco Home</span>
-              </Link>
-              <a className="dash-side-link" href="/accounts/namets-exco/">
-                <span className="dash-side-icon" aria-hidden="true"><i className="fas fa-landmark" /></span>
-                <span>Exco Panel</span>
+                <span>Exco Portal</span>
               </a>
             </div>
           )}

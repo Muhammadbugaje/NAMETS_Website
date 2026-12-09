@@ -224,6 +224,7 @@ export interface SiteSettingsPayload {
     islamiyya_registration_open: boolean
     tutor_evaluations_open: boolean
     watermark_enabled: boolean
+    browser_notifications_enabled: boolean
     watermark_opacity: number
     print_motto: string
     print_footer: string

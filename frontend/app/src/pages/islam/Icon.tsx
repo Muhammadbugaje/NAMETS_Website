@@ -5,7 +5,7 @@ type IconName =
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
   | 'chevron-down' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
-  | 'book' | 'info' | 'quote'
+  | 'book' | 'info' | 'quote' | 'download' | 'expand'
 
 const paths: Record<IconName, JSX.Element> = {
   'book-open': <><path d="M12 6.5C10.5 5.2 8.6 4.5 6.5 4.5H3v13h3.5c2.1 0 4 .7 5.5 2 1.5-1.3 3.4-2 5.5-2H21v-13h-3.5c-2.1 0-4 .7-5.5 2Z" /><path d="M12 6.5v13" /></>,
@@ -39,6 +39,8 @@ const paths: Record<IconName, JSX.Element> = {
   book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15Z" /><path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5Z" /></>,
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>,
   quote: <><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" /></>,
+  download: <><path d="M12 4v11M7 11l5 5 5-5" /><path d="M4 19h16" /></>,
+  expand: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
 }
 
 export default function Icon({

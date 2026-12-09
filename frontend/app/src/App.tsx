@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
 import Dashboard from './pages/Dashboard'
@@ -11,6 +11,8 @@ import AdminData from './pages/AdminData'
 import AdminTutorials from './pages/AdminTutorials'
 import Guide from './pages/Guide'
 import { AuthProvider } from './lib/auth'
+import { registerOfflineWorker } from './lib/offline'
+import { initBrowserNotifications } from './lib/notify'
 import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
 import PageLoading from './components/PageSkeleton'
@@ -53,6 +55,8 @@ const IslamShell = lazy(() => import('./pages/islam/IslamShell'))
 const IslamHub = lazy(() => import('./pages/islam/IslamHub'))
 const QuranIndex = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranIndex })))
 const QuranReader = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranReader })))
+const QuranHistory = lazy(() => import('./pages/islam/QuranHistory'))
+const QuranScience = lazy(() => import('./pages/islam/QuranScience'))
 const HadithIndex = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithIndex })))
 const HadithCollectionPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithCollectionPage })))
 const HadithDetailPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithDetailPage })))
@@ -66,6 +70,11 @@ const ExcoIslam = lazy(() => import('./pages/ExcoIslam'))
 const ExcoRoles = lazy(() => import('./pages/ExcoRoles'))
 const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
 export default function App() {
+  useEffect(() => {
+    // Offline recitation cache + in-page prayer/reminder notifications.
+    registerOfflineWorker()
+    initBrowserNotifications()
+  }, [])
   return (
     <AuthProvider>
     <ErrorBoundary>
@@ -151,6 +160,8 @@ export default function App() {
         <Route path="/islam" element={<IslamShell />}>
           <Route index element={<IslamHub />} />
           <Route path="quran" element={<QuranIndex />} />
+          <Route path="quran/history" element={<QuranHistory />} />
+          <Route path="quran/science" element={<QuranScience />} />
           <Route path="quran/:surah" element={<QuranReader />} />
           <Route path="hadith" element={<HadithIndex />} />
           <Route path="hadith/:collection" element={<HadithCollectionPage />} />

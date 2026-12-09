@@ -104,6 +104,15 @@ class SiteSettings(models.Model):
         help_text="Allow unverified accounts to submit tutor/membership applications."
     )
 
+    # ============ BROWSER NOTIFICATIONS ============
+    browser_notifications_enabled = models.BooleanField(
+        default=True,
+        help_text="Master switch for browser (Web Notification) alerts — prayer "
+                  "times and reminders. Turn OFF during examinations or holidays "
+                  "to silence NAMETS browser notifications site-wide; users keep "
+                  "their own category choices for when it is switched back on."
+    )
+
     # ============ INTRO TEXTS ============
     tutor_intro_text = models.TextField(
         blank=True,

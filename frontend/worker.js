@@ -500,6 +500,21 @@ export default {
     }
     // The public entry point is the SPA (sign-in modal, guide dock, theme
     // toggle, dashboard). The Django homepage remains at /django-home/.
+    // Service worker must be served from the origin root to control /app/.
+    if (url.pathname === '/sw.js') {
+      try {
+        const r = await fetch(DJANGO_ORIGIN + '/static/spa/sw.js');
+        const headers = new Headers(r.headers);
+        headers.set('content-type', 'application/javascript; charset=utf-8');
+        headers.set('service-worker-allowed', '/');
+        headers.set('cache-control', 'no-cache');
+        return new Response(r.body, { status: r.status, headers });
+      } catch (e) {
+        return new Response("self.addEventListener('fetch',function(){});", {
+          headers: { 'content-type': 'application/javascript; charset=utf-8' },
+        });
+      }
+    }
     if (url.pathname === '/' || url.pathname === '') {
       return Response.redirect(new URL('/app/', url).toString(), 302);
     }

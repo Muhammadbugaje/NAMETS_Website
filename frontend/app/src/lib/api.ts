@@ -609,16 +609,19 @@ export interface SettingsPayload {
   ui_options: Record<string, string[]>
   dashboard_sections: Record<string, boolean>
   sections: string[]
+  notifications_enabled?: boolean
 }
 
 export const apiSettings = () => get<SettingsPayload>('/settings', true)
 export const apiSaveSettings = (
   dashboard?: Record<string, boolean>,
   ui?: Partial<UiPrefs>,
+  notifications?: Record<string, boolean>,
 ) => post<{
   saved: boolean; dashboard_sections: Record<string, boolean>
   ui: UiPrefs
-}>('/settings', { dashboard, ui })
+  notifications?: Record<string, boolean>
+}>('/settings', { dashboard, ui, notifications })
 
 export interface ProfilePayload {
   profile: {

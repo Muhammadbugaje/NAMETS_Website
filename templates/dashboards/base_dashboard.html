@@ -692,7 +692,7 @@
     <!-- === DASHBOARD === -->
     <li class="nav-header">Dashboard</li>
     <li>
-      <a href="/app/exco/" class="{% if request.path == dashboard_url %}active{% endif %}">
+      <a href="{{ dashboard_url }}" class="{% if request.path == dashboard_url %}active{% endif %}">
         <i class="fas fa-th-large"></i> Home
       </a>
     </li>
@@ -706,6 +706,14 @@
         <i class="fas fa-envelope"></i> Messages
       </a>
     </li>
+
+        {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
+        <li>
+          <a href="/app/exco/islam/" class="{% if '/exco/islam' in request.path %}active{% endif %}">
+            <i class="fas fa-mosque"></i> Islam Center Studio
+          </a>
+        </li>
+        {% endif %}
 
         <!-- === CONTENT === -->
         {% if perms.communications.view_announcement or perms.events.view_event or perms.gallery.view_gallery or perms.communications.view_magazineissue or perms.communications.view_article %}
@@ -1580,6 +1588,35 @@
   });
   setInterval(updateNotificationBadge, 30000);
   setInterval(updateMessageBadge, 30000);
+
+  // ============================================================
+  // SIDEBAR SCROLL MEMORY — when you navigate to a new page, the
+  // menu returns to exactly where you left it instead of jumping
+  // to the top, so familiar items stay where your hand expects them.
+  // ============================================================
+  (function () {
+    var sidebar = document.getElementById('dashSidebar');
+    if (!sidebar) return;
+    var KEY = 'namets-dash-sidebar-scroll';
+    try {
+      var saved = parseInt(localStorage.getItem(KEY) || '', 10);
+      if (!Number.isNaN(saved) && saved > 0) {
+        sidebar.scrollTop = saved;
+      } else {
+        var active = sidebar.querySelector('.sidebar-nav a.active');
+        if (active) active.scrollIntoView({ block: 'center' });
+      }
+    } catch (e) {}
+    var ticking = false;
+    sidebar.addEventListener('scroll', function () {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(function () {
+        ticking = false;
+        try { localStorage.setItem(KEY, String(sidebar.scrollTop)); } catch (e) {}
+      });
+    }, { passive: true });
+  })();
 </script>
 
 {% block extra_js %}{% endblock %}
