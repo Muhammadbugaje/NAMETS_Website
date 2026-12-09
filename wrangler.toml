@@ -9,3 +9,7 @@ compatibility_flags = ["nodejs_compat"]
 # worker.js also has this value as a code fallback.
 [vars]
 WORKER_DJANGO_ORIGIN = "https://namets-website.onrender.com"
+
+# Keep the free Render instance awake (it sleeps after ~15 min idle).
+[triggers]
+crons = ["*/10 * * * *"]

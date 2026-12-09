@@ -325,7 +325,13 @@ N8N_WEBHOOK_URL = os.environ.get('N8N_WEBHOOK_URL', '')
 
 # Supabase (Phase 5 auth): the SPA logs in via Supabase Auth; Django verifies
 # the access token against the project's JWKS.
-PUBLIC_SITE_URL = os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
+# The public entry point is the Cloudflare Worker, which proxies to this
+# service. Fall back to it so emailed verification/reset links are absolute
+# even when the host's env var is missing; a real PUBLIC_SITE_URL still wins.
+PUBLIC_SITE_URL = (
+    os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
+    or 'https://namets-web.muhammad-iliyasu2348.workers.dev'
+)
 # Public project URL + anon (publishable) key: safe defaults so the SPA
 # config is never empty even if the host's env vars were left blank.
 # The anon key is protected by RLS; the service-role key below stays secret.

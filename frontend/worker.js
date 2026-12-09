@@ -351,8 +351,27 @@ async function proxy(request, url, ctx) {
   }
 }
 
+/* ------------------------------------------------------------- keep-warm */
+// Render's free tier spins Django down after ~15 minutes idle, so the next
+// visitor waits 30-60s (and some requests surface as 502). A cron trigger
+// pings the health endpoint every 10 minutes so the API stays awake.
+async function keepWarm() {
+  const origin = process.env.WORKER_DJANGO_ORIGIN || DJANGO_ORIGIN;
+  try {
+    await fetch(origin + '/api/v1/health', {
+      headers: { accept: 'application/json', 'user-agent': 'namets-keepwarm' },
+    });
+  } catch (e) {
+    /* best effort: a missed ping only means Render may sleep */
+  }
+}
+
 /* --------------------------------------------------------------- handler */
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(keepWarm());
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     // The public entry point is the SPA (sign-in modal, guide dock, theme
