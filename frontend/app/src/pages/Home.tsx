@@ -53,7 +53,6 @@ function QuranSection() {
                   Read in the Islam Center →
                 </Link>
               </div>
-            </div>
           )}
         </div>
       </div>

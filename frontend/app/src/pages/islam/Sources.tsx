@@ -172,7 +172,7 @@ export default function Sources() {
       </p>
 
       <div className="islam-chip-row" style={{ marginTop: 16 }}>
-        <span className="islam-chip accent">{stats.data?.ayahs.toLocaleString() ?? '—'} ayahs</span>
+        <span className="islam-chip accent">{stats.data?.ayahs?.toLocaleString() ?? '—'} ayahs</span>
         <span className="islam-chip accent">{stats.data?.hadith.toLocaleString() ?? '—'} hadith</span>
         <span className="islam-chip accent">{stats.data?.duas ?? '—'} duas</span>
         <span className="islam-chip">9 collections</span>

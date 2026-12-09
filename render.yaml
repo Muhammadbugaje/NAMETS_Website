@@ -9,7 +9,7 @@ services:
     runtime: python
     plan: free
     buildCommand: |
-      cd frontend/app && npm run build
+      cd frontend/app && npm ci && npm run build
       pip install -r requirements.txt
       python manage.py collectstatic --noinput
       python manage.py migrate

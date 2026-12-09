@@ -308,7 +308,7 @@ export function QuranReader() {
 
   /* ----- UI ----- */
   const arabicSize = font === 's' ? 22 : font === 'l' ? 38 : 30
-  const total = detail.data?.ayahs.length ?? 0
+  const total = detail.data?.ayahs?.length ?? 0
 
   /* ----- view mode classes ----- */
   const viewClassMap = {
@@ -331,7 +331,7 @@ export function QuranReader() {
         <span className="quran-ayah-num">
           <b>{a.number}</b>
           {a.sajda && <span className="islam-chip gold">Sajda</span>}
-          {(i === 0 || a.page !== detail.data!.ayahs[i - 1].page) && (
+          {(i === 0 || a.page !== detail.data?.ayahs?.[i - 1]?.page) && (
             <span className="quran-page-mark">page {a.page}</span>
           )}
         </span>
@@ -522,7 +522,7 @@ export function QuranReader() {
                 ))}
               </div>
               <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--is-muted)' }}>
-                {total} ayahs · juz {detail.data?.ayahs[0]?.juz ?? 1}–{detail.data?.ayahs[total - 1]?.juz ?? 1}
+                {total} ayahs · juz {detail.data?.ayahs?.[0]?.juz ?? 1}–{detail.data?.ayahs?.[total - 1]?.juz ?? 1}
               </span>
             </div>
           </div>
@@ -585,7 +585,7 @@ export function QuranReader() {
                     ))}
                   </div>
                   <span style={{ marginLeft: 'auto', fontSize: 12.5, color: 'var(--is-muted)' }}>
-                    {total} ayahs · juz {detail.data?.ayahs[0]?.juz ?? 1}–{detail.data?.ayahs[total - 1]?.juz ?? 1}
+                    {total} ayahs · juz {detail.data?.ayahs?.[0]?.juz ?? 1}–{detail.data?.ayahs?.[total - 1]?.juz ?? 1}
                   </span>
                 </div>
 
