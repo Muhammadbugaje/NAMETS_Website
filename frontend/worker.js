@@ -53,12 +53,13 @@ a{color:inherit;text-decoration:none}
 .n-sm{font-size:12.5px}
 .n-b{font-weight:700}
 .n-center{text-align:center}
-.n-row{display:flex;gap:var(--n-gap);align-items:flex-wrap:wrap}
+.n-row{display:flex;gap:var(--n-gap);align-items:center;flex-wrap:wrap}
 .n-col{display:flex;flex-direction:column;gap:var(--n-gap)}
 .n-grow{flex:1;min-width:0}
 .n-between{justify-content:space-between}
 .n-grid{display:grid;gap:var(--n-gap)}
 .n-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--n-gap)}
 .n-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:999px;font-weight:600;font-size:13px;border:1px solid transparent;background:var(--n-acc);color:var(--n-acc-ink);cursor:pointer;font-family:inherit;min-height:40px;transition:filter .15s,transform .15s}
 .n-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .n-btn:focus-visible,.n-tog:focus-visible{outline:3px solid var(--n-gold);outline-offset:2px}
@@ -95,7 +96,11 @@ section.block h2:after{content:"";flex:1;height:2px;border-radius:2px;background
 .dot.ok{background:var(--n-ok);animation:pulse 2.4s infinite}
 .dot.bad{background:var(--n-bad)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,127,75,.45)}70%{box-shadow:0 0 0 9px rgba(26,127,75,0)}100%{box-shadow:0 0 0 0 rgba(26,127,75,0)}}
+@keyframes beamPulse{0%,100%{opacity:.4;transform:scale(1)}50%{opacity:.7;transform:scale(1.05)}}
 html[data-motion=off] .dot.ok{animation:none}
+html[data-motion=off] .n-hero .beam{animation:none}
+.n-hero .beam{position:absolute;inset:0;border-radius:inherit;background:linear-gradient(135deg,rgba(255,255,255,.35),transparent 60%,rgba(255,255,255,.1));opacity:.5;animation:beamPulse 4s ease-in-out infinite;pointer-events:none;z-index:0}
+.n-hero .glow{position:absolute;inset:-20%;border-radius:50%;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.25),transparent 50%);opacity:.6;filter:blur(24px);pointer-events:none;z-index:0}
 @media(prefers-reduced-motion:reduce){.n-hero .beam{animation:none}}
 @media(max-width:900px){.n-g3{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.n-hero{padding:38px 22px;min-height:320px;border-radius:22px}header.site nav a:not(.keep){display:none}}
 @media(max-width:520px){.kpis{grid-template-columns:1fr}}
