@@ -1,0 +1,11 @@
+# Cloudflare Worker configuration for NAMETS.
+# Workers Builds runs `npx wrangler deploy` from the repo root (root directory "/").
+name = "namets-web"
+main = "frontend/worker.js"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Runtime variable used by frontend/worker.js (process.env.WORKER_DJANGO_ORIGIN).
+# worker.js also has this value as a code fallback.
+[vars]
+WORKER_DJANGO_ORIGIN = "https://namets-website.onrender.com"
