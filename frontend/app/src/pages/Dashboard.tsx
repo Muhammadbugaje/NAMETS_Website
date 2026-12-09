@@ -87,7 +87,7 @@ function SubscriptionCard({ sub, onChanged, unverifiedBlocked }: { sub: Subscrip
   const subscribeBlocked = !!unverifiedBlocked && !active
 
   return (
-    <div className="glass-card card-reveal"><div className="card-body">
+    <div className="glass-card card-reveal subscription-card"><div className="card-body">
       {subscribeBlocked && (
         <p className="card-desc" style={{ borderLeft: '4px solid #C8A951', paddingLeft: 12 }}>
           <strong>Verify your email first</strong> to subscribe to announcement &amp; event reminders.
@@ -175,6 +175,48 @@ function visitStreak(): number {
   }
 }
 
+function DashboardSkeleton() {
+  const bars = (n: number, h = 16) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }} aria-hidden="true">
+      {Array.from({ length: n }).map((_, i) => (
+        <div key={i} className="skeleton" style={{ height: h, width: `${92 - i * 9}%` }} />
+      ))}
+    </div>
+  )
+  const heading = (label: string) => (
+    <div className="section-heading reveal mt-lg" aria-hidden="true">
+      <h2><span className="skeleton" style={{ display: 'inline-block', width: 190, height: 22, verticalAlign: 'middle' }} /></h2>
+      <div className="section-heading-line" />
+      <span className="skeleton" style={{ display: 'none' }}>{label}</span>
+    </div>
+  )
+  return (
+    <div className="dashboard-page dash-skeleton" role="status" aria-label="Loading your dashboard">
+      <div className="kpi-row" aria-hidden="true">
+        <div className="skeleton" style={{ height: 132, borderRadius: 18 }} />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="skeleton" style={{ height: 132, borderRadius: 18 }} />
+        ))}
+      </div>
+      {heading('Subscription')}
+      <div className="glass-card" aria-hidden="true"><div className="card-body">
+        <div className="skeleton" style={{ height: 24, width: '38%' }} />
+        {bars(2)}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 14, marginTop: 18 }}>
+          {[0, 1, 2].map((i) => <div key={i} className="skeleton" style={{ height: 84, borderRadius: 14 }} />)}
+        </div>
+      </div></div>
+      {heading('Notifications')}
+      <div className="glass-card" aria-hidden="true"><div className="card-body">{bars(3, 20)}</div></div>
+      {heading('Pinned events')}
+      <div className="card-grid-2" aria-hidden="true">
+        {[0, 1].map((i) => <div key={i} className="skeleton" style={{ height: 120, borderRadius: 18 }} />)}
+      </div>
+      <p className="dash-skeleton-note">Loading your dashboard…</p>
+    </div>
+  )
+}
+
 export default function Dashboard() {
   const { user, ready, signOut } = useAuth()
   const navigate = useNavigate()
@@ -224,8 +266,35 @@ export default function Dashboard() {
   }
   useEffect(load, [user])
 
-  if (!ready) return <p>Loading…</p>
-  if (!user) return null
+  if (!ready || !user) {
+    return (
+      <DashboardShell title="Home">
+        <DashboardSkeleton />
+      </DashboardShell>
+    )
+  }
+
+  if (!d && !error) {
+    return (
+      <DashboardShell title="Home">
+        <DashboardSkeleton />
+      </DashboardShell>
+    )
+  }
+
+  if (!d && error) {
+    return (
+      <DashboardShell title="Home">
+        <div className="dashboard-page">
+          <div className="glass-card card-reveal"><div className="card-body">
+            <h3 className="card-title">Your dashboard could not load</h3>
+            <p className="card-desc">{error}</p>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>Try again</button>
+          </div></div>
+        </div>
+      </DashboardShell>
+    )
+  }
 
   const show = (key: string) => settings?.dashboard_sections?.[key] ?? true
 

@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import Icon from './Icon'
+import { speakHadith, speechSupported } from '../../lib/hadithAudio'
 
 const GRADE_CLASS: Record<string, string> = {
   sahih: 'grade-sahih',
@@ -62,6 +63,33 @@ function matnArabic(h: { matn_ar?: string; arabic: string }): string {
 
 function matnEnglish(h: { matn_en?: string; translation: string }): string {
   return (h.matn_en || h.translation || '').trim()
+}
+
+/** 🎧 Listen on every card: narrates the matn in Arabic, then English. */
+function CardListen({ arabic, english }: { arabic: string; english: string }) {
+  const [playing, setPlaying] = useState(false)
+  const stopRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => { stopRef.current?.() }, [])
+  if (!speechSupported()) return null
+  return (
+    <button
+      type="button"
+      className={`hadith-card-listen${playing ? ' is-playing' : ''}`}
+      aria-label={playing ? 'Stop narration' : 'Listen to this hadith in Arabic and English'}
+      onClick={(e) => {
+        e.preventDefault()
+        e.stopPropagation()
+        if (playing) { stopRef.current?.(); setPlaying(false); return }
+        stopRef.current = speakHadith({
+          arabic, english, kind: 'both',
+          onDone: () => setPlaying(false),
+        })
+        setPlaying(true)
+      }}
+    >
+      {playing ? '■ Stop' : '🎧 Listen'}
+    </button>
+  )
 }
 
 /* ------------------------------------------------------------------ index */
@@ -281,6 +309,7 @@ export function HadithCollectionPage() {
                 <p className="translation">{matnEnglish(h) || 'Translation coming soon.'}</p>
                 <div className="hadith-card-foot">
                   <span>{h.collection_name}</span>
+                  <CardListen arabic={matnArabic(h)} english={matnEnglish(h)} />
                   <span>Read <Icon name="arrow-right" size={12} /></span>
                 </div>
               </Link>

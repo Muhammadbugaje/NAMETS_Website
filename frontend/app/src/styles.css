@@ -9538,3 +9538,107 @@ html[data-theme='dark'] .quran-rail-dock, html[data-theme='dark'] .quran-mobile-
   .memorize-wrap .quran-ayah-actions { flex-wrap: wrap; align-items: center; }
   .memorize-wrap .mem-check { flex: 1 1 130px; }
 }
+
+/* --- Phone drawer (dark): white menu text, clearer glass, full stagger - */
+.drawer {
+  background: rgba(250, 252, 250, .34) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+}
+html[data-theme=dark] .drawer {
+  background: rgba(13, 17, 15, .40) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  color: #ffffff !important;
+}
+.drawer-overlay {
+  background: rgba(6, 16, 12, .18) !important;
+  -webkit-backdrop-filter: blur(5px) saturate(120%);
+  backdrop-filter: blur(5px) saturate(120%);
+}
+html[data-theme=dark] .drawer-overlay { background: rgba(0, 0, 0, .30) !important; }
+.drawer-header {
+  background: rgba(255, 255, 255, .10) !important;
+  -webkit-backdrop-filter: blur(8px) saturate(150%);
+  backdrop-filter: blur(8px) saturate(150%);
+}
+html[data-theme=dark] .drawer-header { background: rgba(255, 255, 255, .05) !important; }
+html[data-theme=dark] .drawer-brand-text,
+html[data-theme=dark] .drawer-header .logo { color: #ffffff !important; }
+.drawer-account { background: rgba(255, 255, 255, .12) !important; }
+html[data-theme=dark] .drawer-account { background: rgba(255, 255, 255, .06) !important; }
+html[data-theme=dark] .drawer-account-text strong { color: #ffffff !important; }
+html[data-theme=dark] .drawer-account-text span { color: rgba(255, 255, 255, .82) !important; opacity: 1; }
+.drawer-nav a {
+  background: rgba(255, 255, 255, .18) !important;
+  border-color: rgba(255, 255, 255, .26) !important;
+  -webkit-backdrop-filter: blur(6px) saturate(140%);
+  backdrop-filter: blur(6px) saturate(140%);
+}
+.drawer-nav a:hover { background: rgba(255, 255, 255, .30) !important; }
+html[data-theme=dark] .drawer-nav a {
+  background: rgba(255, 255, 255, .07) !important;
+  border-color: rgba(255, 255, 255, .16) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .45);
+}
+html[data-theme=dark] .drawer-nav a:hover { background: rgba(255, 255, 255, .15) !important; color: #ffffff !important; }
+html[data-theme=dark] .drawer-nav a.active {
+  background: rgba(200, 169, 81, .30) !important;
+  border-color: rgba(230, 211, 154, .65) !important;
+  color: #ffffff !important;
+}
+html[data-theme=dark] .drawer-footer { color: rgba(255, 255, 255, .85) !important; opacity: 1; }
+html[data-theme=dark] .drawer-close { color: #ffffff !important; background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22); }
+html[data-theme=dark] .drawer-theme-mini .theme-toggle-btn { color: #ffffff !important; }
+
+/* Continuous stagger: every drawer item animates in sequence */
+.drawer.open .drawer-nav a { animation: drawerLinkIn .45s cubic-bezier(.32,.72,0,1) both; }
+.drawer.open .drawer-nav a:nth-child(1) { animation-delay: .05s; }
+.drawer.open .drawer-nav a:nth-child(2) { animation-delay: .11s; }
+.drawer.open .drawer-nav a:nth-child(3) { animation-delay: .17s; }
+.drawer.open .drawer-nav a:nth-child(4) { animation-delay: .23s; }
+.drawer.open .drawer-nav a:nth-child(5) { animation-delay: .29s; }
+.drawer.open .drawer-nav a:nth-child(6) { animation-delay: .35s; }
+.drawer.open .drawer-nav a:nth-child(7) { animation-delay: .41s; }
+.drawer.open .drawer-nav a:nth-child(8) { animation-delay: .47s; }
+.drawer.open .drawer-nav a:nth-child(9) { animation-delay: .53s; }
+.drawer.open .drawer-nav a:nth-child(10) { animation-delay: .59s; }
+.drawer.open .drawer-nav a:nth-child(11) { animation-delay: .65s; }
+.drawer.open .drawer-nav a:nth-child(12) { animation-delay: .71s; }
+.drawer.open .drawer-nav a:nth-child(13) { animation-delay: .77s; }
+
+/* --- Member dashboard: breathing room, spread subscription, skeleton --- */
+.dash-shell .section-heading { margin-top: 46px; }
+.dash-home-main > .section-heading:first-child { margin-top: 8px; }
+.dashboard-page .glass-card { margin-bottom: 20px; }
+.dashboard-page .card-grid-2 { gap: 20px; }
+.dash-skeleton-note { text-align: center; color: var(--text-muted, #5c6b62); font-size: 13px; margin: 18px 0 4px; }
+.subscription-card .card-body { padding: 26px 28px; }
+.subscription-card .subscription-head { margin-bottom: 6px; }
+.subscription-card .pref-grid {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 22px 0 6px;
+}
+.subscription-card .pref-toggle { padding: 18px; min-height: 88px; align-items: center; }
+.subscription-card .pref-actions {
+  margin-top: 26px;
+  justify-content: space-between;
+  gap: 14px;
+}
+.subscription-card .subscription-note { margin-top: 18px; }
+@media (max-width: 900px) {
+  .subscription-card .pref-grid { grid-template-columns: 1fr; }
+  .subscription-card .card-body { padding: 20px; }
+}
+
+/* --- Hadith card Listen button ------------------------------------------ */
+.hadith-card-listen {
+  flex: 0 0 auto; cursor: pointer; font: inherit; font-size: 12px; font-weight: 800;
+  padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--is-border-strong); background: var(--is-surface-2); color: var(--is-emerald-2);
+  transition: background .15s ease, color .15s ease, border-color .15s ease;
+}
+.hadith-card-listen:hover { border-color: var(--is-emerald); }
+.hadith-card-listen.is-playing { background: var(--is-emerald); color: #fff; border-color: var(--is-emerald); }
