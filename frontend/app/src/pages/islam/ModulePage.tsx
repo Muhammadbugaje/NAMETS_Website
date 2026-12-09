@@ -141,6 +141,12 @@ export function UnitPage() {
     () => apiIslam.lesson(moduleSlug, unitSlug),
   )
   const moduleData = useCachedData(`islam:module:${moduleSlug}`, () => apiIslam.module(moduleSlug))
+  const [showSlowLesson, setShowSlowLesson] = useState(false)
+  useEffect(() => {
+    if (!lesson.loading) { setShowSlowLesson(false); return }
+    const t = window.setTimeout(() => setShowSlowLesson(true), 700)
+    return () => window.clearTimeout(t)
+  }, [lesson.loading])
   const modulesData = useCachedData('islam:modules', () => apiIslam.modules())
   // All hooks must run before the loading/error returns below — calling them
   // after `l` exists (as before) changes the hook count between renders and
@@ -174,6 +180,12 @@ export function UnitPage() {
       <div className="islam-fade">
         <div className="skeleton" style={{ height: 120, marginBottom: 16 }} />
         <div className="skeleton" style={{ height: 260 }} />
+        {showSlowLesson && (
+          <div className="islam-loading-pill" role="status" aria-live="polite">
+            <span className="islam-loading-spinner" aria-hidden="true" />
+            Loading lesson… please wait
+          </div>
+        )}
       </div>
     )
   }
