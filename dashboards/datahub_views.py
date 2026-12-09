@@ -59,14 +59,15 @@ def datahub_import_preview(request):
         messages.error(request, 'Choose a NAMETS DataHub ZIP file first.')
         return redirect('dashboards:datahub')
     try:
-        manifest, data_map = archivehub.read_archive(upload.read())
+        manifest, data_map, media = archivehub.read_archive(upload.read())
     except ValueError as exc:
         messages.error(request, str(exc))
         return redirect('dashboards:datahub')
     preview = archivehub.classify(manifest, data_map)
     token = uuid.uuid4().hex
     cache.set(f'datahub-import:{token}', {
-        'manifest': manifest, 'data': data_map, 'user_id': request.user.id,
+        'manifest': manifest, 'data': data_map, 'media': media,
+        'user_id': request.user.id,
     }, timeout=3600)
     return render(request, 'dashboards/datahub_preview.html', {
         'manifest': manifest, 'preview': preview, 'token': token,
@@ -83,6 +84,6 @@ def datahub_import_apply(request):
     if not stored or stored.get('user_id') != request.user.id:
         messages.error(request, 'That import preview has expired. Please upload the file again.')
         return redirect('dashboards:datahub')
-    counts = archivehub.apply_import(stored['manifest'], stored['data'])
+    counts = archivehub.apply_import(stored['manifest'], stored['data'], stored.get('media'))
     cache.delete(key)
     return render(request, 'dashboards/datahub_done.html', {'counts': counts})

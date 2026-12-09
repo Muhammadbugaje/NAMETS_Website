@@ -11,7 +11,7 @@ startCacheSync()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter basename="/app">
+    <BrowserRouter basename={window.location.pathname.startsWith('/dashboard') ? '/dashboard' : '/app'}>
       <App />
     </BrowserRouter>
   </React.StrictMode>,

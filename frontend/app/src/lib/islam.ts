@@ -200,6 +200,23 @@ export interface Lesson {
   progress: 'not_started' | 'in_progress' | 'completed' | null
 }
 
+export interface MemorizationPlan {
+  id: number
+  surah: number
+  surah_name: string
+  pace: 'beginner' | 'intermediate' | 'experienced'
+  total_verses: number
+  chunk_size: number
+  total_days: number
+  completed_ayahs: number
+  pct: number
+  next_ayah: number | null
+  today_range: [number, number] | null
+  remind_time: string
+  is_active: boolean
+  updated_at: string | null
+}
+
 export interface IslamStats {
   surahs: number
   ayahs: number
@@ -248,6 +265,12 @@ export const apiIslam = {
   quiz: (id: number) => get<QuizPayload>(`/islam/quiz/${id}`),
   submitQuiz: (id: number, answers: number[]) =>
     post<QuizResult>(`/islam/quiz/${id}/submit`, { answers }),
+  memorizePlans: () => get<{ results: MemorizationPlan[] }>('/islam/memorize/plans', true),
+  createMemorizationPlan: (body: { surah: number; pace?: string; days?: number; remind_time?: string }) =>
+    post<MemorizationPlan>('/islam/memorize/plans', body),
+  updateMemorizationProgress: (id: number, from: number, to: number) =>
+    post<MemorizationPlan & { awarded_xp: number; added_ayahs: number }>(
+      `/islam/memorize/plans/${id}/progress`, { from, to }),
 }
 
 /** Local reading position, per device. Cheap and private. */

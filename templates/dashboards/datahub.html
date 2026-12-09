@@ -38,7 +38,7 @@
     {% csrf_token %}
     <div class="dh-card">
       <h2><i class="fas fa-file-export"></i> Export archive</h2>
-      <p>Tick the categories to include, then download one ZIP (manifest + JSON tables). Passwords are never exported; media files are not included.</p>
+      <p>Tick the categories to include, then download one ZIP (manifest + JSON tables). Passwords are never exported. Images and documents referenced by the selected categories are included under <b>media/</b> and restored on import (up to 25 MB).</p>
       <div class="dh-grid">
         {% for key, label, icon, total in categories %}
         <label class="dh-cat">

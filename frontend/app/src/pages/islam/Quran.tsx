@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition } from '../../lib/islam'
+import { useAuth } from '../../lib/auth'
 import { cachedAudioCount, downloadAyahsAudio } from '../../lib/offline'
 import Icon from './Icon'
 
@@ -41,6 +42,7 @@ interface QuranPrefs {
   layout: QuranLayout
   theme: QuranThemePref
   style: QuranStyle
+  bookTheme: 'madani' | 'azraq' | 'emerald' | 'mono'
   showAyahNumbers: boolean
   showTranslation: boolean
   showTafsir: boolean
@@ -54,6 +56,7 @@ function useQuranDisplay() {
     layout: 'arabic-translation',
     theme: 'auto',
     style: 'web',
+    bookTheme: 'madani',
     showAyahNumbers: true,
     showTranslation: true,
     showTafsir: false,
@@ -83,6 +86,7 @@ function useQuranDisplay() {
     setLayout: (l: QuranLayout) => setPref('layout', l),
     setTheme: (t: QuranThemePref) => setPref('theme', t),
     setStyle: (st: QuranStyle) => setPref('style', st),
+    setBookTheme: (t: QuranPrefs['bookTheme']) => setPref('bookTheme', t),
   }
 }
 
@@ -216,7 +220,9 @@ export function QuranReader() {
   /* ----- cached data ----- */
   const surahs = useCachedData('islam:surahs', apiIslam.surahs)
   const editions = useCachedData('islam:editions', apiIslam.editions)
-  const { prefs, setPref, toggleView, setFont, setLayout, setTheme, setStyle } = useQuranDisplay()
+  const { prefs, setPref, toggleView, setFont, setLayout, setTheme, setStyle, setBookTheme } = useQuranDisplay()
+  const { user } = useAuth()
+  const navigate = useNavigate()
 
   /* ----- apply theme on mount ----- */
   useEffect(() => {
@@ -306,6 +312,12 @@ export function QuranReader() {
   const [paused, setPaused] = useState(false)
   const [autoplay, setAutoplay] = useState(false)
   const [showPlayback, setShowPlayback] = useState(false)
+  const [showLearn, setShowLearn] = useState(false)
+  const [learnPace, setLearnPace] = useState<'beginner' | 'intermediate' | 'experienced'>('intermediate')
+  const [learnDays, setLearnDays] = useState(0)
+  const [learnRemind, setLearnRemind] = useState('')
+  const [sheetAyah, setSheetAyah] = useState<number | null>(null)
+  const longPressTimer = useRef(0)
   const [playback, setPlayback] = useState<{ speed: number; repeatAyah: number; repeatRange: number; pauseMs: number; fromAyah: number; toAyah: number }>(() => {
     try {
       const raw = localStorage.getItem('namets:quranPlayback')
@@ -336,6 +348,38 @@ export function QuranReader() {
   }, [reciter])
 
   const ayahList = detail.data?.ayahs ?? []
+  const plansQuery = useCachedData('islam:memorize-plans', () => apiIslam.memorizePlans())
+  const activePlan = plansQuery.data?.results?.find((pl) => pl.surah === number && pl.is_active)
+  const bookPages = useMemo(() => {
+    const groups = new Map<number, any[]>()
+    for (const a of ayahList) {
+      const list = groups.get(a.page) ?? []
+      list.push(a)
+      groups.set(a.page, list)
+    }
+    return [...groups.entries()].sort((x, y) => x[0] - y[0]).map(([page, ayahs]) => ({ page, ayahs }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail.data])
+  const [bookPageIdx, setBookPageIdx] = useState(0)
+  const [bookSpread, setBookSpread] = useState<boolean>(() => {
+    try { return localStorage.getItem('namets:quran-book-spread') !== '0' } catch { return true }
+  })
+  const bookInitSurah = useRef(0)
+  useEffect(() => {
+    try { localStorage.setItem('namets:quran-book-spread', bookSpread ? '1' : '0') } catch { /* ignore */ }
+  }, [bookSpread])
+  useEffect(() => {
+    if (!bookPages.length || bookInitSurah.current === number) return
+    bookInitSurah.current = number
+    try {
+      const pos = savedPosition()
+      if (pos && pos.surah === number) {
+        const idx = bookPages.findIndex((g) => g.ayahs.some((a: any) => a.number === pos.ayah))
+        if (idx >= 0) setBookPageIdx(idx)
+      }
+    } catch { /* ignore */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [number, bookPages])
   const audioBase = reciters.data?.base || 'https://cdn.islamic.network/quran/audio/128'
 
   /* ----- play/ pause an ayah ----- */
@@ -386,6 +430,23 @@ export function QuranReader() {
     ayahRepeatLeft.current = playback.repeatAyah === 0 ? Infinity : playback.repeatAyah
     setAutoplay(auto)
     setNowPlaying(a.number)
+  }
+
+  // Long-press (or right-click) an ayah → playback sheet for that verse.
+  function ayahPressProps(a: any) {
+    return {
+      onPointerDown: () => {
+        window.clearTimeout(longPressTimer.current)
+        longPressTimer.current = window.setTimeout(() => {
+          setSheetAyah(a.number)
+          try { navigator.vibrate?.(15) } catch { /* ignore */ }
+        }, 500)
+      },
+      onPointerUp: () => window.clearTimeout(longPressTimer.current),
+      onPointerLeave: () => window.clearTimeout(longPressTimer.current),
+      onPointerCancel: () => window.clearTimeout(longPressTimer.current),
+      onContextMenu: (e: any) => { e.preventDefault(); setSheetAyah(a.number) },
+    }
   }
 
   function startRangePlayback(from: number, to: number) {
@@ -537,6 +598,12 @@ export function QuranReader() {
     return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [detail.data, number, prefs.viewMode, prefs.layout])
 
+  // Follow the recitation: keep the playing ayah centred on screen.
+  useEffect(() => {
+    if (nowPlaying == null || paused) return
+    document.querySelector(`[data-ayah="${nowPlaying}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [nowPlaying, paused])
+
   const railListRef = useRef<HTMLDivElement | null>(null)
 
   // Surah rail memory: stay where the list was scrolled, even across reloads.
@@ -593,36 +660,79 @@ export function QuranReader() {
 
   /* ----- renderBook – flowing mushaf paragraph (all ayahs together) ----- */
   const toArabicIndic = (n: number) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)])
-  const renderBook = (data: any) => (
-    <div className="quran-book" dir="rtl">
-      <p className="quran-book-text" style={{ fontSize: arabicSize }}>
-        {data.ayahs.map((a: any) => (
-          <span key={a.number} data-ayah={a.number}
-                className={`quran-book-ayah${nowPlaying === a.number ? ' is-playing' : ''}`}>
-            {a.text_uthmani}{' '}
-            <button type="button" className="quran-ayah-end" onClick={() => playAyah(a)}
-                    aria-label={`Play ayah ${a.number}`} title={`Play ayah ${a.number}`}>
-              ۝ {toArabicIndic(a.number)}
-            </button>{' '}
-          </span>
-        ))}
-      </p>
-      {prefs.layout !== 'arabic' && (
-        <div className="quran-book-translations" dir="ltr">
-          {data.ayahs.map((a: any) => {
-            const tr = prefs.layout === 'arabic-translit'
-              ? translitByNumber.get(a.number)
-              : a.translations?.[0]?.text
-            return tr ? (
-              <p key={a.number}>
-                <span className="quran-book-ref">{number}:{a.number}</span> {tr}
-              </p>
-            ) : null
-          })}
+  const renderBookPage = (group: { page: number; ayahs: any[] }) => {
+    const first = group.ayahs[0]
+    const surahStart = first?.number === 1
+    return (
+      <section key={group.page} className="quran-book-page" data-ayah={first?.number}>
+        <div className="quran-book-page-head">
+          <span className="quran-book-head-surah">{detail.data?.name_translit || `Surah ${number}`}</span>
+          <span className="quran-book-head-juz">الجزء {toArabicIndic(first?.juz ?? 1)}</span>
         </div>
-      )}
-    </div>
-  )
+        {surahStart && number !== 1 && number !== 9 && (
+          <div className="arabic quran-bismillah" dir="rtl">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>
+        )}
+        <p className="quran-book-text" dir="rtl" style={{ fontSize: arabicSize }}>
+          {group.ayahs.map((a: any) => (
+            <span key={a.number} data-ayah={a.number}
+                  className={`quran-book-ayah${nowPlaying === a.number ? ' is-playing' : ''}`}
+                  {...ayahPressProps(a)}>
+              {a.text_uthmani}{' '}
+              <button type="button" className="quran-ayah-end" onClick={() => playAyah(a)}
+                      aria-label={`Play ayah ${a.number}`} title={`Play ayah ${a.number}`}>
+                ۝ {toArabicIndic(a.number)}
+              </button>{' '}
+            </span>
+          ))}
+        </p>
+        <div className="quran-book-page-foot">{toArabicIndic(group.page)}</div>
+      </section>
+    )
+  }
+
+  const renderBook = () => {
+    const idx = Math.min(bookPageIdx, Math.max(0, bookPages.length - 1))
+    const current = bookPages[idx]
+    const nextPage = bookSpread ? bookPages[idx + 1] : undefined
+    const visibleAyahs = [...(current?.ayahs ?? []), ...(nextPage?.ayahs ?? [])]
+    return (
+      <div className={`quran-book-wrap qbook-${prefs.bookTheme ?? 'madani'}`}>
+        <div className="quran-book-nav" dir="ltr">
+          <button type="button" className="islam-chip" disabled={idx === 0}
+                  onClick={() => setBookPageIdx(Math.max(0, idx - 1))}>
+            ← Page {bookPages[idx - 1]?.page ?? ''}
+          </button>
+          <span>Page {current?.page ?? '–'} · Juz {current?.ayahs[0]?.juz ?? '–'} · {idx + 1}/{bookPages.length}</span>
+          <button type="button" className="islam-chip" disabled={idx >= bookPages.length - 1}
+                  onClick={() => setBookPageIdx(Math.min(bookPages.length - 1, idx + 1))}>
+            Page {bookPages[idx + 1]?.page ?? ''} →
+          </button>
+          <span className="quran-seg">
+            <button type="button" aria-pressed={!bookSpread} className={!bookSpread ? 'active' : ''} onClick={() => setBookSpread(false)}>Single</button>
+            <button type="button" aria-pressed={bookSpread} className={bookSpread ? 'active' : ''} onClick={() => setBookSpread(true)}>Double</button>
+          </span>
+        </div>
+        <div key={`${idx}-${bookSpread ? 'd' : 's'}`} className={`quran-book-pages${bookSpread ? ' double' : ''}`}>
+          {current && renderBookPage(current)}
+          {nextPage && renderBookPage(nextPage)}
+        </div>
+        {prefs.layout !== 'arabic' && (
+          <div className="quran-book-translations" dir="ltr">
+            {visibleAyahs.map((a: any) => {
+              const tr = prefs.layout === 'arabic-translit'
+                ? translitByNumber.get(a.number)
+                : a.translations?.[0]?.text
+              return tr ? (
+                <p key={a.number}>
+                  <span className="quran-book-ref">{number}:{a.number}</span> {tr}
+                </p>
+              ) : null
+            })}
+          </div>
+        )}
+      </div>
+    )
+  }
 
   /* ----- UI ----- */
   const arabicSize = fontPx
@@ -645,6 +755,7 @@ export function QuranReader() {
       data-ayah={a.number}
       className={`quran-ayah${highlight === a.number ? ' is-highlighted' : ''}${nowPlaying === a.number ? ' is-playing' : ''}`}
       onMouseEnter={() => rememberPosition(number, a.number)}
+      {...ayahPressProps(a)}
     >
       <div className="quran-ayah-top">
         <span className="quran-ayah-num">
@@ -719,6 +830,7 @@ export function QuranReader() {
       data-ayah={a.number}
       className={`quran-ayah quran-dual-row${nowPlaying === a.number ? ' is-playing' : ''}`}
       onMouseEnter={() => rememberPosition(number, a.number)}
+      {...ayahPressProps(a)}
     >
       <div className="quran-dual-ar">
         <div className="quran-ayah-top">
@@ -861,6 +973,17 @@ export function QuranReader() {
               </div>
 
               <div className="quran-tool">
+                <span>Book design</span>
+                <div className="quran-seg" role="group" aria-label="Mushaf page design">
+                  {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={prefs.bookTheme === v}
+                            className={prefs.bookTheme === v ? 'active' : ''}
+                            onClick={() => setBookTheme(v)}>{l}</button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="quran-tool">
                 <span>View</span>
                 <div className="quran-seg" role="group" aria-label="Page view">
                   {([['page', 'Page'], ['dual', 'Spread'], ['modern', 'Modern']] as const).map(([v, l]) => (
@@ -903,6 +1026,9 @@ export function QuranReader() {
                   <button type="button" aria-expanded={showPlayback} onClick={() => setShowPlayback((v) => !v)}>
                     <Icon name="play" size={13} /> Playback
                   </button>
+                  <button type="button" aria-expanded={showLearn} onClick={() => setShowLearn((v) => !v)}>
+                    <Icon name="graduation" size={13} /> Learn
+                  </button>
                 </div>
                 {downloadedCount > 0 && (
                   <span className="quran-tool-note">
@@ -922,6 +1048,105 @@ export function QuranReader() {
             </div>
             </div>
           </header>
+
+          {showLearn && (
+            <section className="quran-playback-panel" aria-label="Memorization plan">
+              <div className="quran-playback-head">
+                <strong>Learn Surah {number} — your memorization plan</strong>
+                <button type="button" className="islam-chip" onClick={() => setShowLearn(false)}>Close</button>
+              </div>
+              {detail.data && (
+                <div className="quran-learn-overview">
+                  <span className="islam-chip">{detail.data.verses_count} ayahs</span>
+                  <span className="islam-chip">{detail.data.revelation_place}</span>
+                  <span className="islam-chip">Juz {detail.data.ayahs?.[0]?.juz ?? '–'}–{detail.data.ayahs?.[detail.data.ayahs.length - 1]?.juz ?? '–'}</span>
+                  {detail.data.ayahs?.[0]?.translations?.[0]?.text && (
+                    <p className="quran-learn-first">
+                      Opens with: “{detail.data.ayahs[0].translations[0].text}”
+                    </p>
+                  )}
+                  <div className="quran-learn-warmup" dir="rtl" aria-label="Warm-up words from the first ayah">
+                    {(detail.data.ayahs?.[0]?.text_uthmani || '').split(/\s+/).filter(Boolean).map((w: string, i: number) => (
+                      <span key={i} className="quran-warm-word">{w}</span>
+                    ))}
+                  </div>
+                  <p className="quran-tool-note">Warm up your tongue: read each word aloud slowly, then listen and repeat with the reciter.</p>
+                </div>
+              )}
+              {activePlan ? (
+                <div className="quran-learn-active">
+                  <p>
+                    <strong>{activePlan.surah_name}</strong> · {activePlan.pace} pace ·{' '}
+                    {activePlan.completed_ayahs}/{activePlan.total_verses} ayahs ({activePlan.pct}%)
+                    {activePlan.next_ayah ? ` · next ayah ${activePlan.next_ayah}` : ' · complete — Masha Allah!'}
+                  </p>
+                  <div className="quran-playback-actions">
+                    <Link to={`/islam/memorize/${number}`} className="islam-btn primary">
+                      <Icon name="graduation" size={15} /> Continue today's chunk
+                    </Link>
+                    <button type="button" className="islam-btn ghost"
+                            onClick={() => setShowLearn(true)}>Restart plan below</button>
+                  </div>
+                </div>
+              ) : null}
+              {user ? (
+                <div className="quran-playback-grid">
+                  <div className="quran-playback-row">
+                    <span>Your pace</span>
+                    <div className="quran-seg">
+                      {([['beginner', 'Beginner · slow'], ['intermediate', 'Intermediate'], ['experienced', 'Experienced · fast']] as const).map(([v, l]) => (
+                        <button key={v} type="button" aria-pressed={learnPace === v}
+                                className={learnPace === v ? 'active' : ''}
+                                onClick={() => { setLearnPace(v); setLearnDays(0) }}>{l}</button>
+                      ))}
+                    </div>
+                  </div>
+                  <label>Days to finish
+                    <input type="number" min={1} max={60} className="islam-input" style={{ height: 40 }}
+                           value={learnDays || ''}
+                           placeholder={String({ beginner: 14, intermediate: 7, experienced: 3 }[learnPace])}
+                           onChange={(e) => setLearnDays(Math.max(0, Number(e.target.value) || 0))}
+                           aria-label="Custom days" />
+                  </label>
+                  <label>Daily reminder (optional)
+                    <input type="time" className="islam-input" style={{ height: 40 }}
+                           value={learnRemind} onChange={(e) => setLearnRemind(e.target.value)}
+                           aria-label="Reminder time" />
+                  </label>
+                  <p className="quran-tool-note" style={{ alignSelf: 'end' }}>
+                    {(() => {
+                      const days = learnDays || { beginner: 14, intermediate: 7, experienced: 3 }[learnPace]
+                      const total = detail.data?.verses_count ?? ayahList.length
+                      const chunk = total > 0 ? Math.ceil(total / days) : 0
+                      return total > 0
+                        ? `About ${chunk} verse${chunk === 1 ? '' : 's'} a day for ${days} day${days === 1 ? '' : 's'} — small steps, kept daily.`
+                        : 'Loading surah…'
+                    })()}
+                  </p>
+                </div>
+              ) : (
+                <p className="quran-tool-note">
+                  <Link to="/login">Sign in</Link> to save your plan, earn XP and get daily reminders.
+                </p>
+              )}
+              {user && (
+                <div className="quran-playback-actions">
+                  <button type="button" className="islam-btn primary" disabled={!detail.data}
+                          onClick={async () => {
+                            const created = await apiIslam.createMemorizationPlan({
+                              surah: number, pace: learnPace,
+                              ...(learnDays > 0 ? { days: learnDays } : {}),
+                              ...(learnRemind ? { remind_time: learnRemind } : {}),
+                            }).catch(() => null)
+                            if (created) navigate(`/islam/memorize/${number}`)
+                          }}>
+                    <Icon name="graduation" size={15} /> Start plan
+                  </button>
+                  <span className="quran-tool-note">Excos with permission can see your progress and encourage you.</span>
+                </div>
+              )}
+            </section>
+          )}
 
           {showPlayback && (
             <section className="quran-playback-panel" aria-label="Playback settings">
@@ -1041,7 +1266,7 @@ export function QuranReader() {
 
                 <div key={`${number}-${prefs.viewMode}-${prefs.style}-${prefs.layout}`} className="quran-slide-in">
                   {prefs.style === 'book'
-                    ? renderBook(detail.data)
+                    ? renderBook()
                     : prefs.viewMode === 'dual'
                       ? detail.data.ayahs.map((a: any) => renderAyahDual(a))
                       : detail.data.ayahs.map((a: any, i: number) => renderAyahSingle(a, i))}
@@ -1094,6 +1319,69 @@ export function QuranReader() {
               }}>Next</button>
               <button type="button" onClick={stopPlayback}>Stop</button>
             </span>
+          </div>
+        )}
+        {sheetAyah != null && (
+          <div className="quran-sheet-scrim" onClick={() => setSheetAyah(null)}>
+            <div className="quran-sheet" role="dialog" aria-label={`Ayah ${sheetAyah} options`}
+                 onClick={(e) => e.stopPropagation()}>
+              <div className="quran-sheet-head">
+                <strong>Surah {number} · Ayah {sheetAyah}</strong>
+                <button type="button" className="islam-chip" onClick={() => setSheetAyah(null)}>Close</button>
+              </div>
+              <div className="quran-sheet-row">
+                <button type="button" className="islam-btn primary"
+                        onClick={() => { startRangePlayback(sheetAyah, playback.toAyah || ayahList.length); setSheetAyah(null) }}>
+                  <Icon name="play" size={14} /> Play from here
+                </button>
+                <button type="button" className="islam-btn ghost"
+                        onClick={() => { startRangePlayback(sheetAyah, Math.min(ayahList.length, sheetAyah + 4)); setSheetAyah(null) }}>
+                  Next 5 verses
+                </button>
+                <button type="button" className="islam-btn ghost"
+                        onClick={() => { startRangePlayback(sheetAyah, Math.min(ayahList.length, sheetAyah + 9)); setSheetAyah(null) }}>
+                  Next 10 verses
+                </button>
+              </div>
+              <div className="quran-sheet-row">
+                <span>Repeat this ayah</span>
+                <div className="quran-seg">
+                  {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={playback.repeatAyah === v}
+                            className={playback.repeatAyah === v ? 'active' : ''}
+                            onClick={() => setPlayback((p) => ({ ...p, repeatAyah: v }))}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <div className="quran-sheet-row">
+                <span>Speed</span>
+                <div className="quran-seg">
+                  {([0.5, 0.75, 1, 1.25, 1.5, 1.75] as const).map((v) => (
+                    <button key={v} type="button" aria-pressed={playback.speed === v}
+                            className={playback.speed === v ? 'active' : ''}
+                            onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
+                  ))}
+                </div>
+              </div>
+              <div className="quran-sheet-row">
+                <span>Pause after verse</span>
+                <div className="quran-seg">
+                  {([[0, 'Straight'], [500, '0.5s'], [1000, '1s'], [2000, '2s'], [3000, '3s']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={playback.pauseMs === v}
+                            className={playback.pauseMs === v ? 'active' : ''}
+                            onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
+                  ))}
+                </div>
+              </div>
+              <label className="quran-sheet-row">
+                <span>Reciter</span>
+                <select className="islam-select" value={reciter} onChange={(e) => setReciter(e.target.value)} aria-label="Reciter">
+                  {(reciters.data?.results ?? []).map((r: any) => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           </div>
         )}
       </main>

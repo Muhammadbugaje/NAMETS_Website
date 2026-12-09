@@ -5,7 +5,8 @@ import PageLoading from '../components/PageSkeleton'
 import {
   AdminBlock, AdminModuleDetail, AdminQuiz, AdminQuizQuestion, AdminUnit,
   IslamAdminModule, IslamAdminOverview, IslamAdminPath, IslamCertificate,
-  IslamLearner, apiAdminIslamCertificates, apiAdminIslamLearners,
+  IslamLearner, MemorizationPlanAdmin, apiAdminIslamCertificates, apiAdminIslamLearners,
+  apiAdminMemorizationPlans,
   apiAdminIslamModule, apiAdminIslamOverview, apiDecideCertificate,
   apiDeleteIslamUnit, apiSaveIslamModule, apiSaveIslamPath, apiSaveIslamUnit,
 } from '../lib/exco'
@@ -968,7 +969,62 @@ function LearnersTab() {
           </table>
         </div>
       )}
+
+      <MemorizationPlans />
     </>
+  )
+}
+
+function MemorizationPlans() {
+  const [plans, setPlans] = useState<MemorizationPlanAdmin[]>([])
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let alive = true
+    apiAdminMemorizationPlans()
+      .then((payload) => { if (alive) setPlans(payload.results) })
+      .catch((e) => { if (alive) setError(String(e)) })
+    return () => { alive = false }
+  }, [])
+
+  return (
+    <div style={{ marginTop: 26 }}>
+      <div className="exco-section-head">
+        <div>
+          <h2>Memorization plans</h2>
+          <p>Students currently memorizing with a guided plan — reach out and help anyone who is stuck.</p>
+        </div>
+        <span className="exco-chip">{plans.length} active</span>
+      </div>
+      {error && <p className="exco-alert" role="alert">{error}</p>}
+      {plans.length ? (
+        <div className="exco-table-wrap">
+          <table className="exco-table">
+            <thead>
+              <tr><th>Learner</th><th>Surah</th><th>Pace</th><th>Progress</th><th>Next ayah</th><th>Reminder</th><th>Updated</th></tr>
+            </thead>
+            <tbody>
+              {plans.map((pl) => (
+                <tr key={pl.id}>
+                  <td><strong>{pl.name}</strong><small>{pl.email}</small></td>
+                  <td>{pl.surah_name || `Surah ${pl.surah}`}</td>
+                  <td>{pl.pace} · {pl.chunk_size}/day</td>
+                  <td>
+                    <span className="exco-meter"><i style={{ width: `${pl.pct}%` }} /></span>
+                    {pl.completed_ayahs}/{pl.total_verses} ({pl.pct}%)
+                  </td>
+                  <td>{pl.next_ayah ?? 'Done ✓'}</td>
+                  <td>{pl.remind_time || '—'}</td>
+                  <td>{pl.updated_at ? pl.updated_at.slice(0, 10) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="exco-muted">No active memorization plans yet. Students create one from the Learn button in the Quran reader.</p>
+      )}
+    </div>
   )
 }
 

@@ -72,7 +72,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
   }, [])
 
   useEffect(() => {
-    const inStudio = pathname.startsWith('/exco')
+    const inStudio = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio'].some((p) => pathname.startsWith(p))
     if (!user || inStudio) { setProfile(null); return }
     let alive = true
     apiDashboard().then((d) => { if (alive) setProfile(d.profile) }).catch(() => {})
@@ -86,17 +86,6 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const isExco = Boolean(profile?.is_exco || isAdmin)
 
   const groups = [...GROUPS]
-  if (isAdmin) {
-    groups.push({
-      label: 'Administration',
-      links: [
-        { to: '/admin/members', icon: 'fas fa-shield-alt', label: 'Members & Offices' },
-        { to: '/admin/tutorials', icon: 'fas fa-users', label: 'Tutorial Rosters' },
-        { to: '/admin/data', icon: 'fas fa-database', label: 'Data Centre' },
-      ],
-    })
-  }
-
   async function handleSignOut() {
     await signOut()
     navigate('/login')
@@ -104,7 +93,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
 
   // Every /exco route gets the executive studio frame; the member portal keeps
   // its original NBTE-style dashboard.
-  if (pathname.startsWith('/exco')) {
+  if (['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio'].some((p) => pathname.startsWith(p))) {
     return <ExcoShell>{children}</ExcoShell>
   }
 

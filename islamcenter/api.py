@@ -678,3 +678,122 @@ def quiz_submit(request, quiz_id: int):
         'percentage': percentage, 'passed': passed,
         'pass_mark': quiz.pass_mark, 'review': review,
     }
+
+
+# ---------------------------------------------------------------------------
+# Memorization plans (guided ḥifẓ): pace → daily chunks, saved to profile
+# ---------------------------------------------------------------------------
+PACE_DAYS = {'beginner': 14, 'intermediate': 7, 'experienced': 3}
+
+
+def _plan_dict(plan):
+    done = plan.completed_set()
+    total = plan.total_verses
+    next_ayah = next((n for n in range(1, total + 1) if n not in done), None)
+    today_range = None
+    if next_ayah is not None:
+        today_range = [next_ayah, min(total, next_ayah + plan.chunk_size - 1)]
+    return {
+        'id': plan.pk,
+        'surah': plan.surah_number,
+        'surah_name': plan.surah_name,
+        'pace': plan.pace,
+        'total_verses': total,
+        'chunk_size': plan.chunk_size,
+        'total_days': plan.total_days,
+        'completed_ayahs': len(done),
+        'pct': round(len(done) * 100 / total) if total else 0,
+        'next_ayah': next_ayah,
+        'today_range': today_range,
+        'remind_time': plan.remind_time,
+        'is_active': plan.is_active,
+        'updated_at': plan.updated_at.isoformat() if plan.updated_at else None,
+    }
+
+
+@router.post('/memorize/plans', auth=AUTH)
+def memorize_plan_create(request):
+    import json as _json
+    import math as _math
+    from .models import MemorizationPlan
+    try:
+        payload = _json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    try:
+        surah_number = int(payload.get('surah') or 0)
+    except (TypeError, ValueError):
+        return {'error': 'invalid_surah'}
+    surah = QuranSurah.objects.filter(number=surah_number).first()
+    if surah is None:
+        return {'error': 'not_found'}
+    pace = str(payload.get('pace') or 'intermediate').strip().lower()
+    if pace not in PACE_DAYS:
+        pace = 'intermediate'
+    try:
+        days = int(payload.get('days') or PACE_DAYS[pace])
+    except (TypeError, ValueError):
+        days = PACE_DAYS[pace]
+    days = max(1, min(60, days))
+    total = surah.verses_count
+    chunk = max(1, _math.ceil(total / days)) if total else 1
+    remind = str(payload.get('remind_time') or '').strip()[:5]
+    if remind and (len(remind) != 5 or remind[2] != ':' or not remind.replace(':', '').isdigit()):
+        remind = ''
+    MemorizationPlan.objects.filter(
+        user=request.user, surah_number=surah_number, is_active=True).update(is_active=False)
+    plan = MemorizationPlan.objects.create(
+        user=request.user, surah_number=surah_number,
+        surah_name=surah.name_translit or surah.name_en or f'Surah {surah_number}',
+        pace=pace, total_verses=total, chunk_size=chunk, total_days=days,
+        remind_time=remind)
+    return _plan_dict(plan)
+
+
+@router.get('/memorize/plans', auth=AUTH)
+def memorize_plans_mine(request):
+    from .models import MemorizationPlan
+    plans = MemorizationPlan.objects.filter(user=request.user).order_by('-is_active', '-updated_at')
+    return {'results': [_plan_dict(p) for p in plans[:20]]}
+
+
+@router.post('/memorize/plans/{plan_id}/progress', auth=AUTH)
+def memorize_plan_progress(request, plan_id: int):
+    import json as _json
+    from .models import MemorizationPlan
+    plan = MemorizationPlan.objects.filter(pk=plan_id, user=request.user).first()
+    if plan is None:
+        return {'error': 'not_found'}
+    try:
+        payload = _json.loads(request.body or '{}')
+        lo = int(payload.get('from') or 0)
+        hi = int(payload.get('to') or 0)
+    except (TypeError, ValueError):
+        return {'error': 'invalid_range'}
+    lo = max(1, min(lo, plan.total_verses))
+    hi = max(lo, min(hi, plan.total_verses))
+    before = plan.completed_set()
+    ranges = [list(r) for r in (plan.completed_ranges or [])]
+    ranges.append([lo, hi])
+    plan.completed_ranges = ranges
+    plan.save(update_fields=['completed_ranges', 'updated_at'])
+    added = len(plan.completed_set() - before)
+    awarded = 0
+    if added:
+        awarded = 10 + added
+        _award_xp(request.user, awarded, 'hifz_new', 'memorize', f'{plan.pk}:{lo}-{hi}')
+    result = _plan_dict(plan)
+    result['awarded_xp'] = awarded
+    result['added_ayahs'] = added
+    return result
+
+
+@router.delete('/memorize/plans/{plan_id}', auth=AUTH)
+def memorize_plan_delete(request, plan_id: int):
+    from .models import MemorizationPlan
+    plan = MemorizationPlan.objects.filter(pk=plan_id, user=request.user).first()
+    if plan is None:
+        return {'error': 'not_found'}
+    plan.is_active = False
+    plan.save(update_fields=['is_active', 'updated_at'])
+    return {'deleted': True}

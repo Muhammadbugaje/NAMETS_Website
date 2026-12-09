@@ -17,6 +17,7 @@ from uuid import UUID
 
 from django.apps import apps
 from django.db import transaction
+from pathlib import Path
 
 FORMAT = 'namets-archive'
 VERSION = 1
@@ -65,6 +66,26 @@ CATEGORIES = [
         ('community.Patron', ['name'], []),
         ('community.Executive', ['name'], []),
         ('community.Developer', ['name'], []),
+    ]),
+    ('islam', 'Islamic Center (modules, Quran, hadith, duas)', 'fas fa-mosque', [
+        ('islamcenter.IslamModule', ['slug'], []),
+        ('islamcenter.IslamUnit', ['module', 'slug', 'language'], []),
+        ('islamcenter.IslamBlock', [], []),
+        ('islamcenter.IslamQuiz', [], []),
+        ('islamcenter.IslamQuestion', [], []),
+        ('islamcenter.LearningPath', ['slug'], []),
+        ('islamcenter.IslamEditor', [], []),
+        ('islamcenter.IslamSource', ['citation'], []),
+        ('islamcenter.QuranSurah', ['number'], []),
+        ('islamcenter.QuranAyah', ['surah', 'number'], []),
+        ('islamcenter.QuranEdition', ['slug'], []),
+        ('islamcenter.QuranTranslation', [], []),
+        ('islamcenter.QuranTafsir', [], []),
+        ('islamcenter.HadithCollection', ['slug'], []),
+        ('islamcenter.HadithChapter', ['collection', 'number'], []),
+        ('islamcenter.Hadith', ['collection', 'number_in_book'], []),
+        ('islamcenter.DuaCategory', ['slug'], []),
+        ('islamcenter.Dua', ['category', 'title'], []),
     ]),
 ]
 
@@ -128,18 +149,42 @@ def export_zip(keys):
         'categories': list(keys),
         'tables': {},
     }
+    from django.conf import settings as dj_settings
+    import os as _os
+    media_root = getattr(dj_settings, 'MEDIA_ROOT', '')
+    media_names = set()
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, 'w', zipfile.ZIP_DEFLATED) as zf:
         for key in keys:
             _label, tables = CATEGORY_MAP[key]
             for model_label, natural, exclude in tables:
                 model = apps.get_model(*model_label.split('.'))
-                rows = [serialize_row(o, exclude) for o in model.objects.all()]
+                objs = list(model.objects.all())
+                rows = [serialize_row(o, exclude) for o in objs]
                 fname = model_label.replace('.', '__') + '.json'
                 zf.writestr(fname, json.dumps(rows, ensure_ascii=False))
                 manifest['tables'][model_label] = {
                     'file': fname, 'count': len(rows), 'natural': list(natural),
                 }
+                # Collect uploaded files (images/documents) referenced by rows.
+                file_fields = [f.name for f in model._meta.fields
+                               if f.get_internal_type() in ('FileField', 'ImageField')]
+                for obj in objs:
+                    for fname_field in file_fields:
+                        try:
+                            rel = getattr(obj, fname_field).name
+                        except Exception:
+                            rel = None
+                        if rel:
+                            media_names.add(rel)
+        included = []
+        for rel in sorted(media_names):
+            full = _os.path.join(media_root, rel) if media_root else ''
+            if full and _os.path.isfile(full):
+                zf.write(full, arcname='media/' + rel)
+                included.append(rel)
+        manifest['media'] = included
+        manifest['media_included'] = bool(included)
         zf.writestr('manifest.json', json.dumps(manifest, indent=1, ensure_ascii=False))
     return buffer.getvalue()
 
@@ -171,7 +216,21 @@ def read_archive(data: bytes):
         if not isinstance(rows, list):
             raise ValueError(f'Table file for {label} is not a list of rows.')
         data_map[label] = rows
-    return manifest, data_map
+    # Media files ride along under media/ (images, documents). They are
+    # held in memory for the apply step, capped so a huge archive cannot
+    # exhaust the server: beyond the cap they are skipped with a note.
+    media = {}
+    media_total = 0
+    MEDIA_CAP = 25 * 1024 * 1024
+    for info in zf.infolist():
+        if not info.filename.startswith('media/') or info.filename.endswith('/'):
+            continue
+        if media_total + info.file_size > MEDIA_CAP:
+            manifest['media_skipped'] = True
+            continue
+        media[info.filename[len('media/'):]] = zf.read(info.filename)
+        media_total += info.file_size
+    return manifest, data_map, media
 
 
 def _model(label):
@@ -267,9 +326,23 @@ def _apply_row(model, row, natural, exclude):
     return outcome
 
 
-def apply_import(manifest, data_map):
+def apply_import(manifest, data_map, media=None):
     """Merge-apply an archive in one transaction. Returns per-table counts."""
     counts = {}
+    if media:
+        import os as _os
+        from django.conf import settings as dj_settings
+        base = Path(getattr(dj_settings, 'MEDIA_ROOT', '')).resolve() if getattr(dj_settings, 'MEDIA_ROOT', '') else None
+        restored = 0
+        if base is not None:
+            for rel, blob in media.items():
+                dest = (base / rel).resolve()
+                if base not in dest.parents and dest != base:
+                    continue
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_bytes(blob)
+                restored += 1
+        counts['Media files'] = {'created': restored, 'updated': 0, 'skipped': 0}
     with transaction.atomic():
         for label, rows in data_map.items():
             model = _model(label)

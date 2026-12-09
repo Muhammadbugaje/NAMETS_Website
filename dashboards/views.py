@@ -392,6 +392,54 @@ def _get_office_tasks(office, limit=15):
 #  RENDER OFFICE DASHBOARD (Helper)
 # ============================================================
 
+def _portal_chart_data():
+    """JSON-ready counts for the portal-home charts (safe for any rank)."""
+    import json as _json
+
+    def _count(model_label, **filters):
+        try:
+            from django.apps import apps as _apps
+            model = _apps.get_model(*model_label.split('.'))
+            return model.objects.filter(**filters).count() if filters else model.count()
+        except Exception:
+            try:
+                from django.apps import apps as _apps
+                return _apps.get_model(*model_label.split('.')).objects.count()
+            except Exception:
+                return 0
+
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    try:
+        from islamcenter.models import IslamUnit
+        islam_total = IslamUnit.objects.count()
+        islam_pub = IslamUnit.objects.filter(is_published=True).count()
+    except Exception:
+        islam_total = islam_pub = 0
+    data = {
+        'applications': {
+            'labels': ['Tutor', 'Membership', 'Islamiyya'],
+            'data': [
+                _count('community.TutorApplication', status='pending'),
+                _count('community.MembershipApplication', status='pending'),
+                _count('academics.IslamiyyaRegistration', status='pending'),
+            ],
+        },
+        'islam': {'labels': ['Published lessons', 'Draft lessons'],
+                  'data': [islam_pub, max(0, islam_total - islam_pub)]},
+        'members': {
+            'labels': ['Students', 'Executives', 'Tutors', 'Alumni'],
+            'data': [
+                User.objects.filter(kind='student').count(),
+                User.objects.filter(kind='exco').count(),
+                User.objects.filter(kind='tutor').count(),
+                User.objects.filter(kind='alumni').count(),
+            ],
+        },
+    }
+    return _json.dumps(data)
+
+
 def _render_office_dashboard(request, assignment):
     """Helper function to render the actual dashboard."""
     office = assignment.office
@@ -435,6 +483,7 @@ def _render_office_dashboard(request, assignment):
         # NEW:
         'office_task_stats': office_task_stats,
         'office_tasks': office_tasks,
+        'chart_data': _portal_chart_data(),
     }
 
     return render(request, 'dashboards/office_dashboard.html', context)
@@ -466,6 +515,7 @@ def dashboard(request):
             'can_manage_permissions': False,
             'kpi_stats': kpi_stats,
             'stats': mini_stats,
+            'chart_data': _portal_chart_data(),
         })
 
     active_office_id = request.session.get('active_office_id')

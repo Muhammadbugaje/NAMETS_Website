@@ -162,6 +162,36 @@ async function tickInbox(prefs: NotifyPrefs): Promise<void> {
   }
 }
 
+async function tickMemorize(prefs: NotifyPrefs): Promise<void> {
+  if (!prefs.islam) return
+  const { apiIslam } = await import('./islam')
+  const data = await apiIslam.memorizePlans().catch(() => null)
+  if (!data) return
+  const now = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const nowHM = `${pad(now.getHours())}:${pad(now.getMinutes())}`
+  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+  const fired = readJson<Record<string, boolean>>(FIRED_KEY, {})
+  let changed = false
+  for (const plan of data.results) {
+    if (!plan.is_active || !plan.remind_time || !plan.today_range) continue
+    if (nowHM < plan.remind_time) continue
+    const key = `memorize:${today}:${plan.id}`
+    if (fired[key]) continue
+    const [lo, hi] = plan.today_range
+    await notifyNow(
+      `Time to memorize ${plan.surah_name}`,
+      `Today's chunk: ayahs ${lo}–${hi}. Small steps, kept daily.`,
+      `/app/islam/memorize/${plan.surah}`,
+    )
+    fired[key] = true
+    changed = true
+  }
+  if (changed) {
+    try { localStorage.setItem(FIRED_KEY, JSON.stringify(fired)) } catch { /* ignore */ }
+  }
+}
+
 let schedulerStarted = false
 
 /** Start the in-page notification scheduler (idempotent). */
@@ -174,6 +204,7 @@ export function initBrowserNotifications(): void {
     if (!(await adminAllowsNotifications())) return
     await tickPrayer(prefs).catch(() => {})
     await tickInbox(prefs).catch(() => {})
+    await tickMemorize(prefs).catch(() => {})
   }
   void tick()
   window.setInterval(() => { void tick() }, 30000)

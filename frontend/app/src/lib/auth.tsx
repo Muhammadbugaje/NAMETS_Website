@@ -3,7 +3,7 @@ import {
 } from 'react'
 import type { Session, User as SupaUser } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
-import { invalidateWorkspaceProfile } from '../lib/api'
+import { apiWorkspaceProfile, invalidateWorkspaceProfile } from '../lib/api'
 
 interface AuthState {
   session: Session | null
@@ -44,7 +44,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener('namets-django-auth', refresh)
     if (!supabase) { setReady(true); return () => window.removeEventListener('namets-django-auth', refresh) }
     supabase.auth.getSession()
-      .then(({ data }) => { setSession(data.session) })
+      .then(async ({ data }) => {
+        setSession(data.session)
+        if (!data.session?.user && !djangoUserFromToken()) {
+          // Mounted inside the Exco portal (/dashboard/...): the Django
+          // session cookie is the credential — adopt its identity so the
+          // studio works with the same login as the portal.
+          try {
+            const { profile } = await apiWorkspaceProfile()
+            setDjangoUser({
+              email: profile.email,
+              user_metadata: { full_name: profile.full_name },
+              app_metadata: { provider: 'django-session' },
+            } as unknown as SupaUser)
+          } catch { /* anonymous visitor */ }
+        }
+      })
       .catch(() => {})
       .finally(() => setReady(true))
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
@@ -58,10 +73,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const signOut = async () => {
+    const hasToken = (() => { try { return Boolean(localStorage.getItem('namets.djangoToken')) } catch { return false } })()
     try { localStorage.removeItem('namets.djangoToken') } catch { /* noop */ }
     invalidateWorkspaceProfile()
     setDjangoUser(null)
     await supabase?.auth.signOut()
+    // Session-only (portal) sign-in: end the Django session too.
+    if (!hasToken && !session) {
+      try {
+        await fetch('/accounts/logout/', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
+      } catch { /* ignore */ }
+      window.location.assign('/accounts/namets-exco/')
+    }
   }
 
   return (

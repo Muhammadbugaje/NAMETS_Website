@@ -215,8 +215,8 @@ export default function ExcoSettings() {
           )}
 
           <div className="exco-access-links">
-            <Link to="/exco/roles">Review the role map <i className="fas fa-arrow-right" aria-hidden="true" /></Link>
-            <Link to="/exco/members">Assign an office <i className="fas fa-arrow-right" aria-hidden="true" /></Link>
+            <Link to="/roles-studio">Review the role map <i className="fas fa-arrow-right" aria-hidden="true" /></Link>
+            <a href="/dashboard/offices/">Assign an office <i className="fas fa-arrow-right" aria-hidden="true" /></a>
           </div>
         </aside>
       </div>
@@ -322,7 +322,7 @@ export default function ExcoSettings() {
           <a href="/admin/" target="_blank" rel="noreferrer">Django admin <i className="fas fa-arrow-up-right-from-square" aria-hidden="true" /></a>
           <a href="/accounts/namets-exco/" target="_blank" rel="noreferrer">Legacy Exco panel <i className="fas fa-arrow-up-right-from-square" aria-hidden="true" /></a>
           <a href="/dashboard/datahub/" target="_blank" rel="noreferrer">DataHub archive <i className="fas fa-arrow-up-right-from-square" aria-hidden="true" /></a>
-          <Link to="/exco/data">Data Hub <i className="fas fa-arrow-right" aria-hidden="true" /></Link>
+          <a href="/dashboard/datahub/">Data Hub <i className="fas fa-arrow-right" aria-hidden="true" /></a>
         </div>
       </section>
     </DashboardShell>

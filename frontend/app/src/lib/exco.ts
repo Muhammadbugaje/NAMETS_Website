@@ -211,6 +211,27 @@ export interface RolesPayload {
   totals: { offices: number; holders: number; members: number; exco: number }
 }
 
+export interface MemorizationPlanAdmin {
+  id: number
+  user_id: number
+  name: string
+  email: string
+  surah: number
+  surah_name: string
+  pace: string
+  chunk_size: number
+  total_verses: number
+  total_days: number
+  completed_ayahs: number
+  pct: number
+  next_ayah: number | null
+  remind_time: string
+  updated_at: string | null
+}
+
+export const apiAdminMemorizationPlans = () =>
+  get<{ results: MemorizationPlanAdmin[] }>('/admin/islam/memorization', true)
+
 export const apiAdminRoles = () => get<RolesPayload>('/admin/roles', true)
 
 export interface SiteSettingsPayload {

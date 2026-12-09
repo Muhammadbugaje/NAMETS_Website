@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 from . import datahub_views
+from core.views import spa as spa_shell
 
 app_name = 'dashboards'
 
@@ -39,5 +40,15 @@ urlpatterns = [
     path('messages/<int:pk>/delete/', views.message_delete, name='message_delete'),
     path('messages/<int:pk>/pin/', views.message_toggle_pin, name='message_toggle_pin'),
     path('messages/unread-count/', views.messages_unread_api, name='messages_unread_api'),
+
+    # SPA studio pages mounted inside the portal (Islam Center studio,
+    # workspace settings, executives, roles). Registered last so every
+    # Django page above keeps its route; the SPA's dynamic basename
+    # (/dashboard) resolves these to internal studio routes.
+    path('islam-studio/', spa_shell, name='spa_islam_studio'),
+    path('settings-studio/', spa_shell, name='spa_settings_studio'),
+    path('executives-studio/', spa_shell, name='spa_executives_studio'),
+    path('roles-studio/', spa_shell, name='spa_roles_studio'),
+    path('<path:rest>', spa_shell, name='spa_catchall'),
 ]
 

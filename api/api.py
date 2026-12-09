@@ -2720,6 +2720,36 @@ def admin_islam_unit_delete(request, pk: int):
     return {'deleted': True}
 
 
+@api.get('/admin/islam/memorization', response=dict, auth=AUTH)
+def admin_islam_memorization(request):
+    """All active memorization plans, so permitted excos can spot and
+    encourage students who are learning (and pause to help if stuck)."""
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import MemorizationPlan
+    rows = (MemorizationPlan.objects.filter(is_active=True)
+            .select_related('user').order_by('-updated_at')[:200])
+    out = []
+    for plan in rows:
+        done = plan.completed_set()
+        total = plan.total_verses or 1
+        nxt = next((n for n in range(1, total + 1) if n not in done), None)
+        out.append({
+            'id': plan.pk, 'user_id': plan.user_id,
+            'name': plan.user.get_full_name() or plan.user.email,
+            'email': plan.user.email,
+            'surah': plan.surah_number, 'surah_name': plan.surah_name,
+            'pace': plan.pace, 'chunk_size': plan.chunk_size,
+            'total_verses': plan.total_verses, 'total_days': plan.total_days,
+            'completed_ayahs': len(done),
+            'pct': round(len(done) * 100 / total),
+            'next_ayah': nxt,
+            'remind_time': plan.remind_time,
+            'updated_at': _dt(plan.updated_at),
+        })
+    return {'results': out}
+
+
 @api.get('/admin/islam/learners', response=dict, auth=AUTH)
 def admin_islam_learners(request, q: str = ''):
     if not _can_manage_islam(request.user):

@@ -251,7 +251,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   // The Exco studio is an app surface: it does not need the marketing header,
   // footer or catalogue prefetch. Keep its first paint focused on the studio.
-  const inStudio = pathname.startsWith('/exco')
+  const inStudio = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio'].some((p) => pathname.startsWith(p))
 
   // Lightweight identity for the avatar menu (name, completeness, admin flags).
   useEffect(() => {

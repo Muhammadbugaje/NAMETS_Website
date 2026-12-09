@@ -10,20 +10,13 @@ export const ExcoProfileContext = createContext<Mini | null>(null)
 export const useExcoProfile = () => useContext(ExcoProfileContext)
 
 const TITLES: Record<string, { eyebrow: string; title: string }> = {
-  '/exco': { eyebrow: 'Executive workspace', title: 'Overview' },
-  '/exco/executives': { eyebrow: 'Community', title: 'Executives & manifestos' },
-  '/exco/members': { eyebrow: 'People', title: 'Members & offices' },
-  '/exco/tutorials': { eyebrow: 'Academics', title: 'Tutorial rosters' },
-  '/exco/islam': { eyebrow: 'Islam Center', title: 'Content studio' },
-  '/exco/roles': { eyebrow: 'Access', title: 'Roles & permissions' },
-  '/exco/settings': { eyebrow: 'Workspace', title: 'Settings' },
-  '/exco/data': { eyebrow: 'Data Hub', title: 'Export, import & audit' },
-  '/admin/members': { eyebrow: 'People', title: 'Members & offices' },
-  '/admin/tutorials': { eyebrow: 'Academics', title: 'Tutorial rosters' },
-  '/admin/data': { eyebrow: 'Data Hub', title: 'Export, import & audit' },
+  '/islam-studio': { eyebrow: 'Islam Center', title: 'Content studio' },
+  '/settings-studio': { eyebrow: 'Workspace', title: 'Settings' },
+  '/executives-studio': { eyebrow: 'Community', title: 'Executives & manifestos' },
+  '/roles-studio': { eyebrow: 'Access', title: 'Roles & permissions' },
 }
 
-interface NavItem { to: string; icon: string; label: string; note?: string }
+interface NavItem { to: string; icon: string; label: string; note?: string; external?: boolean }
 interface NavGroup { label: string; items: NavItem[]; permission?: keyof Mini }
 
 export default function ExcoShell({ children }: { children: ReactNode }) {
@@ -60,7 +53,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
     try { localStorage.setItem('namets:theme', dark ? 'dark' : 'light') } catch { /* ignore */ }
   }, [dark])
 
-  const meta = TITLES[pathname] || { eyebrow: 'Executive workspace', title: 'Workspace' }
+  const meta = TITLES[pathname.replace(/\/$/, '')] || { eyebrow: 'Executive workspace', title: 'Workspace' }
   const p = profile
   const canPeople = Boolean(p?.can_assign_offices)
   const canCommunity = Boolean(p?.can_manage_community || p?.is_superuser || p?.is_staff)
@@ -74,7 +67,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
     {
       label: 'Workspace',
       items: [
-        { to: '/exco', icon: 'fas fa-table-cells-large', label: 'Overview' },
+        { to: '/dashboard/', icon: 'fas fa-table-cells-large', label: 'Portal home', external: true },
         { to: '/notifications', icon: 'fas fa-bell', label: 'Notifications' },
       ],
     },
@@ -82,24 +75,22 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
       label: 'Community',
       permission: canCommunity || canPeople ? undefined : 'is_superuser',
       items: [
-        ...(canCommunity ? [{ to: '/exco/executives', icon: 'fas fa-users', label: 'Executives', note: 'Manifestos' }] : []),
-        ...(canPeople ? [{ to: '/exco/members', icon: 'fas fa-user-shield', label: 'Members & offices' }] : []),
-        ...(canPeople ? [{ to: '/exco/tutorials', icon: 'fas fa-user-graduate', label: 'Tutorial rosters' }] : []),
+        ...(canCommunity ? [{ to: '/executives-studio', icon: 'fas fa-users', label: 'Executives', note: 'Manifestos' }] : []),
       ],
     },
     {
       label: 'Islam Center',
       items: canIslam ? [
-        { to: '/exco/islam', icon: 'fas fa-mosque', label: 'Content studio', note: 'Modules · lessons' },
-        { to: '/exco/islam?tab=learners', icon: 'fas fa-chart-line', label: 'Learners', note: 'XP · certificates' },
+        { to: '/islam-studio', icon: 'fas fa-mosque', label: 'Content studio', note: 'Modules · lessons' },
+        { to: '/islam-studio?tab=learners', icon: 'fas fa-chart-line', label: 'Learners', note: 'XP · certificates' },
       ] : [],
     },
     {
       label: 'Operations',
       items: [
-        ...(canData ? [{ to: '/exco/data', icon: 'fas fa-database', label: 'Data Hub', note: 'Excel · audit' }] : []),
-        ...(canRoles ? [{ to: '/exco/roles', icon: 'fas fa-key', label: 'Roles & permissions' }] : []),
-        ...(canSettings ? [{ to: '/exco/settings', icon: 'fas fa-sliders', label: 'Workspace settings' }] : []),
+        ...(canData ? [{ to: '/dashboard/datahub/', icon: 'fas fa-database', label: 'Data Hub', note: 'ZIP · audit', external: true }] : []),
+        ...(canRoles ? [{ to: '/roles-studio', icon: 'fas fa-key', label: 'Roles & permissions' }] : []),
+        ...(canSettings ? [{ to: '/settings-studio', icon: 'fas fa-sliders', label: 'Workspace settings' }] : []),
       ],
     },
   ]
@@ -149,14 +140,19 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
               <span className="exco-nav-label">{group.label}</span>
               {group.items.map((item) => {
                 const base = item.to.split('?')[0]
-                const active = pathname === base || (base !== '/exco' && pathname.startsWith(base + '/'))
-                return (
-                  <Link key={item.to + item.label} to={item.to}
-                        className={`exco-nav-link${active ? ' active' : ''}`}>
+                const active = !item.external && (pathname === base || pathname.startsWith(base + '/'))
+                const cls = `exco-nav-link${active ? ' active' : ''}`
+                const inner = (
+                  <>
                     <span className="exco-nav-icon" aria-hidden="true"><i className={item.icon} /></span>
                     <span className="exco-nav-text">{item.label}</span>
                     {item.note && <span className="exco-nav-note">{item.note}</span>}
-                  </Link>
+                  </>
+                )
+                return item.external ? (
+                  <a key={item.to + item.label} href={item.to} className={cls}>{inner}</a>
+                ) : (
+                  <Link key={item.to + item.label} to={item.to} className={cls}>{inner}</Link>
                 )
               })}
             </div>

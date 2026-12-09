@@ -529,6 +529,54 @@
   .nd-tile span { font-size: .8rem; color: var(--text-muted); line-height: 1.45; }
 </style>
 
+<!-- ====== NAMETS AT A GLANCE (charts) ====== -->
+<section class="portal-charts">
+  <div class="pc-head">
+    <h2><i class="fas fa-chart-column" style="color:var(--gold)"></i> NAMETS at a glance</h2>
+    <p>Applications waiting, lessons live, and the community by kind — updated as the association moves.</p>
+  </div>
+  <div class="portal-charts-grid">
+    <div class="chart-card"><h3>Applications awaiting review</h3><canvas id="chartApplications" height="170"></canvas></div>
+    <div class="chart-card"><h3>Islam Center lessons</h3><canvas id="chartIslam" height="170"></canvas></div>
+    <div class="chart-card"><h3>Members by kind</h3><canvas id="chartMembers" height="170"></canvas></div>
+  </div>
+</section>
+<style>
+  .portal-charts { margin: 0 0 1.5rem; }
+  .pc-head h2 { margin: 0 0 .25rem; font-size: 1.3rem; color: var(--text-primary); }
+  .pc-head p { margin: 0 0 1rem; color: var(--text-muted); font-size: .9rem; }
+  .portal-charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .9rem; }
+  .chart-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 20px;
+    padding: 1rem 1.1rem; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  }
+  .chart-card h3 { margin: 0 0 .6rem; font-size: .95rem; color: var(--text-primary); }
+</style>
+<script>
+(function () {
+  if (typeof Chart === 'undefined') return;
+  var data = {{ chart_data|safe }};
+  var ink = getComputedStyle(document.body).color || '#2d3748';
+  Chart.defaults.color = ink;
+  Chart.defaults.font.family = "'Inter', sans-serif";
+  function bar(id, labels, values, colors, horizontal) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    new Chart(el, {
+      type: 'bar',
+      data: { labels: labels, datasets: [{ data: values, backgroundColor: colors, borderRadius: 8, maxBarThickness: 44 }] },
+      options: { responsive: true, indexAxis: horizontal ? 'y' : 'x',
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(128,128,128,.14)' } },
+                  x: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(128,128,128,.14)' } } } },
+    });
+  }
+  if (data.applications) bar('chartApplications', data.applications.labels, data.applications.data, ['#C8A951', '#2D7D5A', '#5b8db8'], false);
+  if (data.islam) bar('chartIslam', data.islam.labels, data.islam.data, ['#2D7D5A', '#d8c48c'], true);
+  if (data.members) bar('chartMembers', data.members.labels, data.members.data, ['#5b8db8', '#2D7D5A', '#C8A951', '#8a6d1a'], false);
+})();
+</script>
+
 {% if office %}
   <!-- Office switcher -->
   {% include "dashboards/includes/switcher.html" %}

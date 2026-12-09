@@ -982,3 +982,44 @@ class IslamAuditLog(models.Model):
 
     def __str__(self):
         return f'{self.action} {self.model}#{self.object_id}'
+
+
+class MemorizationPlan(models.Model):
+    """A student's guided ḥifẓ plan for one surah (pace → daily chunks)."""
+
+    PACE_BEGINNER = 'beginner'
+    PACE_INTERMEDIATE = 'intermediate'
+    PACE_EXPERIENCED = 'experienced'
+    PACE_CHOICES = [
+        (PACE_BEGINNER, 'Beginner — slow'),
+        (PACE_INTERMEDIATE, 'Intermediate — average'),
+        (PACE_EXPERIENCED, 'Experienced — fast'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='memorization_plans')
+    surah_number = models.PositiveSmallIntegerField()
+    surah_name = models.CharField(max_length=120, blank=True)
+    pace = models.CharField(max_length=16, choices=PACE_CHOICES, default=PACE_INTERMEDIATE)
+    total_verses = models.PositiveIntegerField()
+    chunk_size = models.PositiveIntegerField(default=5)
+    total_days = models.PositiveIntegerField(default=7)
+    completed_ranges = models.JSONField(default=list)  # [[from_ayah, to_ayah], ...]
+    remind_time = models.CharField(max_length=5, blank=True)  # "HH:MM" local, '' = off
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        indexes = [models.Index(fields=['user', 'is_active'])]
+
+    def __str__(self):
+        return f'{self.user} · Surah {self.surah_number} ({self.pace})'
+
+    def completed_set(self):
+        done = set()
+        for lo, hi in self.completed_ranges or []:
+            done.update(range(max(1, lo), min(hi, self.total_verses) + 1))
+        return done

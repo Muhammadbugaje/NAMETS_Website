@@ -17,13 +17,13 @@ class ArchiveHubTests(TestCase):
 
     def test_export_writes_manifest_and_table(self):
         payload = self._export()
-        manifest, data = archivehub.read_archive(payload)
+        manifest, data, _media = archivehub.read_archive(payload)
         self.assertEqual(manifest['format'], archivehub.FORMAT)
         self.assertEqual(manifest['tables']['communications.Subscriber']['count'], 1)
         self.assertEqual(data['communications.Subscriber'][0]['email'], 'a@example.org')
 
     def test_classify_unchanged_update_new(self):
-        _manifest, data = archivehub.read_archive(self._export())
+        _manifest, data, _media = archivehub.read_archive(self._export())
         rows = data['communications.Subscriber']
         preview = archivehub.classify(_manifest, data)
         self.assertEqual(preview['communications.Subscriber']['unchanged'], 1)
@@ -36,7 +36,7 @@ class ArchiveHubTests(TestCase):
         self.assertEqual(buckets['new'], 1)
 
     def test_apply_merges(self):
-        _manifest, data = archivehub.read_archive(self._export())
+        _manifest, data, _media = archivehub.read_archive(self._export())
         rows = data['communications.Subscriber']
         rows[0]['notify_announcements'] = False
         new_row = dict(rows[0], id=9999, email='b@example.org')
@@ -56,6 +56,6 @@ class ArchiveHubTests(TestCase):
         from accounts.models import User
         User.objects.create_user(email='x@example.org', password='secret-123')
         payload = archivehub.export_zip(['members'])
-        _manifest, data = archivehub.read_archive(payload)
+        _manifest, data, _media = archivehub.read_archive(payload)
         self.assertNotIn('password', data['accounts.User'][0])
         self.assertNotIn('secret', json.dumps(data))
