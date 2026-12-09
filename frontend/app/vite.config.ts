@@ -14,7 +14,11 @@ export default defineConfig({
     rollupOptions: {
       output: {
         entryFileNames: 'app.js',
-        chunkFileNames: 'chunk-[name].js',
+        // Content-hashed chunk names: the Worker/CDN may cache JS for a long
+        // time, and a fixed chunk-vendor.js filename once served the previous
+        // deploy's chunk next to the new app.js (blank page). A hash in the
+        // name makes every deploy's chunks fresh URLs.
+        chunkFileNames: 'chunk-[name]-[hash].js',
         assetFileNames: 'app.[ext]',
         // Keep React and the router in one stable vendor chunk. Without this,
         // lazy chunks import shared code from the entry file, and the entry is

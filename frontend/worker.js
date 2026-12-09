@@ -411,10 +411,21 @@ async function proxy(request, url, ctx) {
     init.duplex = 'half';
   }
 
-  // Edge-cache immutable assets (CSS/JS/images) so repeat visits never hit
-  // the Django origin. Only /static/ and /media/ are cached: HTML and API
-  // responses may depend on the session cookie and must never be shared.
-  const isAsset = /^\/(static|media)\//.test(url.pathname);
+  // Edge-cache immutable assets (fingerprinted chunks, CSS/JS images) so
+  // repeat visits never hit the Django origin. Only /static/ and /media/
+  // are cached: HTML and API responses may depend on the session cookie and
+  // must never be shared.
+  //
+  // Fixed-name JS/CSS (app.js, app.css) must NEVER be immutable-cached:
+  // after a deploy the edge served the previous chunk-vendor.js next to the
+  // new app.js, the import failed, and the site was a blank page. Those
+  // assets are revalidated instead; hashed chunks keep immutable caching
+  // because their URL changes with their content.
+  const assetPath = url.pathname;
+  const isHashedChunk = /^\/static\/spa\/chunk-[^/]+-[A-Za-z0-9_-]{8,}\.js$/.test(assetPath);
+  const isTextAsset = /\.(js|css)$/.test(assetPath);
+  const isAsset = /^\/(static|media)\//.test(assetPath) && (isHashedChunk || !isTextAsset);
+  const isRevalidatedAsset = /^\/static\//.test(assetPath) && isTextAsset && !isHashedChunk;
   const cache = caches.default;
   if (isAsset && request.method === 'GET') {
     const hit = await cache.match(request);
@@ -441,6 +452,11 @@ async function proxy(request, url, ctx) {
       const toStore = cacheable.clone();
       if (ctx) ctx.waitUntil(cache.put(request, toStore));
       return cacheable;
+    }
+    if (isRevalidatedAsset && request.method === 'GET') {
+      headers.set('cache-control', 'public, max-age=0, must-revalidate');
+      headers.set('x-namets-cache', 'MISS');
+      return new Response(r.body, { status: r.status, headers });
     }
     return new Response(r.body, { status: r.status, headers });
   } catch (e) {
