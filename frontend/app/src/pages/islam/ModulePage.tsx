@@ -198,7 +198,7 @@ export function UnitPage() {
               {b.ayahs.map((a) => (
                 <div key={`${a.surah}-${a.number}`} style={{ marginBottom: 18 }}>
                   <div className="arabic" dir="rtl">{a.text_uthmani}</div>
-                  {a.translations.map((t) => (
+                  {a.translations?.map((t) => (
                     <p key={t.edition} className="translation muted" style={{ marginTop: 8 }}>{t.text}</p>
                   ))}
                   <span className="cite" style={{ marginTop: 6, display: 'inline-flex' }}>

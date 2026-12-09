@@ -5,12 +5,15 @@
  * - "/api/*"      -> proxied to Django (same origin => no CORS, session cookies work)
  * - everything else -> proxied to Django (full site behind one origin)
  *
- * DJANGO_ORIGIN is substituted at deploy time (quick-tunnel URLs are ephemeral).
+ * DJANGO_ORIGIN is read from the WORKER_DJANGO_ORIGIN environment variable.
+ * If unset, falls back to https://namets-website.onrender.com for local development.
  * CP1: tokens lifted from static/css/noor.css; theme init mirrors static/js/theme-init.js.
  * Islamic design rule: light/geometry only — no human or prophetic figures.
  */
 
-const DJANGO_ORIGIN = 'https://namets-website.onrender.com';
+const DJANGO_ORIGIN = (
+  process.env.WORKER_DJANGO_ORIGIN || 'https://namets-website.onrender.com'
+);
 const UPSTREAM_TIMEOUT_MS = 6000;
 
 /* ------------------------------------------------------------------ theme */
@@ -45,9 +48,17 @@ html[data-theme=dark] body:before{background:radial-gradient(900px 500px at 8% -
 h1,h2,h3{font-family:var(--n-serif);letter-spacing:-.01em;margin:0 0 .4em;line-height:1.25}
 a{color:inherit;text-decoration:none}
 .n-glass{background:var(--n-card);-webkit-backdrop-filter:blur(var(--n-blur)) saturate(1.5);backdrop-filter:blur(var(--n-blur)) saturate(1.5);border:1px solid var(--n-bd);border-radius:var(--n-r);box-shadow:var(--n-sh),inset 0 1px 0 rgba(255,255,255,.5)}
-.n-pad{padding:var(--n-pad)}.n-mut{color:var(--n-mut)}.n-sm{font-size:12.5px}.n-b{font-weight:700}.n-center{text-align:center}
-.n-row{display:flex;gap:var(--n-gap);align-items:center;flex-wrap:wrap}.n-col{display:flex;flex-direction:column;gap:var(--n-gap)}.n-grow{flex:1;min-width:0}.n-between{justify-content:space-between}
-.n-grid{display:grid;gap:var(--n-gap)}.n-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.n-pad{padding:var(--n-pad)}
+.n-mut{color:var(--n-mut)}
+.n-sm{font-size:12.5px}
+.n-b{font-weight:700}
+.n-center{text-align:center}
+.n-row{display:flex;gap:var(--n-gap);align-items:flex-wrap:wrap}
+.n-col{display:flex;flex-direction:column;gap:var(--n-gap)}
+.n-grow{flex:1;min-width:0}
+.n-between{justify-content:space-between}
+.n-grid{display:grid;gap:var(--n-gap)}
+.n-g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .n-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:999px;font-weight:600;font-size:13px;border:1px solid transparent;background:var(--n-acc);color:var(--n-acc-ink);cursor:pointer;font-family:inherit;min-height:40px;transition:filter .15s,transform .15s}
 .n-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .n-btn:focus-visible,.n-tog:focus-visible{outline:3px solid var(--n-gold);outline-offset:2px}
@@ -59,11 +70,6 @@ a{color:inherit;text-decoration:none}
 .n-hero{border-radius:28px;color:#fff;position:relative;overflow:hidden;padding:64px 48px;min-height:380px;background:linear-gradient(150deg,var(--n-g9),var(--n-g7) 60%,var(--n-g6));display:flex;flex-direction:column;justify-content:center}
 .n-hero h1{font-size:clamp(28px,5vw,48px);color:#fff;max-width:720px}
 .n-hero p{font-size:16px;opacity:.88;max-width:560px;margin:0 0 1.2em}
-.n-hero .beam{position:absolute;top:-60px;right:14%;width:46px;height:120%;background:linear-gradient(to bottom,rgba(230,211,154,0),rgba(255,248,220,.5) 45%,rgba(230,211,154,0));filter:blur(6px);border-radius:46px;pointer-events:none;animation:beamPulse 7s ease-in-out infinite}
-.n-hero .glow{position:absolute;inset:0;background:radial-gradient(600px 300px at 85% 20%,rgba(230,211,154,.22),transparent 65%);pointer-events:none}
-@keyframes beamPulse{0%,100%{opacity:.55}50%{opacity:1}}
-html[data-motion=off] .n-hero .beam{animation:none}
-@media(prefers-reduced-motion:reduce){.n-hero .beam{animation:none}}
 .n-hero .badges{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;position:relative;z-index:1}
 .n-hero .badge{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:4px 12px;border-radius:999px;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.25);color:#faf4e8}
 .n-hero .badge.gold{background:rgba(200,169,81,.25);border-color:rgba(200,169,81,.5);color:#e6d39a}
@@ -75,7 +81,7 @@ header.site .logo b{width:36px;height:36px;border-radius:11px;background:linear-
 header.site nav{display:flex;gap:4px;margin-left:auto;align-items:center}
 header.site nav a{padding:8px 14px;border-radius:999px;font-size:13px;font-weight:600;color:var(--n-mut)}
 header.site nav a:hover{background:var(--n-card);color:var(--n-ink)}
-.n-tog{width:40px;height:40px;border-radius:50%;border:1px solid var(--n-bd);background:var(--n-card);cursor:pointer;font-size:16px;display:grid;place-items:center;color:var(--n-ink)}
+.n-tog{width:40px;height:40px;border-radius:50%;border:1px solid var(--n-bd);background:var(--n-card);cursor:pointer;font-size:16px;display:grid;place-items-center;color:var(--n-ink)}
 section.block{margin-top:26px}
 section.block h2{font-size:22px;display:flex;align-items:center;gap:10px}
 section.block h2:after{content:"";flex:1;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--n-gold),transparent)}
@@ -90,15 +96,7 @@ section.block h2:after{content:"";flex:1;height:2px;border-radius:2px;background
 .dot.bad{background:var(--n-bad)}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(26,127,75,.45)}70%{box-shadow:0 0 0 9px rgba(26,127,75,0)}100%{box-shadow:0 0 0 0 rgba(26,127,75,0)}}
 html[data-motion=off] .dot.ok{animation:none}
-.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--n-gap)}
-.kpi{padding:var(--n-pad)}
-.kpi b{display:block;font-size:26px;font-family:var(--n-serif)}
-.kpi span{font-size:12px;color:var(--n-mut)}
-.empty{padding:26px;text-align:center;color:var(--n-mut);font-size:13.5px}
-footer.site{margin-top:44px;padding:26px 4px 40px;border-top:1px solid var(--n-line);display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--n-mut)}
-footer.site .sep{margin-left:auto}
-.skeleton{background:linear-gradient(90deg,rgba(120,130,125,.12) 25%,rgba(120,130,125,.22) 50%,rgba(120,130,125,.12) 75%);background-size:200% 100%;animation:sk 1.4s infinite;border-radius:10px;min-height:14px}
-@keyframes sk{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.n-hero .beam{animation:none}}
 @media(max-width:900px){.n-g3{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.n-hero{padding:38px 22px;min-height:320px;border-radius:22px}header.site nav a:not(.keep){display:none}}
 @media(max-width:520px){.kpis{grid-template-columns:1fr}}
 `;

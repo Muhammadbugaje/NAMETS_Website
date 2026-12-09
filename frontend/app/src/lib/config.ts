@@ -13,10 +13,13 @@ declare global {
   }
 }
 
+// Ensure publicOrigin always has a value - fallback to current origin
+const fallbackOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://namets-web.muhammad-iliyasu2348.workers.dev'
+
 export const config: AppConfig = window.NAMETS_CONFIG ?? {
   supabaseUrl: '',
   supabaseAnonKey: '',
-  publicOrigin: '',
+  publicOrigin: fallbackOrigin,
 }
 
 export const supabaseConfigured = Boolean(

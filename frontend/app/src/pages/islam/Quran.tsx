@@ -352,7 +352,7 @@ export function QuranReader() {
             type="button"
             title="Copy ayah + translation"
             aria-label="Copy ayah + translation"
-            onClick={() => copy(`${a.text_uthmani}\n\n${a.translations[0]?.text ?? ''}\n\nQuran ${number}:${a.number}`, `a${a.number}`)}
+            onClick={() => copy(`${a.text_uthmani}\n\n${a.translations?.[0]?.text ?? ''}\n\nQuran ${number}:${a.number}`, `a${a.number}`)}
           ><Icon name={copied === `a${a.number}` ? 'check' : 'copy'} size={15} /></button>
         </div>
       </div>
