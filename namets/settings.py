@@ -179,6 +179,11 @@ import dj_database_url
 DATABASES = {
     'default': dj_database_url.config(default=os.environ.get('DATABASE_URL'))
 }
+# Keep a warm connection: the managed database is remote, and a fresh TLS
+# handshake per request adds seconds to every page. Health checks let Django
+# transparently replace connections the pooler has dropped.
+DATABASES['default']['CONN_MAX_AGE'] = int(os.environ.get('DB_CONN_MAX_AGE', '60'))
+DATABASES['default']['CONN_HEALTH_CHECKS'] = True
 
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators

@@ -192,19 +192,30 @@ export function ExecutiveDetail() {
   </>)
   const first = ex.name.split(/\s+/)[0]
   return (<>
-    <div className="person-detail-page">
+    <div className="person-detail-page exec-detail-page">
       <Link to="/executives" className="back-link"><i className="fas fa-arrow-left"></i> Back to Executives</Link>
-      <section className="person-hero card-reveal">
-        <div className="person-photo">
-          {ex.photo
-            ? <img src={ex.photo} alt={ex.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />
-            : <span className="person-photo-initials">{ex.name.charAt(0)}</span>}
+
+      <section className="exec-profile card-reveal">
+        <div className="exec-profile-media">
+          <div className="exec-profile-frame">
+            {ex.photo
+              ? <img src={ex.photo} alt={ex.name} />
+              : <span className="person-photo-initials">{ex.name.charAt(0)}</span>}
+          </div>
+          <span className="exec-profile-caption">
+            <i className="fas fa-camera-retro" aria-hidden="true" /> Official portrait
+          </span>
         </div>
-        <div className="person-hero-body">
-          <span className="badge badge-general">{ex.role}{ex.year ? ` · ${ex.year}` : ''}</span>
+        <div className="exec-profile-body">
+          <span className="exec-profile-eyebrow">Leadership · {ex.year || 'NAMETS'}</span>
           <h1>{ex.name}</h1>
-          {ex.contribution_summary && <p className="card-desc">{ex.contribution_summary}</p>}
-          <div className="btn-row" style={{ marginTop: 14 }}>
+          <p className="exec-profile-role">{ex.role}</p>
+          {ex.contribution_summary && <p className="exec-profile-summary">{ex.contribution_summary}</p>}
+          <div className="exec-profile-pills">
+            <span className="badge badge-general">{ex.role}</span>
+            {ex.year && <span className="badge badge-general">{ex.year}</span>}
+          </div>
+          <div className="btn-row" style={{ marginTop: 18 }}>
             <Link to="/executives" className="btn btn-secondary btn-sm">← All Executives</Link>
             <Link to="/about" className="btn btn-secondary btn-sm">About NAMETS</Link>
           </div>

@@ -6,7 +6,10 @@ flat so the SPA can cache each response under its own Supabase key.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db.models import Count, Q
+from django.utils import timezone
 from ninja import Router
 from ninja.security import django_auth
 
@@ -216,6 +219,12 @@ def unit_detail(request, module_slug: str, unit_slug: str):
             }}
         return {**base, 'payload': payload}
 
+    quiz = unit.quizzes.filter(is_published=True).order_by('-id').first()
+    progress = None
+    if getattr(request, 'user', None) is not None and request.user.is_authenticated:
+        from .models import UnitProgress
+        row = UnitProgress.objects.filter(user=request.user, unit=unit).first()
+        progress = row.status if row else 'not_started'
     return {
         'id': unit.pk,
         'module': {'slug': unit.module.slug, 'title': unit.module.title},
@@ -227,6 +236,11 @@ def unit_detail(request, module_slug: str, unit_slug: str):
         'est_minutes': unit.est_minutes,
         'language': unit.language,
         'blocks': [resolve(b) for b in unit.blocks.select_related('source', 'media')],
+        'quiz': ({
+            'id': quiz.pk, 'title': quiz.title, 'pass_mark': quiz.pass_mark,
+            'question_count': quiz.questions.count(),
+        } if quiz else None),
+        'progress': progress,
     }
 
 
@@ -464,4 +478,198 @@ def learn_path_detail(request, slug: str):
     return {
         'slug': p.slug, 'title': p.title, 'description_md': p.description_md,
         'level': p.level, 'est_weeks': p.est_weeks, 'modules': modules,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Personal learning: progress, streaks, XP and quizzes
+# ---------------------------------------------------------------------------
+def _award_xp(user, amount, reason, ref_type='', ref_id=''):
+    from .models import DailyActivity, Streak, UserLevel, XPTransaction
+    if amount and not (
+        ref_type and ref_id and XPTransaction.objects.filter(
+            user=user, reason=reason, ref_type=ref_type, ref_id=ref_id).exists()
+    ):
+        XPTransaction.objects.create(
+            user=user, amount=amount, reason=reason,
+            ref_type=ref_type, ref_id=str(ref_id))
+        level, _ = UserLevel.objects.get_or_create(user=user)
+        level.xp_total = max(0, level.xp_total + amount)
+        level.level = max(1, 1 + level.xp_total // 500)
+        level.save(update_fields=['xp_total', 'level', 'updated_at'])
+
+    today = timezone.localdate()
+    streak, _ = Streak.objects.get_or_create(user=user)
+    if streak.last_active_date != today:
+        if streak.last_active_date == today - timedelta(days=1):
+            streak.current = max(1, streak.current + 1)
+        else:
+            streak.current = 1
+        streak.longest = max(streak.longest, streak.current)
+        streak.last_active_date = today
+        streak.save(update_fields=['current', 'longest', 'last_active_date', 'updated_at'])
+    if amount:
+        daily, _ = DailyActivity.objects.get_or_create(user=user, date=today)
+        daily.xp += max(0, amount)
+        daily.save(update_fields=['xp'])
+
+
+@router.get('/progress', auth=AUTH)
+def progress(request):
+    from .models import (
+        Certificate, Enrollment, Streak, UnitProgress, UserLevel,
+    )
+    user = request.user
+    level = UserLevel.objects.filter(user=user).first()
+    streak = Streak.objects.filter(user=user).first()
+    completed = list(UnitProgress.objects.filter(
+        user=user, status='completed').values_list('unit_id', flat=True))
+    in_progress = list(UnitProgress.objects.filter(
+        user=user, status='in_progress').values_list('unit_id', flat=True))
+    enrollments = [{
+        'id': e.pk, 'path': e.path.slug, 'title': e.path.title,
+        'status': e.status, 'started_at': e.started_at.isoformat(),
+    } for e in Enrollment.objects.filter(user=user).select_related('path')]
+    certificates = [{
+        'id': c.pk, 'number': c.number, 'kind': c.kind, 'status': c.status,
+        'module': c.module.title if c.module_id else '',
+        'path': c.path.title if c.path_id else '',
+        'issued_at': c.issued_at.isoformat() if c.issued_at else None,
+    } for c in Certificate.objects.filter(user=user).select_related('module', 'path')]
+    return {
+        'xp': getattr(level, 'xp_total', 0),
+        'level': getattr(level, 'level', 1),
+        'streak': getattr(streak, 'current', 0),
+        'longest_streak': getattr(streak, 'longest', 0),
+        'completed_units': completed,
+        'in_progress_units': in_progress,
+        'enrollments': enrollments,
+        'certificates': certificates,
+    }
+
+
+@router.post('/progress/unit', auth=AUTH)
+def progress_unit(request):
+    """Mark a lesson in progress or complete.
+
+    Completion is idempotent: XP is granted once per unit, while re-opening a
+    finished lesson still refreshes the streak.
+    """
+    import json
+    from .models import IslamUnit, UnitProgress
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    module_slug = str(payload.get('module') or '').strip()
+    unit_slug = str(payload.get('unit') or '').strip()
+    status = str(payload.get('status') or 'completed').strip()
+    if status not in ('in_progress', 'completed'):
+        return {'error': 'invalid_status'}
+    unit = IslamUnit.objects.filter(
+        module__slug=module_slug, slug=unit_slug, is_published=True).first()
+    if unit is None:
+        return {'error': 'not_found'}
+    row, _ = UnitProgress.objects.get_or_create(user=request.user, unit=unit)
+    if status == 'completed' and row.status != 'completed':
+        row.status = 'completed'
+        row.completed_at = timezone.now()
+    elif status == 'in_progress' and row.status == 'not_started':
+        row.status = 'in_progress'
+    row.save()
+    if status == 'completed':
+        _award_xp(request.user, 10 + min(20, unit.est_minutes // 2),
+                  'unit_complete', 'unit', unit.pk)
+    return {
+        'saved': True, 'status': row.status,
+        'xp': getattr(getattr(request.user, 'islam_level', None), 'xp_total', 0),
+        'streak': getattr(getattr(request.user, 'islam_streak', None), 'current', 0),
+    }
+
+
+@router.post('/enroll', auth=AUTH)
+def enroll(request):
+    import json
+    from .models import Enrollment, LearningPath
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    path = LearningPath.objects.filter(
+        slug=str(payload.get('path') or '').strip(), is_published=True).first()
+    if path is None:
+        return {'error': 'not_found'}
+    row, created = Enrollment.objects.get_or_create(user=request.user, path=path)
+    _award_xp(request.user, 0, 'daily')
+    return {'enrolled': True, 'created': created, 'path': path.slug}
+
+
+@router.get('/quiz/{quiz_id}', auth=None)
+def quiz_detail(request, quiz_id: int):
+    from .models import IslamQuiz
+    quiz = IslamQuiz.objects.filter(pk=quiz_id, is_published=True).first()
+    if quiz is None:
+        return {'error': 'not_found'}
+    return {
+        'id': quiz.pk, 'title': quiz.title, 'pass_mark': quiz.pass_mark,
+        'time_limit_minutes': quiz.time_limit_minutes,
+        'questions': [{
+            'id': q.pk, 'text': q.text, 'options': q.options,
+            'difficulty': q.difficulty, 'order': q.order,
+        } for q in quiz.questions.order_by('order', 'id')],
+    }
+
+
+@router.post('/quiz/{quiz_id}/submit', auth=AUTH)
+def quiz_submit(request, quiz_id: int):
+    import json
+    from .models import IslamQuiz, IslamQuizAttempt
+    quiz = IslamQuiz.objects.filter(pk=quiz_id, is_published=True).first()
+    if quiz is None:
+        return {'error': 'not_found'}
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    answers = payload.get('answers') if isinstance(payload.get('answers'), list) else []
+    questions = list(quiz.questions.order_by('order', 'id'))
+    if not questions:
+        return {'error': 'empty_quiz'}
+    score = 0
+    review = []
+    for index, question in enumerate(questions):
+        given = answers[index] if index < len(answers) else -1
+        try:
+            given = int(given)
+        except (TypeError, ValueError):
+            given = -1
+        correct = given == question.correct_index
+        if correct:
+            score += 1
+        review.append({
+            'question': question.pk, 'given': given,
+            'correct_index': question.correct_index,
+            'correct': correct, 'explanation': question.explanation,
+        })
+    total = len(questions)
+    percentage = round(score * 100 / total, 1)
+    passed = percentage >= quiz.pass_mark
+    attempt = IslamQuizAttempt.objects.create(
+        user=request.user, quiz=quiz, score=score, total=total,
+        percentage=percentage, answers=answers, passed=passed)
+    if passed:
+        _award_xp(request.user, 20 + score * 2, 'quiz_pass', 'quiz', quiz.pk)
+        unit = quiz.unit
+        if unit is not None:
+            from .models import UnitProgress
+            row, _ = UnitProgress.objects.get_or_create(user=request.user, unit=unit)
+            if row.status != 'completed':
+                row.status = 'completed'
+                row.completed_at = timezone.now()
+                row.save()
+                _award_xp(request.user, 10, 'unit_complete', 'unit', unit.pk)
+    return {
+        'attempt': attempt.pk, 'score': score, 'total': total,
+        'percentage': percentage, 'passed': passed,
+        'pass_mark': quiz.pass_mark, 'review': review,
     }

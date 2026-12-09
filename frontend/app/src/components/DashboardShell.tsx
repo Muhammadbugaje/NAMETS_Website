@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import ExcoShell from './ExcoShell'
 import { apiDashboard, DashboardPayload } from '../lib/api'
 
 type Mini = DashboardPayload['profile']
@@ -50,11 +51,12 @@ export default function DashboardShell({ title, children }: { title: string; chi
   }, [])
 
   useEffect(() => {
-    if (!user) { setProfile(null); return }
+    const inStudio = pathname.startsWith('/exco')
+    if (!user || inStudio) { setProfile(null); return }
     let alive = true
     apiDashboard().then((d) => { if (alive) setProfile(d.profile) }).catch(() => {})
     return () => { alive = false }
-  }, [user])
+  }, [user, pathname])
 
   const name = profile?.full_name || user?.email || ''
   const initials = (name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase()
@@ -77,6 +79,12 @@ export default function DashboardShell({ title, children }: { title: string; chi
   async function handleSignOut() {
     await signOut()
     navigate('/login')
+  }
+
+  // Every /exco route gets the executive studio frame; the member portal keeps
+  // its original NBTE-style dashboard.
+  if (pathname.startsWith('/exco')) {
+    return <ExcoShell>{children}</ExcoShell>
   }
 
   return (

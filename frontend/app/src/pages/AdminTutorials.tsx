@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
-import PageHero from '../components/PageHero'
 import { TutorialRosterCourse, apiTutorialRoster } from '../lib/api'
 
 export default function AdminTutorials() {
@@ -32,9 +31,18 @@ export default function AdminTutorials() {
 
   return (
     <DashboardShell title="Tutorial Rosters">
-      <PageHero badge="Administration" title="Tutorial Rosters"
-        subtitle="Every student registered for each tutorial course — use these lists to arrange classes, CBT tests and reminders." />
+      <div className="exco-page-head">
+        <div>
+          <span className="exco-eyebrow">Academics · Rosters</span>
+          <h1>Tutorial rosters</h1>
+          <p>Every student registered for each tutorial course — use these lists to arrange classes, CBT tests and reminders.</p>
+        </div>
+        <div className="exco-head-actions">
+          <span className="exco-chip"><i className="fas fa-user-graduate" aria-hidden="true" /> {total} enrolled</span>
+        </div>
+      </div>
 
+      <div className="exco-page-body">
       <div className="filter-bar" style={{ marginBottom: 20 }}>
         <input type="text" className="search-input" placeholder="Search by name, email or matric number…"
                value={q} onChange={(e) => setQ(e.target.value)} />
@@ -82,6 +90,7 @@ export default function AdminTutorials() {
           </div></div>
         </section>
       ))}
+      </div>
     </DashboardShell>
   )
 }

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
-import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import {
   AdminMember, AdminOffice, apiAdminMember, apiAdminMembers, apiSetOffice,
@@ -69,12 +68,18 @@ export default function AdminMembers() {
 
   return (
     <DashboardShell title="Members & Offices">
-      <PageHero
-        badge="Administration"
-        title="Members & Offices"
-        subtitle="Find an existing registered member and grant or detach an office. No new account is ever created here."
-      />
+      <div className="exco-page-head">
+        <div>
+          <span className="exco-eyebrow">People · Offices</span>
+          <h1>Members &amp; offices</h1>
+          <p>Find a registered member and grant or detach an office. No new account is ever created here.</p>
+        </div>
+        <div className="exco-head-actions">
+          <span className="exco-chip"><i className="fas fa-users" aria-hidden="true" /> {results.length} shown</span>
+        </div>
+      </div>
 
+      <div className="exco-page-body">
       <div className="admin-members">
         <div className="glass-card card-reveal">
           <div className="card-body">
@@ -150,6 +155,7 @@ export default function AdminMembers() {
             </div>
           </div>
         )}
+      </div>
       </div>
     </DashboardShell>
   )

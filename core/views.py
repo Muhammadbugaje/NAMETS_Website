@@ -128,10 +128,26 @@ def site_settings_view(request):
     })
 
 
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 
 
 def health_check(request):
     """Ultra-lightweight endpoint for uptime monitors and cron keep-alives."""
     return HttpResponse("ok", content_type="text/plain")
+
+
+def edge_cache_stub(request, key):
+    """Origin fallback for the Worker's /api/cache routes.
+
+    Cloudflare normally answers these at the edge. When a request reaches
+    Django (local runserver, or the Worker passing through), return an empty
+    row instead of an HTML 404 page so the SPA quietly falls back to its
+    Supabase/Render path.
+    """
+    response = JsonResponse(
+        {'rows': []} if key == '__manifest'
+        else {'key': key, 'payload': None, 'updated_at': None}
+    )
+    response['Cache-Control'] = 'no-store'
+    return response
 

@@ -3,6 +3,7 @@ import {
 } from 'react'
 import type { Session, User as SupaUser } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { invalidateWorkspaceProfile } from '../lib/api'
 
 interface AuthState {
   session: Session | null
@@ -34,17 +35,22 @@ function djangoUserFromToken(): SupaUser | null {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [djangoUser, setDjangoUser] = useState<SupaUser | null>(() => djangoUserFromToken())
-  const [ready, setReady] = useState(false)
+  // A NAMETS token is enough to render the app; do not make studio pages wait
+  // for a Supabase session check that may involve a network round-trip.
+  const [ready, setReady] = useState<boolean>(() => Boolean(djangoUserFromToken()))
 
   useEffect(() => {
     const refresh = () => setDjangoUser(djangoUserFromToken())
     window.addEventListener('namets-django-auth', refresh)
     if (!supabase) { setReady(true); return () => window.removeEventListener('namets-django-auth', refresh) }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
+    supabase.auth.getSession()
+      .then(({ data }) => { setSession(data.session) })
+      .catch(() => {})
+      .finally(() => setReady(true))
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s)
       setReady(true)
     })
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s))
     return () => {
       sub.subscription.unsubscribe()
       window.removeEventListener('namets-django-auth', refresh)
@@ -53,6 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async () => {
     try { localStorage.removeItem('namets.djangoToken') } catch { /* noop */ }
+    invalidateWorkspaceProfile()
     setDjangoUser(null)
     await supabase?.auth.signOut()
   }

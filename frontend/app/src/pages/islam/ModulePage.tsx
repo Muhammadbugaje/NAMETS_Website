@@ -1,8 +1,11 @@
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
-import { apiIslam } from '../../lib/islam'
+import { useAuth } from '../../lib/auth'
+import { apiIslam, IslamProgress } from '../../lib/islam'
 import Icon from './Icon'
 import Markdown from './Markdown'
+import LessonQuiz from './LessonQuiz'
 
 interface ModuleUnit {
   id: number
@@ -137,6 +140,32 @@ export function UnitPage() {
     `islam:lesson:${moduleSlug}:${unitSlug}`,
     () => apiIslam.lesson(moduleSlug, unitSlug),
   )
+  // All hooks must run before the loading/error returns below — calling them
+  // after `l` exists (as before) changes the hook count between renders and
+  // crashes the page the moment data arrives (React error #310).
+  const { user } = useAuth()
+  const [progress, setProgress] = useState<IslamProgress | null>(null)
+  const [done, setDone] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [notice, setNotice] = useState('')
+  const l = lesson.data
+  const lid = l?.id
+  const lprogress = l?.progress
+
+  useEffect(() => {
+    setDone(lprogress === 'completed')
+  }, [lid, lprogress])
+
+  useEffect(() => {
+    if (!user || !lid) { setProgress(null); return }
+    let alive = true
+    apiIslam.progress().then((p) => {
+      if (!alive) return
+      setProgress(p)
+      if (p.completed_units.includes(lid)) setDone(true)
+    }).catch(() => { /* progress is optional */ })
+    return () => { alive = false }
+  }, [user, lid])
 
   if (lesson.loading) {
     return (
@@ -146,7 +175,7 @@ export function UnitPage() {
       </div>
     )
   }
-  if (lesson.error || !lesson.data) {
+  if (lesson.error || !l) {
     return (
       <div className="islam-empty">
         <strong>Lesson not found</strong>
@@ -155,8 +184,24 @@ export function UnitPage() {
     )
   }
 
-  const l = lesson.data
   const sources = l.blocks.map((b) => b.source).filter(Boolean)
+  const ld = l
+
+  async function completeLesson() {
+    if (!user || done || saving) return
+    setSaving(true)
+    setNotice('')
+    try {
+      const r = await apiIslam.markUnit(ld.module.slug, ld.slug, 'completed')
+      setDone(true)
+      setNotice(`+${Math.max(0, (r.xp || 0) - (progress?.xp || 0))} XP · ${r.streak || 1}-day streak`)
+      setProgress((p) => p ? { ...p, xp: r.xp, streak: r.streak, completed_units: [...p.completed_units, ld.id] } : p)
+    } catch (e) {
+      setNotice(String(e))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   return (
     <div className="islam-fade" style={{ maxWidth: 860, margin: '0 auto' }}>
@@ -174,15 +219,16 @@ export function UnitPage() {
           {l.title}
         </h2>
         {l.summary && <p className="islam-lede">{l.summary}</p>}
-        {sources.length > 0 && (
-          <div className="islam-chip-row" style={{ marginTop: 14 }}>
-            {sources.map((s, i) => (
-              <span key={i} className="islam-chip gold">
-                <Icon name="quote" size={11} /> {s!.citation}
-              </span>
-            ))}
-          </div>
-        )}
+        <div className="islam-chip-row" style={{ marginTop: 14 }}>
+          {done && <span className="islam-chip accent"><Icon name="check" size={12} /> Completed</span>}
+          {progress && <span className="islam-chip">{progress.xp} XP · level {progress.level}</span>}
+          {progress && <span className="islam-chip">{progress.streak}-day streak</span>}
+          {sources.map((s, i) => (
+            <span key={i} className="islam-chip gold">
+              <Icon name="quote" size={11} /> {s!.citation}
+            </span>
+          ))}
+        </div>
       </header>
 
       {l.body_md && (
@@ -257,8 +303,49 @@ export function UnitPage() {
             </figure>
           )
         }
+        // Sirah/imported blocks carry prose under other keys (subbab +
+        // content_summary). Render them instead of dropping the lesson body.
+        const p = (b.payload || {}) as Record<string, unknown>
+        const text = [p.text, p.content_summary, p.body, p.md].find(
+          (v): v is string => typeof v === 'string' && v.trim().length > 0)
+        if (text) {
+          const heading = [p.subbab, p.heading, p.title].find(
+            (v): v is string => typeof v === 'string' && v.trim().length > 0)
+          return (
+            <section key={b.id} className="islam-card" style={{ padding: '24px 28px', marginBottom: 16 }}>
+              {heading && <h3 style={{ margin: '0 0 12px' }}>{heading}</h3>}
+              <Markdown text={text} />
+            </section>
+          )
+        }
         return null
       })}
+
+      {l.quiz && <LessonQuiz quizId={l.quiz.id} />}
+
+      <section className={`lesson-complete${done ? ' is-done' : ''}`}>
+        <div>
+          <strong>{done ? 'Lesson complete' : 'Finished this lesson?'}</strong>
+          <span>
+            {done
+              ? 'Your progress is saved. Keep the streak going with the next lesson.'
+              : user
+                ? 'Mark it complete to earn XP and keep your learning streak.'
+                : 'Sign in to save your progress, XP and streak across devices.'}
+          </span>
+        </div>
+        <div className="lesson-complete-actions">
+          {notice && <span className="lesson-toast">{notice}</span>}
+          {user ? (
+            <button type="button" className="islam-btn primary" disabled={done || saving}
+                    onClick={completeLesson}>
+              <Icon name="check" size={15} /> {done ? 'Completed' : saving ? 'Saving…' : 'Mark complete'}
+            </button>
+          ) : (
+            <Link to="/login" className="islam-btn primary">Sign in to save progress</Link>
+          )}
+        </div>
+      </section>
 
       <div className="islam-pager" style={{ justifyContent: 'flex-start' }}>
         <Link to={`/islam/${l.module.slug}`} className="islam-btn ghost">

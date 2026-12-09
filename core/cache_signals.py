@@ -54,6 +54,8 @@ MODEL_KEYS = {
     'community.patron': ('patrons', 'home'),
     'community.executive': ('executives',),
     'community.executiveyear': ('executives',),
+    'community.executive': ('executives',),
+    'community.executiveyear': ('executives',),
     'community.developer': ('developers',),
     'community.websitecontributor': ('contributors',),
     'community.question': ('questions',),

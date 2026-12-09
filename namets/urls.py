@@ -22,6 +22,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from communications.views_admin import send_custom_message
 from django.shortcuts import redirect
+from core.views import edge_cache_stub
 
 urlpatterns = [
     path('', include('core.urls')),
@@ -41,6 +42,7 @@ urlpatterns = [
     path('ict/', include('ict.urls')),
     path('governance/', include('governance.urls')),
     # Phase 3 — versioned API (OpenAPI at /api/v1/openapi.json, docs at /api/v1/docs)
+    path('api/cache/<path:key>', edge_cache_stub),
     path('api/v1/', api_v1.urls),
 ]
 

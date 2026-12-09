@@ -454,8 +454,73 @@ export interface Subscription {
   notify_prayer_changes: boolean
 }
 
+export interface WorkspaceProfile {
+  id: number
+  email: string
+  full_name: string
+  kind: string
+  is_exco: boolean
+  is_superuser: boolean
+  is_staff: boolean
+  can_assign_offices: boolean
+  can_manage_community: boolean
+  can_manage_islam: boolean
+  can_manage_settings: boolean
+  can_use_datahub: boolean
+  profile_completion?: number
+  offices: { id: number; name: string; label: string }[]
+}
+
+/** Tiny permission payload used by the studio shell so its nav paints at once. */
+type WorkspacePayload = { profile: WorkspaceProfile }
+
+function workspaceProfileKey(): string {
+  try {
+    const token = localStorage.getItem('namets.djangoToken')
+    if (!token) return 'session'
+    const body = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+    return String(body?.email || token.slice(-16))
+  } catch {
+    return 'session'
+  }
+}
+
+let workspaceCache: { key: string; exp: number; value: WorkspacePayload } | null = null
+let workspaceInflight: { key: string; promise: Promise<WorkspacePayload> } | null = null
+
+/** Synchronous cache read so the shell paints its nav before the effect runs. */
+export function peekWorkspaceProfile(): WorkspaceProfile | null {
+  if (!workspaceCache || workspaceCache.key !== workspaceProfileKey()) return null
+  return workspaceCache.exp > Date.now() ? workspaceCache.value.profile : null
+}
+
+/** Drop the cached permissions after sign-in, sign-out or a role change. */
+export function invalidateWorkspaceProfile() {
+  workspaceCache = null
+  workspaceInflight = null
+}
+
+export const apiWorkspaceProfile = (): Promise<WorkspacePayload> => {
+  const key = workspaceProfileKey()
+  if (workspaceCache && workspaceCache.key === key && workspaceCache.exp > Date.now()) {
+    return Promise.resolve(workspaceCache.value)
+  }
+  if (workspaceInflight && workspaceInflight.key === key) return workspaceInflight.promise
+
+  const promise = get<WorkspacePayload>('/workspace/profile', true)
+    .then((value) => {
+      workspaceCache = { key, exp: Date.now() + 60_000, value }
+      return value
+    })
+    .finally(() => {
+      if (workspaceInflight?.promise === promise) workspaceInflight = null
+    })
+  workspaceInflight = { key, promise }
+  return promise
+}
+
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; is_superuser?: boolean; is_staff?: boolean; can_manage_community?: boolean; can_manage_islam?: boolean; can_manage_settings?: boolean; can_use_datahub?: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: Subscription | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
@@ -489,7 +554,7 @@ export const apiUpdateSubscription =
 export const apiEnrollTutorial = (slug: string) =>
   post<{ enrolled: boolean; course: string }>(`/tutorials/${slug}/enroll`)
 
-async function post<T>(path: string, body?: object): Promise<T> {
+export async function post<T>(path: string, body?: object): Promise<T> {
   const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
     method: 'POST',
     credentials: 'same-origin',
@@ -520,7 +585,7 @@ async function errorText(res: Response): Promise<string> {
   }
 }
 
-async function postForm<T>(path: string, form: FormData): Promise<T> {
+export async function postForm<T>(path: string, form: FormData): Promise<T> {
   const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
     method: 'POST',
     credentials: 'same-origin',

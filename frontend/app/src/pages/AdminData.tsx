@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
-import PageHero from '../components/PageHero'
+import PageLoading from '../components/PageSkeleton'
 import { useAuth } from '../lib/auth'
 import {
   DataDataset, DataExportPreview, DataImportPreview, DataJob,
@@ -37,6 +37,7 @@ export default function AdminData() {
   const [importJob, setImportJob] = useState<DataJob | null>(null)
   const [mode, setMode] = useState<'merge' | 'skip'>('merge')
   const [jobs, setJobs] = useState<DataJob[]>([])
+  const [initialLoading, setInitialLoading] = useState(true)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -53,6 +54,7 @@ export default function AdminData() {
       .catch((e) => setError(String(e).includes('403')
         ? 'You do not have permission to use the data centre.'
         : String(e)))
+      .finally(() => setInitialLoading(false))
     loadJobs()
   }, [ready, user])
 
@@ -170,12 +172,18 @@ export default function AdminData() {
 
   return (
     <DashboardShell title="Data Centre">
-      <PageHero
-        badge="Administration"
-        title="Data Centre"
-        subtitle="Export any dataset to Excel, preview imports before they touch the database, and keep a record of every run."
-      />
+      <div className="exco-page-head">
+        <div>
+          <span className="exco-eyebrow">Administration · Data Hub</span>
+          <h1>Data Centre</h1>
+          <p>Export any dataset to Excel, preview imports before they touch the database, and keep a record of every run.</p>
+        </div>
+        <div className="exco-head-actions">
+          <span className="exco-chip accent"><i className="fas fa-shield-halved" aria-hidden="true" /> Audit logged</span>
+        </div>
+      </div>
 
+      <div className="exco-page-body">
       <div className="data-tabs" role="tablist">
         {([
           ['export', 'Export'],
@@ -193,6 +201,9 @@ export default function AdminData() {
       {error && <p className="text-danger" style={{ marginTop: 12 }}>{error}</p>}
       {notice && <p className="subscription-note" style={{ marginTop: 12 }}>{notice}</p>}
 
+      {initialLoading && !error ? (
+        <div className="exco-panel"><PageLoading label="Loading datasets…" /></div>
+      ) : (<>
       {tab === 'export' && (
         <>
           <div className="dataset-grid">
@@ -438,6 +449,8 @@ export default function AdminData() {
           </div>
         </div>
       )}
+      </>)}
+      </div>
     </DashboardShell>
   )
 }

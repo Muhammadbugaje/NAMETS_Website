@@ -1152,6 +1152,7 @@ def notification_read(request, notification_id: int):
     if not n:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     n.mark_read()
+    _invalidate_member_caches(request.user)
     unread = Notification.objects.filter(recipient=request.user, is_read=False).count()
     return {'ok': True, 'id': n.id, 'is_read': True, 'unread': unread}
 
@@ -1161,6 +1162,7 @@ def notifications_read_all(request):
     from django.utils import timezone
     Notification.objects.filter(recipient=request.user, is_read=False).update(
         is_read=True, read_at=timezone.now())
+    _invalidate_member_caches(request.user)
     return {'ok': True, 'unread': 0}
 
 
@@ -1426,14 +1428,72 @@ def save_settings(request):
         prefs['ui'] = ui
     u.prefs = prefs
     u.save(update_fields=['prefs'])
+    _invalidate_member_caches(request.user)
     return {'saved': True, 'prefs': prefs, 'ui': _ui_prefs(u),
             'dashboard_sections': _dashboard_prefs(u)}
 def _dt(v):
     return v.isoformat() if v else None
 
 
+def _workspace_mini(u):
+    """The small, fast profile that powers the studio shell and its nav."""
+    from accounts.models import OfficeAssignment
+    offices = (OfficeAssignment.objects.filter(user=u, is_active=True)
+               .select_related('office'))
+    return {
+        'id': u.id, 'email': u.email, 'full_name': u.get_full_name(),
+        'kind': getattr(u, 'kind', 'student'),
+        'is_exco': getattr(u, 'kind', '') == 'exco',
+        'is_superuser': bool(u.is_superuser),
+        'is_staff': bool(u.is_staff),
+        'can_assign_offices': _can_assign_offices(u),
+        'can_manage_community': _can_manage_community(u),
+        'can_manage_islam': _can_manage_islam(u),
+        'can_manage_settings': _can_manage_site_settings(u),
+        'can_use_datahub': _can_use_datahub(u),
+        'profile_completion': u.profile_completion_percentage,
+        'offices': [{'id': a.office_id, 'name': a.office.name,
+                     'label': a.display_label} for a in offices],
+    }
+
+
+@api.get('/workspace/profile', response=dict, auth=AUTH)
+def workspace_profile(request):
+    # The studio shell asks for this on every page load. Auth still runs per
+    # request (so a revoked/expired token is rejected immediately); only the
+    # profile payload is cached, and office changes delete the key below.
+    from django.core.cache import cache
+    cache_key = f'namets:workspace:{request.user.pk}'
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return {'profile': cached}
+    profile = _workspace_mini(request.user)
+    cache.set(cache_key, profile, 45)
+    return {'profile': profile}
+
+
+def _invalidate_member_caches(user):
+    """Drop the 45s dashboard/workspace payloads after a self-service change
+    (pin, subscription, read receipts, enrolment, preferences) so the next
+    dashboard load rebuilds instead of serving the pre-change snapshot."""
+    from django.core.cache import cache
+    cache.delete(f'namets:dashboard:{user.pk}')
+    cache.delete(f'namets:workspace:{user.pk}')
+
+
 @api.get('/dashboard', response=dict, auth=AUTH)
 def member_dashboard(request):
+    from django.core.cache import cache
+    cache_key = f'namets:dashboard:{request.user.pk}'
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    payload = _member_dashboard_build(request)
+    cache.set(cache_key, payload, 45)
+    return payload
+
+
+def _member_dashboard_build(request):
     from accounts.models import OfficeAssignment
     from academics.models import (CBTAttempt, CompetitionResult,
                                   IslamiyyaRegistration, Result)
@@ -1504,6 +1564,12 @@ def member_dashboard(request):
             'department': u.department.name if getattr(u, 'department', None) else '',
             'profile_completion': getattr(u, 'profile_completion_percentage', 0),
             'can_assign_offices': _can_assign_offices(u),
+            'is_superuser': bool(u.is_superuser),
+            'is_staff': bool(u.is_staff),
+            'can_manage_community': _can_manage_community(u),
+            'can_manage_islam': _can_manage_islam(u),
+            'can_manage_settings': _can_manage_site_settings(u),
+            'can_use_datahub': _can_use_datahub(u),
             'email_verified': _is_verified_account(u),
             'permissions': account_permissions(u),
             'missing': [label for field, label in PROFILE_REQUIRED
@@ -1597,6 +1663,7 @@ def pin_event(request, event_id: int):
     pin, created = EventPin.objects.get_or_create(user=request.user, event=ev)
     if not created:
         pin.delete()
+    _invalidate_member_caches(request.user)
     return {'pinned': created, 'event_id': ev.id}
 
 
@@ -1611,6 +1678,7 @@ def enroll_tutorial(request, slug: str):
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     enr, created = TutorialEnrollment.objects.get_or_create(
         user=request.user, course=course)
+    _invalidate_member_caches(request.user)
     if not created:
         enr.delete()
         return {'enrolled': False, 'course': course.name}
@@ -1626,6 +1694,7 @@ def clear_cbt(request, attempt_id: int):
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     a.is_cleared = True
     a.save(update_fields=['is_cleared'])
+    _invalidate_member_caches(request.user)
     return {'cleared': True, 'id': a.id}
 
 
@@ -1686,6 +1755,7 @@ def update_subscription(request):
         if changed:
             sub.save(update_fields=changed)
 
+    _invalidate_member_caches(request.user)
     return {
         'saved': True,
         'subscription': {
@@ -1776,22 +1846,49 @@ def _send_account_email(user, subject, heading, intro, button_label, link, categ
     return send_email_with_fallback(subject, text, [user.email], html_message=html, category=category)
 
 
+def _has_office_permission(user, permission):
+    """True when a user holds a Django permission directly, via a group, or
+    through any active office that grants it."""
+    if not getattr(user, 'is_authenticated', False):
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    if user.has_perm(permission):
+        return True
+    try:
+        app_label, codename = permission.split('.', 1)
+    except ValueError:
+        return False
+    from accounts.models import OfficeAssignment
+    return OfficeAssignment.objects.filter(
+        user=user, is_active=True,
+        office__permissions__codename=codename,
+        office__permissions__content_type__app_label=app_label,
+    ).exists()
+
+
 def _can_assign_offices(user):
     """Same rule as the Django reassign screen (S-05).
 
     Superuser, a user holding accounts.change_officeassignment directly/via a
     group, or an exco whose active office grants that permission.
     """
-    if not getattr(user, 'is_authenticated', False):
-        return False
-    if user.is_superuser or user.has_perm('accounts.change_officeassignment'):
-        return True
-    from accounts.models import OfficeAssignment
-    return OfficeAssignment.objects.filter(
-        user=user, is_active=True,
-        office__permissions__codename='change_officeassignment',
-        office__permissions__content_type__app_label='accounts',
-    ).exists()
+    return _has_office_permission(user, 'accounts.change_officeassignment')
+
+
+def _can_manage_community(user):
+    """Executives, patrons and leadership pages."""
+    return _has_office_permission(user, 'community.change_executive')
+
+
+def _can_manage_islam(user):
+    """Islam Center modules, lessons, quizzes and learners."""
+    return (_has_office_permission(user, 'islamcenter.change_islammodule')
+            or _has_office_permission(user, 'islamcenter.change_islamunit'))
+
+
+def _can_manage_site_settings(user):
+    return _has_office_permission(user, 'core.change_sitesettings')
 
 
 def _member_card(u):
@@ -1909,6 +2006,11 @@ def admin_set_office(request, user_id: int):
         if still_active or getattr(u, 'kind', '') == 'exco':
             u.kind = desired_kind
             u.save(update_fields=['kind'])
+
+    from django.core.cache import cache
+    cache.delete(f'namets:workspace:{u.pk}')
+    cache.delete(f'namets:dashboard:{u.pk}')
+    cache.delete('namets:admin:roles')
 
     return {'saved': True, 'member': _member_card(u),
             'office': {'id': office.id, 'active': active,
@@ -2137,3 +2239,722 @@ def data_import_cancel(request, job_id: int):
     job.message = 'Cancelled before applying.'
     job.save()
     return {'cancelled': True, 'job': job.as_dict()}
+
+
+# ---------------------------------------------------------------------------
+# Exco studio: executives, Islam Center content, roles, site settings
+# ---------------------------------------------------------------------------
+def _json_payload(request):
+    try:
+        return json.loads(request.body or '{}')
+    except ValueError:
+        return None
+
+
+def _exec_admin_dict(x):
+    return {
+        'id': x.pk, 'name': x.name, 'role': x.role, 'slug': x.slug,
+        'photo': _media(x.photo), 'year_id': x.year_id,
+        'year': x.year.year_label if x.year_id else '',
+        'bio': x.bio, 'manifesto': x.manifesto,
+        'contributions': x.contributions,
+        'contribution_summary': x.contribution_summary,
+        'display_order': x.display_order, 'is_active': x.is_active,
+    }
+
+
+@api.get('/admin/community/executives', response=dict, auth=AUTH)
+def admin_community_executives(request):
+    if not _can_manage_community(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.core.cache import cache
+    from community.models import Executive, ExecutiveYear
+    cached = cache.get('namets:admin:executives')
+    if cached is not None:
+        return cached
+    from django.db.models import Count as DjCount
+    years = [{
+        'id': y.pk, 'year_label': y.year_label, 'description': y.description,
+        'display_order': y.display_order, 'is_active': y.is_active,
+        'count': y.exec_count,
+    } for y in ExecutiveYear.objects.annotate(exec_count=DjCount('executives'))
+           .order_by('display_order', '-year_label')]
+    rows = (Executive.objects.select_related('year')
+            .order_by('year__display_order', 'display_order', 'name'))
+    payload = {'years': years, 'results': [_exec_admin_dict(x) for x in rows]}
+    cache.set('namets:admin:executives', payload, 90)
+    return payload
+
+
+@api.post('/admin/community/executive/save', response=dict, auth=AUTH)
+def admin_community_executive_save(request):
+    """Create/update one executive, including their public manifesto.
+
+    Multipart so the portrait can be replaced in the same request; everything
+    else is optional and only supplied fields are changed.
+    """
+    if not _can_manage_community(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from community.models import Executive, ExecutiveYear
+    data = request.POST if request.POST else (_json_payload(request) or {})
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid payload'}, status=400)
+    pk = str(data.get('id') or '').strip()
+    obj = Executive.objects.filter(pk=pk).first() if pk.isdigit() else None
+    if pk and obj is None:
+        return api.create_response(request, {'detail': 'Executive not found'}, status=404)
+    if obj is None:
+        obj = Executive()
+    name = str(data.get('name') or '').strip()
+    role = str(data.get('role') or '').strip()
+    if name:
+        obj.name = name
+    if role:
+        obj.role = role
+    if not obj.name or not obj.role:
+        return api.create_response(request, {'detail': 'Name and role are required.'}, status=400)
+
+    year_label = str(data.get('year_label') or '').strip()
+    year_id = str(data.get('year_id') or '').strip()
+    if year_id.isdigit():
+        year = ExecutiveYear.objects.filter(pk=year_id).first()
+        if year is None:
+            return api.create_response(request, {'detail': 'Unknown executive year.'}, status=400)
+    elif year_label:
+        year, _ = ExecutiveYear.objects.get_or_create(
+            year_label=year_label,
+            defaults={'display_order': ExecutiveYear.objects.count()})
+    else:
+        year = obj.year if obj.year_id else ExecutiveYear.objects.order_by('display_order').first()
+        if year is None:
+            year, _ = ExecutiveYear.objects.get_or_create(
+                year_label='Current', defaults={'display_order': 0})
+    obj.year = year
+
+    for field in ('bio', 'manifesto', 'contributions', 'contribution_summary'):
+        if field in data:
+            setattr(obj, field, str(data.get(field) or ''))
+    for field in ('display_order',):
+        if field in data:
+            try:
+                setattr(obj, field, int(data.get(field) or 0))
+            except (TypeError, ValueError):
+                pass
+    if 'is_active' in data:
+        obj.is_active = str(data.get('is_active')).lower() in ('1', 'true', 'yes', 'on')
+    photo = request.FILES.get('photo')
+    if photo is not None:
+        obj.photo = photo
+    if str(data.get('remove_photo')).lower() in ('1', 'true', 'on'):
+        obj.photo = None
+    obj.save()
+    if obj.is_active:
+        from core.supabase_cache import queue_refresh
+        queue_refresh(['executives'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:executives')
+    return {'saved': True, 'executive': _exec_admin_dict(obj)}
+
+
+@api.post('/admin/community/executive/{pk}/delete', response=dict, auth=AUTH)
+def admin_community_executive_delete(request, pk: int):
+    if not _can_manage_community(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from community.models import Executive
+    obj = Executive.objects.filter(pk=pk).first()
+    if obj is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    obj.is_active = False
+    obj.save(update_fields=['is_active'])
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['executives'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:executives')
+    return {'archived': True}
+
+
+@api.post('/admin/community/year/save', response=dict, auth=AUTH)
+def admin_community_year_save(request):
+    if not _can_manage_community(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from community.models import ExecutiveYear
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    pk = str(data.get('id') or '').strip()
+    year = ExecutiveYear.objects.filter(pk=pk).first() if pk.isdigit() else None
+    if pk and year is None:
+        return api.create_response(request, {'detail': 'Year not found'}, status=404)
+    if year is None:
+        year = ExecutiveYear()
+    label = str(data.get('year_label') or '').strip()
+    if label:
+        year.year_label = label
+    if not year.year_label:
+        return api.create_response(request, {'detail': 'Year label is required.'}, status=400)
+    if 'description' in data:
+        year.description = str(data.get('description') or '')
+    if 'display_order' in data:
+        try:
+            year.display_order = int(data.get('display_order') or 0)
+        except (TypeError, ValueError):
+            pass
+    if 'is_active' in data:
+        year.is_active = bool(data.get('is_active'))
+    year.save()
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['executives'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:executives')
+    return {'saved': True, 'year': {
+        'id': year.pk, 'year_label': year.year_label,
+        'description': year.description, 'display_order': year.display_order,
+        'is_active': year.is_active, 'count': year.executives.count(),
+    }}
+
+
+# ---- Islam Center studio ---------------------------------------------------
+def _admin_unit_dict(u, with_blocks=True):
+    data = {
+        'id': u.pk, 'slug': u.slug, 'title': u.title, 'summary': u.summary,
+        'body_md': u.body_md, 'content_type': u.content_type,
+        'language': u.language, 'order': u.order,
+        'est_minutes': u.est_minutes, 'is_published': u.is_published,
+        'quiz': None,
+    }
+    quiz = u.quizzes.order_by('-id').first()
+    if quiz:
+        data['quiz'] = {
+            'id': quiz.pk, 'title': quiz.title, 'pass_mark': quiz.pass_mark,
+            'time_limit_minutes': quiz.time_limit_minutes,
+            'is_assessed': quiz.is_assessed, 'is_published': quiz.is_published,
+            'questions': [{
+                'id': q.pk, 'text': q.text, 'options': q.options,
+                'correct_index': q.correct_index, 'explanation': q.explanation,
+                'difficulty': q.difficulty, 'order': q.order,
+            } for q in quiz.questions.order_by('order', 'id')],
+        }
+    if with_blocks:
+        data['blocks'] = [{
+            'id': b.pk, 'kind': b.kind, 'order': b.order,
+            'payload': b.payload or {}, 'source_id': b.source_id,
+            'media_id': b.media_id,
+        } for b in u.blocks.select_related('media')]
+    return data
+
+
+@api.get('/admin/islam/overview', response=dict, auth=AUTH)
+def admin_islam_overview(request):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.core.cache import cache
+    from islamcenter.models import (
+        Certificate, Dua, Enrollment, Hadith, IslamEditor, IslamModule,
+        IslamUnit, LearningPath, QuranAyah, QuranSurah, UnitProgress,
+    )
+    cached = cache.get('namets:admin:islam-overview')
+    if cached is not None:
+        return cached
+    from django.db.models import Count as DjCount, Q as DjQ
+    module_rows = (IslamModule.objects
+                   .annotate(
+                       unit_count=DjCount('units', distinct=True),
+                       published_units=DjCount(
+                           'units', filter=DjQ(units__is_published=True), distinct=True),
+                       quiz_count=DjCount('quizzes', distinct=True))
+                   .order_by('order', 'title'))
+    modules = [{
+        'id': m.pk, 'slug': m.slug, 'title': m.title, 'subtitle': m.subtitle,
+        'kind': m.kind, 'description_md': m.description_md,
+        'icon': m.icon, 'accent': m.accent, 'audience': m.audience,
+        'requires_auth': m.requires_auth, 'enabled': m.enabled,
+        'order': m.order, 'est_minutes': m.est_minutes,
+        'version': m.version, 'published_at': _dt(m.published_at),
+        'unit_count': m.unit_count,
+        'published_units': m.published_units,
+        'quiz_count': m.quiz_count,
+    } for m in module_rows]
+    paths = [{
+        'id': p.pk, 'slug': p.slug, 'title': p.title, 'level': p.level,
+        'audience': p.audience, 'est_weeks': p.est_weeks,
+        'is_published': p.is_published, 'order': p.order,
+        'module_count': p.path_module_count,
+    } for p in LearningPath.objects
+           .annotate(path_module_count=DjCount('modules', distinct=True))
+           .order_by('order', 'title')]
+    editors = [{
+        'id': e.pk, 'user': e.user.get_full_name() or e.user.email,
+        'email': e.user.email, 'role': e.role,
+        'module': e.module.slug if e.module_id else '',
+    } for e in IslamEditor.objects.select_related('user', 'module')[:100]]
+    unit_counts = IslamUnit.objects.aggregate(
+        total=DjCount('id'),
+        published=DjCount('id', filter=DjQ(is_published=True)))
+    payload = {
+        'modules': modules, 'paths': paths, 'editors': editors,
+        'counts': {
+            'modules': len(modules), 'paths': len(paths),
+            'units': unit_counts['total'],
+            'published_units': unit_counts['published'],
+            'learners': UnitProgress.objects.values('user').distinct().count(),
+            'enrollments': Enrollment.objects.count(),
+            'certificates_pending': Certificate.objects.filter(status='pending').count(),
+            'surahs': QuranSurah.objects.count(), 'ayahs': QuranAyah.objects.count(),
+            'hadith': Hadith.objects.count(), 'duas': Dua.objects.count(),
+        },
+    }
+    cache.set('namets:admin:islam-overview', payload, 90)
+    return payload
+
+
+@api.post('/admin/islam/module/save', response=dict, auth=AUTH)
+def admin_islam_module_save(request):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.utils import timezone as dj_timezone
+    from islamcenter.models import IslamAuditLog, IslamModule
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    pk = str(data.get('id') or '').strip()
+    m = IslamModule.objects.filter(pk=pk).first() if pk.isdigit() else None
+    if m is None:
+        m = IslamModule()
+    slug = str(data.get('slug') or '').strip().lower()
+    if slug:
+        if not slug.replace('-', '').replace('_', '').isalnum():
+            return api.create_response(request, {'detail': 'Slug may only use letters, numbers, - and _.'}, status=400)
+        clash = IslamModule.objects.filter(slug=slug)
+        if m.pk:
+            clash = clash.exclude(pk=m.pk)
+        if clash.exists():
+            return api.create_response(request, {'detail': 'That slug is already used by another module.'}, status=400)
+        m.slug = slug
+    if not m.slug:
+        return api.create_response(request, {'detail': 'Slug is required.'}, status=400)
+    for field in ('title', 'subtitle', 'kind', 'description_md', 'icon', 'accent',
+                  'audience', 'version', 'changelog'):
+        if field in data:
+            setattr(m, field, str(data.get(field) or ''))
+    for field in ('order', 'est_minutes'):
+        if field in data:
+            try:
+                setattr(m, field, max(0, int(data.get(field) or 0)))
+            except (TypeError, ValueError):
+                pass
+    for field in ('requires_auth', 'enabled'):
+        if field in data:
+            setattr(m, field, bool(data.get(field)))
+    if not m.title:
+        return api.create_response(request, {'detail': 'Title is required.'}, status=400)
+    if m.enabled and m.published_at is None:
+        m.published_at = dj_timezone.now()
+    if not m.enabled:
+        m.published_at = None
+    m.save()
+    IslamAuditLog.objects.create(
+        user=request.user, action='save', model='IslamModule',
+        object_id=str(m.pk), after={'slug': m.slug, 'title': m.title})
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['islam-modules', 'islam-stats', 'islam-paths',
+                   f'islam-module-{m.slug}'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:islam-overview')
+    return {'saved': True, 'slug': m.slug, 'id': m.pk}
+
+
+@api.get('/admin/islam/module/{slug}', response=dict, auth=AUTH)
+def admin_islam_module(request, slug: str):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import IslamModule, IslamSource
+    m = IslamModule.objects.filter(slug=slug).first()
+    if m is None:
+        return api.create_response(request, {'detail': 'Module not found'}, status=404)
+    units = m.units.order_by('order', 'title')
+    return {
+        'module': {
+            'id': m.pk, 'slug': m.slug, 'title': m.title, 'subtitle': m.subtitle,
+            'kind': m.kind, 'description_md': m.description_md,
+            'icon': m.icon, 'accent': m.accent, 'audience': m.audience,
+            'requires_auth': m.requires_auth, 'enabled': m.enabled,
+            'order': m.order, 'est_minutes': m.est_minutes,
+            'version': m.version, 'changelog': m.changelog,
+            'published_at': _dt(m.published_at),
+        },
+        'units': [_admin_unit_dict(u) for u in units],
+        'sources': [{
+            'id': s.pk, 'kind': s.kind, 'citation': s.citation,
+            'grade': s.grade, 'publisher': s.publisher,
+        } for s in IslamSource.objects.order_by('kind', 'citation')[:400]],
+    }
+
+
+@api.post('/admin/islam/unit/save', response=dict, auth=AUTH)
+def admin_islam_unit_save(request):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.db import transaction
+    from django.utils import timezone as dj_timezone
+    from islamcenter.models import (
+        IslamAuditLog, IslamBlock, IslamModule, IslamQuestion, IslamQuiz, IslamUnit,
+    )
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    module_slug = str(data.get('module') or '').strip()
+    module = IslamModule.objects.filter(slug=module_slug).first()
+    if module is None:
+        return api.create_response(request, {'detail': 'Module not found.'}, status=404)
+    unit = None
+    if str(data.get('id') or '').strip().isdigit():
+        unit = IslamUnit.objects.filter(pk=int(data['id']), module=module).first()
+    if unit is None:
+        slug = str(data.get('slug') or '').strip().lower()
+        unit = IslamUnit.objects.filter(module=module, slug=slug, language='en').first()
+    if unit is None:
+        unit = IslamUnit(module=module, language='en')
+    slug = str(data.get('slug') or '').strip().lower()
+    if slug:
+        if not slug.replace('-', '').replace('_', '').isalnum():
+            return api.create_response(request, {'detail': 'Lesson slug may only use letters, numbers, - and _.'}, status=400)
+        unit.slug = slug
+    if not unit.slug:
+        return api.create_response(request, {'detail': 'Lesson slug is required.'}, status=400)
+    for field in ('title', 'summary', 'body_md', 'content_type', 'language'):
+        if field in data:
+            setattr(unit, field, str(data.get(field) or ''))
+    for field in ('order', 'est_minutes'):
+        if field in data:
+            try:
+                setattr(unit, field, max(0, int(data.get(field) or 0)))
+            except (TypeError, ValueError):
+                pass
+    if 'is_published' in data:
+        unit.is_published = bool(data.get('is_published'))
+    if not unit.title:
+        return api.create_response(request, {'detail': 'Lesson title is required.'}, status=400)
+    if unit.is_published and unit.published_at is None:
+        unit.published_at = dj_timezone.now()
+    with transaction.atomic():
+        unit.save()
+        if isinstance(data.get('blocks'), list):
+            unit.blocks.all().delete()
+            for index, block in enumerate(data['blocks']):
+                if not isinstance(block, dict):
+                    continue
+                media_id = block.get('media_id')
+                IslamBlock.objects.create(
+                    unit=unit, kind=str(block.get('kind') or 'markdown'),
+                    order=int(block.get('order') or index),
+                    payload=block.get('payload') or {},
+                    source_id=block.get('source_id') or None,
+                    media_id=media_id if str(media_id or '').isdigit() else None,
+                )
+        quiz_data = data.get('quiz')
+        if isinstance(quiz_data, dict):
+            quiz = unit.quizzes.order_by('-id').first() or IslamQuiz(unit=unit)
+            quiz.title = str(quiz_data.get('title') or unit.title)
+            quiz.pass_mark = max(1, min(100, int(quiz_data.get('pass_mark') or 80)))
+            quiz.time_limit_minutes = max(0, int(quiz_data.get('time_limit_minutes') or 0))
+            quiz.is_assessed = bool(quiz_data.get('is_assessed'))
+            quiz.is_published = bool(quiz_data.get('is_published'))
+            quiz.module = module
+            quiz.unit = unit
+            quiz.save()
+            quiz.questions.all().delete()
+            for index, q in enumerate(quiz_data.get('questions') or []):
+                if not isinstance(q, dict):
+                    continue
+                options = q.get('options') or []
+                if not isinstance(options, list) or len(options) < 2:
+                    continue
+                IslamQuestion.objects.create(
+                    quiz=quiz, text=str(q.get('text') or ''),
+                    options=[str(o) for o in options],
+                    correct_index=max(0, min(len(options) - 1, int(q.get('correct_index') or 0))),
+                    explanation=str(q.get('explanation') or ''),
+                    difficulty=str(q.get('difficulty') or 'medium'),
+                    order=index,
+                )
+        elif 'quiz' in data and unit.quizzes.exists():
+            unit.quizzes.all().delete()
+    IslamAuditLog.objects.create(
+        user=request.user, action='save', model='IslamUnit',
+        object_id=str(unit.pk), after={'slug': unit.slug, 'title': unit.title})
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['islam-modules', 'islam-module-' + module.slug,
+                   'islam-unit-' + module.slug + '-' + unit.slug, 'islam-stats'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:islam-overview')
+    return {'saved': True, 'unit': _admin_unit_dict(unit)}
+
+
+@api.post('/admin/islam/unit/{pk}/delete', response=dict, auth=AUTH)
+def admin_islam_unit_delete(request, pk: int):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import IslamUnit
+    unit = IslamUnit.objects.select_related('module').filter(pk=pk).first()
+    if unit is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    module_slug, unit_slug = unit.module.slug, unit.slug
+    unit.delete()
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['islam-modules', 'islam-module-' + module_slug,
+                   'islam-unit-' + module_slug + '-' + unit_slug])
+    from django.core.cache import cache
+    cache.delete('namets:admin:islam-overview')
+    return {'deleted': True}
+
+
+@api.get('/admin/islam/learners', response=dict, auth=AUTH)
+def admin_islam_learners(request, q: str = ''):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q as DQ
+    from islamcenter.models import Certificate, UnitProgress
+    User = get_user_model()
+    qs = User.objects.filter(
+        DQ(islam_unit_progress__isnull=False) |
+        DQ(islam_enrollments__isnull=False) |
+        DQ(islam_certificates__isnull=False)
+    ).distinct().order_by('first_name', 'last_name')
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(
+            DQ(email__icontains=q) | DQ(first_name__icontains=q) |
+            DQ(last_name__icontains=q) | DQ(matric_number__icontains=q))
+    rows = []
+    for u in qs[:100]:
+        done = UnitProgress.objects.filter(user=u, status='completed').count()
+        started = UnitProgress.objects.filter(user=u).count()
+        level = getattr(u, 'islam_level', None)
+        streak = getattr(u, 'islam_streak', None)
+        certs = Certificate.objects.filter(user=u)
+        rows.append({
+            'id': u.pk, 'name': u.get_full_name() or u.email,
+            'email': u.email, 'matric_number': getattr(u, 'matric_number', ''),
+            'completed': done, 'started': started,
+            'xp': getattr(level, 'xp_total', 0),
+            'level': getattr(level, 'level', 1),
+            'streak': getattr(streak, 'current', 0),
+            'certificates': certs.count(),
+            'certificates_pending': certs.filter(status='pending').count(),
+        })
+    return {'results': rows}
+
+
+@api.get('/admin/islam/certificates', response=dict, auth=AUTH)
+def admin_islam_certificates(request, status: str = ''):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import Certificate
+    qs = Certificate.objects.select_related('user', 'module', 'path')
+    if status:
+        qs = qs.filter(status=status)
+    return {'results': [{
+        'id': c.pk, 'number': c.number, 'status': c.status,
+        'kind': c.kind, 'user': c.user.get_full_name() or c.user.email,
+        'email': c.user.email,
+        'module': c.module.title if c.module_id else '',
+        'path': c.path.title if c.path_id else '',
+        'score': c.score, 'issued_at': _dt(c.issued_at),
+        'created_at': _dt(c.created_at),
+    } for c in qs[:200]]}
+
+
+@api.post('/admin/islam/certificate/{pk}/decide', response=dict, auth=AUTH)
+def admin_islam_certificate_decide(request, pk: int):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.utils import timezone as dj_timezone
+    from islamcenter.models import Certificate, CertificateReview
+    data = _json_payload(request) or {}
+    decision = str(data.get('decision') or '').strip()
+    if decision not in ('approved', 'rejected', 'revoked'):
+        return api.create_response(request, {'detail': 'Invalid decision.'}, status=400)
+    cert = Certificate.objects.filter(pk=pk).first()
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    cert.status = decision
+    if decision == 'approved':
+        cert.approved_by = request.user
+        cert.approved_at = dj_timezone.now()
+        cert.issued_at = cert.issued_at or dj_timezone.now()
+    cert.save()
+    CertificateReview.objects.create(
+        certificate=cert, reviewer=request.user, decision=decision,
+        note=str(data.get('note') or ''))
+    return {'saved': True, 'status': cert.status}
+
+
+@api.get('/admin/roles', response=dict, auth=AUTH)
+def admin_roles(request):
+    if not _can_assign_offices(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.core.cache import cache
+    from accounts.models import Office, OfficeAssignment
+    cached = cache.get('namets:admin:roles')
+    if cached is not None:
+        return cached
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+    from django.contrib.auth.models import Permission
+    from django.db.models import Count as DjCount, Prefetch, Q as DjQ
+    offices = []
+    office_rows = (Office.objects.select_related('linked_group')
+                   .prefetch_related(
+                       Prefetch('permissions',
+                                queryset=Permission.objects.select_related('content_type')),
+                       Prefetch('linked_group__permissions',
+                                queryset=Permission.objects.select_related('content_type')))
+                   .annotate(active_holders=DjCount(
+                       'officeassignment', filter=DjQ(officeassignment__is_active=True)))
+                   .order_by('-is_protected', 'name'))
+    for office in office_rows:
+        holders = list(OfficeAssignment.objects.filter(office=office, is_active=True)
+                       .select_related('user')[:20])
+        # Effective rights: the office's own permissions plus its linked
+        # group's — assignment signals add holders to that group, and
+        # has_perm() honours both. Reporting only the M2M understated them.
+        effective = {f'{p.content_type.app_label}.{p.codename}'
+                     for p in office.permissions.all()}
+        if office.linked_group_id:
+            effective |= {f'{p.content_type.app_label}.{p.codename}'
+                          for p in office.linked_group.permissions.all()}
+        offices.append({
+            'id': office.pk, 'name': office.name, 'icon': office.icon,
+            'description': office.description, 'duties': office.duties,
+            'is_protected': office.is_protected,
+            'is_custom_dashboard': office.is_custom_dashboard,
+            'can_manage_all_offices': office.can_manage_all_offices,
+            # app.codename (not the human-readable name) so the studio can
+            # group rights by app and derive which sections an office unlocks.
+            'permissions': sorted(effective),
+            'holders': [{
+                'id': a.user_id, 'name': a.user.get_full_name() or a.user.email,
+                'email': a.user.email,
+                'label': a.display_label or office.name,
+            } for a in holders],
+            'holder_count': office.active_holders,
+        })
+    payload = {
+        'offices': offices,
+        'totals': {
+            'offices': len(offices),
+            'holders': OfficeAssignment.objects.filter(is_active=True).count(),
+            'members': User.objects.count(),
+            'exco': User.objects.filter(kind='exco').count(),
+        },
+    }
+    cache.set('namets:admin:roles', payload, 90)
+    return payload
+
+
+# ---- organization settings ------------------------------------------------
+SITE_SETTING_FIELDS = (
+    'default_theme', 'default_accent', 'islamic_pattern', 'show_bismillah',
+    'tutor_applications_open', 'membership_applications_open',
+    'islamiyya_registration_open', 'tutor_evaluations_open',
+    'watermark_enabled', 'watermark_opacity', 'print_motto', 'print_footer',
+    'hero_style', 'hero_glass_headline', 'hero_glass_text',
+)
+
+
+@api.get('/admin/settings/site', response=dict, auth=AUTH)
+def admin_site_settings(request):
+    if not _can_manage_site_settings(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.models import SiteSettings
+    st = SiteSettings.objects.first() or SiteSettings()
+    data = {}
+    for field in SITE_SETTING_FIELDS:
+        value = getattr(st, field, None)
+        data[field] = bool(value) if isinstance(value, bool) else value
+    return {'settings': data}
+
+
+@api.post('/admin/settings/site', response=dict, auth=AUTH)
+def admin_site_settings_save(request):
+    if not _can_manage_site_settings(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from core.models import SiteSettings
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    st = SiteSettings.objects.first() or SiteSettings()
+    bool_fields = {
+        'islamic_pattern', 'show_bismillah', 'tutor_applications_open',
+        'membership_applications_open', 'islamiyya_registration_open',
+        'tutor_evaluations_open', 'watermark_enabled',
+    }
+    for field in SITE_SETTING_FIELDS:
+        if field not in data:
+            continue
+        value = data.get(field)
+        if field in bool_fields:
+            setattr(st, field, bool(value))
+        elif field == 'watermark_opacity':
+            try:
+                setattr(st, field, max(3, min(30, int(value or 8))))
+            except (TypeError, ValueError):
+                pass
+        elif field == 'default_theme' and value in ('auto', 'light', 'dark'):
+            st.default_theme = value
+        elif field == 'default_accent' and value in ('emerald', 'gold', 'sapphire'):
+            st.default_accent = value
+        elif field == 'hero_style' and value in ('slides', 'glass'):
+            st.hero_style = value
+        elif isinstance(value, str):
+            setattr(st, field, value.strip()[:600])
+    if not st.pk:
+        st.save()
+    else:
+        st.save()
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['home', 'about', 'contact', 'mosque'])
+    return {'saved': True}
+
+
+@api.post('/admin/islam/path/save', response=dict, auth=AUTH)
+def admin_islam_path_save(request):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import LearningPath
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    pk = str(data.get('id') or '').strip()
+    path = LearningPath.objects.filter(pk=pk).first() if pk.isdigit() else None
+    if path is None:
+        path = LearningPath()
+    for field in ('slug', 'title', 'level', 'audience', 'description_md'):
+        if field in data:
+            setattr(path, field, str(data.get(field) or '').strip())
+    if 'est_weeks' in data:
+        try:
+            path.est_weeks = max(1, int(data.get('est_weeks') or 1))
+        except (TypeError, ValueError):
+            pass
+    if 'order' in data:
+        try:
+            path.order = max(0, int(data.get('order') or 0))
+        except (TypeError, ValueError):
+            pass
+    if 'is_published' in data:
+        path.is_published = bool(data.get('is_published'))
+    if not path.slug or not path.title:
+        return api.create_response(request, {'detail': 'Slug and title are required.'}, status=400)
+    path.save()
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['islam-paths', 'islam-stats'])
+    from django.core.cache import cache
+    cache.delete('namets:admin:islam-overview')
+    return {'saved': True, 'path': {
+        'id': path.pk, 'slug': path.slug, 'title': path.title,
+        'level': path.level, 'audience': path.audience,
+        'est_weeks': path.est_weeks, 'is_published': path.is_published,
+        'order': path.order, 'module_count': path.modules.count(),
+    }}

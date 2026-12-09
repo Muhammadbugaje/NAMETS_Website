@@ -6,6 +6,7 @@ import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
 import AdminMembers from './pages/AdminMembers'
 import ExcoHome from './pages/ExcoHome'
+import ExcoExecutives from './pages/ExcoExecutives'
 import AdminData from './pages/AdminData'
 import AdminTutorials from './pages/AdminTutorials'
 import Guide from './pages/Guide'
@@ -61,6 +62,9 @@ const LearnPathPage = lazy(() => import('./pages/islam/Learn').then((m) => ({ de
 const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.ModulePage })))
 const UnitPage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.UnitPage })))
 const Sources = lazy(() => import('./pages/islam/Sources'))
+const ExcoIslam = lazy(() => import('./pages/ExcoIslam'))
+const ExcoRoles = lazy(() => import('./pages/ExcoRoles'))
+const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
 export default function App() {
   return (
     <AuthProvider>
@@ -98,8 +102,12 @@ export default function App() {
         <Route path="/settings" element={<Settings />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/exco" element={<ExcoHome />} />
+        <Route path="/exco/executives" element={<ExcoExecutives />} />
         <Route path="/exco/members" element={<AdminMembers />} />
         <Route path="/exco/tutorials" element={<AdminTutorials />} />
+        <Route path="/exco/islam" element={<ExcoIslam />} />
+        <Route path="/exco/roles" element={<ExcoRoles />} />
+        <Route path="/exco/settings" element={<ExcoSettings />} />
         <Route path="/exco/data" element={<AdminData />} />
         <Route path="/admin/data" element={<AdminData />} />
         <Route path="/admin/tutorials" element={<AdminTutorials />} />

@@ -1,4 +1,4 @@
-import { get } from './api'
+import { get, post } from './api'
 
 export interface IslamModule {
   slug: string
@@ -148,6 +148,43 @@ export interface LessonBlock {
   media?: { kind: string; url: string; alt: string; credit: string; license: string }
 }
 
+export interface IslamProgress {
+  xp: number
+  level: number
+  streak: number
+  longest_streak: number
+  completed_units: number[]
+  in_progress_units: number[]
+  enrollments: { id: number; path: string; title: string; status: string; started_at: string }[]
+  certificates: { id: number; number: string; kind: string; status: string; module: string; path: string; issued_at: string | null }[]
+}
+
+export interface QuizQuestion {
+  id: number
+  text: string
+  options: string[]
+  difficulty: string
+  order: number
+}
+
+export interface QuizPayload {
+  id: number
+  title: string
+  pass_mark: number
+  time_limit_minutes: number
+  questions: QuizQuestion[]
+}
+
+export interface QuizResult {
+  attempt: number
+  score: number
+  total: number
+  percentage: number
+  passed: boolean
+  pass_mark: number
+  review: { question: number; given: number; correct_index: number; correct: boolean; explanation: string }[]
+}
+
 export interface Lesson {
   id: number
   module: { slug: string; title: string }
@@ -159,6 +196,8 @@ export interface Lesson {
   est_minutes: number
   language: string
   blocks: LessonBlock[]
+  quiz: { id: number; title: string; pass_mark: number; question_count: number } | null
+  progress: 'not_started' | 'in_progress' | 'completed' | null
 }
 
 export interface IslamStats {
@@ -200,6 +239,15 @@ export const apiIslam = {
   duas: (category = '', q = '') => get<{ count: number; results: Dua[] }>(`/islam/duas?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`),
   paths: () => get<{ results: LearningPath[] }>('/islam/learn/paths'),
   path: (slug: string) => get<LearningPath>(`/islam/learn/paths/${slug}`),
+  progress: () => get<IslamProgress>('/islam/progress', true),
+  markUnit: (moduleSlug: string, unitSlug: string, status: 'in_progress' | 'completed' = 'completed') =>
+    post<{ saved: boolean; status: string; xp: number; streak: number }>(
+      '/islam/progress/unit', { module: moduleSlug, unit: unitSlug, status }),
+  enroll: (path: string) =>
+    post<{ enrolled: boolean; created: boolean; path: string }>('/islam/enroll', { path }),
+  quiz: (id: number) => get<QuizPayload>(`/islam/quiz/${id}`),
+  submitQuiz: (id: number, answers: number[]) =>
+    post<QuizResult>(`/islam/quiz/${id}/submit`, { answers }),
 }
 
 /** Local reading position, per device. Cheap and private. */

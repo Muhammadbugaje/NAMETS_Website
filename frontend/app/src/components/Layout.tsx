@@ -3,9 +3,10 @@ import { Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
 import {
-  api, apiAbout, apiBusiness, apiCompetitionResults, apiDashboard, apiDonations,
+  api, apiAbout, apiBusiness, apiCompetitionResults, apiDonations,
   apiContact, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
-  apiPrayerTimes, apiQuestions, apiResources, apiSaveSettings, apiSettings, DashboardPayload,
+  apiPrayerTimes, apiQuestions, apiResources, apiSaveSettings, apiSettings,
+  apiWorkspaceProfile, WorkspaceProfile,
 } from '../lib/api'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
 import { useAuthModal } from './SignInModal'
@@ -14,7 +15,7 @@ import GuideDock from './GuideDock'
 import PrayerBar from './PrayerBar'
 import TopLoader from './TopLoader'
 
-type ProfileMini = DashboardPayload['profile']
+type ProfileMini = WorkspaceProfile
 
 function initials(name: string, email: string): string {
   const words = (name || '').trim().split(/\s+/).filter(Boolean)
@@ -248,19 +249,26 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
 
+  // The Exco studio is an app surface: it does not need the marketing header,
+  // footer or catalogue prefetch. Keep its first paint focused on the studio.
+  const inStudio = pathname.startsWith('/exco')
+
   // Lightweight identity for the avatar menu (name, completeness, admin flags).
   useEffect(() => {
-    if (!user) { setProfileMini(null); return }
+    if (!user || inStudio) { setProfileMini(null); return }
     let alive = true
-    apiDashboard().then((d) => { if (alive) setProfileMini(d.profile) }).catch(() => {})
+    apiWorkspaceProfile()
+      .then((d) => { if (alive) setProfileMini(d.profile) })
+      .catch(() => {})
     return () => { alive = false }
-  }, [user])
+  }, [user, inStudio])
 
   // After first paint, warm every main page so navigation is instant.
   useEffect(() => {
+    if (inStudio) return
     prefetchWhenIdle(Object.values(PREFETCH).map(
       (t) => () => prefetch(t.key, t.load)))
-  }, [])
+  }, [inStudio])
 
   // Every navigation lands at the top of the new page (never stranded at
   // the footer), and the mobile menu closes.
@@ -285,11 +293,32 @@ export default function Layout({ children }: { children: ReactNode }) {
     }
   }, [drawer])
 
+  // The Exco studio is an app surface: hide the marketing header/footer and
+  // let the shell own the full viewport.
+  useEffect(() => {
+    document.body.classList.toggle('in-studio', inStudio)
+    return () => { document.body.classList.remove('in-studio') }
+  }, [inStudio])
+
   // Signed-in appearance follows the account; guests keep their local choice.
   useEffect(() => {
-    if (!ready || !user) return
+    if (!ready || !user || inStudio) return
     apiSettings().then((s) => applyUiPrefs(s.ui)).catch(() => {})
-  }, [ready, user])
+  }, [ready, user, inStudio])
+
+  // Studio routes are a self-contained app: skip the marketing chrome (and its
+  // notification/settings requests) so the workspace paints immediately.
+  if (inStudio) {
+    return (
+      <>
+        <TopLoader />
+        <main className="main-content">
+          <div className="container container-wide">{children}</div>
+        </main>
+      </>
+    )
+  }
+
   return (
     <>
       <TopLoader />
@@ -387,7 +416,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>
 
-      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}>{children}</div></main>
+      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}>{children}</div></main>
 
       <footer className="site-footer card-reveal">
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />

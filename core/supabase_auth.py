@@ -188,6 +188,10 @@ class SupabaseJWTAuth(HttpBearer):
 
     def authenticate(self, request, token):
         try:
+            # NAMETS-issued tokens are HS256 and this class has nothing to
+            # add; skipping them avoids a needless JWKS lookup per request.
+            if jwt.get_unverified_header(token).get('alg') == 'HS256':
+                return None
             claims = verify_supabase_jwt(token)
         except jwt.PyJWTError:
             return None
