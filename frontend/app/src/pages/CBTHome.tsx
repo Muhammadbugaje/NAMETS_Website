@@ -47,7 +47,7 @@ export default function CBTHome() {
         <div className="hero-content">
           <span className="hero-eyebrow"><i className="fas fa-brain"></i> Self-Assessment Practice</span>
           <h1>Test Your <span className="accent">Knowledge</span>,<br />Grow Your <span className="accent">Deen</span>.</h1>
-          <p>Practice CBT quizzes across multiple courses. Instant scoring, wrong-answer review, and a personalized report — right here in the app, no page reloads.</p>
+          <p>Practice CBT quizzes across multiple courses. Instant scoring, wrong-answer review, and a personalized report — all designed to help you learn, not to punish you.</p>
           <a href="#courses" className="hero-cta"><i className="fas fa-play"></i> Start a Practice Test</a>
           <div className="hero-stats">
             <div className="hero-stat"><div className="num">{data.courses.length}</div><div className="lbl">Courses Available</div></div>
@@ -74,28 +74,44 @@ export default function CBTHome() {
       </div>
       <p className="cbt-timing-note">⏱ {timingLabel} · {o.min_count}–{o.max_count} questions per test</p>
 
-      <h2 className="section-title" id="courses">📚 Available Courses</h2>
-      {data.courses.length === 0 && <p className="cbt-empty">No courses have questions yet — please check back soon.</p>}
-      <div className="card-grid-2">
-        {data.courses.map((c) => (
-          <div key={c.id} className="glass-card hover-lift card-reveal">
-            <div className="card-body">
-              <h3 className="card-title">{c.icon || '📘'} {c.name}</h3>
-              <p className="card-desc">{c.description || 'Practice test'} · {c.questions} questions</p>
-              {c.topics && c.topics.length > 0 && (
-                <div className="cbt-home-topics">
-                  {c.topics.slice(0, 5).map((t) => (
-                    <span key={t.topic} className="cbt2-chip static">{t.topic} · {t.count}</span>
-                  ))}
-                  {c.topics.length > 5 && <span className="cbt2-chip static">+{c.topics.length - 5} more topics</span>}
-                </div>
-              )}
-            </div>
-            <div className="card-footer">
-              <Link to={`/academics/cbt/${c.slug}`} className="btn btn-primary btn-sm">Start Test</Link>
-            </div>
-          </div>
-        ))}
+      <h2 className="section-title" id="courses">📖 Choose Your Course</h2>
+      {data.courses.length === 0 && (
+        <div className="cbt-empty">
+          <span className="icon">📚</span>
+          <h3>No CBT Courses Yet</h3>
+          <p>No CBT courses have been published yet. Please check back soon — our team is preparing new tests for you.</p>
+          <a href="/app/academics" className="hero-cta"><i className="fas fa-arrow-left" /> Back to Academics</a>
+        </div>
+      )}
+      <div className="course-grid">
+        {data.courses.map((c) => {
+          const estMins = o?.timing_mode === 'per_question'
+            ? Math.max(1, Math.round((o.default_count * (((o.seconds_easy ?? 30) + (o.seconds_medium ?? 60) + (o.seconds_hard ?? 90)) / 3)) / 60))
+            : (o?.default_minutes ?? 20)
+          return (
+            <Link key={c.id} to={`/academics/cbt/${c.slug}`} className="course-tile">
+              <div className="tile-icon">{c.icon || '📘'}</div>
+              <div className="tile-name">{c.name}</div>
+              <div className="tile-desc">{c.description || 'Test your knowledge on this course.'}</div>
+              <div className="tile-stats">
+                <span className="tile-chip questions"><i className="fas fa-question-circle" aria-hidden="true" /> {c.questions} Qs</span>
+                <span className="tile-chip time"><i className="fas fa-clock" aria-hidden="true" /> ~{estMins} min</span>
+                {c.topics?.slice(0, 2).map((t) => (
+                  <span key={t.topic} className="tile-chip topic">{t.topic} · {t.count}</span>
+                ))}
+              </div>
+              <span className="tile-cta">Start Test <i className="fas fa-arrow-right" aria-hidden="true" /></span>
+            </Link>
+          )
+        })}
+      </div>
+
+      <div className="motivation-strip">
+        <div className="quote-icon" aria-hidden="true">🤲</div>
+        <div className="quote-text">
+          “Whoever treads a path seeking knowledge, Allah will make easy for him the path to Paradise.”
+          <div className="quote-source">— Sahih Muslim</div>
+        </div>
       </div>
     </div>
   )

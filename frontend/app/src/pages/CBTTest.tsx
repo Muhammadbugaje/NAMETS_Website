@@ -59,6 +59,10 @@ export default function CBTTest() {
   const [saveStatus, setSaveStatus] = useState('')
   const [now, setNow] = useState(Date.now())
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged' | 'unanswered' | 'correct'>('all')
+  const [countdown, setCountdown] = useState<number | null>(null)
+  const [exitOpen, setExitOpen] = useState(false)
+  const [tabSwitches, setTabSwitches] = useState(0)
+  const [animPct, setAnimPct] = useState(0)
 
   const deadlineRef = useRef<number>(0)
   const qDeadlineRef = useRef<number>(0)
@@ -118,6 +122,22 @@ export default function CBTTest() {
     window.clearTimeout(saveTimer.current)
     saveTimer.current = window.setTimeout(() => saveNow(), 700)
   }, [saveNow])
+
+  /* Score ring count-up (matches the Django result hero). */
+  useEffect(() => {
+    if (stage !== 'result' || !result) return
+    const target = result.percentage
+    const started = Date.now()
+    let raf = 0
+    const tick = () => {
+      const t = Math.min(1, (Date.now() - started) / 1100)
+      const eased = 1 - Math.pow(1 - t, 3)
+      setAnimPct(target * eased)
+      if (t < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [stage, result])
 
   /* ---------------- submit ---------------- */
   const doSubmit = useCallback(async () => {
@@ -186,6 +206,7 @@ export default function CBTTest() {
       if (at - tabPingAt.current < 1500) return
       tabPingAt.current = at
       apiCbtTabSwitch(t.session_key).then((r) => {
+        setTabSwitches(r.switches)
         if (r.should_warn) setWarnOpen(true)
       }).catch(() => {})
       saveNow(true)
@@ -219,6 +240,7 @@ export default function CBTTest() {
         if (q.flagged) flags.push(q.id)
       })
       setTest(payload)
+      setTabSwitches(payload.tab_switches || 0)
       setAnswers(restored)
       setFlagged(flags)
       if (payload.started_at) {
@@ -268,6 +290,8 @@ export default function CBTTest() {
         ? Math.max(0, (Date.now() - Date.parse(payload.started_at)) / 1000) : 0
       deadlineRef.current = Date.now() + Math.max(0, payload.time_limit_seconds - elapsed) * 1000
       setTest(payload)
+      setTabSwitches(payload.tab_switches || 0)
+      try { void document.documentElement.requestFullscreen?.().catch(() => {}) } catch { /* unsupported */ }
       const restored: CbtAnswers = {}
       payload.questions.forEach((q) => { if (q.saved_answer) restored[String(q.id)] = q.saved_answer })
       setAnswers(restored)
@@ -279,6 +303,22 @@ export default function CBTTest() {
     } finally {
       setBusy(false)
     }
+  }
+
+  function beginCountdown() {
+    if (countdown !== null || busy || !test) return
+    setCountdown(3)
+    let n = 3
+    const id = window.setInterval(() => {
+      n -= 1
+      if (n <= 0) {
+        window.clearInterval(id)
+        setCountdown(null)
+        void beginTest()
+      } else {
+        setCountdown(n)
+      }
+    }, 650)
   }
 
   function choose(letter: string) {
@@ -316,6 +356,15 @@ export default function CBTTest() {
     window.scrollTo({ top: 0 })
   }
 
+  const confettiPieces = useMemo(() => {
+    if (!result || result.percentage < 80) return []
+    const colors = ['#C8A951', '#1a7f4b', '#2f6fed', '#e0655a', '#f5e9c8']
+    return Array.from({ length: 28 }, (_, i) => ({
+      left: (i * 37 + 11) % 100, delay: (i % 9) * 0.22, dur: 2.6 + (i % 5) * 0.45,
+      color: colors[i % colors.length], rot: (i * 53) % 360,
+    }))
+  }, [result])
+
   const answeredCount = Object.values(answers).filter(Boolean).length
   const totalQ = test?.questions.length ?? 0
 
@@ -323,7 +372,8 @@ export default function CBTTest() {
   if (stage === 'result' && result) {
     const band = BAND_META[result.band] ?? BAND_META.fair
     const pct = Math.round(result.percentage)
-    const circumference = 2 * Math.PI * 52
+    const wrongCount = result.review.filter((r) => !r.is_correct && r.your_answer).length
+    const circumference = 2 * Math.PI * 56
     const filters = [
       ['all', 'All'], ['wrong', 'Wrong'], ['correct', 'Correct'],
       ['unanswered', 'Unanswered'], ['flagged', 'Flagged'],
@@ -342,118 +392,171 @@ export default function CBTTest() {
       if (f === 'flagged') return r.flagged
       return true
     }).length
+    const flaggedQuestions = result.review.filter((r) => r.flagged)
+    const breakdownBar = (v: { correct: number; total: number }) => {
+      const p = v.total ? Math.round((v.correct / v.total) * 100) : 0
+      return { p, cls: p < 50 ? 'low' : p < 75 ? 'mid' : '' }
+    }
     return (
-      <div className="cbt2-wrap">
-        <div className="cbt2-steps" aria-hidden="true">
-          <span className="done">✓ Home</span><span className="bar done" />
-          <span className="done">✓ Setup</span><span className="bar done" />
-          <span className="done">✓ Test</span><span className="bar done" />
-          <span className="active">4 · Results</span>
-        </div>
-
-        <section className="cbt2-card cbt2-result-hero">
-          <div className="cbt2-ring" role="img" aria-label={`Score ${pct} percent`}>
-            <svg width="132" height="132" viewBox="0 0 132 132">
-              <circle cx="66" cy="66" r="52" className="cbt2-ring-track" />
-              <circle cx="66" cy="66" r="52" className="cbt2-ring-value"
-                      stroke={band.color}
-                      strokeDasharray={`${(pct / 100) * circumference} ${circumference}`} />
-            </svg>
-            <strong>{pct}%</strong>
-          </div>
-          <div className="cbt2-result-main">
-            <span className="cbt2-band" style={{ color: band.color }}>{band.icon} {band.label}</span>
-            <h1>{result.score} / {result.total} correct</h1>
-            <p>{band.message}</p>
-            <p className="cbt2-muted">
-              {result.course_name} · {result.difficulty} · took {fmtTime(result.time_taken_seconds)}
-              {result.time_limit_seconds ? ` of ${fmtTime(result.time_limit_seconds)}` : ''}
-              {result.expired ? ' · submitted at time-up' : ''}
-            </p>
-            <div className="cbt2-row">
-              {result.allow_retake && (
-                <button type="button" className="btn btn-primary" onClick={resetToSetup}>Retake this course</button>
-              )}
-              <Link to="/academics/cbt" className="btn btn-secondary">Browse courses</Link>
-              {user && <Link to="/dashboard" className="btn btn-secondary">View on my dashboard</Link>}
-            </div>
-          </div>
-        </section>
-
-        <div className="cbt2-grid2">
-          <section className="cbt2-card">
-            <h2>By difficulty</h2>
-            {Object.entries(result.per_difficulty).map(([k, v]) => (
-              <div key={k} className="cbt2-meter-row">
-                <span>{k}</span>
-                <span className="cbt2-meter"><i style={{ width: `${v.total ? Math.round((v.correct / v.total) * 100) : 0}%` }} /></span>
-                <b>{v.correct}/{v.total}</b>
-              </div>
-            ))}
-          </section>
-          <section className="cbt2-card">
-            <h2>By topic</h2>
-            {Object.entries(result.per_topic).length === 0 && <p className="cbt2-muted">No topic breakdown for this test.</p>}
-            {Object.entries(result.per_topic).map(([k, v]) => (
-              <div key={k} className="cbt2-meter-row">
-                <span>{k}</span>
-                <span className="cbt2-meter"><i style={{ width: `${v.total ? Math.round((v.correct / v.total) * 100) : 0}%` }} /></span>
-                <b>{v.correct}/{v.total}</b>
-              </div>
-            ))}
-          </section>
-        </div>
-
-        {result.report && (
-          <section className="cbt2-card">
-            <h2>Your report</h2>
-            <p className="cbt2-report">{result.report}</p>
-          </section>
-        )}
-
-        {result.show_answers ? (
-          <section className="cbt2-card">
-            <div className="cbt2-row between">
-              <h2>Review your answers</h2>
-              <div className="cbt2-chips" role="group" aria-label="Filter review">
-                {filters.map(([f, label]) => (
-                  <button key={f} type="button" aria-pressed={reviewFilter === f}
-                          className={`cbt2-chip${reviewFilter === f ? ' active' : ''}`}
-                          onClick={() => setReviewFilter(f)}>{label} · {countFor(f)}</button>
-                ))}
-              </div>
-            </div>
-            {visibleReview.length === 0 && <p className="cbt2-muted">Nothing here under this filter.</p>}
-            <div className="cbt2-review-list">
-              {visibleReview.map((r) => (
-                <article key={r.id} className={`cbt2-review${r.is_correct ? ' ok' : r.your_answer ? ' bad' : ' blank'}`}>
-                  <div className="cbt2-review-head">
-                    <span>Q · {r.text.length > 0 ? '' : ''}{result.review.indexOf(r) + 1}</span>
-                    <span className="cbt2-chip static">{r.topic || r.difficulty}</span>
-                    {r.flagged && <span className="cbt2-chip static gold">Flagged</span>}
-                    <span className={`cbt2-verdict${r.is_correct ? ' ok' : ''}`}>
-                      {r.is_correct ? 'Correct' : r.your_answer ? 'Wrong' : 'Unanswered'}
-                    </span>
-                  </div>
-                  <p className="cbt2-question-text">{r.text}</p>
-                  <div className="cbt2-review-options">
-                    {LETTERS.map((l) => (
-                      <span key={l}
-                            className={`cbt2-review-option${l === r.correct_option ? ' right' : l === r.your_answer ? ' yours' : ''}`}>
-                        <b>{l.toUpperCase()}</b> {r.options[l]}
-                        {l === r.correct_option && <em> ✓ correct answer</em>}
-                        {l === r.your_answer && l !== r.correct_option && <em> — your answer</em>}
-                      </span>
-                    ))}
-                  </div>
-                  {r.explanation && <p className="cbt2-explain"><b>Explanation:</b> {r.explanation}</p>}
-                </article>
+      <div className="cbt-result-page">
+        <div className="cbt-hero-dj">
+          {confettiPieces.length > 0 && (
+            <div className="cbt-confetti" aria-hidden="true">
+              {confettiPieces.map((c, i) => (
+                <span key={i} className="cbt-confetti-piece" style={{
+                  left: `${c.left}%`, background: c.color, animationDelay: `${c.delay}s`,
+                  animationDuration: `${c.dur}s`, transform: `rotate(${c.rot}deg)`,
+                }} />
               ))}
             </div>
+          )}
+          <div className="cbt-hero-inner">
+            <div className="cbt-score-circle" role="img" aria-label={`Score ${pct} percent`}>
+              <svg viewBox="0 0 130 130" aria-hidden="true">
+                <circle cx="65" cy="65" r="56" className="cbt-ring-track" />
+                <circle cx="65" cy="65" r="56" className="cbt-ring-value"
+                        stroke={band.color}
+                        strokeDasharray={circumference}
+                        strokeDashoffset={circumference * (1 - animPct / 100)} />
+              </svg>
+              <div className="cbt-score-percent">{Math.round(animPct)}<span className="pct">%</span></div>
+              <div className="cbt-score-fraction">{result.score} / {result.total}</div>
+            </div>
+            <div className="cbt-hero-text">
+              <h1 className="cbt-band-label"><span className="bi">{band.icon}</span> {band.label}</h1>
+              <p className="cbt-band-message">{band.message}</p>
+              <p className="cbt-result-meta">
+                {result.course_name} · {result.difficulty}
+                {result.expired ? ' · submitted at time-up' : ''}
+              </p>
+              <div className="cbt-stats-grid">
+                <div className="cbt-stat"><span className="cbt-stat-num">{result.total}</span><span className="cbt-stat-lbl">Questions</span></div>
+                <div className="cbt-stat"><span className="cbt-stat-num">{result.score}</span><span className="cbt-stat-lbl">Correct</span></div>
+                <div className="cbt-stat"><span className="cbt-stat-num">{wrongCount}</span><span className="cbt-stat-lbl">Wrong</span></div>
+                <div className="cbt-stat"><span className="cbt-stat-num">{result.time_taken_seconds}</span><span className="cbt-stat-lbl">Seconds</span></div>
+              </div>
+              <div className="cbt2-row">
+                {result.allow_retake && (
+                  <button type="button" className="cbt-result-retake" onClick={resetToSetup}>↻ Retake this course</button>
+                )}
+                <Link to="/academics/cbt" className="cbt-result-ghost">Browse courses</Link>
+                {user && <Link to="/dashboard" className="cbt-result-ghost">My dashboard</Link>}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="cbt-body">
+          <section className="cbt-panel cbt-ai-panel">
+            <div className="cbt-ai-avatar" aria-hidden="true">🤖</div>
+            <div className="cbt-ai-body">
+              <div className="cbt-ai-title-row">
+                <span className="cbt-ai-title">Your Personalized Report</span>
+                <span className="cbt-ai-sub">based on your performance</span>
+              </div>
+              <p className="cbt-ai-content">{result.report || band.message}</p>
+            </div>
           </section>
-        ) : (
-          <section className="cbt2-card"><p className="cbt2-muted">Answer review is turned off for this test — your score above is final. Retake to sharpen the topics you missed.</p></section>
-        )}
+
+          {flaggedQuestions.length > 0 && (
+            <section className="cbt-panel">
+              <h3 className="cbt-panel-title"><i className="fas fa-flag" style={{ color: '#d69e2e' }} aria-hidden="true" /> You flagged {flaggedQuestions.length} question{flaggedQuestions.length === 1 ? '' : 's'} for review</h3>
+              <ol className="flagged-list">
+                {flaggedQuestions.map((q) => (
+                  <li key={q.id}>{q.text} {q.topic && <span className="flagged-topic">{q.topic}</span>}</li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          <section className="cbt-panel">
+            <h3 className="cbt-panel-title"><i className="fas fa-chart-bar" aria-hidden="true" /> Performance Breakdown</h3>
+            <div className="cbt-breakdown-grid">
+              <div>
+                <div className="cbt-breakdown-subtitle">By Difficulty</div>
+                {Object.entries(result.per_difficulty).map(([k, v]) => {
+                  const b = breakdownBar(v)
+                  return (
+                    <div key={k} className="cbt-breakdown-item">
+                      <div className="cbt-breakdown-head">
+                        <span className="cbt-breakdown-lbl"><span className={`cbt-chip ${k}`}>{k}</span></span>
+                        <span className="cbt-breakdown-val">{v.correct}/{v.total} · {b.p}%</span>
+                      </div>
+                      <div className="cbt-breakdown-bar"><div className={`cbt-breakdown-fill ${b.cls}`} style={{ width: `${b.p}%` }} /></div>
+                    </div>
+                  )
+                })}
+              </div>
+              <div>
+                <div className="cbt-breakdown-subtitle">By Topic</div>
+                {Object.entries(result.per_topic).length === 0 && <p className="cbt2-muted">No topic breakdown for this test.</p>}
+                {Object.entries(result.per_topic).map(([k, v]) => {
+                  const b = breakdownBar(v)
+                  return (
+                    <div key={k} className="cbt-breakdown-item">
+                      <div className="cbt-breakdown-head">
+                        <span className="cbt-breakdown-lbl">{k.length > 28 ? `${k.slice(0, 28)}…` : k}</span>
+                        <span className="cbt-breakdown-val">{v.correct}/{v.total} · {b.p}%</span>
+                      </div>
+                      <div className="cbt-breakdown-bar"><div className={`cbt-breakdown-fill ${b.cls}`} style={{ width: `${b.p}%` }} /></div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+
+          {result.show_answers ? (
+            <section className="cbt-panel">
+              <h3 className="cbt-panel-title"><i className="fas fa-search" aria-hidden="true" /> Review Your Answers</h3>
+              <div className="cbt-review-tabs" role="group" aria-label="Filter review">
+                {filters.map(([f, label]) => (
+                  <button key={f} type="button" aria-pressed={reviewFilter === f}
+                          className={`cbt-review-tab${reviewFilter === f ? ' active' : ''}`}
+                          onClick={() => setReviewFilter(f)}>
+                    {label}<span className="count">{countFor(f)}</span>
+                  </button>
+                ))}
+              </div>
+              {visibleReview.length === 0 && <p className="cbt2-muted">Nothing here under this filter.</p>}
+              <div className="cbt-review-grid">
+                {visibleReview.map((r) => {
+                  const verdict = r.is_correct ? 'Correct' : r.your_answer ? 'Wrong' : 'Unanswered'
+                  return (
+                    <article key={r.id} className={`cbt-review-item ${verdict.toLowerCase()}`}>
+                      <div className={`cbt-review-badge badge-${verdict.toLowerCase()}`}>{verdict} · {r.difficulty}</div>
+                      <div className="cbt-review-question">{r.text}</div>
+                      <div className="cbt-review-answer right">
+                        <span className="row-icon ok" aria-hidden="true">✓</span>
+                        <div><div className="row-label">Correct answer</div><div>{r.options[r.correct_option as 'a' | 'b' | 'c' | 'd']}</div></div>
+                      </div>
+                      {r.your_answer && !r.is_correct && (
+                        <div className="cbt-review-answer yours">
+                          <span className="row-icon bad" aria-hidden="true">✗</span>
+                          <div><div className="row-label">Your answer</div><div>{r.options[r.your_answer as 'a' | 'b' | 'c' | 'd']}</div></div>
+                        </div>
+                      )}
+                      {!r.your_answer && (
+                        <div className="cbt-review-answer blank">
+                          <span className="row-icon blank" aria-hidden="true">–</span>
+                          <div><div className="row-label">You didn’t answer this one</div></div>
+                        </div>
+                      )}
+                      {r.explanation && (
+                        <div className="cbt-review-explanation">
+                          <div className="lbl">💡 Why</div>
+                          <div>{r.explanation}</div>
+                        </div>
+                      )}
+                    </article>
+                  )
+                })}
+              </div>
+            </section>
+          ) : (
+            <section className="cbt-panel"><p className="cbt2-muted">Answer review is turned off for this test — your score above is final. Retake to sharpen the topics you missed.</p></section>
+          )}
+        </div>
       </div>
     )
   }
@@ -461,82 +564,95 @@ export default function CBTTest() {
   /* ================= TAKE ================= */
   if (stage === 'take' && test && question) {
     const chosen = answers[String(question.id)]
+    const timerFrac = test.timing_mode === 'per_question' && question.allocated_seconds > 0 && qLeft !== null
+      ? qLeft / question.allocated_seconds
+      : test.time_limit_seconds > 0 ? totalLeft / test.time_limit_seconds : 1
+    const timerClass = timerFrac <= 0.12 ? 'critical' : timerFrac <= 0.25 ? 'danger' : timerFrac <= 0.5 ? 'warn' : ''
+    const strikeDots = Array.from({ length: Math.max(1, test.tab_warning_threshold) }, (_, i) => i)
     return (
-      <div className="cbt2-wrap">
-        <div className="cbt2-steps" aria-hidden="true">
-          <span className="done">✓ Home</span><span className="bar done" />
-          <span className="done">✓ Setup</span><span className="bar done" />
-          <span className="active">3 · Test</span><span className="bar" />
-          <span>4 · Results</span>
+      <div className="cbt2-wrap take-page">
+        <div className="take-topbar">
+          <div className="take-topbar-left">
+            <span className="take-course-badge">{test.course?.icon || '📘'} {test.course?.name || 'CBT'}</span>
+            <span className="take-title">CBT Practice</span>
+          </div>
+          <div className="take-topbar-right">
+            <span className={`strike-display${tabSwitches > 0 ? ' has-strikes' : ''}`}
+                  title="Tab switches recorded during this test" aria-label={`${tabSwitches} tab switches recorded`}>
+              {strikeDots.map((i) => (
+                <span key={i} className={`strike-dot${i < tabSwitches ? ' hit' : ''}`} />
+              ))}
+              <span>{tabSwitches}</span>
+            </span>
+            <span className="take-save" role="status">{saveStatus}</span>
+            <span className={`timer-pill ${timerClass}`} aria-label="Time remaining">
+              <i className="fas fa-clock" aria-hidden="true" />
+              {qLeft !== null ? fmtTime(qLeft) : fmtTime(totalLeft)}
+            </span>
+            <button type="button" className="exit-btn" onClick={() => setExitOpen(true)}>✕ Exit</button>
+          </div>
         </div>
 
-        <div className="cbt2-take-head cbt2-card">
-          <div>
-            <strong>{test.course?.name || 'CBT test'}</strong>
-            <span className="cbt2-muted"> · Question {current + 1} of {totalQ} · {answeredCount} answered</span>
+        <div className="progress-wrap">
+          <div className="progress-inner">
+            <div className="progress-bar-track" role="progressbar" aria-valuenow={current + 1} aria-valuemax={totalQ} aria-label="Test progress">
+              <div className="progress-bar-fill" style={{ width: `${((current + 1) / Math.max(1, totalQ)) * 100}%` }} />
+            </div>
+            <span className="progress-label">Question <span className="num">{current + 1}</span> / {totalQ}</span>
           </div>
-          <div className="cbt2-head-actions">
-            <span className="cbt2-save" role="status">{saveStatus}</span>
-            {qLeft !== null ? (
-              <span className={`cbt2-timer${qLeft <= 10 ? ' danger' : ''}`} aria-label="Time for this question">
-                ⏱ {fmtTime(qLeft)} / q
-              </span>
+        </div>
+
+        <div className="take-main">
+          <section className="question-card" key={question.id}>
+            <button type="button" className={`flag-btn${flagged.includes(question.id) ? ' flagged' : ''}`}
+                    onClick={toggleFlag} aria-pressed={flagged.includes(question.id)}>
+              🚩{flagged.includes(question.id) ? ' Flagged' : ' Flag'}
+            </button>
+            <div className="q-card-head">
+              <span className="q-num-badge">QUESTION {current + 1}</span>
+              <div className="q-meta-chips">
+                <span className={`q-meta-chip ${question.difficulty}`}>{question.difficulty}</span>
+                {question.topic && <span className="q-meta-chip topic">{question.topic}</span>}
+                {test.timing_mode === 'per_question' && question.allocated_seconds > 0 && (
+                  <span className="q-meta-chip topic">{question.allocated_seconds}s</span>
+                )}
+              </div>
+            </div>
+            <p className="q-text">{question.text}</p>
+            <div className="options-list" role="radiogroup" aria-label="Answer choices">
+              {LETTERS.map((l, i) => (
+                <button key={l} type="button" role="radio" aria-checked={chosen === l}
+                        className={`option-btn${chosen === l ? ' selected' : ''}`}
+                        style={{ animationDelay: `${0.05 + i * 0.05}s` }}
+                        onClick={() => choose(l)}>
+                  <span className="opt-letter">{l.toUpperCase()}</span>
+                  <span className="opt-body">{question.options[l]}</span>
+                </button>
+              ))}
+            </div>
+            <p className="cbt2-muted small" style={{ marginTop: 14 }}>Tap your answer again to clear it. Progress saves automatically.</p>
+          </section>
+        </div>
+
+        <div className="take-nav">
+          <div className="take-nav-inner">
+            <button type="button" className="nav-btn nav-btn-prev" disabled={current === 0}
+                    onClick={() => setCurrent(Math.max(0, current - 1))}>← Previous</button>
+            <div className="q-dots" aria-label="Question navigator">
+              {test.questions.map((q, i) => (
+                <button key={q.id} type="button"
+                        className={`q-dot${i === current ? ' current' : ''}${answers[String(q.id)] ? ' answered' : ''}${flagged.includes(q.id) ? ' flagged' : ''}`}
+                        onClick={() => setCurrent(i)} aria-label={`Go to question ${i + 1} of ${totalQ}`}>
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+            {current < totalQ - 1 ? (
+              <button type="button" className="nav-btn nav-btn-next" onClick={() => setCurrent(current + 1)}>Next →</button>
             ) : (
-              <span className={`cbt2-timer${totalLeft <= 60 ? ' danger' : ''}`} aria-label="Time remaining">
-                ⏱ {fmtTime(totalLeft)}
-              </span>
+              <button type="button" className="nav-btn nav-btn-submit" onClick={() => setConfirmSubmit(true)}>Submit ✓</button>
             )}
           </div>
-          <div className="cbt2-progress" role="progressbar" aria-valuenow={current + 1} aria-valuemax={totalQ}>
-            <i style={{ width: `${((current + 1) / Math.max(1, totalQ)) * 100}%` }} />
-          </div>
-        </div>
-
-        <section className="cbt2-card cbt2-question-card" key={question.id}>
-          <div className="cbt2-row between">
-            <div className="cbt2-chips">
-              <span className="cbt2-chip static">{question.difficulty}</span>
-              {question.topic && <span className="cbt2-chip static">{question.topic}</span>}
-              {test.timing_mode === 'per_question' && question.allocated_seconds > 0 && (
-                <span className="cbt2-chip static">{question.allocated_seconds}s for this one</span>
-              )}
-            </div>
-            <button type="button" className={`cbt2-flag${flagged.includes(question.id) ? ' on' : ''}`}
-                    onClick={toggleFlag} aria-pressed={flagged.includes(question.id)}>
-              🚩 {flagged.includes(question.id) ? 'Flagged' : 'Flag for review'}
-            </button>
-          </div>
-          <p className="cbt2-question-text big">{question.text}</p>
-          <div className="cbt2-options" role="radiogroup" aria-label="Answer choices">
-            {LETTERS.map((l) => (
-              <button key={l} type="button" role="radio" aria-checked={chosen === l}
-                      className={`cbt2-option${chosen === l ? ' selected' : ''}`}
-                      onClick={() => choose(l)}>
-                <b>{l.toUpperCase()}</b><span>{question.options[l]}</span>
-              </button>
-            ))}
-          </div>
-          <p className="cbt2-muted small">Tap again to clear your answer. Progress saves automatically on this device and the server.</p>
-        </section>
-
-        <div className="cbt2-palette cbt2-card" aria-label="Question navigator">
-          {test.questions.map((q, i) => (
-            <button key={q.id} type="button"
-                    className={`cbt2-pal${i === current ? ' current' : ''}${answers[String(q.id)] ? ' done' : ''}${flagged.includes(q.id) ? ' flagged' : ''}`}
-                    onClick={() => setCurrent(i)} aria-label={`Go to question ${i + 1}`}>
-              {i + 1}{flagged.includes(q.id) ? ' 🚩' : ''}
-            </button>
-          ))}
-        </div>
-
-        <div className="cbt2-navrow">
-          <button type="button" className="btn btn-secondary" disabled={current === 0}
-                  onClick={() => setCurrent(Math.max(0, current - 1))}>← Previous</button>
-          {current < totalQ - 1 ? (
-            <button type="button" className="btn btn-primary" onClick={() => setCurrent(current + 1)}>Next →</button>
-          ) : (
-            <button type="button" className="btn btn-primary" onClick={() => setConfirmSubmit(true)}>Review &amp; submit</button>
-          )}
         </div>
 
         {confirmSubmit && (
@@ -552,6 +668,22 @@ export default function CBTTest() {
                 <button type="button" className="btn btn-secondary" onClick={() => setConfirmSubmit(false)}>Keep going</button>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void doSubmit()}>
                   {busy ? 'Submitting…' : 'Submit test'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {exitOpen && (
+          <div className="cbt2-modal-scrim" role="dialog" aria-modal="true" aria-labelledby="cbt2-exit-title">
+            <div className="cbt2-modal">
+              <h2 id="cbt2-exit-title">Leave this test?</h2>
+              <p>Your answers so far are saved. Submitting now grades what you have; abandoning discards this attempt.</p>
+              <div className="cbt2-row">
+                <button type="button" className="btn btn-secondary" onClick={() => setExitOpen(false)}>Keep going</button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setExitOpen(false); resetToSetup() }}>Abandon test</button>
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => { setExitOpen(false); void doSubmit() }}>
+                  {busy ? 'Submitting…' : 'Submit & finish'}
                 </button>
               </div>
             </div>
@@ -575,58 +707,141 @@ export default function CBTTest() {
 
   /* ================= PRETEST ================= */
   if (stage === 'pretest' && test) {
+    const verseText = test.pretest.verse || ''
+    const verseIsArabic = /[؀-ۿ]/.test(verseText)
+    const ayahArabic = verseIsArabic ? verseText : 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ'
+    const ayahTranslation = test.pretest.message
+      || (!verseIsArabic && verseText ? verseText : 'This test is for your own benefit. Allah sees your effort — be honest with yourself.')
+    const estMinutes = test.timing_mode === 'per_question'
+      ? Math.max(1, Math.round(test.questions.reduce((s, q) => s + q.allocated_seconds, 0) / 60))
+      : (o?.default_minutes ?? 20)
     return (
-      <div className="cbt2-wrap">
-        <div className="cbt2-steps" aria-hidden="true">
-          <span className="done">✓ Home</span><span className="bar done" />
-          <span className="done">✓ Setup</span><span className="bar active" />
-          <span>3 · Test</span><span className="bar" />
-          <span>4 · Results</span>
-        </div>
-        <section className="cbt2-card cbt2-pretest">
-          <span className="cbt2-band">{test.course?.icon || '📘'} {test.course?.name || 'Your test'}</span>
-          <h1>Ready when you are</h1>
-          {test.pretest.verse && <p className="cbt2-verse">“{test.pretest.verse}”</p>}
-          {test.pretest.message && <p>{test.pretest.message}</p>}
-          {test.course?.instructions && <p>{test.course.instructions}</p>}
-          <ul className="cbt2-rules">
-            <li><b>{test.questions.length} questions</b> — {test.difficulty}{test.topic ? ` · topic: ${test.topic}` : ''}</li>
-            <li>{test.timing_mode === 'per_question'
-              ? 'Timed per question — when a question’s time runs out, we move you to the next one automatically.'
-              : 'One countdown for the whole test — at zero, your saved answers submit automatically.'}</li>
-            <li>You can flag questions and jump around with the number pad; answers save as you go.</li>
-            <li>Please stay on this page — switching away is recorded after {test.tab_warning_threshold} switches.</li>
-            <li>No account needed; your attempt saves to this device and (when signed in) your dashboard.</li>
-          </ul>
-          {message && <p className="cbt2-error" role="alert">{message}</p>}
-          <div className="cbt2-row">
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void beginTest()}>
-              {busy ? 'Starting…' : 'Begin test →'}
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={resetToSetup}>Back to setup</button>
+      <div className="cbt2-wrap pre-page">
+        <span className="bg-float f1" aria-hidden="true">📖</span>
+        <span className="bg-float f2" aria-hidden="true">🕌</span>
+        <span className="bg-float f3" aria-hidden="true">🧠</span>
+        <span className="bg-float f4" aria-hidden="true">✨</span>
+        <span className="bg-float f5" aria-hidden="true">🎯</span>
+
+        <div className="pre-content">
+          <div className="pre-logo" aria-hidden="true">
+            <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark" alt="" /></span>
           </div>
-          <p className="cbt2-muted small">The clock only starts when you press Begin.</p>
-        </section>
+
+          <div className="ayah-block">
+            <div className="ayah-arabic" dir="rtl">{ayahArabic}</div>
+            <div className="ayah-translation">{ayahTranslation}</div>
+            <span className="ayah-source">Before you begin</span>
+          </div>
+
+          {test.course?.instructions && (
+            <div className="course-instructions">
+              <strong>📌 Course Instructions:</strong> {test.course.instructions}
+            </div>
+          )}
+
+          <div className="rules-panel">
+            <div className="rules-panel-head">
+              <div className="rp-icon"><i className="fas fa-shield-alt" aria-hidden="true" /></div>
+              <h3>Anti-Cheating Rules</h3>
+            </div>
+            <ul className="rules-list">
+              <li>
+                <i className="fas fa-check" aria-hidden="true" />
+                <span>The test tries to open in <strong>fullscreen mode</strong>. Stay on this page until you finish.</span>
+              </li>
+              <li>
+                <i className="fas fa-check" aria-hidden="true" />
+                <span>Do <strong>not switch tabs</strong> or minimise the window during the test.</span>
+              </li>
+              <li>
+                <i className="fas fa-check" aria-hidden="true" />
+                <span>Your answers <strong>save automatically</strong> as you go — even if the page reloads.</span>
+              </li>
+              <li className="warn">
+                <i className="fas fa-exclamation-triangle" aria-hidden="true" />
+                <span>
+                  <strong>Tab switches are recorded.</strong> After {test.tab_warning_threshold} switches we’ll warn you —
+                  repeated switching is logged for review.
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="honesty-card">
+            <div className="h-icon" aria-hidden="true">🤲</div>
+            <div className="h-text">
+              <strong>Take your time, answer sincerely.</strong>
+              {' '}This is a self-study test — the only person who benefits from honesty is you.
+              Answer with the intention of learning, and Allah will bless your effort.
+            </div>
+          </div>
+
+          <div className="pre-summary">
+            <div className="pre-summary-item">
+              <div className="val">{test.course?.icon || '📘'}</div>
+              <div className="lbl">{(test.course?.name || 'Course').slice(0, 14)}</div>
+            </div>
+            <div className="pre-summary-item">
+              <div className="val">{test.questions.length}</div>
+              <div className="lbl">Questions</div>
+            </div>
+            <div className="pre-summary-item">
+              <div className="val">{estMinutes}</div>
+              <div className="lbl">Minutes</div>
+            </div>
+            <div className="pre-summary-item">
+              <div className="val">{test.difficulty.charAt(0).toUpperCase() + test.difficulty.slice(1)}</div>
+              <div className="lbl">Difficulty</div>
+            </div>
+          </div>
+
+          {message && <p className="cbt2-error" role="alert">{message}</p>}
+
+          <div className="start-btn-wrap">
+            <button type="button" className="start-btn" disabled={busy || countdown !== null} onClick={beginCountdown}>
+              <i className="fas fa-play-circle" aria-hidden="true" /> Begin Test
+            </button>
+          </div>
+          <button type="button" className="pre-back-link" onClick={resetToSetup}>
+            <i className="fas fa-arrow-left" aria-hidden="true" /> Back to Setup
+          </button>
+          <p className="cbt2-muted small" style={{ textAlign: 'center' }}>The clock only starts when you press Begin.</p>
+        </div>
+
+        {countdown !== null && (
+          <div className="countdown-overlay" role="alertdialog" aria-label={`Test starting in ${countdown}`}>
+            <div className="countdown-number" key={countdown}>{countdown}</div>
+            <p className="countdown-label">Get ready…</p>
+          </div>
+        )}
       </div>
     )
   }
 
   /* ================= SETUP ================= */
   const courseTopics = topics
+  const countFill = o ? Math.round(((count - (o.min_count ?? 5)) / Math.max(1, (o.max_count ?? 30) - (o.min_count ?? 5))) * 100) : 0
   return (
-    <div className="cbt2-wrap">
-      <div className="cbt2-steps" aria-hidden="true">
-        <span className="done">✓ Home</span><span className="bar active" />
-        <span className="active">2 · Setup</span><span className="bar" />
-        <span>3 · Test</span><span className="bar" />
-        <span>4 · Results</span>
+    <div className="cbt2-wrap setup-page">
+      <div className="setup-progress" aria-hidden="true">
+        <span className="sp-step done"><span className="num">✓</span> Home</span>
+        <span className="sp-divider active" />
+        <span className="sp-step active"><span className="num">2</span> Setup</span>
+        <span className="sp-divider" />
+        <span className="sp-step"><span className="num">3</span> Test</span>
+        <span className="sp-divider" />
+        <span className="sp-step"><span className="num">4</span> Results</span>
       </div>
 
-      <section className="cbt2-card">
-        <span className="cbt2-band">Step 2 of 4</span>
-        <h1>Set up your test</h1>
-        <p className="cbt2-muted">Pick a course and how hard you want it. Every test is shuffled fresh — your timer starts only when you begin.</p>
-        {o?.pre_test_verse && <p className="cbt2-verse">“{o.pre_test_verse}”</p>}
+      <section className="setup-card">
+        <div className="setup-head">
+          <span className="badge">Step 2 of 4</span>
+          <h1>Set Up Your Test</h1>
+          <p>Choose your preferences. Every test is unique — questions are randomized.</p>
+          {o?.pre_test_verse && <p className="cbt2-verse" style={{ marginTop: 10 }}>{o.pre_test_verse}</p>}
+        </div>
+
         {message && <p className="cbt2-error" role="alert">{message}</p>}
 
         {lastResult && (
@@ -637,7 +852,7 @@ export default function CBTTest() {
           </div>
         )}
 
-        {!data && <p className="cbt2-muted">Loading courses…</p>}
+        {!data && <p className="cbt2-muted" style={{ textAlign: 'center' }}>Loading courses…</p>}
         {data && !data.enabled && (
           <div className="cbt2-empty">
             <span aria-hidden="true">🧠</span>
@@ -648,9 +863,9 @@ export default function CBTTest() {
 
         {data?.enabled && (
           <form onSubmit={startSetup}>
-            <div className="cbt2-field">
-              <span className="cbt2-label" id="cbt2-course-label">📚 Choose a course</span>
-              <div className="course-picker" role="radiogroup" aria-labelledby="cbt2-course-label">
+            <div className="setup-section">
+              <div className="sec-label"><i className="fas fa-book" aria-hidden="true" /> Choose a Course</div>
+              <div className="course-picker" role="radiogroup" aria-label="Choose a course">
                 {data.courses.map((c) => (
                   <label key={c.id} className={`course-radio ${course === c.slug ? 'selected' : ''}`}>
                     <input type="radio" name="course" value={c.slug} required
@@ -667,60 +882,69 @@ export default function CBTTest() {
             </div>
 
             {o?.allow_difficulty && (
-              <div className="cbt2-field">
-                <label className="cbt2-label" htmlFor="cbt2-diff">🎚 Difficulty</label>
-                <select id="cbt2-diff" className="cbt2-input" value={difficulty} onChange={(e) => setDifficulty(e.target.value)}>
-                  <option value="mixed">Mixed — a bit of everything</option>
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
+              <div className="setup-section">
+                <div className="sec-label"><i className="fas fa-sliders-h" aria-hidden="true" /> Difficulty</div>
+                <div className="chip-group" role="group" aria-label="Difficulty">
+                  {([['mixed', '🎲 Mixed'], ['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']] as const).map(([v, l]) => (
+                    <button key={v} type="button" aria-pressed={difficulty === v}
+                            className={`chip-radio${difficulty === v ? ' selected' : ''}`}
+                            onClick={() => setDifficulty(v)}>{l}</button>
+                  ))}
+                </div>
               </div>
             )}
 
             {o?.allow_topic && courseTopics.length > 0 && (
-              <div className="cbt2-field">
-                <label className="cbt2-label" htmlFor="cbt2-topic">🗂 Topic (optional)</label>
-                <select id="cbt2-topic" className="cbt2-input" value={topic} onChange={(e) => setTopic(e.target.value)}>
-                  <option value="">All topics</option>
-                  {courseTopics.map((t) => <option key={t.topic} value={t.topic}>{t.topic} ({t.count})</option>)}
-                </select>
+              <div className="setup-section">
+                <div className="sec-label"><i className="fas fa-folder-open" aria-hidden="true" /> Topic (optional)</div>
+                <div className="chip-group" role="group" aria-label="Topic">
+                  <button type="button" aria-pressed={topic === ''}
+                          className={`chip-radio${topic === '' ? ' selected' : ''}`}
+                          onClick={() => setTopic('')}>All topics</button>
+                  {courseTopics.map((t) => (
+                    <button key={t.topic} type="button" aria-pressed={topic === t.topic}
+                            className={`chip-radio${topic === t.topic ? ' selected' : ''}`}
+                            onClick={() => setTopic(t.topic)}>{t.topic} · {t.count}</button>
+                  ))}
+                </div>
               </div>
             )}
 
-            <div className="cbt2-field">
-              <label className="cbt2-label" htmlFor="cbt2-count">🔢 Number of questions</label>
-              <input id="cbt2-count" className="cbt2-input" type="number" min={o?.min_count ?? 5} max={o?.max_count ?? 30}
-                     value={count} onChange={(e) => setCount(Number(e.target.value))} />
-              <p className="cbt2-muted small">
-                {o ? `${o.min_count}–${o.max_count} questions · ${perQuestion ? `timed per question (${perSeconds}s for ${difficulty})` : `${o.default_minutes} minutes fixed total`} · ⏱ about ${estText}` : ''}
+            <div className="setup-section">
+              <div className="sec-label"><i className="fas fa-list-ol" aria-hidden="true" /> Number of Questions</div>
+              <div className="count-row">
+                <input type="range" className="count-slider" min={o?.min_count ?? 5} max={o?.max_count ?? 30}
+                       value={count}
+                       style={{ background: `linear-gradient(90deg, #0F3D2E ${countFill}%, #e8edec ${countFill}%)` }}
+                       onChange={(e) => setCount(Number(e.target.value))}
+                       aria-label="Number of questions" />
+                <span className="count-value">{count || 0}</span>
+              </div>
+              <p className="cr-meta" style={{ marginTop: 8 }}>
+                {o ? `${o.min_count}–${o.max_count} questions · ${perQuestion ? `time allocated per question (${perSeconds}s for ${difficulty})` : `${o.default_minutes} minutes fixed total`} · ⏱ about ${estText}` : ''}
               </p>
             </div>
 
-            <div className="cbt2-field">
-              <span className="cbt2-label">👤 Your details</span>
-              <div className="cbt2-two">
-                <div>
-                  <label className="cbt2-sublabel" htmlFor="cbt-name">Full name</label>
-                  <input id="cbt-name" className="cbt2-input" autoComplete="name" required placeholder="Your full name"
-                         value={studentName} onChange={(e) => setStudentName(e.target.value)} />
-                </div>
-                <div>
-                  <label className="cbt2-sublabel" htmlFor="cbt-email">Email address</label>
-                  <input id="cbt-email" className="cbt2-input" type="email" autoComplete="email" required placeholder="you@example.com"
-                         value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} />
-                </div>
+            <div className="setup-section">
+              <div className="sec-label"><i className="fas fa-user" aria-hidden="true" /> Your Details</div>
+              <div className="field-group">
+                <label htmlFor="cbt-name">Full name</label>
+                <input id="cbt-name" className="cbt2-input" autoComplete="name" required placeholder="Your full name"
+                       value={studentName} onChange={(e) => setStudentName(e.target.value)} />
+              </div>
+              <div className="field-group">
+                <label htmlFor="cbt-email">Email address</label>
+                <input id="cbt-email" className="cbt2-input" type="email" autoComplete="email" required placeholder="you@example.com"
+                       value={studentEmail} onChange={(e) => setStudentEmail(e.target.value)} />
               </div>
               <p className="cbt2-muted small">Used only to label your saved attempt {user ? '(and link it to your signed-in dashboard)' : ''}.</p>
             </div>
 
             {o?.pre_test_message && <p className="cbt2-note">{o.pre_test_message}</p>}
-            <div className="cbt2-row">
-              <button type="submit" className="btn btn-primary" disabled={busy || !course}>
-                {busy ? 'Preparing your test…' : 'Continue →'}
-              </button>
-              <Link to="/academics/cbt" className="btn btn-secondary">← Back to CBT home</Link>
-            </div>
+            <button type="submit" className="btn-start" disabled={busy || !course}>
+              <i className="fas fa-play-circle" aria-hidden="true" /> {busy ? 'Preparing your test…' : 'Start Test'}
+            </button>
+            <Link to="/academics/cbt" className="btn-back">← Back to CBT Home</Link>
           </form>
         )}
       </section>

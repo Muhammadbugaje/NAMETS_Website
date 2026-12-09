@@ -11,6 +11,45 @@ import Icon from './Icon'
  * practice, tick off ayahs as you recite them from memory, then bank
  * the chunk for XP. Layout mirrors the reader's Cards/Book styles.
  */
+function PlayGlyph() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8.5 5.2v13.6c0 .9 1 1.5 1.8 1L20 13a1.15 1.15 0 0 0 0-2L10.3 4.2c-.8-.5-1.8.1-1.8 1Z" />
+    </svg>
+  )
+}
+function PauseGlyph() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <rect x="6" y="4.5" width="4.4" height="15" rx="2.2" />
+      <rect x="13.6" y="4.5" width="4.4" height="15" rx="2.2" />
+    </svg>
+  )
+}
+function MicGlyph() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" aria-hidden="true">
+      <rect x="9" y="2.5" width="6" height="11" rx="3" fill="currentColor" stroke="none" />
+      <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M8.5 21.5h7" />
+    </svg>
+  )
+}
+function CheckGlyph() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 12.5 9.5 18 20 6.5" />
+    </svg>
+  )
+}
+function StepGlyph({ dir }: { dir: 'prev' | 'next' }) {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style={dir === 'prev' ? { transform: 'scaleX(-1)' } : undefined}>
+      <path d="M6 5.5v13a1 1 0 0 0 1.55.83l8.5-6.5a1 1 0 0 0 0-1.66L7.55 4.67A1 1 0 0 0 6 5.5Z" />
+      <rect x="3.4" y="4.8" width="2.6" height="14.4" rx="1.3" />
+    </svg>
+  )
+}
+
 export default function MemorizePage() {
   const { surah } = useParams()
   const number = Math.min(114, Math.max(1, Number(surah) || 1))
@@ -688,6 +727,20 @@ export default function MemorizePage() {
               </span>
             ))}
           </p>
+          {playingAyah && (
+            <div className="mem-card-actions">
+              <button type="button" className="mem-act mem-act-recite" onClick={() => startRecitation(playingAyah)}>
+                <span className="mem-act-icon gold" aria-hidden="true"><MicGlyph /></span>
+                <span>Recite ayah {playingAyah.number}</span>
+              </button>
+              <label className={`mem-act mem-act-check${checked.has(playingAyah.number) ? ' on' : ''}`}>
+                <input type="checkbox" checked={checked.has(playingAyah.number)}
+                       onChange={() => toggleChecked(playingAyah.number)} aria-label={`Mark ayah ${playingAyah.number} as recited`} />
+                <span className="mem-check-box" aria-hidden="true">{checked.has(playingAyah.number) && <CheckGlyph />}</span>
+                <span>I can recite this</span>
+              </label>
+            </div>
+          )}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -695,22 +748,9 @@ export default function MemorizePage() {
             <article key={a.number} className={`quran-ayah${playing === a.number ? ' is-playing' : ''}`}>
               <div className="quran-ayah-top">
                 <span className="quran-ayah-num"><b>{a.number}</b></span>
-                <div className="quran-ayah-actions">
-                  <button type="button" onClick={() => playAyah(a)}
-                          aria-label={playing === a.number ? 'Stop recitation' : `Play ayah ${a.number}`}>
-                    <Icon name={playing === a.number ? 'pause' : 'play'} size={15} />
-                  </button>
-                  <button type="button" className="mem-recite-btn" onClick={() => startRecitation(a)}
-                          aria-label={`Recite ayah ${a.number} aloud for checking`}
-                          title="Recite aloud — checked in your browser (audio never leaves your device)">
-                    <Icon name="mic" size={15} /> Recite
-                  </button>
-                  <label className="mem-check">
-                    <input type="checkbox" checked={checked.has(a.number)}
-                           onChange={() => toggleChecked(a.number)} />
-                    <span>I can recite this</span>
-                  </label>
-                </div>
+                <span className={`mem-card-status${checked.has(a.number) ? ' done' : ''}${activeRecAyah === a.number ? ' listening' : ''}`}>
+                  {activeRecAyah === a.number ? '● Listening…' : checked.has(a.number) ? '✓ Recited' : 'Ayah ' + a.number}
+                </span>
               </div>
               <div className="mem-words" dir="rtl">
                 {wordsOf(a).map((w: string, i: number) => (
@@ -750,6 +790,29 @@ export default function MemorizePage() {
               {recState[a.number]?.status === 'manual' && !checked.has(a.number) && (
                 <p className="mem-recite-status manual">No microphone check available here — tick “I can recite this” when ready.</p>
               )}
+              <div className="mem-card-actions">
+                <button type="button"
+                        className={`mem-act mem-act-play${playing === a.number ? ' is-playing' : ''}`}
+                        onClick={() => playAyah(a)}
+                        aria-label={playing === a.number ? 'Stop recitation' : `Listen to ayah ${a.number}`}>
+                  <span className="mem-act-icon" aria-hidden="true">{playing === a.number ? <PauseGlyph /> : <PlayGlyph />}</span>
+                  <span>{playing === a.number ? 'Pause' : 'Listen'}</span>
+                </button>
+                <button type="button"
+                        className={`mem-act mem-act-recite${activeRecAyah === a.number ? ' is-recording' : ''}`}
+                        onClick={() => startRecitation(a)}
+                        aria-label={`Recite ayah ${a.number} aloud for checking`}
+                        title="Recite aloud — checked in your browser (audio never leaves your device)">
+                  <span className="mem-act-icon gold" aria-hidden="true"><MicGlyph /></span>
+                  <span>{activeRecAyah === a.number ? 'Listening…' : 'Recite'}</span>
+                </button>
+                <label className={`mem-act mem-act-check${checked.has(a.number) ? ' on' : ''}`}>
+                  <input type="checkbox" checked={checked.has(a.number)}
+                         onChange={() => toggleChecked(a.number)} aria-label={`Mark ayah ${a.number} as recited`} />
+                  <span className="mem-check-box" aria-hidden="true">{checked.has(a.number) && <CheckGlyph />}</span>
+                  <span>I can recite this</span>
+                </label>
+              </div>
             </article>
           ))}
         </div>
@@ -770,12 +833,12 @@ export default function MemorizePage() {
 
       {playingAyah && (
         <div className="mem-tray" role="region" aria-label="Now playing">
-          <button type="button" disabled={playingIdx <= 0} onClick={() => stepAyah(-1)} aria-label="Previous ayah">⏮</button>
+          <button type="button" disabled={playingIdx <= 0} onClick={() => stepAyah(-1)} aria-label="Previous ayah"><StepGlyph dir="prev" /></button>
           <button type="button" onClick={() => playAyah(playingAyah)}
                   aria-label={playing === playingAyah.number ? 'Stop recitation' : 'Play recitation'}>
-            <Icon name={playing === playingAyah.number ? 'pause' : 'play'} size={16} />
+            {playing === playingAyah.number ? <PauseGlyph /> : <PlayGlyph />}
           </button>
-          <button type="button" disabled={playingIdx >= chunkAyahs.length - 1} onClick={() => stepAyah(1)} aria-label="Next ayah">⏭</button>
+          <button type="button" disabled={playingIdx >= chunkAyahs.length - 1} onClick={() => stepAyah(1)} aria-label="Next ayah"><StepGlyph dir="next" /></button>
           <span className="mem-tray-label">
             Surah {number} · Ayah {playingAyah.number} · {playingReciterName} ·{' '}
             {applied.mode === 'word' ? 'Word by word' : 'Whole ayah'}
@@ -784,7 +847,7 @@ export default function MemorizePage() {
           </span>
           <span className="mem-tray-progress">{checked.size}/{chunkAyahs.length} recited</span>
           <button type="button" className="mem-tray-recite" onClick={() => startRecitation(playingAyah)}>
-            <Icon name="mic" size={14} /> Recite
+            <MicGlyph /> Recite
           </button>
         </div>
       )}
