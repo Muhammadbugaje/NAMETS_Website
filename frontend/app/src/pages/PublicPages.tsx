@@ -105,7 +105,13 @@ export function PatronDetail() {
 
 export function Executives() {
   const { data, error } = useData('executives', apiExecutives)
-  const [year, setYear] = useState<string | null>(null)
+  const [year, setYear] = useState<string | null>(() => {
+    try { return sessionStorage.getItem('namets:exec-year') } catch { return null }
+  })
+  const chooseYear = (value: string) => {
+    setYear(value)
+    try { sessionStorage.setItem('namets:exec-year', value) } catch { /* ignore */ }
+  }
   const all = data?.results ?? []
   const years = data?.years?.length
     ? data.years
@@ -123,7 +129,7 @@ export function Executives() {
       <div className="exec-filter">
         <span className="exec-filter-label"><i className="fas fa-filter"></i> Filter by Year</span>
         <div className="exec-year-select">
-          <select value={effectiveYear} onChange={(e) => setYear(e.target.value)} aria-label="Filter executives by year">
+          <select value={effectiveYear} onChange={(e) => chooseYear(e.target.value)} aria-label="Filter executives by year">
             <option value="all">🌍 All Years</option>
             {years.map((y) => <option key={String(y)} value={String(y)}>{String(y)}</option>)}
           </select>

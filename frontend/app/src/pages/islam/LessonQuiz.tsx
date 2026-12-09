@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { apiIslam, QuizPayload, QuizResult } from '../../lib/islam'
 import Icon from './Icon'
 
@@ -13,6 +13,11 @@ export default function LessonQuiz({ quizId }: { quizId: number }) {
   const [result, setResult] = useState<QuizResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [celebrate, setCelebrate] = useState(false)
+  const [pieces, setPieces] = useState<{ left: number; delay: number; dur: number; color: string }[]>([])
+  const celebrateTimer = useRef(0)
+
+  useEffect(() => () => window.clearTimeout(celebrateTimer.current), [])
 
   useEffect(() => {
     let alive = true
@@ -29,6 +34,19 @@ export default function LessonQuiz({ quizId }: { quizId: number }) {
     try {
       const r = await apiIslam.submitQuiz(quiz.id, answers)
       setResult(r)
+      if (r.passed && r.total > 0 && r.score === r.total) {
+        // Every answer right: a brief, light celebration — then it's gone.
+        const colors = ['#0f3d2e', '#c8a951', '#2d7d5a', '#e6d39a', '#7fc8a9']
+        setPieces(Array.from({ length: 26 }, () => ({
+          left: Math.random() * 100,
+          delay: Math.random() * 250,
+          dur: 900 + Math.random() * 700,
+          color: colors[Math.floor(Math.random() * colors.length)],
+        })))
+        setCelebrate(true)
+        window.clearTimeout(celebrateTimer.current)
+        celebrateTimer.current = window.setTimeout(() => setCelebrate(false), 1500)
+      }
     } catch (e) {
       setError(String(e))
     } finally {
@@ -112,6 +130,16 @@ export default function LessonQuiz({ quizId }: { quizId: number }) {
                   onClick={submit}>
             {busy ? 'Checking…' : 'Submit quiz'} <Icon name="arrow-right" size={15} />
           </button>
+        </div>
+      )}
+
+      {celebrate && (
+        <div className="masha-overlay" aria-hidden="true">
+          {pieces.map((piece, i) => (
+            <span key={i} className="confetti-piece"
+                  style={{ left: `${piece.left}%`, background: piece.color, animationDelay: `${piece.delay}ms`, animationDuration: `${piece.dur}ms` }} />
+          ))}
+          <div className="masha-text">Masha Allah!</div>
         </div>
       )}
 

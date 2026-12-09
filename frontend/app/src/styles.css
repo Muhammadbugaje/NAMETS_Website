@@ -8947,3 +8947,42 @@ html[data-theme='dark'] .qstyle-mushaf .quran-ayah { background: #171410; }
   color: var(--is-muted); border-top: 1px dashed var(--is-border); padding-top: 10px;
 }
 .science-fig { background: #0b1f16; min-height: 120px; }
+
+/* --- Quiz celebration: brief Masha Allah + confetti ------------------ */
+.masha-overlay {
+  position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  display: flex; align-items: center; justify-content: center;
+}
+.masha-text {
+  font-family: Merriweather, Georgia, serif; font-weight: 800;
+  font-size: clamp(26px, 6vw, 48px); color: #0f3d2e;
+  background: rgba(255,255,255,.88); padding: 12px 30px; border-radius: 999px;
+  border: 2px solid #c8a951; box-shadow: 0 16px 44px rgba(15,61,46,.25);
+  animation: mashaPop 1.45s cubic-bezier(.22,1,.36,1) both;
+}
+@keyframes mashaPop {
+  0% { opacity: 0; transform: scale(.7) translateY(12px); }
+  18% { opacity: 1; transform: scale(1.06) translateY(0); }
+  30% { transform: scale(1); }
+  78% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+.confetti-piece {
+  position: absolute; top: -14px; width: 8px; height: 13px; border-radius: 2px;
+  opacity: 0; animation-name: confettiFall; animation-timing-function: linear; animation-fill-mode: forwards;
+}
+@keyframes confettiFall {
+  0% { opacity: 1; transform: translateY(0) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(48vh) rotate(540deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .confetti-piece { display: none; }
+  .masha-text { animation-duration: .01s; }
+}
+
+/* --- Immersive fallback (devices without element fullscreen) --------- */
+html.quran-immersive body { overflow: hidden; }
+html.quran-immersive .quran-layout {
+  position: fixed; inset: 0; z-index: 9998; overflow-y: auto;
+  background: var(--is-bg, #f4f1e8); padding: 12px;
+}

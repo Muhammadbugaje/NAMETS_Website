@@ -408,8 +408,32 @@ export function QuranReader() {
       document.exitFullscreen().catch(() => {})
       return
     }
-    readerMainRef.current?.requestFullscreen?.().catch(() => {})
+    if (document.documentElement.classList.contains('quran-immersive')) {
+      document.documentElement.classList.remove('quran-immersive')
+      return
+    }
+    const el = readerMainRef.current
+    if (el?.requestFullscreen) {
+      // iPhones reject element fullscreen — fall back to an immersive
+      // fixed overlay so the experience still works everywhere.
+      el.requestFullscreen().catch(() => {
+        document.documentElement.classList.add('quran-immersive')
+      })
+    } else {
+      document.documentElement.classList.add('quran-immersive')
+    }
   }
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') document.documentElement.classList.remove('quran-immersive')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.documentElement.classList.remove('quran-immersive')
+    }
+  }, [])
 
   /* ----- UI ----- */
   const arabicSize = fontPx

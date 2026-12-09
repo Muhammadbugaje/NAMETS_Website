@@ -665,4 +665,54 @@
     </div>
 </div>
 
+<!-- ====== EVERYTHING AT NAMETS ====== -->
+<section class="namets-directory">
+  <div class="nd-head">
+    <h2><i class="fas fa-compass" style="color:var(--gold)"></i> Everything at NAMETS</h2>
+    <p>Whatever your office, the whole association in one place — learning, worship, business and community.</p>
+  </div>
+  <div class="nd-grid">
+    <a class="nd-tile" href="/app/islam/quran/"><i class="fas fa-book-quran"></i><strong>Quran Reader</strong><span>Read, listen and download recitations offline</span></a>
+    <a class="nd-tile" href="/app/islam/"><i class="fas fa-mosque"></i><strong>Islam Center</strong><span>Modules, lessons, paths and certificates</span></a>
+    <a class="nd-tile" href="/app/islam/hadith/"><i class="fas fa-book-open"></i><strong>Hadith Library</strong><span>40,000+ narrations with chapters</span></a>
+    <a class="nd-tile" href="/app/islam/duas/"><i class="fas fa-hands"></i><strong>Duas &amp; Adhkar</strong><span>Hisnul Muslim collection</span></a>
+    <a class="nd-tile" href="/app/islam/quran/history/"><i class="fas fa-scroll"></i><strong>History of the Quran</strong><span>Revelation, compilation, preservation</span></a>
+    <a class="nd-tile" href="/app/islam/quran/science/"><i class="fas fa-flask"></i><strong>Quran &amp; Science</strong><span>Signs in the heavens and the earth</span></a>
+    <a class="nd-tile" href="/app/courses/"><i class="fas fa-graduation-cap"></i><strong>Courses &amp; Tutorials</strong><span>Register, learn, evaluate tutors</span></a>
+    <a class="nd-tile" href="/app/academics/cbt/"><i class="fas fa-brain"></i><strong>CBT Practice</strong><span>Timed tests from the question bank</span></a>
+    <a class="nd-tile" href="/app/events/"><i class="fas fa-calendar-days"></i><strong>Events</strong><span>Ta‘aleem, programmes and gatherings</span></a>
+    <a class="nd-tile" href="/app/announcements/"><i class="fas fa-bullhorn"></i><strong>Announcements</strong><span>Association notices and updates</span></a>
+    <a class="nd-tile" href="/app/prayer-times/"><i class="fas fa-clock"></i><strong>Mosque &amp; Prayer</strong><span>Prayer times and mosque notices</span></a>
+    <a class="nd-tile" href="/app/business/"><i class="fas fa-store"></i><strong>Shop &amp; Business</strong><span>Items, bookings and forms</span></a>
+    <a class="nd-tile" href="{% url 'dashboards:inbox' %}"><i class="fas fa-bell"></i><strong>Your Inbox</strong><span>Notifications across NAMETS</span></a>
+    <a class="nd-tile" href="{% url 'dashboards:messages' %}"><i class="fas fa-envelope"></i><strong>Messages</strong><span>Direct messages from members &amp; offices</span></a>
+    {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
+    <a class="nd-tile" href="/app/exco/islam/"><i class="fas fa-mosque"></i><strong>Islam Center Studio</strong><span>Modules, lessons, quizzes, learners, certificates</span></a>
+    {% endif %}
+    {% if user.is_superuser %}
+    <a class="nd-tile" href="{% url 'dashboards:datahub' %}"><i class="fas fa-database"></i><strong>DataHub</strong><span>Archive export &amp; import (superadmin)</span></a>
+    {% endif %}
+    {% if perms.core.change_sitesettings or user.is_superuser %}
+    <a class="nd-tile" href="{% url 'core:site_settings' %}"><i class="fas fa-cog"></i><strong>Site Settings</strong><span>Windows, identity and defaults</span></a>
+    {% endif %}
+  </div>
+</section>
+<style>
+  .namets-directory { margin: 0 0 1.5rem; }
+  .nd-head h2 { margin: 0 0 .25rem; font-size: 1.3rem; color: var(--text-primary); }
+  .nd-head p { margin: 0 0 1rem; color: var(--text-muted); font-size: .9rem; }
+  .nd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .8rem; }
+  .nd-tile {
+    display: flex; flex-direction: column; gap: .3rem; padding: 1rem 1.1rem;
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+    text-decoration: none; color: var(--text-primary);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  .nd-tile:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .nd-tile i { color: var(--gold); font-size: 1.25rem; }
+  .nd-tile strong { font-size: .98rem; }
+  .nd-tile span { font-size: .8rem; color: var(--text-muted); line-height: 1.45; }
+</style>
+
 {% endblock %}

@@ -5,6 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#0F3D2E">
+  <script>
+    (function(){try{var t=localStorage.getItem('namets:theme');if(!t){var p=JSON.parse(localStorage.getItem('noor.prefs')||'{}');t=p.theme||'';}if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t.toLowerCase()==='auto'){t='light';}document.documentElement.dataset.theme=t;}catch(e){}})();
+  </script>
   <title>{% block title %}NAMETS · EXCO Dashboard{% endblock %}</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -18,8 +21,8 @@
     html { scroll-behavior: smooth; }
     body {
       font-family: 'Inter', 'DM Sans', sans-serif;
-      background: #f2f5f4;
-      color: #2d3748;
+      background: var(--bg);
+      color: var(--text-secondary);
       min-height: 100vh;
     }
     :root {
@@ -30,7 +33,7 @@
       --gold-light: #E0C96E;
       --gold-dark: #B8943F;
       --bg: #f2f5f4;
-      --card-bg: rgba(255,255,255,0.88);
+      --card-bg: rgba(255,255,255,0.70);
       --card-border: rgba(255,255,255,0.3);
       --shadow-sm: 0 2px 12px rgba(0,0,0,0.04);
       --shadow-md: 0 8px 32px rgba(0,0,0,0.08);
@@ -44,13 +47,39 @@
       --transition: all 0.3s cubic-bezier(0.25,0.46,0.45,0.94);
     }
 
+    html[data-theme="dark"] {
+      --primary: #7fc8a9;
+      --primary-dark: #0e241b;
+      --primary-light: #8fd4b6;
+      --gold-light: #e6d39a;
+      --bg: #0b1712;
+      --card-bg: rgba(15,26,21,0.84);
+      --card-border: rgba(255,255,255,0.14);
+      --text-primary: #e8f1eb;
+      --text-secondary: #c9ddd2;
+      --text-muted: #8fa89c;
+      --shadow-sm: 0 2px 12px rgba(0,0,0,.35);
+      --shadow-md: 0 8px 32px rgba(0,0,0,.45);
+      --shadow-lg: 0 16px 48px rgba(0,0,0,.55);
+      color-scheme: dark;
+    }
+    html[data-theme="dark"] .namets-modal { background: #12241c; color: var(--text-primary); }
+    html[data-theme="dark"] .namets-modal p { color: var(--text-secondary); }
+    button.dash-bell { background: none; border: 0; cursor: pointer; font: inherit; padding: 0; }
+    #dashProgress {
+      position: fixed; top: 0; left: 0; height: 3px; width: 0; z-index: 10000;
+      background: linear-gradient(90deg, #C8A951, #2D7D5A);
+      opacity: 0; transition: width .25s ease, opacity .3s ease;
+    }
+
     .dash-app { display: flex; min-height: 100vh; }
 
     /* ----- Sidebar ----- */
     .dash-sidebar {
       width: 280px;
       background: var(--card-bg);
-      backdrop-filter: blur(20px);
+      backdrop-filter: blur(22px) saturate(1.5);
+      -webkit-backdrop-filter: blur(22px) saturate(1.5);
       border-right: 1px solid var(--card-border);
       padding: 1.5rem 0;
       flex-shrink: 0;
@@ -64,7 +93,8 @@
       transition: transform 0.3s ease;
     }
     .sidebar-brand { text-align: center; padding: 0 1rem 1.5rem; border-bottom: 1px solid rgba(0,0,0,0.05); }
-    .sidebar-brand img { max-height: 60px; border-radius: 50%; border: 3px solid var(--gold); padding: 2px; }
+    .sidebar-brand img { width: 58px; height: 58px; object-fit: contain; border-radius: 50%; border: 2px solid var(--gold); padding: 5px; background: #fff; box-shadow: 0 2px 10px rgba(15,61,46,.12); }
+    html[data-theme="dark"] .sidebar-brand img { background: #e9f2ec; }
     .sidebar-brand span { display: block; font-weight: 700; font-size: 1.2rem; color: var(--text-primary); margin-top: 0.25rem; }
     .sidebar-brand small { display: block; font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
     .sidebar-nav { flex: 1; padding: 1rem 0; }
@@ -141,7 +171,8 @@
     }
     .sidebar-nav li a:hover,
     .sidebar-nav li a.active {
-      background: rgba(200,169,81,0.08);
+      background: rgba(200,169,81,0.10);
+      backdrop-filter: blur(6px);
       border-left-color: var(--gold);
       color: var(--text-primary);
     }
@@ -219,7 +250,8 @@
     /* ----- Office switcher ----- */
     .office-switcher {
       background: var(--card-bg);
-      backdrop-filter: blur(20px);
+      backdrop-filter: blur(22px) saturate(1.5);
+      -webkit-backdrop-filter: blur(22px) saturate(1.5);
       border: 1px solid var(--card-border);
       border-radius: var(--radius-lg);
       padding: 0.75rem 1.5rem;
@@ -540,6 +572,11 @@
       }
       .dash-sidebar.open { left: 0; }
       .dash-toggle { display: block; }
+      .dash-sidebar { width: min(85vw, 300px); background: rgba(255,255,255,0.84); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); }
+      html[data-theme="dark"] .dash-sidebar { background: rgba(12,23,18,0.92); }
+      .sidebar-brand img { width: 44px; height: 44px; }
+      .sidebar-brand span { font-size: 1rem; }
+      .sidebar-nav li a { padding: 0.75rem 1.25rem; }
       .dash-main { padding: 0 1rem 1rem; }
       .dash-topbar-right { gap: 0.85rem; }
       .dash-topbar-right .dash-user-name,
@@ -665,11 +702,43 @@
     }
     h1, h2, h3 { letter-spacing: -0.01em; }
     .num, .stat-num, .ots-pill .num { font-variant-numeric: tabular-nums; }
+
+    /* ---- Dark polish overrides (the composite layer above hardcodes
+       light surfaces; these keep sidebar/cards readable in dark mode) ---- */
+    html[data-theme="dark"] body { background: var(--bg); }
+    html[data-theme="dark"] .dash-sidebar {
+      background: rgba(13,24,19,.88); border-color: rgba(255,255,255,.08);
+      box-shadow: 0 10px 30px rgba(0,0,0,.45);
+    }
+    html[data-theme="dark"] .sidebar-nav li a { color: var(--text-secondary); }
+    html[data-theme="dark"] .sidebar-nav li a:hover { background: rgba(255,255,255,.06); }
+    html[data-theme="dark"] .sidebar-nav li a.active { background: rgba(127,200,169,.16); color: var(--text-primary); }
+    html[data-theme="dark"] .sidebar-nav .nav-group-toggle { color: var(--text-primary); }
+    html[data-theme="dark"] .dash-topbar {
+      background: rgba(13,24,19,.78); border-bottom-color: rgba(255,255,255,.08);
+    }
+    html[data-theme="dark"] .card, html[data-theme="dark"] .dash-card, html[data-theme="dark"] .stat-card,
+    html[data-theme="dark"] .office-tasks-card {
+      background: #12241c; border-color: rgba(255,255,255,.08);
+    }
+    html[data-theme="dark"] body .dash-hero { background: #12241c !important; }
+    html[data-theme="dark"] body .dash-hero-left h1 { color: var(--text-primary) !important; }
+    html[data-theme="dark"] body .dash-hero-left p { color: var(--text-muted) !important; }
+    html[data-theme="dark"] body .dash-clock { background: #0d1b15; border-color: rgba(255,255,255,.1); }
+    html[data-theme="dark"] body .dash-clock .val { color: var(--text-primary); }
+    html[data-theme="dark"] .table th, html[data-theme="dark"] table th { color: var(--text-muted); }
+    html[data-theme="dark"] .form-control, html[data-theme="dark"] input[type="text"],
+    html[data-theme="dark"] input[type="email"], html[data-theme="dark"] input[type="password"],
+    html[data-theme="dark"] input[type="number"], html[data-theme="dark"] input[type="search"],
+    html[data-theme="dark"] select, html[data-theme="dark"] textarea {
+      background: #0d1b15; border-color: rgba(255,255,255,.14); color: var(--text-primary);
+    }
   </style>
 
   {% block extra_css %}{% endblock %}
 </head>
 <body>
+<div id="dashProgress" aria-hidden="true"></div>
 
 <div class="dash-app">
 
@@ -1203,6 +1272,9 @@
             {% if user.is_superuser %}
             <li><a href="{% url 'admin:index' %}" class="{% if request.path|slice:':7' == '/admin/' %}active{% endif %}"><i class="fas fa-cogs"></i> Django Admin</a></li>
             {% endif %}
+            {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
+            <li><a href="/app/exco/islam/"><i class="fas fa-mosque"></i> Islamic Center Modules</a></li>
+            {% endif %}
           </ul>
         </li>
         {% endif %}
@@ -1229,6 +1301,8 @@
       </button>
       <div class="dash-topbar-right">
         <span class="dash-topbar-clock" id="topbarClock">--:--:--</span>
+
+        <button type="button" class="dash-bell" id="dashThemeToggle" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="fas fa-moon"></i></button>
 
         {# ---- Notifications bell ---- #}
         <a href="{% url 'dashboards:inbox' %}" class="dash-bell" id="dashBell" title="Notifications">
@@ -1619,6 +1693,163 @@
   })();
 </script>
 
+<script>
+  // ============================================================
+  // INSTANT NAVIGATION (PJAX + prefetch) & THEME TOGGLE
+  // The shell (sidebar/topbar) never reloads: content swaps in place,
+  // sidebar links prefetch on hover, and a slim progress bar shows
+  // movement. Pages that don't render .dash-content (or any failure)
+  // fall back to a normal full navigation.
+  // ============================================================
+  (function () {
+    // ---- theme toggle (shares namets:theme with the member portal) ----
+    var themeBtn = document.getElementById('dashThemeToggle');
+    function paintThemeIcon() {
+      if (!themeBtn) return;
+      var dark = document.documentElement.dataset.theme === 'dark';
+      themeBtn.innerHTML = '<i class="fas fa-' + (dark ? 'sun' : 'moon') + '"></i>';
+      themeBtn.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+    }
+    paintThemeIcon();
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var dark = document.documentElement.dataset.theme === 'dark';
+        var next = dark ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try {
+          localStorage.setItem('namets:theme', next);
+          var prefs = {};
+          try { prefs = JSON.parse(localStorage.getItem('noor.prefs') || '{}'); } catch (e) {}
+          prefs.theme = next;
+          localStorage.setItem('noor.prefs', JSON.stringify(prefs));
+        } catch (e) {}
+        paintThemeIcon();
+      });
+    }
+
+    var content = document.querySelector('.dash-content');
+    if (!content) return;
+    var progress = document.getElementById('dashProgress');
+    var cache = new Map();
+    var CACHE_MAX = 12;
+    var currentPath = location.pathname + location.search;
+
+    function setProgress(pct) {
+      if (!progress) return;
+      if (pct > 0) { progress.style.opacity = '1'; progress.style.width = pct + '%'; }
+      else { progress.style.opacity = '0'; setTimeout(function () { progress.style.width = '0%'; }, 260); }
+    }
+    function scrollKey(path) { return 'namets-dash-page-scroll:' + path; }
+    function saveScroll() {
+      try { sessionStorage.setItem(scrollKey(currentPath), String(window.scrollY)); } catch (e) {}
+    }
+    function closeMobile() {
+      var sb = document.getElementById('dashSidebar');
+      var ov = document.getElementById('dashSidebarOverlay');
+      var tg = document.getElementById('dashToggle');
+      if (sb) sb.classList.remove('open');
+      if (ov) ov.classList.remove('show');
+      if (tg) tg.setAttribute('aria-expanded', 'false');
+    }
+    function isBaseScript(script) {
+      if (script.src && script.src.indexOf('chart.js') !== -1) return true;
+      var t = script.textContent || '';
+      return t.indexOf('updateNotificationBadge') !== -1 ||
+             t.indexOf('namets-dash-sidebar-scroll') !== -1 ||
+             t.indexOf('INSTANT NAVIGATION') !== -1;
+    }
+    function runScripts(scope) {
+      scope.querySelectorAll('script').forEach(function (old) {
+        if (isBaseScript(old)) return;
+        var s = document.createElement('script');
+        if (old.src) { s.src = old.src; } else { s.textContent = old.textContent; }
+        document.body.appendChild(s);
+        s.remove();
+      });
+    }
+    function fetchPage(path) {
+      if (cache.has(path)) return cache.get(path);
+      var promise = fetch(path, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('http ' + r.status);
+          return r.text();
+        })
+        .then(function (html) {
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          if (!doc.querySelector('.dash-content')) throw new Error('no-shell');
+          return html;
+        });
+      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+      cache.set(path, promise);
+      promise.catch(function () { cache.delete(path); });
+      return promise;
+    }
+    async function loadPage(path, push, restoreScroll) {
+      saveScroll();
+      setProgress(45);
+      try {
+        var html = await fetchPage(path);
+        setProgress(80);
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var next = doc.querySelector('.dash-content');
+        var nextAlerts = doc.querySelector('.namets-inline-alerts');
+        var oldAlerts = document.querySelector('.namets-inline-alerts');
+        if (oldAlerts && nextAlerts) oldAlerts.replaceWith(nextAlerts);
+        else if (nextAlerts) content.before(nextAlerts);
+        content.innerHTML = next.innerHTML;
+        if (doc.title) document.title = doc.title;
+        runScripts(doc.body);
+        document.querySelectorAll('.sidebar-nav a').forEach(function (a) {
+          try { a.classList.toggle('active', new URL(a.href).pathname === new URL(path, location.href).pathname); } catch (e) {}
+        });
+        currentPath = path;
+        if (push) history.pushState({ path: path }, '', path);
+        if (restoreScroll) {
+          var saved = 0;
+          try { saved = parseInt(sessionStorage.getItem(scrollKey(path)) || '0', 10) || 0; } catch (e) {}
+          window.scrollTo(0, saved);
+        } else {
+          window.scrollTo(0, 0);
+        }
+        closeMobile();
+        setProgress(100);
+        setTimeout(function () { setProgress(0); }, 320);
+      } catch (e) {
+        setProgress(0);
+        location.href = path;
+      }
+    }
+    function portalPath(a) {
+      var url;
+      try { url = new URL(a.href, location.href); } catch (e) { return null; }
+      if (url.origin !== location.origin) return null;
+      if (url.pathname !== '/dashboard/' && url.pathname.indexOf('/dashboard/') !== 0) return null;
+      if (a.target && a.target !== '_self') return null;
+      return url.pathname + url.search;
+    }
+    document.addEventListener('click', function (e) {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+      var a = e.target.closest('a[href]');
+      if (!a) return;
+      var path = portalPath(a);
+      if (!path || path === currentPath) return;
+      e.preventDefault();
+      loadPage(path, true, false);
+    });
+    function prefetchFrom(node) {
+      var a = node && node.closest ? node.closest('a[href]') : null;
+      if (!a) return;
+      var path = portalPath(a);
+      if (path && path !== currentPath) fetchPage(path).catch(function () {});
+    }
+    document.addEventListener('mouseover', function (e) { prefetchFrom(e.target); });
+    document.addEventListener('focusin', function (e) { prefetchFrom(e.target); });
+    window.addEventListener('popstate', function () {
+      var path = location.pathname + location.search;
+      if (path !== currentPath) loadPage(path, false, true);
+    });
+  })();
+</script>
 {% block extra_js %}{% endblock %}
   {% include 'dashboards/includes/exco_guide_dock.html' %}
 </body>

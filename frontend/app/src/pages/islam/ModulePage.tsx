@@ -140,6 +140,8 @@ export function UnitPage() {
     `islam:lesson:${moduleSlug}:${unitSlug}`,
     () => apiIslam.lesson(moduleSlug, unitSlug),
   )
+  const moduleData = useCachedData(`islam:module:${moduleSlug}`, () => apiIslam.module(moduleSlug))
+  const modulesData = useCachedData('islam:modules', () => apiIslam.modules())
   // All hooks must run before the loading/error returns below — calling them
   // after `l` exists (as before) changes the hook count between renders and
   // crashes the page the moment data arrives (React error #310).
@@ -185,6 +187,14 @@ export function UnitPage() {
   }
 
   const sources = l.blocks.map((b) => b.source).filter(Boolean)
+  const unitList = ((moduleData.data?.units ?? []) as { slug: string; title: string }[])
+  const unitIndex = unitList.findIndex((u) => u.slug === unitSlug)
+  const nextUnit = unitIndex >= 0 && unitIndex < unitList.length - 1 ? unitList[unitIndex + 1] : null
+  // After the last lesson of a module, continue into the next module.
+  const moduleList = (modulesData.data?.results ?? []) as { slug: string; title: string }[]
+  const moduleIndex = moduleList.findIndex((m) => m.slug === moduleSlug)
+  const nextModule = !nextUnit && moduleIndex >= 0 && moduleIndex < moduleList.length - 1
+    ? moduleList[moduleIndex + 1] : null
   const ld = l
 
   async function completeLesson() {
@@ -347,10 +357,23 @@ export function UnitPage() {
         </div>
       </section>
 
-      <div className="islam-pager" style={{ justifyContent: 'flex-start' }}>
+      <div className="islam-pager" style={{ justifyContent: 'space-between' }}>
         <Link to={`/islam/${l.module.slug}`} className="islam-btn ghost">
           <Icon name="arrow-left" size={15} /> All {l.module.title} lessons
         </Link>
+        {nextUnit ? (
+          <Link to={`/islam/lesson/${l.module.slug}/${nextUnit.slug}`} className="islam-btn primary">
+            Next: {nextUnit.title} <Icon name="arrow-right" size={15} />
+          </Link>
+        ) : nextModule ? (
+          <Link to={`/islam/${nextModule.slug}`} className="islam-btn primary">
+            Next module: {nextModule.title} <Icon name="arrow-right" size={15} />
+          </Link>
+        ) : (
+          <Link to="/islam/learn" className="islam-btn ghost">
+            More learning paths <Icon name="arrow-right" size={15} />
+          </Link>
+        )}
       </div>
     </div>
   )
