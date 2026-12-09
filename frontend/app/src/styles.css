@@ -9140,3 +9140,37 @@ html[data-theme='dark'] .mem-word.is-on { color: #ffe9a8; }
 .mem-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--is-muted); cursor: pointer; }
 .mem-check input { accent-color: var(--is-emerald); width: 16px; height: 16px; }
 .memorize-wrap:fullscreen { overflow-y: auto; background: var(--is-bg, #f4f1e8); padding: 18px; }
+
+/* --- Hafs mushaf font + book full-width + immersive chrome ---------- */
+@font-face {
+  font-family: 'Hafs20';
+  src: url('/static/fonts/Hafs_20.woff2?v=101') format('woff2'),
+       url('/static/fonts/Hafs_20.ttf?v=101') format('truetype');
+  font-display: swap;
+}
+.arabic, .quran-book-text { font-family: 'Hafs20', 'Amiri Quran', 'Amiri', 'Scheherazade New', serif; }
+.quran-layout-bookfull .quran-rail { display: none; }
+.quran-layout-bookfull .quran-book-pages.double { grid-template-columns: 1fr 1fr; width: 100%; }
+.quran-layout-bookfull .quran-book-page { width: 100%; }
+.quran-layout-bookfull main { min-width: 0; }
+body.quran-chrome-hidden .site-header,
+body.quran-chrome-hidden .quran-toolbar,
+body.quran-chrome-hidden .quran-header,
+body.quran-chrome-hidden .quran-playerbar {
+  opacity: 0 !important; pointer-events: none !important;
+}
+.site-header, .quran-toolbar, .quran-playerbar { transition: opacity .35s ease; }
+.mem-recite-status { font-size: 12.5px; font-weight: 600; margin: 8px 0 0; }
+.mem-recite-status.pass { color: #1a7f4b; }
+.mem-recite-status.retry { color: #b07d1e; }
+.mem-recite-status.manual { color: var(--is-muted); font-weight: 500; }
+.mem-recite-status.listening { color: var(--is-emerald); }
+
+/* --- Book mode gets the whole row; memorize actions wrap cleanly ----- */
+.quran-layout-bookfull { grid-template-columns: 1fr !important; }
+.quran-layout-bookfull main { max-width: none !important; width: 100%; }
+.quran-book-pages.double { width: 100%; }
+.quran-book-page { min-width: 0; }
+.quran-book-text { overflow-wrap: anywhere; }
+.memorize-wrap .quran-ayah-actions { flex-wrap: wrap; gap: 6px; align-items: center; }
+.memorize-wrap .mem-check { white-space: nowrap; }

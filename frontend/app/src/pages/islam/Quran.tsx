@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition } from '../../lib/islam'
@@ -626,36 +626,64 @@ export function QuranReader() {
     try { localStorage.setItem('namets:quran-rail-scroll', String(el.scrollTop)) } catch { /* ignore */ }
   }
 
+  const [isFs, setIsFs] = useState(false)
+  const [immersiveFallback, setImmersiveFallback] = useState(false)
+  const [chromeHidden, setChromeHidden] = useState(false)
+  const chromeTimer = useRef(0)
+
+  useEffect(() => {
+    const onFs = () => setIsFs(Boolean(document.fullscreenElement))
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('quran-immersive', immersiveFallback)
+    return () => { document.documentElement.classList.remove('quran-immersive') }
+  }, [immersiveFallback])
+
+  const bumpChrome = useCallback(() => {
+    setChromeHidden(false)
+    window.clearTimeout(chromeTimer.current)
+    chromeTimer.current = window.setTimeout(() => setChromeHidden(true), 2600)
+  }, [])
+
+  const immersiveActive = isFs || immersiveFallback
+  useEffect(() => {
+    if (immersiveActive) bumpChrome()
+    else { window.clearTimeout(chromeTimer.current); setChromeHidden(false) }
+  }, [immersiveActive, bumpChrome])
+
+  useEffect(() => {
+    document.body.classList.toggle('quran-chrome-hidden', chromeHidden && immersiveActive)
+    return () => { document.body.classList.remove('quran-chrome-hidden') }
+  }, [chromeHidden, immersiveActive])
+
   function toggleImmersive() {
     if (document.fullscreenElement) {
       document.exitFullscreen().catch(() => {})
       return
     }
-    if (document.documentElement.classList.contains('quran-immersive')) {
-      document.documentElement.classList.remove('quran-immersive')
+    if (immersiveFallback) {
+      setImmersiveFallback(false)
       return
     }
     const el = readerMainRef.current
     if (el?.requestFullscreen) {
       // iPhones reject element fullscreen — fall back to an immersive
       // fixed overlay so the experience still works everywhere.
-      el.requestFullscreen().catch(() => {
-        document.documentElement.classList.add('quran-immersive')
-      })
+      el.requestFullscreen().catch(() => setImmersiveFallback(true))
     } else {
-      document.documentElement.classList.add('quran-immersive')
+      setImmersiveFallback(true)
     }
   }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') document.documentElement.classList.remove('quran-immersive')
+      if (e.key === 'Escape') setImmersiveFallback(false)
     }
     window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.documentElement.classList.remove('quran-immersive')
-    }
+    return () => { window.removeEventListener('keydown', onKey) }
   }, [])
 
   /* ----- renderBook – flowing mushaf paragraph (all ayahs together) ----- */
@@ -873,7 +901,7 @@ export function QuranReader() {
 
   /* ----- UI ----- */
   return (
-    <div className="quran-layout islam-fade">
+    <div className={`quran-layout islam-fade${prefs.style === 'book' ? ' quran-layout-bookfull' : ''}`}>
       <aside className="quran-rail" aria-label="Surah list">
         <div className="quran-rail-head">
           <label className="islam-input" style={{ height: 38 }}>
@@ -900,7 +928,8 @@ export function QuranReader() {
         </div>
       </aside>
 
-      <main ref={readerMainRef} className={`${viewClassMap[prefs.viewMode]} qstyle-${prefs.style}`} aria-label="Quran text">
+      <main ref={readerMainRef} className={`${viewClassMap[prefs.viewMode]} qstyle-${prefs.style}`} aria-label="Quran text"
+            onPointerDownCapture={() => { if (immersiveActive) bumpChrome() }}>
         <header className="quran-header">
           <div className="quran-header-top">
             <h2>{detail.data?.name_en || `Surah ${number}`}</h2>
@@ -956,7 +985,7 @@ export function QuranReader() {
                   {([['arabic', 'Arabic'], ['arabic-translation', 'Arabic + Translation'], ['arabic-translit', 'Arabic + Transliteration'], ['translation-only', 'Translation only']] as const).map(([v, l]) => (
                     <button key={v} type="button" aria-pressed={prefs.layout === v}
                             className={prefs.layout === v ? 'active' : ''}
-                            onClick={() => setLayout(v)}>{l}</button>
+                            onClick={() => { setLayout(v); if (v !== 'arabic' && prefs.style === 'book') setStyle('web') }}>{l}</button>
                   ))}
                 </div>
               </div>
@@ -1024,7 +1053,7 @@ export function QuranReader() {
                     <Icon name="expand" size={13} /> Immerse
                   </button>
                   <button type="button" aria-expanded={showPlayback} onClick={() => setShowPlayback((v) => !v)}>
-                    <Icon name="play" size={13} /> Playback
+                    <Icon name="play" size={13} /> Playback settings
                   </button>
                   <button type="button" aria-expanded={showLearn} onClick={() => setShowLearn((v) => !v)}>
                     <Icon name="graduation" size={13} /> Learn

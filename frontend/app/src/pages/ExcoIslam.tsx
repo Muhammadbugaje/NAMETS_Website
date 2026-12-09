@@ -1001,7 +1001,7 @@ function MemorizationPlans() {
         <div className="exco-table-wrap">
           <table className="exco-table">
             <thead>
-              <tr><th>Learner</th><th>Surah</th><th>Pace</th><th>Progress</th><th>Next ayah</th><th>Reminder</th><th>Updated</th></tr>
+              <tr><th>Learner</th><th>Surah</th><th>Pace</th><th>Progress</th><th>Next ayah</th><th>Audio-checked</th><th>Reminder</th><th>Updated</th></tr>
             </thead>
             <tbody>
               {plans.map((pl) => (
@@ -1014,6 +1014,7 @@ function MemorizationPlans() {
                     {pl.completed_ayahs}/{pl.total_verses} ({pl.pct}%)
                   </td>
                   <td>{pl.next_ayah ?? 'Done ✓'}</td>
+                  <td>{pl.validated_ayahs ?? 0} audio-checked</td>
                   <td>{pl.remind_time || '—'}</td>
                   <td>{pl.updated_at ? pl.updated_at.slice(0, 10) : '—'}</td>
                 </tr>

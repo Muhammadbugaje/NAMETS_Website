@@ -226,6 +226,7 @@ export interface MemorizationPlanAdmin {
   pct: number
   next_ayah: number | null
   remind_time: string
+  validated_ayahs?: number
   updated_at: string | null
 }
 

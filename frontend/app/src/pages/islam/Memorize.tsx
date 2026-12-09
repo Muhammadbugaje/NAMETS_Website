@@ -31,6 +31,15 @@ export default function MemorizePage() {
   const [playing, setPlaying] = useState<number | null>(null)
   const [wordIdx, setWordIdx] = useState(-1)
   const [repeat, setRepeat] = useState(3)
+  const [learnMode, setLearnMode] = useState<'ayah' | 'word'>('ayah')
+  const [learnSpeed, setLearnSpeed] = useState<number>(() => {
+    try { return Number(localStorage.getItem('namets:learnSpeed')) || 1 } catch { return 1 }
+  })
+  const [wordRepeat, setWordRepeat] = useState<number>(() => {
+    try { return Number(localStorage.getItem('namets:learnWordRepeat')) || 2 } catch { return 2 }
+  })
+  const [recState, setRecState] = useState<Record<number, { status: 'listening' | 'scored' | 'manual'; score?: number; passed?: boolean }>>({})
+  const wordRef = useRef<{ words: string[]; weights: number[]; total: number; idx: number; repsLeft: number; starts: number[]; ends: number[] } | null>(null)
   const [layout, setLayout] = useState<'cards' | 'book'>('cards')
   const [doneMsg, setDoneMsg] = useState('')
   const [justBanked, setJustBanked] = useState(false)
@@ -47,6 +56,13 @@ export default function MemorizePage() {
     return detail.data.ayahs.filter((a: any) => a.number >= lo && a.number <= hi)
   }, [detail.data, plan, justBanked])
 
+  useEffect(() => {
+    try { localStorage.setItem('namets:learnSpeed', String(learnSpeed)) } catch { /* ignore */ }
+  }, [learnSpeed])
+  useEffect(() => {
+    try { localStorage.setItem('namets:learnWordRepeat', String(wordRepeat)) } catch { /* ignore */ }
+  }, [wordRepeat])
+
   useEffect(() => () => {
     window.clearInterval(timerRef.current)
     window.clearTimeout(celebrateTimer.current)
@@ -59,21 +75,76 @@ export default function MemorizePage() {
 
   function stopAudio() {
     window.clearInterval(timerRef.current)
+    wordRef.current = null
     audioRef.current?.pause()
     setPlaying(null)
     setWordIdx(-1)
+  }
+
+  function playWordByWord(a: any) {
+    const el = audioRef.current
+    if (!el) return
+    stopAudio()
+    const words = wordsOf(a)
+    const weights = words.map((w) => w.length)
+    const total = weights.reduce((x, y) => x + y, 0) || 1
+    const starts: number[] = []
+    const ends: number[] = []
+    let acc = 0
+    for (const w of weights) { starts.push(acc); acc += w; ends.push(acc) }
+    wordRef.current = { words, weights, total, idx: 0, repsLeft: wordRepeat, starts, ends }
+    setPlaying(a.number)
+    setWordIdx(0)
+    el.src = `${audioBase}/${reciter}/${a.global}.mp3`
+    el.playbackRate = learnSpeed
+    const seekToWord = () => {
+      const st = wordRef.current
+      if (!st || !el.duration || Number.isNaN(el.duration)) return
+      el.currentTime = (st.starts[st.idx] / st.total) * el.duration
+      el.play().catch(() => {})
+    }
+    el.onloadedmetadata = () => {
+      seekToWord()
+      window.clearInterval(timerRef.current)
+      timerRef.current = window.setInterval(() => {
+        const st = wordRef.current
+        if (!st || !el.duration) return
+        const posChars = (el.currentTime / el.duration) * st.total
+        if (posChars >= st.ends[st.idx]) {
+          el.pause()
+          if (st.repsLeft > 1) {
+            st.repsLeft -= 1
+            el.currentTime = (st.starts[st.idx] / st.total) * el.duration
+            el.play().catch(() => {})
+          } else if (st.idx < st.words.length - 1) {
+            st.idx += 1
+            st.repsLeft = wordRepeat
+            setWordIdx(st.idx)
+            el.currentTime = (st.starts[st.idx] / st.total) * el.duration
+            el.play().catch(() => {})
+          } else {
+            stopAudio()
+          }
+        } else {
+          setWordIdx(st.idx)
+        }
+      }, 60)
+    }
+    el.play().catch(() => { setPlaying(null) })
   }
 
   function playAyah(a: any) {
     const el = audioRef.current
     if (!el) return
     if (playing === a.number) { stopAudio(); return }
+    if (learnMode === 'word') { playWordByWord(a); return }
     window.clearInterval(timerRef.current)
+    wordRef.current = null
     playCountRef.current = 0
     setPlaying(a.number)
     setWordIdx(0)
     el.src = `${audioBase}/${reciter}/${a.global}.mp3`
-    el.playbackRate = 1
+    el.playbackRate = learnSpeed
     el.play().catch(() => { setPlaying(null) })
     const words = wordsOf(a)
     const weights = words.map((w) => w.length)
@@ -92,6 +163,7 @@ export default function MemorizePage() {
   }
 
   function onEnded(a: any) {
+    if (wordRef.current) return
     playCountRef.current += 1
     const el = audioRef.current
     if (el && playCountRef.current < repeat) {
@@ -102,6 +174,64 @@ export default function MemorizePage() {
     }
     stopAudio()
     void a
+  }
+
+  function normalizeArabic(t: string): string {
+    return t
+      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[إأآ]/g, 'ا')
+      .replace(/\s+/g, ' ')
+      .trim()
+  }
+
+  function recitationScore(spoken: string, expected: string): number {
+    const exp = normalizeArabic(expected).split(' ').filter(Boolean)
+    const got = normalizeArabic(spoken).split(' ').filter(Boolean)
+    if (!exp.length) return 0
+    const gotSet = new Set(got)
+    const hits = exp.filter((w) => gotSet.has(w)).length
+    const recall = hits / exp.length
+    const precision = got.length ? hits / got.length : 0
+    if (recall + precision === 0) return 0
+    return Math.round((2 * recall * precision) / (recall + precision) * 100)
+  }
+
+  async function handleReciteScore(a: any, score: number) {
+    const passed = score >= 70
+    setRecState((m) => ({ ...m, [a.number]: { status: 'scored', score, passed } }))
+    if (passed) {
+      setChecked((prev) => new Set(prev).add(a.number))
+      apiIslam.validateMemorization(number, a.number, score).catch(() => {})
+    }
+  }
+
+  function startRecitation(a: any) {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) {
+      setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      return
+    }
+    stopAudio()
+    const rec = new SR()
+    rec.lang = 'ar-SA'
+    rec.interimResults = false
+    rec.maxAlternatives = 1
+    setRecState((m) => ({ ...m, [a.number]: { status: 'listening' } }))
+    rec.onresult = (ev: any) => {
+      const transcript = ev.results?.[0]?.[0]?.transcript || ''
+      void handleReciteScore(a, recitationScore(transcript, a.text_uthmani))
+    }
+    rec.onerror = () => {
+      setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+    }
+    rec.onend = () => {
+      setRecState((m) => (m[a.number]?.status === 'listening'
+        ? { ...m, [a.number]: { status: 'manual' as const } }
+        : m))
+    }
+    try { rec.start() } catch {
+      setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+    }
   }
 
   function toggleChecked(n: number) {
@@ -211,6 +341,35 @@ export default function MemorizePage() {
             ))}
           </div>
         </div>
+        <div className="quran-tool">
+          <span>Recitation style</span>
+          <div className="quran-seg">
+            <button type="button" aria-pressed={learnMode === 'ayah'} className={learnMode === 'ayah' ? 'active' : ''} onClick={() => setLearnMode('ayah')}>Whole ayah</button>
+            <button type="button" aria-pressed={learnMode === 'word'} className={learnMode === 'word' ? 'active' : ''} onClick={() => setLearnMode('word')}>Word by word</button>
+          </div>
+        </div>
+        <div className="quran-tool">
+          <span>Speed</span>
+          <div className="quran-seg">
+            {([0.5, 0.75, 1, 1.25, 1.5] as const).map((v) => (
+              <button key={v} type="button" aria-pressed={learnSpeed === v}
+                      className={learnSpeed === v ? 'active' : ''}
+                      onClick={() => setLearnSpeed(v)}>{v}×</button>
+            ))}
+          </div>
+        </div>
+        {learnMode === 'word' && (
+          <div className="quran-tool">
+            <span>Repeat each word</span>
+            <div className="quran-seg">
+              {([1, 2, 3, 5] as const).map((v) => (
+                <button key={v} type="button" aria-pressed={wordRepeat === v}
+                        className={wordRepeat === v ? 'active' : ''}
+                        onClick={() => setWordRepeat(v)}>{v}×</button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="quran-tool quran-tool-actions">
           <span>Session</span>
           <div className="quran-seg">
@@ -256,10 +415,15 @@ export default function MemorizePage() {
                           aria-label={playing === a.number ? 'Stop recitation' : `Play ayah ${a.number}`}>
                     <Icon name={playing === a.number ? 'pause' : 'play'} size={15} />
                   </button>
+                  <button type="button" onClick={() => startRecitation(a)}
+                          aria-label={`Recite ayah ${a.number} aloud for checking`}
+                          title="Recite aloud — checked in your browser (audio never leaves your device)">
+                    <Icon name="mic" size={15} /> Recite
+                  </button>
                   <label className="mem-check">
                     <input type="checkbox" checked={checked.has(a.number)}
                            onChange={() => toggleChecked(a.number)} />
-                    <span>I recited this</span>
+                    <span>I can recite this</span>
                   </label>
                 </div>
               </div>
@@ -273,6 +437,24 @@ export default function MemorizePage() {
                   <span className="edition">{a.translations[0].name}</span>
                   {a.translations[0].text}
                 </div>
+              )}
+              {recState[a.number]?.status === 'listening' && (
+                <p className="mem-recite-status listening">Listening… recite the ayah aloud now.</p>
+              )}
+              {recState[a.number]?.status === 'scored' && recState[a.number].passed && (
+                <p className="mem-recite-status pass">✓ Recited — {recState[a.number].score}% match. Masha Allah!</p>
+              )}
+              {recState[a.number]?.status === 'scored' && !recState[a.number].passed && (
+                <p className="mem-recite-status retry">
+                  {recState[a.number].score}% match — almost. Listen once more and try again,
+                  or tick “I can recite this” if you still want to move on.
+                </p>
+              )}
+              {checked.has(a.number) && recState[a.number]?.status !== 'scored' && (
+                <p className="mem-recite-status manual">Marked by you — awaiting audio confirmation.</p>
+              )}
+              {recState[a.number]?.status === 'manual' && !checked.has(a.number) && (
+                <p className="mem-recite-status manual">No microphone check available here — tick “I can recite this” when ready.</p>
               )}
             </article>
           ))}

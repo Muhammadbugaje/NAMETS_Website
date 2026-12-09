@@ -5,7 +5,7 @@ type IconName =
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
   | 'chevron-down' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
-  | 'book' | 'info' | 'quote' | 'download' | 'expand'
+  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic'
 
 const paths: Record<IconName, JSX.Element> = {
   'book-open': <><path d="M12 6.5C10.5 5.2 8.6 4.5 6.5 4.5H3v13h3.5c2.1 0 4 .7 5.5 2 1.5-1.3 3.4-2 5.5-2H21v-13h-3.5c-2.1 0-4 .7-5.5 2Z" /><path d="M12 6.5v13" /></>,
@@ -41,6 +41,7 @@ const paths: Record<IconName, JSX.Element> = {
   quote: <><path d="M7 7h4v4c0 3-1.5 5-4 6M14 7h4v4c0 3-1.5 5-4 6" /></>,
   download: <><path d="M12 4v11M7 11l5 5 5-5" /><path d="M4 19h16" /></>,
   expand: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
 }
 
 export default function Icon({

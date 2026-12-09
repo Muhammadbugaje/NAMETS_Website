@@ -1023,3 +1023,24 @@ class MemorizationPlan(models.Model):
         for lo, hi in self.completed_ranges or []:
             done.update(range(max(1, lo), min(hi, self.total_verses) + 1))
         return done
+
+
+class MemorizationAttempt(models.Model):
+    """One scored recitation check. Only the score is kept — never the
+    audio itself (recognition runs in the browser; nothing is uploaded)."""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='memorization_attempts')
+    surah_number = models.PositiveSmallIntegerField()
+    ayah_number = models.PositiveSmallIntegerField()
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    passed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['user', 'surah_number', 'ayah_number'])]
+
+    def __str__(self):
+        return f'{self.user} · {self.surah_number}:{self.ayah_number} · {self.score}'

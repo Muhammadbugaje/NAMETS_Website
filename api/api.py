@@ -2727,6 +2727,11 @@ def admin_islam_memorization(request):
     if not _can_manage_islam(request.user):
         return api.create_response(request, {'detail': 'Forbidden'}, status=403)
     from islamcenter.models import MemorizationPlan
+    from islamcenter.models import MemorizationAttempt
+    validated = {}
+    for uid, snum, anum in (MemorizationAttempt.objects.filter(passed=True)
+                            .values_list('user_id', 'surah_number', 'ayah_number').distinct()):
+        validated.setdefault((uid, snum), set()).add(anum)
     rows = (MemorizationPlan.objects.filter(is_active=True)
             .select_related('user').order_by('-updated_at')[:200])
     out = []
@@ -2745,6 +2750,7 @@ def admin_islam_memorization(request):
             'pct': round(len(done) * 100 / total),
             'next_ayah': nxt,
             'remind_time': plan.remind_time,
+            'validated_ayahs': len(validated.get((plan.user_id, plan.surah_number), set())),
             'updated_at': _dt(plan.updated_at),
         })
     return {'results': out}

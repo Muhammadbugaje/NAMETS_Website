@@ -271,6 +271,9 @@ export const apiIslam = {
   updateMemorizationProgress: (id: number, from: number, to: number) =>
     post<MemorizationPlan & { awarded_xp: number; added_ayahs: number }>(
       `/islam/memorize/plans/${id}/progress`, { from, to }),
+  validateMemorization: (surah: number, ayah: number, score: number) =>
+    post<{ passed: boolean; score: number; xp_awarded: number }>(
+      '/islam/memorize/validate', { surah, ayah, score }),
 }
 
 /** Local reading position, per device. Cheap and private. */

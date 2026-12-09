@@ -797,3 +797,35 @@ def memorize_plan_delete(request, plan_id: int):
     plan.is_active = False
     plan.save(update_fields=['is_active', 'updated_at'])
     return {'deleted': True}
+
+
+@router.post('/memorize/validate', auth=AUTH)
+def memorize_validate(request):
+    """Record one recitation check (score computed in the browser).
+
+    Audio never leaves the device: the client sends only the percentage
+    match. ≥70% passes and earns a small XP award once per ayah.
+    """
+    import json as _json
+    from .models import MemorizationAttempt
+    try:
+        payload = _json.loads(request.body or '{}')
+        surah_number = int(payload.get('surah') or 0)
+        ayah_number = int(payload.get('ayah') or 0)
+        score = int(round(float(payload.get('score'))))
+    except (TypeError, ValueError):
+        return {'error': 'invalid_payload'}
+    score = max(0, min(100, score))
+    surah = QuranSurah.objects.filter(number=surah_number).first()
+    if surah is None or ayah_number < 1 or ayah_number > surah.verses_count:
+        return {'error': 'invalid_ayah'}
+    passed = score >= 70
+    MemorizationAttempt.objects.create(
+        user=request.user, surah_number=surah_number,
+        ayah_number=ayah_number, score=score, passed=passed)
+    awarded = 0
+    if passed:
+        awarded = 5
+        _award_xp(request.user, awarded, 'hifz_review', 'memorize_check',
+                  f'{surah_number}:{ayah_number}')
+    return {'passed': passed, 'score': score, 'xp_awarded': awarded}
