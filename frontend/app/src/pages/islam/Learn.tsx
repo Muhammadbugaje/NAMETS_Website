@@ -3,6 +3,7 @@ import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import Icon from './Icon'
 import Markdown from './Markdown'
+import ListenButton from './ListenButton'
 
 export function LearnIndex() {
   const paths = useCachedData('islam:paths', apiIslam.paths)
@@ -101,6 +102,13 @@ export function LearnPathPage() {
           <span className="islam-hero-kicker">{p.level} · {p.est_weeks} weeks</span>
           <h2 style={{ marginTop: 8 }}>{p.title}</h2>
           <Markdown text={p.description_md} />
+          <div style={{ marginTop: 16 }}>
+            <ListenButton
+              className="islam-btn ghost light"
+              label="Listen to this level"
+              text={`${p.title}. ${p.description_md || ''} This level has ${p.modules.length} modules and ${unitCount} lessons.`}
+            />
+          </div>
         </div>
         <div className="path-side">
           <b>{p.modules.length}</b><span>modules</span>

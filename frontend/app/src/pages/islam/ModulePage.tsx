@@ -6,6 +6,7 @@ import { apiIslam, IslamProgress } from '../../lib/islam'
 import Icon from './Icon'
 import Markdown from './Markdown'
 import LessonQuiz from './LessonQuiz'
+import ListenButton from './ListenButton'
 
 interface ModuleUnit {
   id: number
@@ -75,6 +76,13 @@ export function ModulePage() {
           {m.est_minutes > 0 && <span className="islam-chip">{m.est_minutes} min</span>}
           {units.length > 0 && <span className="islam-chip accent">{units.length} lessons</span>}
           <span className="islam-chip">v1.0</span>
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <ListenButton
+            className="islam-btn ghost light"
+            label="Listen to this module"
+            text={`${m.title}. ${m.subtitle || ''} ${m.description_md || ''}`}
+          />
         </div>
         {dedicated && (
           <div style={{ marginTop: 20 }}>
@@ -209,6 +217,22 @@ export function UnitPage() {
     ? moduleList[moduleIndex + 1] : null
   const ld = l
 
+  const narrationText = [
+    ld.title,
+    ld.summary,
+    ld.body_md,
+    ...ld.blocks.map((b) => {
+      if (b.kind === 'ayah' && b.ayahs?.length) {
+        return b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
+      }
+      if (b.kind === 'hadith' && b.hadith) return b.hadith.translation || ''
+      if (b.kind === 'dua' && b.dua) return [b.dua.title, b.dua.translation].filter(Boolean).join('. ')
+      const p = b.payload || {}
+      return [p.text, p.content_summary, p.body, p.md].find(
+        (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
+    }),
+  ].filter(Boolean).join('\n\n')
+
   async function completeLesson() {
     if (!user || done || saving) return
     setSaving(true)
@@ -250,6 +274,9 @@ export function UnitPage() {
               <Icon name="quote" size={11} /> {s!.citation}
             </span>
           ))}
+        </div>
+        <div style={{ marginTop: 16 }}>
+          <ListenButton className="islam-btn ghost" label="Narrate this lesson" text={narrationText} />
         </div>
       </header>
 

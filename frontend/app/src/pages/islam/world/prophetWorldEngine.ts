@@ -1,0 +1,1465 @@
+/**
+ * Prophet World Engine — the cinematic Three.js stage for Qisas al-Anbiya.
+ *
+ * A single vast world composes thirteen Blender-authored GLBs (landscape,
+ * tree, ark, palace, cave, bonfire, well, whale, hoopoe, animals, clouds,
+ * sun, moon). Clicking a prophet bends the world — ground ripple shader,
+ * palette cross-fade, water level, weather and props — while the Tree of the
+ * Prophets stays planted at the centre. No faces: light, land and objects only.
+ */
+
+import * as THREE from 'three'
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+
+let _draco: DRACOLoader | null = null
+function getDraco() {
+  if (_draco) return _draco
+  _draco = new DRACOLoader()
+  // Self-hosted decoder (no CDN/CSP dependency).
+  const base = import.meta.env.DEV ? '/' : import.meta.env.BASE_URL
+  _draco.setDecoderPath(`${base}draco/`)
+  return _draco
+}
+
+/* ================================================================ types */
+
+export type PropKind = 'ark' | 'palace' | 'cave' | 'bonfire' | 'well' | 'whale' | 'hoopoe' | 'columns'
+type Weather = 'rain' | 'fireflies' | 'embers' | 'dust' | 'bubbles' | 'snow' | 'none'
+type RGB = [number, number, number]
+
+interface Preset {
+  skyTop: RGB
+  skyBottom: RGB
+  fog: RGB
+  fogDensity: number
+  sun: RGB
+  sunI: number
+  amb: RGB
+  ambI: number
+  ground: RGB
+  water: RGB
+  weather: Weather
+  weatherCount: number
+  night: number
+}
+
+/* ================================================================ presets */
+
+/** Reference tree presentation: larger than the authored diorama, resting on
+ * the ground, while keeping every label/node mesh intact. */
+const TREE_TARGET_SCALE = 4.2
+const TREE_GROUND = 0.02
+
+const PRESETS = {
+  garden:   { skyTop: [0.46,0.72,0.94], skyBottom: [0.68,0.82,0.90], fog: [0.68,0.80,0.84], fogDensity: 0.006, sun: [1.0,0.94,0.82], sunI: 2.6, amb: [0.55,0.70,0.72], ambI: 1.05, ground: [0.42,0.62,0.34], water: [0.24,0.52,0.56], weather: 'fireflies', weatherCount: 90, night: 0.05 },
+  stars:    { skyTop: [0.030,0.040,0.110], skyBottom: [0.090,0.110,0.190], fog: [0.050,0.060,0.120], fogDensity: 0.005, sun: [0.55,0.65,1.0], sunI: 0.35, amb: [0.22,0.28,0.48], ambI: 0.55, ground: [0.16,0.20,0.24], water: [0.10,0.16,0.26], weather: 'fireflies', weatherCount: 140, night: 0.94 },
+  flood:    { skyTop: [0.30,0.38,0.46], skyBottom: [0.52,0.58,0.62], fog: [0.42,0.48,0.53], fogDensity: 0.016, sun: [0.75,0.80,0.86], sunI: 0.8, amb: [0.45,0.52,0.58], ambI: 0.9, ground: [0.30,0.36,0.36], water: [0.24,0.34,0.40], weather: 'rain', weatherCount: 1200, night: 0.18 },
+  dunes:    { skyTop: [0.72,0.78,0.90], skyBottom: [0.94,0.84,0.66], fog: [0.90,0.80,0.62], fogDensity: 0.009, sun: [1.0,0.88,0.66], sunI: 2.9, amb: [0.70,0.62,0.50], ambI: 1.0, ground: [0.78,0.66,0.44], water: [0.42,0.40,0.32], weather: 'dust', weatherCount: 190, night: 0.04 },
+  mountain: { skyTop: [0.42,0.56,0.76], skyBottom: [0.76,0.80,0.84], fog: [0.66,0.72,0.78], fogDensity: 0.007, sun: [1.0,0.96,0.88], sunI: 2.4, amb: [0.55,0.62,0.72], ambI: 1.0, ground: [0.44,0.48,0.42], water: [0.30,0.44,0.50], weather: 'none', weatherCount: 0, night: 0.08 },
+  fire:     { skyTop: [0.42,0.16,0.10], skyBottom: [0.82,0.36,0.12], fog: [0.50,0.22,0.10], fogDensity: 0.014, sun: [1.0,0.52,0.22], sunI: 1.3, amb: [0.50,0.22,0.10], ambI: 0.8, ground: [0.40,0.24,0.16], water: [0.20,0.10,0.06], weather: 'embers', weatherCount: 210, night: 0.28 },
+  spring:   { skyTop: [0.48,0.74,0.92], skyBottom: [0.82,0.92,0.86], fog: [0.72,0.86,0.82], fogDensity: 0.006, sun: [1.0,0.98,0.86], sunI: 2.6, amb: [0.55,0.74,0.70], ambI: 1.05, ground: [0.40,0.64,0.36], water: [0.30,0.62,0.66], weather: 'none', weatherCount: 0, night: 0.04 },
+  well:     { skyTop: [0.46,0.66,0.90], skyBottom: [0.80,0.86,0.80], fog: [0.70,0.78,0.74], fogDensity: 0.007, sun: [1.0,0.94,0.80], sunI: 2.5, amb: [0.55,0.68,0.64], ambI: 1.0, ground: [0.40,0.62,0.36], water: [0.28,0.54,0.62], weather: 'none', weatherCount: 0, night: 0.05 },
+  healing:  { skyTop: [0.46,0.70,0.84], skyBottom: [0.78,0.88,0.80], fog: [0.68,0.82,0.76], fogDensity: 0.006, sun: [0.96,1.0,0.90], sunI: 2.4, amb: [0.55,0.74,0.68], ambI: 1.0, ground: [0.40,0.64,0.40], water: [0.28,0.58,0.62], weather: 'none', weatherCount: 0, night: 0.05 },
+  sea:      { skyTop: [0.36,0.52,0.70], skyBottom: [0.58,0.68,0.74], fog: [0.46,0.58,0.66], fogDensity: 0.010, sun: [0.92,0.96,1.0], sunI: 1.8, amb: [0.45,0.56,0.64], ambI: 0.95, ground: [0.28,0.38,0.40], water: [0.12,0.28,0.38], weather: 'bubbles', weatherCount: 140, night: 0.16 },
+  palace:   { skyTop: [0.56,0.68,0.88], skyBottom: [0.94,0.84,0.66], fog: [0.86,0.78,0.62], fogDensity: 0.008, sun: [1.0,0.90,0.70], sunI: 2.8, amb: [0.66,0.60,0.52], ambI: 1.0, ground: [0.72,0.64,0.46], water: [0.22,0.44,0.48], weather: 'dust', weatherCount: 110, night: 0.05 },
+  sunrise:  { skyTop: [0.44,0.40,0.62], skyBottom: [0.98,0.60,0.30], fog: [0.90,0.58,0.36], fogDensity: 0.010, sun: [1.0,0.66,0.34], sunI: 2.2, amb: [0.72,0.50,0.38], ambI: 0.9, ground: [0.66,0.54,0.38], water: [0.32,0.30,0.28], weather: 'none', weatherCount: 0, night: 0.2 },
+  purity:   { skyTop: [0.52,0.74,0.90], skyBottom: [0.88,0.94,0.94], fog: [0.80,0.90,0.90], fogDensity: 0.006, sun: [1.0,0.98,0.94], sunI: 2.7, amb: [0.60,0.74,0.76], ambI: 1.1, ground: [0.44,0.64,0.54], water: [0.34,0.62,0.66], weather: 'none', weatherCount: 0, night: 0.03 },
+  claybirds:{ skyTop: [0.60,0.64,0.78], skyBottom: [0.94,0.82,0.62], fog: [0.88,0.76,0.58], fogDensity: 0.009, sun: [1.0,0.86,0.62], sunI: 2.7, amb: [0.70,0.60,0.48], ambI: 1.0, ground: [0.74,0.62,0.44], water: [0.38,0.36,0.30], weather: 'dust', weatherCount: 130, night: 0.04 },
+  hira:     { skyTop: [0.020,0.030,0.070], skyBottom: [0.060,0.080,0.140], fog: [0.040,0.050,0.090], fogDensity: 0.010, sun: [0.50,0.60,1.0], sunI: 0.30, amb: [0.16,0.20,0.34], ambI: 0.6, ground: [0.14,0.14,0.16], water: [0.08,0.10,0.16], weather: 'none', weatherCount: 0, night: 0.95 },
+  deepsea:  { skyTop: [0.020,0.060,0.120], skyBottom: [0.040,0.100,0.160], fog: [0.030,0.080,0.130], fogDensity: 0.024, sun: [0.30,0.55,0.90], sunI: 0.5, amb: [0.12,0.24,0.36], ambI: 0.8, ground: [0.10,0.16,0.18], water: [0.05,0.16,0.24], weather: 'bubbles', weatherCount: 260, night: 0.55 },
+  night:    { skyTop: [0.025,0.045,0.090], skyBottom: [0.070,0.100,0.170], fog: [0.045,0.060,0.110], fogDensity: 0.006, sun: [0.55,0.65,1.0], sunI: 0.30, amb: [0.20,0.26,0.44], ambI: 0.6, ground: [0.16,0.20,0.22], water: [0.10,0.16,0.24], weather: 'fireflies', weatherCount: 150, night: 0.92 },
+} satisfies Record<string, Preset>
+
+type PresetName = keyof typeof PRESETS
+
+interface SceneSpec {
+  preset: PresetName
+  props: PropKind[]
+  water: number // 0 = dry, 1 = flood
+}
+
+/** Landmarks every prophet's world keeps: the well and the old columns. */
+const BASE_PROPS: PropKind[] = ['well', 'columns']
+
+const PROPHET_SPECS: Record<string, SceneSpec> = {
+  adam: { preset: 'garden', props: BASE_PROPS, water: 0 },
+  idris: { preset: 'stars', props: BASE_PROPS, water: 0 },
+  nuh: { preset: 'flood', props: [...BASE_PROPS, 'ark'], water: 1 },
+  hud: { preset: 'dunes', props: [...BASE_PROPS, 'columns'], water: 0 },
+  salih: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
+  ibrahim: { preset: 'fire', props: [...BASE_PROPS, 'bonfire'], water: 0 },
+  lut: { preset: 'fire', props: [...BASE_PROPS, 'bonfire'], water: 0 },
+  ismail: { preset: 'dunes', props: [...BASE_PROPS, 'well'], water: 0 },
+  ishaq: { preset: 'garden', props: [...BASE_PROPS, 'well'], water: 0 },
+  yaqub: { preset: 'night', props: BASE_PROPS, water: 0 },
+  yusuf: { preset: 'well', props: [...BASE_PROPS, 'well'], water: 0 },
+  ayyub: { preset: 'healing', props: [...BASE_PROPS, 'well'], water: 0 },
+  shuayb: { preset: 'dunes', props: [...BASE_PROPS, 'well'], water: 0 },
+  dawud: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
+  sulayman: { preset: 'palace', props: [...BASE_PROPS, 'palace', 'hoopoe'], water: 0 },
+  ilyas: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
+  alyasa: { preset: 'spring', props: [...BASE_PROPS, 'well'], water: 0 },
+  yunus: { preset: 'deepsea', props: [...BASE_PROPS, 'whale'], water: 1 },
+  zakariyya: { preset: 'purity', props: [...BASE_PROPS, 'well'], water: 0 },
+  yahya: { preset: 'garden', props: [...BASE_PROPS, 'well'], water: 0 },
+  isa: { preset: 'spring', props: [...BASE_PROPS, 'columns'], water: 0 },
+  muhammad: { preset: 'hira', props: [...BASE_PROPS, 'cave'], water: 0 },
+  harun: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
+  'dhul-kifl': { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
+  musa: { preset: 'mountain', props: [...BASE_PROPS, 'bonfire'], water: 0 },
+}
+
+/** Story scene kinds → environment preset (for readers and previews). */
+const SCENE_ALIASES: Record<string, { preset: PresetName; water?: number }> = {
+  garden: { preset: 'garden' }, stars: { preset: 'stars' }, flood: { preset: 'flood', water: 1 },
+  dunes: { preset: 'dunes' }, mountain: { preset: 'mountain' }, fire: { preset: 'fire' },
+  night: { preset: 'night' }, spring: { preset: 'spring' }, well: { preset: 'well' },
+  healing: { preset: 'healing' }, scales: { preset: 'dunes' }, sea: { preset: 'sea', water: 1 },
+  mount: { preset: 'mountain' }, birds: { preset: 'spring' }, palace: { preset: 'palace' },
+  sunrise: { preset: 'sunrise' }, purity: { preset: 'purity' }, claybirds: { preset: 'claybirds' },
+  hira: { preset: 'hira' }, deepsea: { preset: 'deepsea', water: 1 }, palms: { preset: 'garden' },
+  lamp: { preset: 'hira' }, generic: { preset: 'garden' },
+}
+
+/** Prop library: GLB file + target size (longest dimension, world units). */
+const PROP_ASSETS: Record<Exclude<PropKind, 'columns'>, { file: AssetKey; size: number }> = {
+  ark: { file: 'ark', size: 15 },
+  palace: { file: 'palace', size: 30 },
+  cave: { file: 'cave', size: 13 },
+  bonfire: { file: 'bonfire', size: 3.4 },
+  well: { file: 'well', size: 2.6 },
+  whale: { file: 'whale', size: 13 },
+  hoopoe: { file: 'hoopoe', size: 1.6 },
+}
+
+type AssetKey =
+  | 'landscape' | 'clouds' | 'sun' | 'moon' | 'animals' | 'palace' | 'hoopoe'
+  | 'cave' | 'bonfire' | 'whale' | 'well' | 'tree' | 'ark'
+
+const ASSET_LABELS: Record<AssetKey, string> = {
+  landscape: 'Raising the land',
+  clouds: 'Gathering the clouds',
+  sun: 'Lighting the sun',
+  moon: 'Hanging the moon',
+  animals: 'Waking the animals',
+  palace: 'Raising the palace',
+  hoopoe: 'Calling the hoopoe',
+  cave: 'Opening the cave',
+  bonfire: 'Kindling the fire',
+  whale: 'Releasing the whale',
+  well: 'Digging the well',
+  tree: 'Growing the tree',
+  ark: 'Building the ark',
+}
+
+const ASSET_ORDER: AssetKey[] = [
+  'landscape', 'tree', 'clouds', 'sun', 'moon', 'animals', 'ark',
+  'palace', 'cave', 'bonfire', 'well', 'whale', 'hoopoe',
+]
+
+/* ================================================================ helpers */
+
+function easeOutCubic(t: number) { return 1 - Math.pow(1 - t, 3) }
+function easeOutBack(t: number) { const c = 1.70158; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2) }
+function smooth(t: number) { return t * t * (3 - 2 * t) }
+const clamp01 = (t: number) => Math.max(0, Math.min(1, t))
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+function srgb(r: number, g: number, b: number) {
+  return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace)
+}
+function mixColor(a: THREE.Color, b: THREE.Color, t: number, out: THREE.Color) {
+  out.copy(a).lerp(b, t)
+  return out
+}
+
+/** Clone every unique material so this engine can mutate without touching the cache. */
+function cloneUniqueMaterials(root: THREE.Object3D) {
+  const seen = new Map<THREE.Material, THREE.Material>()
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const apply = (m: THREE.Material) => {
+      let c = seen.get(m)
+      if (!c) {
+        c = m.clone()
+        c.userData.__cloned = true
+        seen.set(m, c)
+      }
+      return c
+    }
+    if (Array.isArray(mesh.material)) mesh.material = mesh.material.map(apply)
+    else if (mesh.material) mesh.material = apply(mesh.material)
+  })
+}
+
+/** Bake meshes into world space and merge them per material. */
+function bakeMerge(root: THREE.Object3D, keep?: (mesh: THREE.Mesh) => boolean): THREE.Group {
+  root.updateMatrixWorld(true)
+  const buckets = new Map<THREE.Material, THREE.BufferGeometry[]>()
+  const loose: THREE.Mesh[] = []
+  const doomed: THREE.Object3D[] = []
+
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    if (keep && keep(mesh)) return
+    if (Array.isArray(mesh.material)) { loose.push(mesh); return }
+    const g = mesh.geometry.clone()
+    g.applyMatrix4(mesh.matrixWorld)
+    const arr = buckets.get(mesh.material) ?? []
+    arr.push(g)
+    buckets.set(mesh.material, arr)
+    doomed.push(mesh)
+  })
+
+  const group = new THREE.Group()
+  buckets.forEach((geos, material) => {
+    let merged: THREE.BufferGeometry | null = null
+    try {
+      // mergeGeometries needs identical attribute sets and index presence; the
+      // Blender exports are not always consistent (some leaves carry UVs, some
+      // do not), so normalise before merging to keep one draw call per material.
+      const normalized = geos.map((g) => (g.index ? g.toNonIndexed() : g))
+      const common = new Set(
+        Object.keys(normalized[0].attributes).filter((name) =>
+          normalized.every((g) => !!g.attributes[name])
+        )
+      )
+      normalized.forEach((g) => {
+        Object.keys(g.attributes).forEach((name) => {
+          if (!common.has(name)) g.deleteAttribute(name)
+        })
+      })
+      merged = normalized.length === 1 ? normalized[0] : mergeGeometries(normalized, false)
+    } catch {
+      merged = null
+    }
+    if (!merged) {
+      // attribute mismatch (e.g. some parts carry UVs, some do not) — keep them
+      geos.forEach((g) => {
+        const mesh = new THREE.Mesh(g, material)
+        mesh.castShadow = true
+        mesh.receiveShadow = true
+        mesh.userData.merged = true
+        group.add(mesh)
+      })
+      return
+    }
+    const mesh = new THREE.Mesh(merged, material)
+    mesh.castShadow = true
+    mesh.receiveShadow = true
+    mesh.userData.merged = true
+    group.add(mesh)
+  })
+  // meshes with multi-materials are rare; keep them as clones
+  loose.forEach((m) => {
+    const c = m.clone()
+    c.userData.merged = false
+    group.add(c)
+  })
+  doomed.forEach((m) => m.parent?.remove(m))
+  return group
+}
+
+function fitToSize(obj: THREE.Object3D, target: number) {
+  const box = new THREE.Box3().setFromObject(obj)
+  const size = new THREE.Vector3()
+  box.getSize(size)
+  const maxDim = Math.max(size.x, size.y, size.z) || 1
+  const s = target / maxDim
+  obj.scale.multiplyScalar(s)
+  return s
+}
+
+/* ================================================================ engine */
+
+export interface WorldOptionsPublic {
+  scene: string
+  prophetSlug?: string
+  activeIndex?: number
+  onReady?: (handle: WorldHandleLike) => void
+  onProgress?: (percent: number, label: string) => void
+  onNodePick?: (index: number) => void
+}
+
+interface WorldHandleLike {
+  setScene(scene: string): void
+  setProphet(slug: string | undefined): void
+  setActiveIndex(index: number): void
+  setTimeOfDay(t: number): void
+  setWeather(enabled: boolean): void
+  resetView(): void
+  dispose(): void
+}
+
+/* Module-level GLB cache: reopening the stage is instant. */
+const glbCache = new Map<AssetKey, Promise<GLTF>>()
+
+function assetBase() {
+  return import.meta.env.DEV ? '/' : import.meta.env.BASE_URL
+}
+function fileFor(key: AssetKey) {
+  if (key === 'ark') return 'noah-ark'
+  if (key === 'tree') return 'tree-of-prophets'
+  return key
+}
+function loadGLB(key: AssetKey): Promise<GLTF> {
+  let p = glbCache.get(key)
+  if (!p) {
+    p = new Promise<GLTF>((resolve, reject) => {
+      const loader = new GLTFLoader()
+      loader.setDRACOLoader(getDraco())
+      loader.load(`${assetBase()}art/${fileFor(key)}.glb`, resolve, undefined, reject)
+    })
+    glbCache.set(key, p)
+  }
+  return p
+}
+
+export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOptionsPublic): WorldHandleLike {
+  const isMobile = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 760px)').matches
+
+  /* ---------------------------------------------------------- renderer */
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.6 : 2))
+  renderer.setSize(canvas.clientWidth || 800, canvas.clientHeight || 600, false)
+  renderer.shadowMap.enabled = !isMobile
+  renderer.shadowMap.type = THREE.PCFShadowMap
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.05
+
+  const scene = new THREE.Scene()
+  const camera = new THREE.PerspectiveCamera(42, (canvas.clientWidth || 800) / (canvas.clientHeight || 600), 0.5, 900)
+
+  /* ---------------------------------------------------------- sky */
+  const skyUniforms = {
+    topColor: { value: srgb(0.52, 0.76, 0.94) },
+    bottomColor: { value: srgb(0.79, 0.88, 0.82) },
+  }
+  const skyGeo = new THREE.SphereGeometry(420, 24, 16)
+  const skyMat = new THREE.ShaderMaterial({
+    uniforms: skyUniforms,
+    vertexShader: `
+      varying vec3 vWorld;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorld = wp.xyz;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform vec3 topColor;
+      uniform vec3 bottomColor;
+      varying vec3 vWorld;
+      void main() {
+        float h = clamp(normalize(vWorld).y * 0.9 + 0.18, 0.0, 1.0);
+        gl_FragColor = vec4(mix(bottomColor, topColor, pow(h, 0.85)), 1.0);
+      #include <colorspace_fragment>
+      }`,
+    side: THREE.BackSide,
+    depthWrite: false,
+    toneMapped: false,
+  })
+  scene.add(new THREE.Mesh(skyGeo, skyMat))
+  scene.fog = new THREE.FogExp2(srgb(0.70, 0.82, 0.78), 0.006)
+
+  /* stars */
+  const starCount = 1600
+  const starPos = new Float32Array(starCount * 3)
+  for (let i = 0; i < starCount; i++) {
+    const a = Math.random() * Math.PI * 2
+    const y = Math.pow(Math.random(), 0.6)
+    const r = 300
+    const rad = Math.sqrt(1 - y * y)
+    starPos[i*3] = Math.cos(a) * rad * r
+    starPos[i*3+1] = y * r * 0.9 + 8
+    starPos[i*3+2] = Math.sin(a) * rad * r
+  }
+  const starGeo = new THREE.BufferGeometry()
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3))
+  const starMat = new THREE.PointsMaterial({ color: 0xdfe8ff, size: 1.15, transparent: true, opacity: 0, depthWrite: false, sizeAttenuation: true })
+  const stars = new THREE.Points(starGeo, starMat)
+  scene.add(stars)
+
+  /* ---------------------------------------------------------- lights */
+  const hemi = new THREE.HemisphereLight(0xbfd8ff, 0x3a3226, 0.75)
+  scene.add(hemi)
+  const ambient = new THREE.AmbientLight(0xffffff, 0.55)
+  scene.add(ambient)
+  const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.6)
+  sunLight.position.set(48, 70, 32)
+  sunLight.castShadow = !isMobile
+  sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048)
+  sunLight.shadow.camera.near = 1
+  sunLight.shadow.camera.far = 220
+  sunLight.shadow.camera.left = -80
+  sunLight.shadow.camera.right = 80
+  sunLight.shadow.camera.top = 80
+  sunLight.shadow.camera.bottom = -80
+  sunLight.shadow.bias = -0.0008
+  sunLight.shadow.normalBias = 0.02
+  scene.add(sunLight)
+  const moonLight = new THREE.DirectionalLight(0x9db8ff, 0.0)
+  moonLight.position.set(-52, 46, -30)
+  scene.add(moonLight)
+
+  /* soft halos so the sun and moon read as light, not geometry */
+  const glowCanvas = document.createElement('canvas')
+  glowCanvas.width = glowCanvas.height = 128
+  const glowCtx = glowCanvas.getContext('2d')
+  if (glowCtx) {
+    const grad = glowCtx.createRadialGradient(64, 64, 0, 64, 64, 64)
+    grad.addColorStop(0, 'rgba(255,255,255,1)')
+    grad.addColorStop(0.22, 'rgba(255,255,255,.6)')
+    grad.addColorStop(0.55, 'rgba(255,255,255,.16)')
+    grad.addColorStop(1, 'rgba(255,255,255,0)')
+    glowCtx.fillStyle = grad
+    glowCtx.fillRect(0, 0, 128, 128)
+  }
+  const glowTex = new THREE.CanvasTexture(glowCanvas)
+  glowTex.colorSpace = THREE.SRGBColorSpace
+  function makeGlow(color: number, size: number, opacity: number) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowTex, color, transparent: true, opacity,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+    }))
+    sprite.scale.set(size, size, 1)
+    return sprite
+  }
+
+  /* ---------------------------------------------------------- world groups */
+  const worldGroup = new THREE.Group()
+  scene.add(worldGroup)
+  const landGroup = new THREE.Group(); worldGroup.add(landGroup)
+  const cloudGroup = new THREE.Group(); worldGroup.add(cloudGroup)
+  const animalGroup = new THREE.Group(); worldGroup.add(animalGroup)
+  const propGroup = new THREE.Group(); worldGroup.add(propGroup)
+  const treeGroup = new THREE.Group(); worldGroup.add(treeGroup)
+  treeGroup.position.set(0, TREE_GROUND, 0)
+  const sunGroup = new THREE.Group(); scene.add(sunGroup)
+  const moonGroup = new THREE.Group(); scene.add(moonGroup)
+  const weatherGroup = new THREE.Group(); scene.add(weatherGroup)
+
+  /* ---------------------------------------------------------- state */
+  let currentSpec: SceneSpec = PROPHET_SPECS[options.prophetSlug ?? ''] ?? { preset: 'garden', props: [], water: 0 }
+  if (!options.prophetSlug && options.scene && SCENE_ALIASES[options.scene]) {
+    const a = SCENE_ALIASES[options.scene]
+    currentSpec = { preset: a.preset, props: [], water: a.water ?? 0 }
+  }
+  let fromPreset: Preset = PRESETS[currentSpec.preset]
+  let toPreset: Preset = PRESETS[currentSpec.preset]
+  let transitionT = 1
+  let transitionDur = 1.7
+  let bend = 0
+  let waterLevel = 4.6 * currentSpec.water
+  let waterTarget = waterLevel
+  let activeProps: PropKind[] = []
+  let pendingProps: PropKind[] = [...new Set([...BASE_PROPS, ...currentSpec.props])]
+  let introT = 0
+  let introStarted = false
+  let elapsed = 0
+  let activeIndex = typeof options.activeIndex === 'number' ? options.activeIndex : -1
+  let weatherOn = true
+  let userNight = 0
+  let nightShown = 0
+  let disposed = false
+
+  /* bend/time uniforms shared by the landscape materials */
+  const bendU = { value: 0 }
+  const timeU = { value: 0 }
+
+  /* ---------------------------------------------------------- tree data */
+  const nodeGroups: THREE.Object3D[] = []
+  const nodeBase: THREE.Vector3[] = []
+  const nodeMaterials: THREE.MeshStandardMaterial[][] = []
+  const nodeMeshes: THREE.Object3D[] = []
+  let treeRootMinY = -0.003
+  let treeGrounded = false
+
+  /* ---------------------------------------------------------- weather */
+  let weatherKind: Weather = 'none'
+  let weatherPoints: THREE.Points | null = null
+  let weatherPos: Float32Array | null = null
+  let weatherVel: Float32Array | null = null
+
+  /* ---------------------------------------------------------- model store */
+  interface ModelSet {
+    props: Partial<Record<PropKind, THREE.Object3D>>
+  }
+  const models: ModelSet = { props: {} }
+
+  /* ---------------------------------------------------------- prep helpers */
+  function addMerged(gltfScene: THREE.Object3D, parent: THREE.Group, target?: number) {
+    cloneUniqueMaterials(gltfScene)
+    const merged = bakeMerge(gltfScene)
+    if (target) fitToSize(merged, target)
+    merged.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.castShadow = true
+      m.receiveShadow = true
+      if (m.material instanceof THREE.MeshStandardMaterial) {
+        m.material.envMapIntensity = 0.7
+      }
+    })
+    parent.add(merged)
+    return merged
+  }
+
+  function prepareTree(gltfScene: THREE.Object3D) {
+    cloneUniqueMaterials(gltfScene)
+    const root = gltfScene
+    root.updateMatrixWorld(true)
+
+    // collect prophet node groups anywhere in the hierarchy
+    root.traverse((o) => {
+      const m = /^(\d{2})_.+_Group$/.exec(o.name || '')
+      if (m) {
+        const idx = parseInt(m[1], 10) - 1
+        nodeGroups[idx] = o
+        nodeBase[idx] = o.position.clone()
+      }
+    })
+
+    // Keep the authored reference hierarchy intact so every label/name/ordinal
+    // mesh stays exactly where the Blender file placed it. (Merging was an
+    // optimisation for the old synthetic tree and would duplicate/lose detail.)
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      const mat = mesh.material
+      const tune = (mm: THREE.Material) => {
+        const mstd = mm as THREE.MeshStandardMaterial
+        if ('envMapIntensity' in mstd) mstd.envMapIntensity = 0.85
+        if ('roughness' in mstd && typeof mstd.roughness === 'number') mstd.roughness = Math.min(1, mstd.roughness * 1.02)
+      }
+      if (Array.isArray(mat)) mat.forEach(tune); else if (mat) tune(mat)
+    })
+
+    treeGroup.add(root)
+
+    // Measure the authored local floor once so we can ground the tree at any
+    // scale (including during the growth intro). Reset treeGroup to avoid
+    // measuring the intro scale we start at.
+    const savedPos = treeGroup.position.clone()
+    const savedScale = treeGroup.scale.clone()
+    const savedRot = treeGroup.rotation.clone()
+    treeGroup.position.set(0, 0, 0); treeGroup.scale.setScalar(1); treeGroup.rotation.set(0, 0, 0)
+    root.updateMatrixWorld(true)
+    const measuredBox = new THREE.Box3().setFromObject(root)
+    if (Number.isFinite(measuredBox.min.y)) treeRootMinY = measuredBox.min.y
+    treeGroup.position.copy(savedPos); treeGroup.scale.copy(savedScale); treeGroup.rotation.copy(savedRot)
+    treeGroup.updateMatrixWorld(true)
+
+    nodeGroups.forEach((g, i) => {
+      if (!g) return
+      const mats: THREE.MeshStandardMaterial[] = []
+      g.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (!mesh.isMesh) return
+        nodeMeshes.push(mesh)
+        mesh.userData.prophetIndex = i
+        // clone per node so highlighting one prophet never lights the others
+        const src = mesh.material
+        const apply = (m: THREE.Material) => {
+          if (!(m instanceof THREE.MeshStandardMaterial)) return m
+          const own = m.clone()
+          own.emissive = new THREE.Color(0x000000)
+          own.emissiveIntensity = 0
+          mats.push(own)
+          return own
+        }
+        if (Array.isArray(src)) mesh.material = src.map(apply)
+        else if (src) mesh.material = apply(src)
+      })
+      nodeMaterials[i] = mats
+      ;(g as any).userData.prophetIndex = i
+    })
+    treeGroup.scale.setScalar(0.001)
+    // Face the camera/front like the reference composition.
+    treeGroup.rotation.y = 0
+  }
+
+  /* ---------------------------------------------------------- procedural clouds */
+  function makeCloudTexture() {
+    const w = 256, h = 128
+    const cvs = document.createElement('canvas')
+    cvs.width = w; cvs.height = h
+    const ctx = cvs.getContext('2d')
+    if (ctx) {
+      ctx.clearRect(0, 0, w, h)
+      ctx.filter = 'blur(6px)'
+      ctx.fillStyle = 'rgba(255,255,255,1)'
+      for (let i = 0; i < 24; i++) {
+        const cx = 30 + Math.random() * (w - 60)
+        const cy = 30 + Math.random() * (h - 60)
+        const r = 10 + Math.random() * 26
+        ctx.beginPath()
+        ctx.arc(cx, cy, r, 0, Math.PI * 2)
+        ctx.fill()
+      }
+      // soften outer edges
+      ctx.globalCompositeOperation = 'destination-in'
+      const grad = ctx.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2)
+      grad.addColorStop(0, 'rgba(255,255,255,1)')
+      grad.addColorStop(0.85, 'rgba(255,255,255,.95)')
+      grad.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = grad
+      ctx.filter = 'none'
+      ctx.fillRect(0, 0, w, h)
+    }
+    const tex = new THREE.CanvasTexture(cvs)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
+  }
+
+  function buildProceduralClouds() {
+    cloudGroup.clear()
+    const tex = makeCloudTexture()
+    const total = 14
+    for (let i = 0; i < total; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: tex, transparent: true, opacity: 0.45 + Math.random() * 0.35,
+        depthWrite: false, color: 0xffffff,
+      })
+      const sprite = new THREE.Sprite(mat)
+      const a = (i / total) * Math.PI * 2 + Math.random() * 0.5
+      const r = 110 + Math.random() * 70
+      sprite.position.set(Math.cos(a) * r, 52 + Math.random() * 34, Math.sin(a) * r)
+      const scale = 30 + Math.random() * 34
+      sprite.scale.set(scale, scale * 0.55, 1)
+      cloudGroup.add(sprite)
+    }
+    cloudGroup.position.y = -8
+  }
+
+  function prepareClouds(gltfScene: THREE.Object3D) {
+    const root = gltfScene
+    cloneUniqueMaterials(root)
+    root.updateMatrixWorld(true)
+    const tops: THREE.Object3D[] = []
+    root.children.forEach((c) => tops.push(c))
+    tops.forEach((top) => {
+      const merged = bakeMerge(top)
+      merged.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = false; m.receiveShadow = false } })
+      const holder = new THREE.Group()
+      holder.userData.drift = Math.random() * Math.PI * 2
+      holder.userData.speed = 0.35 + Math.random() * 0.5
+      holder.add(merged)
+      cloudGroup.add(holder)
+    })
+    // the Blender bank sits high for a wide sky; bring it into the tree's
+    // horizon band and let the whole bank drift instead of each cloud
+    // teleporting into a small ring above the tree
+    cloudGroup.position.y = -14
+  }
+
+  /* ---------------------------------------------------------- procedural props */
+  function buildColumns(): THREE.Group {
+    const g = new THREE.Group()
+    const stone = new THREE.MeshStandardMaterial({ color: srgb(0.66, 0.62, 0.54), roughness: 0.9 })
+    const gold = new THREE.MeshStandardMaterial({ color: srgb(0.82, 0.66, 0.30), roughness: 0.35, metalness: 0.6 })
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 6, 10), stone)
+      col.position.set(Math.cos(a) * 4.2, 3, Math.sin(a) * 4.2)
+      col.castShadow = true; col.receiveShadow = true
+      g.add(col)
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.3, 10), gold)
+      cap.position.set(Math.cos(a) * 4.2, 6.15, Math.sin(a) * 4.2)
+      g.add(cap)
+    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.26, 8, 48), stone)
+    ring.rotation.x = Math.PI / 2
+    ring.position.y = 6.4
+    g.add(ring)
+    return g
+  }
+
+  /* ---------------------------------------------------------- load */
+  let loadedCount = 0
+  const progress = (key: AssetKey) => {
+    loadedCount++
+    const pct = Math.round((loadedCount / ASSET_ORDER.length) * 100)
+    options.onProgress?.(Math.min(100, pct), ASSET_LABELS[key])
+  }
+
+  const landPromise = loadGLB('landscape').then((gltf) => {
+    const merged = addMerged(gltf.scene, landGroup)
+    landGroup.position.y = 0
+    // inject liquid ripple into every landscape material
+    landGroup.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      mats.forEach((mat) => {
+        const m = mat as THREE.MeshStandardMaterial
+        if (!m || !('onBeforeCompile' in m)) return
+        m.onBeforeCompile = (shader) => {
+          shader.uniforms.uBend = bendU
+          shader.uniforms.uTime = timeU
+          shader.vertexShader = 'uniform float uBend;\nuniform float uTime;\n' + shader.vertexShader
+          shader.vertexShader = shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `#include <begin_vertex>
+             float d = length(transformed.xz);
+             float ripple = sin(d * 0.28 - uTime * 3.4) * 0.9 + sin(transformed.x * 0.19 + uTime * 2.2) * 0.5;
+             transformed.y += ripple * uBend;`
+          )
+        }
+        m.customProgramCacheKey = () => 'prophet-ground-bend'
+        m.needsUpdate = true
+      })
+    })
+    progress('landscape')
+  }).catch(() => { progress('landscape') })
+
+  const treePromise = loadGLB('tree').then((gltf) => {
+    prepareTree(gltf.scene)
+    progress('tree')
+  }).catch(() => {
+    // fallback: a simple tree so the stage never dies
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 10, 8), new THREE.MeshStandardMaterial({ color: 0x4a3320 }))
+    trunk.position.y = 5
+    treeGroup.add(trunk)
+    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(3.4, 1), new THREE.MeshStandardMaterial({ color: 0x3f7a44 }))
+    crown.position.y = 11
+    treeGroup.add(crown)
+    progress('tree')
+  })
+
+  // Clouds: a clean procedural billboard bank; reference files contain no cloud
+  // meshes. Slowly drifting high above the tree.
+  const cloudsPromise = Promise.resolve().then(() => {
+    buildProceduralClouds()
+    progress('clouds')
+  })
+
+  const sunPromise = loadGLB('sun').then((gltf) => {
+    const m = addMerged(gltf.scene, sunGroup, 20)
+    m.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = false })
+    sunGroup.add(makeGlow(0xffd9a0, 58, 0.7))
+    sunGroup.position.set(-105, 43, -150)
+    progress('sun')
+  }).catch(() => progress('sun'))
+
+  const moonPromise = loadGLB('moon').then((gltf) => {
+    addMerged(gltf.scene, moonGroup, 14)
+    moonGroup.add(makeGlow(0xaec8ff, 34, 0.5))
+    moonGroup.position.set(95, 48, -140)
+    progress('moon')
+  }).catch(() => progress('moon'))
+
+  // Animals/landmarks are authored into the reference landscape scene.
+  const animalsPromise = Promise.resolve().then(() => { progress('animals') })
+
+  const arkPromise = loadGLB('ark').then((gltf) => {
+    // Full reference Nuh scene: ark + covenant arch + rising floodwaters.
+    cloneUniqueMaterials(gltf.scene)
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.castShadow = true
+      m.receiveShadow = true
+      const n = (m.name || '').toLowerCase()
+      if (n.includes('floodwater')) {
+        const mat = m.material as THREE.MeshStandardMaterial
+        if (mat) { mat.transparent = true; mat.opacity = 0.88; mat.depthWrite = false; mat.userData.__flood = true }
+      }
+    })
+    models.props.ark = gltf.scene
+    progress('ark')
+  }).catch(() => progress('ark'))
+
+  const palacePromise = loadGLB('palace').then((gltf) => {
+    // Full reference Sulayman scene: palace, glass courtyard, hoopoe, dunes.
+    cloneUniqueMaterials(gltf.scene)
+    gltf.scene.traverse((o) => {
+      const m = o as THREE.Mesh
+      if (!m.isMesh) return
+      m.castShadow = true
+      m.receiveShadow = true
+    })
+    models.props.palace = gltf.scene
+    progress('palace')
+  }).catch(() => progress('palace'))
+
+  // Small authored props remain available as fallbacks (not mounted when the
+  // reference base landscape already contains the equivalent landmark).
+  const cavePromise = Promise.resolve().then(() => { progress('cave') })
+  const bonfirePromise = Promise.resolve().then(() => { progress('bonfire') })
+  const wellPromise = Promise.resolve().then(() => { progress('well') })
+  const whalePromise = Promise.resolve().then(() => { progress('whale') })
+  const hoopoePromise = Promise.resolve().then(() => { progress('hoopoe') })
+
+  models.props.columns = buildColumns()
+
+  /* ---------------------------------------------------------- flood water */
+  const waterGeo = new THREE.PlaneGeometry(340, 340, 40, 40)
+  const waterMat = new THREE.MeshStandardMaterial({
+    color: srgb(0.24, 0.34, 0.40), roughness: 0.18, metalness: 0.25,
+    transparent: true, opacity: 0.82,
+  })
+  const water = new THREE.Mesh(waterGeo, waterMat)
+  water.rotation.x = -Math.PI / 2
+  water.position.y = -6
+  water.receiveShadow = true
+  worldGroup.add(water)
+  const waterBase = Float32Array.from((waterGeo.attributes.position as THREE.BufferAttribute).array as Float32Array)
+
+  /* ---------------------------------------------------------- props */
+  const propPlacements: Record<PropKind, { pos: [number, number, number]; rot: number; scene?: boolean }> = {
+    // Reference scenes are authored as complete compositions at origin.
+    ark: { pos: [0, 0, 0], rot: 0, scene: true },
+    palace: { pos: [0, 0, 0], rot: 0, scene: true },
+    cave: { pos: [-42, 0, -22], rot: 0.85 },
+    bonfire: { pos: [13.5, 0.6, 8.5], rot: 0 },
+    well: { pos: [9.8, 0.6, 4.6], rot: -0.4 },
+    whale: { pos: [-6, 2.1, -34], rot: 0 },
+    hoopoe: { pos: [33, 16, -28], rot: 0 },
+    columns: { pos: [-15, 0.2, -7], rot: 0.3 },
+  }
+
+  function mountProps(kinds: PropKind[]) {
+    // clear
+    while (propGroup.children.length) propGroup.remove(propGroup.children[0])
+    // The reference base landscape already contains the well, cave, whale,
+    // animals, pyramids and river; mounting loose duplicates would clutter it.
+    const bakedIn = new Set<PropKind>(['well', 'whale', 'cave'])
+    kinds = [...new Set(kinds)].filter((k) => !bakedIn.has(k))
+    activeProps = [...kinds]
+    kinds.forEach((kind, i) => {
+      const template = models.props[kind]
+      if (!template) return
+      const obj = template.clone(true)
+      obj.userData.propKind = kind
+      const p = propPlacements[kind]
+      obj.position.set(p.pos[0], p.pos[1], p.pos[2])
+      obj.rotation.y = p.rot
+      obj.userData.appearAt = p.scene ? 0.05 : 0.15 + i * 0.12
+      obj.userData.baseY = p.pos[1]
+      obj.userData.baseScale = obj.scale.clone()
+      obj.scale.multiplyScalar(0.001)
+      obj.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        m.castShadow = kind !== 'whale' && kind !== 'hoopoe'
+        m.receiveShadow = true
+        // keep reference flood water / glass readable
+        const name = (m.name || '').toLowerCase()
+        const mat = m.material as THREE.MeshStandardMaterial
+        if (name.includes('floodwater') || name.includes('water')) {
+          if (mat && 'transparent' in mat) { mat.transparent = true; mat.opacity = Math.min(0.9, (mat.opacity ?? 1)); }
+        }
+      })
+      propGroup.add(obj)
+    })
+  }
+
+  /* ---------------------------------------------------------- sky/light apply */
+  const tmpColor = new THREE.Color()
+  const nightTop = srgb(0.012, 0.018, 0.038)
+  const nightBottom = srgb(0.050, 0.070, 0.120)
+
+  function applyEnvironment(p: Preset, nightMix: number) {
+    const nt = smooth(clamp01(nightMix))
+    mixColor(srgb(p.skyTop[0], p.skyTop[1], p.skyTop[2]), nightTop, nt, tmpColor)
+    skyUniforms.topColor.value.copy(tmpColor)
+    mixColor(srgb(p.skyBottom[0], p.skyBottom[1], p.skyBottom[2]), nightBottom, nt, tmpColor)
+    skyUniforms.bottomColor.value.copy(tmpColor)
+
+    const fogCol = mixColor(srgb(p.fog[0], p.fog[1], p.fog[2]), nightBottom, nt, new THREE.Color())
+    ;(scene.fog as THREE.FogExp2).color.copy(fogCol)
+    ;(scene.fog as THREE.FogExp2).density = p.fogDensity + nt * 0.006
+
+    sunLight.color.copy(srgb(p.sun[0], p.sun[1], p.sun[2]))
+    sunLight.intensity = p.sunI * (1 - nt * 0.82)
+    moonLight.intensity = 0.55 * nt
+    moonLight.color.set(0x9db8ff)
+    hemi.color.copy(srgb(0.72, 0.82, 0.95))
+    hemi.groundColor.copy(srgb(p.ground[0], p.ground[1], p.ground[2]))
+    hemi.intensity = 0.55 * (1 - nt * 0.4) + 0.28 * nt
+    ambient.color.copy(srgb(p.amb[0], p.amb[1], p.amb[2]))
+    ambient.intensity = p.ambI * (1 - nt * 0.55) + 0.4 * nt
+
+    starMat.opacity = Math.pow(nt, 1.4)
+    sunGroup.visible = nt < 0.72
+    moonGroup.visible = nt > 0.38
+
+    waterMat.color.copy(srgb(p.water[0], p.water[1], p.water[2]))
+  }
+
+  /* ---------------------------------------------------------- weather build */
+  function disposeWeather() {
+    if (weatherPoints) {
+      weatherGroup.remove(weatherPoints)
+      weatherPoints.geometry.dispose()
+      ;(weatherPoints.material as THREE.Material).dispose()
+      weatherPoints = null
+    }
+    weatherPos = null
+    weatherVel = null
+  }
+
+  function buildWeather(kind: Weather, count: number) {
+    if (kind === weatherKind && weatherPoints) return
+    weatherKind = kind
+    disposeWeather()
+    if (kind === 'none' || count <= 0) return
+    const pos = new Float32Array(count * 3)
+    const vel = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2
+      const r = Math.random() * 70
+      const x = Math.cos(a) * r
+      const z = Math.sin(a) * r
+      if (kind === 'rain') {
+        pos[i*3] = x; pos[i*3+1] = 12 + Math.random() * 38; pos[i*3+2] = z
+        vel[i*3] = 0.6; vel[i*3+1] = -26 - Math.random() * 14; vel[i*3+2] = 0.3
+      } else if (kind === 'fireflies') {
+        pos[i*3] = x * 0.5; pos[i*3+1] = 1 + Math.random() * 8; pos[i*3+2] = z * 0.5
+        vel[i*3] = (Math.random() - 0.5) * 1.2; vel[i*3+1] = (Math.random() - 0.3) * 0.5; vel[i*3+2] = (Math.random() - 0.5) * 1.2
+      } else if (kind === 'embers') {
+        pos[i*3] = 13.5 + (Math.random() - 0.5) * 5; pos[i*3+1] = 0.5 + Math.random() * 2; pos[i*3+2] = 8.5 + (Math.random() - 0.5) * 5
+        vel[i*3] = (Math.random() - 0.5) * 1.4; vel[i*3+1] = 1.6 + Math.random() * 2.4; vel[i*3+2] = (Math.random() - 0.5) * 1.4
+      } else if (kind === 'dust') {
+        pos[i*3] = x; pos[i*3+1] = 0.3 + Math.random() * 10; pos[i*3+2] = z
+        vel[i*3] = 2.2 + Math.random() * 2; vel[i*3+1] = (Math.random() - 0.5) * 0.3; vel[i*3+2] = 0.8
+      } else if (kind === 'bubbles') {
+        pos[i*3] = x * 0.6; pos[i*3+1] = Math.random() * 9; pos[i*3+2] = z * 0.6
+        vel[i*3] = (Math.random() - 0.5) * 0.4; vel[i*3+1] = 1.1 + Math.random() * 1.8; vel[i*3+2] = (Math.random() - 0.5) * 0.4
+      } else {
+        pos[i*3] = x; pos[i*3+1] = 10 + Math.random() * 30; pos[i*3+2] = z
+        vel[i*3] = 0; vel[i*3+1] = -2.4 - Math.random() * 2; vel[i*3+2] = 0
+      }
+    }
+    const geo = new THREE.BufferGeometry()
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    const colors: Record<string, number> = {
+      rain: 0xa8c2d8, fireflies: 0xffe6a0, embers: 0xffa24d, dust: 0xe4d2a8, bubbles: 0xaee7ff, snow: 0xffffff,
+    }
+    const sizes: Record<string, number> = { rain: 0.16, fireflies: 0.5, embers: 0.34, dust: 0.3, bubbles: 0.36, snow: 0.4 }
+    const mat = new THREE.PointsMaterial({
+      color: colors[kind] ?? 0xffffff,
+      size: sizes[kind] ?? 0.3,
+      transparent: true,
+      opacity: kind === 'rain' ? 0.55 : 0.85,
+      depthWrite: false,
+      blending: kind === 'fireflies' || kind === 'embers' || kind === 'bubbles' ? THREE.AdditiveBlending : THREE.NormalBlending,
+      sizeAttenuation: true,
+    })
+    const pts = new THREE.Points(geo, mat)
+    pts.frustumCulled = false
+    weatherGroup.add(pts)
+    weatherPoints = pts
+    weatherPos = pos
+    weatherVel = vel
+    pts.visible = weatherOn
+  }
+
+  /* ---------------------------------------------------------- scene target */
+  function setTarget(spec: SceneSpec, opts?: { immediate?: boolean }) {
+    const p = PRESETS[spec.preset]
+    fromPreset = toPreset
+    toPreset = p
+    transitionT = opts?.immediate ? 1 : 0
+    transitionDur = 1.7
+    bend = 1
+    waterTarget = 4.6 * spec.water
+    pendingProps = [...new Set([...BASE_PROPS, ...spec.props])]
+    buildWeather(p.weather, p.weatherCount)
+    if (opts?.immediate) {
+      mountProps(pendingProps)
+      activeProps = [...pendingProps]
+      waterLevel = waterTarget
+      applyEnvironment(p, Math.max(p.night, userNight))
+    }
+  }
+
+  function applySlug(slug: string | undefined) {
+    if (!slug || !PROPHET_SPECS[slug]) {
+      setTarget({ preset: 'garden', props: [], water: 0 })
+      return
+    }
+    setTarget(PROPHET_SPECS[slug])
+  }
+
+  /* ---------------------------------------------------------- camera */
+  const target = new THREE.Vector3(0, 7.4, 0)
+  let radius = 40
+  let radiusTarget = 36
+  let theta = 0.6
+  let phi = 1.42
+  let autoRotate = true
+  let idleT = 0
+  let dragging = false
+  let moved = 0
+  let lastX = 0
+  let lastY = 0
+  let pinchDist = 0
+  const pointers = new Map<number, { x: number; y: number }>()
+
+  const onPointerDown = (e: PointerEvent) => {
+    canvas.setPointerCapture?.(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    dragging = true
+    moved = 0
+    lastX = e.clientX
+    lastY = e.clientY
+    autoRotate = false
+    idleT = 0
+    canvas.style.cursor = 'grabbing'
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      pinchDist = Math.hypot(a.x - b.x, a.y - b.y)
+    }
+  }
+  const onPointerMove = (e: PointerEvent) => {
+    if (!pointers.has(e.pointerId)) return
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (!dragging) return
+    if (pointers.size === 2) {
+      const [a, b] = [...pointers.values()]
+      const d = Math.hypot(a.x - b.x, a.y - b.y)
+      if (pinchDist > 0) radiusTarget = Math.max(10, Math.min(70, radiusTarget - (d - pinchDist) * 0.12))
+      pinchDist = d
+      return
+    }
+    const dx = e.clientX - lastX
+    const dy = e.clientY - lastY
+    moved += Math.abs(dx) + Math.abs(dy)
+    theta -= dx * 0.006
+    phi = Math.max(0.35, Math.min(1.42, phi + dy * 0.004))
+    lastX = e.clientX
+    lastY = e.clientY
+  }
+  const onPointerUp = (e: PointerEvent) => {
+    pointers.delete(e.pointerId)
+    if (pointers.size === 0) {
+      dragging = false
+      canvas.style.cursor = ''
+      // click (not drag) → pick a tree node
+      if (moved < 8) pickNode(e.clientX, e.clientY)
+    }
+  }
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault()
+    radiusTarget = Math.max(10, Math.min(70, radiusTarget + e.deltaY * 0.03))
+  }
+
+  const raycaster = new THREE.Raycaster()
+  const ndc = new THREE.Vector2()
+  function pickNode(clientX: number, clientY: number) {
+    if (!nodeMeshes.length) return
+    const rect = canvas.getBoundingClientRect()
+    ndc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1)
+    raycaster.setFromCamera(ndc, camera)
+    const hits = raycaster.intersectObjects(nodeMeshes, false)
+    if (!hits.length) return
+    let o: THREE.Object3D | null = hits[0].object
+    while (o && typeof o.userData.prophetIndex !== 'number') o = o.parent
+    if (o && typeof o.userData.prophetIndex === 'number') options.onNodePick?.(o.userData.prophetIndex)
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown)
+  canvas.addEventListener('pointermove', onPointerMove)
+  window.addEventListener('pointerup', onPointerUp)
+  canvas.addEventListener('wheel', onWheel, { passive: false })
+
+  /* ---------------------------------------------------------- resize */
+  const onResize = () => {
+    const w = canvas.clientWidth || 800
+    const h = canvas.clientHeight || 600
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }
+  window.addEventListener('resize', onResize)
+  const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null
+  ro?.observe(canvas)
+  onResize()
+
+  /* ---------------------------------------------------------- animate */
+  const clock = new THREE.Clock()
+  let raf = 0
+  let started = false
+
+  function startLoop() {
+    if (started || disposed) return
+    started = true
+    frame()
+  }
+
+  function frame() {
+    if (disposed) return
+    raf = requestAnimationFrame(frame)
+    const dt = Math.min(0.05, clock.getDelta())
+    elapsed += dt
+    idleT += dt
+    if (idleT > 5) autoRotate = true
+
+    if (introStarted) introT += dt
+    timeU.value = elapsed
+
+    // bend decay
+    bend = Math.max(0, bend - dt / 1.5)
+    bendU.value = smooth(bend) * 0.55
+
+    // transition
+    if (transitionT < 1) {
+      transitionT = Math.min(1, transitionT + dt / transitionDur)
+      const t = smooth(transitionT)
+      const nightTarget = Math.max(lerp(fromPreset.night, toPreset.night, t), userNight)
+      nightShown += (nightTarget - nightShown) * Math.min(1, dt * 2.6)
+      const nMix = nightShown
+      const blended: Preset = {
+        ...toPreset,
+        skyTop: [lerp(fromPreset.skyTop[0], toPreset.skyTop[0], t), lerp(fromPreset.skyTop[1], toPreset.skyTop[1], t), lerp(fromPreset.skyTop[2], toPreset.skyTop[2], t)],
+        skyBottom: [lerp(fromPreset.skyBottom[0], toPreset.skyBottom[0], t), lerp(fromPreset.skyBottom[1], toPreset.skyBottom[1], t), lerp(fromPreset.skyBottom[2], toPreset.skyBottom[2], t)],
+        fog: [lerp(fromPreset.fog[0], toPreset.fog[0], t), lerp(fromPreset.fog[1], toPreset.fog[1], t), lerp(fromPreset.fog[2], toPreset.fog[2], t)],
+        fogDensity: lerp(fromPreset.fogDensity, toPreset.fogDensity, t),
+        sun: [lerp(fromPreset.sun[0], toPreset.sun[0], t), lerp(fromPreset.sun[1], toPreset.sun[1], t), lerp(fromPreset.sun[2], toPreset.sun[2], t)],
+        sunI: lerp(fromPreset.sunI, toPreset.sunI, t),
+        amb: [lerp(fromPreset.amb[0], toPreset.amb[0], t), lerp(fromPreset.amb[1], toPreset.amb[1], t), lerp(fromPreset.amb[2], toPreset.amb[2], t)],
+        ambI: lerp(fromPreset.ambI, toPreset.ambI, t),
+        ground: [lerp(fromPreset.ground[0], toPreset.ground[0], t), lerp(fromPreset.ground[1], toPreset.ground[1], t), lerp(fromPreset.ground[2], toPreset.ground[2], t)],
+        water: [lerp(fromPreset.water[0], toPreset.water[0], t), lerp(fromPreset.water[1], toPreset.water[1], t), lerp(fromPreset.water[2], toPreset.water[2], t)],
+        weather: toPreset.weather,
+        weatherCount: toPreset.weatherCount,
+        night: nMix,
+      }
+      applyEnvironment(blended, nMix)
+      if (transitionT >= 0.42 && pendingProps.join() !== activeProps.join()) {
+        mountProps(pendingProps)
+      }
+    } else {
+      const nightTarget = Math.max(toPreset.night, userNight)
+      nightShown += (nightTarget - nightShown) * Math.min(1, dt * 2.6)
+      applyEnvironment(toPreset, nightShown)
+    }
+
+    // water level ease + ripple
+    waterLevel = lerp(waterLevel, waterTarget, dt * 1.1)
+    water.position.y = waterLevel + Math.sin(elapsed * 0.9) * 0.06 - 0.02
+    // The reference Nuh scene carries its own authored floodwater.
+    const hasRefFlood = activeProps.includes('ark')
+    water.visible = waterLevel > 0.15 && !hasRefFlood
+    const wpos = water.geometry.attributes.position as THREE.BufferAttribute
+    for (let i = 0; i < wpos.count; i++) {
+      const x = waterBase[i*3]
+      const y = waterBase[i*3+1]
+      wpos.setZ(i, Math.sin(x * 0.11 + elapsed * 1.2) * 0.22 + Math.cos(y * 0.16 + elapsed * 0.8) * 0.16)
+    }
+    wpos.needsUpdate = true
+    water.geometry.computeVertexNormals()
+
+    // tree growth + node reveal
+    if (introStarted) {
+      const grow = easeOutCubic(Math.min(1, introT / 3.4))
+      const scaleNow = 0.001 + grow * (TREE_TARGET_SCALE - 0.001)
+      treeGroup.scale.setScalar(scaleNow)
+      treeGroup.rotation.y = -0.25 + Math.sin(elapsed * 0.24) * 0.035
+      if (grow >= 1 && !treeGrounded) {
+        // Empirical grounding: shift by the real rendered bottom.
+        treeGroup.updateMatrixWorld(true)
+        const actual = new THREE.Box3().setFromObject(treeGroup)
+        if (Number.isFinite(actual.min.y)) {
+          treeGroup.position.y += TREE_GROUND - actual.min.y
+          treeGroup.updateMatrixWorld(true)
+        }
+        treeGrounded = true
+      }
+      treeGroup.rotation.z = Math.sin(elapsed * 0.42) * 0.008
+      nodeGroups.forEach((g, i) => {
+        if (!g) return
+        const t0 = 2.9 + i * 0.085
+        const rv = easeOutBack(clamp01((introT - t0) / 0.55))
+        const base = nodeBase[i] ?? g.position
+        g.scale.setScalar(Math.max(0.001, rv))
+        g.position.set(
+          base.x + Math.sin(elapsed * 0.9 + i * 1.7) * 0.03,
+          base.y + Math.sin(elapsed * 1.2 + i * 0.9) * 0.045,
+          base.z + Math.cos(elapsed * 0.8 + i * 1.3) * 0.03
+        )
+        const mats = nodeMaterials[i] || []
+        const isActive = i === activeIndex
+        const pulse = isActive ? 1.2 + Math.sin(elapsed * 3.4) * 0.35 : 0
+        mats.forEach((m) => {
+          m.emissive.setHex(isActive ? 0xffc45a : 0x000000)
+          m.emissiveIntensity = pulse
+        })
+      })
+    }
+
+    // props appear + special motion
+    propGroup.children.forEach((obj) => {
+      const appearAt = (obj.userData.appearAt as number) ?? 0
+      const t = clamp01((transitionT - appearAt) / 0.55)
+      const s = easeOutBack(t)
+      const baseScale = obj.userData.baseScale as THREE.Vector3 | undefined
+      if (baseScale) obj.scale.copy(baseScale).multiplyScalar(Math.max(0.001, s))
+      else obj.scale.setScalar(Math.max(0.001, s))
+      if (obj.userData.propKind === 'whale') {
+        const a = elapsed * 0.14
+        obj.position.set(Math.cos(a) * 40, 1.5 + waterLevel * 0.35 + Math.sin(elapsed * 0.7) * 0.4, Math.sin(a) * 40 - 4)
+        obj.rotation.y = -a + Math.PI / 2
+        obj.rotation.z = Math.sin(elapsed * 0.6) * 0.05
+      } else if (obj.userData.propKind === 'hoopoe') {
+        const a = elapsed * 0.55 + 1.2
+        obj.position.set(33 + Math.cos(a) * 9, 15 + Math.sin(elapsed * 1.4) * 0.9, -28 + Math.sin(a) * 9)
+        obj.rotation.y = -a + Math.PI / 2
+        obj.rotation.z = Math.sin(elapsed * 6.5) * 0.22
+      } else if (obj.userData.propKind === 'ark') {
+        obj.position.y = Math.max(0.3, waterLevel) + 0.55 + Math.sin(elapsed * 0.7) * 0.14
+        obj.rotation.z = Math.sin(elapsed * 0.55) * 0.012
+      } else if (obj.userData.propKind === 'bonfire') {
+        obj.rotation.y = Math.sin(elapsed * 0.15) * 0.03
+      }
+    })
+
+    // bonfire flame flicker (material names from Blender)
+    propGroup.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const mat = mesh.material as THREE.MeshStandardMaterial
+      if (!mat || !mat.name) return
+      if (mat.name.includes('flame')) {
+        const s = 0.9 + Math.sin(elapsed * 9 + mesh.id) * 0.09
+        mesh.scale.set(s, 1 + Math.sin(elapsed * 11 + mesh.id) * 0.12, s)
+      }
+    })
+
+    // clouds drift as one vast bank, each cloud breathing slightly
+    cloudGroup.rotation.y = elapsed * 0.0032
+    cloudGroup.position.x = Math.sin(elapsed * 0.01) * 5
+    cloudGroup.position.z = Math.cos(elapsed * 0.008) * 5
+    cloudGroup.children.forEach((c, i) => {
+      const baseY = typeof c.userData.baseY === 'number' ? c.userData.baseY : (c.userData.baseY = c.position.y)
+      c.position.y = baseY + Math.sin(elapsed * 0.22 + i * 1.3) * 1.3
+      c.rotation.y = Math.sin(elapsed * 0.025 + i) * 0.08
+    })
+
+    // animals settle
+    animalGroup.position.y = Math.sin(elapsed * 0.6) * 0.015
+
+    // sun / moon float
+    sunGroup.position.y = 43 + Math.sin(elapsed * 0.08) * 1.6
+    moonGroup.position.y = 48 + Math.sin(elapsed * 0.1 + 2) * 1.6
+    stars.rotation.y = elapsed * 0.004
+
+    // weather
+    if (weatherPoints && weatherPos && weatherVel && weatherOn) {
+      const pos = weatherPos
+      const vel = weatherVel
+      const n = pos.length / 3
+      const kind = weatherKind
+      for (let i = 0; i < n; i++) {
+        let x = pos[i*3] + vel[i*3] * dt
+        let y = pos[i*3+1] + vel[i*3+1] * dt
+        let z = pos[i*3+2] + vel[i*3+2] * dt
+        if (kind === 'rain') {
+          if (y < 0.2) { y = 34 + Math.random() * 18; const a = Math.random() * Math.PI * 2; const r = Math.random() * 70; x = Math.cos(a) * r; z = Math.sin(a) * r }
+        } else if (kind === 'fireflies') {
+          if (y < 0.6 || y > 10) vel[i*3+1] *= -1
+          if (x > 40 || x < -40) vel[i*3] *= -1
+          if (z > 40 || z < -40) vel[i*3+2] *= -1
+        } else if (kind === 'embers') {
+          if (y > 14) { y = 0.8; x = 13.5 + (Math.random() - 0.5) * 4; z = 8.5 + (Math.random() - 0.5) * 4 }
+        } else if (kind === 'dust') {
+          if (x > 70) { x = -70; z = (Math.random() - 0.5) * 120 }
+          if (y > 12) y = 0.4
+        } else if (kind === 'bubbles') {
+          if (y > 12) { y = 0.3; const a = Math.random() * Math.PI * 2; const r = Math.random() * 40; x = Math.cos(a) * r; z = Math.sin(a) * r }
+        } else if (kind === 'snow') {
+          if (y < 0.2) { y = 30; x = (Math.random() - 0.5) * 80; z = (Math.random() - 0.5) * 80 }
+        }
+        pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z
+      }
+      const attr = weatherPoints.geometry.attributes.position as THREE.BufferAttribute
+      attr.needsUpdate = true
+      weatherPoints.visible = true
+    } else if (weatherPoints) {
+      weatherPoints.visible = false
+    }
+
+    // camera
+    if (autoRotate && !dragging) theta += dt * 0.025
+    radius = lerp(radius, radiusTarget, dt * 2.4)
+    const sx = Math.sin(phi) * Math.sin(theta)
+    const sy = Math.cos(phi)
+    const sz = Math.sin(phi) * Math.cos(theta)
+    camera.position.set(target.x + sx * radius, target.y + sy * radius, target.z + sz * radius)
+    camera.lookAt(target)
+
+    renderer.render(scene, camera)
+  }
+
+  /* ---------------------------------------------------------- start */
+  // Load the core world first so the reference tree/landscape appears fast.
+  const coreAssets = Promise.all([
+    landPromise, treePromise, cloudsPromise, sunPromise, moonPromise, animalsPromise,
+  ])
+  // Prophet-specific authored scenes (Nuh/Sulayman) load in background.
+  const sceneAssets = Promise.all([
+    arkPromise, palacePromise, cavePromise, bonfirePromise, wellPromise, whalePromise, hoopoePromise,
+  ])
+
+  coreAssets.then(() => {
+    if (disposed) return
+    options.onProgress?.(100, 'Entering the world')
+    buildWeather(toPreset.weather, toPreset.weatherCount)
+    applyEnvironment(toPreset, Math.max(toPreset.night, userNight))
+    introStarted = true
+    options.onReady?.(handle)
+    startLoop()
+    // Mount once the relevant scene is ready (may already be ready).
+    void sceneAssets.then(() => {
+      if (disposed) return
+      mountProps(pendingProps)
+      activeProps = [...pendingProps]
+    })
+  }).catch(() => {
+    if (disposed) return
+    introStarted = true
+    options.onReady?.(handle)
+    startLoop()
+  })
+
+  // render the sky immediately behind the loading veil
+  startLoop()
+
+  /* ---------------------------------------------------------- handle */
+  const handle: WorldHandleLike = {
+    setScene(name: string) {
+      const alias = SCENE_ALIASES[name]
+      if (!alias) return
+      setTarget({ preset: alias.preset, props: BASE_PROPS, water: alias.water ?? 0 })
+      radiusTarget = 36
+    },
+    setProphet(slug: string | undefined) {
+      applySlug(slug)
+      radiusTarget = slug ? 26 : 36
+      idleT = 0
+    },
+    setActiveIndex(index: number) {
+      activeIndex = Math.max(-1, Math.min(24, index))
+    },
+    setTimeOfDay(t: number) {
+      userNight = clamp01(t)
+    },
+    setWeather(enabled: boolean) {
+      weatherOn = enabled
+      if (weatherPoints) weatherPoints.visible = enabled
+    },
+    resetView() {
+      theta = 0.6
+      phi = 1.42
+      radiusTarget = 36
+      autoRotate = true
+    },
+    dispose() {
+      disposed = true
+      cancelAnimationFrame(raf)
+      window.removeEventListener('resize', onResize)
+      window.removeEventListener('pointerup', onPointerUp)
+      canvas.removeEventListener('pointerdown', onPointerDown)
+      canvas.removeEventListener('pointermove', onPointerMove)
+      canvas.removeEventListener('wheel', onWheel)
+      ro?.disconnect()
+      starGeo.dispose()
+      starMat.dispose()
+      waterGeo.dispose()
+      waterMat.dispose()
+      disposeWeather()
+      // merged geometry is ours to free; source GLB geometry stays cached
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (m.isMesh && m.userData.merged) m.geometry.dispose()
+      })
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        if (!m.isMesh) return
+        const mats = Array.isArray(m.material) ? m.material : [m.material]
+        mats.forEach((x) => { if (x?.userData?.__cloned) x.dispose() })
+      })
+      renderer.dispose()
+    },
+  }
+
+  /* Debug handle for QA — lets us inspect and steer the live scene from Playwright. */
+  function dbgBounds(o: THREE.Object3D | undefined) {
+    if (!o) return null
+    o.updateMatrixWorld(true)
+    const box = new THREE.Box3().setFromObject(o)
+    const size = new THREE.Vector3(); const center = new THREE.Vector3()
+    box.getSize(size); box.getCenter(center)
+    return {
+      min: box.min.toArray().map((n) => +n.toFixed(3)),
+      max: box.max.toArray().map((n) => +n.toFixed(3)),
+      size: size.toArray().map((n) => +n.toFixed(3)),
+      center: center.toArray().map((n) => +n.toFixed(3)),
+    }
+  }
+
+  ;(window as unknown as Record<string, unknown>).__pws = {
+    scene,
+    camera,
+    renderer,
+    sunLight,
+    hemi,
+    ambient,
+    getState: () => ({
+      calls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      cam: camera.position.toArray().map((n) => +n.toFixed(2)),
+      target: target.toArray(),
+      fog: (scene.fog as THREE.FogExp2).density,
+      skyTop: skyUniforms.topColor.value.getHexString(),
+      skyBottom: skyUniforms.bottomColor.value.getHexString(),
+      sun: sunLight.intensity,
+      exposure: renderer.toneMappingExposure,
+      treeScale: treeGroup.scale.x,
+      nodes: nodeGroups.filter(Boolean).length,
+      props: propGroup.children.length,
+      children: scene.children.map((c) => `${c.type}:${c.name || '?'}:${c.children.length}`),
+    }),
+    setExposure: (v: number) => { renderer.toneMappingExposure = v },
+    setSun: (v: number) => { sunLight.intensity = v },
+    setCam: (x: number, y: number, z: number) => { camera.position.set(x, y, z); camera.lookAt(target) },
+    hide: (name: string) => { const o = scene.getObjectByName(name); if (o) o.visible = false; return !!o },
+    treeBounds: () => dbgBounds(treeGroup),
+    treeDebug: () => ({
+      treeRootMinY,
+      treeGroupPosY: treeGroup.position.y,
+      treeGroupScaleX: treeGroup.scale.x,
+      treeGround: TREE_GROUND,
+      treeTargetScale: TREE_TARGET_SCALE,
+      introStarted,
+      introT,
+    }),
+    treeLocalBounds: () => {
+      const clone = treeGroup.clone(true)
+      clone.scale.setScalar(1); clone.position.set(0,0,0); clone.rotation.set(0,0,0)
+      clone.updateMatrixWorld(true)
+      return dbgBounds(clone)
+    },
+    landscapeBounds: () => dbgBounds(landGroup),
+    treePos: () => treeGroup.position.toArray(),
+    list: () => {
+      const out: string[] = []
+      scene.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) {
+          const m = o as THREE.Mesh
+          out.push(`${o.name || m.geometry.type}|${m.material instanceof THREE.Material ? m.material.type : 'multi'}|${m.position.toArray().map((n) => n.toFixed(1)).join(',')}`)
+        }
+      })
+      return out
+    },
+  }
+
+  return handle
+}

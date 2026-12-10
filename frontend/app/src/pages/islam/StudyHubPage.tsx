@@ -4,6 +4,7 @@ import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
+import ListenButton from './ListenButton'
 
 /**
  * Study Hub — the guide's 210 modules in 6 levels (§18): adaptive
@@ -77,6 +78,11 @@ export function StudyHubPage() {
         </p>
         <div className="studyhub-hero-actions">
           <a href="#placement" className="islam-btn primary"><Icon name="compass" size={15} /> Take the placement test</a>
+          <ListenButton
+            className="islam-btn ghost light"
+            label="Listen to the guide"
+            text={`Welcome to the Study Hub. Six levels, two hundred and ten lessons, from Foundations to History and Civilization. Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. Level four, the Quran: revelation, compilation, recitation and tafsir. Level five, the Prophets: why prophets were sent, and their stories. Level six, History and Civilization: from Arabia to Hausaland, fourteen hundred years. Take the placement test to find your starting point, then work through each level, sit the twenty-question exam, and earn a certificate. Every claim is labelled Quran, hadith or tradition, and your progress saves to your profile.`}
+          />
           <Link to="/islam/prophets" className="islam-btn ghost light"><Icon name="users" size={15} /> 25 Prophets</Link>
           <Link to="/islam/sirah" className="islam-btn ghost light"><Icon name="route" size={15} /> Seerah timeline</Link>
         </div>

@@ -512,11 +512,35 @@ export default {
       const edge = caches.default;
       const hit = await edge.match(cacheKey);
       if (hit) return hit;
+      // Deepgram Aura-2 (documentary voices: orion, atlas, arcas, zeus, …).
+      // Voice ids of the form aura-<speaker> are served by the [ai] binding.
+      if (/^aura-/.test(voice)) {
+        if (!env.AI) return new Response('AI binding not configured', { status: 503 });
+        try {
+          const stream = await env.AI.run('@cf/deepgram/aura-2-en', {
+            text,
+            speaker: voice.slice('aura-'.length),
+            encoding: 'mp3',
+          });
+          const body = await new Response(stream).arrayBuffer();
+          const resp = new Response(body, {
+            headers: {
+              'content-type': 'audio/mpeg',
+              'cache-control': 'public, max-age=86400',
+              'access-control-allow-origin': '*',
+            },
+          });
+          ctx.waitUntil(edge.put(cacheKey, resp.clone()));
+          return resp;
+        } catch (e) {
+          return new Response('aura tts failed: ' + (e && e.message ? e.message : e), { status: 502 });
+        }
+      }
       const upstream = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(text)}`;
       try {
         const r = await fetch(upstream, {
           headers: {
-            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML/605.1.15 Safari/604.1)',
             'Referer': 'https://translate.google.com/',
           },
         });
@@ -535,6 +559,7 @@ export default {
         return new Response('tts failed', { status: 502 });
       }
     }
+
     // The public entry point is the SPA (sign-in modal, guide dock, theme
     // toggle, dashboard). The Django homepage remains at /django-home/.
     // Service worker must be served from the origin root to control /app/.

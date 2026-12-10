@@ -1,37 +1,38 @@
 import { useEffect, useRef, useState } from 'react'
 import type { SceneKind } from './prophetsData'
+import { assetUrl } from './storyLoader'
 
 /**
  * Living scene backdrops for prophet stories. Renders a Three.js canvas
  * (procedural landscape per scene kind: garden, flood, dunes, fire,
- * sea…) when WebGL is available; otherwise falls back to a rich CSS
- * gradient scene. Images are Unsplash nature photography (no faces,
- * no depictions — landscape/light only, per the guide's rules).
+ * sea…) when WebGL is available; otherwise falls back to the local
+ * photography library. Every image is served from our own /art/photos
+ * bundle: no third-party requests, no faces, landscape and light only.
  */
 const SCENE_IMAGES: Record<string, string> = {
-  garden: 'https://images.unsplash.com/photo-1501854140801-50d01698950b?auto=format&fit=crop&w=1600&q=70',
-  stars: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?auto=format&fit=crop&w=1600&q=70',
-  flood: 'https://images.unsplash.com/photo-1439405326854-014607f694d7?auto=format&fit=crop&w=1600&q=70',
-  dunes: 'https://images.unsplash.com/photo-1509316785289-025f5b846b35?auto=format&fit=crop&w=1600&q=70',
-  mountain: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=70',
-  fire: 'https://images.unsplash.com/photo-1475776408506-9c5371e97a068?auto=format&fit=crop&w=1600&q=70',
-  night: 'https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1600&q=70',
-  spring: 'https://images.unsplash.com/photo-1436262513933-a0b06755c784?auto=format&fit=crop&w=1600&q=70',
-  well: 'https://images.unsplash.com/photo-1547234935-80c7145ec969?auto=format&fit=crop&w=1600&q=70',
-  healing: 'https://images.unsplash.com/photo-1504893524553-b855bce32c67?auto=format&fit=crop&w=1600&q=70',
-  scales: 'https://images.unsplash.com/photo-1473188588951-666fce8e7c68?auto=format&fit=crop&w=1600&q=70',
-  sea: 'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?auto=format&fit=crop&w=1600&q=70',
-  mount: 'https://images.unsplash.com/photo-1454496522488-7a8e488e8606?auto=format&fit=crop&w=1600&q=70',
-  birds: 'https://images.unsplash.com/photo-1444464666168-49d633b86797?auto=format&fit=crop&w=1600&q=70',
-  palace: 'https://images.unsplash.com/photo-1564507592333-c60657eea523?auto=format&fit=crop&w=1600&q=70',
-  sunrise: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?auto=format&fit=crop&w=1600&q=70',
-  palms: 'https://images.unsplash.com/photo-1547235001-d703406d3f17?auto=format&fit=crop&w=1600&q=70',
-  deepsea: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?auto=format&fit=crop&w=1600&q=70',
-  lamp: 'https://images.unsplash.com/photo-1519710164239-da123dc03ef4?auto=format&fit=crop&w=1600&q=70',
-  purity: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=70',
-  claybirds: 'https://images.unsplash.com/photo-1480044965905-02098d419e96?auto=format&fit=crop&w=1600&q=70',
-  hira: 'https://images.unsplash.com/photo-1512632578888-169bbbc64f33?auto=format&fit=crop&w=1600&q=70',
-  generic: 'https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=1600&q=70',
+  garden: 'art/photos/garden.jpg',
+  stars: 'art/photos/stars.jpg',
+  flood: 'art/photos/flood.jpg',
+  dunes: 'art/photos/dunes.jpg',
+  mountain: 'art/photos/mountain.jpg',
+  fire: 'art/photos/fire.jpg',
+  night: 'art/photos/night.jpg',
+  spring: 'art/photos/spring.jpg',
+  well: 'art/photos/well.jpg',
+  healing: 'art/photos/healing.jpg',
+  scales: 'art/photos/scales.jpg',
+  sea: 'art/photos/sea.jpg',
+  mount: 'art/photos/mount.jpg',
+  birds: 'art/photos/birds.jpg',
+  palace: 'art/photos/palace.jpg',
+  sunrise: 'art/photos/sunrise.jpg',
+  palms: 'art/photos/palms.jpg',
+  deepsea: 'art/photos/deepsea.jpg',
+  lamp: 'art/photos/lamp.jpg',
+  purity: 'art/photos/purity.jpg',
+  claybirds: 'art/photos/claybirds.jpg',
+  hira: 'art/photos/hira.jpg',
+  generic: 'art/photos/garden.jpg',
 }
 
 const SKY: Record<string, [string, string, string]> = {
@@ -61,7 +62,7 @@ const SKY: Record<string, [string, string, string]> = {
 }
 
 export function sceneImage(kind: SceneKind): string {
-  return SCENE_IMAGES[kind] ?? SCENE_IMAGES.generic
+  return assetUrl(SCENE_IMAGES[kind] ?? SCENE_IMAGES.generic)
 }
 
 /** CSS fallback scene (also used behind the canvas). */
