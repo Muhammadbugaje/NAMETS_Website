@@ -700,6 +700,150 @@ def quiz_submit(request, quiz_id: int):
 
 
 # ---------------------------------------------------------------------------
+# Study Hub: placement test, level exams, certificates (guide §18)
+# ---------------------------------------------------------------------------
+PLACEMENT_LEVELS = [1, 2, 3, 4, 5, 6]
+
+
+def _placement_questions():
+    """Adaptive placement bank: 30 questions, 5 per level (guide §18)."""
+    from .models import IslamQuiz
+    quiz = IslamQuiz.objects.filter(
+        title__icontains='placement', is_published=True).order_by('-created_at').first()
+    if quiz is None:
+        return []
+    return list(quiz.questions.order_by('order', 'id'))
+
+
+def _placement_step(level, correct):
+    return max(1, min(6, level + (1 if correct else -1)))
+
+
+@router.get('/placement/questions', auth=None)
+def placement_questions(request):
+    """One adaptive question at the requested level (details hidden)."""
+    import random as _random
+    try:
+        level = int(request.GET.get('level') or 3)
+    except (TypeError, ValueError):
+        level = 3
+    level = max(1, min(6, level))
+    bank = [q for q in _placement_questions()
+            if getattr(q, 'difficulty', '') == f'level{level}']
+    if not bank:
+        bank = _placement_questions()
+    if not bank:
+        return {'error': 'placement_unavailable'}
+    q = _random.choice(bank)
+    return {
+        'level': level,
+        'question': {'id': q.pk, 'text': q.text, 'options': q.options, 'order': q.order},
+    }
+
+
+@router.post('/placement/answer', auth=AUTH)
+def placement_answer(request):
+    import json as _json
+    from .models import IslamQuestion
+    try:
+        payload = _json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    try:
+        qid = int(payload.get('question_id'))
+        given = int(payload.get('answer', -1))
+        level = int(payload.get('level') or 3)
+    except (TypeError, ValueError):
+        return {'error': 'invalid_payload'}
+    question = IslamQuestion.objects.filter(pk=qid).first()
+    if question is None:
+        return {'error': 'not_found'}
+    correct = given == question.correct_index
+    return {
+        'correct': correct,
+        'correct_index': question.correct_index,
+        'explanation': question.explanation,
+        'next_level': _placement_step(level, correct),
+    }
+
+
+def _issue_level_certificate(user, level):
+    """Idempotent level certificate: 'course completion' only (guide §18)."""
+    import secrets as _secrets
+    from .models import Certificate
+    existing = Certificate.objects.filter(
+        user=user, kind=Certificate.KIND_PATH,
+        metadata__study_level=level, status__in=('pending', 'approved')).first()
+    if existing:
+        return existing
+    number = f'NAMETS-L{level}-' + _secrets.token_hex(4).upper()
+    return Certificate.objects.create(
+        user=user, kind=Certificate.KIND_PATH, number=number,
+        status=Certificate.STATUS_APPROVED, score=100.0,
+        issued_at=timezone.now(),
+        metadata={'study_level': level, 'course_completion_only': True,
+                  'label': f'Level {level} course completion'})
+
+
+@router.post('/studyhub/level-exam/{level}/submit', auth=AUTH)
+def studyhub_level_exam_submit(request, level: int):
+    """Grade a 20-question level exam (16/20 passes); award certificate."""
+    import json as _json
+    from .models import IslamQuiz, IslamQuizAttempt, IslamUnit
+    if level < 1 or level > 6:
+        return {'error': 'invalid_level'}
+    quiz = IslamQuiz.objects.filter(
+        title__icontains=f'Level {level} exam', is_published=True).order_by('-created_at').first()
+    if quiz is None:
+        return {'error': 'exam_unavailable'}
+    try:
+        payload = _json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    answers = payload.get('answers') if isinstance(payload.get('answers'), list) else []
+    questions = list(quiz.questions.order_by('order', 'id'))
+    if not questions:
+        return {'error': 'empty_quiz'}
+    score, review = 0, []
+    for index, question in enumerate(questions):
+        try:
+            given = int(answers[index]) if index < len(answers) else -1
+        except (TypeError, ValueError):
+            given = -1
+        correct = given == question.correct_index
+        score += int(correct)
+        review.append({'question': question.pk, 'given': given,
+                       'correct_index': question.correct_index,
+                       'correct': correct, 'explanation': question.explanation})
+    total = len(questions)
+    percentage = round(score * 100 / total, 1)
+    passed = score >= 16
+    attempt = IslamQuizAttempt.objects.create(
+        user=request.user, quiz=quiz, score=score, total=total,
+        percentage=percentage, answers=answers, passed=passed)
+    certificate = None
+    if passed:
+        _award_xp(request.user, 50 + score * 2, 'quiz_pass', 'level-exam', f'{level}')
+        cert = _issue_level_certificate(request.user, level)
+        certificate = {'id': cert.pk, 'number': cert.number, 'status': cert.status}
+        # Mark the level's exam unit complete too.
+        unit = IslamUnit.objects.filter(
+            module__slug=f'study-level-{level}', slug=f'level-{level}-exam').first()
+        if unit is not None:
+            from .models import UnitProgress
+            row, _ = UnitProgress.objects.get_or_create(user=request.user, unit=unit)
+            if row.status != 'completed':
+                row.status = 'completed'
+                row.completed_at = timezone.now()
+                row.save()
+    return {
+        'attempt': attempt.pk, 'score': score, 'total': total,
+        'percentage': percentage, 'passed': passed, 'pass_mark': 16,
+        'certificate': certificate, 'review': review,
+    }
+
+
+# ---------------------------------------------------------------------------
 # Memorization plans (guided ḥifẓ): pace → daily chunks, saved to profile
 # ---------------------------------------------------------------------------
 PACE_DAYS = {'beginner': 14, 'intermediate': 7, 'experienced': 3}

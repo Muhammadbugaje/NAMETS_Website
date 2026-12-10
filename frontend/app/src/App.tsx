@@ -56,6 +56,10 @@ const QuranScience = lazy(() => import('./pages/islam/QuranScience'))
 const HadithIndex = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithIndex })))
 const HadithCollectionPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithCollectionPage })))
 const HadithDetailPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithDetailPage })))
+const ProphetsIndex = lazy(() => import('./pages/islam/ProphetsPage').then((m) => ({ default: m.ProphetsIndex })))
+const ProphetStoryPage = lazy(() => import('./pages/islam/ProphetsPage').then((m) => ({ default: m.ProphetStoryPage })))
+const SirahPage = lazy(() => import('./pages/islam/SirahPage'))
+const StudyHubPage = lazy(() => import('./pages/islam/StudyHubPage').then((m) => ({ default: m.StudyHubPage })))
 const Duas = lazy(() => import('./pages/islam/Duas'))
 const LearnIndex = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnIndex })))
 const LearnPathPage = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnPathPage })))
@@ -160,6 +164,10 @@ export default function App() {
           <Route path="hadith" element={<HadithIndex />} />
           <Route path="hadith/:collection" element={<HadithCollectionPage />} />
           <Route path="hadith/:collection/:number" element={<HadithDetailPage />} />
+          <Route path="prophets" element={<ProphetsIndex />} />
+          <Route path="prophets/:slug" element={<ProphetStoryPage />} />
+          <Route path="sirah" element={<SirahPage />} />
+          <Route path="studyhub" element={<StudyHubPage />} />
           <Route path="duas" element={<Duas />} />
           <Route path="learn" element={<LearnIndex />} />
           <Route path="memorize/:surah" element={<MemorizePage />} />

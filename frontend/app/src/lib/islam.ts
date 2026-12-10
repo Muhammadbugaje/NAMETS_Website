@@ -267,6 +267,12 @@ export const apiIslam = {
   duas: (category = '', q = '') => get<{ count: number; results: Dua[] }>(`/islam/duas?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`),
   paths: () => get<{ results: LearningPath[] }>('/islam/learn/paths'),
   path: (slug: string) => get<LearningPath>(`/islam/learn/paths/${slug}`),
+  placementQuestion: (level: number) =>
+    get<{ level: number; question: { id: number; text: string; options: string[]; order: number } | null }>(
+      `/islam/placement/questions?level=${level}`),
+  placementAnswer: (questionId: number, answer: number, level: number) =>
+    post<{ correct: boolean; correct_index: number; explanation: string; next_level: number }>(
+      '/islam/placement/answer', { question_id: questionId, answer, level }),
   progress: () => get<IslamProgress>('/islam/progress', true),
   markUnit: (moduleSlug: string, unitSlug: string, status: 'in_progress' | 'completed' = 'completed') =>
     post<{ saved: boolean; status: string; xp: number; streak: number }>(

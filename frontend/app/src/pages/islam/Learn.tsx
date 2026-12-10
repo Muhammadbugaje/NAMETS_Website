@@ -20,6 +20,20 @@ export function LearnIndex() {
         quiz, and can earn a certificate. Sign in to have your progress saved.
       </p>
 
+      <article className="path-card studyhub-banner" style={{ marginBottom: 16 }}>
+        <div>
+          <span className="islam-hero-kicker">210 modules · 6 levels · placement test</span>
+          <h2 style={{ marginTop: 8 }}>The Study Hub</h2>
+          <p>Foundations → Beliefs → Worship → Qur’an → Prophets → History. The placement test finds your level; exams earn certificates. All saved to your profile.</p>
+          <div style={{ marginTop: 14 }}>
+            <Link to="/islam/studyhub" className="islam-btn primary">
+              Open the Study Hub <Icon name="arrow-right" size={15} />
+            </Link>
+          </div>
+        </div>
+        <div className="path-side"><b>6</b><span>levels</span><b>210</b><span>modules</span></div>
+      </article>
+
       {paths.loading && <div className="skeleton" style={{ height: 190 }} />}
 
       {paths.data?.results.map((p) => (

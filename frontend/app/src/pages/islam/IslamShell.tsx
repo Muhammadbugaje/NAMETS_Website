@@ -6,13 +6,11 @@ const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
   { to: '/islam', label: 'Hub', icon: 'sparkle', end: true },
   { to: '/islam/quran', label: 'Quran', icon: 'book-open' },
   { to: '/islam/hadith', label: 'Hadith', icon: 'scroll' },
-  { to: '/islam/duas', label: 'Duas', icon: 'hands' },
-  { to: '/islam/learn', label: 'Learn', icon: 'graduation' },
-  { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
   { to: '/islam/prophets', label: 'Prophets', icon: 'users' },
-  { to: '/islam/tauheed', label: 'Tauheed', icon: 'compass' },
-  { to: '/islam/fiqh', label: 'Fiqh', icon: 'scale' },
-  { to: '/islam/tajweed', label: 'Tajweed', icon: 'wave' },
+  { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
+  { to: '/islam/duas', label: 'Duas', icon: 'hands' },
+  { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
+  { to: '/islam/learn', label: 'Paths', icon: 'compass' },
   { to: '/islam/sources', label: 'Sources', icon: 'info' },
 ]
 

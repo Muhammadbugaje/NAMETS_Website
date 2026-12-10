@@ -5,7 +5,7 @@ type IconName =
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
   | 'chevron-down' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
-  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic'
+  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave'
 
 const paths: Record<IconName, JSX.Element> = {
   'book-open': <><path d="M12 6.5C10.5 5.2 8.6 4.5 6.5 4.5H3v13h3.5c2.1 0 4 .7 5.5 2 1.5-1.3 3.4-2 5.5-2H21v-13h-3.5c-2.1 0-4 .7-5.5 2Z" /><path d="M12 6.5v13" /></>,
@@ -42,6 +42,11 @@ const paths: Record<IconName, JSX.Element> = {
   download: <><path d="M12 4v11M7 11l5 5 5-5" /><path d="M4 19h16" /></>,
   expand: <><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></>,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
+  sliders: <><path d="M5 7h9M18 7h1M5 17h3M12 17h7" /><circle cx="16" cy="7" r="2.4" /><circle cx="10" cy="17" r="2.4" /><path d="M5 12h14" /></>,
+  volume: <><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" /><path d="M15.5 9.5a3.8 3.8 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" /></>,
+  tree: <><path d="M12 21v-7" /><path d="M12 14C12 10 9 9 5.5 9c0 4 2.5 6 6.5 5ZM12 14c0-4 3-5 6.5-5 0 4-2.5 6-6.5 5ZM12 14c0-5 0-8 0-12 3 1.5 4.5 4 4.5 7" /><path d="M5 9c0-3 2-5 5.5-5" /></>,
+  ark: <><path d="M4 16c2 0 3-1 4-2l1.5 2h5L16 14c1 1 2 2 4 2v2.5H4Z" /><path d="M6 14V9.5h12V14M12 9.5V6M9 6h6" /></>,
+  cave: <><path d="M3 20c2-9 5-14 9-14s7 5 9 14" /><path d="M9.5 20c.5-5.5 1.3-8 2.5-8s2 2.5 2.5 8" /></>,
 }
 
 export default function Icon({
