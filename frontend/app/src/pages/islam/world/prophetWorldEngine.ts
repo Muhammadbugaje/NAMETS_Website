@@ -49,13 +49,13 @@ interface Preset {
 
 /** Reference tree presentation: larger than the authored diorama, resting on
  * the ground, while keeping every label/node mesh intact. */
-const TREE_TARGET_SCALE = 4.2
+const TREE_TARGET_SCALE = 4.8
 const TREE_GROUND = 0.02
 /** Scale up the authored diorama + props around the enlarged tree. */
-const WORLD_SCALE = 4.2
+const WORLD_SCALE = 6
 const CAMERA_TARGET_Y = 4.4
-const CAMERA_RADIUS = 52
-const CAMERA_PROPHET_RADIUS = 42
+const CAMERA_RADIUS = 24
+const CAMERA_PROPHET_RADIUS = 20
 
 const PRESETS = {
   garden:   { skyTop: [0.46,0.72,0.94], skyBottom: [0.68,0.82,0.90], fog: [0.68,0.80,0.84], fogDensity: 0.006, sun: [1.0,0.94,0.82], sunI: 2.6, amb: [0.55,0.70,0.72], ambI: 1.05, ground: [0.42,0.62,0.34], water: [0.24,0.52,0.56], weather: 'fireflies', weatherCount: 90, night: 0.05 },
@@ -337,7 +337,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   renderer.toneMappingExposure = 1.05
 
   const scene = new THREE.Scene()
-  const camera = new THREE.PerspectiveCamera(42, (canvas.clientWidth || 800) / (canvas.clientHeight || 600), 0.5, 900)
+  const camera = new THREE.PerspectiveCamera(52, (canvas.clientWidth || 800) / (canvas.clientHeight || 600), 0.5, 1200)
 
   /* ---------------------------------------------------------- sky */
   const skyUniforms = {
@@ -437,6 +437,54 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   /* ---------------------------------------------------------- world groups */
   const worldGroup = new THREE.Group()
   scene.add(worldGroup)
+
+  /* Vast horizon: the authored diorama stays intact at the centre, but it is
+     no longer contained on an otherwise empty round dish. Full-screen land,
+     distant relief and horizon detail extend well past the diorama. */
+  const vastGroup = new THREE.Group(); worldGroup.add(vastGroup)
+  const vastGroundMat = new THREE.MeshStandardMaterial({ color: srgb(0.55, 0.50, 0.38), roughness: 0.96, metalness: 0.02 })
+  const vastGround = new THREE.Mesh(new THREE.PlaneGeometry(720, 720, 1, 1), vastGroundMat)
+  vastGround.rotation.x = -Math.PI / 2
+  vastGround.position.y = -0.12
+  vastGround.receiveShadow = true
+  vastGroup.add(vastGround)
+
+  const horizonStone = new THREE.MeshStandardMaterial({ color: srgb(0.45, 0.43, 0.36), roughness: 0.98 })
+  const horizonDune = new THREE.MeshStandardMaterial({ color: srgb(0.66, 0.54, 0.36), roughness: 1 })
+  const horizonRock = new THREE.MeshStandardMaterial({ color: srgb(0.30, 0.34, 0.28), roughness: 0.96 })
+  const horizonGold = new THREE.MeshStandardMaterial({ color: srgb(0.72, 0.62, 0.42), roughness: 0.82 })
+  for (let i = 0; i < 42; i++) {
+    const a = (i / 42) * Math.PI * 2 + (i % 3) * 0.11
+    const r = 48 + (i % 7) * 15 + Math.random() * 12
+    const kind = i % 9
+    const h = 5 + (i % 5) * 2.8 + Math.random() * 4
+    let mesh: THREE.Mesh
+    if (kind === 0 || kind === 1 || kind === 2) {
+      // Distant square pyramids, like the authored pyramids but on the horizon.
+      mesh = new THREE.Mesh(new THREE.ConeGeometry(5.5 + Math.random() * 4, h + 4, 4, 1), horizonGold)
+      mesh.rotation.y = Math.PI / 4
+    } else if (kind === 3 || kind === 4 || kind === 5) {
+      // Rocky mountain spurs.
+      mesh = new THREE.Mesh(new THREE.ConeGeometry(7 + Math.random() * 6, h + 5, 7, 1), horizonRock)
+      mesh.scale.z = 1.4 + Math.random() * 1.8
+    } else {
+      // Low dunes and ruin shoulders, spaced across the whole horizon.
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), horizonDune)
+      mesh.scale.set(8 + Math.random() * 14, 1.1 + Math.random() * 1.5, 5 + Math.random() * 9)
+    }
+    mesh.position.set(Math.cos(a) * r, h * 0.24 - 0.1, Math.sin(a) * r)
+    mesh.rotation.y += a
+    mesh.receiveShadow = true
+    vastGroup.add(mesh)
+  }
+
+  // A second faint stone ring marks vast travel space without adding costly
+  // hidden scenery; distant clouds/sun/moon complete the horizon.
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(42, 0.12, 4, 96), horizonStone)
+  ring.rotation.x = Math.PI / 2
+  ring.position.y = -0.04
+  vastGroup.add(ring)
+
   const landGroup = new THREE.Group(); worldGroup.add(landGroup); landGroup.scale.setScalar(WORLD_SCALE)
   const cloudGroup = new THREE.Group(); worldGroup.add(cloudGroup)
   const animalGroup = new THREE.Group(); worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
