@@ -11,7 +11,7 @@ log = logging.getLogger('namets.security')
 
 def _connect_src():
     """connect-src including the configured Supabase project (auth + API)."""
-    hosts = ["'self'", 'https://api.aladhan.com', 'https://api.alquran.cloud']
+    hosts = ["'self'", 'blob:', 'https://api.aladhan.com', 'https://api.alquran.cloud']
     supabase = (getattr(settings, 'SUPABASE_URL', '') or '').rstrip('/')
     if supabase:
         hosts.append(supabase)
@@ -23,9 +23,10 @@ def csp_header():
         "default-src 'self'; "
         "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org; "
         "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
         "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
+        "worker-src 'self' blob:; "
         f"connect-src {_connect_src()}; "
         "frame-src 'self' https://www.youtube.com https://www.google.com https://docs.google.com; "
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
