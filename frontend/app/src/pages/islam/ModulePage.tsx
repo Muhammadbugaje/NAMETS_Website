@@ -370,7 +370,16 @@ export function UnitPage() {
         return null
       })}
 
-      {l.quiz && <LessonQuiz quizId={l.quiz.id} />}
+      {l.quiz && (
+        <LessonQuiz
+          quizId={l.quiz.id}
+          next={nextUnit
+            ? { href: `/islam/lesson/${l.module.slug}/${nextUnit.slug}`, label: nextUnit.title }
+            : nextModule
+              ? { href: `/islam/${nextModule.slug}`, label: nextModule.title }
+              : null}
+        />
+      )}
 
       <section className={`lesson-complete${done ? ' is-done' : ''}`}>
         <div>

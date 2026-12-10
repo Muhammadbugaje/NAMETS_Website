@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { apiIslam, QuizPayload, QuizResult } from '../../lib/islam'
 import Icon from './Icon'
 
@@ -7,7 +8,10 @@ import Icon from './Icon'
  * returns the score, the correct choices and each explanation. A pass also
  * completes the lesson server-side, so the XP cannot be lost on refresh.
  */
-export default function LessonQuiz({ quizId }: { quizId: number }) {
+export default function LessonQuiz({ quizId, next }: {
+  quizId: number
+  next?: { href: string; label: string } | null
+}) {
   const [quiz, setQuiz] = useState<QuizPayload | null>(null)
   const [answers, setAnswers] = useState<number[]>([])
   const [result, setResult] = useState<QuizResult | null>(null)
@@ -118,10 +122,17 @@ export default function LessonQuiz({ quizId }: { quizId: number }) {
                 : `You need ${result.pass_mark}% to pass. Review the explanations and try again.`}
             </span>
           </div>
-          <button type="button" className="islam-btn ghost"
-                  onClick={() => { setAnswers([]); setResult(null) }}>
-            Try again
-          </button>
+          <div className="lesson-quiz-result-actions">
+            {result.passed && next && (
+              <Link to={next.href} className="islam-btn primary lesson-quiz-next">
+                Next: {next.label} <Icon name="arrow-right" size={16} />
+              </Link>
+            )}
+            <button type="button" className="islam-btn ghost"
+                    onClick={() => { setAnswers([]); setResult(null) }}>
+              Try again
+            </button>
+          </div>
         </div>
       ) : (
         <div className="lesson-quiz-actions">

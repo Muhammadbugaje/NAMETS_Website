@@ -4,10 +4,12 @@ type IconName =
   | 'book-open' | 'scroll' | 'route' | 'users' | 'compass' | 'scale' | 'wave'
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
-  | 'chevron-down' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
-  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave'
+  | 'chevron-down' | 'chevron-up' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
+  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave' | 'stop' | 'more'
 
 const paths: Record<IconName, JSX.Element> = {
+  stop: <rect x="6" y="6" width="12" height="12" rx="2.5" />,
+  more: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>,
   'book-open': <><path d="M12 6.5C10.5 5.2 8.6 4.5 6.5 4.5H3v13h3.5c2.1 0 4 .7 5.5 2 1.5-1.3 3.4-2 5.5-2H21v-13h-3.5c-2.1 0-4 .7-5.5 2Z" /><path d="M12 6.5v13" /></>,
   scroll: <><path d="M6 4h11a2 2 0 0 1 2 2v13a1 1 0 0 0 1 1H8a2 2 0 0 1-2-2V4Z" /><path d="M6 4a2 2 0 0 0-2 2v1h4" /><path d="M9 9h7M9 13h7M9 17h4" /></>,
   route: <><circle cx="6" cy="6" r="2.5" /><circle cx="18" cy="18" r="2.5" /><path d="M8.5 6H14a4 4 0 0 1 0 8H9a4 4 0 0 0 0 8h1" /></>,
@@ -30,6 +32,7 @@ const paths: Record<IconName, JSX.Element> = {
   moon: <><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5Z" /></>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>,
   'chevron-down': <><path d="m6 9 6 6 6-6" /></>,
+  'chevron-up': <><path d="m6 15 6-6 6 6" /></>,
   sparkle: <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></>,
   award: <><circle cx="12" cy="9" r="5" /><path d="m8.5 13.5-2 7 5.5-3 5.5 3-2-7" /></>,
   flame: <><path d="M12 22c4 0 7-2.7 7-6.5 0-3.2-2.2-5.4-4-7.5-.7-.8-1.4-1.7-2-2.5-.6.8-1.3 1.7-2 2.5-1.8 2.1-4 4.3-4 7.5C7 19.3 8 22 12 22Z" /><path d="M12 18c1.7 0 3-1.2 3-2.8 0-1.4-1-2.4-1.8-3.3-.4-.4-.8-.9-1.2-1.4-.4.5-.8 1-1.2 1.4C10 12.8 9 13.8 9 15.2 9 16.8 10.3 18 12 18Z" /></>,

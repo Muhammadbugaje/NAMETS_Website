@@ -81,6 +81,10 @@ export function ExamDetail() {
   return (<>
     <PageHero badge="📝 Exam Centre" title={data?.title || 'Exam'}
       subtitle={data ? `${data.course_name} · ${data.date} · ${data.total_marks} marks` : 'Published results for this exam.'} />
+  <div className="mt-md" style={{ marginBottom: 18 }}>
+    <Link to="/academics/exams" className="btn btn-secondary btn-sm">← Back to Exams</Link>
+  </div>
+
     {error && <p className="text-danger">{error}</p>}
     {!data ? <p>Loading…</p> : (<>
       {data.description && <p className="card-desc" style={{ marginBottom: 16 }}>{data.description}</p>}

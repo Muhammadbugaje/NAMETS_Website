@@ -358,7 +358,7 @@ export default function Academics() {
           {tutorials.map((c) => (
             <div key={c.id} className="glass-card hover-lift card-reveal">
               <div className="card-body">
-                <h3 className="card-title"><Link to={`/academics/courses/${c.slug}`}>{c.name}</Link></h3>
+                <h3 className="card-title"><Link to={`/academics/courses/${c.slug}`} state={{ fromList: '/academics' }}>{c.name}</Link></h3>
                 <p className="card-desc">{c.description}</p>
               </div>
             </div>

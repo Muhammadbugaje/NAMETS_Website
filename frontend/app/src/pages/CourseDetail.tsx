@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 import {
   CourseDetail as Detail, apiCourse, apiCourseEnrollment, apiEnrollTutorial,
 } from '../lib/api'
@@ -8,6 +8,8 @@ import { useAuthModal } from '../components/SignInModal'
 
 export default function CourseDetail() {
   const { slug } = useParams()
+  const location = useLocation()
+  const backTo = ((location.state as { fromList?: string } | null)?.fromList) || '/academics'
   const [c, setC] = useState<Detail | null>(null)
   const [error, setError] = useState('')
   const [enrollMsg, setEnrollMsg] = useState('')
@@ -146,7 +148,7 @@ export default function CourseDetail() {
         )}
 
         <div className="btn-row mt-md">
-          <Link to="/academics" className="btn btn-secondary">← Back to Courses</Link>
+          <Link to={backTo} className="btn btn-secondary">← Back to Courses</Link>
           <Link to={`/academics/courses/${c.slug}/evaluate`} className="btn btn-secondary">⭐ Evaluate tutor</Link>
           <Link to="/dashboard" className="btn btn-secondary">My Dashboard</Link>
         </div>

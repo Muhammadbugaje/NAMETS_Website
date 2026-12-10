@@ -102,7 +102,9 @@ export function ShopItemPage() {
   if (!data) return <p>Loading…</p>
   return (<>
     <div className="shop-detail-page">
-      <Link to="/business" className="back-link"><i className="fas fa-arrow-left"></i> Back to Business</Link>
+      <Link to={data.is_free ? '/business/free-claims' : '/business'} className="back-link">
+        <i className="fas fa-arrow-left"></i> {data.is_free ? 'Back to Free Claims' : 'Back to Business'}
+      </Link>
       <div className="detail-card card-reveal">
         <div className="detail-image">
           {data.image

@@ -29,6 +29,7 @@ interface PlacementState {
   current: { id: number; text: string; options: string[]; order: number } | null
   done: boolean
   placed: number | null
+  nextLevel: number | null
 }
 
 function placementLevel(perLevel: Record<number, { correct: number; total: number }>): number {
@@ -53,12 +54,15 @@ export function StudyHubPage() {
 
   const completedUnits = useMemo(() => new Set(progress.data?.completed_units ?? []), [progress.data])
   const [levelUnits, setLevelUnits] = useState<Record<string, number[]>>({})
+  const [levelPreview, setLevelPreview] = useState<Record<string, string[]>>({})
   useEffect(() => {
     modules.forEach((p) => {
       if (levelUnits[p.slug]) return
       void apiIslam.path(p.slug).then((detail) => {
-        const ids = (detail.modules[0]?.units ?? []).map((u: { id: number }) => u.id)
+        const units = detail.modules[0]?.units ?? []
+        const ids = units.map((u: { id: number }) => u.id)
         setLevelUnits((cur) => ({ ...cur, [p.slug]: ids }))
+        setLevelPreview((cur) => ({ ...cur, [p.slug]: units.slice(0, 3).map((u: { title: string }) => u.title) }))
       }).catch(() => {})
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -68,10 +72,10 @@ export function StudyHubPage() {
   return (
     <div className="islam-fade studyhub">
       <header className="studyhub-hero">
-        <span className="islam-eyebrow">Study Hub · 210 modules · 6 levels</span>
+        <span className="islam-eyebrow">Study Hub · 204 lessons · 6 levels</span>
         <h2>Learn Islam, level by level</h2>
         <p>
-          From complete newcomer to confident student: six levels, 210 lessons, a placement test
+          From complete newcomer to confident student: six levels, 204 lessons, a placement test
           that finds your starting point, exams and certificates along the way — every claim
           labelled Qur&apos;an, ḥadīth or tradition. Your progress, XP and certificates save to your
           profile{user ? '' : ' (sign in to save)'}.
@@ -81,7 +85,7 @@ export function StudyHubPage() {
           <ListenButton
             className="islam-btn ghost light"
             label="Listen to the guide"
-            text={`Welcome to the Study Hub. Six levels, two hundred and ten lessons, from Foundations to History and Civilization. Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. Level four, the Quran: revelation, compilation, recitation and tafsir. Level five, the Prophets: why prophets were sent, and their stories. Level six, History and Civilization: from Arabia to Hausaland, fourteen hundred years. Take the placement test to find your starting point, then work through each level, sit the twenty-question exam, and earn a certificate. Every claim is labelled Quran, hadith or tradition, and your progress saves to your profile.`}
+            text={`Welcome to the Study Hub. Six levels, two hundred and four lessons, from Foundations to History and Civilization. Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. Level four, the Quran: revelation, compilation, recitation and tafsir. Level five, the Prophets: why prophets were sent, and their stories. Level six, History and Civilization: from Arabia to Hausaland, fourteen hundred years. Take the placement test to find your starting point, then work through each level, sit the twenty-question exam, and earn a certificate. Every claim is labelled Quran, hadith or tradition, and your progress saves to your profile.`}
           />
           <Link to="/islam/prophets" className="islam-btn ghost light"><Icon name="users" size={15} /> 25 Prophets</Link>
           <Link to="/islam/sirah" className="islam-btn ghost light"><Icon name="route" size={15} /> Seerah timeline</Link>
@@ -120,9 +124,17 @@ export function StudyHubPage() {
                 <i style={{ width: `${pct}%` }} />
               </div>
               <span className="studyhub-level-meta">{doneCount}/{unitIds.length} lessons · {pct}%</span>
+              {(levelPreview[p.slug]?.length ?? 0) > 0 && (
+                <ul className="studyhub-topics" aria-label={`First lessons in Level ${lvl}`}>
+                  {levelPreview[p.slug].map((t) => <li key={t}><Icon name="check" size={11} /> {t}</li>)}
+                  <li className="studyhub-topics-more">+ {(unitIds.length - 3) > 0 ? unitIds.length - 3 : 0} more lessons</li>
+                </ul>
+              )}
               <div className="studyhub-level-actions">
-                <Link to={`/islam/learn/${p.slug}`} className="islam-btn primary"><Icon name="play" size={14} /> Open level</Link>
-                <Link to={`/islam/learn/${p.slug}#exam`} className="islam-btn ghost">Level {lvl} exam (16/20)</Link>
+                <Link to={`/islam/learn/${p.slug}`} className="islam-btn primary">
+                  <Icon name="play" size={14} /> {doneCount > 0 ? 'Continue level' : 'Start level'}
+                </Link>
+                <Link to={`/islam/learn/${p.slug}#exam`} className="islam-btn ghost">Exam (16/20)</Link>
               </div>
             </article>
           )
@@ -171,7 +183,7 @@ export function StudyHubPage() {
 
 function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
   const [st, setSt] = useState<PlacementState>({
-    level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null,
+    level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null, nextLevel: null,
   })
   const [picked, setPicked] = useState<number | null>(null)
   const [revealed, setRevealed] = useState<{ correct: boolean; correctIndex: number; explanation: string } | null>(null)
@@ -184,7 +196,7 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
     try {
       const r = await apiIslam.placementQuestion(level)
       if (!r.question) throw new Error('no questions')
-      setSt({ level, asked, perLevel, current: r.question, done: false, placed: null })
+      setSt({ level, asked, perLevel, current: r.question, done: false, placed: null, nextLevel: null })
     } catch (e) {
       setError('Placement questions are not seeded yet — run seed_study_hub.')
       setSt((s) => ({ ...s, current: null, done: true }))
@@ -210,12 +222,16 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
       const asked = st.asked + 1
       const done = asked >= 30
       const placed = done ? placementLevel(perLevel) : null
-      setSt({ ...st, perLevel, asked, done, placed: placed ?? st.placed })
+      setSt({ ...st, perLevel, asked, done, placed: placed ?? st.placed, nextLevel: r.next_level })
       if (done) onPlaced?.()
-      else setTimeout(() => void fetchQ(r.next_level, perLevel, asked), 1400)
     } catch (e) {
       setError(String(e))
     } finally { setBusy(false) }
+  }
+
+  function nextQuestion() {
+    if (!st.nextLevel || st.done) return
+    void fetchQ(st.nextLevel, st.perLevel, st.asked)
   }
 
   if (error && !st.current) return <p className="studyhub-error" role="alert">{error}</p>
@@ -224,8 +240,9 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
     const lvl = overrideLevel ?? st.placed ?? 1
     return (
       <div className="placement-done" role="status">
-        <p className="placement-big">You placed at <b>Level {st.placed ?? 1}</b> — {LEVEL_META[st.placed ?? 1]?.name}</p>
-        <p className="studyhub-note">You can start exactly there, or override:</p>
+        <span className="placement-done-badge">Placement complete</span>
+        <p className="placement-big">Start at <b>Level {st.placed ?? 1}</b></p>
+        <p className="studyhub-note">{LEVEL_META[st.placed ?? 1]?.name} — {LEVEL_META[st.placed ?? 1]?.blurb}. You can start exactly there, or override below.</p>
         <div className="quran-seg" role="group" aria-label="Override starting level">
           {[1, 2, 3, 4, 5, 6].map((l) => (
             <button key={l} type="button" aria-pressed={lvl === l} className={lvl === l ? 'active' : ''}
@@ -235,7 +252,7 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
         <div className="studyhub-row">
           <Link to={`/islam/learn/study-level-${lvl}`} className="islam-btn primary">Start Level {lvl}: {LEVEL_META[lvl]?.name}</Link>
           <button type="button" className="islam-btn ghost"
-                  onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null }); void fetchQ(3, {}, 0) }}>
+                  onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null, nextLevel: null }); void fetchQ(3, {}, 0) }}>
             Retake placement
           </button>
         </div>
@@ -275,10 +292,17 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
         </div>
       </fieldset>
       {revealed && (
-        <p className={`placement-feedback ${revealed.correct ? 'ok' : 'bad'}`} role="status">
-          {revealed.correct ? '✓ Correct — climbing a level…' : 'Not quite — stepping down a level…'}{' '}
-          {revealed.explanation}
-        </p>
+        <div className={`placement-reveal ${revealed.correct ? 'ok' : 'bad'}`} role="status">
+          <strong>{revealed.correct ? '✓ Correct' : 'Not quite'}</strong>
+          <p>{revealed.explanation}</p>
+          {!st.done ? (
+            <button type="button" className="islam-btn primary placement-next" onClick={nextQuestion} disabled={busy}>
+              Next question <Icon name="arrow-right" size={16} />
+            </button>
+          ) : (
+            <span className="placement-finishing">Working out your level…</span>
+          )}
+        </div>
       )}
     </div>
   )

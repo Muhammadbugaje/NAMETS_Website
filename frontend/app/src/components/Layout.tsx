@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigationType } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
 import { prefetch, prefetchWhenIdle } from '../lib/cache'
@@ -245,11 +245,15 @@ function NavItem({ item }: { item: NavGroup | NavLink }) {
 
 export default function Layout({ children }: { children: ReactNode }) {
   const [drawer, setDrawer] = useState(false)
-  const { pathname, search } = useLocation()
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { pathname, search } = location
   const navigationType = useNavigationType()
   const urlNow = `${pathname}${search}`
   const urlRef = useRef(urlNow)
   urlRef.current = urlNow
+  /** Suppress automatic navigation scroll resets from being recorded as user scroll. */
+  const scrollSuppressUntil = useRef(0)
   const { user, ready, signOut } = useAuth()
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
@@ -279,29 +283,91 @@ export default function Layout({ children }: { children: ReactNode }) {
   // (POP) returns to that exact spot, fresh navigations land at the top,
   // and in-page query changes (pagination/filters) keep position.
   useEffect(() => {
+    try { window.history.scrollRestoration = 'manual' } catch { /* ignore */ }
+
     let raf = 0
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => rememberScroll(urlRef.current, window.scrollY))
-    }
-    window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      cancelAnimationFrame(raf)
+    const rememberNow = () => {
+      if (Date.now() < scrollSuppressUntil.current) return
       rememberScroll(urlRef.current, window.scrollY)
     }
-  }, [])
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(rememberNow)
+    }
+
+    /* Explicit in-app Back-to-list links must restore, not always scroll top.
+       Browser Back already uses POP; ordinary Links inside the app are PUSH.
+       We mark just those links with location.state.restoreScroll. */
+    const BACK_CLASS = /(^|\s)(back-link|btn-back|bd-back|lf-back-link|pth-reader-back|hadith-nav-list|auth-back-home|back-home)(\s|$)/i
+    const BACK_TEXT = /(^|\s)(back\s+to\b|back\s*$|all\s+\w+|return\s+to\b|prophets\s*$)/i
+    const BACK_ARROW = /^(←|<-|‹|←)\s*/
+    const routerUrl = (a: HTMLAnchorElement): string | null => {
+      const raw = a.getAttribute('href') || ''
+      if (!raw || raw.startsWith('#') || raw.startsWith('mailto:') || raw.startsWith('tel:')) return null
+      let u: URL
+      try { u = new URL(raw, window.location.href) } catch { return null }
+      if (u.origin !== window.location.origin) return null
+      let path = u.pathname
+      const appBase = '/app'
+      if (path.startsWith(appBase + '/')) path = path.slice(appBase.length)
+      else if (path === appBase) path = '/'
+      return `${path}${u.search}${u.hash}`
+    }
+    const isBackLink = (a: HTMLAnchorElement) => {
+      const text = (a.textContent || '').replace(/\s+/g, ' ').trim().replace(BACK_ARROW, '')
+      const cls = String(a.getAttribute('class') || '')
+      return BACK_CLASS.test(cls) || BACK_TEXT.test(text) || /back/i.test(cls)
+    }
+    const onDocClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const target = e.target as Element | null
+      const a = target?.closest?.('a[href]') as HTMLAnchorElement | null
+      if (!a || a.target === '_blank' || a.hasAttribute('download')) return
+      if (!isBackLink(a)) return
+      const dest = routerUrl(a)
+      if (!dest) return
+      // Only take over when there is a remembered list position to restore.
+      const remembered = recallScroll(dest)
+      if (remembered <= 0) return
+      rememberScroll(urlRef.current, window.scrollY)
+      e.preventDefault()
+      e.stopPropagation()
+      navigate(dest, { state: { restoreScroll: true, restoreScrollY: remembered } })
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    document.addEventListener('click', onDocClick, true)
+    const onPopState = () => { scrollSuppressUntil.current = Date.now() + 4500 }
+    window.addEventListener('popstate', onPopState, true)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      document.removeEventListener('click', onDocClick, true)
+      window.removeEventListener('popstate', onPopState, true)
+      cancelAnimationFrame(raf)
+    }
+  }, [navigate])
 
   useEffect(() => {
     setDrawer(false)
     if (window.location.hash) return
+    const url = `${pathname}${search}`
+    const state = (location.state ?? null) as { restoreScroll?: boolean; restoreScrollY?: number } | null
     if (navigationType === 'POP') {
-      restoreScroll(recallScroll(`${pathname}${search}`))
+      const remembered = recallScroll(url)
+      scrollSuppressUntil.current = Date.now() + 4500
+      restoreScroll(remembered, () => { scrollSuppressUntil.current = Date.now() + 80 })
+    } else if (navigationType === 'PUSH' && state?.restoreScroll === true) {
+      const remembered = typeof state.restoreScrollY === 'number' ? state.restoreScrollY : recallScroll(url)
+      scrollSuppressUntil.current = Date.now() + 4500
+      restoreScroll(remembered, () => { scrollSuppressUntil.current = Date.now() + 80 })
     } else if (navigationType === 'PUSH') {
+      // Route resets are navigation, not user scrolling; don't erase the
+      // remembered offsets for either side of the transition.
+      scrollSuppressUntil.current = Date.now() + 250
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }) }
       catch { window.scrollTo(0, 0) }
     }
-  }, [pathname, search, navigationType])
+  }, [pathname, search, navigationType, location.state])
 
   // Mobile menu: lock body scroll while open, close with Escape.
   useEffect(() => {

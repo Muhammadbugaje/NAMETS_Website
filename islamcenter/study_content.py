@@ -1,0 +1,2018 @@
+"""Authored lesson content for the Study Hub.
+
+Each entry is a short, source-labelled explanation of one module's core
+idea. The seeder wraps these notes in a consistent lesson structure
+(evidence, common mistake, practice) so every module teaches something
+specific before its quiz, rather than repeating one generic essay.
+
+Labels follow the guide: [Q] Qur'an, [H] hadith, [T] tradition/history,
+[C] a modern claim to be weighed rather than repeated.
+"""
+
+# ---------------------------------------------------------------------------
+# Level-wide context: used after the module's own note.
+# ---------------------------------------------------------------------------
+LEVEL_DEEP = {
+    1: (
+        "Islam is not a single ritual but a way of orienting the whole of life: "
+        "belief in one God, worship that trains the character, and dealings with "
+        "people that are honest, gentle and just. The Qur'an calls the community "
+        "the middle nation (2:143) — witnesses to moderation, not extravagance. "
+        "The Prophet ﷺ said, “The most complete of believers in faith are those "
+        "with the best character” [H — Sahih al-Bukhari, Sahih Muslim].\n\n"
+        "Beginners often meet a long list of rules before they meet the reasons "
+        "behind them. This level reverses that order. Learn the purpose first: "
+        "mercy, gratitude and accountability; then the practice makes sense. "
+        "Where a ruling differs between schools of law, the difference is a "
+        "mercy of scope, not a contradiction in the religion."
+    ),
+    2: (
+        "Belief in Islam is not a list of sentences to repeat but a way of seeing "
+        "reality: that everything exists because Allah wills it, that the unseen "
+        "is real, and that human choices matter because we are accountable. The "
+        "Qur'an names the six articles of faith together: Allah, His angels, His "
+        "books, His messengers, the Last Day, and divine decree (see 2:177 and "
+        "4:136).\n\n"
+        "Two errors distort this level if left uncorrected. The first is empty "
+        "traditionalism — words without understanding. The second is rationalism "
+        "that trims revelation to what a particular age finds comfortable. The "
+        "scholarly path keeps both: the text is authoritative, and the mind is a "
+        "servant that asks honest questions and waits for evidence."
+    ),
+    3: (
+        "Worship in Islam is a training programme, not a transaction. Wudu teaches "
+        "you that approach matters; prayer trains attention five times a day; "
+        "fasting trains desire; zakat trains attachment to wealth; Hajj trains "
+        "equality and patience. The Qur'an says the prayer restrains from shameful "
+        "and wrong conduct (29:45) — the test of worship is the character it "
+        "leaves behind.\n\n"
+        "Rulings are learned from the Qur'an, the authentic Sunnah, and the "
+        "reasoning of qualified scholars. A learner should know the difference "
+        "between a clear obligation, a recommended act, a disliked act and a "
+        "disputed detail. NAMETS labels these distinctions instead of flattening "
+        "them into one voice."
+    ),
+    4: (
+        "The Qur'an is recited, memorised, written and explained. Each of those "
+        "is a discipline with its own rules. Revelation came in Arabic; the "
+        "written text was preserved in a single standard recension; the meaning "
+        "is carried into other languages by translation, which is an interpretation "
+        "and never a replacement for the Arabic.\n\n"
+        "A careful reader asks three questions of every passage: what do the words "
+        "say, what did the earliest audience understand, and how have qualified "
+        "scholars explained it? Skipping the second and third questions is how "
+        "verses get weaponised out of context. Qur'an 3:7 warns about those who "
+        "chase the ambiguous verses while ignoring the clear foundations."
+    ),
+    5: (
+        "The prophets are a single brotherhood carrying one message: worship Allah "
+        "alone and avoid false gods (21:25). Their stories are not folklore; they "
+        "are revelation given to strengthen the heart of the Prophet ﷺ and the "
+        "believers (11:120). Each story repeats the same grammar — a call, a test, "
+        "a response, and a consequence — because human nature repeats the same "
+        "choices.\n\n"
+        "When reading a prophet's story, separate three layers: what the Qur'an "
+        "states, what authentic hadith adds, and what later histories or Israelite "
+        "narrations report. The third layer may contain wisdom and may contain "
+        "error; it is never treated as equal to the first two."
+    ),
+    6: (
+        "Islamic history is not a single triumphant line, nor a single story of "
+        "decline. It is a set of communities responding to revelation, power, "
+        "trade, migration and conflict across fourteen centuries. The rightly "
+        "guided caliphs, the Umayyads, the Abbasids, Andalusia, the Ottomans, "
+        "Hausaland — each has achievements to study and failures to name honestly.\n\n"
+        "The Qur'an commands justice even against those you dislike (5:8) and "
+        "calls differences of nation and tribe a reason to know one another, not "
+        "to despise one another (49:13). Good history writing follows the same "
+        "rule: evidence first, labels second, and no hagiography."
+    ),
+}
+
+# ---------------------------------------------------------------------------
+# Module notes. Keyed by the exact module title used in MODULE_TITLES.
+# ---------------------------------------------------------------------------
+NOTES = {
+    # ---------------- Level 1: Foundations ----------------
+    "What is Islam?": (
+        "Islam comes from the Arabic root s-l-m: to surrender, to be safe, to be "
+        "whole. In the technical sense it is submission to Allah with worship, "
+        "obedience and acceptance of His guidance. The Qur'an defines the religion "
+        "of Ibrahim as islam — “when his Lord said to him, ‘Submit,’ he said, ‘I "
+        "have submitted to the Lord of the worlds’” (2:131) [Q].\n\n"
+        "Islam is therefore older than its name in one sense: every prophet "
+        "called to the same surrender. What distinguishes the final message is "
+        "the Qur'an, the seal of prophethood, and a law (shari'ah) that covers "
+        "worship, family, trade and justice. A Muslim is not someone who has "
+        "merely inherited a label but someone who submits."
+    ),
+    "Who is a Muslim?": (
+        "A Muslim is a person who bears witness that there is no god but Allah "
+        "and that Muhammad ﷺ is His Messenger, and who accepts the obligations "
+        "that follow. The Qur'an addresses believers by what they do, not only by "
+        "what they say: “The believers are only those who, when Allah is "
+        "mentioned, their hearts tremble…” (8:2) [Q].\n\n"
+        "Islam is not an ethnicity or a nationality. The Prophet ﷺ said, “O "
+        "people, your Lord is one, your father is one; there is no superiority of "
+        "an Arab over a non-Arab…” [H — Musnad Ahmad, sahih]. The community is "
+        "universal, and a new Muslim is as fully a member as someone born into a "
+        "Muslim family."
+    ),
+    "The word Allah": (
+        "Allah is the Arabic name for God — not a different deity and not a "
+        "borrowed tribal title. The word is related to al-ilah, “the God,” the "
+        "one worthy of worship. Arabic-speaking Jews and Christians also use "
+        "Allah for God. The Qur'an begins, “Say: He is Allah, the One” (112:1) "
+        "[Q].\n\n"
+        "Because the name is unique, it has no plural and no gender. English "
+        "“god” can be pluralised; Allah cannot. This is why Muslims say Allah "
+        "rather than a translation in prayer, while explaining the meaning in "
+        "other languages as “the One God.”"
+    ),
+    "Muslims in the world": (
+        "Islam is not confined to the Middle East. Roughly one in four people on "
+        "earth is Muslim, and the largest Muslim populations are in Indonesia, "
+        "Pakistan, India, Bangladesh and Nigeria. The Qur'an describes the "
+        "community as a witness to humanity (2:143) [Q].\n\n"
+        "That diversity matters for how we talk about “the Muslim world.” "
+        "Language, law, dress and custom vary enormously, while the core creed "
+        "and the five pillars unite. A Hausa trader in Kano, a Malay teacher in "
+        "Kelantan and a Bosnian imam share the same qibla and the same Prophet ﷺ."
+    ),
+    "The Quran in brief": (
+        "The Qur'an is the speech of Allah revealed to Muhammad ﷺ through Jibril "
+        "over about twenty-three years. It has 114 surahs and roughly 6,236 "
+        "ayahs, arranged in a composition that is neither chronological nor a "
+        "simple book of law. Its central theme is the relationship between the "
+        "Creator and creation: mercy, guidance, accountability and resurrection "
+        "[Q — 2:2-5; 17:9].\n\n"
+        "It was memorised and written during the Prophet's lifetime and gathered "
+        "into a standard codex under Uthman. The Arabic text is unchanged in "
+        "recitation; translations are human explanations of the meaning. A "
+        "reader should approach it as guidance to be lived, not only information "
+        "to be admired."
+    ),
+    "The Prophet in brief": (
+        "Muhammad ﷺ was born in Makkah around 570 CE, orphaned young, known for "
+        "truthfulness before he received revelation at forty in the cave of Hira. "
+        "He called to tawhid for thirteen years in Makkah under persecution, "
+        "migrated to Madinah in 622, built a community, and returned to Makkah in "
+        "630. He died in 632 after the Farewell Pilgrimage [T].\n\n"
+        "The Qur'an calls him a mercy to the worlds (21:107) [Q] and a beautiful "
+        "example (33:21). His sunnah — what he said, did and approved — is the "
+        "second source of guidance after the Qur'an, preserved through rigorous "
+        "hadith criticism."
+    ),
+    "Islam and other faiths": (
+        "Islam sees itself as the continuation of the Abrahamic call. The Qur'an "
+        "honours Ibrahim as a hanif, neither Jew nor Christian (3:67), and calls "
+        "Jews and Christians People of the Book because they received revelation. "
+        "“There is no compulsion in religion,” it says (2:256) [Q].\n\n"
+        "That does not mean all beliefs are the same. The Qur'an corrects the "
+        "deification of Isa and the claim that Allah has a son, while commanding "
+        "fair argument and kindness (16:125; 29:46). Muslim societies historically "
+        "protected the worship of other communities under agreed terms, even when "
+        "theology differed sharply."
+    ),
+    "The Arabic language": (
+        "Arabic is a Semitic language, a cousin of Hebrew and Aramaic. The Qur'an "
+        "was revealed in clear Arabic (16:103; 12:2) [Q], and its style — rhythm, "
+        "brevity, shifting pronouns, precise word choice — is part of its miracle. "
+        "This is why translation can carry the meaning but not the full recitation.\n\n"
+        "Learning Arabic is a lifelong discipline. For the beginner, a few tools "
+        "open a great deal: the root system (k-t-b gives kitab, writer, written), "
+        "the definite article al-, and the difference between a noun sentence and "
+        "a verb sentence. Even a little grammar changes how a verse lands."
+    ),
+    "The Hijri calendar": (
+        "The Hijri calendar is lunar: twelve months of 29 or 30 days, about 354 "
+        "days a year. It begins with the Hijra — the Prophet's migration to "
+        "Madinah in 622 CE — fixed as year one by Umar ibn al-Khattab [T]. The "
+        "Qur'an ties the months to worship: Ramadan is the month of fasting "
+        "(2:185) and the sacred months frame Hajj [Q].\n\n"
+        "Because the lunar year is shorter than the solar year, Ramadan moves "
+        "through the seasons. Months begin with the sighting of the new crescent "
+        "or with calculation where that is the adopted local method; both have "
+        "long scholarly histories."
+    ),
+    "Mosque etiquette": (
+        "The mosque is a place of prayer, learning and community. Enter with the "
+        "right foot, remove shoes, keep the space clean, lower the voice, and "
+        "avoid walking in front of someone praying. The Prophet ﷺ said, “Whoever "
+        "builds a mosque for Allah, Allah will build for him a house in Paradise” "
+        "[H — Sahih al-Bukhari].\n\n"
+        "Etiquette is not rigidity. Women's access, children's noise and the "
+        "needs of the elderly are part of the community's responsibility. The "
+        "Qur'an calls the mosque a place where Allah's name is remembered "
+        "abundantly (24:36-37) [Q]; the atmosphere should make that easy."
+    ),
+    "Greetings and manners": (
+        "The Muslim greeting is “as-salamu alaykum” — peace be upon you — and the "
+        "reply is “wa alaykum as-salam.” The Qur'an commands believers to return "
+        "greetings in a better or equal form (4:86) [Q]. The Prophet ﷺ made "
+        "spreading salam a sign of sincere love [H — Sahih Muslim].\n\n"
+        "Manners in Islam are not decorative. The Prophet ﷺ said he was sent to "
+        "perfect good character [H — Musnad Ahmad, sahih]. Small habits — "
+        "smiling, saying please, giving way, visiting the sick — carry the "
+        "religion into daily life more effectively than speeches."
+    ),
+    "The five pillars": (
+        "The five pillars are the architecture of Muslim practice: the shahada "
+        "(testimony), salah (five daily prayers), zakat (the obligatory share of "
+        "wealth), sawm (fasting Ramadan), and Hajj (pilgrimage once for those who "
+        "are able). The Prophet ﷺ said, “Islam is built upon five…” [H — Sahih "
+        "al-Bukhari & Muslim].\n\n"
+        "Each pillar trains a different part of the person. Shahada anchors "
+        "identity; prayer trains time and attention; zakat trains generosity; "
+        "fasting trains self-control; Hajj trains equality, patience and "
+        "detachment. Together they form a rhythm rather than a checklist."
+    ),
+    "The six articles": (
+        "The six articles of faith are belief in Allah, His angels, His books, His "
+        "messengers, the Last Day, and divine decree (qadar). The Prophet ﷺ named "
+        "them in the hadith of Jibril [H — Sahih Muslim]. The Qur'an gathers them "
+        "in 2:177 and 4:136 [Q].\n\n"
+        "These are not six unrelated facts. They answer six human questions: who "
+        "is God, what else exists, how does He guide, through whom, what happens "
+        "after death, and is anything outside His knowledge? The answers shape "
+        "how a believer faces uncertainty, success and loss."
+    ),
+    "Common misconceptions": (
+        "Common misconceptions usually begin with a word taken out of context. "
+        "Jihad is not a synonym for terrorism; its root means striving, and the "
+        "Qur'an permits fighting only under strict legal conditions (2:190) [Q]. "
+        "Shari'ah is a broad framework of revealed guidance, not a single penal "
+        "code. Women's rights in Islam are a field of law with real debates, not "
+        "a slogan.\n\n"
+        "The best response is not defensiveness but evidence: define the term, "
+        "give the primary text, explain the context, and admit where Muslims have "
+        "failed to live up to their own principles. Honesty is more persuasive "
+        "than polishing."
+    ),
+    "Halal and haram basics": (
+        "The default in Islam is permissibility. The Prophet ﷺ said, “What Allah "
+        "has made lawful in His Book is lawful, what He has forbidden is "
+        "forbidden, and what He has remained silent about is pardoned” [H — "
+        "Sunan al-Tirmidhi, hasan]. The Qur'an forbids clear categories: carrion, "
+        "blood, swine, intoxicants, and what is dedicated to other than Allah "
+        "(2:173; 5:90) [Q].\n\n"
+        "Halal is wider than food. Earnings, contracts and treatment of people "
+        "must also be lawful. A product labelled halal is only part of the "
+        "question; how it was produced and how the seller dealt with customers "
+        "also matter."
+    ),
+    "Ramadan overview": (
+        "Ramadan is the ninth Hijri month and the month in which the Qur'an began "
+        "to be revealed. Fasting is obligatory for adult Muslims who are able, "
+        "from fajr to maghrib: no food, drink, smoking or marital intimacy during "
+        "the day, together with restraint of tongue and temper [Q — 2:183-185].\n\n"
+        "The month is more than hunger. It is a school of taqwa — God-consciousness "
+        "— and a season of generosity. The Prophet ﷺ was the most generous of "
+        "people in Ramadan [H — Sahih al-Bukhari]. Laylat al-Qadr, better than a "
+        "thousand months, falls in the last ten nights (97:3) [Q]."
+    ),
+    "Eid al-Fitr": (
+        "Eid al-Fitr is the festival of breaking the fast, celebrated on 1 Shawwal "
+        "after Ramadan. Its key acts are the Eid prayer, the takbir, family "
+        "visits, and zakat al-fitr — a food charity paid before the prayer so that "
+        "the poor can share the day [H — Sahih al-Bukhari].\n\n"
+        "The Prophet ﷺ prescribed zakat al-fitr as purification for the fasting "
+        "person and food for the needy [H — Sunan Abi Dawud, hasan]. The festival "
+        "is therefore both joy and social repair: no one should be left out "
+        "because of poverty."
+    ),
+    "Eid al-Adha": (
+        "Eid al-Adha falls on 10 Dhul Hijjah, the day after the standing at "
+        "Arafah, and honours Ibrahim's willingness to sacrifice his son in "
+        "obedience to Allah, a test ended by a ransom (37:107) [Q]. Pilgrims "
+        "sacrifice at Mina; Muslims elsewhere offer qurbani where able.\n\n"
+        "The meat is divided into three parts: for the family, for gifts, and for "
+        "the poor [H — Sahih Muslim]. The outward act points to inward surrender: "
+        "“It is neither their meat nor their blood that reaches Allah, but your "
+        "piety that reaches Him” (22:37) [Q]."
+    ),
+    "Friday prayer": (
+        "Jumu'ah is the Friday congregational prayer that replaces Dhuhr for those "
+        "obliged to attend. The imam gives a khutbah (sermon), then leads two "
+        "rak'ahs. The Qur'an commands: “When the call to prayer is made on Friday, "
+        "hasten to the remembrance of Allah” (62:9) [Q].\n\n"
+        "Friday is also a day of extra virtue: the Prophet ﷺ said the best day on "
+        "which the sun rises is Friday [H — Sahih Muslim]. The khutbah is part of "
+        "the prayer, so talking, phones and distraction undermine the purpose. "
+        "Arrive early, pray, and listen."
+    ),
+    "Names of God (selected)": (
+        "The Qur'an says, “To Allah belong the most beautiful names, so call upon "
+        "Him by them” (7:180) [Q]. The famous ninety-nine names are a curated "
+        "list, not a limit; they name attributes such as ar-Rahman (the Most "
+        "Merciful), al-Hakim (the Wise), al-Adl (the Just) and as-Sami (the "
+        "Hearing).\n\n"
+        "Names are meant to be known, not merely counted. Knowing ar-Rahman "
+        "produces hope; knowing al-Adl produces accountability; knowing al-Alim "
+        "produces honesty. The Prophet ﷺ said whoever preserves them enters "
+        "Paradise [H — Sahih al-Bukhari & Muslim], and scholars explained "
+        "“preserves” as understanding and acting by them."
+    ),
+    "Prayer for beginners": (
+        "The five daily prayers are Fajr, Dhuhr, Asr, Maghrib and Isha. Each has "
+        "a time window fixed by the sun. A valid prayer includes intention, "
+        "takbir, standing, recitation of al-Fatihah, ruku, sujud, and the final "
+        "sitting with the tashahhud [Q — 4:103; H — Sahih al-Bukhari].\n\n"
+        "Start with the obligatory rak'ahs and learn them properly; the voluntary "
+        "prayers can grow later. The Qur'an says prayer restrains from shameful "
+        "and wrong conduct (29:45) [Q]. If you are learning, keep a short list of "
+        "what to say, and ask a local teacher to watch one prayer — small "
+        "corrections early prevent years of error."
+    ),
+    "Ablution (wudu)": (
+        "Wudu is the washing that precedes prayer. The Qur'an names its "
+        "obligations: wash the face, the hands to the elbows, wipe the head, and "
+        "wash the feet to the ankles (5:6) [Q]. The Prophet ﷺ added the details — "
+        "rinsing the mouth and nose, the order, and the right side first [H — "
+        "Sahih al-Bukhari & Muslim].\n\n"
+        "Wudu is invalidated by things such as using the toilet, passing wind, "
+        "and deep sleep. Its purpose is cleanliness and readiness, not magic. "
+        "The Prophet ﷺ said that on the Day of Resurrection his community will be "
+        "called with shining marks from wudu [H — Sahih Muslim]."
+    ),
+    "Direction of prayer (qibla)": (
+        "The qibla is the direction of the Kaaba in Makkah. The Qur'an commands, "
+        "“Turn your face toward the Sacred Mosque” (2:144) [Q]. The change of "
+        "qibla from Jerusalem to Makkah was a test of obedience and a marker of "
+        "the new community's identity.\n\n"
+        "On a journey or when the direction is unclear, a Muslim uses whatever "
+        "reliable means are available — a compass, an app, or a local mosque — "
+        "and prays in good faith. The rule is ease within certainty: “Allah does "
+        "not burden a soul beyond its capacity” (2:286) [Q]."
+    ),
+    "Charity in Islam": (
+        "Charity has two main forms. Zakat is obligatory: a fixed share of "
+        "qualifying wealth (normally 2.5%) paid yearly to those entitled. Sadaqah "
+        "is voluntary and can be money, food, time, knowledge or a kind word. The "
+        "Qur'an says, “Whatever good you spend, it is for yourselves” (2:272) [Q].\n\n"
+        "The Prophet ﷺ said, “Charity does not decrease wealth” [H — Sahih "
+        "Muslim], and that a smile is charity [H — Sunan al-Tirmidhi, hasan]. "
+        "Giving is a form of repair: it lifts the needy and loosens the giver's "
+        "attachment to possessions."
+    ),
+    "Family in Islam": (
+        "The family is the first school of faith. The Qur'an says Allah created "
+        "spouses so “you may find tranquillity in one another, and He placed "
+        "between you love and mercy” (30:21) [Q]. Parents are owed honour; children "
+        "are owed care, education and protection from harm.\n\n"
+        "The Prophet ﷺ said, “The best of you are the best to their families” [H — "
+        "Sunan al-Tirmidhi, sahih]. That standard applies to patience, chores, "
+        "listening and apology. Islamic law gives rights and responsibilities to "
+        "each member, and the healthy family is built on consultation (shura) "
+        "rather than domination."
+    ),
+    "Neighbours and community": (
+        "The Qur'an commands kindness to parents, relatives, orphans, the needy, "
+        "the neighbour who is near and the neighbour who is distant (4:36) [Q]. "
+        "The Prophet ﷺ said, “He is not a believer who sleeps full while his "
+        "neighbour is hungry” [H — Sunan al-Bayhaqi, hasan].\n\n"
+        "Community is not only hospitality; it is the maintenance of trust. "
+        "Return borrowed things, keep noise down, share in celebration and help "
+        "in difficulty. Small streets and large cities both depend on these "
+        "habits far more than on formal organisations."
+    ),
+    "Honesty in trade": (
+        "Trade is lawful and riba is forbidden (2:275) [Q]. The Prophet ﷺ was a "
+        "trustworthy merchant before prophethood and said, “The truthful, "
+        "trustworthy merchant will be with the prophets, the truthful and the "
+        "martyrs” [H — Sunan Ibn Majah, hasan].\n\n"
+        "Honesty means accurate weights, clear descriptions, no concealment of "
+        "defects, no false advertising and no exploitation of ignorance. The "
+        "Qur'an commands, “Give full measure when you measure, and weigh with a "
+        "just balance” (17:35) [Q]. Profit is not a licence to harm."
+    ),
+    "Kindness to parents": (
+        "The Qur'an places kindness to parents immediately after the command to "
+        "worship Allah alone: “Do not say to them ‘uff’ and do not repel them, "
+        "but speak to them a noble word” (17:23) [Q]. Even a small sound of "
+        "irritation is forbidden.\n\n"
+        "The Prophet ﷺ said that paradise lies at the mother's feet in the sense "
+        "of service [H — Sunan an-Nasa'i, hasan], and that a man asked which "
+        "person deserves his best companionship; he said, “Your mother,” three "
+        "times, then “your father” [H — Sahih al-Bukhari & Muslim]. Care "
+        "continues after their death through prayer, charity and keeping their "
+        "ties."
+    ),
+    "Kindness to animals": (
+        "The Qur'an describes animals as communities like human beings (6:38) "
+        "[Q] and the Prophet ﷺ said, “There is a reward for serving every living "
+        "creature” [H — Sahih al-Bukhari & Muslim]. A woman entered Paradise for "
+        "giving water to a thirsty dog; a woman entered Hell for starving a cat "
+        "[H — Sahih al-Bukhari].\n\n"
+        "Kindness does not mean treating animals as humans. It means providing "
+        "food, water, shelter and humane treatment, and avoiding unnecessary "
+        "harm. The rights of animals are part of the trust (amanah) for which a "
+        "person is accountable."
+    ),
+    "Environment in Islam": (
+        "The earth belongs to Allah (2:284) and humans are trustees, not owners. "
+        "The Qur'an says, “Do not cause corruption on the earth after it has been "
+        "set right” (7:56) [Q] and warns that corruption appears on land and sea "
+        "because of what people's hands have earned (30:41) [Q].\n\n"
+        "The Prophet ﷺ forbade wasting water even at a river [H — Sunan Ibn "
+        "Majah, hasan], encouraged planting trees whose fruit feeds people and "
+        "birds [H — Sahih al-Bukhari], and condemned cruelty to animals. "
+        "Environmentalism is not a modern import into Islam; it is a duty of "
+        "stewardship (khilafah)."
+    ),
+    "Death and burial": (
+        "Death is the doorway every soul passes (3:185) [Q]. The dying person is "
+        "encouraged to say the shahada; those present console the family, avoid "
+        "excessive wailing, and prepare the body with dignity. The funeral "
+        "consists of washing, shrouding, the janazah prayer, and burial [H — "
+        "Sahih al-Bukhari & Muslim].\n\n"
+        "Cremation is not the Islamic practice; the body is returned to the "
+        "earth. Mourning is permitted, and the Prophet ﷺ wept for his son "
+        "Ibrahim [H — Sahih al-Bukhari]. The funeral is a reminder, not a "
+        "spectacle: walk with the procession, pray, and remember your own return."
+    ),
+    "Marriage basics": (
+        "Marriage in Islam is a contract and a covenant (4:21) [Q], not merely a "
+        "ceremony. Its pillars include mutual consent, the wali (guardian) in the "
+        "majority school, two witnesses, and the mahr (bridal gift) [T]. The "
+        "Qur'an says spouses are garments for one another (2:187) [Q].\n\n"
+        "The Prophet ﷺ said, “The best marriage is the easiest” [H — Sunan Abi "
+        "Dawud, hasan], and condemned coercion. Compatibility in faith and "
+        "character matters more than status. A marriage should be entered with "
+        "knowledge of rights, responsibilities and the seriousness of the "
+        "commitment."
+    ),
+    "Islamic greetings in Hausa and Arabic": (
+        "Arabic “as-salamu alaykum” (peace be upon you) meets Hausa “sannu” — "
+        "greetings that carry respect and good wishes. In Hausa Muslim speech, "
+        "common expressions include “Assalamu alaikum” for hello, “Sannu da "
+        "aiki” for well done at work, and “Allah ya kiyaye” for may Allah protect.\n\n"
+        "The Prophet ﷺ said, “Spread the greeting of peace among yourselves” [H — "
+        "Sahih Muslim]. Greetings are a small daily act of community: they "
+        "acknowledge the other person, soften conflict and open conversation. "
+        "Learning the local forms is part of good manners, not a replacement for "
+        "the Sunnah."
+    ),
+    "Glossary": (
+        "A few terms unlock the rest of the hub. Tawhid: the oneness of Allah. "
+        "Shirk: associating partners with Him. Sunnah: the Prophet's practice and "
+        "example. Hadith: a report of his words, actions or approvals. Fiqh: "
+        "human reasoning that derives rulings from the sources. Tafsir: "
+        "explanation of the Qur'an. Taqwa: God-consciousness that shapes choices. "
+        "Ihsan: worshipping as though you see Allah, for He sees you [H — Sahih "
+        "Muslim].\n\n"
+        "Keep a notebook. When you meet a new term, write it with one source and "
+        "one example. Vocabulary is not pedantry; it is the difference between "
+        "repeating a slogan and understanding a tradition."
+    ),
+
+    # ---------------- Level 2: Beliefs ----------------
+    "Oneness of God": (
+        "Tawhid is the claim that Allah is one in His essence, His names and "
+        "attributes, and His right to worship. The Qur'an says, “Say: He is Allah, "
+        "the One” (112:1) and “There is nothing like Him” (42:11) [Q]. Everything "
+        "else is created, dependent and limited.\n\n"
+        "Tawhid is not merely monotheism in a count. It means no partner in "
+        "creation, no equal in attributes, and no rival in worship. The Prophet ﷺ "
+        "said the right of Allah over His servants is that they worship Him and "
+        "associate nothing with Him [H — Sahih al-Bukhari & Muslim]. This belief "
+        "produces humility, courage and freedom from fear of created things."
+    ),
+    "Surah al-Ikhlas": (
+        "Surah al-Ikhlas (112) is four verses that summarise tawhid: “Say: He is "
+        "Allah, the One. Allah, the Eternal Refuge. He neither begets nor is "
+        "born. Nor is there to Him any equivalent” [Q]. The Prophet ﷺ said it "
+        "equals a third of the Qur'an in reward [H — Sahih al-Bukhari].\n\n"
+        "Each sentence corrects a different error. “The One” rejects plurality. "
+        "“The Eternal Refuge” rejects dependence. “Neither begets nor is born” "
+        "rejects divine lineage. “No equivalent” rejects likeness. The surah is "
+        "short, but it is a complete statement of what a Muslim believes about "
+        "God."
+    ),
+    "Ayat al-Kursi": (
+        "Ayat al-Kursi (2:255) is the verse of the Throne: “Allah — there is no "
+        "deity except Him, the Ever-Living, the Sustainer of all existence…” [Q]. "
+        "It describes Allah's knowledge, power, ownership of the heavens and "
+        "earth, and His care that never tires. The Prophet ﷺ said whoever recites "
+        "it after each prayer has a guarantee of Paradise [H — Sunan an-Nasa'i, "
+        "sahih].\n\n"
+        "It is not a magic formula. Its value is in what it teaches: God is awake "
+        "to your life, nothing is beyond His knowledge, and intercession happens "
+        "only by His permission. Recite it with attention, not speed."
+    ),
+    "Shirk and its forms": (
+        "Shirk is giving to another what belongs to Allah: worship, ultimate "
+        "obedience, fear, hope or the attributes of divinity. The Qur'an calls it "
+        "the greatest wrong (31:13) [Q]. It appears in obvious forms — idols, "
+        "sacrifices to other than Allah — and in subtle forms such as showing off "
+        "in worship (riya').\n\n"
+        "The Prophet ﷺ warned that the thing he feared most for his community was "
+        "minor shirk [H — Musnad Ahmad, hasan]. The cure is not paranoia but "
+        "sincerity: check why you act, not only what you do. Tawhid grows by "
+        "remembering that no created thing can harm or benefit except by Allah's "
+        "permission."
+    ),
+    "The unseen": (
+        "The unseen (al-ghayb) is what lies beyond human perception: Allah "
+        "Himself, the angels, the jinn, the soul, the grave, the Last Day. The "
+        "Qur'an opens by praising those who “believe in the unseen” (2:3) [Q]. "
+        "Knowledge of the unseen belongs to Allah alone (6:59) [Q].\n\n"
+        "Belief in the unseen is not a licence for fantasy. Prophets were given "
+        "specific knowledge; fortune-tellers and astrologers claim what they do "
+        "not have. The Prophet ﷺ said whoever visits a fortune-teller has "
+        "disbelieved in what was revealed to Muhammad ﷺ [H — Sunan Abi Dawud, "
+        "hasan]."
+    ),
+    "Angels": (
+        "Angels are created beings of light who never disobey Allah and never "
+        "tire of worship (66:6) [Q]. They carry revelation, record deeds, guard "
+        "and sustain creation by Allah's command. Belief in them is one of the six "
+        "articles of faith [H — Sahih Muslim].\n\n"
+        "They are not gods and are not to be prayed to. Their existence teaches "
+        "that the universe is fuller than the eye can see and that human actions "
+        "are witnessed. The recording angels — Raqib and Atid (50:18) [Q] — make "
+        "honesty a daily discipline, not a public performance."
+    ),
+    "Jibril, Mika'il, Israfil": (
+        "Jibril is the angel of revelation, the one who brought the Qur'an to the "
+        "Prophet ﷺ (2:97) [Q]. Mika'il is entrusted with rain and provision "
+        "(2:98) [Q]. Israfil is the angel who will blow the trumpet at the Hour "
+        "[H — Sahih al-Bukhari].\n\n"
+        "The hadith of Jibril is named after him because he came to teach the "
+        "companions the meaning of Islam, iman and ihsan [H — Sahih Muslim]. "
+        "These names are not trivia; each role shows a different way Allah "
+        "sustains and guides His creation."
+    ),
+    "Jinn": (
+        "The jinn are created from smokeless fire (55:15) [Q], live in a world "
+        "we cannot see, and will be judged like humans. Some believe, some "
+        "disbelieve, and they are not automatically evil. The Prophet ﷺ recited "
+        "the Qur'an to a group of jinn [H — Sahih Muslim].\n\n"
+        "A Muslim seeks protection from Allah, not from jinn or amulets. The "
+        "Qur'an prescribes remembrance, recitation and seeking refuge with Allah "
+        "(113; 114) [Q]. Superstition, exorcism shows and fear-mongering obscure "
+        "the simple truth: the unseen is real, but Allah is in control."
+    ),
+    "Iblis and Adam": (
+        "When Allah created Adam and commanded the angels to prostrate, Iblis "
+        "refused out of pride: “I am better than him; You created me from fire and "
+        "him from clay” (7:12) [Q]. He was expelled, yet he asked for respite to "
+        "mislead people until the Day of Resurrection (7:14-15) [Q].\n\n"
+        "The story exposes the anatomy of sin: a blessing, a command, arrogance, "
+        "and a rationalisation. Adam and his spouse erred but repented and were "
+        "forgiven (2:37) [Q]. The contrast is the lesson — failure is not the "
+        "problem; refusing to return is."
+    ),
+    "The revealed books": (
+        "Allah sent books with messengers: the Scrolls of Ibrahim, the Tawrah of "
+        "Musa, the Zabur of Dawud, the Injil of Isa, and the Qur'an to Muhammad "
+        "ﷺ. Belief in the books is one of the six articles [H — Sahih Muslim]. "
+        "The Qur'an says it confirms what came before and is the final criterion "
+        "(5:48) [Q].\n\n"
+        "Muslims honour the original revelation given to earlier prophets while "
+        "recognising that the texts that survive today have been shaped by "
+        "transmission and interpretation. The Qur'an remains the reference point, "
+        "and no human translation carries the authority of the revealed Arabic."
+    ),
+    "The Torah and Gospel in Islam": (
+        "The Qur'an speaks of the Tawrah given to Musa and the Injil given to Isa "
+        "as genuine revelation (5:44-46) [Q]. It also says some people altered "
+        "words and that the Qur'an came as a guardian over the earlier scriptures "
+        "(5:48) [Q].\n\n"
+        "Muslims do not treat the current Bible as identical to the revealed "
+        "Tawrah and Injil, but they do not mock it either. The Qur'an commands "
+        "fair discussion with the People of the Book (29:46) [Q]. Where the texts "
+        "agree with the Qur'an, they are accepted; where they conflict, the "
+        "Qur'an is the standard."
+    ),
+    "The role of messengers": (
+        "Messengers are chosen humans who convey revelation and model its "
+        "application. The Qur'an says, “We sent to every nation a messenger: "
+        "worship Allah and avoid false gods” (16:36) [Q]. They are not divine; "
+        "they eat, marry, suffer and die (25:20) [Q].\n\n"
+        "Their role has three parts: to call to tawhid, to give good news and "
+        "warning, and to leave a community with a clear example. Obedience to "
+        "them is obedience to Allah (4:80) [Q]. Respect for the Prophet ﷺ is not "
+        "worship; it is love expressed through following him."
+    ),
+    "Prophethood": (
+        "Prophethood is a selection from Allah, not a career or a family right. "
+        "He knows whom to entrust with His message (6:124) [Q]. Prophets are "
+        "protected in conveying revelation and are the best examples of "
+        "character. The Qur'an names twenty-five and mentions others (4:164) [Q].\n\n"
+        "The Prophet ﷺ said, “The Prophets are paternal brothers; their mothers "
+        "differ but their religion is one” [H — Sahih al-Bukhari & Muslim]. They "
+        "did not contradict one another at the level of creed. The final message "
+        "completes, clarifies and preserves what came before."
+    ),
+    "Finality of prophethood": (
+        "The Qur'an calls Muhammad ﷺ “the seal of the prophets” and says he has no "
+        "prophet after him (33:40) [Q]. The Prophet ﷺ said, “There is no prophet "
+        "after me” [H — Sahih al-Bukhari & Muslim]. Finality means the revelation "
+        "is complete and the community is responsible for preserving and applying "
+        "it.\n\n"
+        "Claims to new prophecy therefore contradict the Qur'an and the unanimous "
+        "position of the ummah. The need for guidance after the Prophet ﷺ is met "
+        "by the Qur'an, the Sunnah, and qualified scholarship — not by new "
+        "revelation."
+    ),
+    "The Last Day": (
+        "Belief in the Last Day is the fifth article of faith. The Qur'an "
+        "describes the trumpet, resurrection, the gathering, the books of deeds, "
+        "the Scale, the Bridge and the final destination (75; 81; 99) [Q]. Time "
+        "ends; bodies are raised; every deed is shown.\n\n"
+        "The Prophet ﷺ said, “The Hour will not come until the sun rises from the "
+        "west” [H — Sahih al-Bukhari], and he taught that the best preparation is "
+        "not speculation about dates but righteous action [H — Sahih al-Bukhari]. "
+        "The Last Day makes life serious without making it joyless."
+    ),
+    "Death and the grave": (
+        "Death is the end of the test and the beginning of the next stage. The "
+        "Qur'an says every soul will taste death (3:185) [Q]. The Prophet ﷺ "
+        "described the grave as a garden of Paradise or a pit of Hellfire [H — "
+        "Sunan al-Tirmidhi, hasan], meaning the unseen life after death begins "
+        "there.\n\n"
+        "Muslims do not fear the dead or make offerings to them. They pray for "
+        "them, visit graves as reminders, and prepare by repenting, writing a "
+        "will and fulfilling debts. The grave is a mirror for the living."
+    ),
+    "Resurrection": (
+        "Resurrection (al-ba'th) is the raising of bodies for judgement. The "
+        "Qur'an answers the sceptic: “Does man think We will not assemble his "
+        "bones? Yes, We are able to proportion even his fingertips” (75:3-4) [Q]. "
+        "The same power that created from nothing can recreate [Q — 36:78-82].\n\n"
+        "Belief in resurrection gives hope to the oppressed and accountability to "
+        "the powerful. The Prophet ﷺ said every person will be raised in the "
+        "state in which they died [H — Sahih Muslim]. That is a reason to keep "
+        "repenting, forgiving and doing good until the last breath."
+    ),
+    "The Scale and the Bridge": (
+        "The Quranic imagery of the Day of Judgement includes the Scale (al-mizan) "
+        "at which deeds are weighed with perfect justice (17:35; 21:47) [Q] and "
+        "the Bridge (as-sirat) over which people will pass [H — Sahih al-Bukhari "
+        "& Muslim]. The images are real in the unseen world, with Allah as the "
+        "only judge.\n\n"
+        "The Scale is not a transaction where ritual points buy off injustice; "
+        "sincere deeds and character are weighed, and Allah's mercy completes what "
+        "human effort cannot. The Bridge teaches steadiness: the one who followed "
+        "guidance in this world can cross."
+    ),
+    "Paradise": (
+        "Paradise (jannah) is the eternal home of the obedient, described with "
+        "gardens, rivers, pure companions and — above all — the pleasure of Allah "
+        "(9:72; 55:46-78) [Q]. The Prophet ﷺ said that for the people of Paradise "
+        "the greatest reward is looking at Allah's face [H — Sahih Muslim].\n\n"
+        "The descriptions use familiar images because language cannot exhaust the "
+        "unseen. What enters Paradise is not merely pleasure but peace: no illness, "
+        "no fear, no jealousy, no death (15:48) [Q]. The way in is faith and "
+        "righteous action, by Allah's mercy."
+    ),
+    "Hell": (
+        "Hell (jahannam) is the abode of those who reject Allah after the message "
+        "has reached them and persist in evil (3:131; 4:56) [Q]. The Qur'an "
+        "describes its fire and regret, but it also opens the door of repentance "
+        "until death and teaches that Allah does not wrong anyone (18:49) [Q].\n\n"
+        "A Muslim fears Hell without delighting in condemning others. The Prophet "
+        "ﷺ said none of you should wish for death, but should ask Allah for "
+        "well-being [H — Sahih al-Bukhari]. The mention of Hell is a call to "
+        "honest self-examination, not a tool of abuse."
+    ),
+    "Divine decree": (
+        "Qadar is the belief that Allah's knowledge, will and power encompass "
+        "everything, including what humans choose. The Qur'an says nothing "
+        "happens outside His will (76:30; 57:22) [Q], yet it also holds humans "
+        "responsible for their choices (18:29) [Q].\n\n"
+        "The two truths are not contradictory: Allah creates and knows, the "
+        "servant chooses and answers for the choice. The Prophet ﷺ said, “Strive, "
+        "for everyone is facilitated toward what he was created for” [H — Sahih "
+        "al-Bukhari]. Qadar should produce reliance and action, not fatalism."
+    ),
+    "Free will": (
+        "The Qur'an attributes choice and responsibility to humans: “Whoever "
+        "wills, let him believe; and whoever wills, let him disbelieve” (18:29) "
+        "[Q]. It also says no will exists outside Allah's permission (76:30) [Q]. "
+        "The believer holds both: God is sovereign, and the human is a real "
+        "agent.\n\n"
+        "The early community avoided extremes. To say humans have no choice "
+        "undermines accountability; to say they create their own deeds "
+        "independently undermines tawhid. The middle path affirms divine power "
+        "and human responsibility together."
+    ),
+    "Faith and deeds": (
+        "Faith (iman) in Islam includes belief in the heart, confession with the "
+        "tongue, and action with the limbs. The Qur'an repeatedly joins faith to "
+        "righteous deeds: “Those who believe and do righteous deeds” (98:7) [Q]. "
+        "A tree is known by its fruit; a claim of faith is tested by conduct.\n\n"
+        "The Qur'an also says, “Whoever does an atom's weight of good will see it” "
+        "(99:7) [Q]. Deeds do not buy salvation on merit alone, but they are the "
+        "path Allah has made for it. The Prophet ﷺ said, “Whoever believes in "
+        "Allah and the Last Day, let him speak good or remain silent” [H — Sahih "
+        "al-Bukhari] — faith reaches the tongue and the life."
+    ),
+    "Increase and decrease of faith": (
+        "The Qur'an describes faith as something that grows: “When His verses are "
+        "recited to them, it increases them in faith” (8:2) [Q]. The companions "
+        "spoke of iman increasing and decreasing, and scholars explained that "
+        "belief in the heart, words and actions all vary with obedience and "
+        "neglect [T].\n\n"
+        "A person may feel weaker after sin, and stronger after worship. The "
+        "response is not despair but repair: repentance, remembrance, community "
+        "and deeds. The Prophet ﷺ said, “Faith wears out in the heart of one of "
+        "you as a garment wears out, so ask Allah to renew faith in your heart” "
+        "[H — Musnad Ahmad, hasan]."
+    ),
+    "Repentance": (
+        "Tawbah is returning to Allah after sin. The Qur'an promises, “Indeed, "
+        "Allah loves those who repent and loves those who purify themselves” "
+        "(2:222) [Q]. Conditions are honest regret, leaving the sin, deciding not "
+        "to return, and restoring any right that was taken.\n\n"
+        "The Prophet ﷺ said, “Allah rejoices over the repentance of one of you "
+        "more than a man who finds his lost camel” [H — Sahih al-Bukhari & "
+        "Muslim]. The door stays open until the soul reaches the throat and until "
+        "the sun rises from the west [H — Sahih Muslim]. Repentance is not a "
+        "one-time event; it is the rhythm of a believer's life."
+    ),
+    "Intercession": (
+        "Intercession (shafa'ah) on the Day of Judgement belongs to Allah and "
+        "happens only by His permission. The Qur'an says, “Who is it that could "
+        "intercede with Him except by His permission?” (2:255) [Q]. The Prophet ﷺ "
+        "is the greatest intercessor, with the station of praise promised in "
+        "17:79 [Q].\n\n"
+        "Muslims ask Allah to grant the Prophet ﷺ the intercession they hope for; "
+        "they do not pray to the Prophet himself. The belief keeps hope alive "
+        "without turning a created servant into a deity. Good deeds and sincerity "
+        "are preparation for that mercy."
+    ),
+    "Signs of the Hour": (
+        "The Qur'an says knowledge of the Hour is with Allah alone (7:187) [Q], "
+        "but the Prophet ﷺ named lesser and greater signs: widespread killing, "
+        "unlawful wealth, intoxicants, the sun rising from the west, the Dajjal "
+        "and the descent of Isa [H — Sahih Muslim]. Their purpose is not to "
+        "fuel date-setting.\n\n"
+        "A Muslim studies the signs to stay awake morally, not to watch the news "
+        "as prophecy. The Prophet ﷺ said, “The Hour will not come upon anyone who "
+        "says, ‘Allah, Allah’” [H — Sahih Muslim] — the priority is keeping faith "
+        "alive until it does."
+    ),
+    "Dajjal and the return of Isa": (
+        "The Dajjal is a great liar and trial before the Hour. The Prophet ﷺ "
+        "warned about him and said that every prophet warned his people [H — "
+        "Sahih Muslim]. Isa son of Maryam will descend, kill the Dajjal, and rule "
+        "with justice for a period [H — Sahih al-Bukhari & Muslim].\n\n"
+        "The story calls the believer to guard against deception: secret knowledge, "
+        "false miracles, financial promises and fear. The refuge taught in the "
+        "hadith is reciting Surah al-Kahf and seeking Allah's protection from the "
+        "trial of the Dajjal [H — Sahih Muslim]."
+    ),
+    "Doubt and reason in Islam": (
+        "The Qur'an repeatedly invites reflection: “Do they not reflect upon the "
+        "Qur'an?” (4:82) [Q] and “Say: bring your proof, if you are truthful” "
+        "(2:111) [Q]. Faith is not blind assent; it is trust based on evidence, "
+        "including the evidence of reason, conscience and revelation.\n\n"
+        "Doubt is not the same as disbelief. The companions asked the Prophet ﷺ "
+        "about thoughts that terrified them; he said, “That is clear faith” [H — "
+        "Sahih Muslim] — the alarm itself shows that a conscience is alive. "
+        "Bring questions to qualified teachers, not to anonymous argument threads."
+    ),
+    "Evidence for belief": (
+        "Classical arguments for God include contingency (everything that begins "
+        "needs a cause), design and fine-tuning, and the existence of objective "
+        "moral law. The Qur'an uses the language of signs (ayat): creation, "
+        "alternation of night and day, provision and the human conscience "
+        "(3:190-191) [Q].\n\n"
+        "These arguments are supports, not the essence of faith. The Prophet ﷺ "
+        "said faith is to believe in Allah, His angels, books, messengers, the "
+        "Last Day and decree [H — Sahih Muslim]. Reason clears the ground; "
+        "revelation plants the tree. Neither should be asked to do the other's "
+        "job."
+    ),
+    "The Muslim response to atheism": (
+        "Atheism deserves an honest answer, not a caricature. The Qur'an argues "
+        "from creation (52:35: “Were they created by nothing, or were they "
+        "themselves the creators?”) [Q], from providence and from the moral "
+        "order. It also points to the limits of a purely material account of "
+        "consciousness, meaning and value.\n\n"
+        "The tone matters. The Qur'an commands, “Invite to the way of your Lord "
+        "with wisdom and good instruction, and argue with them in a way that is "
+        "best” (16:125) [Q]. Listen before answering; admit the force of a good "
+        "question; and remember that a person is more than a position."
+    ),
+    "Islam and science: the debate": (
+        "Islam does not set revelation against nature. The Qur'an asks humans to "
+        "observe the skies and earth (3:190-191) and calls the created world "
+        "signs (ayat) [Q]. Historically, Muslim scholars turned Greek, Persian and "
+        "Indian learning into original work in algebra, optics, astronomy, "
+        "medicine and geography.\n\n"
+        "At the same time, not every Qur'anic verse is a scientific formula. "
+        "Responsible writing distinguishes what the text clearly says from "
+        "interpretations that chase modern fashion. Science changes; revelation "
+        "is fixed. The Qur'an's purpose is guidance, and its signs can deepen "
+        "both awe and knowledge without making it a physics textbook."
+    ),
+    "Common disagreements among schools": (
+        "The four Sunni schools — Hanafi, Maliki, Shafi'i and Hanbali — agree on "
+        "creed and the sources; they differ on details of legal application. The "
+        "differences arose from genuine questions: how to weigh texts, what "
+        "counts as evidence, and how to handle conflicting reports [T].\n\n"
+        "The Prophet ﷺ said, “Whoever performs ijtihad and is correct has two "
+        "rewards; whoever performs it and errs has one” [H — Sahih al-Bukhari & "
+        "Muslim]. Difference is not a licence for hostility. Follow a qualified "
+        "school or teacher where needed, and leave Allah to judge what scholars "
+        "disputed sincerely."
+    ),
+
+    # ---------------- Level 3: Worship & Daily Life ----------------
+    "Purification": (
+        "Purification (taharah) is the foundation of prayer. The Qur'an says, "
+        "“Allah does not intend to make difficulty for you, but He intends to "
+        "purify you” (5:6) [Q]. Purity has levels: purity of the body from "
+        "ritual impurity, of the clothes and place, and of the heart from "
+        "arrogance and bad intention.\n\n"
+        "The Prophet ﷺ said, “Purification is half of faith” [H — Sahih Muslim]. "
+        "Water is the default means; when it is unavailable or harmful, dry "
+        "purification (tayammum) is permitted (5:6) [Q]. The aim is readiness, "
+        "not obsessive anxiety."
+    ),
+    "Types of water": (
+        "The classical fiqh discussion of water asks a practical question: when "
+        "does water remain purifying and when does contact with impurities change "
+        "it? The majority rule is that pure water stays purifying unless its "
+        "colour, taste or smell is changed by filth [T].\n\n"
+        "This is a detail of worship, not a science of toxins. Modern water "
+        "treatment, municipal supply and soap are all fine; the legal concern is "
+        "ritual purity. A useful principle from the Prophet ﷺ is: “If the water "
+        "is two qullahs, it does not carry impurity” [H — Sunan Abi Dawud, hasan], "
+        "interpreted to mean large water is not easily altered."
+    ),
+    "Ablution in detail": (
+        "Wudu begins with intention, saying bismillah, washing the hands, rinsing "
+        "the mouth and nose, washing the face, the arms to the elbows, wiping the "
+        "head and ears, and washing the feet to the ankles [H — Sahih al-Bukhari & "
+        "Muslim], with the Qur'anic obligations in 5:6 [Q].\n\n"
+        "The Prophet ﷺ used water sparingly and warned against waste. Wiping over "
+        "leather socks (khuffayn) is established for a resident for a day and a "
+        "night and for a traveller for three days [H — Sahih Muslim]. Wudu is "
+        "complete when the limbs are washed, not merely touched."
+    ),
+    "Ghusl": (
+        "Ghusl is the full-body ritual bath required after janabah (sexual "
+        "discharge or intercourse), after menstruation and after postnatal "
+        "bleeding. Its minimum form covers the whole body with water; the Sunnah "
+        "form follows the Prophet ﷺ: wash the hands, private parts, perform wudu, "
+        "pour water over the head and then the body [H — Sahih al-Bukhari & "
+        "Muslim].\n\n"
+        "Ghusl for Friday, Eid and entering ihram is recommended. The Qur'an "
+        "says, “If you are in a state of janabah, purify yourselves” (5:6) [Q]. "
+        "When water is unavailable or harmful, tayammum replaces it."
+    ),
+    "Prayer times": (
+        "Times are set by the sun, not the clock. Fajr begins at true dawn and ends "
+        "at sunrise; Dhuhr begins when the sun passes its zenith and ends when "
+        "the shadow equals the object (or twice it, depending on the school); Asr "
+        "runs to sunset; Maghrib begins at sunset; Isha begins when twilight ends "
+        "and runs to midnight or fajr according to the school [Q — 17:78; T].\n\n"
+        "The Prophet ﷺ said, “The time of the prayer is between these two” [H — "
+        "Sahih Muslim] when describing the intervals. Using a prayer app is "
+        "helpful, but learn the local horizon too: the Qur'an says the prayer is "
+        "a timed obligation (4:103) [Q]."
+    ),
+    "How to pray, step by step": (
+        "Stand facing the qibla, intend the specific prayer, and say the opening "
+        "takbir, “Allahu akbar.” Then recite al-Fatihah and a short surah, bow "
+        "(ruku) with your back level, rise, prostrate (sujud) on seven limbs, "
+        "sit, prostrate again, and repeat for each rak'ah. The final sitting "
+        "includes the tashahhud and salawat, then the salam [H — Sahih al-Bukhari "
+        "& Muslim].\n\n"
+        "The Qur'an says, “Establish prayer for My remembrance” (20:14) [Q]. "
+        "Learn the words slowly, keep the movements calm, and avoid rushing. "
+        "The Prophet ﷺ told a man who prayed hastily to repeat his prayer [H — "
+        "Sahih al-Bukhari] — tranquillity (tuma'ninah) is part of validity."
+    ),
+    "Recitation in prayer": (
+        "Al-Fatihah is recited in every rak'ah; the Prophet ﷺ said, “There is no "
+        "prayer for one who does not recite the Opening of the Book” [H — Sahih "
+        "al-Bukhari & Muslim]. In the first two rak'ahs, a short surah or verses "
+        "are added. The imam recites aloud in Fajr, Maghrib and Isha, and quietly "
+        "in Dhuhr and Asr [H — Sahih al-Bukhari].\n\n"
+        "Recitation is not a race. The Qur'an commands, “Recite the Qur'an with "
+        "measured recitation” (73:4) [Q]. If you do not know Arabic, learn "
+        "al-Fatihah phonetically with a teacher and keep improving; the effort is "
+        "rewarded. The heart should follow the meaning as far as it can."
+    ),
+    "Prayer of the traveller": (
+        "A traveller may shorten the four-rak'ah prayers (Dhuhr, Asr, Isha) to "
+        "two, and may combine Dhuhr with Asr and Maghrib with Isha at the time of "
+        "either [H — Sahih Muslim]. The journey must meet the school's distance "
+        "and duration conditions; the details differ, so follow a qualified "
+        "teacher.\n\n"
+        "The concession is a mercy: “Allah wants ease for you, not hardship” "
+        "(2:185) [Q]. It is not a licence to abandon prayer. Pray on the plane, "
+        "train or roadside according to your ability, facing the qibla if "
+        "possible, and make up nothing if you prayed within the concession."
+    ),
+    "Prayer of the sick": (
+        "Prayer remains obligatory for the sick, but the form adapts. The Prophet "
+        "ﷺ told Imran ibn Husayn, “Pray standing; if you cannot, then sitting; if "
+        "you cannot, then on your side” [H — Sahih al-Bukhari]. If even that is "
+        "impossible, the intention and movement of the heart remain.\n\n"
+        "The Qur'an says, “Allah does not burden a soul beyond its capacity” "
+        "(2:286) [Q]. Illness does not require making up missed prayers if they "
+        "were genuinely beyond ability, according to the majority. Ask a local "
+        "scholar for your specific case; the principle is ease, not guilt."
+    ),
+    "Congregation": (
+        "Praying in congregation is strongly emphasised for men and rewarded for "
+        "all. The Prophet ﷺ said, “Prayer in congregation is twenty-seven times "
+        "better than prayer alone” [H — Sahih al-Bukhari & Muslim]. The rows are "
+        "straightened, gaps closed, and the imam followed without racing ahead.\n\n"
+        "Congregation is also a school of equality: rich and poor, old and young, "
+        "stand shoulder to shoulder. The Qur'an calls the community a body that "
+        "cooperates in righteousness (5:2) [Q]. If you arrive late, join the imam "
+        "in whatever position he is in and complete what you missed after the "
+        "salam."
+    ),
+    "Jumu'ah": (
+        "Jumu'ah replaces Dhuhr on Friday for those obliged to attend. It consists "
+        "of a khutbah and two rak'ahs. The Qur'an says, “When the call is made on "
+        "Friday, hasten to the remembrance of Allah” (62:9) [Q]. The Prophet ﷺ "
+        "said the best day on which the sun rises is Friday [H — Sahih Muslim].\n\n"
+        "Etiquette includes arriving early, bathing, wearing clean clothes, "
+        "using siwak and listening silently. The khutbah is worship, not a "
+        "lecture you may talk through. If you miss Jumu'ah, pray Dhuhr instead "
+        "according to the majority."
+    ),
+    "Eid prayers": (
+        "The Eid prayer is two rak'ahs with extra takbirs, prayed in congregation "
+        "after sunrise, followed by a khutbah. It is a confirmed Sunnah, and the "
+        "Prophet ﷺ commanded women and children to come out for it [H — Sahih "
+        "al-Bukhari & Muslim]. There is no adhan or iqamah for it [H — Sahih "
+        "Muslim].\n\n"
+        "The takbir (“Allahu akbar, Allahu akbar, la ilaha illa Allah…”) is said "
+        "from the night before Eid al-Adha and from the end of Ramadan for Eid "
+        "al-Fitr. The day is for prayer, family, food and charity — not for "
+        "extravagance that burdens the poor."
+    ),
+    "Funeral prayer": (
+        "The janazah prayer is a communal obligation (fard kifayah): if some "
+        "Muslims pray it, the community is absolved. It has no ruku or sujud; "
+        "the worshippers stand and say four takbirs with the prescribed "
+        "supplications for the deceased [H — Sahih al-Bukhari & Muslim].\n\n"
+        "The Prophet ﷺ said, “Whoever attends the funeral until he prays over it "
+        "has a qirat of reward, and whoever stays until burial has two qirats” "
+        "[H — Sahih al-Bukhari]. The prayer is a final act of brotherhood and a "
+        "reminder of the destination. It should be done promptly and with "
+        "dignity."
+    ),
+    "Night prayer": (
+        "The night prayer (tahajjud) is voluntary after Isha, ideally in the last "
+        "third of the night. The Qur'an praises those who “forsake their beds” "
+        "to call upon their Lord (32:16) [Q]. The Prophet ﷺ prayed at night until "
+        "his feet swelled; he said, “Should I not be a grateful servant?” [H — "
+        "Sahih al-Bukhari].\n\n"
+        "It is not a burden to prove piety. Start with two rak'ahs, a short "
+        "dua, and consistency. The Prophet ﷺ said the most beloved deeds to Allah "
+        "are those done consistently, even if small [H — Sahih al-Bukhari & "
+        "Muslim]."
+    ),
+    "Supplication (dua)": (
+        "Dua is the believer's direct conversation with Allah. The Qur'an says, "
+        "“Call upon Me; I will respond to you” (40:60) [Q]. The Prophet ﷺ said "
+        "dua is worship [H — Sunan al-Tirmidhi, hasan]. It has no intermediary "
+        "and no special language requirement.\n\n"
+        "The best duas are those in the Qur'an and Sunnah: “Rabbana atina "
+        "fid-dunya hasanah…” (2:201) [Q], and the Prophet's frequent “Allahumma "
+        "inni as'aluka al-huda wat-tuqa…” [H — Sahih Muslim]. Ask with certainty, "
+        "praise Allah first, send salawat, and do not be hasty for an answer."
+    ),
+    "Remembrance (dhikr)": (
+        "Dhikr is the constant remembrance of Allah through words, reflection and "
+        "obedience. The Qur'an says, “Verily, in the remembrance of Allah do "
+        "hearts find rest” (13:28) [Q]. The Prophet ﷺ taught short forms such as "
+        "subhanAllah, alhamdulillah, Allahu akbar, and the daily morning and "
+        "evening remembrances [H — Sahih Muslim].\n\n"
+        "Quality matters more than quantity. The Prophet ﷺ said the most beloved "
+        "words to Allah are four: subhanAllah, alhamdulillah, la ilaha illa Allah, "
+        "wa Allahu akbar [H — Sahih Muslim]. Dhikr should shape the tongue and "
+        "then the character, not become a mechanical habit."
+    ),
+    "Zakat: who pays": (
+        "Zakat is due from a Muslim who owns wealth above the nisab for a lunar "
+        "year. The nisab is roughly the value of 87.48 grams of gold or 612.36 "
+        "grams of silver; the silver standard is often used because it benefits "
+        "more poor people [T]. The rate on money and trade goods is 2.5% [T].\n\n"
+        "Zakat covers cash, savings, trade stock, livestock and crops with "
+        "specific rules. Debts and basic needs are deducted. The Qur'an says, "
+        "“Take from their wealth a charity by which you purify them” (9:103) [Q]. "
+        "It is worship, not a tax refund."
+    ),
+    "Zakat: who receives": (
+        "The Qur'an names eight categories of zakat recipients: the poor, the "
+        "needy, those employed to collect it, those whose hearts are to be "
+        "reconciled, to free captives, the debt-ridden, in the way of Allah, and "
+        "the traveller (9:60) [Q].\n\n"
+        "The list is a blueprint for social repair, not a single charity fund. "
+        "Local scholars and trusted organisations decide how to apply it. Zakat "
+        "cannot be paid to the payer's own dependants, and it should reach those "
+        "entitled with dignity rather than humiliation."
+    ),
+    "Sadaqah": (
+        "Sadaqah is voluntary giving, wider than money. The Prophet ﷺ said, "
+        "“Every act of goodness is charity” [H — Sahih al-Bukhari], and that a "
+        "smile, removing harm from the road, and helping someone carry a load are "
+        "all sadaqah [H — Sunan al-Tirmidhi, hasan].\n\n"
+        "It can be given to anyone in need, Muslim or not, and continues after "
+        "death through ongoing charity (sadaqah jariyah) — a well, a school, a "
+        "copy of the Qur'an, beneficial knowledge [H — Sahih Muslim]. The Qur'an "
+        "says, “Whatever good you spend, He will replace it” (34:39) [Q]."
+    ),
+    "Waqf": (
+        "Waqf is an endowment: property or assets dedicated permanently to a "
+        "charitable purpose, with the principal kept and the benefit given. The "
+        "Prophet ﷺ advised Umar, who wanted to give a valuable piece of land: "
+        "“If you wish, make the land a waqf and give its produce in charity” [H — "
+        "Sahih al-Bukhari & Muslim].\n\n"
+        "Historically, waqf funded mosques, schools, hospitals, wells and "
+        "libraries across the Muslim world. It is a form of sadaqah jariyah and a "
+        "bulwark against short-term thinking. Modern waqf must be legally "
+        "sound and transparent, with the donor's intent protected."
+    ),
+    "Fasting rules": (
+        "Fasting Ramadan means abstaining from food, drink, smoking and marital "
+        "intimacy from true dawn (fajr) to sunset (maghrib), with the intention "
+        "made before dawn [Q — 2:187]. The Prophet ﷺ said, “Whoever does not "
+        "intend fasting before dawn has no fast” [H — Sunan Abi Dawud, hasan].\n\n"
+        "The fast is broken at sunset and begins again at dawn. Eating or "
+        "drinking forgetfully does not break it; continue your fast [H — Sahih "
+        "al-Bukhari]. Deliberate breaking requires making up the day and, "
+        "depending on the case, expiation. The purpose is taqwa, not mere hunger "
+        "(2:183) [Q]."
+    ),
+    "Exemptions from fasting": (
+        "The Qur'an allows the sick and the traveller to fast later, and those who "
+        "cannot ever fast to feed a needy person for each day (2:184-185) [Q]. "
+        "Pregnancy and breastfeeding may involve fear for the mother or child; "
+        "scholars differ on whether the compensation is making up the days, "
+        "feeding, or both [T].\n\n"
+        "Menstruation and postnatal bleeding mean no fast, but the days are made "
+        "up later [H — Sahih Muslim]. The elderly and chronically ill are "
+        "exempted. Fasting is not an endurance contest; the law is built for real "
+        "bodies and real circumstances."
+    ),
+    "Itikaf": (
+        "Itikaf is seclusion in the mosque for worship, especially in the last ten "
+        "nights of Ramadan. The Prophet ﷺ used to perform it [H — Sahih al-Bukhari & "
+        "Muslim]. The Qur'an mentions the mosque as a place of devotion and "
+        "forbids marital relations during itikaf (2:187) [Q].\n\n"
+        "It is a break from social noise, not from responsibility: one may eat, "
+        "sleep, study and receive visitors within the limits. Start with a short "
+        "period — a day, or a few hours — and check the local mosque's "
+        "arrangements. The aim is the heart, not the photo."
+    ),
+    "Laylat al-Qadr": (
+        "Laylat al-Qadr is the Night of Decree, better than a thousand months, in "
+        "which the Qur'an began to be revealed (97:1-5) [Q]. The Prophet ﷺ said, "
+        "“Seek it in the last ten nights of Ramadan” [H — Sahih al-Bukhari]. It is "
+        "most likely in 27 Ramadan, but no date is certain.\n\n"
+        "The Prophet ﷺ taught Aisha to say, “Allahumma innaka afuwwun tuhibbul "
+        "afwa fa'fu anni” — O Allah, You are Forgiving and love forgiveness, so "
+        "forgive me [H — Sunan al-Tirmidhi, sahih]. The night calls for prayer, "
+        "recitation, charity and serious supplication."
+    ),
+    "Hajj: the steps": (
+        "Hajj begins with ihram — the scarf, intention and restrictions — then "
+        "tawaf of the Kaaba, sa'i between Safa and Marwa, standing at Arafah, "
+        "Muzdalifah, Mina, the sacrifice, shaving or trimming, and the final "
+        "tawaf and stoning of the pillars [H — Sahih al-Bukhari & Muslim]. The "
+        "Qur'an commands, “And complete the Hajj and Umrah for Allah” (2:196) "
+        "[Q].\n\n"
+        "The order can vary with excuse, and a mistake made in ignorance is often "
+        "forgiven with correct guidance. Hajj is a physical and spiritual "
+        "training in patience, simplicity and equality. Learn the rituals from a "
+        "qualified guide, not from a list alone."
+    ),
+    "Umrah": (
+        "Umrah is the lesser pilgrimage: ihram, tawaf, sa'i and shaving or "
+        "trimming. It can be performed at any time outside the restricted days of "
+        "Hajj and is highly rewarded. The Prophet ﷺ said, “Umrah to Umrah is an "
+        "expiation for what is between them” [H — Sahih al-Bukhari & Muslim].\n\n"
+        "It does not replace Hajj. The Qur'an calls it a maintenance of the "
+        "sacred rituals (2:196) [Q]. Spend less energy on photography and more on "
+        "reverence, prayer and kindness to the crowds."
+    ),
+    "Qurbani": (
+        "Qurbani is the sacrifice offered during Eid al-Adha from the 10th to the "
+        "13th of Dhul Hijjah. It is strongly emphasised for those able. The animal "
+        "must meet age and health conditions; a sheep or goat suffices for one "
+        "person, a large animal can be shared by seven [T].\n\n"
+        "The Qur'an says, “It is neither their meat nor their blood that reaches "
+        "Allah, but your piety that reaches Him” (22:37) [Q]. The meat is eaten, "
+        "gifted and given to the poor. The act is about obedience and generosity, "
+        "not display."
+    ),
+    "Business ethics": (
+        "The market is a place of worship when it is honest. The Qur'an commands "
+        "full measure and accurate weight (17:35) [Q], forbids fraud and "
+        "concealment, and permits trade while forbidding riba (2:275) [Q]. The "
+        "Prophet ﷺ said, “The trustworthy merchant will be with the prophets, "
+        "the truthful and the martyrs” [H — Sunan Ibn Majah, hasan].\n\n"
+        "Ethics includes clear contracts, truthful descriptions, fair wages, "
+        "returning deposits, and not exploiting another's need. The Prophet ﷺ "
+        "said, “Whoever cheats is not of me” [H — Sahih Muslim]. A Muslim's "
+        "reputation is part of the religion."
+    ),
+    "Riba and interest": (
+        "Riba is a guaranteed increase charged for the use of money, or an unequal "
+        "exchange of like-for-like commodities. The Qur'an says, “Allah has "
+        "permitted trade and forbidden riba” (2:275) [Q]. In the strongest verse, "
+        "He declares war on those who persist (2:279) [Q].\n\n"
+        "The prohibition aims at justice and risk-sharing: money should not grow "
+        "simply by lending, while another bears the risk. Islamic finance tries "
+        "to structure trade, lease and partnership instead. The details are "
+        "technical; a scholar and a transparent institution are essential."
+    ),
+    "Contracts": (
+        "A Muslim is bound by agreements. The Qur'an commands, “Fulfil the "
+        "covenant; indeed, the covenant will be questioned” (17:34) [Q], and "
+        "“O you who believe, fulfil your contracts” (5:1) [Q]. Contract conditions "
+        "must be clear and lawful; a condition that permits what Allah forbids is "
+        "void.\n\n"
+        "The Prophet ﷺ said, “Muslims are on their conditions except a condition "
+        "that makes lawful what is unlawful or unlawful what is lawful” [H — "
+        "Sunan al-Tirmidhi, hasan]. Write things down, avoid ambiguity, and do "
+        "not use another person's trust as leverage."
+    ),
+    "Marriage": (
+        "Marriage is a shelter, not a transaction. The Qur'an says spouses are "
+        "garments for one another (2:187) [Q] and that Allah placed love and mercy "
+        "between them (30:21) [Q]. Its legal pillars include consent, the wali, "
+        "witnesses and the mahr [T]; its living reality includes patience, "
+        "listening and shared responsibility.\n\n"
+        "The Prophet ﷺ said, “The best of you are the best to their families” [H — "
+        "Sunan al-Tirmidhi, sahih]. A marriage should be chosen for faith and "
+        "character, not only status. Abuse has no place in a contract of mercy; "
+        "Islamic law provides routes of repair and, if necessary, separation."
+    ),
+    "Divorce and family law": (
+        "Divorce is permitted but disliked; it is a last resort after mediation "
+        "and a waiting period (iddah) that allows reconciliation and establishes "
+        "rights. The Qur'an sets out the waiting period, the wife's maintenance "
+        "and the children's welfare (2:228-233) [Q]. The Prophet ﷺ said, “Allah "
+        "has not made lawful anything more hateful to Him than divorce” [H — "
+        "Sunan Abi Dawud, hasan].\n\n"
+        "Family law protects the vulnerable: mothers, children, and the couple's "
+        "property. It is not a tool to punish. Each school has detailed rules; "
+        "and civil law in different countries may also apply. Consult a qualified "
+        "scholar and a lawyer before acting."
+    ),
+    "Inheritance": (
+        "Inheritance (fara'id) is a precise system of distribution fixed by the "
+        "Qur'an (4:11-12, 4:176) [Q]. Its purpose is to prevent quarrels, protect "
+        "the vulnerable, and ensure that wealth does not stay in one hand. The "
+        "Prophet ﷺ said, “Learn the laws of inheritance and teach them to the "
+        "people” [H — Sunan al-Daraqutni, hasan].\n\n"
+        "A will (wasiyyah) may cover up to a third of the estate and cannot deny "
+        "the fixed shares. The principle is not that men as a class get more; "
+        "each heir's share follows a structure of responsibility and dependency. "
+        "Apply it with a qualified scholar and local law."
+    ),
+    "Dress and modesty": (
+        "The Qur'an instructs both sexes to guard their gaze and their chastity "
+        "(24:30-31) [Q]. For women, the hijab is an act of protection and "
+        "identity, though its details are interpreted differently by schools; for "
+        "men, the minimum covering is from navel to knee, and modesty includes "
+        "conduct, speech and social media [T].\n\n"
+        "The Prophet ﷺ said, “Modesty is part of faith” [H — Sahih al-Bukhari & "
+        "Muslim]. Modesty is not meant to erase personality; it reframes beauty "
+        "as something valued and guarded, not marketed and violated."
+    ),
+}
+
+# ---------------------------------------------------------------------------
+# Level 4 — The Qur'an
+# ---------------------------------------------------------------------------
+NOTES.update({
+    "Revelation": (
+        "The Qur'an was revealed in stages over about twenty-three years, not as a "
+        "single written book. “And We have sent it down in portions” (17:106) [Q]. "
+        "Revelation came through Jibril to the Prophet ﷺ, sometimes as a few "
+        "verses, sometimes a whole surah. The first five verses of Surah al-Alaq "
+        "(96) came in the cave of Hira [H — Sahih al-Bukhari & Muslim].\n\n"
+        "Gradual revelation allowed the community to absorb the message, answer "
+        "real events, and separate the Makkan phase of patience from the Madinan "
+        "phase of law and community. The Qur'an calls itself guidance, healing and "
+        "mercy (17:82) [Q], not merely a record of history."
+    ),
+    "Makki and Madani surahs": (
+        "The Makki surahs were revealed before the Hijra; the Madani surahs after "
+        "it. Makki material tends to focus on tawhid, resurrection, the prophets "
+        "and the moral weight of the Day of Judgement. Madani material often "
+        "addresses law, family, warfare, community and relations with other "
+        "faiths [T].\n\n"
+        "The label is about the period, not the place of a single verse. Some "
+        "surahs contain both, and a few are disputed. The distinction helps the "
+        "reader hear the Qur'an in the order the community received it, instead "
+        "of treating every verse as if it landed in the same situation."
+    ),
+    "Structure of the Quran": (
+        "The Qur'an has 114 surahs, each made of ayahs, grouped into 30 juz for "
+        "recitation. The order of the surahs is fixed by the Prophet ﷺ, not by "
+        "length or chronology. The longest surahs come first, and the short, "
+        "intense surahs at the end were mostly revealed early in Makkah [T].\n\n"
+        "Each surah has a name, often taken from an image or theme within it. "
+        "Surahs are not isolated chapters but a composition: themes echo across "
+        "them, and the ending of one often leads into the opening of the next. "
+        "Reading a whole surah in one sitting reveals connections that verse-by-"
+        "verse reading misses."
+    ),
+    "Names of the Quran": (
+        "The Qur'an names itself in several ways: al-Kitab (the Book), al-Huda "
+        "(the Guidance), al-Furqan (the Criterion), al-Shifa (the Healing), "
+        "al-Dhikr (the Reminder), and al-Rahmah (the Mercy) [Q — 2:2; 25:1; "
+        "17:82; 15:9]. Each name describes a function, not a different book.\n\n"
+        "Al-Furqan matters for a confused age: the Qur'an gives a standard by which "
+        "claims are weighed. Al-Shifa matters for a suffering one: its guidance "
+        "heals the heart before it fixes circumstances. The names are a map of "
+        "what the reader should expect."
+    ),
+    "The compilation under Abu Bakr": (
+        "After many memorisers died at the Battle of Yamama, Umar urged Abu Bakr "
+        "to gather the Qur'an into one written collection. Abu Bakr appointed "
+        "Zayd ibn Thabit, who collected verses from written materials and the "
+        "memories of trustworthy companions [H — Sahih al-Bukhari].\n\n"
+        "This was not a new revelation or an invention; it was the careful "
+        "gathering of what was already preserved. The codex stayed with Abu Bakr, "
+        "then Umar, then Hafsa. It became the basis for Uthman's standard copies. "
+        "The story shows both providence and human care."
+    ),
+    "The standard text under Uthman": (
+        "Under Uthman, disputes over recitation in the expanding empire led to a "
+        "standard written text. A committee, again led by Zayd ibn Thabit, "
+        "produced copies from the Abu Bakr collection and sent them to the major "
+        "centres, with a recognised reciter for each [H — Sahih al-Bukhari].\n\n"
+        "Uthman's move preserved unity without claiming to have created the "
+        "Qur'an. The copies fixed the consonantal skeleton; the recitation "
+        "traditions continued orally. The standard text is why Muslims across "
+        "continents recite the same words today."
+    ),
+    "Seven ahruf": (
+        "The hadiths mention that the Qur'an was revealed in seven ahruf "
+        "(modes/readings) to ease recitation for different Arab dialects [H — "
+        "Sahih al-Bukhari & Muslim]. The exact meaning is debated: dialects, "
+        "synonyms, or varying recitations, and scholars wrote whole treatises on "
+        "it [T].\n\n"
+        "What is clear is that the variation was revealed, not a corruption, and "
+        "that Uthman's standard text preserved the community's unity. The "
+        "surviving qira'at (recitation traditions) reflect this richness. The "
+        "learner should approach the topic with humility, not with a slogan."
+    ),
+    "Recitation styles (qira'at)": (
+        "The qira'at are transmitted ways of reciting the Qur'an, each with "
+        "chains of narration and slight differences in pronunciation or word "
+        "form. Ten are widely recognised, and the most common today are Hafs and "
+        "Warsh [T]. These are not translations or personal choices; they are "
+        "received traditions.\n\n"
+        "The differences are small but real: vowel lengths, occasional letters, "
+        "and sometimes a word that shifts the meaning slightly. The science of "
+        "qira'at is a testimony to preservation through oral transmission. A "
+        "beginner should learn one recitation well before exploring others."
+    ),
+    "Tajweed basics": (
+        "Tajweed is the art of giving every letter its right and its proper "
+        "timing. Its rules cover articulation points (makharij), vowel lengths "
+        "(madd), nasalisation (ghunnah), and the merging or clear pronunciation "
+        "of letters (idgham, izhar, iqlab, ikhfa) [T]. The Qur'an commands "
+        "measured recitation (73:4) [Q].\n\n"
+        "The goal is not theatrical beauty but correct, reverent recitation. Learn "
+        "from a teacher who can hear you; a book or app cannot correct your "
+        "tongue. The Prophet ﷺ said, “Beautify the Qur'an with your voices” [H — "
+        "Sunan Abi Dawud, hasan]."
+    ),
+    "Memorization": (
+        "Hifz is a discipline of repetition, revision and consistency. The "
+        "Prophet ﷺ said, “The one who memorises the Qur'an will be with the noble, "
+        "righteous scribes” [H — Sahih al-Bukhari & Muslim]. The companions "
+        "memorised in small portions and lived them before moving on [T].\n\n"
+        "Use one mushaf, a fixed daily portion, and a partner or teacher who "
+        "listens. Review is more important than new material: what is memorised "
+        "and forgotten is a loss, while a small amount kept is a treasure. The "
+        "Qur'an says, “We have certainly made the Qur'an easy for remembrance” "
+        "(54:17) [Q]."
+    ),
+    "Translation and its limits": (
+        "Translation carries meaning across languages; it cannot carry the full "
+        "Qur'an. Arabic rhythm, ambiguity, root echoes and legal precision are "
+        "lost or narrowed in any rendering. The Qur'an calls itself an Arabic "
+        "revelation (12:2; 43:3) [Q], and the scholars call translations "
+        "“meanings of the Qur'an,” not the Qur'an itself.\n\n"
+        "This does not make translation useless; it makes it a bridge. Read a "
+        "trusted translation beside the Arabic, note the translator's choices, "
+        "and consult tafsir for difficult verses. A translation is a human "
+        "interpretation and should be treated with respect, not infallibility."
+    ),
+    "Tafsir: what it is": (
+        "Tafsir is the disciplined explanation of the Qur'an: its language, "
+        "context, occasions of revelation, and the understandings of the earliest "
+        "generations. The Qur'an commands reflection (4:82) [Q], and the Prophet "
+        "ﷺ explained many verses himself [H — Sahih al-Bukhari].\n\n"
+        "Good tafsir uses the Qur'an to explain the Qur'an, then the Sunnah, then "
+        "the statements of companions, then Arabic language and reason. It "
+        "distinguishes clear verses from ambiguous ones (3:7) [Q] and avoids "
+        "forcing a modern theory onto the text. A tafsir is a guide, not a "
+        "replacement for the verse."
+    ),
+    "Major tafsirs (Tabari, Ibn Kathir, Qurtubi)": (
+        "Al-Tabari's Jami' al-Bayan is an early encyclopaedic tafsir, rich in "
+        "chains of narration and language. Ibn Kathir's Tafsir al-Qur'an al-Azim "
+        "weighs reports and focuses on authentic hadith. Al-Qurtubi's al-Jami' "
+        "li Ahkam al-Qur'an is strongest on legal rulings and the readings of the "
+        "Qur'an [T].\n\n"
+        "Each has a personality: Tabari the historian of interpretation, Ibn "
+        "Kathir the hadith critic, Qurtubi the jurist. Reading across them shows "
+        "where scholars agreed and where they differed. Start with a reliable "
+        "abridged edition and a teacher; the full works are oceans."
+    ),
+    "Reasons of revelation": (
+        "Asbab al-nuzul are the events or questions that occasioned particular "
+        "verses. Knowing them prevents misreading: a verse revealed about a "
+        "specific battle or dispute may not be a universal command in the same "
+        "form. The Qur'an itself says, “We have sent down to you the Book with "
+        "the truth” (5:48) [Q].\n\n"
+        "Not every verse has a specific occasion, and some reports are weak. "
+        "Scholars distinguish authentic occasions from later stories. The benefit "
+        "is context; the danger is forcing a verse into a story it does not fit. "
+        "Use the genre as a window, not a straitjacket."
+    ),
+    "Abrogation": (
+        "Naskh is the scholarly concept that some rulings were replaced by later "
+        "revelation within the Qur'an or by the Sunnah. The Qur'an says, “Whatever "
+        "verse We abrogate or cause to be forgotten, We bring one better or "
+        "similar” (2:106) [Q]. The classic example is the change of qibla "
+        "(2:144) [Q].\n\n"
+        "The scope of abrogation is debated; some scholars count many verses, "
+        "others very few, and some restrict it to legal commands. It is not a "
+        "licence to cancel inconvenient verses. The topic belongs to qualified "
+        "tafsir and usul al-fiqh, not to a slogan about a “verse of the sword.”"
+    ),
+    "Literary challenge (i'jaz)": (
+        "The Qur'an challenges its opponents to produce a surah like it (2:23; "
+        "10:38) [Q]. The i'jaz is the claimed matchlessness of its language, "
+        "composition, guidance and coherence. Classical scholars wrote volumes on "
+        "its style; modern readers often feel it through recitation even before "
+        "they can analyse it.\n\n"
+        "The challenge is not a parochial boast; it is a claim that the text "
+        "carries evidence of its origin. The appropriate response is to read, "
+        "listen and study — not to reduce the argument to a single rhetorical "
+        "trick. The Qur'an's guidance changes lives, and that too is part of its "
+        "sign."
+    ),
+    "Style of the Quran": (
+        "The Qur'an moves between narrative, law, argument, praise, warning and "
+        "prayer. It uses repetition with variation, shifts pronouns, and returns "
+        "to key refrains. Its imagery is concrete — gardens, fire, scales, "
+        "light — and its arguments are often brief and pointed [Q — 2:26; 14:24-"
+        "26].\n\n"
+        "This style is not disorder. It is oral revelation meant to be recited, "
+        "memorised and felt. A reader who expects a modern essay will be "
+        "frustrated; a reader who listens for themes will find a pattern. The "
+        "Qur'an describes itself as “a Book whose verses are perfected and then "
+        "explained in detail” (11:1) [Q]."
+    ),
+    "Surah al-Fatihah": (
+        "Al-Fatihah is the opening of the Book and the prayer of every rak'ah. It "
+        "moves from praise (“All praise is for Allah, Lord of the worlds”) to "
+        "mercy, to ownership of the Day of Judgement, to the covenant of worship "
+        "and reliance, and finally to the request for the straight path [Q — 1:1-"
+        "7]. The Prophet ﷺ called it the greatest surah in the Qur'an [H — Sahih "
+        "al-Bukhari].\n\n"
+        "Its structure is the whole religion in miniature: God is praised, the "
+        "worshipper commits, and guidance is requested. The final verses contrast "
+        "the path of the blessed with the path of those who earned anger or went "
+        "astray. It is short enough to memorise and deep enough to spend a life "
+        "on."
+    ),
+    "Surah al-Baqarah overview": (
+        "Al-Baqarah is the longest surah, revealed mostly in Madinah, and it "
+        "addresses the building of a community: creed, law, family, charity, "
+        "warfare, contracts, prayer and the testing of faith. It opens with the "
+        "three types of people — believers, disbelievers and hypocrites — and "
+        "ends with a prayer for forgiveness and mercy (2:285-286) [Q].\n\n"
+        "Major landmarks include Ayat al-Kursi (2:255), the change of qibla "
+        "(2:144), the verses on fasting (2:183-187), the greatest verse on "
+        "charity (2:261), and the prohibition of riba (2:275-279). It is called "
+        "the tent of the Qur'an for its breadth. Read it in sections with a "
+        "tafsir, not in one rushed sitting."
+    ),
+    "Ali Imran": (
+        "Ali Imran is a Madinan surah centred on the family of Imran, the birth "
+        "of Maryam, the prophethood of Isa, and the challenge to the People of "
+        "the Book. It opens with the names of Allah and the reality of "
+        "revelation, and it includes the verse of the ambiguous and clear verses "
+        "(3:7) [Q].\n\n"
+        "Its themes are steadfastness after Uhud (3:139-146), the unity of the "
+        "message of the prophets (3:84), and the danger of sectarianism. Verse "
+        "3:103 commands holding fast to the rope of Allah together. The surah is "
+        "a school in courage after failure."
+    ),
+    "An-Nisa": (
+        "An-Nisa is the surah of women, family and community justice. It opens by "
+        " commanding taqwa and kinship ties, then addresses orphans, inheritance, "
+        "marriage, divorce, and the rights of the vulnerable (4:1-12) [Q]. It "
+        "also contains the command to render trusts to their owners (4:58) and to "
+        "stand for justice (4:135) [Q].\n\n"
+        "The surah is often quoted only for the verse on marital discipline "
+        "(4:34), but its wider context is the protection of women, orphans and "
+        "property. It is a legal surah with a moral spine: power exists to serve "
+        "the weak, not to indulge itself."
+    ),
+    "Al-Ma'idah": (
+        "Al-Ma'idah is a late Madinan surah about covenant, law and community "
+        "boundaries. It opens with “O you who believe, fulfil your contracts” "
+        "(5:1) [Q], then sets out dietary law, justice, the sanctity of life, and "
+        "the covenant with the People of the Book (5:5-48) [Q].\n\n"
+        "It contains one of the strongest justice verses: “Do not let hatred of a "
+        "people lead you to injustice” (5:8) [Q]. It also includes the verse of "
+        "wudu (5:6) and the declaration that the religion is complete (5:3) [Q]. "
+        "Its mood is serious: privilege brings responsibility."
+    ),
+    "Al-An'am": (
+        "Al-An'am is a Makkan surah devoted to tawhid and the refutation of "
+        "idolatry. It argues from creation, the order of the heavens and earth, "
+        "and the helplessness of idols. “Say: Shall I take as a protector other "
+        "than Allah, the Creator of the heavens and the earth?” (6:14) [Q].\n\n"
+        "It also addresses the human tendency to follow ancestors blindly (6:148) "
+        "and the seriousness of attributing lies to Allah (6:21) [Q]. The surah "
+        "teaches that belief is not inherited conformity but a response to "
+        "evidence and revelation."
+    ),
+    "Al-A'raf": (
+        "Al-A'raf begins with the story of Adam and Iblis, then moves through the "
+        "prophets — Nuh, Hud, Salih, Shuayb, Musa — showing a pattern of call, "
+        "rejection and consequence (7:11-136) [Q]. The title refers to the heights "
+        "between Paradise and Hell where a group recognises people by their marks "
+        "(7:46-48) [Q].\n\n"
+        "The surah is a history of revelation and human response. It ends with a "
+        "call to remember Allah and not be like those who forget Him (7:205) [Q]. "
+        "Its narratives are not entertainment; they are warnings with names."
+    ),
+    "Yusuf": (
+        "Surah Yusuf tells the story of Yusuf from dream to fulfilment, described "
+        "by Allah as “the best of stories” (12:3) [Q]. It moves from the well to "
+        "slavery, temptation, prison, interpretation, power and reunion. Every "
+        "stage tests character: chastity, patience, forgiveness and trust in "
+        "Allah's plan.\n\n"
+        "The surah is also a study in how Allah answers prayers over years, not "
+        "instant moments. Yusuf's declaration, “My Lord, You have given me "
+        "authority… cause me to die as a Muslim” (12:101) [Q], closes the arc. It "
+        "is a story of providence and moral steadiness."
+    ),
+    "Maryam": (
+        "Surah Maryam opens with the mercy of Allah to Zakariyya, then tells the "
+        "story of Maryam, the birth of Isa, and the rejection by her people "
+        "(19:1-36) [Q]. It affirms the miracle of Isa's birth while denying his "
+        "divinity: “It is not for Allah to take a son” (19:35) [Q].\n\n"
+        "The surah is a meditation on chosen servants and their trials: Ibrahim "
+        "with his father, Musa, Ismail and Idris. Its rhythm is gentle and its "
+        "core is mercy. It calls the reader to honour Maryam and Isa as Islam "
+        "does — as beloved servants, not as gods."
+    ),
+    "Al-Kahf": (
+        "Al-Kahf contains four narratives: the companions of the cave, the owner of "
+        "two gardens, Musa and Khidr, and Dhul-Qarnayn (18:9-98) [Q]. Each "
+        "answers a different trial: faith under pressure, wealth, knowledge, and "
+        "power. The Prophet ﷺ encouraged reciting it on Friday and said it is a "
+        "light between the two Fridays [H — Sunan al-Bayhaqi, hasan].\n\n"
+        "The surah's refrains are about the temporary nature of the world and the "
+        "permanence of Allah's word. “Say: If the sea were ink for the words of "
+        "my Lord, the sea would be exhausted…” (18:109) [Q]. It is a shelter for "
+        "the mind in a noisy age."
+    ),
+    "Ya-Sin": (
+        "Ya-Sin is a Makkan surah on the truth of revelation and the reality of "
+        "resurrection. It opens with the Qur'an and the Prophet's mission, tells "
+        "the story of the people of the town who rejected their messengers "
+        "(36:13-32), and then turns to the signs of creation, the sun's course, "
+        "and the resurrection of the dead (36:33-68) [Q].\n\n"
+        "The Prophet ﷺ called it “the heart of the Qur'an” in a report whose "
+        "authenticity is debated [T]. Its emotional power is undeniable: the "
+        "universe is a sign, the grave is not the end, and the command is to "
+        "follow the messengers."
+    ),
+    "Ar-Rahman": (
+        "Ar-Rahman is a litany of mercy: “The Most Merciful taught the Qur'an, "
+        "created man, taught him eloquence” (55:1-4) [Q]. It repeats the question, "
+        "“Which of the favours of your Lord will you deny?” after describing "
+        "creation, the balance, provision, the seas, the gardens and the final "
+        "judgement [Q].\n\n"
+        "The repetition is not redundancy; it is a refrain that trains gratitude. "
+        "The surah holds beauty and accountability together: the same Lord who "
+        "spread the earth and fruit also set the balance so that people would not "
+        "transgress (55:7-9) [Q]."
+    ),
+    "Al-Mulk": (
+        "Al-Mulk declares that the kingdom belongs to Allah, who created death and "
+        "life to test which of us is best in deeds (67:1-2) [Q]. It invites the "
+        "reader to look at the sky, the earth and the birds, and to recognise "
+        "design and dependence. The Prophet ﷺ said it intercedes for its reciter "
+        "until he is forgiven [H — Sunan al-Tirmidhi, hasan].\n\n"
+        "The surah's tone is awe, not sentimentality. It asks, “Is He who created "
+        "the heavens and earth unable to create the like of them?” (67:27) [Q]. "
+        "Reciting it at night is a tradition that anchors the heart in sovereignty."
+    ),
+    "Juz Amma": (
+        "Juz Amma is the thirtieth part of the Qur'an, containing the short Makkan "
+        "surahs from al-Naba (78) to al-Nas (114). Their style is intense: vivid "
+        "images of the Hour, the signs of creation, the fate of the arrogant, and "
+        "the mercy of Allah. They are the first surahs most children memorise "
+        "[T].\n\n"
+        "The juz is a complete theological education in miniature: tawhid, "
+        "resurrection, moral responsibility and refuge. Its short verses make it "
+        "ideal for prayer and memorisation, but its brevity is not simplicity. "
+        "Read it with tafsir and let the images do their work."
+    ),
+    "Quranic themes: justice": (
+        "Justice (adl) is a divine attribute and a human obligation. The Qur'an "
+        "commands, “Be persistently standing firm for Allah, witnesses in "
+        "justice, and do not let hatred of a people prevent you from being just” "
+        "(5:8) [Q]. It calls justice closer to taqwa (5:8) and promises that the "
+        "scales will be set with precision (21:47) [Q].\n\n"
+        "Justice is not only courts and punishments. It is fair speech, honest "
+        "trade, equal treatment at home, and refusing to excuse abuse because the "
+        "abuser is powerful. The Qur'an's standard is uncomfortable precisely "
+        "because it applies to one's own side first."
+    ),
+    "Quranic themes: mercy": (
+        "Mercy is the Qur'an's most repeated divine attribute. Every surah but one "
+        "opens with “the Most Merciful, the Especially Merciful,” and Allah says, "
+        "“My mercy encompasses all things” (7:156) [Q]. The Prophet ﷺ said, "
+        "“Allah has more mercy for His servants than a mother for her child” [H — "
+        "Sahih al-Bukhari & Muslim].\n\n"
+        "Mercy does not cancel accountability; it creates the space for "
+        "repentance. The Qur'an pairs mercy with justice, and the Prophet's life "
+        "shows mercy in victory, mercy to animals, mercy to those who wronged "
+        "him. A believer is asked to be a channel of that mercy, not only a "
+        "recipient."
+    ),
+    "Quranic stories": (
+        "The Qur'an tells stories to guide, not to entertain. “In their stories "
+        "there is a lesson for people of understanding” (12:111) [Q]. It repeats "
+        "the stories of Nuh, Ibrahim, Musa, Yusuf and others in different "
+        "contexts, each time highlighting a different lesson. The details are "
+        "selective; the Qur'an is not a chronicle.\n\n"
+        "When reading, ask: who is being addressed, what choice is being "
+        "presented, and what consequence follows? The stories expose human "
+        "patterns — arrogance, fear, envy, repentance, patience — and show how "
+        "revelation meets them. They are meant to be recognised in one's own "
+        "life."
+    ),
+})
+
+# ---------------------------------------------------------------------------
+# Level 6 — History & Civilisation
+# ---------------------------------------------------------------------------
+NOTES.update({
+    "Arabia before Islam": (
+        "Pre-Islamic Arabia was not an empty desert. It held trading cities such "
+        "as Makkah and Yathrib, tribal networks, poets, markets, Jewish and "
+        "Christian communities, and a pilgrimage culture around the Kaaba. The "
+        "Qur'an calls that period the age of ignorance (jahiliyyah) in a moral "
+        "sense, not because nothing good existed [Q — 3:154; 5:50].\n\n"
+        "Tribal loyalty, blood feuds, the exploitation of the weak, and the "
+        "worship of idols were the problems the Prophet ﷺ confronted. At the same "
+        "time, generosity, courage, eloquence and hospitality were valued and "
+        "were later purified rather than destroyed. Islam transformed the "
+        "culture; it did not erase everything before it."
+    ),
+    "Makkah and the Kaaba": (
+        "Makkah grew around the Kaaba, which the Qur'an identifies as the first "
+        "house of worship, built by Ibrahim and Ismail (2:125-127; 3:96) [Q]. By "
+        "the Prophet's time, the city was a pilgrimage and trade centre, but the "
+        "Kaaba had been filled with idols and its sanctity compromised by "
+        "tribal politics [T].\n\n"
+        "The Prophet ﷺ was born in Makkah and received revelation there. The city "
+        "was central to the conflict: its leaders saw tawhid as a threat to "
+        "pilgrimage revenue and tribal prestige. The return to Makkah in 630 "
+        "cleansed the Kaaba and restored its purpose."
+    ),
+    "The Prophet's early life": (
+        "Muhammad ﷺ was born around 570 CE in the Year of the Elephant, orphaned "
+        "at six and raised by his grandfather Abd al-Muttalib and then his uncle "
+        "Abu Talib. He worked as a shepherd and a trader, earned the title "
+        "al-Amin (the trustworthy), and married Khadijah at twenty-five [T].\n\n"
+        "At forty he was in the cave of Hira when Jibril brought the first "
+        "revelation, “Read in the name of your Lord…” (96:1-5) [Q]. The years "
+        "before prophethood were preparation: honesty, reflection, and "
+        "dissatisfaction with the idolatry around him. The Qur'an says Allah "
+        "found him lost and guided him (93:7) [Q]."
+    ),
+    "The first revelation": (
+        "The first revelation came in the cave of Hira near Makkah, when the "
+        "Prophet ﷺ was forty. Jibril appeared and commanded, “Read!” He replied, "
+        "“I am not a reader,” and the angel embraced him, then recited the first "
+        "five verses of Surah al-Alaq (96:1-5) [H — Sahih al-Bukhari & Muslim].\n\n"
+        "He returned home trembling and Khadijah took him to her cousin Waraqah "
+        "ibn Nawfal, a Christian who recognised the pattern of revelation [H — "
+        "Sahih al-Bukhari]. The event marks the start of prophethood. The Qur'an "
+        "describes revelation as spirit and light (42:52) [Q]."
+    ),
+    "Persecution in Makkah": (
+        "As the Prophet ﷺ called to tawhid, the powerful of Quraysh moved from "
+        "mockery to pressure and then to violence. Trade boycotts, torture of "
+        "slaves and vulnerable Muslims, and the persecution of the Prophet's "
+        "companions forced the first migration to Abyssinia [T]. The Qur'an "
+        "records their pressure: “If we follow the guidance with you, we would be "
+        "seized from our land” (28:57) [Q].\n\n"
+        "The Makkan years teach the ethics of powerlessness: patience, "
+        "perseverance, reliance on Allah, and refusal to answer cruelty with "
+        "cruelty. The Prophet ﷺ said the most severely tested are the prophets, "
+        "then the most righteous [H — Sunan al-Tirmidhi, sahih]."
+    ),
+    "Abyssinia": (
+        "When persecution intensified, the Prophet ﷺ advised some companions to "
+        "migrate to Abyssinia, where a just Christian king, the Negus (Ashamah), "
+        "ruled. Ja'far ibn Abi Talib spoke for them and recited Surah Maryam; the "
+        "king wept and protected them [T].\n\n"
+        "The migration shows that Islam recognises righteous leadership beyond "
+        "the community and that seeking safety is a legitimate response to "
+        "oppression. The Negus later accepted Islam, according to reports [T]. "
+        "The episode is a model for refugees and for the duty of host societies "
+        "to protect them."
+    ),
+    "Isra and Mi'raj": (
+        "Isra is the night journey from Makkah to Jerusalem; Mi'raj is the ascent "
+        "through the heavens. The Qur'an mentions the journey to the Bait al-Maqdis "
+        "and the signs shown to the Prophet (17:1) [Q], while the hadiths describe "
+        "the ascent, the meetings with prophets, and the gift of the five daily "
+        "prayers [H — Sahih al-Bukhari & Muslim].\n\n"
+        "The event is a test of belief: Abu Bakr believed it at once, while some "
+        "Makkans mocked. It anchors the Muslim connection to Jerusalem and reminds "
+        "the believer that the unseen is nearer than it seems. The details of the "
+        "night are a matter of hadith, not speculation."
+    ),
+    "The Hijra": (
+        "The Hijra was the migration of the Prophet ﷺ and his companions from "
+        "Makkah to Madinah in 622 CE, after years of persecution and two pledges "
+        "of allegiance at Aqaba. They travelled by night, hid in the cave of "
+        "Thawr, and arrived in Quba before entering Madinah [T]. The Qur'an calls "
+        "the migration the path of those who seek Allah's favour (4:100) [Q].\n\n"
+        "The Hijra marks the start of the Muslim calendar and the birth of a "
+        "community able to practise its faith openly. It was not an escape FROM "
+        "responsibility but a move TO it: the building of a just society in a new "
+        "town."
+    ),
+    "Building Madinah": (
+        "In Madinah the Prophet ﷺ built a mosque, the first communal centre, "
+        "joined Muslims with the Ansar through bonds of brotherhood, and wrote a "
+        "document often called the Constitution of Madinah, regulating relations "
+        "with Jewish tribes and the city's communities [T].\n\n"
+        "The community faced poverty, internal dissent and external threat. The "
+        "Qur'an's Madinan surahs address law, family, war, trade and pluralism. "
+        "The Madinan project was not a theocracy that forced belief but a "
+        "covenant society in which the rights of minorities were defined and "
+        "protected."
+    ),
+    "Badr": (
+        "The Battle of Badr was fought in Ramadan 2 AH. Around 313 poorly armed "
+        "Muslims faced about a thousand Quraysh warriors and won a decisive "
+        "victory [H — Sahih al-Bukhari]. The Qur'an calls it the Day of "
+        "Distinction (8:41) [Q].\n\n"
+        "Badr proved the community's survival and strengthened its faith, but the "
+        "Qur'an also warned against arrogance afterward (8:9-18). The battle is "
+        "not a template for every conflict; it was a specific defensive battle "
+        "after the Muslims were attacked and expelled. Its lesson is reliance on "
+        "Allah with full effort, not magical thinking."
+    ),
+    "Uhud": (
+        "The Battle of Uhud followed Badr, when Quraysh sought revenge with a "
+        "larger army. A group of Muslim archers left their position, the line "
+        "broke, and the Prophet ﷺ was wounded; many companions were killed, "
+        "including Hamza [H — Sahih al-Bukhari]. The Qur'an names the event of "
+        "Uhud and explains the test (3:139-152, esp. 3:152) [Q].\n\n"
+        "Uhud is a lesson in due process and obedience, but also in mercy after "
+        "failure. The Qur'an does not write off the community; it teaches it "
+        "lessons and praises those who repented. Failure is not final when the "
+        "heart returns."
+    ),
+    "The Trench": (
+        "The Battle of the Trench (Khandaq, 5 AH) saw a coalition of Quraysh and "
+        "allied tribes besiege Madinah. Salman al-Farisi suggested a defensive "
+        "trench; the Prophet ﷺ accepted the plan. After a long siege and internal "
+        "intrigue, the coalition broke up [T]. The Qur'an describes this as a "
+        "test of hearts and a sign of Allah's protection (33:9-25) [Q].\n\n"
+        "The episode showed the value of counsel, innovation in defence, and "
+        "steadiness under fear. Hypocrites wavered; the believers trusted. The "
+        "lesson is not that trenches are sacred but that wisdom and "
+        "consultation are part of prophetic leadership."
+    ),
+    "Hudaybiyyah": (
+        "At Hudaybiyyah the Prophet ﷺ and the companions sought to perform Umrah, "
+        "but Quraysh blocked them. A treaty was negotiated with terms that "
+        "appeared unfavourable — a ten-year truce, return of emigrants — and many "
+        "companions were upset. The Qur'an calls the treaty a clear victory "
+        "(48:1) [Q].\n\n"
+        "The benefit was peace for an expanding community and a homecoming two "
+        "years later. The episode teaches strategic patience and the legitimacy "
+        "of negotiation even when the terms feel unequal. The Prophet ﷺ consulted "
+        "his companions and then acted with resolve."
+    ),
+    "Conquest of Makkah": (
+        "In 8 AH, after Quraysh violated the Hudaybiyyah treaty, the Prophet ﷺ "
+        "marched on Makkah with a large army and entered largely without bloodshed. "
+        "He granted a general amnesty and cleansed the Kaaba of idols, reciting, "
+        "“Truth has come and falsehood has vanished” (17:81) [Q; T].\n\n"
+        "The conquest is a study in power exercised as restraint. Those who had "
+        "tortured and expelled the Muslims were not rounded up for revenge. The "
+        "Prophet ﷺ asked, “What do you think I will do with you?” and forgave "
+        "them [T]. Victory did not become cruelty."
+    ),
+    "The Farewell Pilgrimage": (
+        "In 10 AH the Prophet ﷺ performed Hajj with tens of thousands of companions "
+        "and delivered the Farewell Sermon on Arafah. He declared the sanctity of "
+        "life, property and honour, the rights of women, the equality of all "
+        "people, and the finality of the message: “I have left among you what, if "
+        "you hold fast to it, you will never go astray” [H — Sahih Muslim].\n\n"
+        "The verse “This day I have perfected for you your religion” (5:3) [Q] is "
+        "associated with that time. The sermon is a social charter: no racism, no "
+        "unjust money, no blood unaccounted for. It is read as a reminder of what "
+        "the whole project was for."
+    ),
+    "The rightly guided caliphs": (
+        "Abu Bakr, Umar, Uthman and Ali led the community after the Prophet ﷺ. "
+        "Abu Bakr stabilised the community and gathered the Qur'an; Umar expanded "
+        "the state, established the Hijri calendar and the diwan; Uthman "
+        "standardised the Qur'an and faced civil strife; Ali led through the first "
+        "Fitnah with a commitment to law and the poor [T].\n\n"
+        "Their period is called “rightly guided” because it stood closest to the "
+        "Prophet's example, not because every political decision was flawless. "
+        "The crises of Uthman's and Ali's caliphates show that even the best "
+        "generation faced disagreements about power. Studying them honestly is "
+        "better than romanticising or demonising."
+    ),
+    "The Umayyads": (
+        "The Umayyad caliphate (661–750) moved the capital to Damascus, expanded "
+        "into North Africa, Spain and the eastern provinces, and built a "
+        "centralised administration with Arabic as its official language [T]. "
+        "The Dome of the Rock and the Great Mosque of Damascus date from this "
+        "era.\n\n"
+        "The dynasty's legitimacy was contested by the descendants of Ali and by "
+        "pious critics, and its political violence is part of the record. Its "
+        "achievements included the first Islamic coins, postal networks and "
+        "architectural patronage. History is rarely one verdict: a state can "
+        "build and also wound."
+    ),
+    "The Abbasids": (
+        "The Abbasid revolution (750) replaced the Umayyads and moved the capital "
+        "to Baghdad — the Round City of the caliph al-Mansur. Under Harun "
+        "al-Rashid and al-Ma'mun, the court supported translation, science, "
+        "poetry and law; the period is often called the Golden Age [T].\n\n"
+        "The Abbasids also faced political fragmentation, slave-soldier dynasties "
+        "and the loss of al-Andalus. Their cultural capital shaped the "
+        "universities, hospitals and libraries of the pre-modern world. The "
+        "dynasty's story shows the difference between a state's political power "
+        "and a civilisation's influence."
+    ),
+    "Baghdad and the House of Wisdom": (
+        "Bayt al-Hikma (the House of Wisdom) in Baghdad became a centre for "
+        "translating Greek, Persian and Indian works into Arabic and for original "
+        "research. Scholars such as al-Khwarizmi (algebra, algorithms), al-Kindi, "
+        "al-Razi and al-Farabi embody the era [T].\n\n"
+        "Knowledge was gathered in a cosmopolitan city and then transformed: "
+        "Greek geometry, Indian numerals, Persian administration and Greek "
+        "medicine were studied, corrected and extended. The lesson is that "
+        "civilisation grows by translation and dialogue, not by isolation. The "
+        "Qur'an's command to reflect on creation shaped the ethos."
+    ),
+    "Andalusia": (
+        "Muslim rule in Iberia began in 711 and lasted until the fall of Granada "
+        "in 1492. Cordoba, Seville and Granada became centres of scholarship, "
+        "architecture and science; Cordoba's library and the Great Mosque are "
+        "emblematic [T]. Ibn Rushd, Ibn Hazm, al-Zahrawi and Ibn Arabi are part of "
+        "its intellectual landscape.\n\n"
+        "Andalusia was not a utopia of permanent tolerance. It experienced "
+        "revolts, persecution, the Reconquista and the expulsion of Muslims and "
+        "Jews. Its achievements were real, and so were its failures. The period "
+        "is best studied as a complex society, not a slogan."
+    ),
+    "Science and medicine": (
+        "Muslim scientists built on Greek, Persian and Indian learning and "
+        "produced original work: al-Khwarizmi's algebra, Ibn al-Haytham's optics, "
+        "al-Zahrawi's surgery, Ibn Sina's Canon of Medicine, and al-Biruni's "
+        "astronomy and geography [T]. Hospitals (bimaristans) and pharmacies "
+        "were institutional innovations.\n\n"
+        "The Qur'an encourages observation of the natural world (10:101; 3:190) "
+        "[Q]. The scientists of the era worked in a religious culture but did not "
+        "treat revelation as a formula for physics. Their method was empirical "
+        "and their ambition was universal. Losing that tradition is a historical "
+        "loss, not a religious requirement."
+    ),
+    "Education and libraries": (
+        "Islamic civilisation produced madrasas, mosque schools, hospitals and "
+        "libraries such as the House of Wisdom and the library of Cordoba [T]. "
+        "Knowledge was transmitted through ijaza (authorisation), oral audition "
+        "and copied manuscripts. Quran schools taught literacy, recitation and "
+        "sound belief.\n\n"
+        "Education was never limited to elites: a hadith of the Prophet ﷺ says, "
+        "“Seeking knowledge is obligatory for every Muslim” [H — Sunan Ibn Majah, "
+        "hasan], and the Qarawiyyin mosque in Fez, founded by Fatima al-Fihri in "
+        "the 9th century, is a famous early university [T]. Learning was a form "
+        "of worship, not a commodity."
+    ),
+    "The Crusades": (
+        "The Crusades were a series of European military expeditions from the late "
+        "11th century to recapture Jerusalem and the Levant. They caused immense "
+        "suffering and were eventually answered by leaders such as Nur al-Din and "
+        "Salah al-Din, whose victory at Hattin and re-entry into Jerusalem in 1187 "
+        "became famous [T].\n\n"
+        "The period was not only war: trade, diplomacy and the exchange of "
+        "knowledge continued. Muslim scholars such as Ibn al-Athir and the "
+        "campaigns' chroniclers recorded the brutality on both sides. The "
+        "religious language of the Crusades deserves critique, not imitation; "
+        "the Qur'an commands justice even toward enemies (5:8) [Q]."
+    ),
+    "The Mongols": (
+        "The Mongol invasion devastated Baghdad in 1258, destroying libraries and "
+        "the Abbasid caliphate's centre. The Mongol threat was eventually stopped "
+        "by the Mamluks at Ain Jalut in 1260, and later Mongol rulers converted to "
+        "Islam [T].\n\n"
+        "The episode is a reminder that civilisations can be broken by violence "
+        "and rebuilt by faith and learning. The Qur'an says, “Do not despair of "
+        "the mercy of Allah” (39:53) [Q]. Out of the ruins, Muslim scholarship, "
+        "architecture and law continued in new centres."
+    ),
+    "The Ottomans": (
+        "The Ottoman state began in Anatolia around 1300, captured Constantinople "
+        "in 1453, and ruled a vast multi-ethnic empire for centuries, with "
+        "Islamic law, provincial courts and a professional army [T]. Sultan "
+        "Suleyman's reign is associated with major legal and architectural "
+        "achievements; Mimar Sinan's mosques are iconic.\n\n"
+        "The later empire faced nationalism, economic decline and the abolition "
+        "of the caliphate in 1924. Ottoman history is neither a golden age without "
+        "flaws nor a simple decline narrative. Its legacy includes institutions, "
+        "art and the political map of the modern Middle East."
+    ),
+    "Mughal and Safavid states": (
+        "The Mughals ruled much of India from 1526, producing the Taj Mahal, "
+        "Akbar's court at Fatehpur Sikri and a rich Persianate culture; the "
+        "Safavids ruled Iran from 1501 and made Twelver Shi'ism the state "
+        "religion, with Isfahan as a architectural jewel [T].\n\n"
+        "Both empires governed plural societies and faced religious disputes, "
+        "rebellions and external rivals. Their art, architecture and poetry are "
+        "world heritage. The political use of religion is part of the record and "
+        "should be studied honestly rather than turned into sectarian point-"
+        "scoring."
+    ),
+    "Sunni and Shia: history": (
+        "The Sunni-Shia divide began as a dispute over political succession after "
+        "the Prophet ﷺ, then developed into distinct theological and legal "
+        "traditions. Sunnis hold to the caliphate of Abu Bakr, Umar, Uthman and "
+        "Ali; Shia hold that Ali was the rightful successor and follow a line of "
+        "imams [T].\n\n"
+        "The two traditions share the Qur'an, the Prophet ﷺ, prayer, fasting and "
+        "the pilgrimage, and differ on authority, jurisprudence and some "
+        "narrations. The Qur'an commands, “Hold fast to the rope of Allah, all "
+        "together, and do not become divided” (3:103) [Q]. History includes "
+        "conflict; the future is a choice."
+    ),
+    "Sufism: history": (
+        "Sufism (tasawwuf) is the Islamic tradition of inward purification, "
+        "remembrance and love of Allah. Early ascetics in Iraq and Khurasan "
+        "emphasised poverty (faqr), sincerity and dhikr. Later orders — Qadiriyya, "
+        "Chishtiyya, Naqshbandiyya, Tijaniyya, Shadhiliyya — spread across the "
+        "Muslim world [T].\n\n"
+        "Scholars differ on specific practices such as loud dhikr, music and "
+        "visiting shrines; some are accepted, some criticised. The essential "
+        "Sufi aim — ihsan, worshipping as though you see Allah [H — Sahih "
+        "Muslim] — belongs to the whole tradition, not a single order. Judge "
+        "practices by the Qur'an and Sunnah, not by caricature."
+    ),
+    "Islamic law: development": (
+        "Fiqh grew from the Qur'an and Sunnah through the reasoning of scholars "
+        "facing new questions. By the third Islamic century, major schools "
+        "formed: Hanafi (reason and analogy), Maliki (practice of Madinah), "
+        "Shafi'i (systematic usul), Hanbali (hadith-centred) [T]. Usul al-fiqh — "
+        "the theory of sources — became a science of its own.\n\n"
+        "The law covers worship, transactions, family, crime and ethics. It is "
+        "not a single code but a tradition of interpretation, with agreed "
+        "principles and disputed details. The Prophet ﷺ said, “Whoever performs "
+        "ijtihad and is correct has two rewards…” [H — Sahih al-Bukhari & "
+        "Muslim]. Difference, properly handled, is a sign of vitality."
+    ),
+    "Islam in West Africa": (
+        "Islam reached West Africa through trade routes across the Sahara, "
+        "scholars, and the conversion of kings such as the rulers of Mali and "
+        "Songhay. Timbuktu became a centre of manuscripts, law and astronomy; "
+        "the Sankore mosque and the libraries of the Sankore and Ahmed Baba "
+        "institutions are famous [T].\n\n"
+        "West African Islam is not a foreign import. It has local languages, "
+        "scholarship, poetry and legal traditions. The Qur'an says, “We made you "
+        "into peoples and tribes so that you may know one another” (49:13) [Q], "
+        "and the region's history shows the universality of the faith in local "
+        "forms."
+    ),
+    "Kano and Katsina": (
+        "Kano and Katsina were Hausa city-states whose trans-Saharan trade and "
+        "Islamic scholarship shaped northern Nigeria. Kano's walled city, Kurmi "
+        "market and the Gobarau mosque in Katsina are landmarks. Scholars "
+        "travelled to Timbuktu, Cairo and Fez, and returned with books, law and "
+        "astronomy [T].\n\n"
+        "The Qur'an commands, “Travel through the land and observe how He began "
+        "creation” (29:20) [Q], and the scholar-traders of Hausaland did exactly "
+        "that. Their legacy is the integration of faith, commerce and learning in "
+        "a distinct African urban culture."
+    ),
+    "Usman dan Fodio and the Sokoto Caliphate": (
+        "Usman dan Fodio (1754–1817) was a Fulani scholar in Hausaland who "
+        "preached reform, criticised unjust taxation and mixed practices, and led "
+        "a movement that founded the Sokoto Caliphate in 1804 [T]. The state "
+        "became one of the largest in 19th-century Africa, with a network of "
+        "emirates and a scholarly culture.\n\n"
+        "His writings — on tawhid, law and government — are studied to this day. "
+        "The movement's legacy is debated: it produced scholarship and order, and "
+        "also war and exile. Historical judgment should use evidence, not "
+        "sectarian nostalgia."
+    ),
+    "Colonial period and after": (
+        "European colonial rule reshaped Muslim societies from the 19th century: "
+        "borders, education, law and taxation were reorganised, and many regions "
+        "fought or negotiated their way to independence in the 20th century [T]. "
+        "The Qur'an warns against following a path other than Allah's and commands "
+        "steadfastness (2:120) [Q] — not withdrawal from the world but faithful "
+        "presence in it.\n\n"
+        "Decolonisation produced both hope and new problems: authoritarian states, "
+        "economic dependency, and disputes over the role of Islam in public life. "
+        "The study of this period requires reading local sources, not only "
+        "European ones."
+    ),
+    "Muslims today": (
+        "There are nearly two billion Muslims today, the majority in Asia, with "
+        "large communities in Africa, Europe and the Americas. The Qur'an says, "
+        "“O mankind, indeed We created you from a male and a female and made you "
+        "peoples and tribes that you may know one another” (49:13) [Q].\n\n"
+        "The modern community faces poverty and wealth, migration and identity, "
+        "technology and misinformation, unity and sectarianism. The Prophet ﷺ "
+        "said, “The believer to the believer is like a building, each part "
+        "strengthening the other” [H — Sahih al-Bukhari & Muslim]. The future is "
+        "built by service, learning and justice, not by nostalgia or rage."
+    ),
+})
+
+# Level 5 special entries; the rest are generated from the prophet story files.
+NOTES.update({
+    "Why prophets?": (
+        "Allah did not leave humanity without guidance. The Qur'an says, “We sent "
+        "to every nation a messenger” (16:36) [Q] and “We sent messengers as "
+        "bringers of good tidings and warners” (6:48) [Q]. A prophet is a human "
+        "chosen to convey revelation and to model its application. Prophethood is "
+        "a selection from Allah, not a political office (6:124) [Q].\n\n"
+        "Their message is one: worship Allah alone and avoid false gods (21:25) "
+        "[Q]. Their stories teach patience, courage, justice, repentance and "
+        "trust in Allah's plan. The Prophet ﷺ said, “The prophets are paternal "
+        "brothers; their mothers differ but their religion is one” [H — Sahih "
+        "al-Bukhari & Muslim]."
+    ),
+    "Prophets in the Quran: a map": (
+        "The Qur'an names twenty-five prophets explicitly and mentions others by "
+        "implication (4:164) [Q]. They span from Adam to Muhammad ﷺ and come from "
+        "different regions: Mesopotamia, Canaan, Egypt, Madyan, Arabia. The "
+        "Qur'an selects episodes rather than writing a continuous biography for "
+        "each.\n\n"
+        "A useful map groups them: the early prophets (Adam, Idris, Nuh, Hud, "
+        "Salih), the Abrahamic family (Ibrahim, Ismail, Ishaq, Yaqub, Yusuf), the "
+        "Mosaic line (Musa, Harun), the Israelite kings (Dawud, Sulayman), the "
+        "post-exilic prophets (Yunus, Zakariyya, Yahya, Isa), and the final "
+        "Messenger (Muhammad ﷺ). The map helps the reader place each story in the "
+        "Qur'an's recurring call."
+    ),
+    "Common themes in prophetic stories": (
+        "The prophetic stories share a grammar: a servant is chosen, a people is "
+        "called, the message meets resistance, the obedient are saved, and the "
+        "arrogant face consequences. The Qur'an repeats these patterns because "
+        "human nature repeats them [Q — 11:100-123].\n\n"
+        "The details vary: a flood, a fire, a sea, a whale, a dream, a kingdom. "
+        "The constants are tawhid, patience, justice, repentance and the promise "
+        "that Allah's help is real. The stories are not meant to be read as "
+        "spectacle; the Qur'an says, “There is a lesson in their stories for "
+        "people of understanding” (12:111) [Q]."
+    ),
+    "Israelite narrations: how scholars treat them": (
+        "Isra'iliyyat are reports from Jewish and Christian sources that entered "
+        "some early commentaries. Scholars distinguish them from the Qur'an and "
+        "authentic Sunnah. The Prophet ﷺ said, “Do not affirm the people of the "
+        "Book and do not deny them; say: we believe in Allah and what was "
+        "revealed to us” [H — Sahih al-Bukhari].\n\n"
+        "A report from this genre may be used for context or illustration, never "
+        "for creed or law. Ibn Kathir often criticises them; others use them "
+        "sparingly. The rule is simple: the Qur'an and Sahih hadith determine the "
+        "story; extra details are held lightly."
+    ),
+    "Prophets and women": (
+        "The Qur'an honours women in the prophetic story: Maryam is chosen above "
+        "the women of the worlds (3:42) [Q], Hajar is a mother in the desert, "
+        "Asiya the wife of Pharaoh believes under tyranny, and Khadijah supports "
+        "the final Prophet ﷺ. The Prophet ﷺ said, “The best of women are "
+        "Maryam, Khadijah, Fatimah and Asiya” [H — Musnad Ahmad, hasan].\n\n"
+        "The stories do not treat women as props. Their faith, patience, "
+        "intelligence and courage carry the narrative. Islamic law honours them "
+        "as persons with rights, property and consent (4:19; 4:32) [Q]. Reading "
+        "the stories with this lens corrects both caricature and sentimentalism."
+    ),
+})

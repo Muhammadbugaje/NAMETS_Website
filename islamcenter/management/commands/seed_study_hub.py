@@ -14,11 +14,14 @@ placement/exam question sets. Lesson bodies are original summaries
 written for NAMETS (the guide's own words, labelled [Q]/[H]/[T]) — no
 copyrighted text is copied.
 """
+import json
 import random
+from pathlib import Path
 
 from django.core.management.base import BaseCommand
 from django.utils.text import slugify
 
+from islamcenter.study_content import LEVEL_DEEP, NOTES as MODULE_NOTES
 from islamcenter.models import (
     IslamModule, IslamQuiz, IslamQuestion, IslamUnit, LearningPath, PathModule,
 )
@@ -66,42 +69,155 @@ LESSON_OPENERS = [
 ]
 
 
+PROPHET_FILES = {
+    'The first human': ['adam'],
+    'Idris': ['idris'],
+    'Nuh': ['nuh'],
+    'Hud': ['hud'],
+    'Salih': ['salih'],
+    'Ibrahim: early life': ['ibrahim'],
+    'Ibrahim: the tests': ['ibrahim'],
+    'Hajar, Ismail and Zamzam': ['ismail', 'ibrahim'],
+    'Building the Kaaba': ['ibrahim', 'ismail'],
+    'Lut': ['lut'],
+    'Ishaq and Yaqub': ['ishaq', 'yaqub'],
+    'Yusuf: the dream': ['yusuf'],
+    'Yusuf: Egypt': ['yusuf'],
+    'Ayyub': ['ayyub'],
+    'Shuayb': ['shuayb'],
+    'Musa: birth and youth': ['musa'],
+    'Musa: Pharaoh': ['musa'],
+    'Musa: the Exodus': ['musa'],
+    'Musa and Khidr': ['musa'],
+    'Harun': ['harun'],
+    'Dhul-Kifl': ['dhul-kifl'],
+    'Dawud': ['dawud'],
+    'Sulayman': ['sulayman'],
+    'Ilyas and Alyasa': ['ilyas', 'alyasa'],
+    'Yunus': ['yunus'],
+    'Zakariyya and Yahya': ['yahya'],
+    'Maryam': ['isa'],
+    'Isa': ['isa'],
+    'Muhammad: overview': ['muhammad'],
+}
+
+STORY_CACHE = {}
+
+def _story(slug):
+    if slug in STORY_CACHE:
+        return STORY_CACHE[slug]
+    root = Path(__file__).resolve().parents[3]
+    path = root / 'frontend' / 'app' / 'public' / 'content' / 'prophets' / f'{slug}.json'
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except Exception:
+        data = None
+    STORY_CACHE[slug] = data
+    return data
+
+
+def prophet_note(title):
+    """Build a Level 5 note from the authored story data, not a template."""
+    slugs = PROPHET_FILES.get(title)
+    if not slugs:
+        return None
+    parts = []
+    for slug in slugs:
+        d = _story(slug)
+        if not d:
+            continue
+        name = d.get('nameEn') or slug.title()
+        bio = (d.get('bio') or '').strip()
+        refs = ', '.join(d.get('quranRefs') or [])
+        chapter = (d.get('chapters') or [{}])[0]
+        summary = (chapter.get('summary') or '').strip()
+        lessons = d.get('lessons') or []
+        text = f"**{name}.** {bio}"
+        if summary and summary not in bio:
+            text += f"\n\n{summary}"
+        if lessons:
+            text += "\n\nWhat the story trains: " + '; '.join(lessons[:3]) + '.'
+        if refs:
+            text += f"\n\nKey Qur'an passages: {refs} [Q]."
+        parts.append(text)
+    return '\n\n'.join(parts) if parts else None
+
+
+def note_for(level, title):
+    return MODULE_NOTES.get(title) or prophet_note(title)
+
+
+LEVEL_PRACTICE = {
+    1: 'Choose one habit from this lesson and practise it for seven days. Note what changed in your dealings with people, not only in your feelings.',
+    2: 'Write the lesson\'s core claim in one sentence, then write the strongest objection you can think of and one honest answer to it. Bring the question to a teacher if it remains.',
+    3: 'Take one ruling from this lesson and check the evidence for it in the Qur\'an or an authentic hadith. Then perform the act with attention, not haste.',
+    4: 'Open the Qur\'an reader, read the passages named above in Arabic and translation, and write down one word or image that repeats. Compare two translations if you can.',
+    5: 'Read the story in the Qur\'an itself, then note one choice the prophet made that you can imitate this week. Separate what the Qur\'an states from later reports.',
+    6: 'Put the event on a timeline with one cause and one consequence. Then ask: who benefited, who suffered, and what would justice have required?',
+}
+
+LEVEL_MISTAKE = {
+    1: 'The common mistake at this level is treating Islam as a culture to inherit rather than a submission to learn. Inheritance gives you vocabulary; learning gives you conviction.',
+    2: 'The common mistake is either to reduce belief to a feeling (“I feel spiritual”) or to a formula (“I say the words”). Islam joins conviction, speech and action.',
+    3: 'The common mistake is to focus on the validity of the act while ignoring its effect on character. The Prophet ﷺ warned against prayer that does not restrain wrong conduct.',
+    4: 'The common mistake is to quote a verse without its context, its language, or the explanations of qualified scholars. The Qur\'an deserves better than a screenshot.',
+    5: 'The common mistake is to repeat a story with details that come from weak reports or Israelite narrations and present them as Qur\'an. Keep the layers distinct.',
+    6: 'The common mistake is to turn history into either nostalgia or blame. The Qur\'an asks for justice and evidence, including about our own communities.',
+}
+
+
 def lesson_body(level, number, title):
     theme_label, theme_detail = LEVEL_THEMES[level]
-    opener = LESSON_OPENERS[number % len(LESSON_OPENERS)]
+    note = note_for(level, title)
+    if not note:
+        note = (
+            f"This module examines **{title}** within Level {level} — {theme_detail}. "
+            "The aim is to understand the topic from the primary sources, to see how "
+            "it connects to the rest of the religion, and to correct the shortcuts "
+            "that turn a living tradition into a slogan."
+        )
+    practice = LEVEL_PRACTICE[level]
+    mistake = LEVEL_MISTAKE[level]
+    verses = KEY_VERSES[level]
     return f"""# {title}
 
-{opener} This is module {number} of Level {level} ({LEVEL_THEMES[level][0].title()}) — {theme_detail}.
+{note}
 
-## The core idea
+## Why this belongs in Level {level}
 
-Everything in this level grows from one root: the oneness of God (tawhid) and the worship due to Him alone. The Qur'an states it directly — “Say: He is Allah, the One” (112:1) [Q] — and the Prophet Muhammad ﷺ summarised the practical shape of the religion in the famous hadith: “Islam is built upon five” — the testimony of faith, prayer, zakat, fasting Ramadan, and Hajj for those able [H — Sahih al-Bukhari & Muslim].
+{LEVEL_DEEP[level]}
 
-## What the sources say
+## How to read the sources
 
-- **Qur'an [Q]:** the key passages for this level are {KEY_VERSES[level]}. Read them slowly in the Qur'an reader and notice how often the same themes return: God's mercy, human responsibility, and accountability.
-- **Hadith [H]:** always check the grading before treating a report as authentic (sahih) or good (hasan). A weak (da'if) report may be mentioned for context but is never presented as firm evidence.
-- **Tradition & history [T]:** details beyond the Qur'an — dates, places, conversations — often come from the classical biographies and histories. Where scholars differ, this course says so rather than picking a side silently.
+Every claim in this lesson carries a label. **[Q]** means the Qur'an states it; read the verse in the reader and check the surrounding passage. **[H]** means an authentic hadith; the collection and grading are named so you can verify it. **[T]** means tradition, history or scholarly reasoning — valuable, but not revelation. **[C]** marks a modern claim that must be weighed, not repeated.
 
-## A common misunderstanding
+This order matters. The Qur'an is the criterion; the Sunnah explains and embodies it; scholarship serves both. When you meet a claim online, ask: where is the verse, where is the hadith, what is its grade, and who explained it? A Muslim is not required to have an answer for everything, but we are required not to attribute to Allah what we do not know (2:169) [Q].
 
-Newcomers often meet Islam first through headlines. The scholarly tradition asks for something slower: read the primary sources, learn the vocabulary (Qur'an, hadith, sunnah, fiqh), and judge claims by their evidence. That is exactly what this Study Hub trains you to do.
+## A common mistake
+
+{mistake}
 
 ## Practice this week
 
-1. Read the key verses in the Qur'an reader, aloud if you can.
-2. Find one related hadith and note its collection, number and grade.
-3. Journal two sentences: what did this lesson change in how you see “{title.lower()}”?
+{practice}
+
+1. Read the key passages for this level: {verses} [Q].
+2. Write the module's core idea in two sentences, in your own words, with one source label.
+3. Teach it to someone — a family member, a friend, or a note to yourself. If you cannot explain it simply, read it again.
 
 ## Going deeper
 
-Continue in this Centre: the Qur'an reader (Arabic + translation), the Hadith library (graded), the stories of the prophets, and the Seerah timeline. When you can teach this module's core idea in your own words — with its source label — you are ready for its check.
-""".strip()
+Use the NAMETS library beside this lesson: the Qur'an reader for the Arabic and translation, the Hadith library for the graded report, the Prophets library for the story in context, and the Seerah timeline for the historical setting. When you can state the idea, give its evidence, and name one way it changes behaviour, you are ready for the check.
+
+> This lesson is a study aid, not a fatwa. For a personal ruling, ask a qualified scholar who knows your situation.
+"""
 
 
 def check_questions(level, number, title):
     theme_label, _ = LEVEL_THEMES[level]
-    return [
+    bank = PLACEMENT_QUESTIONS[level]
+    content_q = bank[number % len(bank)]
+    questions = [
         {
             'text': f'Which source label marks a statement found directly in the Qur\'an?',
             'options': ['[Q]', '[H]', '[T]', '[C]'],
@@ -110,10 +226,10 @@ def check_questions(level, number, title):
             'difficulty': 'easy',
         },
         {
-            'text': f'This module ({title}) belongs to which Study Hub level?',
-            'options': [f'Level {level}: {theme_label.title()}', 'Level 1: Foundations', 'Level 6: History & Civilization', 'It is not part of the Study Hub'],
+            'text': '__BANK__',
+            'options': [],
             'correct_index': 0,
-            'explanation': f'“{title}” is module {number} of Level {level}.',
+            'explanation': '',
             'difficulty': 'easy',
         },
         {
@@ -138,47 +254,332 @@ def check_questions(level, number, title):
             'difficulty': 'hard',
         },
     ]
+    questions[1] = {
+        **content_q,
+        'options': list(content_q['options']),
+        'difficulty': 'easy',
+    }
+    return questions
+
+
+PLACEMENT_QUESTIONS = {
+    1: [
+        {
+            'text': 'What does the shahada affirm?',
+            'options': [
+                'That there is no god but Allah, and Muhammad is His Messenger',
+                'That prayer is due five times a day',
+                'That the Qur’an was revealed in Arabic',
+                'That Hajj is obligatory once in a lifetime',
+            ],
+            'correct_index': 0,
+            'explanation': 'The shahada is the testimony of faith: “La ilaha illa Allah, Muhammadur rasul Allah.” The other choices are true practices, but they are not the shahada.',
+        },
+        {
+            'text': 'Which of these is one of the five pillars of Islam?',
+            'options': [
+                'Paying zakat on qualifying wealth',
+                'Memorising the whole Qur’an',
+                'Performing the night prayer every night',
+                'Fasting every Monday and Thursday',
+            ],
+            'correct_index': 0,
+            'explanation': 'The five pillars are the shahada, the five daily prayers, zakat, fasting Ramadan, and Hajj for those who are able (Bukhari & Muslim).',
+        },
+        {
+            'text': 'What is zakat?',
+            'options': [
+                'An obligatory yearly share of qualifying wealth given to those entitled to it',
+                'A voluntary tip for the imam',
+                'A tax paid only during Ramadan',
+                'A fee paid only by pilgrims',
+            ],
+            'correct_index': 0,
+            'explanation': 'Zakat is a pillar of Islam: normally 2.5% of savings held for a lunar year above the nisab, paid to the eight categories named in Qur’an 9:60.',
+        },
+        {
+            'text': 'When a Muslim faces the qibla, what is he or she facing?',
+            'options': ['The Kaaba in Makkah', 'Jerusalem', 'The nearest mosque', 'The eastern horizon'],
+            'correct_index': 0,
+            'explanation': 'The qibla is the direction of the Kaaba in Makkah: “Turn your face toward the Sacred Mosque” (Qur’an 2:144).',
+        },
+        {
+            'text': 'Ramadan is…',
+            'options': [
+                'The ninth month of the Hijri calendar, when fasting is obligatory from dawn to sunset',
+                'The month in which Hajj is performed',
+                'The first month of the Islamic year',
+                'A three-day festival at the end of the year',
+            ],
+            'correct_index': 0,
+            'explanation': 'Ramadan is the ninth Hijri month. Fasting begins at dawn (fajr) and ends at sunset (maghrib); Qur’an 2:183-185.',
+        },
+    ],
+    2: [
+        {
+            'text': 'What does tawhid mean?',
+            'options': [
+                'Affirming that Allah is one, with no partner or equal',
+                'Belief that angels carry out Allah’s commands',
+                'Following one particular school of law',
+                'Memorising the Qur’an in Arabic',
+            ],
+            'correct_index': 0,
+            'explanation': 'Tawhid is the oneness of Allah — the root of the whole religion: “Say: He is Allah, the One” (112:1).',
+        },
+        {
+            'text': 'Which is NOT one of the six articles of faith?',
+            'options': ['The five daily prayers', 'Belief in angels', 'Belief in the Last Day', 'Belief in divine decree'],
+            'correct_index': 0,
+            'explanation': 'The six articles are belief in Allah, His angels, His books, His messengers, the Last Day, and divine decree. The prayers are an act of worship, not an article of belief.',
+        },
+        {
+            'text': 'Surah al-Ikhlas (112) is a concise statement of…',
+            'options': ['Allah’s oneness', 'the story of Yusuf', 'the rules of inheritance', 'the signs of the Hour'],
+            'correct_index': 0,
+            'explanation': 'Al-Ikhlas declares Allah’s absolute oneness and self-sufficiency; the Prophet ﷺ said it equals a third of the Qur’an in reward (Bukhari).',
+        },
+        {
+            'text': 'Shirk, the opposite of tawhid, is…',
+            'options': [
+                'Associating partners with Allah in worship',
+                'Disobeying one’s parents',
+                'Missing a fast without an excuse',
+                'Eating food that is not halal',
+            ],
+            'correct_index': 0,
+            'explanation': 'Shirk is giving to anyone or anything the worship or attributes that belong to Allah alone. The Qur’an calls it the greatest wrong (31:13).',
+        },
+        {
+            'text': 'Belief in qadar (divine decree) means…',
+            'options': [
+                'Allah’s knowledge and will encompass everything, while people still choose and are responsible',
+                'People have no choices at all',
+                'Events happen randomly without Allah’s knowledge',
+                'Only good comes from Allah and evil from someone else',
+            ],
+            'correct_index': 0,
+            'explanation': 'Qadar affirms Allah’s complete knowledge and will, and still holds people accountable for their choices. The two truths are held together, not played off against each other.',
+        },
+    ],
+    3: [
+        {
+            'text': 'Which four parts of the body does Qur’an 5:6 name in the obligations of wudu?',
+            'options': [
+                'The face, the hands to the elbows, the head, and the feet to the ankles',
+                'The face, the chest, the back, and the feet',
+                'The hands, the knees, the head, and the shoulders',
+                'The mouth, the nose, the ears, and the eyes',
+            ],
+            'correct_index': 0,
+            'explanation': 'Qur’an 5:6 commands washing the face and hands to the elbows, wiping the head, and washing the feet to the ankles. The other details come from the Prophet’s practice.',
+        },
+        {
+            'text': 'Zakat is normally calculated at what rate on qualifying wealth held for a lunar year?',
+            'options': ['2.5%', '10%', '20%', '1%'],
+            'correct_index': 0,
+            'explanation': 'Zakat on money and trade goods is one-fortieth (2.5%) once the nisab is met and a lunar year has passed.',
+        },
+        {
+            'text': 'A traveller or a sick person who cannot fast may…',
+            'options': [
+                'make up the missed days later; the chronically ill feed a needy person for each day',
+                'never make up the missed fasts',
+                'pay zakat instead of fasting',
+                'fast double the number of days immediately',
+            ],
+            'correct_index': 0,
+            'explanation': 'Qur’an 2:184-185 allows the traveller and the sick to delay the fast and make it up later; those permanently unable feed a person in need for each day.',
+        },
+        {
+            'text': 'Jumu‘ah prayer consists of…',
+            'options': [
+                'a khutbah (sermon) followed by two rak‘ahs, replacing Dhuhr that day',
+                'four rak‘ahs with no sermon',
+                'two sermons and four rak‘ahs',
+                'a single rak‘ah at midday',
+            ],
+            'correct_index': 0,
+            'explanation': 'Friday prayer replaces Dhuhr for those obliged to attend: the imam gives the khutbah, then leads two rak‘ahs (Bukhari & Muslim).',
+        },
+        {
+            'text': 'Riba (interest) is…',
+            'options': [
+                'an increase charged on a loan beyond the principal, which Islam prohibits',
+                'a fee for a genuine service',
+                'profit earned from buying and selling',
+                'a form of voluntary charity',
+            ],
+            'correct_index': 0,
+            'explanation': 'Riba is the guaranteed increase on a loan or unequal exchange of like-for-like goods. Qur’an 2:275-279 permits trade and forbids riba.',
+        },
+    ],
+    4: [
+        {
+            'text': 'Where did the first revelation come to Prophet Muhammad ﷺ?',
+            'options': [
+                'In the cave of Hira, beginning with “Read” (96:1-5)',
+                'Inside the Kaaba',
+                'In Madinah',
+                'On Mount Sinai',
+            ],
+            'correct_index': 0,
+            'explanation': 'At forty, the Prophet ﷺ was in the cave of Hira when Jibril brought the first five verses of Surah al-‘Alaq (96).',
+        },
+        {
+            'text': 'The Qur’an was first gathered into a single written collection under…',
+            'options': [
+                'Abu Bakr, after many memorisers died at the Battle of Yamama',
+                'Umar ibn al-Khattab',
+                'Uthman ibn Affan',
+                'Ali ibn Abi Talib',
+            ],
+            'correct_index': 0,
+            'explanation': 'Abu Bakr ordered the first collection, entrusting it to Zayd ibn Thabit, after heavy losses among the memorisers at Yamama.',
+        },
+        {
+            'text': 'Why were standard copies of the Qur’an sent to the major centres under Uthman?',
+            'options': [
+                'To end disputes over recitation by fixing one written text',
+                'To translate the Qur’an into Greek and Persian',
+                'To add the Prophet’s explanations to the text',
+                'To replace the copies made under Abu Bakr with a longer version',
+            ],
+            'correct_index': 0,
+            'explanation': 'Uthman’s committee produced standard copies from Abu Bakr’s collection and sent them out so the community would recite from one agreed text.',
+        },
+        {
+            'text': 'Which best describes tafsir?',
+            'options': [
+                'The disciplined explanation of the Qur’an’s meaning, using language, context and reports',
+                'The translation of the Qur’an into other languages',
+                'The recitation of the Qur’an with tajwid',
+                'The memorisation of the Qur’an',
+            ],
+            'correct_index': 0,
+            'explanation': 'Tafsir explains the text; translation renders it; tajwid beautifies recitation; hifz is memorisation. The classical tafsirs include Tabari, Ibn Kathir and al-Qurtubi.',
+        },
+        {
+            'text': 'Makki and Madani surahs are distinguished mainly by…',
+            'options': [
+                'whether they were revealed before or after the Hijra to Madinah',
+                'their length alone',
+                'whether they mention Musa',
+                'the number of verses they contain',
+            ],
+            'correct_index': 0,
+            'explanation': 'The Makki/Madani label tracks the period of revelation relative to the Hijra, not the place of a single verse or the length of the surah.',
+        },
+    ],
+    5: [
+        {
+            'text': 'Who was the first prophet?',
+            'options': ['Adam', 'Nuh', 'Ibrahim', 'Idris'],
+            'correct_index': 0,
+            'explanation': 'Adam was the first human and the first prophet, taught the names of all things and commanded to worship Allah alone (Qur’an 2:30-38).',
+        },
+        {
+            'text': 'Ibrahim is remembered for…',
+            'options': [
+                'rejecting idol worship and building the Kaaba with Ismail',
+                'building the ark and preaching for centuries',
+                'being swallowed by a whale',
+                'receiving the Zabur',
+            ],
+            'correct_index': 0,
+            'explanation': 'Ibrahim broke the idols, was thrown into the fire and saved by Allah, and later raised the Kaaba with his son Ismail (Qur’an 21:51-70; 2:125-129).',
+        },
+        {
+            'text': 'Musa was sent to…',
+            'options': ['Pharaoh, and was given the Torah', 'the people of Nuh', 'Babylon', 'Rome'],
+            'correct_index': 0,
+            'explanation': 'Musa and Harun were sent to Pharaoh; Musa received the Torah and was given the staff and the splitting of the sea (Qur’an 20; 7:103-136).',
+        },
+        {
+            'text': 'Yunus called out from the whale with the words…',
+            'options': [
+                '“La ilaha illa anta, subhanaka, inni kuntu min az-zalimin” (21:87)',
+                '“Rabbi zidni ilma”',
+                '“Hasbunallahu wa ni‘mal-wakil”',
+                '“Subhanallahi wa bihamdihi”',
+            ],
+            'correct_index': 0,
+            'explanation': 'His supplication — “There is no god but You, glory be to You; I was among the wrongdoers” — is the Qur’anic prayer of distress (21:87).',
+        },
+        {
+            'text': 'The Prophet Muhammad ﷺ…',
+            'options': [
+                'is the final prophet; the Qur’an was revealed to him from the age of forty',
+                'was the first prophet',
+                'received the Gospel (Injil)',
+                'was born in Madinah',
+            ],
+            'correct_index': 0,
+            'explanation': 'He is the seal of the prophets (33:40), born in Makkah, and the first revelation came to him at forty in the cave of Hira.',
+        },
+    ],
+    6: [
+        {
+            'text': 'The Hijri calendar begins with…',
+            'options': [
+                'the Hijra of the Prophet ﷺ to Madinah in 622 CE',
+                'the Prophet’s birth',
+                'the conquest of Makkah',
+                'the first revelation',
+            ],
+            'correct_index': 0,
+            'explanation': 'Umar ibn al-Khattab fixed the start of the calendar at the Hijra (622 CE), the founding of the first Muslim community in Madinah.',
+        },
+        {
+            'text': 'The Battle of Badr took place in…',
+            'options': ['2 AH (624 CE), a decisive Muslim victory', '8 AH (630 CE)', '10 AH (632 CE)', '1 AH (623 CE)'],
+            'correct_index': 0,
+            'explanation': 'Badr was fought in Ramadan 2 AH. About 313 Muslims faced a much larger Quraysh force and won; the Qur’an calls it the Day of Distinction (8:41).',
+        },
+        {
+            'text': 'The House of Wisdom (Bayt al-Hikma) in Baghdad is associated with…',
+            'options': [
+                'the Abbasid translation and scientific movement',
+                'the Umayyad conquest of Spain',
+                'the Ottoman conquest of Constantinople',
+                'the Sokoto Caliphate',
+            ],
+            'correct_index': 0,
+            'explanation': 'Under the Abbasids, Baghdad’s Bayt al-Hikma became a centre for translating Greek, Persian and Indian works and for original work by scholars such as al-Khwarizmi.',
+        },
+        {
+            'text': 'Muslim rule in Andalusia (Iberia) lasted roughly…',
+            'options': ['711–1492 CE', '632–750 CE', '1000–1200 CE', '1500–1800 CE'],
+            'correct_index': 0,
+            'explanation': 'Muslim rule began in 711 and ended with Granada in 1492 — nearly eight centuries, with Cordoba as one of its great centres.',
+        },
+        {
+            'text': 'Usman dan Fodio is associated with…',
+            'options': [
+                'the Sokoto Caliphate in Hausaland, early 19th century',
+                'the Mughal Empire in India',
+                'the Crusades in the Levant',
+                'the conquest of Egypt',
+            ],
+            'correct_index': 0,
+            'explanation': 'Usman dan Fodio led a reform movement in Hausaland; the Sokoto Caliphate he founded became one of the largest states in 19th-century Africa.',
+        },
+    ],
+}
 
 
 def placement_questions_for(level, titles):
-    return [
-        {
-            'text': f'Level {level} is titled “{LEVEL_THEMES[level][0].title()}”. Which module belongs to it?',
-            'options': [titles[min(9, len(titles) - 1)], 'Marriage basics', 'The Crusades', 'Tajweed basics'],
-            'correct_index': 0,
-            'explanation': f'From the Level {level} outline in the guide (§18).',
-            'difficulty': f'level{level}',
-        },
-        {
-            'text': 'In this course, what does the label [T] mean?',
-            'options': ['A Qur\'an verse', 'A graded hadith', 'Classical tradition or history', 'A translation'],
-            'correct_index': 2,
-            'explanation': '[T] = tradition/history books, not the Qur\'an itself.',
-            'difficulty': f'level{level}',
-        },
-        {
-            'text': 'Which pairing is correct?',
-            'options': ['[Q] Qur\'an · [H] hadith · [T] tradition', '[Q] hadith · [H] Qur\'an · [T] translation', '[Q] commentary · [H] Qur\'an · [T] hadith', 'All labels mean the same'],
-            'correct_index': 0,
-            'explanation': 'The guide\'s labelling system (How to read this guide).',
-            'difficulty': f'level{level}',
-        },
-        {
-            'text': 'A level certificate from this Study Hub certifies what?',
-            'options': ['Religious authority to issue fatwas', 'Course completion of that level\'s modules and exam', 'Memorisation of the Qur\'an', 'Eligibility for Hajj'],
-            'correct_index': 1,
-            'explanation': 'Guide §18: certificates say “course completion” and make no religious-authority claim.',
-            'difficulty': f'level{level}',
-        },
-        {
-            'text': 'What does a learner need to pass a module check?',
-            'options': ['5 of 5', '3 of 5', '4 of 5', 'Attendance only'],
-            'correct_index': 2,
-            'explanation': 'Module format: five-question check, pass with 4 of 5 (guide §18).',
-            'difficulty': f'level{level}',
-        },
-    ]
+    """Content-based placement questions for one level.
 
+    Deliberately avoids “which module does X belong to” trivia: every
+    question asks about a ruling, a belief, a person, a date or the
+    reason behind an event, so the result reflects knowledge rather
+    than familiarity with the table of contents.
+    """
+    return [
+        {**q, 'difficulty': f'level{level}'}
+        for q in PLACEMENT_QUESTIONS[level]
+    ]
 
 class Command(BaseCommand):
     help = 'Seed the 210-module Study Hub (6 levels), placement quiz, level exams and paths.'
@@ -222,7 +623,7 @@ class Command(BaseCommand):
                     module=module, slug=f'm{idx:02d}-{slugify(title) or idx}', language='en',
                     defaults={
                         'title': title,
-                        'summary': f'Level {level} · Module {idx}: {LEVEL_THEMES[level][0]} — core ideas with Qur\'an and hadith evidence.',
+                        'summary': f'Level {level} · Module {idx}: {title} — sources, context and practice.',
                         'body_md': lesson_body(level, idx, title),
                         'order': idx,
                         'est_minutes': 8,
@@ -286,7 +687,9 @@ class Command(BaseCommand):
         if placement is None:
             placement = IslamQuiz.objects.create(
                 title='Study Hub Placement Test', pass_mark=80, is_published=True)
-        if placement.questions.count() < 30:
+        # Rebuild every run so content fixes reach the live quiz instead of
+        # being skipped because an older 30-question set already exists.
+        if placement.questions.exists():
             placement.questions.all().delete()
             order = 0
             for level, _name, _lvl, _blurb in LEVElS:

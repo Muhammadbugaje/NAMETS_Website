@@ -63,6 +63,8 @@ export interface QuranEdition {
 
 export interface SurahDetail extends Surah {
   ayahs: Ayah[]
+  /** True while only the first page of a long surah has arrived. */
+  partial?: boolean
 }
 
 export interface HadithCollection {
@@ -245,10 +247,15 @@ export const apiIslam = {
   lesson: (moduleSlug: string, unitSlug: string) =>
     get<Lesson>(`/islam/units/${encodeURIComponent(moduleSlug)}/${encodeURIComponent(unitSlug)}`),
   surahs: () => get<{ results: Surah[] }>('/islam/quran/surahs'),
-  surah: (n: number, translations = 'en.saheeh', tafsir = '') =>
-    get<SurahDetail>(`/islam/quran/surahs/${n}?translations=${encodeURIComponent(translations)}${tafsir ? `&tafsir=${encodeURIComponent(tafsir)}` : ''}`),
+  surah: (n: number, translations = 'en.saheeh', tafsir = '', opts: { limit?: number; offset?: number } = {}) => {
+    const p = new URLSearchParams({ translations })
+    if (tafsir) p.set('tafsir', tafsir)
+    if (opts.limit) p.set('limit', String(opts.limit))
+    if (opts.offset) p.set('offset', String(opts.offset))
+    return get<SurahDetail>(`/islam/quran/surahs/${n}?${p.toString()}`)
+  },
   editions: () => get<{ results: QuranEdition[] }>('/islam/quran/editions'),
-  reciters: () => get<{ base: string; results: { id: string; name: string; style: string }[] }>('/islam/quran/reciters'),
+  reciters: () => get<{ base: string; results: { id: string; name: string; style: string; template?: string }[] }>('/islam/quran/reciters'),
   ayah: (s: number, a: number) => get<Ayah & { tafsirs: { edition: string; name: string; text: string }[] }>(`/islam/quran/ayah/${s}/${a}`),
   quranSearch: (q: string) => get<{ count: number; results: { surah: number; surah_name: string; number: number; text_uthmani: string }[] }>(`/islam/quran/search?q=${encodeURIComponent(q)}`),
   hadithCollections: () => get<{ results: HadithCollection[] }>('/islam/hadith/collections'),

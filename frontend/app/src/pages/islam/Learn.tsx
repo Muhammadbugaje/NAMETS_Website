@@ -23,7 +23,7 @@ export function LearnIndex() {
 
       <article className="path-card studyhub-banner" style={{ marginBottom: 16 }}>
         <div>
-          <span className="islam-hero-kicker">210 modules · 6 levels · placement test</span>
+          <span className="islam-hero-kicker">204 lessons · 6 levels · placement test</span>
           <h2 style={{ marginTop: 8 }}>The Study Hub</h2>
           <p>Foundations → Beliefs → Worship → Qur’an → Prophets → History. The placement test finds your level; exams earn certificates. All saved to your profile.</p>
           <div style={{ marginTop: 14 }}>
@@ -32,7 +32,7 @@ export function LearnIndex() {
             </Link>
           </div>
         </div>
-        <div className="path-side"><b>6</b><span>levels</span><b>210</b><span>modules</span></div>
+        <div className="path-side"><b>6</b><span>levels</span><b>204</b><span>modules</span></div>
       </article>
 
       {paths.loading && <div className="skeleton" style={{ height: 190 }} />}

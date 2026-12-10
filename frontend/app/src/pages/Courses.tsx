@@ -20,11 +20,11 @@ export default function Courses() {
           {items.map((c) => (
             <div key={c.id} className="glass-card hover-lift card-reveal">
               <div className="card-body">
-                <h3 className="card-title"><Link to={`/academics/courses/${c.slug}`}>{c.name}</Link></h3>
+                <h3 className="card-title"><Link to={`/academics/courses/${c.slug}`} state={{ fromList: '/courses' }}>{c.name}</Link></h3>
                 <p className="card-desc">{c.description}</p>
               </div>
               <div className="card-footer">
-                <Link to={`/academics/courses/${c.slug}`} className="btn btn-primary btn-sm">Open Course</Link>
+                <Link to={`/academics/courses/${c.slug}`} state={{ fromList: '/courses' }} className="btn btn-primary btn-sm">Open Course</Link>
               </div>
             </div>
           ))}

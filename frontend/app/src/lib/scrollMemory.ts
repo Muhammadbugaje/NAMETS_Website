@@ -39,16 +39,20 @@ export function recallScroll(url: string): number {
 }
 
 /** Scroll to `y`, retrying briefly while lazy content is still arriving. */
-export function restoreScroll(y: number) {
-  if (!y || y <= 0) return
+export function restoreScroll(y: number, onDone?: () => void) {
+  if (!y || y <= 0) { onDone?.(); return }
   let attempts = 0
+  const target = Math.round(y)
+  const finish = () => { onDone?.() }
   const tick = () => {
-    try { window.scrollTo({ top: y, left: 0, behavior: 'auto' }) } catch { window.scrollTo(0, y) }
+    try { window.scrollTo({ top: target, left: 0, behavior: 'auto' }) } catch { window.scrollTo(0, target) }
     attempts += 1
-    const maxY = Math.max(0, document.documentElement.scrollHeight - window.innerHeight)
-    if (Math.abs(window.scrollY - y) > 4 && maxY < y && attempts < 12) {
-      window.setTimeout(tick, 180)
-    }
+    // Content can still be loading, images can still expand, and lazy routes
+    // can render after navigation. Retry briefly until the exact offset sticks;
+    // if the page is genuinely shorter, we stop after a short bounded period.
+    if (Math.abs(window.scrollY - target) > 4 && attempts < 24) {
+      window.setTimeout(tick, 150)
+    } else finish()
   }
   tick()
 }

@@ -6,8 +6,11 @@ flat so the SPA can cache each response under its own Supabase key.
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 
+from django.core.cache import cache
+from django.db import connection
 from django.db.models import Count, Q
 from django.utils import timezone
 from ninja import Router
@@ -70,15 +73,22 @@ _OFFSETS: dict[int, int] | None = None
 
 RECITERS = [
     {'id': 'ar.alafasy', 'name': 'Mishary Rashid al-Afasy', 'style': 'murattal'},
+    {'id': 'ar.abdurrahmaansudais', 'name': 'Abdul Rahman al-Sudais', 'style': 'murattal',
+     'template': 'https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/{surah}{ayah}.mp3'},
+    {'id': 'ar.saoodshuraym', 'name': 'Saud al-Shuraim', 'style': 'murattal',
+     'template': 'https://everyayah.com/data/Saood_ash-Shuraym_128kbps/{surah}{ayah}.mp3'},
+    {'id': 'ar.mahermuaiqly', 'name': 'Maher al-Muaiqly', 'style': 'murattal'},
+    {'id': 'ar.yasseraldosari', 'name': 'Yasser al-Dosari', 'style': 'murattal',
+     'template': 'https://everyayah.com/data/Yasser_Ad-Dussary_128kbps/{surah}{ayah}.mp3'},
     {'id': 'ar.husary', 'name': 'Mahmoud Khalil al-Husary', 'style': 'murattal'},
     {'id': 'ar.minshawi', 'name': 'Mohamed Siddiq al-Minshawi', 'style': 'murattal'},
     {'id': 'ar.muhammadayyoub', 'name': 'Muhammad Ayyoub', 'style': 'murattal'},
-    {'id': 'ar.hudhaify', 'name': 'Ali al-Hudhaify', 'style': 'muratta'.replace('muratta','murattal')},
+    {'id': 'ar.hudhaify', 'name': 'Ali al-Hudhaify', 'style': 'murattal'},
     {'id': 'ar.shaatree', 'name': 'Abu Bakr al-Shatri', 'style': 'murattal'},
-    {'id': 'ar.mahermuaiqly', 'name': 'Maher al-Muaiqly', 'style': 'murattal'},
     {'id': 'ar.ahmedajamy', 'name': 'Ahmed ibn Ali al-Ajamy', 'style': 'murattal'},
 ]
 AUDIO_BASE = 'https://cdn.islamic.network/quran/audio/128'
+SURAH_CACHE_TTL = 24 * 60 * 60  # the Qur'an does not change; one build a day is plenty
 
 
 def _global_ayah_number(surah: int, ayah: int) -> int:
@@ -306,21 +316,82 @@ def quran_reciters(request):
     }
 
 
-@router.get('/quran/surahs/{number}', auth=None)
-def quran_surah(request, number: int, translations: str = 'en.saheeh',
-                tafsir: str = ''):
-    try:
-        surah = QuranSurah.objects.get(number=number)
-    except QuranSurah.DoesNotExist:
-        return {'error': 'not_found'}
-    slugs = [s.strip() for s in translations.split(',') if s.strip()]
-    tafsir_slugs = [s.strip() for s in tafsir.split(',') if s.strip()]
-    ayahs = list(surah.ayahs.prefetch_related('translations__edition', 'tafsirs__edition')
-                 .order_by('number'))
+def _surah_cache_key(number: int, slugs: list[str], tafsir_slugs: list[str]) -> str:
+    return 'islam:surah:v1:%d:%s:%s' % (
+        number, ','.join(sorted(slugs)), ','.join(sorted(tafsir_slugs)))
+
+
+def _build_surah(number: int, slugs: list[str], tafsir_slugs: list[str],
+                 limit: int = 0, offset: int = 0) -> dict:
+    surah = QuranSurah.objects.get(number=number)
+    qs = (surah.ayahs
+          .prefetch_related('translations__edition', 'tafsirs__edition')
+          .order_by('number'))
+    if limit:
+        qs = qs[offset:offset + limit]
+    ayahs = [_ayah(a, slugs, tafsir_slugs) for a in qs]
     return {
         **_surah(surah),
-        'ayahs': [_ayah(a, slugs, tafsir_slugs) for a in ayahs],
+        'ayahs': ayahs,
+        'partial': len(ayahs) < surah.verses_count,
     }
+
+
+def _warm_surah_cache(number: int, slugs: list[str], tafsir_slugs: list[str]) -> None:
+    """Build and store the complete surah in the background after a fast
+    first-50 response, so the next visitor gets the whole thing instantly."""
+    key = _surah_cache_key(number, slugs, tafsir_slugs)
+    lock = key + ':warm'
+    if not cache.add(lock, 1, 180):
+        return
+    try:
+        if cache.get(key) is None:
+            cache.set(key, _build_surah(number, slugs, tafsir_slugs), SURAH_CACHE_TTL)
+    except Exception:
+        pass
+    finally:
+        try:
+            connection.close()
+        except Exception:
+            pass
+        cache.delete(lock)
+
+
+@router.get('/quran/surahs/{number}', auth=None)
+def quran_surah(request, number: int, translations: str = 'en.saheeh',
+                tafsir: str = '', limit: int = 0, offset: int = 0):
+    limit = max(0, min(int(limit or 0), 300))
+    offset = max(0, int(offset or 0))
+    slugs = [s.strip() for s in translations.split(',') if s.strip()]
+    tafsir_slugs = [s.strip() for s in tafsir.split(',') if s.strip()]
+    key = _surah_cache_key(number, slugs, tafsir_slugs)
+
+    full = cache.get(key)
+    if full is not None:
+        ayahs = full.get('ayahs', [])
+        sliced = ayahs[offset:offset + limit] if limit else ayahs[offset:]
+        return {
+            **{k: v for k, v in full.items() if k != 'ayahs'},
+            'ayahs': sliced,
+            'partial': len(sliced) < int(full.get('verses_count') or len(ayahs)),
+        }
+
+    try:
+        partial = _build_surah(number, slugs, tafsir_slugs, limit, offset)
+    except QuranSurah.DoesNotExist:
+        return {'error': 'not_found'}
+
+    # A request for the first page answers immediately; the rest of a long
+    # surah (al-Baqarah has 286 ayahs) is warmed in the background.
+    if partial['partial']:
+        threading.Thread(
+            target=_warm_surah_cache,
+            args=(number, slugs, tafsir_slugs),
+            daemon=True,
+        ).start()
+    else:
+        cache.set(key, partial, SURAH_CACHE_TTL)
+    return partial
 
 
 @router.get('/quran/ayah/{surah}/{ayah}', auth=None)
