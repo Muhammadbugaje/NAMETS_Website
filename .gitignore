@@ -15,3 +15,5 @@ frontend/app/node_modules/
 frontend/app/tsconfig.tsbuildinfo
 .cache/
 artifacts/
+
+staticfiles/
