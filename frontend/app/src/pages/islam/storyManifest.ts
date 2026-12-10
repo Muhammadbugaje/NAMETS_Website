@@ -937,10 +937,30 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Cave and the First Word",
         "minutes": 5,
         "scene": "hira"
+      },
+      {
+        "title": "The Boycott in the Valley",
+        "minutes": 4,
+        "scene": "dunes"
+      },
+      {
+        "title": "The Year of Sorrow",
+        "minutes": 4,
+        "scene": "night"
+      },
+      {
+        "title": "At Ta'if",
+        "minutes": 5,
+        "scene": "dunes"
+      },
+      {
+        "title": "Pledges at Aqabah",
+        "minutes": 5,
+        "scene": "night"
       }
     ],
-    "totalMinutes": 43,
-    "totalWords": 6239
+    "totalMinutes": 61,
+    "totalWords": 8871
   }
 }
 export function storyMeta(slug: string): StoryMeta | undefined { return STORY_MANIFEST[slug] }

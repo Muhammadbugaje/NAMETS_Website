@@ -51,6 +51,11 @@ interface Preset {
  * the ground, while keeping every label/node mesh intact. */
 const TREE_TARGET_SCALE = 4.2
 const TREE_GROUND = 0.02
+/** Scale up the authored diorama + props around the enlarged tree. */
+const WORLD_SCALE = 4.2
+const CAMERA_TARGET_Y = 4.4
+const CAMERA_RADIUS = 52
+const CAMERA_PROPHET_RADIUS = 42
 
 const PRESETS = {
   garden:   { skyTop: [0.46,0.72,0.94], skyBottom: [0.68,0.82,0.90], fog: [0.68,0.80,0.84], fogDensity: 0.006, sun: [1.0,0.94,0.82], sunI: 2.6, amb: [0.55,0.70,0.72], ambI: 1.05, ground: [0.42,0.62,0.34], water: [0.24,0.52,0.56], weather: 'fireflies', weatherCount: 90, night: 0.05 },
@@ -432,10 +437,10 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   /* ---------------------------------------------------------- world groups */
   const worldGroup = new THREE.Group()
   scene.add(worldGroup)
-  const landGroup = new THREE.Group(); worldGroup.add(landGroup)
+  const landGroup = new THREE.Group(); worldGroup.add(landGroup); landGroup.scale.setScalar(WORLD_SCALE)
   const cloudGroup = new THREE.Group(); worldGroup.add(cloudGroup)
-  const animalGroup = new THREE.Group(); worldGroup.add(animalGroup)
-  const propGroup = new THREE.Group(); worldGroup.add(propGroup)
+  const animalGroup = new THREE.Group(); worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
+  const propGroup = new THREE.Group(); worldGroup.add(propGroup); propGroup.scale.setScalar(WORLD_SCALE)
   const treeGroup = new THREE.Group(); worldGroup.add(treeGroup)
   treeGroup.position.set(0, TREE_GROUND, 0)
   const sunGroup = new THREE.Group(); scene.add(sunGroup)
@@ -989,11 +994,13 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   }
 
   /* ---------------------------------------------------------- camera */
-  const target = new THREE.Vector3(0, 7.4, 0)
-  let radius = 40
-  let radiusTarget = 36
+  const target = new THREE.Vector3(0, CAMERA_TARGET_Y, 0)
+  let radius = CAMERA_RADIUS
+  let radiusTarget = CAMERA_RADIUS
   let theta = 0.6
   let phi = 1.42
+  let thetaTarget = theta
+  let phiTarget = phi
   let autoRotate = true
   let idleT = 0
   let dragging = false
@@ -1025,20 +1032,22 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()]
       const d = Math.hypot(a.x - b.x, a.y - b.y)
-      if (pinchDist > 0) radiusTarget = Math.max(10, Math.min(70, radiusTarget - (d - pinchDist) * 0.12))
+      if (pinchDist > 0) radiusTarget = Math.max(10, Math.min(120, radiusTarget - (d - pinchDist) * 0.10))
       pinchDist = d
       return
     }
     const dx = e.clientX - lastX
     const dy = e.clientY - lastY
     moved += Math.abs(dx) + Math.abs(dy)
-    theta -= dx * 0.006
-    phi = Math.max(0.35, Math.min(1.42, phi + dy * 0.004))
+    // Match three.js OrbitControls directions, smoothed toward targets.
+    thetaTarget -= dx * 0.005
+    phiTarget = Math.max(0.35, Math.min(1.42, phiTarget - dy * 0.0035))
     lastX = e.clientX
     lastY = e.clientY
   }
   const onPointerUp = (e: PointerEvent) => {
     pointers.delete(e.pointerId)
+    canvas.releasePointerCapture?.(e.pointerId)
     if (pointers.size === 0) {
       dragging = false
       canvas.style.cursor = ''
@@ -1048,7 +1057,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   }
   const onWheel = (e: WheelEvent) => {
     e.preventDefault()
-    radiusTarget = Math.max(10, Math.min(70, radiusTarget + e.deltaY * 0.03))
+    radiusTarget = Math.max(10, Math.min(120, radiusTarget + e.deltaY * 0.018))
   }
 
   const raycaster = new THREE.Raycaster()
@@ -1286,9 +1295,11 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       weatherPoints.visible = false
     }
 
-    // camera
-    if (autoRotate && !dragging) theta += dt * 0.025
-    radius = lerp(radius, radiusTarget, dt * 2.4)
+    // camera — smooth orbit + zoom; inverted-correct drag targets.
+    if (autoRotate && !dragging) thetaTarget += dt * 0.025
+    theta = lerp(theta, thetaTarget, Math.min(1, dt * 12))
+    phi = lerp(phi, phiTarget, Math.min(1, dt * 12))
+    radius = lerp(radius, radiusTarget, Math.min(1, dt * 3.2))
     const sx = Math.sin(phi) * Math.sin(theta)
     const sy = Math.cos(phi)
     const sz = Math.sin(phi) * Math.cos(theta)
@@ -1338,11 +1349,11 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       const alias = SCENE_ALIASES[name]
       if (!alias) return
       setTarget({ preset: alias.preset, props: BASE_PROPS, water: alias.water ?? 0 })
-      radiusTarget = 36
+      radiusTarget = CAMERA_RADIUS
     },
     setProphet(slug: string | undefined) {
       applySlug(slug)
-      radiusTarget = slug ? 26 : 36
+      radiusTarget = slug ? CAMERA_PROPHET_RADIUS : CAMERA_RADIUS
       idleT = 0
     },
     setActiveIndex(index: number) {
@@ -1357,8 +1368,10 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     },
     resetView() {
       theta = 0.6
+      thetaTarget = 0.6
       phi = 1.42
-      radiusTarget = 36
+      phiTarget = 1.42
+      radiusTarget = CAMERA_RADIUS
       autoRotate = true
     },
     dispose() {

@@ -1,0 +1,174 @@
+/* =========================================================================
+   Study Hub polish — quieter glass, clearer rhythm, complete lesson pages.
+   Glass standard: light rgba(250,252,250,.34); dark rgba(13,17,15,.40);
+   backdrop blur(16px) saturate(160%). Content/routes untouched.
+   ========================================================================= */
+
+.studyhub { gap: 30px; }
+
+/* Hero ------------------------------------------------------------------- */
+.studyhub-hero,
+.studyhub-level-card,
+.studyhub-placement,
+.studyhub-cert,
+.placement-q,
+.islam-card,
+.islam-hero-main,
+.path-card,
+.lesson-quiz,
+.lesson-complete,
+.lesson-quiz-result {
+  border: 1px solid rgba(15, 61, 46, .14);
+  border-radius: 24px;
+  box-shadow:
+    0 24px 70px -34px rgba(6, 18, 12, .30),
+    inset 0 1px 0 rgba(255, 255, 255, .36);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+.studyhub-hero {
+  padding: clamp(26px, 4vw, 46px);
+  color: var(--is-ink);
+  background: rgba(250, 252, 250, .34);
+  border-radius: 32px;
+  overflow: hidden;
+}
+.studyhub-hero::before {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(200, 169, 81, .22), transparent 42%),
+    radial-gradient(circle at 12% 120%, rgba(45, 125, 90, .16), transparent 46%);
+}
+.studyhub-hero h2 { margin: 8px 0 12px; font-size: clamp(1.9rem, 4vw, 3rem); letter-spacing: -.03em; }
+.studyhub-hero p { color: var(--is-muted); max-width: 74ch; font-size: clamp(14.5px, 1.3vw, 16px); }
+.studyhub-hero-actions { gap: 12px; margin-top: 22px; }
+.studyhub-hero .islam-btn.ghost.light {
+  color: var(--is-ink);
+  border-color: rgba(15, 61, 46, .22);
+  background: rgba(250, 252, 250, .34);
+}
+.studyhub-hero .islam-btn.ghost.light:hover {
+  color: var(--is-emerald-2);
+  border-color: var(--is-emerald);
+  background: rgba(255, 255, 255, .46);
+}
+.studyhub-stats span { color: var(--is-ink); background: rgba(250,252,250,.34); border-color: rgba(15,61,46,.14); }
+
+/* Level cards ------------------------------------------------------------- */
+.studyhub-levels { grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px; }
+.studyhub-level-card {
+  background: rgba(250, 252, 250, .34);
+  padding: clamp(20px, 2vw, 26px);
+  gap: 10px;
+  border-top: 4px solid var(--lvl, #2d7d5a);
+  border-radius: 24px;
+}
+.studyhub-level-card h3 { font-size: 1.32rem; letter-spacing: -.02em; margin-top: 4px; }
+.studyhub-level-card p { font-size: 14px; }
+.studyhub-level-meta { letter-spacing: .01em; }
+.studyhub-level-actions { gap: 10px; margin-top: 10px; }
+.studyhub-level-actions .islam-btn { min-height: 40px; border-radius: 999px; }
+.studyhub-level-actions .islam-btn.ghost { background: rgba(250,252,250,.34); }
+.studyhub-bar { height: 10px; background: rgba(15,61,46,.10); }
+
+/* Placement --------------------------------------------------------------- */
+.studyhub-placement { padding: clamp(22px, 3vw, 32px); background: rgba(250,252,250,.34); }
+.studyhub-placement h3 { margin-bottom: 12px; font-size: 1.28rem; }
+.placement-meta { margin-bottom: 14px; }
+.placement-q { padding: clamp(16px, 2vw, 22px); border: 1px solid rgba(15,61,46,.12); border-radius: 18px; background: rgba(250,252,250,.34); }
+.placement-q legend { font-size: 15.5px; max-width: 100%; overflow-wrap: anywhere; }
+.placement-opts { gap: 10px; margin-top: 12px; }
+.placement-opt {
+  padding: 14px 16px; border-radius: 16px; border-width: 1px;
+  background: rgba(250,252,250,.34); box-shadow: none;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+  overflow-wrap: anywhere;
+}
+.placement-opt:hover:not(:disabled) { transform: translateX(4px); box-shadow: 0 12px 30px -22px rgba(15,61,46,.45); }
+.placement-opt b { background: rgba(15,61,46,.08); }
+.placement-opt.picked { border-color: var(--is-emerald); background: rgba(45,125,90,.12); }
+.placement-opt.right { border-color: #1a7f4b; background: rgba(45,125,90,.14); }
+.placement-opt.wrong { border-color: #c0392b; background: rgba(192,57,43,.10); }
+.placement-feedback { border-radius: 14px; padding: 12px 14px; background: rgba(250,252,250,.34); }
+
+/* Certificates + paths ---------------------------------------------------- */
+.studyhub-certs { display: flex; flex-direction: column; gap: 12px; }
+.studyhub-cert-grid { gap: 14px; }
+.studyhub-cert { padding: 18px 20px; background: rgba(250,252,250,.34); }
+
+.path-card { background: rgba(250,252,250,.34); padding: clamp(22px, 3vw, 32px); border-radius: 26px; }
+.path-card h2 { margin-top: 8px; }
+.path-side { border-left-color: rgba(15,61,46,.12); }
+.path-step,
+.unit-row {
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(250,252,250,.34);
+  border-color: rgba(15,61,46,.12);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+.path-step:hover,
+.unit-row:hover { background: rgba(255,255,255,.42); transform: translateX(3px); }
+.path-step-num,
+.unit-row-icon { width: 36px; height: 36px; border-radius: 12px; }
+.unit-list { gap: 10px; }
+
+/* Modules + lessons ------------------------------------------------------- */
+.islam-hero-main { padding: clamp(24px, 3vw, 34px); background: rgba(250,252,250,.34); margin-bottom: 22px; }
+.islam-hero-main h2 { margin-top: 8px; }
+.islam-hero-main p { max-width: 74ch; }
+.islam-card { background: rgba(250,252,250,.34); padding: clamp(22px, 3vw, 30px); }
+.lesson-quiz, .lesson-complete { background: rgba(250,252,250,.34); padding: clamp(18px, 2.4vw, 26px); border-radius: 22px; }
+.lesson-question { border-radius: 18px; border-color: rgba(15,61,46,.12); padding: 18px; background: rgba(250,252,250,.34); }
+.lesson-option { border-radius: 14px; padding: 13px 15px; background: rgba(250,252,250,.34); }
+.lesson-option:hover { background: rgba(255,255,255,.44); }
+.lesson-quiz-actions { padding-top: 4px; }
+.lesson-quiz-actions .islam-btn { border-radius: 999px; }
+
+/* Dark theme -------------------------------------------------------------- */
+html[data-theme='dark'] .studyhub-hero,
+html[data-theme='dark'] .studyhub-level-card,
+html[data-theme='dark'] .studyhub-placement,
+html[data-theme='dark'] .studyhub-cert,
+html[data-theme='dark'] .placement-q,
+html[data-theme='dark'] .placement-opt,
+html[data-theme='dark'] .path-card,
+html[data-theme='dark'] .path-step,
+html[data-theme='dark'] .unit-row,
+html[data-theme='dark'] .islam-card,
+html[data-theme='dark'] .islam-hero-main,
+html[data-theme='dark'] .lesson-quiz,
+html[data-theme='dark'] .lesson-question,
+html[data-theme='dark'] .lesson-option,
+html[data-theme='dark'] .lesson-complete,
+html[data-theme='dark'] .lesson-quiz-result {
+  background: rgba(13, 17, 15, .40);
+  border-color: rgba(255, 255, 255, .13);
+  box-shadow:
+    0 24px 70px -34px rgba(0, 0, 0, .55),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+}
+html[data-theme='dark'] .studyhub-hero p,
+html[data-theme='dark'] .studyhub-hero .islam-btn.ghost.light,
+html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
+
+/* Mobile ------------------------------------------------------------------ */
+@media (max-width: 900px) {
+  .studyhub { gap: 22px; }
+  .studyhub-levels { grid-template-columns: 1fr; }
+  .path-card { grid-template-columns: 1fr; }
+  .path-side { grid-template-columns: repeat(4, 1fr); border-left: 0; border-top: 1px solid var(--is-border); padding-left: 0; padding-top: 14px; }
+}
+@media (max-width: 560px) {
+  .studyhub-hero { padding: 24px; border-radius: 24px; }
+  .studyhub-hero-actions { flex-direction: column; align-items: stretch; }
+  .studyhub-hero-actions .islam-btn { justify-content: center; text-align: center; }
+  .studyhub-level-actions { flex-direction: column; align-items: stretch; }
+  .studyhub-level-actions .islam-btn { justify-content: center; }
+  .studyhub-level-top { flex-wrap: wrap; }
+  .placement-opt { padding: 12px; }
+  .placement-opt b { width: 26px; height: 26px; }
+  .lesson-quiz-actions { flex-direction: column; align-items: stretch; }
+  .lesson-quiz-actions .islam-btn { justify-content: center; }
+}

@@ -2,6 +2,7 @@ import { NavLink, Outlet } from 'react-router-dom'
 import Icon from './Icon'
 import './islam.css'
 import './prophetsExperience.css'
+import './studyhubPolish.css'
 
 const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
   { to: '/islam', label: 'Hub', icon: 'sparkle', end: true },
