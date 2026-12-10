@@ -673,3 +673,164 @@ class PublicCbtFlowTests(TestCase):
 
         SiteSettings.objects.update(cbt_enabled=False)
         self.assertEqual(self._start().status_code, 403)
+
+
+class TutorHostedCbtTests(TestCase):
+    """Tutor ownership, hosted tests, eligibility, monitor (EE-Hub adaptation)."""
+
+    def setUp(self):
+        self.c = Client()
+        SiteSettings.objects.create(cbt_enabled=True)
+        self.admin = User.objects.create_user(email='admin@example.com', password='pw123456')
+        self.admin.is_superuser = True
+        self.admin.save()
+        self.tutor_user = User.objects.create_user(email='tutor@example.com', password='pw123456')
+        self.tutor_user.matric_number = 'TUT001'
+        self.tutor_user.save()
+        self.other_user = User.objects.create_user(email='other@example.com', password='pw123456')
+        self.other_user.matric_number = 'STU001'
+        self.other_user.save()
+        self.course = CBTCourse.objects.create(name='MTH101', slug='MATH101', icon='🧠')
+        self.other_course = CBTCourse.objects.create(name='CHM101', slug='Chem101', icon='🧪')
+        for i in range(6):
+            QuestionBank.objects.create(
+                course=self.course, question_text=f'Owning question {i + 1}?',
+                option_a='Right', option_b='Wrong B', option_c='Wrong C', option_d='Wrong D',
+                correct_option='a', difficulty='easy', topic='Limits', is_active=True)
+        QuestionBank.objects.create(
+            course=self.other_course, question_text='Other course question?',
+            option_a='Right', option_b='Wrong B', option_c='Wrong C', option_d='Wrong D',
+            correct_option='a', difficulty='easy', topic='Acids', is_active=True)
+        from academics.models import Course, Tutor
+        self.general = Course.objects.create(name='MATH-101', slug='math-101', description='x', is_active=True)
+        self.course.course = self.general
+        self.course.save(update_fields=['course'])
+        tutor = Tutor.objects.create(name='Tutor One', email='tutor@example.com')
+        tutor.courses.add(self.general)
+
+    def _login(self, user):
+        self.c.force_login(user)
+
+    def test_tutor_sees_only_own_course(self):
+        self._login(self.tutor_user)
+        r = self.c.get('/api/v1/tutor/cbt/courses')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        names = [c['name'] for c in r.json()['results']]
+        self.assertIn('MTH101', names)
+        self.assertNotIn('CHM101', names)
+
+    def test_tutor_cannot_touch_foreign_course(self):
+        self._login(self.tutor_user)
+        r = self.c.get(f'/api/v1/tutor/cbt/questions?course={self.other_course.id}')
+        self.assertEqual(r.status_code, 403)
+        # Nor manage another course's hosted test
+        code = 'ZZTEST'
+        from academics.models import HostedCBTTest
+        hosted = HostedCBTTest.objects.create(
+            title='Foreign test', course=self.other_course, access_code=code,
+            created_by=self.admin, num_questions=5)
+        r = self.c.post(f'/api/v1/tutor/cbt/hosted/{hosted.id}/status',
+                        data=json.dumps({'status': 'closed'}), content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+    def test_hosted_flow_eligibility_and_monitor(self):
+        self._login(self.tutor_user)
+        r = self.c.post('/api/v1/tutor/cbt/hosted', data=json.dumps({
+            'title': 'Class Test 1', 'course_id': self.course.id,
+            'difficulty': 'mixed', 'num_questions': 5, 'duration_minutes': 5,
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        hosted = r.json()['test']
+        code = hosted['access_code']
+        self.assertTrue(code)
+
+        r = self.c.post(f"/api/v1/tutor/cbt/hosted/{hosted['id']}/eligibility/manual",
+                        data=json.dumps({'reg_number': 'stu001', 'full_name': 'Stu One',
+                                         'school': 'Engineering'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:200])
+        self.assertEqual(r.json()['eligible_count'], 1)
+
+        r = self.c.post(f"/api/v1/tutor/cbt/hosted/{hosted['id']}/status",
+                        data=json.dumps({'status': 'live'}), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+
+        self.c.logout()
+        # Lookup: eligible reg passes, stranger reg does not
+        info = self.c.get(f'/api/v1/cbt/hosted/lookup?code={code}&reg=STU001').json()
+        self.assertTrue(info['open'])
+        self.assertTrue(info['eligible'])
+        bad = self.c.get(f'/api/v1/cbt/hosted/lookup?code={code}&reg=NOPE99').json()
+        self.assertFalse(bad['eligible'])
+
+        # Start as the student (anonymous + hosted code), begin, answer, monitor sees it
+        r = self.c.post('/api/v1/cbt/start', data=json.dumps({
+            'course': 'ignored', 'num_questions': 5, 'student_name': 'Stu One',
+            'student_email': 'stu@example.com', 'hosted_code': code, 'reg_number': 'STU001',
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        payload = r.json()
+        self.assertIsNotNone(payload.get('hosted'))
+        key = payload['session_key']
+
+        # Wrong reg cannot start
+        r2 = self.c.post('/api/v1/cbt/start', data=json.dumps({
+            'course': 'ignored', 'num_questions': 5, 'student_name': 'Bad',
+            'student_email': 'bad@example.com', 'hosted_code': code, 'reg_number': 'NOPE99',
+        }), content_type='application/json')
+        self.assertEqual(r2.status_code, 403)
+
+        self.c.post(f'/api/v1/cbt/{key}/begin', data='{}', content_type='application/json')
+        first_q = payload['questions'][0]
+        self.c.post(f'/api/v1/cbt/{key}/answers', data=json.dumps({
+            'answers': {str(first_q['id']): 'a'}, 'flagged': [], 'current_question': 2,
+        }), content_type='application/json')
+
+        self._login(self.tutor_user)
+        mon = self.c.get(f"/api/v1/tutor/cbt/hosted/{hosted['id']}/monitor")
+        self.assertEqual(mon.status_code, 200, mon.content[:300])
+        rows = mon.json()['rows']
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['reg_number'], 'STU001')
+        self.assertEqual(rows[0]['status'], 'live')
+        self.assertEqual(rows[0]['answered'], 1)
+        self.assertEqual(rows[0]['current_question'], 2)
+        self.assertEqual(rows[0]['school'], 'Engineering')
+        self.assertEqual(mon.json()['counts']['live'], 1)
+
+    def test_import_preview_validation_and_confirm(self):
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self._login(self.tutor_user)
+        csv_text = (
+            'Question,Option A,Option B,Option C,Option D,Correct,Difficulty,Topic\n'
+            'What is 2 + 2?,3,4,5,6,B,easy,Maths\n'
+            'Broken row,Only one,,,A,easy,Maths\n'
+        )
+        upload = SimpleUploadedFile('q.csv', csv_text.encode('utf-8'), content_type='text/csv')
+        r = self.c.post('/api/v1/tutor/cbt/import/preview',
+                        data={'course_id': str(self.course.id), 'file': upload})
+        self.assertEqual(r.status_code, 200, r.content[:400])
+        data = r.json()
+        self.assertEqual(data['summary']['valid'], 1)
+        self.assertEqual(data['summary']['invalid'], 1)
+        valid_row = [x for x in data['rows'] if x['valid']][0]
+        self.assertEqual(valid_row['correct'], 'b')
+
+        before = QuestionBank.objects.filter(course=self.course).count()
+        r = self.c.post('/api/v1/tutor/cbt/import/confirm',
+                        data=json.dumps({'preview_key': data['preview_key']}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        self.assertEqual(r.json()['created'], 1)
+        self.assertEqual(QuestionBank.objects.filter(course=self.course).count(), before + 1)
+
+    def test_import_foreign_course_forbidden(self):
+        import io
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        self._login(self.tutor_user)
+        upload = SimpleUploadedFile('q.csv', b'Question,Option A,Option B,Correct\nQ?,A,B,A\n',
+                                    content_type='text/csv')
+        r = self.c.post('/api/v1/tutor/cbt/import/preview',
+                        data={'course_id': str(self.other_course.id), 'file': upload})
+        self.assertEqual(r.status_code, 403)

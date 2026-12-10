@@ -498,6 +498,43 @@ export default {
     if (url.pathname.startsWith('/api/cache/')) {
       return contentCache(request, url, env, ctx);
     }
+    // Hadith narration voices: GET /api/tts?lang=ar|en&voice=<id>&text=...
+    // Streams a real Arabic/English voice (Google Translate TTS) so phones
+    // without an Arabic system voice still pronounce Arabic correctly.
+    // Cached at the edge per text+voice.
+    if (url.pathname === '/api/tts') {
+      const langRaw = (url.searchParams.get('lang') || 'ar').toLowerCase();
+      const lang = langRaw === 'en' ? 'en' : 'ar';
+      let text = (url.searchParams.get('text') || '').replace(/\s+/g, ' ').trim().slice(0, 900);
+      if (!text) return new Response('text required', { status: 400 });
+      const voice = (url.searchParams.get('voice') || '').replace(/[^a-z0-9-]/gi, '').slice(0, 40);
+      const cacheKey = new Request(`https://tts.namets.local/${lang}/${voice}/${encodeURIComponent(text)}`);
+      const edge = caches.default;
+      const hit = await edge.match(cacheKey);
+      if (hit) return hit;
+      const upstream = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=${lang}&q=${encodeURIComponent(text)}`;
+      try {
+        const r = await fetch(upstream, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
+            'Referer': 'https://translate.google.com/',
+          },
+        });
+        if (!r.ok) return new Response('tts upstream ' + r.status, { status: 502 });
+        const body = await r.arrayBuffer();
+        const resp = new Response(body, {
+          headers: {
+            'content-type': 'audio/mpeg',
+            'cache-control': 'public, max-age=86400',
+            'access-control-allow-origin': '*',
+          },
+        });
+        ctx.waitUntil(edge.put(cacheKey, resp.clone()));
+        return resp;
+      } catch (e) {
+        return new Response('tts failed', { status: 502 });
+      }
+    }
     // The public entry point is the SPA (sign-in modal, guide dock, theme
     // toggle, dashboard). The Django homepage remains at /django-home/.
     // Service worker must be served from the origin root to control /app/.

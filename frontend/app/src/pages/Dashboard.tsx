@@ -516,6 +516,7 @@ export default function Dashboard() {
           { icon: 'fas fa-book-open', title: 'Register for Islamiyya', desc: 'Qur’an, Hadith, Fiqh & Seerah classes', to: '/academics/islamiyya/register' },
           { icon: 'fas fa-graduation-cap', title: 'Browse Tutorials', desc: 'Open courses, timetable & enrolment', to: '/academics/tutorials' },
           { icon: 'fas fa-brain', title: 'CBT Practice', desc: 'Timed practice tests with instant scoring', to: '/academics/cbt' },
+          ...((d?.profile as { is_tutor?: boolean } | undefined)?.is_tutor ? [{ icon: 'fas fa-chalkboard-user', title: 'Tutor CBT Studio', desc: 'Import questions, host live tests & monitor your class', to: '/tutor/cbt' }] : []),
           { icon: 'fas fa-chart-bar', title: 'Exam Centre', desc: 'All exams and published results', to: '/academics/exams' },
           { icon: 'far fa-question-circle', title: 'Ask a Question', desc: 'Get an answer from the NAMETS team', to: '/ask' },
           { icon: 'far fa-compass', title: 'Student Guide', desc: 'How everything here works, step by step', to: '/guide' },

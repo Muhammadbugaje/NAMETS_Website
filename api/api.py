@@ -1471,12 +1471,36 @@ def _cbt_public_payload(key, test):
         'tab_warning_threshold': _cbt_tab_switch_threshold(),
         'tab_switches': int(test.get('tab_switches') or 0),
         'expired': bool(test.get('started_at') and _test_is_expired(test)),
+        'hosted': _hosted_payload(test),
         'pretest': {
             'verse': _cbt_flag('cbt_pre_test_verse', '') or '',
             'message': _cbt_flag('cbt_pre_test_message', '') or '',
         },
         'questions': _cbt_questions_payload(test),
     }
+
+
+def _hosted_payload(test):
+    hosted_id = test.get('hosted_test_id') if isinstance(test, dict) else None
+    if not hosted_id:
+        return None
+    from academics.models import HostedCBTTest as _H
+    hosted = _H.objects.select_related('course').filter(pk=hosted_id).first()
+    if hosted is None:
+        return None
+    return {
+        'id': hosted.pk, 'title': hosted.title, 'access_code': hosted.access_code,
+        'status': hosted.status,
+        'closes_at': _dt(hosted.closes_at) if hosted.closes_at else None,
+        'reg_number': test.get('reg_number') or '',
+    }
+
+
+def _live_attempt_update(session_key, **fields):
+    from django.utils import timezone as _dj_tz
+    from academics.models import CBTLiveAttempt as _LA
+    fields['last_seen_at'] = _dj_tz.now()
+    _LA.objects.filter(session_key=session_key).update(**fields)
 
 
 def _cbt_ttl_for(test, extra=1800):
@@ -1507,12 +1531,32 @@ def cbt_public_start(request):
     if not _cbt_enabled():
         return api.create_response(request, {'detail': 'CBT is currently disabled.'}, status=403)
     data = _json_payload(request) or {}
-    course_slug = str(data.get('course') or '').strip()
+    hosted = None
+    eligibility = None
+    reg_number = _norm_reg_api(data.get('reg_number'))
+    hosted_code = str(data.get('hosted_code') or '').strip()
+    if hosted_code:
+        from academics.models import HostedCBTTest as _H
+        hosted = _H.objects.select_related('course').filter(access_code__iexact=hosted_code).first()
+        if hosted is None:
+            return api.create_response(request, {'detail': 'No live test matches that code.'}, status=404)
+        _ok, _msg = hosted.window_allows_start()
+        if not _ok:
+            return api.create_response(request, {'detail': _msg}, status=403)
+        if hosted.eligibility.exists():
+            if not reg_number:
+                return api.create_response(
+                    request, {'detail': 'Enter your registration number to join this test.'}, status=400)
+            eligibility = hosted.eligibility.filter(reg_number=reg_number).first()
+            if eligibility is None:
+                return api.create_response(
+                    request, {'detail': 'This reg number is not on the eligible list for this test.'}, status=403)
+    course_slug = hosted.course.slug if hosted else str(data.get('course') or '').strip()
     course = CBTCourse.objects.filter(slug=course_slug, is_active=True).first()
     if not course:
         return api.create_response(request, {'detail': 'Please select a valid course.'}, status=400)
-    student_name = str(data.get('student_name') or '').strip()
-    student_email = str(data.get('student_email') or '').strip()
+    student_name = str(data.get('student_name') or '').strip() or (eligibility.full_name if eligibility else '')
+    student_email = str(data.get('student_email') or '').strip() or (eligibility.email if eligibility else '')
     if not student_name:
         return api.create_response(request, {'detail': 'Please enter your full name.'}, status=400)
     if '@' not in student_email or '.' not in student_email.rsplit('@', 1)[-1]:
@@ -1526,6 +1570,10 @@ def cbt_public_start(request):
     if difficulty not in ('easy', 'medium', 'hard', 'mixed') or not _cbt_allow_difficulty():
         difficulty = 'mixed'
     topic = str(data.get('topic') or '').strip() if _cbt_allow_topic() else ''
+    if hosted is not None:
+        difficulty = hosted.difficulty if hosted.difficulty in ('easy', 'medium', 'hard', 'mixed') else 'mixed'
+        topic = hosted.topic or ''
+        num_questions = max(_cbt_min_questions(), min(_cbt_max_questions(), hosted.num_questions))
     pool = _build_question_pool(course, difficulty=difficulty, topic=topic)
     if not pool:
         return api.create_response(
@@ -1536,8 +1584,13 @@ def cbt_public_start(request):
     test = {
         'course_id': course.id, 'course_slug': course.slug,
         'difficulty': difficulty, 'topic': topic,
+        'hosted_test_id': hosted.pk if hosted else None,
+        'eligibility_id': eligibility.pk if eligibility else None,
+        'reg_number': reg_number if hosted else '',
+        'hosted_duration_seconds': (hosted.duration_minutes * 60) if hosted and hosted.duration_minutes else 0,
         'num_questions': num_questions,
-        'time_limit_seconds': 0, 'timing_mode': _cbt_timing_mode(),
+        'time_limit_seconds': 0,
+        'timing_mode': 'fixed' if hosted and hosted.duration_minutes else _cbt_timing_mode(),
         'allocations': _cbt_allocations(question_ids),
         'started_at': None, 'question_ids': question_ids,
         'answers': {}, 'flagged': [], 'tab_switches': 0, 'warning_shown': False,
@@ -1559,10 +1612,34 @@ def cbt_public_begin(request, session_key: str):
         return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
     if not test.get('started_at'):
         course = CBTCourse.objects.filter(id=test.get('course_id')).first()
-        test['allocations'] = _cbt_allocations(test['question_ids'])
-        test['time_limit_seconds'] = _cbt_time_limit_seconds(course, test['question_ids'])
+        if test.get('hosted_duration_seconds'):
+            test['allocations'] = {}
+            test['time_limit_seconds'] = int(test['hosted_duration_seconds'])
+        else:
+            test['allocations'] = _cbt_allocations(test['question_ids'])
+            test['time_limit_seconds'] = _cbt_time_limit_seconds(course, test['question_ids'])
+        if test.get('eligibility_id'):
+            from academics.models import CBTEligibility as _E
+            extra = _E.objects.filter(pk=test['eligibility_id']).values_list('extra_minutes', flat=True).first() or 0
+            test['time_limit_seconds'] = int(test['time_limit_seconds']) + int(extra) * 60
         test['started_at'] = dj_timezone.now().isoformat()
         _cbt_store_put(session_key, test, _cbt_ttl_for(test))
+        if test.get('hosted_test_id'):
+            from academics.models import CBTEligibility as _E, CBTLiveAttempt as _LA
+            elig = _E.objects.filter(pk=test['eligibility_id']).first() if test.get('eligibility_id') else None
+            user = _cbt_detect_user(request)
+            _LA.objects.get_or_create(
+                session_key=session_key,
+                defaults={
+                    'test_id': test['hosted_test_id'], 'eligibility': elig,
+                    'user': user if (user is not None and getattr(user, 'is_authenticated', False)) else None,
+                    'student_name': test.get('student_name') or '', 'student_email': test.get('student_email') or '',
+                    'reg_number': test.get('reg_number') or (elig.reg_number if elig else ''),
+                    'school': elig.school if elig else '',
+                    'status': 'in_progress', 'started_at': dj_timezone.now(),
+                    'last_seen_at': dj_timezone.now(),
+                    'total_questions': len(test.get('question_ids') or []),
+                })
     return _cbt_public_payload(session_key, test)
 
 
@@ -1588,6 +1665,12 @@ def cbt_public_answers(request, session_key: str):
         test['flagged'] = [int(f) for f in data['flagged'] if str(f).isdigit() and int(f) in valid_ids]
     _cbt_store_put(session_key, test, _cbt_ttl_for(test))
     answered = sum(1 for v in answers.values() if v)
+    if test.get('hosted_test_id'):
+        try:
+            current_q = max(0, int(data.get('current_question') or 0))
+        except (TypeError, ValueError):
+            current_q = 0
+        _live_attempt_update(session_key, answered_count=answered, current_question=current_q)
     return {'saved': True, 'answered': answered}
 
 
@@ -1608,6 +1691,8 @@ def cbt_public_tab_switch(request, session_key: str):
     if should_warn:
         test['warning_shown'] = True
     _cbt_store_put(session_key, test, _cbt_ttl_for(test))
+    if test.get('hosted_test_id'):
+        _live_attempt_update(session_key, tab_switches=test['tab_switches'])
     return {
         'ok': True, 'switches': test['tab_switches'], 'threshold': threshold,
         'should_warn': should_warn,
@@ -1690,9 +1775,725 @@ def cbt_public_submit(request, session_key: str):
     except Exception:
         import logging
         logging.getLogger(__name__).exception('Public CBT attempt save failed')
+    if test.get('hosted_test_id'):
+        _live_attempt_update(
+            session_key, status='submitted', score=result['score'], total=result['total'],
+            percentage=result['percentage'], submitted_at=dj_timezone.now())
     _cbt_store_del(session_key)
     result_key = _cbt_store_new(result, 1800)
     return {**result, 'result_key': result_key}
+
+
+# ---------------------------------------------------------------------------
+# Tutor CBT studio + hosted live tests (adapted from EE-Hub's cbt app)
+#
+# Ownership tiers: superadmin / staff with academics.view_questionbank see
+# and manage everything. A course tutor (Tutor row whose email matches the
+# user, linked via Course → CBTCourse.course, with normalised name/slug as
+# a fallback) manages only their own courses' questions and only hosted
+# tests they created. Nobody can touch another tutor's course.
+# ---------------------------------------------------------------------------
+def _norm_reg_api(value):
+    return ''.join(str(value or '').split()).upper()
+
+
+def _norm_course_key(value):
+    import re as _re
+    return _re.sub(r'[^a-z0-9]', '', str(value or '').lower())
+
+
+def _tutor_cbt_course_ids(user):
+    if _can_cbt_admin(user):
+        return list(CBTCourse.objects.values_list('id', flat=True))
+    if not getattr(user, 'is_authenticated', False) or not (user.email or '').strip():
+        return []
+    from academics.models import Course, Tutor
+    general_ids = list(
+        Tutor.objects.filter(email__iexact=user.email)
+        .values_list('courses__id', flat=True).distinct())
+    if not general_ids:
+        return []
+    keys = set()
+    for c in Course.objects.filter(id__in=general_ids):
+        keys.add(_norm_course_key(c.name))
+        keys.add(_norm_course_key(c.slug))
+    ids = []
+    for c in CBTCourse.objects.select_related('course').all():
+        if c.course_id in general_ids or _norm_course_key(c.name) in keys or _norm_course_key(c.slug) in keys:
+            ids.append(c.id)
+    return ids
+
+
+def _can_manage_cbt_course(user, course):
+    return bool(course) and course.id in _tutor_cbt_course_ids(user)
+
+
+def _manageable_cbt_course(user, course_id):
+    course = CBTCourse.objects.filter(pk=course_id).first()
+    if course is not None and _can_manage_cbt_course(user, course):
+        return course
+    return None
+
+
+def _get_manageable_hosted(user, hosted_id):
+    from academics.models import HostedCBTTest
+    hosted = HostedCBTTest.objects.select_related('course').filter(pk=hosted_id).first()
+    if hosted is None:
+        return None
+    if _can_cbt_admin(user):
+        return hosted
+    if hosted.created_by_id == user.id and _can_manage_cbt_course(user, hosted.course):
+        return hosted
+    return None
+
+
+def _hosted_test_row(t):
+    attempts = t.live_attempts.all()
+    return {
+        'id': t.pk, 'title': t.title, 'access_code': t.access_code,
+        'course_id': t.course_id, 'course_name': t.course.name,
+        'course_slug': t.course.slug, 'difficulty': t.difficulty,
+        'topic': t.topic, 'num_questions': t.num_questions,
+        'duration_minutes': t.duration_minutes, 'instructions': t.instructions,
+        'status': t.status,
+        'opens_at': _dt(t.opens_at) if hasattr(t, 'opens_at') else None,
+        'closes_at': _dt(t.closes_at) if hasattr(t, 'closes_at') else None,
+        'eligible_count': t.eligibility.count(),
+        'live_count': attempts.filter(status='in_progress').count(),
+        'done_count': attempts.exclude(status='in_progress').count(),
+        'created_by': t.created_by.get_full_name() if t.created_by_id else '',
+        'created_at': _dt(t.created_at),
+    }
+
+
+def _read_table_rows(upload):
+    """Excel (.xlsx/.xlsm) or CSV upload -> list of dict rows (header-keyed)."""
+    import csv as _csv
+    import io as _io
+    name = (getattr(upload, 'name', '') or '').lower()
+    if name.endswith('.csv'):
+        text = upload.read().decode('utf-8-sig', errors='replace')
+        return list(_csv.DictReader(_io.StringIO(text)))
+    if name.endswith(('.xlsx', '.xlsm')):
+        import openpyxl
+        wb = openpyxl.load_workbook(upload, read_only=True, data_only=True)
+        ws = wb.active
+        rows = list(ws.iter_rows(values_only=True))
+        if not rows:
+            return []
+        headers = [str(h or '') for h in rows[0]]
+        return [dict(zip(headers, r)) for r in rows[1:]]
+    raise ValueError('Upload an Excel (.xlsx) or CSV file.')
+
+
+def _header_key(h):
+    import re as _re
+    return _re.sub(r'[^a-z]', '', str(h or '').lower())
+
+
+def _s_cell(v):
+    if v is None:
+        return ''
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return str(v).strip()
+
+
+@api.get('/tutor/cbt/courses', response=dict, auth=AUTH)
+def tutor_cbt_courses(request):
+    """CBT courses this user may manage (own tutor courses, or all for admins)."""
+    ids = _tutor_cbt_course_ids(request.user)
+    rows = []
+    for c in CBTCourse.objects.filter(id__in=ids).order_by('order', 'name'):
+        general = c.course
+        rows.append({
+            'id': c.pk, 'name': c.name, 'slug': c.slug, 'icon': c.icon or '📘',
+            'description': c.description or '',
+            'general_course': general.name if general else '',
+            'general_course_id': general.id if general else None,
+            'questions': c.questions.filter(is_active=True).count(),
+            'questions_total': c.questions.count(),
+            'hosted_count': c.hosted_tests.count(),
+            'topics': [t for t in (c.questions.filter(is_active=True).exclude(topic='')
+                                   .values_list('topic', flat=True).distinct()[:40])],
+        })
+    return {'results': rows, 'is_admin': _can_cbt_admin(request.user)}
+
+
+@api.get('/tutor/cbt/questions', response=dict, auth=AUTH)
+def tutor_cbt_questions(request, course: int = 0, q: str = '', difficulty: str = ''):
+    cbt_course = _manageable_cbt_course(request.user, course)
+    if cbt_course is None:
+        return api.create_response(request, {'detail': 'You do not teach this course (or it does not exist).'}, status=403)
+    from academics.models import QuestionBank as _QB
+    qs = _QB.objects.filter(course=cbt_course).order_by('-updated_at')
+    if difficulty in ('easy', 'medium', 'hard'):
+        qs = qs.filter(difficulty=difficulty)
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(Q(question_text__icontains=q) | Q(topic__icontains=q))
+    rows = [{
+        'id': x.pk, 'text': x.question_text[:220], 'topic': x.topic,
+        'difficulty': x.difficulty, 'is_active': x.is_active, 'source': x.source,
+        'attempts': x.times_answered, 'correct_pct': x.correct_rate,
+        'correct_option': x.correct_option,
+    } for x in qs[:200]]
+    return {'results': rows}
+
+
+@api.post('/tutor/cbt/question/{question_id}/toggle', response=dict, auth=AUTH)
+def tutor_cbt_question_toggle(request, question_id: int):
+    from academics.models import QuestionBank as _QB
+    question = _QB.objects.select_related('course').filter(pk=question_id).first()
+    if question is None or not _can_manage_cbt_course(request.user, question.course):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    data = _json_payload(request) or {}
+    question.is_active = bool(data.get('is_active', not question.is_active))
+    question.save(update_fields=['is_active'])
+    return {'saved': True, 'id': question.pk, 'is_active': question.is_active}
+
+
+@api.get('/tutor/cbt/questions/export', response=dict, auth=AUTH)
+def tutor_cbt_questions_export(request, course: int = 0):
+    cbt_course = _manageable_cbt_course(request.user, course)
+    if cbt_course is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from academics.models import QuestionBank as _QB
+    rows = [{
+        'question': x.question_text, 'option_a': x.option_a, 'option_b': x.option_b,
+        'option_c': x.option_c, 'option_d': x.option_d,
+        'correct': x.correct_option.upper(), 'difficulty': x.difficulty,
+        'topic': x.topic, 'explanation': x.explanation or '',
+        'is_active': x.is_active,
+    } for x in _QB.objects.filter(course=cbt_course).order_by('id')]
+    return {'rows': rows, 'course': cbt_course.name}
+
+
+@api.get('/tutor/cbt/import-template', response=dict, auth=AUTH)
+def tutor_cbt_import_template(request):
+    """Styled .xlsx template (base64) tutors fill in and upload back."""
+    import base64 as _b64
+    import io as _io
+    import openpyxl
+    from openpyxl.styles import Font, PatternFill
+    from openpyxl.utils import get_column_letter
+
+    columns = ['Question', 'Option A', 'Option B', 'Option C', 'Option D',
+               'Correct', 'Difficulty', 'Topic', 'Explanation']
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = 'Questions'
+    ws.append(columns)
+    for i, _ in enumerate(columns, start=1):
+        cell = ws.cell(row=1, column=i)
+        cell.font = Font(bold=True, color='FFFFFF')
+        cell.fill = PatternFill('solid', fgColor='1F6B3E')
+        ws.column_dimensions[get_column_letter(i)].width = 42 if columns[i - 1] == 'Question' else 16
+    ws.append(['Which loss in a transformer depends mainly on the load current?',
+               'Copper loss', 'Hysteresis loss', 'Eddy-current loss', 'Dielectric loss',
+               'A', 'easy', 'Transformers', 'Copper (I2R) loss rises with load.'])
+    ws.append(['Water boils at 100°C at standard atmospheric pressure.',
+               'True', 'False', '', '', 'A', 'easy', 'General', ''])
+    notes = wb.create_sheet('How to fill')
+    for line in [
+        'One question per row. Delete the example rows before you upload.',
+        'Correct: the letter of the right option (A, B, C or D) — or type the full option text.',
+        'Difficulty: easy, medium or hard (blank = medium).',
+        'Option C and D may be left blank for two-option questions.',
+        'Explanation is optional and shown to students after the test (if reviews are on).',
+        'Upload the file back on the Tutor CBT page — you will see a preview before anything is saved.',
+    ]:
+        notes.append([line])
+    notes.column_dimensions['A'].width = 110
+    buf = _io.BytesIO()
+    wb.save(buf)
+    return {
+        'filename': 'namets-cbt-questions-template.xlsx',
+        'content_base64': _b64.b64encode(buf.getvalue()).decode('ascii'),
+    }
+
+
+def _parse_question_rows(raw_rows, existing_texts):
+    """Validate import rows against NAMETS MCQ standard. Returns preview rows."""
+    out = []
+    seen = set()
+    for n, raw in enumerate(raw_rows, start=2):
+        r = {_header_key(k): v for k, v in (raw or {}).items()}
+        question = _s_cell(r.get('question') or r.get('questiontext') or r.get('text'))
+        options = [_s_cell(r.get(f'option{c}')) for c in 'abcd']
+        correct_raw = _s_cell(r.get('correct') or r.get('answer') or r.get('correctoption'))
+        difficulty = (_s_cell(r.get('difficulty')).lower() or 'medium')
+        topic = _s_cell(r.get('topic'))[:120]
+        explanation = _s_cell(r.get('explanation'))
+        errors = []
+        if not question:
+            errors.append('The question is empty.')
+        filled = [o for o in options if o]
+        if len(filled) < 2:
+            errors.append('Give at least two options.')
+        if len(set(o.lower() for o in filled)) != len(filled):
+            errors.append('Options must be different from each other.')
+        letter = ''
+        m = __import__('re').match(r'^([A-Da-d])\b', correct_raw) if correct_raw else None
+        if m:
+            letter = m.group(1).lower()
+        elif correct_raw:
+            for i, o in enumerate(options):
+                if o and o.lower() == correct_raw.lower():
+                    letter = 'abcd'[i]
+                    break
+        if not letter:
+            errors.append('Say which option is right (Correct = A, B, C or D).')
+        elif filled and 'abcd'.index(letter) >= len([o for o in options if o]) and not options['abcd'.index(letter)]:
+            errors.append('Correct refers to an empty option.')
+        if difficulty not in ('easy', 'medium', 'hard'):
+            errors.append(f"Difficulty must be easy, medium or hard (got '{difficulty}').")
+            difficulty = 'medium'
+        norm_q = ' '.join(question.lower().split())
+        if norm_q and norm_q in seen:
+            errors.append('Duplicate question in this file.')
+        seen.add(norm_q)
+        if norm_q and norm_q in existing_texts:
+            errors.append('Already in this course bank.')
+        out.append({
+            'line': n, 'question': question[:400], 'options': options,
+            'correct': letter, 'difficulty': difficulty, 'topic': topic,
+            'explanation': explanation[:2000], 'errors': errors, 'valid': not errors,
+        })
+    return out
+
+
+@api.post('/tutor/cbt/import/preview', response=dict, auth=AUTH)
+def tutor_cbt_import_preview(request):
+    try:
+        course_id = int(request.POST.get('course_id') or 0)
+    except (TypeError, ValueError):
+        course_id = 0
+    cbt_course = _manageable_cbt_course(request.user, course_id)
+    if cbt_course is None:
+        return api.create_response(request, {'detail': 'You do not teach this course (or it does not exist).'}, status=403)
+    uploaded = request.FILES.get('file')
+    if uploaded is None:
+        return api.create_response(request, {'detail': 'Choose an Excel or CSV file first.'}, status=400)
+    if uploaded.size > 8 * 1024 * 1024:
+        return api.create_response(request, {'detail': 'The file is larger than 8 MB.'}, status=400)
+    try:
+        raw_rows = _read_table_rows(uploaded)
+    except Exception as exc:
+        return api.create_response(request, {'detail': f'That file could not be read: {exc}'}, status=400)
+    if len(raw_rows) > 1000:
+        return api.create_response(request, {'detail': 'Please split files larger than 1,000 questions.'}, status=400)
+    from academics.models import QuestionBank as _QB
+    existing = {' '.join(t.lower().split()) for t in
+                _QB.objects.filter(course=cbt_course).values_list('question_text', flat=True)}
+    parsed = _parse_question_rows(raw_rows, existing)
+    valid = [r for r in parsed if r['valid']]
+    key = _cbt_store_new({
+        'kind': 'tutor-import', 'course_id': cbt_course.id, 'user_id': request.user.id,
+        'rows': valid,
+    }, 1800)
+    return {
+        'preview_key': key,
+        'rows': parsed,
+        'summary': {
+            'total': len(parsed), 'valid': len(valid),
+            'invalid': len(parsed) - len(valid),
+        },
+        'course': cbt_course.name,
+    }
+
+
+@api.post('/tutor/cbt/import/confirm', response=dict, auth=AUTH)
+def tutor_cbt_import_confirm(request):
+    from academics.models import QuestionBank as _QB
+    data = _json_payload(request) or {}
+    key = str(data.get('preview_key') or '')
+    payload = _cbt_store_get(key)
+    if not payload or payload.get('kind') != 'tutor-import':
+        return api.create_response(request, {'detail': 'This preview has expired — upload the file again.'}, status=404)
+    if payload.get('user_id') != request.user.id and not _can_cbt_admin(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    cbt_course = _manageable_cbt_course(request.user, int(payload.get('course_id') or 0))
+    if cbt_course is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    created = 0
+    for r in payload.get('rows') or []:
+        opts = (r.get('options') or []) + ['', '', '', '']
+        _QB.objects.create(
+            course=cbt_course, question_text=r['question'],
+            option_a=opts[0][:500], option_b=opts[1][:500],
+            option_c=opts[2][:500], option_d=opts[3][:500],
+            correct_option=r['correct'], difficulty=r['difficulty'],
+            topic=r.get('topic') or '', explanation=r.get('explanation') or '',
+            source='excel', is_active=True, created_by=request.user)
+        created += 1
+    _cbt_store_del(key)
+    return {'saved': True, 'created': created, 'course': cbt_course.name}
+
+
+def _new_access_code():
+    import secrets as _secrets
+    from academics.models import HostedCBTTest as _H
+    alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+    for _ in range(20):
+        code = ''.join(_secrets.choice(alphabet) for _ in range(6))
+        if not _H.objects.filter(access_code=code).exists():
+            return code
+    return ''.join(_secrets.choice(alphabet) for _ in range(10))
+
+
+def _parse_dt(value):
+    from django.utils import timezone as _dj_tz
+    from django.utils.dateparse import parse_datetime
+    if not value:
+        return None
+    parsed = parse_datetime(str(value).replace('Z', '+00:00'))
+    if parsed is None:
+        return None
+    if _dj_tz.is_naive(parsed):
+        parsed = _dj_tz.make_aware(parsed)
+    return parsed
+
+
+@api.post('/tutor/cbt/hosted', response=dict, auth=AUTH)
+def tutor_cbt_hosted_create(request):
+    from academics.models import HostedCBTTest as _H
+    data = _json_payload(request) or {}
+    try:
+        course_id = int(data.get('course_id') or 0)
+    except (TypeError, ValueError):
+        course_id = 0
+    cbt_course = _manageable_cbt_course(request.user, course_id)
+    if cbt_course is None:
+        return api.create_response(request, {'detail': 'You do not teach this course (or it does not exist).'}, status=403)
+    title = str(data.get('title') or '').strip()
+    if not title:
+        return api.create_response(request, {'detail': 'Give the test a title.'}, status=400)
+    difficulty = str(data.get('difficulty') or 'mixed').strip().lower()
+    if difficulty not in ('easy', 'medium', 'hard', 'mixed'):
+        difficulty = 'mixed'
+    try:
+        num_questions = max(1, min(100, int(data.get('num_questions') or 10)))
+    except (TypeError, ValueError):
+        num_questions = 10
+    duration = data.get('duration_minutes')
+    try:
+        duration = max(1, min(600, int(duration))) if duration not in (None, '') else None
+    except (TypeError, ValueError):
+        duration = None
+    hosted = _H.objects.create(
+        title=title[:200], course=cbt_course, created_by=request.user,
+        difficulty=difficulty, topic=str(data.get('topic') or '')[:120],
+        num_questions=num_questions, duration_minutes=duration,
+        instructions=str(data.get('instructions') or ''),
+        access_code=_new_access_code(), status=_H.STATUS_DRAFT,
+        opens_at=_parse_dt(data.get('opens_at')), closes_at=_parse_dt(data.get('closes_at')))
+    return {'saved': True, 'test': _hosted_test_row(hosted)}
+
+
+@api.get('/tutor/cbt/hosted', response=dict, auth=AUTH)
+def tutor_cbt_hosted_list(request):
+    from academics.models import HostedCBTTest as _H
+    if _can_cbt_admin(request.user):
+        qs = _H.objects.all()
+    else:
+        qs = _H.objects.filter(created_by=request.user)
+    return {'results': [_hosted_test_row(t) for t in qs.order_by('-created_at')[:60]]}
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/status', response=dict, auth=AUTH)
+def tutor_cbt_hosted_status(request, hosted_id: int):
+    from academics.models import HostedCBTTest as _H
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    data = _json_payload(request) or {}
+    status = str(data.get('status') or '').strip().lower()
+    if status not in (_H.STATUS_DRAFT, _H.STATUS_LIVE, _H.STATUS_CLOSED):
+        return api.create_response(request, {'detail': 'Status must be draft, live or closed.'}, status=400)
+    if status == _H.STATUS_LIVE:
+        available = hosted.course.questions.filter(is_active=True)
+        if hosted.difficulty in ('easy', 'medium', 'hard'):
+            available = available.filter(difficulty=hosted.difficulty)
+        if hosted.topic:
+            available = available.filter(topic__iexact=hosted.topic)
+        if not available.exists():
+            return api.create_response(
+                request, {'detail': 'No active questions match this test yet — add or import questions first.'}, status=400)
+    hosted.status = status
+    hosted.save(update_fields=['status', 'updated_at'])
+    return {'saved': True, 'test': _hosted_test_row(hosted)}
+
+
+@api.get('/tutor/cbt/hosted/{hosted_id}/eligibility', response=dict, auth=AUTH)
+def tutor_cbt_eligibility_list(request, hosted_id: int):
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    rows = [{
+        'id': e.pk, 'reg_number': e.reg_number, 'full_name': e.full_name,
+        'email': e.email, 'school': e.school, 'extra_minutes': e.extra_minutes,
+        'source': e.source,
+    } for e in hosted.eligibility.all()]
+    return {'results': rows}
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/eligibility/import', response=dict, auth=AUTH)
+def tutor_cbt_eligibility_import(request, hosted_id: int):
+    from academics.models import CBTEligibility as _E
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    uploaded = request.FILES.get('file')
+    if uploaded is None:
+        return api.create_response(request, {'detail': 'Choose an Excel or CSV file first.'}, status=400)
+    if uploaded.size > 8 * 1024 * 1024:
+        return api.create_response(request, {'detail': 'The file is larger than 8 MB.'}, status=400)
+    try:
+        raw_rows = _read_table_rows(uploaded)
+    except Exception as exc:
+        return api.create_response(request, {'detail': f'That file could not be read: {exc}'}, status=400)
+    from accounts.models import User as _User
+    known_regs = {_norm_reg_api(r) for r in
+                  _User.objects.exclude(matric_number='').values_list('matric_number', flat=True)}
+    seen_reg, unknown, added, skipped = set(), [], 0, 0
+    for raw in raw_rows[:5000]:
+        r = {_header_key(k): v for k, v in (raw or {}).items()}
+        reg = _norm_reg_api(r.get('regnumber') or r.get('regno') or r.get('registrationnumber')
+                            or r.get('matricno') or r.get('matricnumber') or r.get('reg'))
+        if not reg or reg in seen_reg:
+            skipped += bool(reg)
+            continue
+        seen_reg.add(reg)
+        try:
+            extra = max(0, min(240, int(float(r.get('extraminutes') or r.get('extratime') or 0))))
+        except (TypeError, ValueError):
+            extra = 0
+        if reg not in known_regs:
+            unknown.append(reg)
+        _obj, made = _E.objects.update_or_create(
+            test=hosted, reg_number=reg,
+            defaults={
+                'full_name': _s_cell(r.get('name') or r.get('fullname') or r.get('studentname'))[:200],
+                'email': _s_cell(r.get('email'))[:254],
+                'school': _s_cell(r.get('school') or r.get('department') or r.get('faculty'))[:160],
+                'extra_minutes': extra, 'source': _E.SOURCE_UPLOAD,
+            })
+        added += int(made)
+    return {
+        'saved': True, 'rows': len(seen_reg), 'added': added, 'skipped': skipped,
+        'unknown': unknown[:10], 'unknown_count': len(unknown),
+        'eligible_count': hosted.eligibility.count(),
+    }
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/eligibility/enrolled', response=dict, auth=AUTH)
+def tutor_cbt_eligibility_enrolled(request, hosted_id: int):
+    from academics.models import CBTEligibility as _E, TutorialEnrollment
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    general = hosted.course.course
+    if general is None:
+        return api.create_response(
+            request, {'detail': 'Link this CBT course to a general course first (ask an admin), then pull the enrolled list.'},
+            status=400)
+    added = skipped = 0
+    enrollments = (TutorialEnrollment.objects.filter(course=general, status='enrolled')
+                   .select_related('user', 'user__department'))
+    for en in enrollments:
+        reg = _norm_reg_api(getattr(en.user, 'matric_number', ''))
+        if not reg:
+            skipped += 1
+            continue
+        _obj, made = _E.objects.update_or_create(
+            test=hosted, reg_number=reg,
+            defaults={
+                'full_name': en.user.get_full_name() or en.user.email,
+                'email': en.user.email or '',
+                'school': en.user.department.name if en.user.department_id else '',
+                'source': _E.SOURCE_ENROLLMENT,
+            })
+        added += int(made)
+    return {'saved': True, 'added': added, 'skipped_no_reg': skipped,
+            'eligible_count': hosted.eligibility.count(), 'course': general.name}
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/eligibility/manual', response=dict, auth=AUTH)
+def tutor_cbt_eligibility_manual(request, hosted_id: int):
+    from academics.models import CBTEligibility as _E
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    data = _json_payload(request) or {}
+    reg = _norm_reg_api(data.get('reg_number'))
+    if not reg:
+        return api.create_response(request, {'detail': 'Type a registration number.'}, status=400)
+    _E.objects.update_or_create(
+        test=hosted, reg_number=reg,
+        defaults={
+            'full_name': str(data.get('full_name') or '')[:200],
+            'email': str(data.get('email') or '')[:254],
+            'school': str(data.get('school') or '')[:160],
+            'extra_minutes': max(0, min(240, int(data.get('extra_minutes') or 0))),
+            'source': _E.SOURCE_MANUAL,
+        })
+    return {'saved': True, 'eligible_count': hosted.eligibility.count()}
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/eligibility/remove', response=dict, auth=AUTH)
+def tutor_cbt_eligibility_remove(request, hosted_id: int):
+    from academics.models import CBTEligibility as _E
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    data = _json_payload(request) or {}
+    _E.objects.filter(test=hosted, pk=data.get('id')).delete()
+    return {'saved': True, 'eligible_count': hosted.eligibility.count()}
+
+
+@api.get('/tutor/cbt/hosted/{hosted_id}/monitor', response=dict, auth=AUTH)
+def tutor_cbt_monitor(request, hosted_id: int):
+    from django.utils import timezone as _dj_tz
+    from academics.models import CBTLiveAttempt as _LA
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    now = _dj_tz.now()
+    attempts = {a.eligibility_id or a.reg_number: a for a in hosted.live_attempts.all()}
+    attempts_by_reg = {a.reg_number: a for a in hosted.live_attempts.all() if a.reg_number}
+    rows = []
+
+    def _row(reg, name, email, school, eligibility_id, attempt):
+        if attempt is None:
+            status = 'not_started'
+        elif attempt.status == 'in_progress':
+            status = 'live'
+        else:
+            status = 'done'
+        stale = bool(attempt and attempt.status == 'in_progress' and attempt.last_seen_at
+                     and (now - attempt.last_seen_at).total_seconds() > 45)
+        return {
+            'reg_number': reg,
+            'eligibility_id': eligibility_id or 0,
+            'name': name, 'email': email, 'school': school,
+            'status': status, 'stale': stale,
+            'attempt_id': attempt.pk if attempt else None,
+            'answered': attempt.answered_count if attempt else 0,
+            'total': attempt.total_questions if attempt and attempt.total_questions else hosted.num_questions,
+            'current_question': attempt.current_question if attempt else 0,
+            'tab_switches': attempt.tab_switches if attempt else 0,
+            'score': attempt.score if attempt else None,
+            'total_score': attempt.total if attempt else None,
+            'percentage': attempt.percentage if attempt else None,
+            'started_at': _dt(attempt.started_at) if attempt and attempt.started_at else None,
+            'last_seen_at': _dt(attempt.last_seen_at) if attempt and attempt.last_seen_at else None,
+            'submitted_at': _dt(attempt.submitted_at) if attempt and attempt.submitted_at else None,
+        }
+
+    eligibility = list(hosted.eligibility.all())
+    listed_keys = set()
+    for e in eligibility:
+        listed_keys.add(e.pk)
+        listed_keys.add(e.reg_number)
+        attempt = attempts.get(e.pk) or attempts_by_reg.get(e.reg_number)
+        rows.append(_row(e.reg_number, e.full_name or 'No name yet', e.email, e.school, e.pk, attempt))
+    for a in hosted.live_attempts.all():
+        if a.eligibility_id in listed_keys or a.reg_number in listed_keys:
+            continue
+        listed_keys.add(a.reg_number or a.pk)
+        rows.append(_row(a.reg_number, a.student_name or a.student_email or 'Student',
+                         a.student_email, a.school, a.eligibility_id, a))
+    rows.sort(key=lambda r: ({'live': 0, 'done': 1, 'not_started': 2}.get(r['status'], 3),
+                             -r['tab_switches'], r['reg_number']))
+    done = [r for r in rows if r['status'] == 'done' and r['percentage'] is not None]
+    counts = {
+        'all': len(rows),
+        'live': sum(1 for r in rows if r['status'] == 'live'),
+        'done': sum(1 for r in rows if r['status'] == 'done'),
+        'flagged': sum(1 for r in rows if r['tab_switches'] > 0),
+        'not_started': sum(1 for r in rows if r['status'] == 'not_started'),
+        'avg_done': round(sum(r['percentage'] for r in done) / len(done), 1) if done else None,
+    }
+    from academics.cbt_views import _cbt_tab_switch_threshold
+    return {
+        'test': _hosted_test_row(hosted),
+        'counts': counts, 'rows': rows,
+        'tab_warning_threshold': _cbt_tab_switch_threshold(),
+        'now': _dt(now),
+    }
+
+
+@api.post('/tutor/cbt/hosted/{hosted_id}/attempt/{attempt_id}/force-submit', response=dict, auth=AUTH)
+def tutor_cbt_force_submit(request, hosted_id: int, attempt_id: int):
+    from django.utils import timezone as _dj_tz
+    from academics.cbt_views import _grade_test, _increment_question_stats
+    from academics.models import CBTAttempt as _CA, CBTLiveAttempt as _LA
+    hosted = _get_manageable_hosted(request.user, hosted_id)
+    if hosted is None:
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    attempt = _LA.objects.filter(pk=attempt_id, test=hosted).first()
+    if attempt is None:
+        return api.create_response(request, {'detail': 'Attempt not found.'}, status=404)
+    if attempt.status != 'in_progress':
+        return api.create_response(request, {'detail': 'This attempt is already finished.'}, status=400)
+    test = _cbt_store_get(attempt.session_key)
+    if test:
+        answers = dict(test.get('answers') or {})
+        valid_ids = [int(q) for q in test.get('question_ids') or []]
+        core = _grade_test(test, answers)
+        questions = {q.id: q for q in QuestionBank.objects.filter(id__in=valid_ids)}
+        _increment_question_stats(valid_ids, answers, questions)
+        course = CBTCourse.objects.filter(id=test.get('course_id')).first()
+        try:
+            _CA.objects.create(
+                user=attempt.user, student_email=(test.get('student_email') or '')[:254],
+                student_name=(test.get('student_name') or '')[:200], course=course,
+                course_name=(course.name if course else '')[:200],
+                score=core['score'], total=core['total'], percentage=core['percentage'],
+                difficulty=test.get('difficulty', 'mixed'))
+        except Exception:
+            pass
+        attempt.score, attempt.total, attempt.percentage = core['score'], core['total'], core['percentage']
+        _cbt_store_del(attempt.session_key)
+    attempt.status = 'forced'
+    attempt.submitted_at = _dj_tz.now()
+    attempt.save(update_fields=['status', 'submitted_at', 'score', 'total', 'percentage', 'updated_at'])
+    return {'saved': True, 'attempt_id': attempt.pk, 'status': attempt.status,
+            'score': attempt.score, 'percentage': attempt.percentage}
+
+
+@api.get('/cbt/hosted/lookup', response=dict, auth=None)
+def cbt_hosted_lookup(request, code: str = '', reg: str = ''):
+    """Public preview for the join-a-live-test card (no answer data)."""
+    from academics.models import HostedCBTTest as _H
+    code = (code or '').strip().upper()
+    hosted = _H.objects.select_related('course').filter(access_code__iexact=code).first()
+    if hosted is None:
+        return api.create_response(request, {'detail': 'No live test matches that code.'}, status=404)
+    ok, message = hosted.window_allows_start()
+    reg_norm = _norm_reg_api(reg)
+    eligible = None
+    student_name = ''
+    student_email = ''
+    if hosted.eligibility.exists():
+        row = hosted.eligibility.filter(reg_number=reg_norm).first() if reg_norm else None
+        eligible = row is not None
+        if row:
+            student_name, student_email = row.full_name, row.email
+    return {
+        'found': True, 'open': ok, 'message': message,
+        'title': hosted.title, 'access_code': hosted.access_code,
+        'status': hosted.status, 'difficulty': hosted.difficulty,
+        'num_questions': hosted.num_questions,
+        'course': {'id': hosted.course_id, 'name': hosted.course.name,
+                   'slug': hosted.course.slug, 'icon': hosted.course.icon or '📘'},
+        'opens_at': _dt(hosted.opens_at) if hosted.opens_at else None,
+        'closes_at': _dt(hosted.closes_at) if hosted.closes_at else None,
+        'eligible': eligible, 'student_name': student_name, 'student_email': student_email,
+        'eligible_count': hosted.eligibility.count(),
+    }
+
 
 
 # ---------------------------------------------------------------------------
@@ -2028,6 +2829,8 @@ def _member_dashboard_build(request):
             'can_assign_offices': _can_assign_offices(u),
             'is_superuser': bool(u.is_superuser),
             'is_staff': bool(u.is_staff),
+            'is_tutor': len(_tutor_cbt_course_ids(u)) > 0,
+            'tutor_course_count': len(_tutor_cbt_course_ids(u)),
             'can_manage_community': _can_manage_community(u),
             'can_manage_islam': _can_manage_islam(u),
             'can_manage_settings': _can_manage_site_settings(u),

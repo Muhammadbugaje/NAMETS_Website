@@ -1,9 +1,26 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { apiCbtHostedLookup, CbtHostedLookup } from '../lib/cbt'
 import { apiCBTFull } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
 
 export default function CBTHome() {
+  const [joinCode, setJoinCode] = useState('')
+  const [joinReg, setJoinReg] = useState('')
+  const [joinInfo, setJoinInfo] = useState<CbtHostedLookup | null>(null)
+  const [joinError, setJoinError] = useState('')
+  const [joinBusy, setJoinBusy] = useState(false)
+
+  async function checkJoin() {
+    setJoinBusy(true); setJoinError(''); setJoinInfo(null)
+    try {
+      const info = await apiCbtHostedLookup(joinCode.trim().toUpperCase(), joinReg.trim())
+      setJoinInfo(info)
+    } catch (e) {
+      setJoinError(String(e).replace(/^Error:\s*/, '') || 'No live test matches that code.')
+    } finally { setJoinBusy(false) }
+  }
   const { data, loading, error } = useCachedData('cbt', apiCBTFull)
 
   if (error && !data) {
@@ -73,6 +90,37 @@ export default function CBTHome() {
           ))}
       </div>
       <p className="cbt-timing-note">⏱ {timingLabel} · {o.min_count}–{o.max_count} questions per test</p>
+
+      <section className="glass-card cbt-join-card" aria-label="Join a live test">
+        <div className="card-body">
+          <h2 className="cbt-join-title">🎓 Join a live test</h2>
+          <p className="card-desc">Taking a hosted test in class? Enter the code your tutor gave you (and your reg number if they asked for it).</p>
+          <div className="cbt-join-row">
+            <input value={joinCode} onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                   placeholder="Test code (e.g. K7P2QX)" aria-label="Live test code" maxLength={10} />
+            <input value={joinReg} onChange={(e) => setJoinReg(e.target.value)}
+                   placeholder="Reg number (if your tutor gave you a list)" aria-label="Registration number" />
+            <button type="button" className="btn btn-primary" disabled={joinBusy || !joinCode.trim()} onClick={() => void checkJoin()}>
+              {joinBusy ? 'Checking…' : 'Check code'}
+            </button>
+          </div>
+          {joinError && <p className="cbt2-error" role="alert">{joinError}</p>}
+          {joinInfo && (
+            <div className="cbt-join-found" role="status">
+              <span>
+                <b>{joinInfo.title}</b> · {joinInfo.course.icon} {joinInfo.course.name} · {joinInfo.num_questions} questions · {joinInfo.difficulty}
+                {joinInfo.eligible === true ? ' · you’re on the eligible list ✓' : ''}
+                {joinInfo.eligible === false ? ' · ⚠ your reg number is not on the list yet' : ''}
+                {!joinInfo.open ? ` · ${joinInfo.message}` : ''}
+              </span>
+              <Link className="btn btn-primary btn-sm"
+                    to={`/academics/cbt/${joinInfo.course.slug}?hosted=${encodeURIComponent(joinInfo.access_code)}&reg=${encodeURIComponent(joinReg.trim())}`}>
+                Join test →
+              </Link>
+            </div>
+          )}
+        </div>
+      </section>
 
       <h2 className="section-title" id="courses">📖 Choose Your Course</h2>
       {data.courses.length === 0 && (

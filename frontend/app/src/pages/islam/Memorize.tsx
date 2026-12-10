@@ -266,7 +266,12 @@ export default function MemorizePage() {
   const analyserRef = useRef<AnalyserNode | null>(null)
   const rafRef = useRef(0)
   const recogRef = useRef<any>(null)
+  const recStopRef = useRef<(() => void) | null>(null)
   const recordingRef = useRef(false)
+  const silenceTimerRef = useRef(0)
+  const lastSpeechRef = useRef(0)
+  const heardAnyRef = useRef(false)
+  const [silenceLeft, setSilenceLeft] = useState(0)
   const playingRef = useRef<number | null>(null)
   const [activeRecAyah, setActiveRecAyah] = useState<number | null>(null)
   const [micTest, setMicTest] = useState<'idle' | 'testing' | 'ok' | 'fail'>('idle')
@@ -361,6 +366,9 @@ export default function MemorizePage() {
   function finishRecording() {
     if (!recordingRef.current) return
     recordingRef.current = false
+    window.clearTimeout(silenceTimerRef.current)
+    silenceTimerRef.current = 0
+    setSilenceLeft(0)
     setActiveRecAyah(null)
     cancelAnimationFrame(rafRef.current)
     try { recogRef.current?.stop() } catch { /* ignore */ }
@@ -433,11 +441,15 @@ export default function MemorizePage() {
     stopAudio()
     finishRecording()
     recordingRef.current = true
+    heardAnyRef.current = false
+    lastSpeechRef.current = Date.now()
     setActiveRecAyah(a.number)
     setRecState((m) => ({ ...m, [a.number]: { status: 'listening' } }))
     void ensureMic().then((analyser) => {
       if (!recordingRef.current) return
-      startWaveLoop(() => recCanvasRef.current)
+      startWaveLoop(() => recCanvasRef.current, (level) => {
+        if (level > 0.05) heardAnyRef.current = true
+      })
       void analyser
     })
     const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
@@ -446,34 +458,88 @@ export default function MemorizePage() {
       finishRecording()
       return
     }
+
+    let transcript = ''
+    let scored = false
+    const scoreNow = () => {
+      if (scored || !recordingRef.current) return
+      scored = true
+      recordingRef.current = false
+      window.clearTimeout(silenceTimerRef.current)
+      silenceTimerRef.current = 0
+      setSilenceLeft(0)
+      cancelAnimationFrame(rafRef.current)
+      setActiveRecAyah(null)
+      try { recogRef.current?.stop() } catch { /* ignore */ }
+      recogRef.current = null
+      const heard = transcript.trim() || (heardAnyRef.current ? '' : '')
+      if (heard) {
+        void handleReciteScore(a, recitationScore(heard, a.text_uthmani))
+      } else if (heardAnyRef.current) {
+        // We heard a voice but no words were recognised — ask to retry
+        // rather than scoring silence as a fail.
+        setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      } else {
+        setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      }
+    }
+    // Auto-submit only after a genuine 5 seconds of silence (reset by any
+    // interim/final result). Manual stop scores immediately.
+    const armSilence = () => {
+      window.clearTimeout(silenceTimerRef.current)
+      lastSpeechRef.current = Date.now()
+      setSilenceLeft(5)
+      const tick = () => {
+        if (!recordingRef.current || scored) return
+        const left = Math.max(0, 5 - (Date.now() - lastSpeechRef.current) / 1000)
+        setSilenceLeft(Math.ceil(left))
+        if (left <= 0) { scoreNow(); return }
+        silenceTimerRef.current = window.setTimeout(tick, 250)
+      }
+      silenceTimerRef.current = window.setTimeout(tick, 250)
+    }
+
     const rec = new SR()
     recogRef.current = rec
     rec.lang = 'ar-SA'
     rec.interimResults = true
+    rec.continuous = true
     rec.maxAlternatives = 1
     rec.onresult = (ev: any) => {
-      const transcript = ev.results?.[0]?.[0]?.transcript || ''
-      recordingRef.current = false
-      cancelAnimationFrame(rafRef.current)
-      setActiveRecAyah(null)
-      void handleReciteScore(a, recitationScore(transcript, a.text_uthmani))
+      let interim = ''
+      for (let i = ev.resultIndex; i < ev.results.length; i += 1) {
+        const alt = ev.results[i]?.[0]?.transcript || ''
+        if (ev.results[i]?.isFinal) transcript = `${transcript} ${alt}`.trim()
+        else interim += alt
+      }
+      if (interim.trim() || transcript) {
+        heardAnyRef.current = true
+        armSilence()
+      }
     }
-    rec.onerror = () => {
-      finishRecording()
-      setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+    rec.onerror = (ev: any) => {
+      // 'aborted' fires when WE stop it — ignore. 'no-speech' is handled
+      // by the silence timer, not an instant close.
+      if (ev?.error === 'aborted' || ev?.error === 'no-speech') return
+      if (!scored) {
+        finishRecording()
+        setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      }
     }
     rec.onend = () => {
-      if (recordingRef.current) {
-        finishRecording()
-        setRecState((m) => (m[a.number]?.status === 'listening'
-          ? { ...m, [a.number]: { status: 'manual' as const } }
-          : m))
-      }
+      // Chrome ends sessions on its own after pauses/errors. While the
+      // user is still reciting (not scored, not manually stopped),
+      // restart silently instead of closing on them.
+      if (!recordingRef.current || scored) return
+      try { rec.start() } catch { /* already starting */ }
     }
     try { rec.start() } catch {
       finishRecording()
       setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } }))
+      return
     }
+    armSilence()
+    recStopRef.current = scoreNow
   }
 
   function applySettings() {
@@ -770,8 +836,8 @@ export default function MemorizePage() {
                     Listening… recite aloud — the wave follows your voice (quiet = flat line). Playback is paused while recording.
                   </p>
                   <button type="button" className="islam-btn ghost btn-sm"
-                          onClick={() => { finishRecording(); setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } })) }}>
-                    Stop listening
+                          onClick={() => { if (recStopRef.current) recStopRef.current(); else { finishRecording(); setRecState((m) => ({ ...m, [a.number]: { status: 'manual' } })) } }}>
+                    {silenceLeft > 0 ? `Stop & check now (${silenceLeft}s of silence left)` : 'Stop & check now'}
                   </button>
                 </div>
               )}

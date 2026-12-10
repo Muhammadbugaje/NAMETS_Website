@@ -520,7 +520,7 @@ export const apiWorkspaceProfile = (): Promise<WorkspacePayload> => {
 }
 
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; is_superuser?: boolean; is_staff?: boolean; can_manage_community?: boolean; can_manage_islam?: boolean; can_manage_settings?: boolean; can_use_datahub?: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; is_superuser?: boolean; is_staff?: boolean; can_manage_community?: boolean; can_manage_islam?: boolean; can_manage_settings?: boolean; can_use_datahub?: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; is_tutor?: boolean; tutor_course_count?: number; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: Subscription | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]

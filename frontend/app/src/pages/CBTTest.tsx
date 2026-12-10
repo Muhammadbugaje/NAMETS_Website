@@ -1,11 +1,12 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { createPortal } from 'react-dom'
 import { CBTHomeFull, apiCBTFull, apiProfile } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
-  CbtAnswers, CbtResult, CbtTestPayload, apiCbtBegin, apiCbtSaveAnswers,
-  apiCbtStart, apiCbtState, apiCbtSubmit, apiCbtTabSwitch, forgetActiveTest,
+  CbtAnswers, CbtHostedLookup, CbtResult, CbtTestPayload, apiCbtBegin, apiCbtSaveAnswers,
+  apiCbtStart, apiCbtState, apiCbtSubmit, apiCbtTabSwitch, apiCbtHostedLookup, forgetActiveTest,
   forgetResult, recallActiveTest, recallResult, rememberActiveTest, rememberResult,
 } from '../lib/cbt'
 
@@ -33,6 +34,9 @@ function csrfCookie(): string {
 
 export default function CBTTest() {
   const { courseId } = useParams()
+  const [searchParams] = useSearchParams()
+  const hostedCode = (searchParams.get('hosted') || '').trim()
+  const regParam = (searchParams.get('reg') || '').trim()
   const courseSlug = String(courseId || '')
   const { data } = useCachedData<CBTHomeFull>('cbt', apiCBTFull)
   const { user } = useAuth()
@@ -63,6 +67,8 @@ export default function CBTTest() {
   const [exitOpen, setExitOpen] = useState(false)
   const [tabSwitches, setTabSwitches] = useState(0)
   const [animPct, setAnimPct] = useState(0)
+  const [overviewOpen, setOverviewOpen] = useState(false)
+  const [hostedInfo, setHostedInfo] = useState<CbtHostedLookup | null>(null)
 
   const deadlineRef = useRef<number>(0)
   const qDeadlineRef = useRef<number>(0)
@@ -75,6 +81,8 @@ export default function CBTTest() {
   testRef.current = test
   answersRef.current = answers
   flaggedRef.current = flagged
+  const currentRef = useRef(0)
+  currentRef.current = current
 
   useEffect(() => { if (courseSlug) setCourse(courseSlug) }, [courseSlug])
 
@@ -114,7 +122,7 @@ export default function CBTTest() {
         Accept: 'application/json', 'Content-Type': 'application/json',
         'X-CSRFToken': csrfCookie(),
       },
-      body: JSON.stringify({ answers: answersRef.current, flagged: flaggedRef.current }),
+      body: JSON.stringify({ answers: answersRef.current, flagged: flaggedRef.current, current_question: currentRef.current + 1 }),
     }).then(() => setSaveStatus('Saved ✓')).catch(() => setSaveStatus('Save failed — will retry'))
   }, [])
 
@@ -220,6 +228,24 @@ export default function CBTTest() {
     }
   }, [stage, saveNow])
 
+  /* Hosted live test: prefill course + identity from the code/reg in the URL. */
+  useEffect(() => {
+    if (!hostedCode) return
+    let alive = true
+    apiCbtHostedLookup(hostedCode, regParam).then((info) => {
+      if (!alive) return
+      setHostedInfo(info)
+      if (info.course?.slug) setCourse(info.course.slug)
+      if (info.student_name) setStudentName((cur) => cur || info.student_name)
+      if (info.student_email) setStudentEmail((cur) => cur || info.student_email)
+      if (info.eligible === false) {
+        setMessage('This reg number is not on the eligible list for this test — ask your tutor to add you.')
+      }
+    }).catch(() => { if (alive) setMessage('That live-test code could not be found. Check it with your tutor.') })
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hostedCode])
+
   /* ---------------- resume ---------------- */
   useEffect(() => {
     const prev = recallResult()
@@ -265,6 +291,7 @@ export default function CBTTest() {
       const payload = await apiCbtStart({
         course, difficulty, topic, num_questions: count,
         student_name: studentName.trim(), student_email: studentEmail.trim(),
+        ...(hostedCode ? { hosted_code: hostedCode, reg_number: regParam } : {}),
       })
       rememberActiveTest(payload.session_key, payload.course?.slug || course)
       setTest(payload)
@@ -577,6 +604,7 @@ export default function CBTTest() {
             <span className="take-title">CBT Practice</span>
           </div>
           <div className="take-topbar-right">
+            <button type="button" className="exit-btn" onClick={() => setOverviewOpen(true)}>☰ All questions</button>
             <span className={`strike-display${tabSwitches > 0 ? ' has-strikes' : ''}`}
                   title="Tab switches recorded during this test" aria-label={`${tabSwitches} tab switches recorded`}>
               {strikeDots.map((i) => (
@@ -654,6 +682,44 @@ export default function CBTTest() {
             )}
           </div>
         </div>
+
+        {overviewOpen && createPortal((
+          <div className="cbt-overview-scrim" onClick={() => setOverviewOpen(false)}>
+            <aside className="cbt-overview" role="dialog" aria-label="All questions" onClick={(e) => e.stopPropagation()}>
+              <div className="cbt-overview-head">
+                <div>
+                  <h2>All questions</h2>
+                  <span>{answeredCount} answered · {flagged.length} flagged · {totalQ - answeredCount} left</span>
+                </div>
+                <button type="button" className="cbt-overview-close" onClick={() => setOverviewOpen(false)} aria-label="Close question list">×</button>
+              </div>
+              <div className="cbt-overview-list">
+                {test.questions.map((q, i) => {
+                  const isAnswered = !!answers[String(q.id)]
+                  const isFlagged = flagged.includes(q.id)
+                  return (
+                    <button key={q.id} type="button"
+                            className={`cbt-overview-item${i === current ? ' current' : ''}${isAnswered ? ' answered' : ''}${isFlagged ? ' flagged' : ''}`}
+                            onClick={() => { setCurrent(i); setOverviewOpen(false) }}
+                            aria-label={`Go to question ${i + 1}${isAnswered ? ', answered' : ''}${isFlagged ? ', flagged' : ''}`}>
+                      <span className="cbt-overview-num">{isAnswered ? '✓' : i + 1}</span>
+                      <span className="cbt-overview-body">
+                        <span className="cbt-overview-text">{q.text}</span>
+                        <span className="cbt-overview-meta">
+                          {q.difficulty}{q.topic ? ` · ${q.topic}` : ''}{isFlagged ? ' · 🚩 flagged' : ''}{i === current ? ' · current' : ''}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="cbt-overview-foot">
+                <span>{answeredCount}/{totalQ} answered</span>
+                <button type="button" className="nav-btn nav-btn-submit" onClick={() => { setOverviewOpen(false); setConfirmSubmit(true) }}>Submit test</button>
+              </div>
+            </aside>
+          </div>
+        ), document.body)}
 
         {confirmSubmit && (
           <div className="cbt2-modal-scrim" role="dialog" aria-modal="true" aria-labelledby="cbt2-confirm-title">
@@ -849,6 +915,12 @@ export default function CBTTest() {
             <span>Your last result: <b>{lastResult.course_name}</b> — {lastResult.score}/{lastResult.total} ({Math.round(lastResult.percentage)}%)</span>
             <button type="button" className="btn btn-secondary btn-sm"
                     onClick={() => { setResult(lastResult); setStage('result') }}>View result</button>
+          </div>
+        )}
+
+        {hostedInfo && (
+          <div className="cbt2-resume" role="status">
+            <span>🎓 Live test: <b>{hostedInfo.title}</b> · {hostedInfo.course.name} · {hostedInfo.num_questions} questions{hostedInfo.eligible ? ' · you’re on the eligible list ✓' : ''}</span>
           </div>
         )}
 

@@ -654,6 +654,14 @@ class CBTCourse(models.Model):
         help_text="Optional. Shown above the test for this course only."
     )
 
+    # Optional link to the general (tutorial) Course this CBT pool belongs
+    # to. Powers tutor ownership: a tutor may only manage CBT for courses
+    # they teach (matched by this link, or by normalised name as fallback).
+    course = models.ForeignKey(
+        'Course', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='cbt_courses',
+        help_text="The general course this CBT pool belongs to (tutor ownership).")
+
     # ---- Display ----
     icon = models.CharField(
         max_length=10,
@@ -1166,6 +1174,132 @@ class CBTAttempt(models.Model):
 
     def __str__(self):
         return f'{self.course_name} {self.score}/{self.total} ({self.taken_at:%Y-%m-%d})'
+
+
+class HostedCBTTest(models.Model):
+    """A lecturer/tutor-hosted live CBT sitting (adapted from EE-Hub's Test).
+
+    Students join with the access code; if an eligible list exists, only
+    listed reg numbers may start. Attempts are mirrored into
+    CBTLiveAttempt rows the host can monitor while the test runs.
+    """
+
+    STATUS_DRAFT, STATUS_LIVE, STATUS_CLOSED = 'draft', 'live', 'closed'
+    STATUS_CHOICES = [
+        (STATUS_DRAFT, 'Draft'), (STATUS_LIVE, 'Live'), (STATUS_CLOSED, 'Closed'),
+    ]
+
+    title = models.CharField(max_length=200)
+    course = models.ForeignKey(
+        CBTCourse, on_delete=models.CASCADE, related_name='hosted_tests')
+    created_by = models.ForeignKey(
+        'accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='hosted_cbt_tests')
+    difficulty = models.CharField(max_length=20, default='mixed')
+    topic = models.CharField(max_length=120, blank=True)
+    num_questions = models.PositiveIntegerField(default=10)
+    duration_minutes = models.PositiveIntegerField(
+        null=True, blank=True,
+        help_text="Blank = use the global CBT timing settings.")
+    instructions = models.TextField(blank=True)
+    access_code = models.CharField(max_length=10, unique=True, db_index=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=STATUS_DRAFT)
+    opens_at = models.DateTimeField(null=True, blank=True)
+    closes_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.title} ({self.access_code})'
+
+    def window_allows_start(self, now=None):
+        now = now or timezone.now()
+        if self.status != self.STATUS_LIVE:
+            return False, 'This test is not open yet.'
+        if self.opens_at and now < self.opens_at:
+            return False, 'This test has not opened yet.'
+        if self.closes_at and now >= self.closes_at:
+            return False, 'This test has closed.'
+        return True, ''
+
+
+def _normalise_reg(value):
+    return ''.join(str(value or '').split()).upper()
+
+
+class CBTEligibility(models.Model):
+    """One row of a hosted test's eligible list (reg number is the key)."""
+
+    SOURCE_UPLOAD, SOURCE_ENROLLMENT, SOURCE_MANUAL = 'upload', 'enrollment', 'manual'
+    SOURCE_CHOICES = [
+        (SOURCE_UPLOAD, 'Uploaded list'), (SOURCE_ENROLLMENT, 'Tutorial enrollment'),
+        (SOURCE_MANUAL, 'Added by hand'),
+    ]
+
+    test = models.ForeignKey(
+        HostedCBTTest, on_delete=models.CASCADE, related_name='eligibility')
+    reg_number = models.CharField(max_length=40)
+    full_name = models.CharField(max_length=200, blank=True)
+    email = models.EmailField(blank=True)
+    school = models.CharField(max_length=160, blank=True,
+                              help_text="School/department/faculty, from the import file.")
+    extra_minutes = models.PositiveSmallIntegerField(default=0)
+    source = models.CharField(max_length=12, choices=SOURCE_CHOICES, default=SOURCE_UPLOAD)
+
+    class Meta:
+        unique_together = ('test', 'reg_number')
+        ordering = ['reg_number']
+
+    def save(self, *args, **kwargs):
+        self.reg_number = _normalise_reg(self.reg_number)
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.reg_number} → {self.test.title}'
+
+
+class CBTLiveAttempt(models.Model):
+    """A hosted-test attempt mirrored for live monitoring (EE-Hub Attempt-lite)."""
+
+    STATUS_IN_PROGRESS, STATUS_SUBMITTED, STATUS_FORCED = 'in_progress', 'submitted', 'forced'
+
+    test = models.ForeignKey(
+        HostedCBTTest, on_delete=models.CASCADE, related_name='live_attempts')
+    eligibility = models.ForeignKey(
+        CBTEligibility, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='live_attempts')
+    user = models.ForeignKey(
+        'accounts.User', null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='cbt_live_attempts')
+    session_key = models.CharField(max_length=80, unique=True, db_index=True)
+    student_name = models.CharField(max_length=200, blank=True)
+    student_email = models.EmailField(blank=True)
+    reg_number = models.CharField(max_length=40, blank=True)
+    school = models.CharField(max_length=160, blank=True)
+    status = models.CharField(max_length=14, default=STATUS_IN_PROGRESS, db_index=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    answered_count = models.PositiveIntegerField(default=0)
+    total_questions = models.PositiveIntegerField(default=0)
+    current_question = models.PositiveIntegerField(default=0)
+    tab_switches = models.PositiveIntegerField(default=0)
+    score = models.PositiveIntegerField(null=True, blank=True)
+    total = models.PositiveIntegerField(null=True, blank=True)
+    percentage = models.FloatField(null=True, blank=True)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['reg_number', '-started_at']
+        indexes = [models.Index(fields=['test', 'status'])]
+
+    def __str__(self):
+        return f'{self.reg_number or self.student_name} → {self.test.title}'
+
 
 
 class TutorialEnrollment(models.Model):

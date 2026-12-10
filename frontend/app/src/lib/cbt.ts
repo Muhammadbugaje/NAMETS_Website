@@ -31,6 +31,10 @@ export interface CbtTestPayload {
   tab_warning_threshold: number
   tab_switches: number
   expired: boolean
+  hosted?: {
+    id: number; title: string; access_code: string; status: string
+    closes_at: string | null; reg_number: string
+  } | null
   pretest: { verse: string; message: string }
   questions: CbtQuestion[]
 }
@@ -76,7 +80,21 @@ export type CbtAnswers = Record<string, string | null>
 export const apiCbtStart = (body: {
   course: string; difficulty?: string; topic?: string
   num_questions: number; student_name: string; student_email: string
+  hosted_code?: string; reg_number?: string
 }) => post<CbtTestPayload>('/cbt/start', body)
+
+export interface CbtHostedLookup {
+  found: boolean; open: boolean; message: string
+  title: string; access_code: string; status: string
+  difficulty: string; num_questions: number
+  course: { id: number; name: string; slug: string; icon: string }
+  opens_at: string | null; closes_at: string | null
+  eligible: boolean | null; student_name: string; student_email: string
+  eligible_count: number
+}
+
+export const apiCbtHostedLookup = (code: string, reg = '') =>
+  get<CbtHostedLookup>(`/cbt/hosted/lookup?code=${encodeURIComponent(code)}&reg=${encodeURIComponent(reg)}`)
 
 export const apiCbtBegin = (key: string) =>
   post<CbtTestPayload>(`/cbt/${key}/begin`, {})
@@ -84,8 +102,8 @@ export const apiCbtBegin = (key: string) =>
 export const apiCbtState = (key: string) =>
   get<CbtTestPayload>(`/cbt/${key}/state`)
 
-export const apiCbtSaveAnswers = (key: string, answers: CbtAnswers, flagged: number[]) =>
-  post<{ saved: boolean; answered: number }>(`/cbt/${key}/answers`, { answers, flagged })
+export const apiCbtSaveAnswers = (key: string, answers: CbtAnswers, flagged: number[], currentQuestion = 0) =>
+  post<{ saved: boolean; answered: number }>(`/cbt/${key}/answers`, { answers, flagged, current_question: currentQuestion })
 
 export const apiCbtTabSwitch = (key: string) =>
   post<{ ok: boolean; switches: number; threshold: number; should_warn: boolean }>(

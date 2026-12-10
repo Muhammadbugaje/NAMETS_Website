@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import Icon from './Icon'
-import { speakHadith, speechSupported } from '../../lib/hadithAudio'
+import { ARABIC_VOICES, ENGLISH_VOICES, speakHadith, useNarrationVoices } from '../../lib/hadithAudio'
 
 const GRADE_CLASS: Record<string, string> = {
   sahih: 'grade-sahih',
@@ -68,9 +68,10 @@ function matnEnglish(h: { matn_en?: string; translation: string }): string {
 /** 🎧 Listen on every card: narrates the matn in Arabic, then English. */
 function CardListen({ arabic, english }: { arabic: string; english: string }) {
   const [playing, setPlaying] = useState(false)
+  const [failed, setFailed] = useState(false)
   const stopRef = useRef<(() => void) | null>(null)
+  const { arabicVoice, englishVoice } = useNarrationVoices()
   useEffect(() => () => { stopRef.current?.() }, [])
-  if (!speechSupported()) return null
   return (
     <button
       type="button"
@@ -80,14 +81,16 @@ function CardListen({ arabic, english }: { arabic: string; english: string }) {
         e.preventDefault()
         e.stopPropagation()
         if (playing) { stopRef.current?.(); setPlaying(false); return }
+        setFailed(false)
         stopRef.current = speakHadith({
-          arabic, english, kind: 'both',
+          arabic, english, kind: 'both', arabicVoice, englishVoice,
           onDone: () => setPlaying(false),
+          onError: () => setFailed(true),
         })
         setPlaying(true)
       }}
     >
-      {playing ? '■ Stop' : '🎧 Listen'}
+      {playing ? '■ Stop' : failed ? '🎧 Listen (device voice)' : '🎧 Listen'}
     </button>
   )
 }
@@ -349,7 +352,9 @@ export function HadithCollectionPage() {
 function HadithAudio({ arabic, english }: { arabic: string; english: string }) {
   const [playing, setPlaying] = useState<'ar' | 'en' | 'both' | null>(null)
   const [rate, setRate] = useState(1)
-  const supported = typeof window !== 'undefined' && 'speechSynthesis' in window
+  const [audioError, setAudioError] = useState('')
+  const { arabicVoice, englishVoice, setArabicId, setEnglishId } = useNarrationVoices()
+  const supported = true
   const runRef = useRef(0)
 
   const stop = useCallback(() => {
@@ -365,47 +370,16 @@ function HadithAudio({ arabic, english }: { arabic: string; english: string }) {
 
   if (!supported) return null
 
-  function chunksOf(text: string): string[] {
-    const sentences = text.split(/(?<=[.!؟?:؛])\s+/)
-    const out: string[] = []
-    let cur = ''
-    for (const s of sentences.map((x) => x.trim()).filter(Boolean)) {
-      if ((cur + ' ' + s).trim().length > 180 && cur) { out.push(cur); cur = s }
-      else cur = (cur + ' ' + s).trim()
-      if (cur.length > 220) { out.push(cur); cur = '' }
-    }
-    if (cur) out.push(cur)
-    return out.length ? out : [text]
-  }
-
-  function speak(text: string, lang: 'ar' | 'en', onDone?: () => void) {
-    const run = runRef.current
-    const parts = chunksOf(text)
-    let i = 0
-    const next = () => {
-      if (runRef.current !== run) return
-      if (i >= parts.length) { onDone?.(); return }
-      const u = new SpeechSynthesisUtterance(parts[i])
-      i += 1
-      u.lang = lang === 'ar' ? 'ar-SA' : 'en-US'
-      u.rate = rate
-      const voices = window.speechSynthesis.getVoices()
-      const voice = voices.find((v) => v.lang?.toLowerCase().startsWith(lang === 'ar' ? 'ar' : 'en'))
-      if (voice) u.voice = voice
-      u.onend = next
-      u.onerror = next
-      window.speechSynthesis.speak(u)
-    }
-    next()
-  }
-
   function play(kind: 'ar' | 'en' | 'both') {
     stop()
+    setAudioError('')
     window.setTimeout(() => {
       setPlaying(kind)
-      if (kind === 'ar') speak(arabic, 'ar', () => setPlaying(null))
-      else if (kind === 'en') speak(english, 'en', () => setPlaying(null))
-      else speak(arabic, 'ar', () => speak(english, 'en', () => setPlaying(null)))
+      speakHadith({
+        arabic, english, kind, rate, arabicVoice, englishVoice,
+        onDone: () => setPlaying(null),
+        onError: (msg) => setAudioError(msg),
+      })
     }, 60)
   }
 
@@ -437,7 +411,22 @@ function HadithAudio({ arabic, english }: { arabic: string; english: string }) {
           <option value={1.3}>1.3×</option>
         </select>
       </label>
-      <span className="hadith-audio-note">Uses your device’s Arabic/English voice.</span>
+      <span className="hadith-audio-note">Real Arabic voice narrates the Arabic — it works on iPhone too.</span>
+      <label className="hadith-audio-rate">
+        Arabic voice
+        <select value={arabicVoice.id} onChange={(e) => setArabicId(e.target.value)} aria-label="Arabic narration voice">
+          {ARABIC_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+        </select>
+      </label>
+      {english && (
+        <label className="hadith-audio-rate">
+          English voice
+          <select value={englishVoice.id} onChange={(e) => setEnglishId(e.target.value)} aria-label="English narration voice">
+            {ENGLISH_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </label>
+      )}
+      {audioError && <span className="hadith-audio-error" role="alert">{audioError}</span>}
     </div>
   )
 }

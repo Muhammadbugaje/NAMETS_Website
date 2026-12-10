@@ -675,8 +675,9 @@ export function QuranReader() {
   const bumpChrome = useCallback(() => {
     setChromeHidden(false)
     window.clearTimeout(chromeTimer.current)
-    chromeTimer.current = window.setTimeout(() => setChromeHidden(true), 2600)
+    chromeTimer.current = window.setTimeout(() => setChromeHidden(true), 3500)
   }, [])
+  const [stripOpen, setStripOpen] = useState(false)
 
   const immersiveActive = isFs || immersiveFallback
   useEffect(() => {
@@ -1475,23 +1476,63 @@ export function QuranReader() {
         )}
 
         {immersiveActive && (
-          <div className="quran-edge-dock" aria-label="Reader shortcuts">
-            <button type="button" onClick={() => { bumpChrome(); setRailOpen(true) }} aria-label="Surah list" title="Surahs">☰</button>
-            <button type="button" aria-label={nowPlaying != null && !paused ? 'Pause recitation' : 'Play recitation'}
-                    onClick={() => {
-                      bumpChrome()
-                      if (nowPlaying != null) {
-                        const a = ayahList.find((x: any) => x.number === nowPlaying)
-                        if (a) playAyah(a)
-                      } else togglePlayStandalone()
-                    }}>
-              <Icon name={nowPlaying != null && !paused ? 'pause' : 'play'} size={17} />
+          <div className={`quran-immersive-strip${stripOpen ? ' is-open' : ''}${chromeHidden && !stripOpen ? ' is-mini' : ''}`}
+               onPointerEnter={() => bumpChrome()} onPointerDown={() => bumpChrome()}>
+            <button type="button" className="quran-strip-bar"
+                    onClick={() => { bumpChrome(); setStripOpen((v) => !v) }}
+                    aria-expanded={stripOpen} aria-label={stripOpen ? 'Collapse reading controls' : 'Show reading controls'}>
+              <span className="quran-strip-title">
+                {detail.data?.name_translit || `Surah ${number}`}
+                <small>{nowPlaying != null ? ` · Ayah ${nowPlaying}` : ''} · {stripOpen ? 'tap to fold away' : 'tap for controls'}</small>
+              </span>
+              <span className="quran-strip-chev" aria-hidden="true">{stripOpen ? '▴' : '▾'}</span>
             </button>
-            <button type="button" aria-label="Reader settings" title="Settings"
-                    onClick={() => { bumpChrome(); if (!isWide) setMobileSheet(true) }}>⚙</button>
-            <button type="button" onClick={() => { bumpChrome(); toggleImmersive() }} aria-label="Exit immersive view" title="Exit">
-              <Icon name="expand" size={16} />
-            </button>
+            {stripOpen && (
+              <div className="quran-strip-panel">
+                <div className="quran-strip-row">
+                  <button type="button" onClick={() => { bumpChrome(); setRailOpen(true) }}>
+                    <span aria-hidden="true">☰</span> Surahs
+                  </button>
+                  <button type="button" aria-label={nowPlaying != null && !paused ? 'Pause recitation' : 'Play recitation'}
+                          onClick={() => {
+                            bumpChrome()
+                            if (nowPlaying != null) {
+                              const a = ayahList.find((x: any) => x.number === nowPlaying)
+                              if (a) playAyah(a)
+                            } else togglePlayStandalone()
+                          }}>
+                    <Icon name={nowPlaying != null && !paused ? 'pause' : 'play'} size={15} />
+                    {nowPlaying != null && !paused ? 'Pause' : 'Play'}
+                  </button>
+                  <button type="button" onClick={() => { bumpChrome(); if (!isWide) setMobileSheet(true) }}>
+                    <span aria-hidden="true">⚙</span> Settings
+                  </button>
+                  <button type="button" onClick={() => { bumpChrome(); toggleImmersive() }}>
+                    <Icon name="expand" size={15} /> Exit full view
+                  </button>
+                </div>
+                <div className="quran-strip-row quran-strip-row--tools">
+                  <label>Reciter
+                    <select value={reciter} onChange={(e) => setReciter(e.target.value)} aria-label="Choose a reciter">
+                      {(reciters.data?.results ?? []).map((r: any) => (
+                        <option key={r.id} value={r.id}>{r.name}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <span className="quran-seg" role="group" aria-label="Reading style">
+                    {([['web', 'Web'], ['mushaf', 'Mushaf'], ['book', 'Book'], ['color', 'Colour'], ['bw', 'B&W']] as const).map(([v, l]) => (
+                      <button key={v} type="button" aria-pressed={prefs.style === v}
+                              className={prefs.style === v ? 'active' : ''}
+                              onClick={() => { bumpChrome(); setStyle(v) }}>{l}</button>
+                    ))}
+                  </span>
+                  <label className="quran-strip-font">Text {fontPx}px
+                    <input type="range" min={20} max={48} value={fontPx}
+                           onChange={(e) => setFontPx(Number(e.target.value))} aria-label="Arabic text size" />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
