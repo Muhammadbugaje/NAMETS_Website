@@ -1012,12 +1012,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     if (!station && slug === 'sulayman') station = prophetSceneGroup.getObjectByName('sulayman-scene')
     if (!station && slug === 'muhammad') station = prophetSceneGroup.getObjectByName('muhammad-hira-scene')
     const pos = new THREE.Vector3()
-    if (station) { 
+    if (station) {
       // Stations are laid out in final coordinates inside the per-prophet root;
       // read authored local positions because mountProphetScene starts its
       // scale-in at .001. Reading rendered world positions here would shrink
       // every station back toward the tree.
-      pos.copy(station.position); pos.y = Math.max(2.4, pos.y + 3.2); 
+      pos.copy(station.position); pos.y = Math.max(2.4, pos.y + 3.2);
     } else pos.set(0, CAMERA_TARGET_Y, 0)
     target.copy(pos); target.y = Math.max(3.2, Math.min(5.4, pos.y))
     const a = Math.atan2(pos.x, pos.z || 0.0001)
