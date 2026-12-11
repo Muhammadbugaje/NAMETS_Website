@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { buildProphetScene, animateProphetScene, buildBaseScene } from './prophetScenes'
 
 let _draco: DRACOLoader | null = null
 function getDraco() {
@@ -86,34 +87,34 @@ interface SceneSpec {
 }
 
 /** Landmarks every prophet's world keeps: the well and the old columns. */
-const BASE_PROPS: PropKind[] = ['well', 'columns']
+const BASE_PROPS: PropKind[] = []
 
 const PROPHET_SPECS: Record<string, SceneSpec> = {
-  adam: { preset: 'garden', props: BASE_PROPS, water: 0 },
-  idris: { preset: 'stars', props: BASE_PROPS, water: 0 },
-  nuh: { preset: 'flood', props: [...BASE_PROPS, 'ark'], water: 1 },
-  hud: { preset: 'dunes', props: [...BASE_PROPS, 'columns'], water: 0 },
-  salih: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
-  ibrahim: { preset: 'fire', props: [...BASE_PROPS, 'bonfire'], water: 0 },
-  lut: { preset: 'fire', props: [...BASE_PROPS, 'bonfire'], water: 0 },
-  ismail: { preset: 'dunes', props: [...BASE_PROPS, 'well'], water: 0 },
-  ishaq: { preset: 'garden', props: [...BASE_PROPS, 'well'], water: 0 },
-  yaqub: { preset: 'night', props: BASE_PROPS, water: 0 },
-  yusuf: { preset: 'well', props: [...BASE_PROPS, 'well'], water: 0 },
-  ayyub: { preset: 'healing', props: [...BASE_PROPS, 'well'], water: 0 },
-  shuayb: { preset: 'dunes', props: [...BASE_PROPS, 'well'], water: 0 },
-  dawud: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
-  sulayman: { preset: 'palace', props: [...BASE_PROPS, 'palace', 'hoopoe'], water: 0 },
-  ilyas: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
-  alyasa: { preset: 'spring', props: [...BASE_PROPS, 'well'], water: 0 },
-  yunus: { preset: 'deepsea', props: [...BASE_PROPS, 'whale'], water: 1 },
-  zakariyya: { preset: 'purity', props: [...BASE_PROPS, 'well'], water: 0 },
-  yahya: { preset: 'garden', props: [...BASE_PROPS, 'well'], water: 0 },
-  isa: { preset: 'spring', props: [...BASE_PROPS, 'columns'], water: 0 },
-  muhammad: { preset: 'hira', props: [...BASE_PROPS, 'cave'], water: 0 },
-  harun: { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
-  'dhul-kifl': { preset: 'mountain', props: [...BASE_PROPS, 'columns'], water: 0 },
-  musa: { preset: 'mountain', props: [...BASE_PROPS, 'bonfire'], water: 0 },
+  adam: { preset: 'garden', props: [], water: 0 },
+  idris: { preset: 'stars', props: [], water: 0 },
+  nuh: { preset: 'flood', props: [], water: 1 },
+  hud: { preset: 'dunes', props: [], water: 0 },
+  salih: { preset: 'mountain', props: [], water: 0 },
+  ibrahim: { preset: 'fire', props: [], water: 0 },
+  lut: { preset: 'fire', props: [], water: 0 },
+  ismail: { preset: 'dunes', props: [], water: 0 },
+  ishaq: { preset: 'garden', props: [], water: 0 },
+  yaqub: { preset: 'night', props: [], water: 0 },
+  yusuf: { preset: 'well', props: [], water: 0 },
+  ayyub: { preset: 'healing', props: [], water: 0 },
+  shuayb: { preset: 'dunes', props: [], water: 0 },
+  dawud: { preset: 'mountain', props: [], water: 0 },
+  sulayman: { preset: 'palace', props: [], water: 0 },
+  ilyas: { preset: 'mountain', props: [], water: 0 },
+  alyasa: { preset: 'spring', props: [], water: 0 },
+  yunus: { preset: 'deepsea', props: [], water: 1 },
+  zakariyya: { preset: 'purity', props: [], water: 0 },
+  yahya: { preset: 'garden', props: [], water: 0 },
+  isa: { preset: 'spring', props: [], water: 0 },
+  muhammad: { preset: 'hira', props: [], water: 0 },
+  harun: { preset: 'mountain', props: [], water: 0 },
+  'dhul-kifl': { preset: 'mountain', props: [], water: 0 },
+  musa: { preset: 'mountain', props: [], water: 0 },
 }
 
 /** Story scene kinds → environment preset (for readers and previews). */
@@ -438,10 +439,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   const worldGroup = new THREE.Group()
   scene.add(worldGroup)
 
-  /* Vast horizon: the authored diorama stays intact at the centre, but it is
-     no longer contained on an otherwise empty round dish. Full-screen land,
-     distant relief and horizon detail extend well past the diorama. */
+  /* Vast horizon: the authored diorama sits inset, but the shared world is no
+     longer a contained round dish. Full-screen land, distant relief and
+     horizon detail extend well past the diorama; separate spaced stations
+     (Ka'bah, mosque, river, sheep, palace, ark, well, trees) fill the space. */
   const vastGroup = new THREE.Group(); worldGroup.add(vastGroup)
+  vastGroup.add(buildBaseScene())
   const vastGroundMat = new THREE.MeshStandardMaterial({ color: srgb(0.55, 0.50, 0.38), roughness: 0.96, metalness: 0.02 })
   const vastGround = new THREE.Mesh(new THREE.PlaneGeometry(720, 720, 1, 1), vastGroundMat)
   vastGround.rotation.x = -Math.PI / 2
@@ -485,10 +488,11 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   ring.position.y = -0.04
   vastGroup.add(ring)
 
-  const landGroup = new THREE.Group(); worldGroup.add(landGroup); landGroup.scale.setScalar(WORLD_SCALE)
+  const landGroup = new THREE.Group(); worldGroup.add(landGroup); landGroup.scale.setScalar(3); landGroup.position.set(-95, 0, 75)
   const cloudGroup = new THREE.Group(); worldGroup.add(cloudGroup)
   const animalGroup = new THREE.Group(); worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
   const propGroup = new THREE.Group(); worldGroup.add(propGroup); propGroup.scale.setScalar(WORLD_SCALE)
+  const prophetSceneGroup = new THREE.Group(); worldGroup.add(prophetSceneGroup); prophetSceneGroup.name = 'prophetSceneGroup'
   const treeGroup = new THREE.Group(); worldGroup.add(treeGroup)
   treeGroup.position.set(0, TREE_GROUND, 0)
   const sunGroup = new THREE.Group(); scene.add(sunGroup)
@@ -857,7 +861,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     color: srgb(0.24, 0.34, 0.40), roughness: 0.18, metalness: 0.25,
     transparent: true, opacity: 0.82,
   })
-  const water = new THREE.Mesh(waterGeo, waterMat)
+  const water = new THREE.Mesh(waterGeo, waterMat); water.name = 'shared-flood-water'
   water.rotation.x = -Math.PI / 2
   water.position.y = -6
   water.receiveShadow = true
@@ -877,40 +881,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     columns: { pos: [-15, 0.2, -7], rot: 0.3 },
   }
 
-  function mountProps(kinds: PropKind[]) {
-    // clear
+  function mountProps(_kinds: PropKind[]) {
+    // clear — all per-prophet scenery is built in prophetSceneGroup; no shared
+    // clutter is placed around the tree. The reference diorama sits inset in
+    // its own space on the vast ground.
     while (propGroup.children.length) propGroup.remove(propGroup.children[0])
-    // The reference base landscape already contains the well, cave, whale,
-    // animals, pyramids and river; mounting loose duplicates would clutter it.
-    const bakedIn = new Set<PropKind>(['well', 'whale', 'cave'])
-    kinds = [...new Set(kinds)].filter((k) => !bakedIn.has(k))
-    activeProps = [...kinds]
-    kinds.forEach((kind, i) => {
-      const template = models.props[kind]
-      if (!template) return
-      const obj = template.clone(true)
-      obj.userData.propKind = kind
-      const p = propPlacements[kind]
-      obj.position.set(p.pos[0], p.pos[1], p.pos[2])
-      obj.rotation.y = p.rot
-      obj.userData.appearAt = p.scene ? 0.05 : 0.15 + i * 0.12
-      obj.userData.baseY = p.pos[1]
-      obj.userData.baseScale = obj.scale.clone()
-      obj.scale.multiplyScalar(0.001)
-      obj.traverse((o) => {
-        const m = o as THREE.Mesh
-        if (!m.isMesh) return
-        m.castShadow = kind !== 'whale' && kind !== 'hoopoe'
-        m.receiveShadow = true
-        // keep reference flood water / glass readable
-        const name = (m.name || '').toLowerCase()
-        const mat = m.material as THREE.MeshStandardMaterial
-        if (name.includes('floodwater') || name.includes('water')) {
-          if (mat && 'transparent' in mat) { mat.transparent = true; mat.opacity = Math.min(0.9, (mat.opacity ?? 1)); }
-        }
-      })
-      propGroup.add(obj)
-    })
+    activeProps = []
   }
 
   /* ---------------------------------------------------------- sky/light apply */
@@ -1014,6 +990,62 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     pts.visible = weatherOn
   }
 
+  /* ---------------------------------------------------------- per prophet scenes */
+  const prophetSceneCache = new Map<string, THREE.Group>()
+  let activeProphetSceneSlug = ''
+
+  const PROPHET_FOCUS_NAMES: Record<string, string> = {
+    adam: 'adam-scene', idris: 'idris-scene', nuh: 'nuh-scene', hud: 'hud-scene', salih: 'salih-scene',
+    ibrahim: 'ibrahim-fire-scene', lut: 'lut-scene', ismail: 'ismail-scene', ishaq: 'ishaq-scene', yaqub: 'yaqub-scene',
+    yusuf: 'yusuf-scene', ayyub: 'ayyub-scene', shuayb: 'shuayb-scene', musa: 'musa-parted-sea-scene',
+    harun: 'harun-scene', 'dhul-kifl': 'dhul-kifl-scene', dawud: 'dawud-scene', sulayman: 'sulayman-scene',
+    ilyas: 'ilyas-scene', alyasa: 'alyasa-scene', yunus: 'yunus-scene', zakariyya: 'zakariyya-scene',
+    yahya: 'yahya-scene', isa: 'isa-scene', muhammad: 'muhammad-hira-scene',
+  }
+
+  function focusProphetScene(slug: string | undefined) {
+    if (!slug) { target.set(0, CAMERA_TARGET_Y, 0); return }
+    const focusName = PROPHET_FOCUS_NAMES[slug] || `${slug}-scene`
+    let station = prophetSceneGroup.getObjectByName(focusName)
+    if (!station && slug === 'ibrahim') station = prophetSceneGroup.getObjectByName('ibrahim-fire-scene')
+    if (!station && slug === 'musa') station = prophetSceneGroup.getObjectByName('musa-parted-sea-scene')
+    if (!station && slug === 'sulayman') station = prophetSceneGroup.getObjectByName('sulayman-scene')
+    if (!station && slug === 'muhammad') station = prophetSceneGroup.getObjectByName('muhammad-hira-scene')
+    const pos = new THREE.Vector3()
+    if (station) { 
+      // Stations are laid out in final coordinates inside the per-prophet root;
+      // read authored local positions because mountProphetScene starts its
+      // scale-in at .001. Reading rendered world positions here would shrink
+      // every station back toward the tree.
+      pos.copy(station.position); pos.y = Math.max(2.4, pos.y + 3.2); 
+    } else pos.set(0, CAMERA_TARGET_Y, 0)
+    target.copy(pos); target.y = Math.max(3.2, Math.min(5.4, pos.y))
+    const a = Math.atan2(pos.x, pos.z || 0.0001)
+    thetaTarget = a
+    phiTarget = Math.max(0.85, Math.min(1.32, phiTarget || 1.18))
+    radiusTarget = slug === 'nuh' ? 38 : slug === 'ibrahim' || slug === 'musa' || slug === 'muhammad' || slug === 'sulayman' ? 30 : 24
+  }
+
+  function mountProphetScene(slug: string | undefined) {
+    const key = slug || ''
+    if (key === activeProphetSceneSlug && prophetSceneGroup.children.length === (key ? 1 : 0)) return
+    activeProphetSceneSlug = key
+    while (prophetSceneGroup.children.length) prophetSceneGroup.remove(prophetSceneGroup.children[0])
+    if (!key) return
+    let scene = prophetSceneCache.get(key)
+    if (!scene) {
+      const built = buildProphetScene(key)
+      if (!built) return
+      scene = built
+      prophetSceneCache.set(key, scene)
+    }
+    const instance = scene.clone(true)
+    instance.scale.setScalar(0.001)
+    instance.userData.appearAt = elapsed
+    instance.userData.targetScale = 1
+    prophetSceneGroup.add(instance)
+  }
+
   /* ---------------------------------------------------------- scene target */
   function setTarget(spec: SceneSpec, opts?: { immediate?: boolean }) {
     const p = PRESETS[spec.preset]
@@ -1036,9 +1068,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   function applySlug(slug: string | undefined) {
     if (!slug || !PROPHET_SPECS[slug]) {
       setTarget({ preset: 'garden', props: [], water: 0 })
+      mountProphetScene(undefined)
       return
     }
     setTarget(PROPHET_SPECS[slug])
+    if (slug === 'nuh' || slug === 'musa') waterTarget = 0
+    mountProphetScene(slug)
   }
 
   /* ---------------------------------------------------------- camera */
@@ -1203,8 +1238,9 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     waterLevel = lerp(waterLevel, waterTarget, dt * 1.1)
     water.position.y = waterLevel + Math.sin(elapsed * 0.9) * 0.06 - 0.02
     // The reference Nuh scene carries its own authored floodwater.
-    const hasRefFlood = activeProps.includes('ark')
-    water.visible = waterLevel > 0.15 && !hasRefFlood
+    const hasRefFlood = activeProphetSceneSlug === 'nuh'
+    const hasOwnOcean = activeProphetSceneSlug === 'nuh' || activeProphetSceneSlug === 'musa' || activeProphetSceneSlug === 'yunus'
+    water.visible = waterLevel > 0.15 && !hasRefFlood && !hasOwnOcean
     const wpos = water.geometry.attributes.position as THREE.BufferAttribute
     for (let i = 0; i < wpos.count; i++) {
       const x = waterBase[i*3]
@@ -1251,6 +1287,25 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
         })
       })
     }
+
+    // shared vast world: river flow + separate landmarks
+    const baseRiver = scene.getObjectByName('base-river-water') as THREE.Mesh | null
+    if (baseRiver) {
+      const rm = baseRiver.material as THREE.MeshStandardMaterial
+      if (rm.map) { rm.map.offset.y -= dt * .22; rm.map.offset.x = Math.sin(elapsed * .3) * .015; }
+      rm.opacity = .78 + Math.sin(elapsed * 1.3) * .08
+      baseRiver.position.y = .04 + Math.sin(elapsed * 1.4) * .012
+    }
+
+    // per-prophet authored + procedural scenes, scale in + live animation
+    prophetSceneGroup.children.forEach((scene) => {
+      const started = (scene.userData.appearAt as number) ?? elapsed
+      const t = clamp01((elapsed - started) / 1.15)
+      const s = easeOutBack(t)
+      scene.scale.setScalar(Math.max(0.001, s))
+      scene.rotation.y = Math.sin(elapsed * 0.045) * 0.012
+      if (t >= 1) animateProphetScene(scene, activeProphetSceneSlug, elapsed, dt)
+    })
 
     // props appear + special motion
     propGroup.children.forEach((obj) => {
@@ -1397,11 +1452,13 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       const alias = SCENE_ALIASES[name]
       if (!alias) return
       setTarget({ preset: alias.preset, props: BASE_PROPS, water: alias.water ?? 0 })
+      mountProphetScene(undefined)
       radiusTarget = CAMERA_RADIUS
     },
     setProphet(slug: string | undefined) {
       applySlug(slug)
       radiusTarget = slug ? CAMERA_PROPHET_RADIUS : CAMERA_RADIUS
+      focusProphetScene(slug)
       idleT = 0
     },
     setActiveIndex(index: number) {
@@ -1415,6 +1472,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       if (weatherPoints) weatherPoints.visible = enabled
     },
     resetView() {
+      target.set(0, CAMERA_TARGET_Y, 0)
       theta = 0.6
       thetaTarget = 0.6
       phi = 1.42

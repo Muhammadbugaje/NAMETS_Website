@@ -95,7 +95,9 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
     handleRef.current?.setWeather(weather)
   }, [weather, ready])
 
-  const sceneKind = prophet?.scenes?.[0]?.kind || 'garden'
+  const sceneKind = selected === 'nuh'
+    ? 'flood'
+    : prophet?.scenes?.[0]?.kind || 'garden'
 
   /* procedural ambience: garden on arrival, the prophet's own soundscape after */
   useEffect(() => {

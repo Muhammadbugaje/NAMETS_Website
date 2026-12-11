@@ -18,6 +18,20 @@ import TopLoader from './TopLoader'
 
 type ProfileMini = WorkspaceProfile
 
+/** Replays a soft fade/rise on every route change without remounting the
+    page (so in-page state such as Qur'an playback survives navigation). */
+function RouteFade({ children, pathname }: { children: ReactNode; pathname: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.classList.remove('route-fade')
+    void el.offsetWidth
+    el.classList.add('route-fade')
+  }, [pathname])
+  return <div ref={ref} className="route-fade">{children}</div>
+}
+
 function initials(name: string, email: string): string {
   const words = (name || '').trim().split(/\s+/).filter(Boolean)
   if (words.length >= 2) return (words[0][0] + words[words.length - 1][0]).toUpperCase()
@@ -267,7 +281,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     if (!user || inStudio) { setProfileMini(null); return }
     let alive = true
     apiWorkspaceProfile()
-      .then((d) => { if (alive) setProfileMini(d.profile) })
+      .then((d) => {
+        if (!alive) return
+        setProfileMini(d.profile)
+        try { localStorage.setItem('namets.displayName', d.profile.full_name || '') } catch { /* noop */ }
+      })
       .catch(() => {})
     return () => { alive = false }
   }, [user, inStudio])
@@ -402,7 +420,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       <>
         <TopLoader />
         <main className="main-content">
-          <div className="container container-wide">{children}</div>
+          <div className="container container-wide"><RouteFade pathname={pathname}>{children}</RouteFade></div>
         </main>
       </>
     )
@@ -505,7 +523,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
       </aside>
 
-      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}>{children}</div></main>
+      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
 
       <footer className="site-footer card-reveal">
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />

@@ -1,3 +1,5 @@
+import NametsLoader from './NametsLoader'
+
 /**
  * Full-size loading placeholders. Shown whenever data is still loading so
  * the page keeps its shape (no shrink-to-a-line, no false "0 items" /
@@ -24,13 +26,7 @@ export function CardSkeletonGrid({ count = 6 }: { count?: number }) {
 }
 
 export function PageLoading({ label = 'Loading…' }: { label?: string }) {
-  return (
-    <div className="page-loading glass-card" role="status" aria-live="polite">
-      <span className="page-loading-spinner" aria-hidden="true" />
-      <strong>{label}</strong>
-      <span>Just a moment — your page is on its way.</span>
-    </div>
-  )
+  return <NametsLoader label={label} />
 }
 
 export default PageLoading
