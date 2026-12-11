@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+
+<defs>
+  <filter id="blur18" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+  <filter id="blur40" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="40"/></filter>
+  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4"/></filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.055"/></feComponentTransfer>
+  </filter>
+  <radialGradient id="vign" cx="50%" cy="48%" r="72%">
+    <stop offset="55%" stop-color="#000" stop-opacity="0"/>
+    <stop offset="100%" stop-color="#000" stop-opacity="0.55"/>
+  </radialGradient>
+</defs>
+
+<defs>
+  <linearGradient id="wsea" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#0a4f63"/><stop offset="0.35" stop-color="#073a52"/>
+    <stop offset="0.72" stop-color="#041f34"/><stop offset="1" stop-color="#020d18"/>
+  </linearGradient>
+  <linearGradient id="wray" x1="0" y1="0" x2="0.3" y2="1">
+    <stop offset="0" stop-color="#bfeee8" stop-opacity="0.5"/><stop offset="1" stop-color="#bfeee8" stop-opacity="0"/>
+  </linearGradient>
+  <linearGradient id="wbody" x1="0" y1="0" x2="0.7" y2="1">
+    <stop offset="0" stop-color="#16313d"/><stop offset="0.5" stop-color="#0b1f2b"/><stop offset="1" stop-color="#050f17"/>
+  </linearGradient>
+  <linearGradient id="wbelly" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5d7d80"/><stop offset="1" stop-color="#223d46"/>
+  </linearGradient>
+  <radialGradient id="wlight" cx="50%" cy="0%" r="70%">
+    <stop offset="0" stop-color="#d8fff2" stop-opacity="0.35"/><stop offset="1" stop-color="#d8fff2" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#wsea)"/>
+<ellipse cx="800" cy="60" rx="900" ry="330" fill="url(#wlight)"/>
+<g filter="url(#blur18)">
+  <polygon points="300,0 520,0 880,900 700,900" fill="url(#wray)"/>
+  <polygon points="760,0 900,0 1200,900 1060,900" fill="url(#wray)" opacity="0.7"/>
+  <polygon points="1120,0 1220,0 1440,900 1360,900" fill="url(#wray)" opacity="0.45"/>
+</g>
+<g fill="#bfeee8" opacity="0.5">
+  <circle cx="380" cy="210" r="4"/><circle cx="430" cy="260" r="2.5"/><circle cx="330" cy="310" r="3"/>
+  <circle cx="1180" cy="190" r="3"/><circle cx="1240" cy="250" r="5"/><circle cx="1300" cy="330" r="2.4"/>
+  <circle cx="980" cy="120" r="2"/><circle cx="700" cy="180" r="2.6"/>
+</g>
+<!-- whale -->
+<g>
+  <path d="M470 560 C560 430 800 400 1030 470 C1160 508 1225 560 1250 605 C1160 640 1040 646 930 636 C760 620 640 590 560 600 C520 605 500 590 470 560Z" fill="url(#wbody)"/>
+  <path d="M560 604 C680 660 900 672 1050 640 C940 690 720 694 590 646Z" fill="url(#wbelly)" opacity="0.72"/>
+  <path d="M1240 600 C1320 560 1380 520 1430 470 C1420 540 1390 600 1330 640 C1300 625 1268 612 1240 600Z" fill="#071620"/>
+  <path d="M1428 472 C1460 500 1462 540 1444 574 C1432 544 1420 516 1402 490Z" fill="#071620"/>
+  <path d="M868 474 C900 430 946 420 980 438 C958 456 940 480 934 506Z" fill="#0a1c26"/>
+  <path d="M640 590 C700 610 800 626 900 632" stroke="#7ea0a0" stroke-width="3" opacity="0.35" fill="none"/>
+  <circle cx="560" cy="566" r="4" fill="#d7eee7" opacity="0.75"/>
+  <!-- ventral grooves -->
+  <g stroke="#54737a" stroke-width="3" opacity="0.35" fill="none">
+    <path d="M600 614 C700 640 860 648 1000 626"/><path d="M620 626 C720 650 870 656 1000 638"/><path d="M650 638 C740 658 880 662 1000 648"/>
+  </g>
+</g>
+<!-- distant small fish -->
+<g fill="#08202b" opacity="0.65">
+  <path d="M260 610 q18 -12 36 0 q-18 12 -36 0Z"/><path d="M300 636 q14 -9 28 0 q-14 9 -28 0Z"/>
+  <path d="M1320 700 q20 -13 40 0 q-20 13 -40 0Z"/>
+</g>
+<!-- surface -->
+<path d="M0 70 Q200 40 400 66 T800 66 T1200 62 T1600 70 V0 H0Z" fill="#0e6b7d" opacity="0.55"/>
+<path d="M0 74 Q200 46 400 70 T800 70 T1200 66 T1600 74" stroke="#8ce0d6" stroke-width="3" opacity="0.35" fill="none"/>
+<!-- seabed shadow -->
+<ellipse cx="800" cy="880" rx="700" ry="120" fill="#01070b" opacity="0.8"/>
+
+<rect width="1600" height="900" filter="url(#grain)" opacity="0.5"/>
+<rect width="1600" height="900" fill="url(#vign)"/>
+</svg>

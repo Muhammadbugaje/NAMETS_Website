@@ -1,0 +1,165 @@
+[
+  {
+    "type": "model",
+    "name": "tree-of-prophets.glb — central Tree of the Prophets",
+    "source": "Blender-authored NAMETS reference; original supplied separately; repository provenance otherwise not documented",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Persistent shared tree at origin; authored names, ordinals, enamel fields, branches, roots and 25 prophet nodes retained."
+  },
+  {
+    "type": "model",
+    "name": "landscape.glb — vast reference landscape + diorama props",
+    "source": "Blender-authored NAMETS reference; repository provenance otherwise not documented",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Reference diorama remains inset; vast generated stations supplement rather than replace shared scenery."
+  },
+  {
+    "type": "model",
+    "name": "noah-ark.glb — Story of Nuh reference",
+    "source": "Blender-authored NAMETS reference; repository provenance otherwise not documented",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Contains full reference scenery + ark + covenant arch + flood; only selected props are safe to reuse. Nuh uses a separate generated ark on his own ocean unless an authored ark is explicitly extracted."
+  },
+  {
+    "type": "model",
+    "name": "palace.glb — Palace of Sulayman reference",
+    "source": "Blender-authored NAMETS reference; repository provenance otherwise not documented",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Contains palace, glass courtyard, hoopoe, dunes + full shared tree; avoid injecting the whole scene and duplicating central tree. Palace_of_Sulayman_Group can be extracted separately."
+  },
+  {
+    "type": "model",
+    "name": "cave.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "bonfire.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "well.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "whale.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "hoopoe.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "animals.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Audit node names + rendering before reuse; hard rule forbids any prophet or angel figure, but abstract animals are allowed. Disallowed human content is not mounted."
+  },
+  {
+    "type": "model",
+    "name": "clouds.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false,
+    "notes": "Current shipped clouds contain no meshes in inspection; procedural soft canvas clouds are used."
+  },
+  {
+    "type": "model",
+    "name": "sun.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "moon.glb",
+    "source": "Repository shipped asset; original source not documented in repository",
+    "license": "Licence to verify before external redistribution",
+    "ai_generated": false
+  },
+  {
+    "type": "model",
+    "name": "Procedural scene kit — terrain, trees, houses, wells, mosque, Kaaba, palace, ark, animals, snakes, birds, light, kit",
+    "source": "Original generated for NAMETS in prophetScenes.ts",
+    "license": "NAMETS project; no external asset licence",
+    "ai_generated": false,
+    "notes": "Flat-shaded low-poly original procedural shapes; no depicted prophet or angel; no external downloaded asset."
+  },
+  {
+    "type": "model",
+    "name": "Reference screenshot mood + supplied originals",
+    "source": "Owner-supplied screenshot samples + Blender originals; mood reference only; no reference-site assets or text",
+    "license": "Use for this project; verify provenance of any future external additions",
+    "ai_generated": false
+  },
+  {
+    "type": "sound",
+    "name": "Prophet world ambience + one-shots",
+    "source": "Original Web Audio synthesis in ambience.ts; no audio samples or network streams",
+    "license": "NAMETS project",
+    "ai_generated": false,
+    "notes": "Wind, water, rain, fire, crowd, dust, cave + procedural thunder; per-scene crossfades + narration ducking; optional ambient-only."
+  },
+  {
+    "type": "sound",
+    "name": "Recitation + narration",
+    "source": "Cached Qur'an audio where requested; prophet story narration; key verse never used as background music",
+    "license": "Provider + recitation licence to verify; no Qur'an looping",
+    "ai_generated": false
+  },
+  {
+    "type": "font",
+    "name": "Amiri + Amiri Quran + Scheherazade New",
+    "source": "Arabic Naskh-style web fonts used by app; system serif fallback",
+    "license": "Font licence to verify in shipped font package",
+    "ai_generated": false
+  },
+  {
+    "type": "font",
+    "name": "Cormorant Garamond + Cormorant",
+    "source": "Serif display titles; system serif fallback",
+    "license": "Font licence to verify in shipped font package",
+    "ai_generated": false
+  },
+  {
+    "type": "font",
+    "name": "Clean sans + system-ui + Poppins",
+    "source": "Body + UI text; Poppins loaded by app shells in some views; system fallback",
+    "license": "Font licence to verify in shipped font package",
+    "ai_generated": false
+  },
+  {
+    "type": "story",
+    "name": "Twenty-five prophet studies + scene copy",
+    "source": "NAMETS Master Guide + Qur'an + authentic hadith where marked [H] + labelled tradition/history [T]; Qur'an references [Q]; cached Qur'an data for quotations; no text copied from reference site",
+    "license": "NAMETS project + source work licences listed in per-chapter sources",
+    "ai_generated": false
+  },
+  {
+    "type": "story",
+    "name": "Per-chapter source labels + verse chips + scene shots",
+    "source": "Qur'an, Hadith, Tradition + [Q]/[H]/[T]; sourceNote + quranRefs; scene shots are rendered originals",
+    "license": "NAMETS project",
+    "ai_generated": false,
+    "notes": "Anything not in Qur'an is shown as hadith or tradition; nothing beyond sourced material is silently presented as revelation."
+  }
+]

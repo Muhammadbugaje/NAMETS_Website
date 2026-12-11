@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+  <filter id="blur18" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="18"/></filter>
+  <filter id="blur40" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="40"/></filter>
+  <filter id="blur8" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+    <feComponentTransfer><feFuncA type="linear" slope="0.05"/></feComponentTransfer>
+  </filter>
+  <radialGradient id="vign" cx="50%" cy="46%" r="74%">
+    <stop offset="50%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.6"/>
+  </radialGradient>
+</defs>
+<defs>
+  <radialGradient id="sbg" cx="50%" cy="42%" r="70%">
+    <stop offset="0" stop-color="#1d5a43"/><stop offset="0.55" stop-color="#0f3d2e"/><stop offset="1" stop-color="#06160f"/>
+  </radialGradient>
+  <radialGradient id="sglow" cx="50%" cy="50%" r="50%">
+    <stop offset="0" stop-color="#f3d78f" stop-opacity="0.45"/><stop offset="1" stop-color="#f3d78f" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#8d6924"/><stop offset="0.35" stop-color="#f0d793"/><stop offset="0.62" stop-color="#b58a36"/><stop offset="1" stop-color="#634713"/>
+  </linearGradient>
+  <linearGradient id="brass2" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#f4e0a6"/><stop offset="0.5" stop-color="#b78c38"/><stop offset="1" stop-color="#6b4d16"/>
+  </linearGradient>
+  <pattern id="islam" width="120" height="120" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke="#e8cf8c" stroke-width="1.2" opacity="0.14">
+      <path d="M60 6 114 60 60 114 6 60Z"/><path d="M60 22 98 60 60 98 22 60Z"/>
+      <circle cx="60" cy="60" r="18"/><path d="M60 0v120M0 60h120"/>
+    </g>
+  </pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#sbg)"/>
+<rect width="1600" height="900" fill="url(#islam)"/>
+<ellipse cx="800" cy="470" rx="620" ry="380" fill="url(#sglow)"/>
+<!-- plinth -->
+<g>
+  <ellipse cx="800" cy="796" rx="320" ry="60" fill="#03100a" opacity="0.8"/>
+  <path d="M560 720 H1040 L1000 790 H600Z" fill="#0b2a1e"/>
+  <path d="M600 700 H1000 L1040 720 H560Z" fill="#123c2b"/>
+  <path d="M620 700 H980" stroke="#d8ba6a" stroke-width="3" opacity="0.5"/>
+</g>
+<!-- scales -->
+<g>
+  <!-- stand -->
+  <rect x="780" y="360" width="40" height="340" rx="8" fill="url(#brass2)"/>
+  <ellipse cx="800" cy="696" rx="96" ry="24" fill="url(#brass)"/>
+  <ellipse cx="800" cy="690" rx="76" ry="16" fill="#173f2d"/>
+  <circle cx="800" cy="344" r="26" fill="url(#brass)"/>
+  <circle cx="800" cy="344" r="10" fill="#123c2b"/>
+  <!-- beam -->
+  <path d="M420 330 H1180" stroke="url(#brass2)" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="420" cy="330" r="12" fill="url(#brass)"/><circle cx="1180" cy="330" r="12" fill="url(#brass)"/>
+  <!-- chains left -->
+  <g stroke="#d9bd77" stroke-width="3" opacity="0.9">
+    <path d="M420 340 L340 470"/><path d="M420 340 L420 480"/><path d="M420 340 L500 470"/>
+  </g>
+  <path d="M320 470 Q420 530 520 470 Q420 510 320 470Z" fill="url(#brass)"/>
+  <ellipse cx="420" cy="470" rx="100" ry="20" fill="url(#brass2)"/>
+  <!-- chains right -->
+  <g stroke="#d9bd77" stroke-width="3" opacity="0.9">
+    <path d="M1180 340 L1100 470"/><path d="M1180 340 L1180 480"/><path d="M1180 340 L1260 470"/>
+  </g>
+  <ellipse cx="1180" cy="470" rx="100" ry="20" fill="url(#brass2)"/>
+  <path d="M1080 470 Q1180 530 1280 470 Q1180 510 1080 470Z" fill="url(#brass)"/>
+  <!-- pointer -->
+  <path d="M800 300 V220" stroke="#e8cf8c" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="800" cy="214" r="8" fill="#f4e0a6"/>
+</g>
+<!-- light motes -->
+<g fill="#f3d78f">
+  <circle cx="420" cy="220" r="3" opacity="0.6"/><circle cx="1260" cy="260" r="2.4" opacity="0.5"/>
+  <circle cx="600" cy="180" r="2" opacity="0.4"/><circle cx="1000" cy="200" r="2.6" opacity="0.5"/>
+  <circle cx="340" cy="620" r="2.2" opacity="0.4"/><circle cx="1300" cy="600" r="2" opacity="0.4"/>
+</g>
+<rect width="1600" height="900" filter="url(#grain)" opacity="0.5"/><rect width="1600" height="900" fill="url(#vign)"/></svg>
