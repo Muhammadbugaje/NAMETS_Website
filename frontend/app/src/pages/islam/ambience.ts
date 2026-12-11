@@ -40,6 +40,7 @@ class AmbienceEngine {
   private volume = readPrefs().volume
   private muted = readPrefs().muted
   private ducked = false
+  private ambientOnly = false
 
   get kind(): AmbienceKind | null { return this.current }
 
@@ -403,6 +404,18 @@ class AmbienceEngine {
     if (this.ctx && this.master) {
       this.master.gain.setTargetAtTime(this.muted || this.ducked ? 0.0001 : this.volume, this.ctx.currentTime, 0.2)
     }
+  }
+
+  setAmbientOnly(enabled:boolean): void { this.ambientOnly=enabled }
+  isAmbientOnly(): boolean { return this.ambientOnly }
+
+  /** A short synthesised thunder accent, scheduled by distance. Never loops Qur'an. */
+  playThunder(delayMs=500): void {
+    if(this.muted || this.ambientOnly || this.ducked)return
+    const ctx=this.ensure();if(!this.master)return;const start=ctx.currentTime+Math.max(0,delayMs)/1000;const duration=.9
+    const src=ctx.createBufferSource();src.buffer=this.noise('brown');src.playbackRate.value=.55
+    const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=520;filter.Q.value=.4
+    const gain=ctx.createGain();gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.55,start+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start(start,0,duration);src.stop(start+duration);src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()}
   }
 
   setMuted(m: boolean): void {

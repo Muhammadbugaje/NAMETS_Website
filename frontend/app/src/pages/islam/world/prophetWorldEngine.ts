@@ -9,10 +9,12 @@
  */
 
 import * as THREE from 'three'
+import gsap from 'gsap'
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { buildProphetScene, animateProphetScene, buildBaseScene } from './prophetScenes'
+import { ambience } from '../ambience'
 
 let _draco: DRACOLoader | null = null
 function getDraco() {
@@ -181,6 +183,28 @@ function mixColor(a: THREE.Color, b: THREE.Color, t: number, out: THREE.Color) {
   return out
 }
 
+function disposeClonedMaterials(root: THREE.Object3D) {
+  const seen = new Set<THREE.Material>()
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    mats.forEach((m) => { if (m?.userData.__cloned && !seen.has(m)) { seen.add(m); m.dispose() } })
+  })
+}
+
+function disposeCachedScene(root: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>(); const materials = new Set<THREE.Material>(); const textures = new Set<THREE.Texture>()
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    if (mesh.geometry) geometries.add(mesh.geometry)
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    mats.forEach((m) => { if (m) materials.add(m) })
+  })
+  materials.forEach((m) => { const standard=m as THREE.MeshStandardMaterial & { alphaMap?: THREE.Texture; displacementMap?: THREE.Texture; aoMap?: THREE.Texture }; for(const key of ['map','emissiveMap','normalMap','roughnessMap','metalnessMap','bumpMap','alphaMap','displacementMap','aoMap'] as const){ const value=(standard as unknown as Record<string,unknown>)[key];if(value instanceof THREE.Texture)textures.add(value) } }); geometries.forEach((g) => g.dispose()); materials.forEach((m) => m.dispose());textures.forEach((t)=>t.dispose())
+}
+
 /** Clone every unique material so this engine can mutate without touching the cache. */
 function cloneUniqueMaterials(root: THREE.Object3D) {
   const seen = new Map<THREE.Material, THREE.Material>()
@@ -298,6 +322,14 @@ interface WorldHandleLike {
   setTimeOfDay(t: number): void
   setWeather(enabled: boolean): void
   resetView(): void
+  /** Guided shot for one story chapter; a user can orbit at any time. */
+  chapter(n: number): void
+  setQuality(tier: 'low' | 'medium' | 'high'): void
+  setReducedMotion(enabled: boolean): void
+  setGardenHunt(enabled: boolean): void
+  revealHidden(): boolean
+  replayIntro(): void
+  skipIntro(): void
   dispose(): void
 }
 
@@ -330,15 +362,26 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
 
   /* ---------------------------------------------------------- renderer */
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' })
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.6 : 2))
+  type QualityTier = 'low' | 'medium' | 'high'
+  const reducedMotionQuery = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  let reducedMotion = !!reducedMotionQuery
+  const memory = typeof navigator !== 'undefined' ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4 : 4
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency ?? 4 : 4
+  let quality: QualityTier = isMobile ? (memory <= 2 || cores <= 4 ? 'low' : 'medium') : (memory >= 8 && cores >= 8 ? 'high' : 'medium')
+  try { const override = localStorage.getItem('namets:prophet-world-quality'); if (override === 'low' || override === 'medium' || override === 'high') quality = override } catch { /* private storage */ }
+
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'low' ? 1 : isMobile ? 1.5 : quality === 'high' ? 1.75 : 1.5))
   renderer.setSize(canvas.clientWidth || 800, canvas.clientHeight || 600, false)
-  renderer.shadowMap.enabled = !isMobile
+  renderer.outputColorSpace = THREE.SRGBColorSpace
+  renderer.shadowMap.enabled = quality === 'high' && !isMobile
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.05
+  renderer.toneMappingExposure = 1.06
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(52, (canvas.clientWidth || 800) / (canvas.clientHeight || 600), 0.5, 1200)
+  const introSeedMaterial = new THREE.MeshStandardMaterial({ color: 0x8a6a32, emissive: 0xd9a83f, emissiveIntensity: .45, roughness: .75 })
+  const introSeed = new THREE.Mesh(new THREE.SphereGeometry(.32,16,12), introSeedMaterial); introSeed.name='intro-seed'; introSeed.position.set(0,.32,0); introSeed.scale.setScalar(.001); introSeed.visible=true; scene.add(introSeed)
 
   /* ---------------------------------------------------------- sky */
   const skyUniforms = {
@@ -396,8 +439,8 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   scene.add(ambient)
   const sunLight = new THREE.DirectionalLight(0xfff2dc, 2.6)
   sunLight.position.set(48, 70, 32)
-  sunLight.castShadow = !isMobile
-  sunLight.shadow.mapSize.set(isMobile ? 1024 : 2048, isMobile ? 1024 : 2048)
+  sunLight.castShadow = renderer.shadowMap.enabled
+  sunLight.shadow.mapSize.set(renderer.shadowMap.enabled ? 2048 : 1024, renderer.shadowMap.enabled ? 2048 : 1024)
   sunLight.shadow.camera.near = 1
   sunLight.shadow.camera.far = 220
   sunLight.shadow.camera.left = -80
@@ -436,17 +479,27 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   }
 
   /* ---------------------------------------------------------- world groups */
-  const worldGroup = new THREE.Group()
+  const worldGroup = new THREE.Group(); worldGroup.name='worldGroup'
   scene.add(worldGroup)
 
   /* Vast horizon: the authored diorama sits inset, but the shared world is no
      longer a contained round dish. Full-screen land, distant relief and
      horizon detail extend well past the diorama; separate spaced stations
      (Ka'bah, mosque, river, sheep, palace, ark, well, trees) fill the space. */
-  const vastGroup = new THREE.Group(); worldGroup.add(vastGroup)
+  const vastGroup = new THREE.Group(); vastGroup.name='vastGroup'; worldGroup.add(vastGroup)
   vastGroup.add(buildBaseScene())
-  const vastGroundMat = new THREE.MeshStandardMaterial({ color: srgb(0.55, 0.50, 0.38), roughness: 0.96, metalness: 0.02 })
-  const vastGround = new THREE.Mesh(new THREE.PlaneGeometry(720, 720, 1, 1), vastGroundMat)
+  const vastGroundMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, vertexColors: true, flatShading: true })
+  const vastGroundGeo = new THREE.PlaneGeometry(720, 720, quality === 'low' ? 48 : 72, quality === 'low' ? 48 : 72)
+  const vastGroundPos = vastGroundGeo.attributes.position as THREE.BufferAttribute
+  const vastColors = new Float32Array(vastGroundPos.count * 3)
+  const grassA = new THREE.Color(0x526f3c); const grassB = new THREE.Color(0x8a9360); const sand = new THREE.Color(0xb4a273); const soil = new THREE.Color(0x685a3e); const tmpTerrain = new THREE.Color()
+  for (let i=0;i<vastGroundPos.count;i++) {
+    const x=vastGroundPos.getX(i); const z=vastGroundPos.getY(i)
+    const radial=Math.hypot(x,z); const noise=Math.sin(x*.045)*.5+Math.cos(z*.041)*.5+Math.sin((x+z)*.018)*.35
+    const t=clamp01((noise+.4)*.35 + Math.max(0,radial-80)/400*.25); tmpTerrain.copy(grassA).lerp(grassB,t*.65); if((i%17)===0)tmpTerrain.lerp(soil,.12); if(radial>300)tmpTerrain.lerp(sand,.3); tmpTerrain.toArray(vastColors,i*3)
+  }
+  vastGroundGeo.setAttribute('color',new THREE.BufferAttribute(vastColors,3))
+  const vastGround = new THREE.Mesh(vastGroundGeo, vastGroundMat)
   vastGround.rotation.x = -Math.PI / 2
   vastGround.position.y = -0.12
   vastGround.receiveShadow = true
@@ -488,12 +541,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   ring.position.y = -0.04
   vastGroup.add(ring)
 
-  const landGroup = new THREE.Group(); worldGroup.add(landGroup); landGroup.scale.setScalar(3); landGroup.position.set(-95, 0, 75)
-  const cloudGroup = new THREE.Group(); worldGroup.add(cloudGroup)
-  const animalGroup = new THREE.Group(); worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
-  const propGroup = new THREE.Group(); worldGroup.add(propGroup); propGroup.scale.setScalar(WORLD_SCALE)
+  const landGroup = new THREE.Group(); landGroup.name='landGroup'; worldGroup.add(landGroup); landGroup.scale.setScalar(3); landGroup.position.set(-95, 0, 75)
+  const cloudGroup = new THREE.Group(); cloudGroup.name='cloudGroup'; worldGroup.add(cloudGroup)
+  const animalGroup = new THREE.Group(); animalGroup.name='animalGroup'; worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
+  const propGroup = new THREE.Group(); propGroup.name='propGroup'; worldGroup.add(propGroup); propGroup.scale.setScalar(WORLD_SCALE)
   const prophetSceneGroup = new THREE.Group(); worldGroup.add(prophetSceneGroup); prophetSceneGroup.name = 'prophetSceneGroup'
-  const treeGroup = new THREE.Group(); worldGroup.add(treeGroup)
+  const treeGroup = new THREE.Group(); treeGroup.name='treeGroup'; worldGroup.add(treeGroup)
   treeGroup.position.set(0, TREE_GROUND, 0)
   const sunGroup = new THREE.Group(); scene.add(sunGroup)
   const moonGroup = new THREE.Group(); scene.add(moonGroup)
@@ -540,6 +593,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   let weatherPoints: THREE.Points | null = null
   let weatherPos: Float32Array | null = null
   let weatherVel: Float32Array | null = null
+  let requestedWeatherCount = 0
 
   /* ---------------------------------------------------------- model store */
   interface ModelSet {
@@ -936,12 +990,14 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
 
   function buildWeather(kind: Weather, count: number) {
     if (kind === weatherKind && weatherPoints) return
-    weatherKind = kind
+    weatherKind = kind; requestedWeatherCount=count
     disposeWeather()
     if (kind === 'none' || count <= 0) return
-    const pos = new Float32Array(count * 3)
-    const vel = new Float32Array(count * 3)
-    for (let i = 0; i < count; i++) {
+    const scaledCount=quality==='low'?0:quality==='medium'?Math.ceil(count*.5):count
+    if(scaledCount===0)return
+    const pos = new Float32Array(scaledCount * 3)
+    const vel = new Float32Array(scaledCount * 3)
+    for (let i = 0; i < scaledCount; i++) {
       const a = Math.random() * Math.PI * 2
       const r = Math.random() * 70
       const x = Math.cos(a) * r
@@ -990,9 +1046,17 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     pts.visible = weatherOn
   }
 
+  function applyQuality(tier:QualityTier){ quality=tier;try{localStorage.setItem('namets:prophet-world-quality',tier)}catch{/* blocked */}; const pixelCap=quality==='low'?1:isMobile?1.5:quality==='high'?1.75:1.5;renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,pixelCap));renderer.shadowMap.enabled=quality==='high'&&!isMobile;sunLight.castShadow=renderer.shadowMap.enabled;sunLight.shadow.mapSize.set(renderer.shadowMap.enabled?2048:1024,renderer.shadowMap.enabled?2048:1024);renderer.shadowMap.needsUpdate=true; const kind=weatherKind;const count=requestedWeatherCount;disposeWeather();weatherKind='none';if(kind!=='none')buildWeather(kind,count);renderer.render(scene,camera); }
+
   /* ---------------------------------------------------------- per prophet scenes */
   const prophetSceneCache = new Map<string, THREE.Group>()
   let activeProphetSceneSlug = ''
+  let requestedProphetSceneSlug = ''
+  let sceneSwitchTimer: number | null = null
+  let sceneSwitchSerial = 0
+  let sceneTransitionSeconds = 1.5
+  let gardenHunt = false
+  let lastLightning = false
 
   const PROPHET_FOCUS_NAMES: Record<string, string> = {
     adam: 'adam-scene', idris: 'idris-scene', nuh: 'nuh-scene', hud: 'hud-scene', salih: 'salih-scene',
@@ -1007,10 +1071,11 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     if (!slug) { target.set(0, CAMERA_TARGET_Y, 0); return }
     const focusName = PROPHET_FOCUS_NAMES[slug] || `${slug}-scene`
     let station = prophetSceneGroup.getObjectByName(focusName)
-    if (!station && slug === 'ibrahim') station = prophetSceneGroup.getObjectByName('ibrahim-fire-scene')
-    if (!station && slug === 'musa') station = prophetSceneGroup.getObjectByName('musa-parted-sea-scene')
-    if (!station && slug === 'sulayman') station = prophetSceneGroup.getObjectByName('sulayman-scene')
-    if (!station && slug === 'muhammad') station = prophetSceneGroup.getObjectByName('muhammad-hira-scene')
+    if (!station) station = prophetSceneCache.get(slug)?.getObjectByName(focusName)
+    if (!station && slug === 'ibrahim') station = prophetSceneGroup.getObjectByName('ibrahim-fire-scene') ?? prophetSceneCache.get(slug)?.getObjectByName('ibrahim-fire-scene')
+    if (!station && slug === 'musa') station = prophetSceneGroup.getObjectByName('musa-parted-sea-scene') ?? prophetSceneCache.get(slug)?.getObjectByName('musa-parted-sea-scene')
+    if (!station && slug === 'sulayman') station = prophetSceneGroup.getObjectByName('sulayman-scene') ?? prophetSceneCache.get(slug)?.getObjectByName('sulayman-scene')
+    if (!station && slug === 'muhammad') station = prophetSceneGroup.getObjectByName('muhammad-hira-scene') ?? prophetSceneCache.get(slug)?.getObjectByName('muhammad-hira-scene')
     const pos = new THREE.Vector3()
     if (station) {
       // Stations are laid out in final coordinates inside the per-prophet root;
@@ -1026,25 +1091,80 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     radiusTarget = slug === 'nuh' ? 38 : slug === 'ibrahim' || slug === 'musa' || slug === 'muhammad' || slug === 'sulayman' ? 30 : 24
   }
 
-  function mountProphetScene(slug: string | undefined) {
-    const key = slug || ''
-    if (key === activeProphetSceneSlug && prophetSceneGroup.children.length === (key ? 1 : 0)) return
-    activeProphetSceneSlug = key
-    while (prophetSceneGroup.children.length) prophetSceneGroup.remove(prophetSceneGroup.children[0])
-    if (!key) return
+  function removeProphetSceneInstance(instance: THREE.Object3D) {
+    instance.parent?.remove(instance); disposeClonedMaterials(instance)
+  }
+
+  function prepareProphetScene(key: string): THREE.Group | null {
     let scene = prophetSceneCache.get(key)
     if (!scene) {
       const built = buildProphetScene(key)
-      if (!built) return
-      scene = built
-      prophetSceneCache.set(key, scene)
+      if (!built) return null
+      scene = built; prophetSceneCache.set(key, scene)
     }
-    const instance = scene.clone(true)
-    instance.scale.setScalar(0.001)
-    instance.userData.appearAt = elapsed
-    instance.userData.targetScale = 1
-    prophetSceneGroup.add(instance)
+    return scene
   }
+
+  function addProphetSceneInstance(key: string) {
+    const scene = prepareProphetScene(key); if (!scene) return
+    const instance = scene.clone(true); cloneUniqueMaterials(instance)
+    instance.name = `${key}-active-scene`
+    instance.scale.setScalar(0.001); instance.position.y=0; instance.rotation.y=0
+    instance.userData.appearAt = elapsed; instance.userData.targetScale = 1; instance.userData.leaving=false
+    if(gardenHunt){ const hidden=new THREE.Mesh(new THREE.SphereGeometry(.13,9,7),new THREE.MeshStandardMaterial({color:0xe4cf95,emissive:0xe4cf95,emissiveIntensity:.5,roughness:.5}));hidden.name='prophet-hidden-detail';hidden.userData.sceneTag='prophet-hidden-detail';hidden.position.set(12,.45,12);hidden.castShadow=false;instance.add(hidden);hidden.visible=false }
+    prophetSceneGroup.add(instance);if(key==='sulayman')void mountAuthoredSulaymanPalace()
+  }
+
+  function mountProphetScene(slug: string | undefined) {
+    const key = slug || ''
+    if (key === requestedProphetSceneSlug) return
+    requestedProphetSceneSlug = key; activeProphetSceneSlug = key
+    sceneSwitchSerial++
+    const serial=sceneSwitchSerial
+    if (sceneSwitchTimer!=null) { window.clearTimeout(sceneSwitchTimer); sceneSwitchTimer=null }
+    sceneTransitionSeconds=reducedMotion?.3:1.5
+
+    const existing=prophetSceneGroup.children.slice()
+    // Fully build incoming cached geometry + cloned materials; only disposable
+    // scene instances change, never the central tree or shared asset cache.
+    if (key) prepareProphetScene(key)
+    if (!existing.length || reducedMotion) {
+      existing.forEach(removeProphetSceneInstance)
+      if (key) addProphetSceneInstance(key)
+      return
+    }
+
+    // Collapse (1.2s) + hold (.3s) + rebuild (1.5s); reduced motion uses a
+    // short rebuild + environment cross-fade in setTarget.
+    existing.forEach((scene)=>{ scene.userData.leaving=true;scene.userData.exitAt=elapsed;scene.userData.exitScale=scene.scale.x;scene.userData.exitY=scene.position.y })
+    const rebuild=()=>{
+      if(disposed || serial!==sceneSwitchSerial)return
+      prophetSceneGroup.children.slice().forEach(removeProphetSceneInstance)
+      if(key) addProphetSceneInstance(key)
+      sceneSwitchTimer=null
+    }
+    sceneSwitchTimer=window.setTimeout(rebuild,1200+300)
+  }
+
+  /* ---------------------------------------------------------- authored prop extraction */
+  async function mountAuthoredSulaymanPalace() {
+    try {
+      const gltf=await loadGLB('palace'); const source=gltf.scene.getObjectByName('Palace_of_Sulayman_Group'); if(!source)return
+      const sceneRoot=prophetSceneGroup.children.find(o=>o.name==='sulayman-scene' && !o.userData.leaving) ?? prophetSceneGroup.getObjectByName('sulayman-scene');if(!sceneRoot||activeProphetSceneSlug!=='sulayman')return
+      if(sceneRoot.getObjectByName('sulayman-palace')?.userData.authored)return
+      const generated=sceneRoot.getObjectByName('sulayman-palace');if(generated){generated.visible=false;generated.name='sulayman-palace-fallback'}
+      const cloned=source.clone(true);cloneUniqueMaterials(cloned);cloned.visible=true;const holder=new THREE.Group();holder.name='sulayman-palace';holder.userData.sceneTag='sulayman-palace';holder.userData.authored=true;holder.add(cloned);cloned.updateMatrixWorld(true);fitToSize(holder,22);const box=new THREE.Box3().setFromObject(holder);const center=box.getCenter(new THREE.Vector3());const placement=new THREE.Vector3(0,0,-4);holder.position.set(placement.x-center.x,placement.y-box.min.y,placement.z-center.z);holder.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh){m.castShadow=true;m.receiveShadow=true}});sceneRoot.add(holder)
+      const generatedGlass=sceneRoot.getObjectByName('sulayman-glass-courtyard');if(generatedGlass)generatedGlass.visible=false
+      // Keep generated scene names/tags + procedural fallback if extraction fails.
+    }catch{/* keep tested procedural palace */}
+  }
+
+  /* ---------------------------------------------------------- intro */
+  const INTRO_STORAGE_KEY='namets:prophet-world-intro-seen'
+  function markIntroSeen(){ try{localStorage.setItem(INTRO_STORAGE_KEY,'1')}catch{/* blocked storage */} }
+  function restoreNodeReveal(){ nodeGroups.forEach((g,i)=>{if(!g)return;g.scale.setScalar(1);g.position.copy(nodeBase[i]??g.position);const mats=nodeMaterials[i]||[];mats.forEach(m=>{m.emissiveIntensity=0})}) }
+  function finishIntro(){ introStarted=true;introT=100;treeGroup.scale.setScalar(TREE_TARGET_SCALE);treeGroup.rotation.z=0;introSeed.visible=false;restoreNodeReveal();treeGrounded=false;markIntroSeen(); }
+  function startIntro(){ introStarted=true;introT=0;treeGroup.scale.setScalar(.001);treeGroup.position.set(0,TREE_GROUND,0);treeGroup.rotation.y=-.25;treeGroup.rotation.z=0;introSeed.visible=true;introSeed.scale.setScalar(.001);introSeed.position.set(0,.32,0);restoreNodeReveal();nodeGroups.forEach(g=>g?.scale.setScalar(.001));treeGrounded=false; }
 
   /* ---------------------------------------------------------- scene target */
   function setTarget(spec: SceneSpec, opts?: { immediate?: boolean }) {
@@ -1052,7 +1172,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     fromPreset = toPreset
     toPreset = p
     transitionT = opts?.immediate ? 1 : 0
-    transitionDur = 1.7
+    transitionDur = reducedMotion?.35 : 1.7
     bend = 1
     waterTarget = 4.6 * spec.water
     pendingProps = [...new Set([...BASE_PROPS, ...spec.props])]
@@ -1086,6 +1206,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   let phiTarget = phi
   let autoRotate = true
   let idleT = 0
+  let chapterTween: gsap.core.Tween | null = null
   let dragging = false
   let moved = 0
   let lastX = 0
@@ -1094,6 +1215,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   const pointers = new Map<number, { x: number; y: number }>()
 
   const onPointerDown = (e: PointerEvent) => {
+    chapterTween?.kill(); chapterTween=null
     canvas.setPointerCapture?.(e.pointerId)
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     dragging = true
@@ -1192,7 +1314,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     const dt = Math.min(0.05, clock.getDelta())
     elapsed += dt
     idleT += dt
-    if (idleT > 5) autoRotate = true
+    if (idleT > 5 && !reducedMotion) autoRotate = true
 
     if (introStarted) introT += dt
     timeU.value = elapsed
@@ -1250,44 +1372,27 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     wpos.needsUpdate = true
     water.geometry.computeVertexNormals()
 
-    // tree growth + node reveal
+    // tree growth + node reveal — optional seed-to-tree intro; tree itself
+    // remains permanently at origin and is never destroyed/rebuilt per scene.
     if (introStarted) {
-      const grow = easeOutCubic(Math.min(1, introT / 3.4))
+      const trunkQ=reducedMotion ? clamp01(introT/.45) : clamp01((introT-.75)/6)
+      const grow = easeOutCubic(trunkQ); const motionElapsed=reducedMotion?0:elapsed
       const scaleNow = 0.001 + grow * (TREE_TARGET_SCALE - 0.001)
       treeGroup.scale.setScalar(scaleNow)
-      treeGroup.rotation.y = -0.25 + Math.sin(elapsed * 0.24) * 0.035
+      treeGroup.rotation.y = -0.25 + (reducedMotion ? 0 : Math.sin(elapsed * 0.24) * 0.035)
+      if (introSeed.visible) { const seedQ=clamp01(introT/.75); introSeed.scale.setScalar(.001+Math.sin(seedQ*Math.PI/2)*.55); introSeed.position.y=.3; introSeed.visible=introT < (reducedMotion?.45:1.15) }
       if (grow >= 1 && !treeGrounded) {
-        // Empirical grounding: shift by the real rendered bottom.
-        treeGroup.updateMatrixWorld(true)
-        const actual = new THREE.Box3().setFromObject(treeGroup)
-        if (Number.isFinite(actual.min.y)) {
-          treeGroup.position.y += TREE_GROUND - actual.min.y
-          treeGroup.updateMatrixWorld(true)
-        }
-        treeGrounded = true
+        treeGroup.updateMatrixWorld(true); const actual = new THREE.Box3().setFromObject(treeGroup); if (Number.isFinite(actual.min.y)) { treeGroup.position.y += TREE_GROUND - actual.min.y; treeGroup.updateMatrixWorld(true) }; treeGrounded=true
       }
-      treeGroup.rotation.z = Math.sin(elapsed * 0.42) * 0.008
+      treeGroup.rotation.z = reducedMotion ? 0 : Math.sin(elapsed * 0.42) * 0.008
       nodeGroups.forEach((g, i) => {
         if (!g) return
-        const t0 = 2.9 + i * 0.085
-        const rv = easeOutBack(clamp01((introT - t0) / 0.55))
-        const base = nodeBase[i] ?? g.position
-        g.scale.setScalar(Math.max(0.001, rv))
-        g.position.set(
-          base.x + Math.sin(elapsed * 0.9 + i * 1.7) * 0.03,
-          base.y + Math.sin(elapsed * 1.2 + i * 0.9) * 0.045,
-          base.z + Math.cos(elapsed * 0.8 + i * 1.3) * 0.03
-        )
-        const mats = nodeMaterials[i] || []
-        const isActive = i === activeIndex
-        const pulse = isActive ? 1.2 + Math.sin(elapsed * 3.4) * 0.35 : 0
-        mats.forEach((m) => {
-          m.emissive.setHex(isActive ? 0xffc45a : 0x000000)
-          m.emissiveIntensity = pulse
-        })
+        const t0 = reducedMotion ? .4 + i * .015 : 3.4 + i * .085
+        const rv = easeOutBack(clamp01((introT - t0) / (reducedMotion?.15:.55))); const base = nodeBase[i] ?? g.position; g.scale.setScalar(Math.max(0.001, rv)); const idle=!reducedMotion && introT>t0+1
+        g.position.set(base.x + (idle ? Math.sin(motionElapsed * .9 + i * 1.7) * .03 : 0), base.y + (idle ? Math.sin(motionElapsed * 1.2 + i * .9) * .045 : 0), base.z + (idle ? Math.cos(motionElapsed * .8 + i * 1.3) * .03 : 0))
+        const mats = nodeMaterials[i] || []; const isActive=i===activeIndex; const pulse=isActive?(reducedMotion?1.2:1.2+Math.sin(motionElapsed*3.4)*.35):0; mats.forEach((m)=>{m.emissive.setHex(isActive?0xffc45a:0x000000);m.emissiveIntensity=pulse})
       })
     }
-
     // shared vast world: river flow + separate landmarks
     const baseRiver = scene.getObjectByName('base-river-water') as THREE.Mesh | null
     if (baseRiver) {
@@ -1297,15 +1402,20 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       baseRiver.position.y = .04 + Math.sin(elapsed * 1.4) * .012
     }
 
-    // per-prophet authored + procedural scenes, scale in + live animation
+    // per-prophet authored + procedural scenes; shared collapse + rebuild
     prophetSceneGroup.children.forEach((scene) => {
+      if(scene.userData.leaving){
+        const started=(scene.userData.exitAt as number)??elapsed; const t=clamp01((elapsed-started)/(reducedMotion?.2:1.2)); const q=easeOutCubic(t); const startScale=Number(scene.userData.exitScale??1); const startY=Number(scene.userData.exitY??0); scene.scale.setScalar(Math.max(.001,startScale*(1-q)));scene.position.y=startY - q*.35;scene.visible=t<.98;return
+      }
       const started = (scene.userData.appearAt as number) ?? elapsed
-      const t = clamp01((elapsed - started) / 1.15)
-      const s = easeOutBack(t)
+      const t = clamp01((elapsed - started) / (reducedMotion?.25:1.5))
+      const s = reducedMotion ? smooth(t) : easeOutBack(t); scene.visible=true
       scene.scale.setScalar(Math.max(0.001, s))
-      scene.rotation.y = Math.sin(elapsed * 0.045) * 0.012
-      if (t >= 1) animateProphetScene(scene, activeProphetSceneSlug, elapsed, dt)
+      scene.rotation.y = reducedMotion ? 0 : Math.sin(elapsed * 0.045) * 0.012
+      if (t >= 1) animateProphetScene(scene, activeProphetSceneSlug, elapsed, dt, reducedMotion)
     })
+    if(activeProphetSceneSlug==='nuh'){const lightning=prophetSceneGroup.getObjectByName('nuh-lightning');const on=!!lightning?.visible;if(on&&!lastLightning&&weatherOn){const distance=lightning!.getWorldPosition(new THREE.Vector3()).length();ambience.playThunder(Math.min(1500,Math.max(120,distance/343*1000)))}lastLightning=on}else lastLightning=false
+    if(activeProphetSceneSlug==='zakariyya'){const phase=(elapsed%12)/12;ambience.duck(phase>.42&&phase<.68)}else ambience.duck(false)
 
     // props appear + special motion
     propGroup.children.forEach((obj) => {
@@ -1399,7 +1509,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     }
 
     // camera — smooth orbit + zoom; inverted-correct drag targets.
-    if (autoRotate && !dragging) thetaTarget += dt * 0.025
+    if (autoRotate && !dragging && !reducedMotion) thetaTarget += dt * 0.025
     theta = lerp(theta, thetaTarget, Math.min(1, dt * 12))
     phi = lerp(phi, phiTarget, Math.min(1, dt * 12))
     radius = lerp(radius, radiusTarget, Math.min(1, dt * 3.2))
@@ -1427,9 +1537,8 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     options.onProgress?.(100, 'Entering the world')
     buildWeather(toPreset.weather, toPreset.weatherCount)
     applyEnvironment(toPreset, Math.max(toPreset.night, userNight))
-    introStarted = true
-    options.onReady?.(handle)
-    startLoop()
+    let introSeen=false;try{introSeen=localStorage.getItem(INTRO_STORAGE_KEY)==='1'}catch{/* blocked */}
+    if(reducedMotion || introSeen)finishIntro();else startIntro(); options.onReady?.(handle); startLoop()
     // Mount once the relevant scene is ready (may already be ready).
     void sceneAssets.then(() => {
       if (disposed) return
@@ -1438,9 +1547,8 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     })
   }).catch(() => {
     if (disposed) return
-    introStarted = true
-    options.onReady?.(handle)
-    startLoop()
+    let introSeen=false;try{introSeen=localStorage.getItem(INTRO_STORAGE_KEY)==='1'}catch{/* blocked */}
+    if(reducedMotion || introSeen)finishIntro();else startIntro(); options.onReady?.(handle);startLoop()
   })
 
   // render the sky immediately behind the loading veil
@@ -1471,15 +1579,30 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       weatherOn = enabled
       if (weatherPoints) weatherPoints.visible = enabled
     },
+    chapter(n: number) {
+      const chapterIndex=Math.max(0,Math.floor(Number.isFinite(n)?n:0)); 
+      const active=prophetSceneGroup.children.find((o)=>!o.userData.leaving); if(!active){focusProphetScene(requestedProphetSceneSlug);return}; active.userData.chapter=chapterIndex
+      const focusName=PROPHET_FOCUS_NAMES[requestedProphetSceneSlug] || `${requestedProphetSceneSlug}-scene`; const named=active.getObjectByName(focusName); const pool=active.children.filter((o)=>o.name.endsWith('-scene') || o.userData.sceneTag || (o as THREE.Mesh).isMesh); const choices=pool.length?pool:active.children; const station=chapterIndex===0?(named??choices[0]):(choices[chapterIndex % Math.max(1,choices.length)]??named); if(!station){focusProphetScene(requestedProphetSceneSlug);return}
+      const local=station.position.clone();const pos=local.add(active.position); const destY=Math.max(3.2,Math.min(5.4,pos.y+2.4)); const destX=pos.x;const destZ=pos.z; const angle=Math.atan2(destX,destZ || .0001); const state={x:target.x,y:target.y,z:target.z,theta:thetaTarget,phi:phiTarget,radius:radiusTarget};chapterTween?.kill(); 
+      chapterTween=gsap.to(state,{x:destX,y:destY,z:destZ,theta:angle + (chapterIndex%3-1)*.12,phi:chapterIndex===0?1.18:1.08 + (chapterIndex%3)*.07,radius:chapterIndex===0?(requestedProphetSceneSlug==='nuh'?38:requestedProphetSceneSlug==='musa'||requestedProphetSceneSlug==='ibrahim'||requestedProphetSceneSlug==='muhammad'||requestedProphetSceneSlug==='sulayman'?30:24):26 + (chapterIndex%4)*2,duration:reducedMotion?.1:1.4,ease:'power3.inOut',onUpdate(){target.set(state.x,state.y,state.z);thetaTarget=state.theta;phiTarget=state.phi;radiusTarget=state.radius},onComplete(){chapterTween=null}})
+      idleT=0
+    },
     resetView() {
+      chapterTween?.kill();chapterTween=null
       target.set(0, CAMERA_TARGET_Y, 0)
       theta = 0.6
       thetaTarget = 0.6
       phi = 1.42
       phiTarget = 1.42
       radiusTarget = CAMERA_RADIUS
-      autoRotate = true
+      autoRotate = !reducedMotion
     },
+    setQuality(tier){ applyQuality(tier) },
+    setReducedMotion(enabled){ reducedMotion=enabled;autoRotate=!enabled;if(enabled){chapterTween?.kill();chapterTween=null;if(introStarted)finishIntro();} sceneTransitionSeconds=enabled?.3:1.5; },
+    setGardenHunt(enabled){ gardenHunt=enabled;const active=prophetSceneGroup.children.find(o=>!o.userData.leaving);if(active&&enabled&&!active.getObjectByName('prophet-hidden-detail')){const hidden=new THREE.Mesh(new THREE.SphereGeometry(.13,9,7),new THREE.MeshStandardMaterial({color:0xe4cf95,emissive:0xe4cf95,emissiveIntensity:.5,roughness:.5}));hidden.name='prophet-hidden-detail';hidden.position.set(12,.45,12);hidden.visible=false;active.add(hidden)}prophetSceneGroup.traverse(o=>{if(o.name==='prophet-hidden-detail')o.visible=false}) },
+    revealHidden(){ const hidden=prophetSceneGroup.getObjectByName('prophet-hidden-detail');if(!hidden)return false;hidden.visible=true;return true },
+    replayIntro(){ startIntro(); },
+    skipIntro(){ finishIntro(); },
     dispose() {
       disposed = true
       cancelAnimationFrame(raf)
@@ -1493,19 +1616,12 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       starMat.dispose()
       waterGeo.dispose()
       waterMat.dispose()
-      disposeWeather()
-      // merged geometry is ours to free; source GLB geometry stays cached
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh
-        if (m.isMesh && m.userData.merged) m.geometry.dispose()
-      })
-      scene.traverse((o) => {
-        const m = o as THREE.Mesh
-        if (!m.isMesh) return
-        const mats = Array.isArray(m.material) ? m.material : [m.material]
-        mats.forEach((x) => { if (x?.userData?.__cloned) x.dispose() })
-      })
-      renderer.dispose()
+      disposeWeather(); if(sceneSwitchTimer!=null)window.clearTimeout(sceneSwitchTimer);sceneSwitchTimer=null;sceneSwitchSerial++;chapterTween?.kill();chapterTween=null
+      // Dispose generated scenery, mounted clones, rendered tree + landscape;
+      // per-prophet templates are separately disposed. Source GLBs are not
+      // destroyed in the reopening module cache, but no scene resources leak.
+      disposeCachedScene(scene); prophetSceneCache.forEach(disposeCachedScene); prophetSceneCache.clear()
+      starGeo.dispose();starMat.dispose();waterGeo.dispose();waterMat.dispose();skyGeo.dispose();skyMat.dispose();glowTex.dispose();introSeed.geometry.dispose();introSeedMaterial.dispose();renderer.dispose(); renderer.renderLists.dispose()
     },
   }
 
@@ -1525,6 +1641,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   }
 
   ;(window as unknown as Record<string, unknown>).__pws = {
+    ...handle,
     scene,
     camera,
     renderer,

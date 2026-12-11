@@ -21,7 +21,7 @@ from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
-    LearningPath, QuranAyah, QuranEdition, QuranSurah,
+    LearningPath, ProphetWorldSetting, QuranAyah, QuranEdition, QuranSurah,
 )
 
 router = Router(tags=['islam'])
@@ -171,6 +171,19 @@ def _dua(d: Dua) -> dict:
 # ---------------------------------------------------------------------------
 # Hub
 # ---------------------------------------------------------------------------
+@router.get('/prophet-world/settings', auth=None)
+def prophet_world_settings(request):
+    value,_=ProphetWorldSetting.objects.get_or_create(pk=1)
+    return {
+        'islam.3d':value.islam_3d,
+        'islam.audio':value.islam_audio,
+        'islam.weather':value.islam_weather,
+        'islam.3d_intro':value.islam_3d_intro,
+        'islam.3d_quality_override':value.islam_3d_quality_override or None,
+        'islam.3d_garden_hunt':value.islam_3d_garden_hunt,
+    }
+
+
 @router.get('/modules', auth=None)
 def modules(request, audience: str = ''):
     from django.utils import timezone
@@ -777,7 +790,7 @@ PLACEMENT_LEVELS = [1, 2, 3, 4, 5, 6]
 
 
 def _placement_questions():
-    """Adaptive placement bank: 30 questions, 5 per level (guide §18)."""
+    """Adaptive placement bank: broadly covering 60 questions, 10 per level."""
     from .models import IslamQuiz
     quiz = IslamQuiz.objects.filter(
         title__icontains='placement', is_published=True).order_by('-created_at').first()
@@ -799,12 +812,19 @@ def placement_questions(request):
     except (TypeError, ValueError):
         level = 3
     level = max(1, min(6, level))
-    bank = [q for q in _placement_questions()
+    import re as _re
+    seen_raw = request.GET.get('seen') or ''
+    seen = {int(x) for x in _re.findall(r'\d+', seen_raw)}
+    all_questions = _placement_questions()
+    unseen = [q for q in all_questions if q.pk not in seen]
+    if not unseen:
+        return {'level': level, 'question': None}
+    bank = [q for q in unseen
             if getattr(q, 'difficulty', '') == f'level{level}']
     if not bank:
-        bank = _placement_questions()
-    if not bank:
-        return {'error': 'placement_unavailable'}
+        # The requested level is exhausted; draw from any level not yet seen
+        # so a single run never repeats a question.
+        bank = unseen
     q = _random.choice(bank)
     return {
         'level': level,

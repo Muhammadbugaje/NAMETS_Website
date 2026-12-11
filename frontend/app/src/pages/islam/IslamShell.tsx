@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import Icon from './Icon'
 import './islam.css'
 import './prophetsExperience.css'
@@ -19,9 +20,25 @@ const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
 /** Shared chrome for every Islam Center route. */
 export default function IslamShell() {
   // Scroll position (incl. Back restoration) is owned by Layout.
+  const { pathname } = useLocation()
+  const isStudyHub = pathname.startsWith('/islam/studyhub')
+  // The story reader is an immersive reading surface with its own top bar.
+  const isStory = pathname.startsWith('/islam/prophets/')
+  const trackRef = useRef<HTMLDivElement>(null)
+
+  // On a phone the nine tabs are wider than the screen. Bring the active
+  // tab into the middle so the current section is never hidden off-screen.
+  useEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    const active = track.querySelector<HTMLElement>('.islam-tab.is-active')
+    if (!active) return
+    const target = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2
+    track.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+  }, [pathname])
 
   return (
-    <div className="islam-app">
+    <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}`}>
       <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">
@@ -44,7 +61,7 @@ export default function IslamShell() {
       </header>
 
       <nav className="islam-tabs" aria-label="Islam Center sections">
-        <div className="islam-tabs-track">
+        <div className="islam-tabs-track" ref={trackRef}>
           {TABS.map((t) => (
             <NavLink
               key={t.to}

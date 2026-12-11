@@ -13,29 +13,34 @@ import { startAmbience } from './ambience'
 gsap.registerPlugin(ScrollTrigger)
 
 /* ============================================================ capability gate */
-export interface CapCheck { ok: boolean; reason?: string }
+export interface CapCheck { ok: boolean; reason?: string; features?: Record<string,boolean|string|null> }
 
 export async function check3DCapability(): Promise<CapCheck> {
+  let features:Record<string,boolean|string|null>={}
+  try {
+    const response=await fetch('/api/v1/islam/prophet-world/settings',{credentials:'same-origin'})
+    if(response.ok){features=await response.json();if(features['islam.3d']===false)return{ok:false,reason:'The 3D world is disabled in administration; use the 2D stories.',features}}
+  } catch { /* local/static shells retain safe defaults; other checks still apply */ }
   try {
     const c = document.createElement('canvas')
     const gl = c.getContext('webgl2') || c.getContext('webgl')
-    if (!gl) return { ok: false, reason: 'WebGL is not available in this browser.' }
+    if (!gl) return { ok: false, reason: 'WebGL is not available in this browser.', features }
   } catch {
-    return { ok: false, reason: 'WebGL is not available in this browser.' }
+    return { ok: false, reason: 'WebGL is not available in this browser.', features }
   }
   if (typeof navigator !== 'undefined') {
     const nav = navigator as Navigator & { deviceMemory?: number; hardwareConcurrency?: number; saveData?: boolean }
-    if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 2) return { ok: false, reason: 'This device reports very little RAM.' }
-    if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency < 2) return { ok: false, reason: 'Too few CPU cores for the 3D world.' }
-    if (nav.saveData) return { ok: false, reason: 'Data saving is on; the 3D world may be heavy.' }
+    if (typeof nav.deviceMemory === 'number' && nav.deviceMemory < 2) return { ok: false, reason: 'This device reports very little RAM.', features }
+    if (typeof nav.hardwareConcurrency === 'number' && nav.hardwareConcurrency < 2) return { ok: false, reason: 'Too few CPU cores for the 3D world.', features }
+    if (nav.saveData) return { ok: false, reason: 'Data saving is on; the 3D world may be heavy.', features }
   }
   if (typeof navigator !== 'undefined' && 'connection' in navigator) {
     const conn = (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
     if (conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g') {
-      return { ok: false, reason: 'Network looks slow (2G). The 3D world needs a decent connection.' }
+      return { ok: false, reason: 'Network looks slow (2G). The 3D world needs a decent connection.', features }
     }
   }
-  return { ok: true }
+  return { ok: true, features }
 }
 
 /* --------------------------------------------------------------- landing */
@@ -68,8 +73,8 @@ export function ProphetsIndex() {
       return
     }
     setStageError(null)
-    // the click is our audio gesture: begin the world's soundscape now
-    startAmbience('garden')
+    // The click is our audio gesture; administration can disable all sound.
+    if (c.features?.['islam.audio'] !== false) startAmbience('garden')
     setStageSlug(slug ?? selected)
     setStageOpen(true)
   }, [cap, selected])

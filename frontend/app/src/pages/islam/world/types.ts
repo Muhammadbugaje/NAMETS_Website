@@ -18,6 +18,14 @@ export interface WorldHandle {
   setWeather(enabled: boolean): void
   /** Ease the camera back to the establishing shot. */
   resetView(): void
+  /** Guided shot for one story chapter; user orbit always takes over. */
+  chapter(n: number): void
+  setQuality(tier: 'low' | 'medium' | 'high'): void
+  setReducedMotion(enabled: boolean): void
+  setGardenHunt(enabled: boolean): void
+  revealHidden(): boolean
+  replayIntro(): void
+  skipIntro(): void
   dispose(): void
 }
 

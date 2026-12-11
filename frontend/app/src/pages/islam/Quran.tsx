@@ -437,6 +437,8 @@ export function QuranReader() {
   const audioARef = useRef<HTMLAudioElement | null>(null)
   const audioBRef = useRef<HTMLAudioElement | null>(null)
   const activeElRef = useRef<HTMLAudioElement | null>(null)
+  const handoffRef = useRef<{ tail: HTMLAudioElement; number: number; src: string } | null>(null)
+  const handoffTimer = useRef(0)
   const [playToken, setPlayToken] = useState(0)
   const [audioTime, setAudioTime] = useState(0)
   const [audioDuration, setAudioDuration] = useState(0)
@@ -525,6 +527,71 @@ export function QuranReader() {
     for (const el of [audioARef.current, audioBRef.current]) el?.pause()
   }
 
+  /* A handoff starts the preloaded next ayah a fraction of a second before
+     the current file ends, so the two files overlap instead of leaving the
+     ~200-400 ms silence that a plain `ended` event produces. */
+  function cancelHandoff() {
+    window.clearTimeout(handoffTimer.current)
+    handoffRef.current = null
+  }
+
+  function nextSequentialAyah(current: number): number | null {
+    const range = rangeRef.current
+    if (!range) {
+      if (!autoplay) return null
+      const idx = ayahList.findIndex((a) => a.number === current)
+      return ayahList[idx + 1]?.number ?? null
+    }
+    if (current < range.to) return current + 1
+    // Never hand off across a repeated range boundary: the ended handler
+    // owns the range-pass counter and must run exactly once.
+    return null
+  }
+
+  function maybeHandoff(el: HTMLAudioElement) {
+    if (el !== activeElRef.current) return
+    if (!autoplay || paused || playback.pauseMs > 0) return
+    if (ayahRepeatLeft.current === Infinity || ayahRepeatLeft.current > 1) return
+    if (!isFinite(el.duration) || el.duration <= 0) return
+    // timeupdate fires roughly four times a second; 0.34 s leaves margin
+    // for a slow tick while still hiding the gap between files.
+    if (el.duration - el.currentTime > 0.34) return
+    const nextNumber = nextSequentialAyah(nowPlaying ?? 0)
+    if (nextNumber == null) return
+    const target = ayahList.find((a) => a.number === nextNumber)
+    if (!target) return
+    const src = reciterSrc(currentReciter(), number, target, audioBase)
+    const spare = el === audioARef.current ? audioBRef.current : audioARef.current
+    if (!spare || spare.error || spare.dataset.src !== src || spare.readyState < 2) return
+    if (handoffRef.current?.tail === el && handoffRef.current.number === nextNumber) return
+    try { spare.currentTime = 0 } catch { /* ignore */ }
+    spare.playbackRate = playback.speed
+    activeElRef.current = spare
+    handoffRef.current = { tail: el, number: nextNumber, src }
+    window.clearTimeout(handoffTimer.current)
+    // Once the old tail has finished, reuse it to preload the ayah after
+    // the one that is now playing.
+    handoffTimer.current = window.setTimeout(() => {
+      const h = handoffRef.current
+      if (!h) return
+      const idx = ayahList.findIndex((a) => a.number === h.number)
+      const after = ayahList[idx + 1]
+      if (after) {
+        const afterSrc = reciterSrc(currentReciter(), number, after, audioBase)
+        if (h.tail.dataset.src !== afterSrc) {
+          h.tail.dataset.src = afterSrc
+          h.tail.src = afterSrc
+          h.tail.preload = 'auto'
+          try { h.tail.load() } catch { /* ignore */ }
+        }
+      }
+      handoffRef.current = null
+    }, 480)
+    void spare.play().catch(() => { /* the state effect retries */ })
+    setPaused(false)
+    setNowPlaying(nextNumber)
+  }
+
   function currentReciter() {
     return reciterList.find((r) => r.id === reciter) ?? reciterList[0]
   }
@@ -563,7 +630,8 @@ export function QuranReader() {
     setAudioError('')
     if (changed) { setAudioTime(0); setAudioDuration(0) }
     if (paused) {
-      el.pause()
+      pauseAllAudio()
+      cancelHandoff()
     } else {
       el.play().catch(() => {
         setAudioError('Recitation could not start here — check your connection, or try another reciter.')
@@ -575,7 +643,8 @@ export function QuranReader() {
     const idx = ayahList.findIndex((x) => x.number === nowPlaying)
     const nextAyah = ayahList[idx + 1]
     const spare = el === a ? b : a
-    if (nextAyah) {
+    const tailStillPlaying = handoffRef.current?.tail === spare && !spare.ended
+    if (nextAyah && !tailStillPlaying) {
       const nextSrc = reciterSrc(currentReciter(), number, nextAyah, audioBase)
       if (spare.dataset.src !== nextSrc) {
         spare.pause()
@@ -602,6 +671,7 @@ export function QuranReader() {
   useEffect(() => {
     if (surahAudioRef.current === number) return
     surahAudioRef.current = number
+    cancelHandoff()
     window.clearTimeout(pauseTimer.current)
     pauseAllAudio()
     activeElRef.current = null
@@ -612,6 +682,7 @@ export function QuranReader() {
   }, [number])
 
   function playAyah(a: any, auto = false) {
+    cancelHandoff()
     if (nowPlaying === a.number) {
       window.clearTimeout(pauseTimer.current)
       setPaused((p) => !p)
@@ -663,6 +734,7 @@ export function QuranReader() {
   }
 
   function stopPlayback() {
+    cancelHandoff()
     window.clearTimeout(pauseTimer.current)
     rangeRef.current = null
     ayahRepeatLeft.current = 1
@@ -1630,6 +1702,7 @@ export function QuranReader() {
             if (e.currentTarget === activeElRef.current) {
               setAudioTime(e.currentTarget.currentTime || 0)
               setAudioDuration(e.currentTarget.duration || 0)
+              maybeHandoff(e.currentTarget)
             }
           }}
           onLoadedMetadata={(e) => {
@@ -1645,6 +1718,7 @@ export function QuranReader() {
             if (e.currentTarget === activeElRef.current) {
               setAudioTime(e.currentTarget.currentTime || 0)
               setAudioDuration(e.currentTarget.duration || 0)
+              maybeHandoff(e.currentTarget)
             }
           }}
           onLoadedMetadata={(e) => {
@@ -2015,6 +2089,7 @@ export function QuranReader() {
                                       onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
                             ))}
                           </div>
+                          <p className="quran-playback-hint">Straight means gapless: the next ayah is already buffered and starts before this one ends.</p>
                           <div className="qc-seg qc-seg-wrap" role="group" aria-label="Repeat each ayah" style={{ marginTop: 6 }}>
                             {([[1, 'Ayah 1×'], [2, '2×'], [3, '3×'], [0, 'Loop']] as const).map(([v, l]) => (
                               <button key={v} type="button" aria-pressed={playback.repeatAyah === v}

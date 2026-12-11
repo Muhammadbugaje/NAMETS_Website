@@ -250,22 +250,21 @@ export function UnitPage() {
   }
 
   return (
-    <div className="islam-fade" style={{ maxWidth: 860, margin: '0 auto' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, fontSize: 13 }}>
-        <Link to="/islam/learn" style={{ color: 'var(--is-muted)', textDecoration: 'none' }}>Learn</Link>
-        <span style={{ color: 'var(--is-faint)' }}>/</span>
-        <Link to={`/islam/${l.module.slug}`} style={{ color: 'var(--is-muted)', textDecoration: 'none' }}>{l.module.title}</Link>
-        <span style={{ color: 'var(--is-faint)' }}>/</span>
-        <span style={{ fontWeight: 600 }}>{l.title}</span>
-      </div>
+    <div className="islam-fade lesson-shell">
+      <nav className="lesson-crumbs" aria-label="Breadcrumb">
+        <Link to="/islam/learn">Learn</Link>
+        <span aria-hidden="true">/</span>
+        <Link to={`/islam/${l.module.slug}`}>{l.module.title}</Link>
+        <span aria-hidden="true">/</span>
+        <b>{l.title}</b>
+      </nav>
 
-      <header style={{ marginBottom: 22 }}>
-        <span className="islam-hero-kicker">{l.content_type} · {l.est_minutes} min</span>
-        <h2 style={{ fontFamily: 'Merriweather, Georgia, serif', fontSize: 30, lineHeight: 1.2, margin: '8px 0 10px' }}>
-          {l.title}
-        </h2>
-        {l.summary && <p className="islam-lede">{l.summary}</p>}
-        <div className="islam-chip-row" style={{ marginTop: 14 }}>
+      <header className="lesson-hero">
+        <span className="lesson-hero-ar" aria-hidden="true">اقرأ</span>
+        <span className="lesson-hero-kicker">{l.content_type} · {l.est_minutes} min read · NAMETS Study Hub</span>
+        <h1>{l.title}</h1>
+        {l.summary && <p className="lesson-hero-lede">{l.summary}</p>}
+        <div className="islam-chip-row lesson-hero-chips">
           {done && <span className="islam-chip accent"><Icon name="check" size={12} /> Completed</span>}
           {progress && <span className="islam-chip">{progress.xp} XP · level {progress.level}</span>}
           {progress && <span className="islam-chip">{progress.streak}-day streak</span>}
@@ -275,13 +274,16 @@ export function UnitPage() {
             </span>
           ))}
         </div>
-        <div style={{ marginTop: 16 }}>
-          <ListenButton className="islam-btn ghost" label="Narrate this lesson" text={narrationText} />
+        <div className="lesson-hero-actions">
+          <ListenButton className="islam-btn ghost light" label="Narrate this lesson" text={narrationText} />
+          <Link to={`/islam/${l.module.slug}`} className="islam-btn ghost light">
+            <Icon name="arrow-left" size={15} /> All lessons in this module
+          </Link>
         </div>
       </header>
 
       {l.body_md && (
-        <section className="islam-card" style={{ padding: '26px 30px', marginBottom: 18 }}>
+        <section className="islam-card lesson-body-card">
           <Markdown text={l.body_md} />
         </section>
       )}

@@ -11770,9 +11770,27 @@ html[data-theme='dark'] .quran-rail.is-open .quran-rail-head .islam-input {
 
 /* ------------------------------------------------------ personalised loader */
 .nm-loader {
+  position: fixed; inset: 0; z-index: 900;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 18px; min-height: 340px; padding: 44px 22px 36px; text-align: center;
+  gap: 18px; min-height: 100dvh; padding: 44px 22px 36px; text-align: center;
+  overflow: auto;
+  background:
+    radial-gradient(720px 420px at 12% 0%, rgba(200,169,81,.22), transparent 62%),
+    radial-gradient(760px 520px at 100% 22%, rgba(22,110,78,.16), transparent 62%),
+    linear-gradient(160deg, #fdfaf3 0%, #f1f5ef 54%, #e6efe8 100%);
   opacity: 0; transition: opacity .28s ease;
+}
+.nm-loader::before {
+  content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .55;
+  background-image: radial-gradient(rgba(169,133,58,.26) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(ellipse at 50% 42%, transparent 34%, #000 78%);
+}
+html[data-theme='dark'] .nm-loader {
+  background:
+    radial-gradient(720px 420px at 12% 0%, rgba(200,169,81,.14), transparent 62%),
+    radial-gradient(760px 520px at 100% 22%, rgba(53,192,138,.12), transparent 62%),
+    linear-gradient(160deg, #081e16 0%, #0b2419 54%, #06160f 100%);
 }
 .nm-loader.is-shown { opacity: 1; }
 .nm-loader-badge {
@@ -11858,7 +11876,7 @@ html[data-theme='dark'] .nm-loader-dots span { background: #3a4d43; }
 html[data-theme='dark'] .nm-loader-dots span:nth-child(2) { background: #d8bc74; }
 
 @media (max-width: 520px) {
-  .nm-loader { min-height: 300px; padding: 36px 18px 28px; }
+  .nm-loader { min-height: 100dvh; padding: 36px 18px 28px; }
   .nm-loader-badge { width: 96px; height: 96px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -11873,3 +11891,10 @@ html[data-theme='dark'] .nm-loader-dots span:nth-child(2) { background: #d8bc74;
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) { .route-fade { animation: none; } }
+
+/* Gapless explanation in the Qur'an console. */
+.quran-playback-hint {
+  margin: 7px 0 2px; font-size: 10.5px; line-height: 1.5;
+  color: rgba(242, 247, 242, .58);
+}
+html[data-theme='light'] .quran-playback-hint { color: rgba(20, 45, 34, .58); }

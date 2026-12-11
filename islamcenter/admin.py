@@ -6,7 +6,7 @@ from .models import (
     Enrollment, Hadith, HadithChapter, HadithCollection, HifzPortion, HifzReview,
     IslamAuditLog, IslamBlock, IslamEditor, IslamMedia, IslamModule, IslamQuestion,
     IslamQuiz, IslamQuizAttempt, IslamSource, IslamUnit, LearningPath, PathModule,
-    QuranAyah, QuranEdition, QuranSurah, QuranTafsir, QuranTranslation, Streak,
+    ProphetWorldSetting, QuranAyah, QuranEdition, QuranSurah, QuranTafsir, QuranTranslation, Streak,
     UnitProgress, UserBadge, UserLevel, XPTransaction,
 )
 
@@ -20,6 +20,13 @@ class ReadOnlyAdmin(admin.ModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+@admin.register(ProphetWorldSetting)
+class ProphetWorldSettingAdmin(admin.ModelAdmin):
+    list_display=('islam_3d','islam_audio','islam_weather','islam_3d_intro','islam_3d_quality_override','islam_3d_garden_hunt')
+    def has_add_permission(self,request): return not ProphetWorldSetting.objects.exists()
+    def has_delete_permission(self,request,obj=None): return False
 
 
 @admin.register(IslamModule)

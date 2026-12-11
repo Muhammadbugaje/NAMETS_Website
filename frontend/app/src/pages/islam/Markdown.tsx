@@ -30,8 +30,24 @@ export default function Markdown({ text, className }: { text: string; className?
   const nodes: ReactNode[] = []
   let list: string[] = []
   let para: string[] = []
+  let quote: string[] = []
   let key = 0
 
+  const flushQuote = () => {
+    if (!quote.length) return
+    nodes.push(
+      <blockquote key={`q${key++}`}>
+        {quote.map((q, idx) => {
+          const isArabic = q.startsWith('[ar] ')
+          const text = isArabic ? q.slice(5) : q
+          return isArabic
+            ? <p key={idx} className="md-ar" dir="rtl" lang="ar">{inline(text, `q${key}-${idx}`)}</p>
+            : <p key={idx}>{inline(text, `q${key}-${idx}`)}</p>
+        })}
+      </blockquote>,
+    )
+    quote = []
+  }
   const flushPara = () => {
     if (!para.length) return
     const joined = para.join(' ').trim()
@@ -50,17 +66,18 @@ export default function Markdown({ text, className }: { text: string; className?
 
   for (const raw of lines) {
     const line = raw.trimEnd()
-    if (!line.trim()) { flushPara(); flushList(); continue }
-    if (line.startsWith('### ')) { flushPara(); flushList(); nodes.push(<h4 key={`h${key++}`}>{inline(line.slice(4), `h${key}`)}</h4>); continue }
-    if (line.startsWith('## ')) { flushPara(); flushList(); nodes.push(<h3 key={`h${key++}`}>{inline(line.slice(3), `h${key}`)}</h3>); continue }
-    if (line.startsWith('# ')) { flushPara(); flushList(); nodes.push(<h2 key={`h${key++}`}>{inline(line.slice(2), `h${key}`)}</h2>); continue }
-    if (line.startsWith('> ')) { flushPara(); flushList(); nodes.push(<blockquote key={`q${key++}`}>{inline(line.slice(2), `q${key}`)}</blockquote>); continue }
-    if (/^[-*] /.test(line)) { flushPara(); list.push(line.slice(2)); continue }
-    flushList()
+    if (!line.trim()) { flushPara(); flushList(); flushQuote(); continue }
+    if (line.startsWith('### ')) { flushPara(); flushList(); flushQuote(); nodes.push(<h4 key={`h${key++}`}>{inline(line.slice(4), `h${key}`)}</h4>); continue }
+    if (line.startsWith('## ')) { flushPara(); flushList(); flushQuote(); nodes.push(<h3 key={`h${key++}`}>{inline(line.slice(3), `h${key}`)}</h3>); continue }
+    if (line.startsWith('# ')) { flushPara(); flushList(); flushQuote(); nodes.push(<h2 key={`h${key++}`}>{inline(line.slice(2), `h${key}`)}</h2>); continue }
+    if (line.startsWith('> ')) { flushPara(); flushList(); quote.push(line.slice(2)); continue }
+    if (/^[-*] /.test(line)) { flushPara(); flushQuote(); list.push(line.slice(2)); continue }
+    flushList(); flushQuote()
     para.push(line.trim())
   }
   flushPara()
   flushList()
+  flushQuote()
 
   return <div className={className ? `islam-md ${className}` : 'islam-md'}>{nodes}</div>
 }

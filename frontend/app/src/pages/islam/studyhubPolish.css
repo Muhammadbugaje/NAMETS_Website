@@ -273,9 +273,12 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 .sh-hero h2 em {
   font-style: italic; font-weight: 900;
   color: transparent;
-  background: linear-gradient(100deg, #a9853a 0%, #c8a951 45%, #8a6a1a 100%);
+  background: linear-gradient(100deg, #8a6a1a 0%, #c8a951 25%, #f3e3ae 42%, #a9853a 60%, #8a6a1a 100%);
+  background-size: 220% 100%;
   -webkit-background-clip: text; background-clip: text;
+  animation: shGoldSweep 8s ease-in-out infinite alternate;
 }
+@keyframes shGoldSweep { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
 .sh-hero-lede {
   max-width: 58ch; margin: 0 0 22px;
   font-size: clamp(14.5px, 1.35vw, 16.5px); line-height: 1.72; color: #516158;
@@ -720,9 +723,10 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 .sh-library-card {
   position: relative; overflow: hidden;
   display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
-  padding: 16px 16px 15px; border-radius: 18px; text-decoration: none;
+  min-height: 124px;
+  padding: 18px 17px 16px; border-radius: 18px; text-decoration: none;
   border: 1px solid var(--lib-border, rgba(15,61,46,.14));
-  background: linear-gradient(160deg, var(--lib-bg, rgba(255,255,255,.6)), rgba(255,255,255,.36));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lib-ink) 13%, #fff), color-mix(in srgb, var(--lib-ink) 4%, #fff));
   transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
 }
 .sh-library-card > svg { position: absolute; z-index: 2; top: 14px; right: 13px; color: var(--lib-ink, #0f3d2e); opacity: .55; }
@@ -743,7 +747,7 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 }
 .sh-library-card strong { font-size: 14px; color: var(--lib-ink, #0f3d2e); letter-spacing: -.01em; }
 .sh-library-card small { font-size: 11px; line-height: 1.4; color: var(--is-muted); }
-.sh-library-card:hover { transform: translateY(-3px); box-shadow: 0 18px 34px -22px rgba(15,61,46,.4); border-color: var(--lib-ink, #0f3d2e); }
+.sh-library-card:hover { transform: translateY(-4px); box-shadow: 0 22px 40px -22px color-mix(in srgb, var(--lib-ink) 45%, transparent); border-color: var(--lib-ink, #0f3d2e); }
 .sh-library-quran { --lib-bg: rgba(124,99,184,.10); --lib-chip: rgba(124,99,184,.16); --lib-ink: #5b3f96; }
 .sh-library-hadith { --lib-bg: rgba(45,151,160,.10); --lib-chip: rgba(45,151,160,.16); --lib-ink: #106d76; }
 .sh-library-prophets { --lib-bg: rgba(185,134,56,.12); --lib-chip: rgba(185,134,56,.18); --lib-ink: #8a5a14; }
@@ -813,6 +817,11 @@ html[data-theme='dark'] .sh-hero {
   border-color: rgba(200,220,208,.14);
 }
 html[data-theme='dark'] .sh-hero h2 { color: #e9f0ea; }
+html[data-theme='dark'] .sh-hero-calligraphy {
+  opacity: .35;
+  background: linear-gradient(120deg, rgba(216, 188, 116, .16), rgba(31, 138, 98, .12));
+  -webkit-background-clip: text; background-clip: text;
+}
 html[data-theme='dark'] .sh-hero-lede { color: #a9b8af; }
 html[data-theme='dark'] .sh-eyebrow { color: #d8bc74; }
 html[data-theme='dark'] .sh-stats > span { background: rgba(255,255,255,.06); border-color: rgba(200,220,208,.14); color: #c3d0c8; }
@@ -928,10 +937,16 @@ html[data-theme='dark'] .sh-placement-signin p { color: #a9b8af; }
   .sh-stats > span small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sh-aurora i, .sh-spark-field b, .sh-cta-shine, .sh-eyebrow > i { animation: none !important; }
+  .sh-aurora i, .sh-spark-field b, .sh-cta-shine, .sh-eyebrow > i, .sh-hero h2 em { animation: none !important; }
   .sh-marquee-track { animation: none !important; transform: none !important; }
   .sh-hero-calligraphy { animation: none !important; }
   .sh-node { animation: none !important; }
   .sh-level-hero::after { animation: none !important; display: none; }
   .sh-level-card, .sh-library-card, .sh-node-ring, .sh-cta { transition: none !important; }
+}
+
+/* The floating guide dock otherwise covers the bottom-right action card on
+   phones. The hub's own CTAs are always on screen, so hide it while open. */
+@media (max-width: 720px) {
+  body.studyhub-immersive .guide-dock { display: none !important; }
 }

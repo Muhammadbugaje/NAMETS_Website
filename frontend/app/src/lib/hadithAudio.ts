@@ -127,8 +127,68 @@ export function chunksOf(text: string, maxLen = 190): string[] {
   return out.length ? out : [text]
 }
 
+/* TTS engines read English transliterations of Arabic names unevenly.
+   This lexicon feeds the voice a consistent phonetic spelling while the
+   reader keeps the proper spelling on screen. */
+const PRONUNCIATION: Array<[RegExp, string]> = [
+  [/\bMuhammad\b/g, 'Mohammad'],
+  [/\bMusa\b/g, 'Moo-sah'],
+  [/\bIsa\b/g, 'Ee-sah'],
+  [/\bNuh\b/g, 'Nooh'],
+  [/\bHud\b/g, 'Hood'],
+  [/\bSalih\b/g, 'Saalih'],
+  [/\bIbrahim\b/g, 'Ibraaheem'],
+  [/\bIsmail\b/g, 'Ismaa-eel'],
+  [/\bIshaq\b/g, 'Ishaaq'],
+  [/\bYaqub\b/g, 'Yaaqoob'],
+  [/\bYusuf\b/g, 'Yoosuf'],
+  [/\bAyyub\b/g, 'Ayy-oob'],
+  [/\bYunus\b/g, 'Yoonus'],
+  [/\bDawud\b/g, 'Daawood'],
+  [/\bSulayman\b/g, 'Sulaymaan'],
+  [/\bZakariyya\b/g, 'Zakariyyaa'],
+  [/\bYahya\b/g, 'Yahyā'],
+  [/\bIlyas\b/g, 'Ilyaas'],
+  [/\bAlyasa\b/g, 'Alyasaa'],
+  [/\bDhul-Kifl\b/g, 'Dhul Kifl'],
+  [/\bFir'awn\b/g, 'Fir-own'],
+  [/\bPharaoh\b/g, 'Fair-oh'],
+  [/\bBani Isra'il\b/g, 'Banee Israa-eel'],
+  [/\bIsra'il\b/g, 'Israa-eel'],
+  [/\bTawrah\b/g, 'Taw-rah'],
+  [/\bZabur\b/g, 'Zaboor'],
+  [/\bInjil\b/g, 'In-jeel'],
+  [/\bShaytan\b/g, 'Shay-taan'],
+  [/\bJibril\b/g, 'Jibreel'],
+  [/\bMika'il\b/g, 'Mikaa-eel'],
+  [/\bMadyan\b/g, 'Mad-yan'],
+  [/\bQuraysh\b/g, 'Qooraysh'],
+  [/\bKa'bah\b/g, 'Kaaba'],
+  [/\bSafa\b/g, 'Safaa'],
+  [/\bMarwa\b/g, 'Marwaa'],
+  [/\bZamzam\b/g, 'Zam-zam'],
+  [/\bArafah\b/g, 'Arafah'],
+  [/\bRamadan\b/g, 'Ramadhaan'],
+  [/\bQur'an\b/g, 'Qur-aan'],
+  [/\bQuran\b/g, 'Qur-aan'],
+  [/\bSurah\b/g, 'Soorah'],
+  [/\bAyah\b/g, 'Ayah'],
+  [/\bHadith\b/g, 'Hadeeth'],
+  [/\bSunnah\b/g, 'Sunnah'],
+  [/\bZakat\b/g, 'Zakaat'],
+  [/\bSalah\b/g, 'Salaah'],
+  [/\bDu'a\b/g, 'Doo-aa'],
+]
+
+function narratable(text: string): string {
+  let out = text
+  for (const [re, say] of PRONUNCIATION) out = out.replace(re, say)
+  return out
+}
+
 function ttsUrl(voice: NarrationVoice, text: string): string {
-  return `/api/tts?lang=${voice.lang}&voice=${encodeURIComponent(voice.id)}&text=${encodeURIComponent(text)}`
+  const spoken = voice.lang === 'en' ? narratable(text) : text
+  return `/api/tts?lang=${voice.lang}&voice=${encodeURIComponent(voice.id)}&text=${encodeURIComponent(spoken)}`
 }
 
 function speakViaBrowser(voice: NarrationVoice, text: string, rate: number, onDone?: () => void) {
@@ -137,12 +197,17 @@ function speakViaBrowser(voice: NarrationVoice, text: string, rate: number, onDo
   let i = 0
   const next = () => {
     if (i >= parts.length) { onDone?.(); return }
-    const u = new SpeechSynthesisUtterance(parts[i])
+    const u = new SpeechSynthesisUtterance(voice.lang === 'en' ? narratable(parts[i]) : parts[i])
     i += 1
     u.lang = voice.ttsLocale
     u.rate = rate
+    u.pitch = voice.lang === 'en' ? 0.94 : 1
     const voices = window.speechSynthesis.getVoices()
-    const v = voices.find((x) => x.lang?.toLowerCase().startsWith(voice.lang))
+    const pool = voices.filter((x) => x.lang?.toLowerCase().startsWith(voice.lang))
+    const preferred = voice.lang === 'en'
+      ? pool.find((x) => /daniel|arthur|oliver|ryan|guy|male|google uk english male/i.test(x.name))
+      : pool[0]
+    const v = preferred ?? pool[0]
     if (v) u.voice = v
     u.onend = next
     u.onerror = next

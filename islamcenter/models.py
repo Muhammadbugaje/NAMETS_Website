@@ -18,6 +18,21 @@ from django.utils import timezone
 # ---------------------------------------------------------------------------
 # Content spine
 # ---------------------------------------------------------------------------
+class ProphetWorldSetting(models.Model):
+    """Singleton admin switches for the Tree of the Prophets 3D world."""
+    islam_3d = models.BooleanField(default=True, verbose_name='islam.3d — whole 3D world')
+    islam_audio = models.BooleanField(default=True, verbose_name='islam.audio — all sound in 3D world')
+    islam_weather = models.BooleanField(default=True, verbose_name='islam.weather — rain, dust, lightning')
+    islam_3d_intro = models.BooleanField(default=True, verbose_name='islam.3d_intro — seed-to-tree intro')
+    islam_3d_quality_override = models.CharField(max_length=12,blank=True,default='',choices=[('','Automatic'),('low','Low'),('medium','Medium'),('high','High')], verbose_name='islam.3d_quality_override')
+    islam_3d_garden_hunt = models.BooleanField(default=False, verbose_name='islam.3d_garden_hunt — optional hidden object')
+
+    class Meta: verbose_name = 'Prophet world setting'; verbose_name_plural='Prophet world setting'
+    def __str__(self): return 'Prophet world feature switches'
+    def save(self,*args,**kwargs):
+        self.pk=1;return super().save(*args,**kwargs)
+
+
 class IslamMedia(models.Model):
     KIND_IMAGE = 'image'
     KIND_AUDIO = 'audio'

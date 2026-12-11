@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import type { WorldHandle } from './types'
+import { PROPHETS } from '../prophetsData'
+import { storyMeta } from '../storyManifest'
+import { assetUrl } from '../storyLoader'
 
 interface Props {
   scene: string
@@ -73,9 +76,11 @@ export default function ProphetWorld({ scene, prophetSlug, activeIndex, onReady,
 
   if (loadError) {
     return (
-      <div className="pws-fallback" role="alert">
-        <strong>The 3D world could not start.</strong>
-        <span>{loadError}</span>
+      <div className="pws-fallback pws-fallback-2d" role="alert">
+        <div className="pws-fallback-intro"><strong>The 3D world could not start — here is the illustrated 2D version.</strong><span>{loadError}</span></div>
+        <div className="pws-fallback-grid" aria-label="Twenty-five prophet story cards">
+          {[...PROPHETS].sort((a,b)=>a.order-b.order).map((p,i)=>{const meta=storyMeta(p.slug);const cover=meta?.cover || '/art/photos/garden.jpg';return <article key={p.slug} className={prophetSlug===p.slug?'is-active':''}><img src={assetUrl(cover)} alt="" loading="lazy"/><div><span>{String(p.order).padStart(2,'0')}</span><h2>{p.name_en} <em dir="rtl">{p.name_ar}</em></h2><p>{p.tagline}</p><small>{meta?.chapters.length??0} chapters · sourced story + scene</small><nav><button type="button" onClick={()=>cb.current.onNodePick?.(i)}>Show scene details</button><a href={`/islam/prophets/${p.slug}`}>Read story →</a></nav></div></article>})}
+        </div>
       </div>
     )
   }

@@ -27,6 +27,7 @@ interface PlacementState {
   asked: number
   perLevel: Record<number, { correct: number; total: number }>
   current: { id: number; text: string; options: string[]; order: number } | null
+  seen: number[]
   done: boolean
   placed: number | null
   nextLevel: number | null
@@ -121,6 +122,12 @@ export function StudyHubPage() {
   }, [paths.data])
 
   const completedUnits = useMemo(() => new Set(progress.data?.completed_units ?? []), [progress.data])
+  // The floating guide sits over the level action buttons on a phone; the
+  // hub has its own full-width CTAs, so clear the corner while it is open.
+  useEffect(() => {
+    document.body.classList.add('studyhub-immersive')
+    return () => document.body.classList.remove('studyhub-immersive')
+  }, [])
   const [levelUnits, setLevelUnits] = useState<Record<string, number[]>>({})
   const [levelPreview, setLevelPreview] = useState<Record<string, string[]>>({})
   useEffect(() => {
@@ -422,7 +429,7 @@ export function StudyHubPage() {
 function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
   const reduce = useReducedMotion()
   const [st, setSt] = useState<PlacementState>({
-    level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null, nextLevel: null,
+    level: 3, asked: 0, perLevel: {}, current: null, seen: [], done: false, placed: null, nextLevel: null,
   })
   const [picked, setPicked] = useState<number | null>(null)
   const [revealed, setRevealed] = useState<{ correct: boolean; correctIndex: number; explanation: string } | null>(null)
@@ -443,12 +450,12 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
     runRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [st.current?.id, st.asked])
 
-  async function fetchQ(level: number, perLevel: PlacementState['perLevel'], asked: number) {
+  async function fetchQ(level: number, perLevel: PlacementState['perLevel'], asked: number, seen: number[]) {
     setBusy(true); setError(''); setPicked(null); setRevealed(null)
     try {
-      const r = await apiIslam.placementQuestion(level)
+      const r = await apiIslam.placementQuestion(level, seen)
       if (!r.question) throw new Error('no questions')
-      setSt({ level, asked, perLevel, current: r.question, done: false, placed: null, nextLevel: null })
+      setSt({ level, asked, perLevel, current: r.question, seen: [...seen, r.question.id], done: false, placed: null, nextLevel: null })
     } catch (e) {
       setError('Placement questions are not seeded yet — run seed_study_hub.')
       setSt((s) => ({ ...s, current: null, done: true }))
@@ -457,7 +464,7 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
   }
 
   useEffect(() => {
-    if (!st.current && !st.done && st.asked === 0) void fetchQ(3, {}, 0)
+    if (!st.current && !st.done && st.asked === 0) void fetchQ(3, {}, 0, [])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -483,7 +490,7 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
 
   function nextQuestion() {
     if (!st.nextLevel || st.done) return
-    void fetchQ(st.nextLevel, st.perLevel, st.asked)
+    void fetchQ(st.nextLevel, st.perLevel, st.asked, st.seen)
   }
 
   if (error && !st.current) return <p className="studyhub-error" role="alert">{error}</p>
@@ -504,7 +511,7 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
         <div className="studyhub-row">
           <Link to={`/islam/learn/study-level-${lvl}`} className="islam-btn primary">Start Level {lvl}: {LEVEL_META[lvl]?.name}</Link>
           <button type="button" className="islam-btn ghost"
-                  onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, done: false, placed: null, nextLevel: null }); void fetchQ(3, {}, 0) }}>
+                  onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, seen: [], done: false, placed: null, nextLevel: null }); void fetchQ(3, {}, 0, []) }}>
             Retake placement
           </button>
         </div>
