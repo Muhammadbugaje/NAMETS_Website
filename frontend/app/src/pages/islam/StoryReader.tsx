@@ -278,7 +278,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
         <i style={{ width: `${currentRatio * 100}%` }} aria-hidden="true" />
       </div>
       <div className="qc-times">
-        <span>{Math.round(currentRatio * 100)}%</span>
+        <span>{playing && currentRatio === 0 ? 'Preparing voice…' : `${Math.round(currentRatio * 100)}%`}</span>
         <span>Passage {paraIdx + 1} / {paraCount}</span>
         <span>{chapter?.minutes ?? 0} min chapter</span>
       </div>

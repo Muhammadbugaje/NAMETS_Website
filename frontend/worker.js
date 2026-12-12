@@ -522,14 +522,24 @@ export default {
             speaker: voice.slice('aura-'.length),
             encoding: 'mp3',
           });
-          const body = await new Response(stream).arrayBuffer();
-          const resp = new Response(body, {
-            headers: {
-              'content-type': 'audio/mpeg',
-              'cache-control': 'public, max-age=86400',
-              'access-control-allow-origin': '*',
-            },
-          });
+          const headers = {
+            'content-type': 'audio/mpeg',
+            'cache-control': 'public, max-age=86400',
+            'access-control-allow-origin': '*',
+          };
+          /* Aura generates audio in real time. Buffer-then-reply meant 6–30s
+           * of silence before the first word, so stream the bytes to the
+           * client as they arrive and tee a copy into the edge cache. */
+          if (stream && typeof stream.tee === 'function') {
+            const [toClient, toCache] = stream.tee();
+            ctx.waitUntil(
+              new Response(toCache).arrayBuffer()
+                .then((body) => edge.put(cacheKey, new Response(body, { headers })))
+                .catch(() => { /* a missed cache fill only costs one repeat run */ })
+            );
+            return new Response(toClient, { headers });
+          }
+          const resp = new Response(stream, { headers });
           ctx.waitUntil(edge.put(cacheKey, resp.clone()));
           return resp;
         } catch (e) {

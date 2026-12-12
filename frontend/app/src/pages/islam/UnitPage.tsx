@@ -37,6 +37,23 @@ const DEDICATED: Record<string, string> = {
   duas: '/islam/duas',
 }
 
+/** Turn lesson markdown into prose the narrator can read: no heading marks,
+ *  no source labels, no Arabic glyphs (the English translation follows them). */
+function speakable(input: string): string {
+  return input
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\[ar\]/gi, ' ')
+    .replace(/\[[QHTC]\]/g, ' ')
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, ' ')
+    .replace(/[·•]/g, ', ')
+    .replace(/[#*_>`|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function UnitPage() {
   const { moduleSlug = '', unitSlug = '' } = useParams()
   const lesson = useCachedData(
@@ -79,45 +96,38 @@ export function UnitPage() {
   /* Every hook below must run on both the loading and the loaded render:
      an early return above them changes the hook count and React throws
      "Rendered more hooks than during the previous render" on a cold load. */
-  const narrationText = l ? [
-    l.title,
-    l.summary,
-    l.body_md,
-    ...l.blocks.map((b) => {
-      if (b.kind === 'ayah' && b.ayahs?.length) {
-        return b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
-      }
-      if (b.kind === 'hadith' && b.hadith) return b.hadith.translation || ''
-      if (b.kind === 'dua' && b.dua) return [b.dua.title, b.dua.translation].filter(Boolean).join('. ')
-      const p = b.payload || {}
-      return [p.text, p.content_summary, p.body, p.md].find(
-        (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
-    }),
-  ].filter(Boolean).join('\n\n') : ''
+  const narrationPreface = l
+    ? speakable([l.title, l.summary, l.body_md].filter(Boolean).join('\n\n'))
+    : ''
 
   /* Map each narration chunk to the block it lives in, so we can highlight
    * + scroll to the right place as the voice reads. */
-  const blockTexts = l ? l.blocks.map((b) => {
-    if (b.kind === 'ayah' && b.ayahs?.length) {
-      return b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
-    }
-    if (b.kind === 'hadith' && b.hadith) return b.hadith.translation || ''
-    if (b.kind === 'dua' && b.dua) return [b.dua.title, b.dua.translation].filter(Boolean).join('. ')
-    const p = b.payload || {}
-    return [p.text, p.content_summary, p.body, p.md].find(
-      (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
-  }) : []
+  const blockTexts = l ? l.blocks.map((b) => speakable(
+    b.kind === 'ayah' && b.ayahs?.length
+      ? b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
+      : b.kind === 'hadith' && b.hadith
+        ? b.hadith.translation || ''
+        : b.kind === 'dua' && b.dua
+          ? [b.dua.title, b.dua.translation].filter(Boolean).join('. ')
+          : (() => {
+              const p = b.payload || {}
+              return [p.text, p.content_summary, p.body, p.md].find(
+                (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
+            })(),
+  )) : []
+  const narrationText = [narrationPreface, ...blockTexts].filter(Boolean).join('\n\n')
   const blockBoundaries = useMemo(() => {
     const out: { start: number; end: number; blockId: number }[] = []
-    let pos = 0
+    let pos = narrationPreface.length ? narrationPreface.length + 2 : 0
     ;(l?.blocks ?? []).forEach((b, i) => {
-      const id = b.id ?? i
       const text = blockTexts[i] ?? ''
+      if (!text) return
+      const id = b.id ?? i
       out.push({ start: pos, end: pos + text.length, blockId: id })
-      pos += text.length + 1 // +1 for the '\n\n' separator
+      pos += text.length + 2 // +2 for the '\n\n' separator
     })
     return out
-  }, [l, blockTexts])
+  }, [l, blockTexts, narrationPreface])
 
   const [narrating, setNarrating] = useState(false)
   const [narratingBlock, setNarratingBlock] = useState<number | null>(null)
@@ -496,7 +506,11 @@ export function UnitPage() {
               <p className="sh-narrate-text">
                 {narrationText.length > 900 ? narrationText.slice(0, 900) + '…' : narrationText}
               </p>
-              {narratingBlock != null && (
+              {narratingBlock == null ? (
+                <p className="sh-narrate-hint" style={{ marginTop: 10, fontSize: 11.5, color: 'var(--is-faint)' }}>
+                  Preparing the voice… the first line begins in a few seconds.
+                </p>
+              ) : (
                 <p className="sh-narrate-hint" style={{ marginTop: 10, fontSize: 11.5, color: 'var(--is-faint)' }}>
                   Reading: <strong>block {narratingBlock}</strong> — highlight follows above.
                 </p>

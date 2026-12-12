@@ -42,13 +42,16 @@ export const ARABIC_VOICES: NarrationVoice[] = [
 
 export const ENGLISH_VOICES: NarrationVoice[] = [
   // TV-documentary grade voices (Deepgram Aura-2 via the Worker [ai] binding).
-  { id: 'aura-orion', label: 'Orion · Deepgram Aura — documentary baritone', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 900 },
-  { id: 'aura-atlas', label: 'Atlas · Deepgram Aura — warm elder', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 900 },
-  { id: 'aura-arcas', label: 'Arcas · Deepgram Aura — bright storyteller', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 900 },
-  { id: 'aura-zeus', label: 'Zeus · Deepgram Aura — gravitas', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 900 },
-  { id: 'en-google-us', label: 'English · Google US (fallback)', lang: 'en', ttsLocale: 'en-US', provider: 'google' },
-  { id: 'en-google-uk', label: 'English · Google UK (fallback)', lang: 'en', ttsLocale: 'en-GB', provider: 'google' },
-  { id: 'en-google-au', label: 'English · Australian (fallback)', lang: 'en', ttsLocale: 'en-AU', provider: 'google' },
+  // Aura generates audio at roughly real time, so 900-character chunks meant
+  // a 30–60 second silence before the first word. Keep each chunk short and
+  // prefetch the next one while the current sentence plays.
+  { id: 'aura-orion', label: 'Orion · Deepgram Aura — documentary baritone', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
+  { id: 'aura-atlas', label: 'Atlas · Deepgram Aura — warm elder', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
+  { id: 'aura-arcas', label: 'Arcas · Deepgram Aura — bright storyteller', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
+  { id: 'aura-zeus', label: 'Zeus · Deepgram Aura — gravitas', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
+  { id: 'en-google-us', label: 'English · Google US', lang: 'en', ttsLocale: 'en-US', provider: 'google' },
+  { id: 'en-google-uk', label: 'English · British narrator (recommended)', lang: 'en', ttsLocale: 'en-GB', provider: 'google' },
+  { id: 'en-google-au', label: 'English · Australian', lang: 'en', ttsLocale: 'en-AU', provider: 'google' },
 ]
 
 export const ALL_NARRATION_VOICES: NarrationVoice[] = [...ARABIC_VOICES, ...ENGLISH_VOICES]
@@ -81,6 +84,7 @@ export function useNarrationVoices() {
 /* ------------------------------------------------------------------ queue */
 let runId = 0
 let sharedAudio: HTMLAudioElement | null = null
+let releasePrefetch: (() => void) | null = null
 
 function getAudio(): HTMLAudioElement {
   if (!sharedAudio) {
@@ -94,6 +98,8 @@ function getAudio(): HTMLAudioElement {
 
 export function stopHadithAudio() {
   runId += 1
+  releasePrefetch?.()
+  releasePrefetch = null
   if (sharedAudio) {
     sharedAudio.pause()
     sharedAudio.removeAttribute('src')
@@ -239,9 +245,18 @@ export function speakHadith(opts: SpeakOptions): () => void {
   const arVoice = opts.arabicVoice ?? ARABIC_VOICES[0]
   const enVoice = opts.englishVoice ?? ENGLISH_VOICES[0]
   let finished = false
+  const prefetched = new Map<number, string>()
+  const fetching = new Set<number>()
+  const releaseAll = () => {
+    for (const url of prefetched.values()) URL.revokeObjectURL(url)
+    prefetched.clear()
+  }
+  releasePrefetch = releaseAll
   const finish = () => {
     if (finished) return
     finished = true
+    if (releasePrefetch === releaseAll) releasePrefetch = null
+    releaseAll()
     if (runId === myRun) opts.onDone?.()
   }
   const stop = () => {
@@ -262,12 +277,30 @@ export function speakHadith(opts: SpeakOptions): () => void {
   segments.forEach((seg) => chunksOf(seg.text, seg.voice.maxChunk ?? 190).forEach((chunk) => {
     queue.push({ url: ttsUrl(seg.voice, chunk), text: chunk, onChunkStart: (text, index, total) => opts.onChunkStart?.(text, index, total) })
   }))
+  const total = queue.length
   let usedFallback = false
+
+  /* Pull the next sentence into a blob while the current one is playing —
+   * Aura needs a few seconds per chunk, and this hides that latency. */
+  const prefetch = (i: number) => {
+    if (runId !== myRun || i < 0 || i >= total || prefetched.has(i) || fetching.has(i)) return
+    fetching.add(i)
+    fetch(queue[i].url, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status)))))
+      .then((blob) => {
+        const url = URL.createObjectURL(blob)
+        if (runId === myRun) prefetched.set(i, url)
+        else URL.revokeObjectURL(url)
+      })
+      .catch(() => { /* fall back to streaming this chunk when it is reached */ })
+      .finally(() => fetching.delete(i))
+  }
 
   const fallbackAll = () => {
     if (usedFallback || runId !== myRun) return
     usedFallback = true
     audio.pause()
+    releaseAll()
     opts.onError?.('Voice stream unavailable — using your device voice instead.')
     const run = segments.map((seg) => (done: () => void) => speakViaBrowser(seg.voice, seg.text, rate, done))
     let i = 0
@@ -276,7 +309,6 @@ export function speakHadith(opts: SpeakOptions): () => void {
   }
 
   let idx = 0
-  const total = queue.length
   let currentText: string | null = null
   let chunkIndex = -1
   const playNext = () => {
@@ -287,9 +319,14 @@ export function speakHadith(opts: SpeakOptions): () => void {
     currentText = item.text
     chunkIndex = idx - 1
     if (item.onChunkStart) item.onChunkStart(item.text, chunkIndex, total)
-    audio.onended = playNext
+    audio.onended = () => {
+      const used = prefetched.get(idx - 1)
+      if (used) { URL.revokeObjectURL(used); prefetched.delete(idx - 1) }
+      playNext()
+    }
     audio.onerror = () => fallbackAll()
-    audio.src = item.url
+    audio.onplaying = () => { if (idx < total) prefetch(idx) }
+    audio.src = prefetched.get(idx - 1) || item.url
     const p = audio.play()
     if (p) p.catch(() => fallbackAll())
   }

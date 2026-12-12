@@ -5,6 +5,10 @@ main = "frontend/worker.js"
 compatibility_date = "2026-01-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Workers AI — Deepgram Aura narration (/api/tts?voice=aura-*).
+[ai]
+binding = "AI"
+
 # Runtime variable used by frontend/worker.js (process.env.WORKER_DJANGO_ORIGIN).
 # worker.js also has this value as a code fallback.
 [vars]
