@@ -1536,9 +1536,9 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
    first screen instead. */
 @media (max-width: 720px) {
   .islam-app.is-studyhub .islam-masthead,
-  .islam-app.is-lesson .islam-masthead { display: none; }
+  .islam-app.is-lesson .islam-masthead,
+  .islam-app.is-lesson .islam-tabs { display: none; }
   .islam-app.is-lesson { padding-top: 10px; }
-  .islam-app.is-lesson .islam-tabs { margin-top: 0; }
 }
 
 /* The story reader carries its own title bar and chapter picker. It is an

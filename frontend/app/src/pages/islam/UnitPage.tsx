@@ -258,7 +258,7 @@ export function UnitPage() {
 
       <header className="lesson-hero">
         <span className="lesson-hero-ar" aria-hidden="true">اقرأ</span>
-        <span className="lesson-hero-kicker">{l.content_type} · {l.est_minutes} min read · NAMETS Study Hub</span>
+        <span className="lesson-hero-kicker">{l.content_type} · {l.est_minutes} min read · Study Hub</span>
         <h1>{l.title}</h1>
         {l.summary && <p className="lesson-hero-lede">{l.summary}</p>}
         <div className="islam-chip-row lesson-hero-chips">

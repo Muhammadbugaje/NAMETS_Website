@@ -17,3 +17,6 @@ frontend/app/tsconfig.tsbuildinfo
 artifacts/
 
 staticfiles/
+# Local Blender working files and QA screenshot dumps are not part of the app.
+blender_prophet_tree.blend*
+docs/screens/
