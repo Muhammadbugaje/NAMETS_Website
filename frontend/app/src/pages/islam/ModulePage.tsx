@@ -374,7 +374,8 @@ export function UnitPage() {
 
       {l.quiz && (
         <LessonQuiz
-          quizId={l.quiz.id}
+          moduleSlug={l.module.slug}
+          unitSlug={l.slug}
           next={nextUnit
             ? { href: `/islam/lesson/${l.module.slug}/${nextUnit.slug}`, label: nextUnit.title }
             : nextModule

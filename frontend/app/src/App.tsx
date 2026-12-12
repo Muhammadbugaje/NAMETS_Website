@@ -65,7 +65,7 @@ const LearnIndex = lazy(() => import('./pages/islam/Learn').then((m) => ({ defau
 const LearnPathPage = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnPathPage })))
 const MemorizePage = lazy(() => import('./pages/islam/Memorize'))
 const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.ModulePage })))
-const UnitPage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.UnitPage })))
+const UnitPage = lazy(() => import('./pages/islam/UnitPage').then((m) => ({ default: m.UnitPage })))
 const Sources = lazy(() => import('./pages/islam/Sources'))
 const ExcoIslam = lazy(() => import('./pages/ExcoIslam'))
 const CbtStudio = lazy(() => import('./pages/CbtStudio'))

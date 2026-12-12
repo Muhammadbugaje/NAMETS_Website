@@ -1535,18 +1535,23 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
    Islam Center banner above it is pure duplication, so give the hub the
    first screen instead. */
 @media (max-width: 720px) {
-  .islam-app.is-studyhub .islam-masthead { display: none; }
+  .islam-app.is-studyhub .islam-masthead,
+  .islam-app.is-lesson .islam-masthead { display: none; }
+  .islam-app.is-lesson { padding-top: 10px; }
+  .islam-app.is-lesson .islam-tabs { margin-top: 0; }
 }
 
 /* The story reader carries its own title bar and chapter picker. On phones
    the Islam Center masthead + tab ribbon only push the story two screens
    down, so the reader gets the whole first screen. */
 @media (max-width: 900px) {
-  .islam-app.is-story { padding-top: 8px; }
+  body.islam-story .site-header { display: none !important; }
+  body.islam-story .main-content { padding-top: 0 !important; }
+  .islam-app.is-story { padding-top: 0; }
   .islam-app.is-story .islam-masthead,
   .islam-app.is-story .islam-tabs { display: none; }
   .islam-app.is-story .islam-body { padding-top: 0; }
-  .islam-app.is-story .pth-reader-top { margin-top: 0; }
+  .islam-app.is-story .pth-reader-top { margin-top: 0; top: 0; }
 }
 
 /* ============================================================ lesson reader */

@@ -11770,7 +11770,7 @@ html[data-theme='dark'] .quran-rail.is-open .quran-rail-head .islam-input {
 
 /* ------------------------------------------------------ personalised loader */
 .nm-loader {
-  position: fixed; inset: 0; z-index: 900;
+  position: fixed; inset: 0; z-index: 10060;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 18px; min-height: 100dvh; padding: 44px 22px 36px; text-align: center;
   overflow: auto;
@@ -11779,6 +11779,9 @@ html[data-theme='dark'] .quran-rail.is-open .quran-rail-head .islam-input {
     radial-gradient(760px 520px at 100% 22%, rgba(22,110,78,.16), transparent 62%),
     linear-gradient(160deg, #fdfaf3 0%, #f1f5ef 54%, #e6efe8 100%);
   opacity: 0; transition: opacity .28s ease;
+  /* Suspense fallbacks can commit before their effects run; the CSS delay
+     guarantees the branded screen appears even then. */
+  animation: nmLoaderIn .26s ease .16s forwards;
 }
 .nm-loader::before {
   content: ''; position: fixed; inset: 0; pointer-events: none; opacity: .55;
@@ -11792,7 +11795,8 @@ html[data-theme='dark'] .nm-loader {
     radial-gradient(760px 520px at 100% 22%, rgba(53,192,138,.12), transparent 62%),
     linear-gradient(160deg, #081e16 0%, #0b2419 54%, #06160f 100%);
 }
-.nm-loader.is-shown { opacity: 1; }
+.nm-loader.is-shown { opacity: 1; animation: none; }
+@keyframes nmLoaderIn { to { opacity: 1; } }
 .nm-loader-badge {
   position: relative; width: 112px; height: 112px;
   display: grid; place-items: center;

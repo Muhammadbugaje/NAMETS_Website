@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 
@@ -78,7 +79,7 @@ export default function NametsLoader({ label }: { label?: string }) {
     return () => window.clearInterval(tick)
   }, [])
 
-  return (
+  return createPortal(
     <div className={`nm-loader nm-loader--${variant}${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">
       <div className="nm-loader-badge" aria-hidden="true">
         <span className="nm-loader-ring nm-loader-ring--a" />
@@ -98,6 +99,7 @@ export default function NametsLoader({ label }: { label?: string }) {
         <span /><span /><span />
       </div>
       <span className="sr-only">Loading…</span>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -75,6 +75,48 @@ const CONTENT: Row[] = [
     url: 'https://doi.org/10.17632/mwmzf8c2r5.1',
     use: 'Underlying book for the sirah dataset.',
   },
+  {
+    name: 'Stories of the Prophets — Sayyid Abul Hasan Ali Nadwi',
+    what: 'Qisas al-Anbiya reference text',
+    licence: 'Book — attribution required',
+    url: 'https://archive.org/details/stories-of-the-prophets-nadwi',
+    use: 'Prophet narratives and source-typed paragraphs.',
+  },
+  {
+    name: 'Stories of the Prophets — Shaykh As-Sadi',
+    what: 'Qisas al-Anbiya reference text (2 volumes)',
+    licence: 'Book — attribution required',
+    url: 'https://archive.org/details/stories-of-the-prophets-assadi',
+    use: 'Prophet narratives with Qurʼan and tradition sourcing.',
+  },
+  {
+    name: 'Muhammad: Man and Prophet — Adil Isah',
+    what: 'Seerah reference text',
+    licence: 'Book — attribution required',
+    url: 'https://archive.org/details/muhammad-man-and-prophet',
+    use: 'Seerah and prophet biography reference.',
+  },
+  {
+    name: 'The Life of Muhammad — Muhammad Husayn Haykal',
+    what: 'Classic seerah text',
+    licence: 'Book — attribution required',
+    url: 'https://archive.org/details/lifeofmuhammad0000hayk',
+    use: 'Seerah reference and timeline events.',
+  },
+  {
+    name: 'A History of the Prophets of Islam — Vol 1',
+    what: 'Prophet history reference',
+    licence: 'Book — attribution required',
+    url: 'https://archive.org/details/history-of-the-prophets-of-islam',
+    use: 'Historical context for prophet stories.',
+  },
+  {
+    name: 'Islam Foundations Research Guide (Part 1)',
+    what: 'NAMETS level guide (levels 1–6)',
+    licence: 'NAMETS — original',
+    url: '/islam/sources',
+    use: 'Basis for Study Hub level descriptions and module notes.',
+  },
 ]
 
 const CODE: Row[] = [
@@ -98,6 +140,41 @@ const CODE: Row[] = [
     licence: 'MIT',
     url: 'https://github.com/.../fiqh-mcp-server',
     use: 'Schema only; rulings are authored and reviewed by NAMETS.',
+  },
+  {
+    name: 'WaqtX',
+    what: 'Prayer times and Qibla reference',
+    licence: 'MIT',
+    url: 'https://github.com/WaqtX/WaqtX',
+    use: 'Cross-checked prayer-time conventions.',
+  },
+  {
+    name: 'Islamic History Website',
+    what: 'Islamic history reference',
+    licence: 'MIT',
+    url: 'https://github.com/.../Islamic_History_Website',
+    use: 'History timeline cross-reference (Level 6).',
+  },
+  {
+    name: 'The Prophets (gh-pages)',
+    what: 'Prophet stories frontend reference',
+    licence: 'MIT',
+    url: 'https://github.com/.../The-Prophets',
+    use: 'UI and navigation patterns for prophet pages.',
+  },
+  {
+    name: 'Sirah Islamic History Studio',
+    what: 'Sirah and history content',
+    licence: 'MIT',
+    url: 'https://github.com/.../sirah-islamic-history-studio',
+    use: 'Sirah section cross-reference.',
+  },
+  {
+    name: 'Tauhid Islam',
+    what: 'Tawhid reference',
+    licence: 'MIT',
+    url: 'https://github.com/.../tauhid-islam',
+    use: 'Level 2 (Beliefs) tawhid cross-reference.',
   },
 ]
 

@@ -22,10 +22,10 @@
   "An honoured name needs no embellishment"
  ],
  "ageNote": "Not specified.",
- "cover": "/art/photos/sunrise.jpg",
+ "cover": "/art/photos/garden.jpg",
  "coverScene": "garden",
- "totalWords": 1526,
- "totalMinutes": 11,
+ "totalWords": 2236,
+ "totalMinutes": 15,
  "chapters": [
   {
    "id": "alyasa-ch-01",
@@ -208,6 +208,78 @@
    ],
    "words": 210,
    "minutes": 1
+  },
+  {
+   "id": "alyasa-ch-08",
+   "title": "The Waters Parted",
+   "titleAr": "انفلاق الماء",
+   "summary": "Elisha takes up the fallen mantle, strikes the Jordan, and asks the question every successor must ask.",
+   "summaryAr": "",
+   "scene": "spring",
+   "ambience": "water",
+   "image": "/art/photos/spring.jpg",
+   "paragraphs": [
+    {
+     "en": "When Elijah was taken up, Elisha stood on the bank of the Jordan with a piece of cloth and a question. He struck the water and said: “Where is the Lord, the God of Elijah?” The water parted, and he crossed. The mantle was not a lucky charm; it was the sign that the God of Elijah was still the God of the living. The successor's authority did not come from the cloak. It came from the same Lord who had answered his master.",
+     "ref": "2 Kings 2:13-14 [T]"
+    },
+    {
+     "en": "The Qur'an's model of succession is not dynastic. A son may inherit a kingdom, but he cannot inherit prophethood. “And Sulayman inherited Dawud” — and the Qur'an immediately describes the knowledge they shared, not the throne they passed. Each generation must receive the truth for itself. Elisha crossed the river because he had received the mission, not because he had received the furniture.",
+     "ref": "Qur'an 27:16"
+    },
+    {
+     "en": "The men of Jericho told Elisha that the water was bad and the land barren. He asked for a new bowl, put salt in it and cast it into the spring: “Thus says the Lord, I have healed this water; from now on neither death nor miscarriage shall come from it.” The prophet healed a city's water supply. The miracle is practical, unglamorous and life-saving, which is exactly the shape of most prophetic work.",
+     "ref": "2 Kings 2:19-22 [T]"
+    }
+   ]
+  },
+  {
+   "id": "alyasa-ch-09",
+   "title": "The Widow's Oil and the Open Door",
+   "titleAr": "زيت الأرملة والباب المفتوح",
+   "summary": "Two households with nothing left become the places where the prophet's God is most clearly seen.",
+   "summaryAr": "",
+   "scene": "garden",
+   "ambience": "dawn",
+   "image": "/art/photos/garden.jpg",
+   "paragraphs": [
+    {
+     "en": "The wife of a prophet's disciple came to Elisha in debt. Her husband had died, the creditor was coming to take her two sons as slaves, and she had nothing in the house except a jar of oil. Elisha told her to gather empty vessels from all her neighbours. She poured, and the oil filled every vessel until there were none left. She sold the oil, paid the debt and lived on the rest with her sons.",
+     "ref": "2 Kings 4:1-7 [T]"
+    },
+    {
+     "en": "A wealthy woman from Shunem gave Elisha a room in her house — a bed, a table, a chair and a lamp. When her son died, she rode to the prophet and would not let go of him. Elisha went to the house, prayed and the child was restored. The two stories sit together: a poor widow who opens her door to empty jars, and a rich woman who opens her door to a prophet. Their circumstances are opposite, and their need is the same.",
+     "ref": "2 Kings 4:8-37 [T]"
+    },
+    {
+     "en": "The Qur'an commands the door to be open: “And they give food in spite of love for it to the needy, the orphan and the captive, [saying], 'We feed you only for the countenance of Allah.'” The prophet's miracles in these chapters are household miracles. They happen in kitchens, guest rooms and sickbeds. The God of the universe is not too large to care about an empty jar, a dead child or a debt. That is the portrait of Alyasa the tradition preserves.",
+     "ref": "Qur'an 76:8-9; 2 Kings 4 [T]"
+    }
+   ]
+  },
+  {
+   "id": "alyasa-ch-10",
+   "title": "The Siege and the Good News",
+   "titleAr": "الحصار والبشارة",
+   "summary": "Four lepers at the city gate discover an empty enemy camp and have to decide whether to keep the news to themselves.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "night",
+   "image": "/art/photos/hud-6.jpg",
+   "paragraphs": [
+    {
+     "en": "Samaria was under siege and the city was starving. Four lepers sat at the gate, excluded from the city and from the enemy, and made a decision: if they stayed, they would die; if they went to the enemy camp, they might be killed or spared. They went at dusk and found the camp empty. The army had fled at the sound of chariots that no one could see. The lepers ate, hid silver and gold, and then stopped. “We are not doing right,” they said. “This is a day of good news.”",
+     "ref": "2 Kings 7:3-9 [T]"
+    },
+    {
+     "en": "They returned and called to the gate: the siege is over, the enemy is gone. The city that had been waiting to die poured out and took the spoil. The good news was carried by the people the city had pushed to the edge. The Qur'an's pattern repeats: the first witnesses are often the unlikely ones. A shepherd boy kills a giant, a girl notices a prophet, a slave is given a kingdom, four lepers announce a deliverance.",
+     "ref": "2 Kings 7:10-20 [T]; Qur'an 2:247-251"
+    },
+    {
+     "en": "The Qur'an's own announcement is the same: “Say, 'O My servants who have transgressed against themselves, do not despair of the mercy of Allah. Indeed, Allah forgives all sins.'” The good news is not that we are strong enough to save ourselves. It is that the siege has been broken by Someone stronger, and the only thing left is to tell the people still inside. Alyasa's story ends with a gate thrown open.",
+     "ref": "Qur'an 39:53"
+    }
+   ]
   }
  ],
  "sources": [

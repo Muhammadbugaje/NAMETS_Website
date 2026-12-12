@@ -272,18 +272,31 @@ html[data-theme="dark"] .pth-glass {
 
 @media (max-width: 900px) {
   .pth-reader { padding-bottom: 126px; }
-  .pth-reader-top-inner { padding: 8px 12px; gap: 9px; }
-  .pth-reader-top-inner { padding: 9px 10px; gap: 7px; }
-  .pth-reader-back { font-size: 11.5px; flex: none; padding: 7px 9px; gap: 4px; }
+  /* Two rows on a phone: identity + play, then the chapter picker full width.
+     Single-row variants collided with the Arabic name below ~380px and cut
+     the chapter title to three characters. */
+  .pth-reader-top-inner {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "back title listen" "chapters chapters chapters";
+    gap: 7px 8px; padding: 8px 12px 10px;
+  }
+  .pth-reader-back { grid-area: back; font-size: 11.5px; flex: none; padding: 7px 10px; gap: 4px; }
   .pth-reader-back svg { display: none; }
-  .pth-reader-title { flex: 1 1 auto; min-width: 0; }
-  .pth-reader-title strong { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pth-reader-title { grid-area: title; flex: 1 1 auto; min-width: 0; flex-direction: row; align-items: baseline; gap: 8px; }
+  .pth-reader-title strong { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pth-reader-title > span { display: none; }
-  .pth-reader-ar { display: none; }
-  .pth-reader-listen { display: none; }
+  .pth-reader-ar { display: inline-block; flex: none; font-size: 19px; margin: 0; vertical-align: 0; }
+  /* Keep the primary action in the bar on phones: icon-only, same 38px
+     rhythm as the chapter picker, with the label hidden for screen readers
+     only (the aria-label carries the action). */
+  .pth-reader-listen {
+    grid-area: listen; display: inline-grid; place-items: center; flex: none;
+    width: 38px; height: 38px; min-height: 38px; padding: 0; margin-left: 0;
+  }
+  .pth-reader-listen .pth-reader-listen-label { display: none; }
   .pth-reader-chapters {
-    display: block; flex: 0 1 auto; max-width: 46vw; height: 36px;
-    padding: 0 28px 0 10px; border-radius: 11px;
+    grid-area: chapters; display: block; width: 100%; max-width: none; height: 36px;
+    padding: 0 28px 0 12px; border-radius: 11px;
     border: 1px solid rgba(169,133,58,.42);
     background-color: rgba(255,255,255,.82);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%230f3d2e' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
@@ -312,7 +325,12 @@ html[data-theme="dark"] .pth-glass {
 }
 
 @media (max-width: 380px) {
-  .pth-reader-chapters { max-width: 38vw; }
+  .pth-reader-top-inner { padding: 7px 8px 9px; gap: 6px 6px; }
+  .pth-reader-back { padding: 6px 8px; font-size: 11px; }
+  .pth-reader-title { gap: 5px; }
+  .pth-reader-title strong { font-size: 17px; }
+  .pth-reader-ar { font-size: 17px; }
+  .pth-reader-chapters { font-size: 11px; padding: 0 26px 0 10px; }
   .pth-player .qc-ctl span { font-size: 8px; }
 }
 
@@ -665,10 +683,21 @@ html[data-theme='dark'] .pth-reader-title > span { color: rgba(232,207,140,.82);
 html[data-theme='dark'] .pth-reader-ar { color: #e8cf8c; text-shadow: none; }
 html[data-theme='dark'] .pth-reader-chapters {
   color: #f7f2e2; color-scheme: dark;
-  background-color: rgba(255,255,255,.09);
+  background-color: #0a2c20;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1.5 5 5 5-5' fill='none' stroke='%23e8cf8c' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
   border-color: rgba(216,194,138,.36);
 }
+html[data-theme='dark'] .pth-para {
+  background: rgba(15, 45, 33, .62);
+  border-color: rgba(232,207,140,.16);
+}
+html[data-theme='dark'] .pth-para.is-current {
+  border-color: rgba(216,188,116,.55);
+  box-shadow: 0 0 0 1px rgba(216,188,116,.22);
+}
+html[data-theme='dark'] .pth-ref { color: #d8bc74; }
 html[data-theme='dark'] .pth-reader-chapters option { background: #0b2a1f; color: #f7f2e2; }
 html[data-theme='dark'] .pth-reader-listen {
   background: linear-gradient(135deg, #d8bc74, #b28f3e) !important; color: #142a1f !important;

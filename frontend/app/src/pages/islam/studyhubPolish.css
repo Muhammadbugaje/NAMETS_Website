@@ -945,8 +945,272 @@ html[data-theme='dark'] .sh-placement-signin p { color: #a9b8af; }
   .sh-level-card, .sh-library-card, .sh-node-ring, .sh-cta { transition: none !important; }
 }
 
-/* The floating guide dock otherwise covers the bottom-right action card on
-   phones. The hub's own CTAs are always on screen, so hide it while open. */
+/* ---------------------------------------------------------------- level images */
+.sh-level-image-wrap {
+  position: relative; overflow: hidden; border-radius: 16px; height: 150px;
+  background: color-mix(in srgb, var(--c2) 12%, #fff);
+  margin-bottom: 10px; border: 1px solid color-mix(in srgb, var(--c2) 20%, transparent);
+}
+.sh-level-image {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  transition: transform .7s ease;
+}
+.sh-level-card:hover .sh-level-image { transform: scale(1.05); }
+.sh-level-image-fallback {
+  width: 100%; height: 100%; display: grid; place-items: center;
+  background: conic-gradient(from 90deg, var(--c1), var(--c2), color-mix(in srgb, var(--c1) 70%, #fff));
+  color: #fff; font: 700 11px/1 system-ui; letter-spacing: .14em; text-transform: uppercase;
+}
+.sh-level-overlay {
+  position: absolute; inset: 0; border-radius: 16px;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--c1) 35%, #000) 100%);
+  opacity: .55;
+}
+
+/* next-level button */
+.sh-level-next {
+  margin-top: 8px; width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 14px; border-radius: 10px; font: inherit; font-size: 12.5px; font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--c2) 30%, transparent);
+  background: color-mix(in srgb, var(--c2) 8%, #fff);
+  color: color-mix(in srgb, var(--c1) 90%, #000); cursor: pointer;
+  transition: transform .2s ease, background .2s ease, border-color .2s ease;
+}
+.sh-level-next:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--c2) 14%, #fff);
+  border-color: color-mix(in srgb, var(--c2) 45%, transparent);
+}
+.sh-level-next svg { color: currentColor; }
+
+/* done banner */
+.sh-level-done {
+  margin-top: 8px; padding: 8px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--c2) 10%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 24%, transparent);
+  color: color-mix(in srgb, var(--c1) 90%, #000);
+  font-size: 11.5px; font-weight: 800; display: flex; align-items: center; gap: 7px;
+}
+.sh-level-done svg { color: var(--c1); }
+.sh-level-card.is-complete .sh-level-next { border-color: color-mix(in srgb, var(--c2) 42%, transparent); }
+
+/* hero source line */
+.sh-hero-source {
+  margin-top: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 11px; color: #7c8a82;
+}
+.sh-hero-source svg { color: #a9853a; }
+.sh-hero-source a {
+  color: #8a6a1a; font-weight: 800; text-decoration: none; border-bottom: 1px solid color-mix(in srgb, #8a6a1a 35%, transparent);
+}
+.sh-hero-source a:hover { border-bottom-color: #8a6a1a; }
+html[data-theme='dark'] .sh-hero-source a { color: #d8bc74; }
+
+/* ---------------------------------------------------------------- narrate player */
+.sh-narrate-backdrop {
+  position: fixed; inset: 0; z-index: 40;
+  background: rgba(6, 18, 12, .45);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+}
+.sh-narrate-player {
+  position: fixed; right: 18px; bottom: 18px; z-index: 45;
+  width: min(380px, 92vw); max-height: 52vh; overflow: hidden;
+  display: flex; flex-direction: column;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #fbf9f0 0%, #f4efe2 100%);
+  border: 1px solid rgba(15, 61, 46, .14);
+  box-shadow:
+    0 30px 80px -30px rgba(4, 16, 11, .55),
+    inset 0 1px 0 rgba(255, 255, 255, .8);
+  color: #18372b;
+}
+html[data-theme='dark'] .sh-narrate-player {
+  background: linear-gradient(160deg, #101c16 0%, #0b1611 100%);
+  border-color: rgba(200, 220, 208, .14);
+  color: #eef3ec;
+}
+.sh-narrate-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; border-bottom: 1px solid color-mix(in srgb, #0f3d2e 12%, transparent);
+}
+.sh-narrate-head strong {
+  font-size: 13px; font-weight: 800; letter-spacing: -.01em;
+}
+.sh-narrate-close {
+  border: 0; background: transparent; color: inherit; cursor: pointer;
+  padding: 6px; border-radius: 8px; font-size: 15px;
+}
+.sh-narrate-close:hover { background: color-mix(in srgb, #0f3d2e 8%, transparent); }
+.sh-narrate-body {
+  padding: 14px 16px; flex: 1; overflow-y: auto; font-size: 13.5px; line-height: 1.65;
+  color: #56645b;
+}
+html[data-theme='dark'] .sh-narrate-body { color: #a9b8af; }
+.sh-narrate-text { margin: 0; white-space: pre-wrap; }
+.sh-narrate-actions {
+  display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid color-mix(in srgb, #0f3d2e 10%, transparent);
+}
+.sh-narrate-actions .islam-btn { flex: 1; min-height: 40px; font-size: 12.5px; }
+
+/* mobile narrate */
 @media (max-width: 720px) {
-  body.studyhub-immersive .guide-dock { display: none !important; }
+  .sh-narrate-player { left: 12px; right: 12px; bottom: 12px; width: auto; }
+}
+
+/* placement card refinements */
+.placement-done-badge {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(15, 61, 46, .10); border: 1px solid rgba(15, 61, 46, .18);
+  font-size: 10px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase;
+  color: #0f3d2e;
+}
+.placement-big {
+  margin: 6px 0 4px; font-family: 'Merriweather', Georgia, serif;
+  font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -.03em; color: #0f3d2e;
+}
+.quran-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 0; }
+.quran-seg button {
+  flex: none; padding: 6px 12px; border-radius: 10px;
+  border: 1px solid rgba(15, 61, 46, .18);
+  background: rgba(250, 252, 250, .34); color: #0f3d2e;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.quran-seg button.active {
+  background: #0f3d2e; border-color: #0f3d2e; color: #f5f2e6;
+}
+
+/* =========================================================================
+   Lesson pages (path page) — parchment hall, GSAP entrances, Arabic
+   citations, narrate player that highlights + scrolls.
+   ========================================================================= */
+.lesson-shell { max-width: 900px; margin: 0 auto; padding-bottom: 40px; }
+.lesson-crumbs {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  font-size: 12px; color: var(--is-muted); margin-bottom: 10px;
+}
+.lesson-crumbs > span { color: var(--is-faint); }
+.lesson-crumbs a { color: var(--is-emerald); text-decoration: none; font-weight: 700; }
+.lesson-crumbs a:hover { text-decoration: underline; }
+
+.lesson-hero {
+  position: relative; overflow: hidden; border-radius: 26px; padding: clamp(22px, 3vw, 34px) clamp(20px, 3vw, 30px);
+  margin-bottom: 20px;
+  background:
+    radial-gradient(700px 300px at 80% -20%, color-mix(in srgb, #c8a951 25%, transparent), transparent 60%),
+    linear-gradient(135deg, #fcf9f0 0%, #f5f8f1 55%, #edf4ec 100%);
+  border: 1px solid rgba(15, 61, 46, .12);
+  box-shadow: 0 24px 60px -38px rgba(6, 18, 12, .35), inset 0 1px 0 rgba(255,255,255,.85);
+}
+.lesson-hero-ar {
+  font-family: 'Amiri', 'Amiri Quran', serif; font-size: 34px; color: rgba(15, 61, 46, .18);
+  position: absolute; right: 18px; top: 18px; pointer-events: none; user-select: none;
+}
+.lesson-hero-kicker {
+  font-size: 10.5px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase;
+  color: #7c6a35; margin-bottom: 8px; display: block;
+}
+.lesson-hero h1 {
+  margin: 6px 0 10px; font-family: 'Merriweather', Georgia, serif;
+  font-size: clamp(1.9rem, 4.2vw, 2.7rem); line-height: 1.08; letter-spacing: -.03em; color: #0f3d2e;
+}
+.lesson-hero-lede {
+  margin: 0; font-size: clamp(14px, 1.3vw, 16px); line-height: 1.7; color: #516158; max-width: 64ch;
+}
+.lesson-hero-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+
+.lesson-body-card { margin-top: 14px; }
+
+/* Individual blocks */
+.islam-card.ayah-block,
+.islam-card.hadith-block,
+.islam-card.dua-block,
+.islam-card.callout-block,
+.islam-card.media-block,
+.islam-card.prose-block {
+  position: relative;
+  border-left: 4px solid color-mix(in srgb, var(--is-emerald) 20%, transparent);
+}
+.islam-card.ayah-block { border-left-color: #5b3f96; }
+.islam-card.hadith-block { border-left-color: #8a5a14; }
+.islam-card.dua-block { border-left-color: #0f3d2e; }
+.islam-card.callout-block { border-left-color: #c8a951; }
+.islam-card[data-narrate="true"] {
+  box-shadow: 0 18px 40px -22px color-mix(in srgb, var(--is-emerald) 45%, transparent);
+  border-color: color-mix(in srgb, var(--is-emerald) 55%, transparent);
+  background: color-mix(in srgb, var(--is-emerald) 6%, #fff);
+}
+.arabic {
+  font-family: 'Hafs20', 'Amiri Quran', 'Amiri', 'Scheherazade New', serif;
+  font-size: 1.5rem; line-height: 2; text-align: right; color: #1a3a2e;
+  direction: rtl;
+}
+.translation { font-size: 14px; line-height: 1.65; color: #56645b; }
+.cite {
+  font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--is-emerald) 70%, #000);
+}
+.cite a { color: inherit; text-decoration: none; }
+.cite a:hover { color: var(--is-emerald); text-decoration: underline; }
+
+.hadith-card-top { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+
+.media-block img { border-radius: 12px; display: block; margin: 0 auto; }
+
+.lesson-complete {
+  margin-top: 24px; padding: 16px 20px; border-radius: 16px;
+  background: color-mix(in srgb, var(--is-emerald) 6%, #fff);
+  border: 1px solid color-mix(in srgb, var(--is-emerald) 18%, transparent);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.lesson-complete.is-done {
+  background: color-mix(in srgb, #1a7f4b 8%, #fff);
+  border-color: color-mix(in srgb, #1a7f4b 28%, transparent);
+}
+.lesson-complete > div { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.lesson-complete strong { font-size: 14px; color: #0f3d2e; }
+.lesson-complete span { font-size: 12.5px; color: #56645b; }
+.lesson-complete-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.lesson-toast {
+  font-size: 12px; font-weight: 700; color: #1a7f4b;
+  background: color-mix(in srgb, #1a7f4b 10%, #fff);
+  padding: 6px 10px; border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #1a7f4b 25%, transparent);
+}
+
+/* Pager */
+.islam-pager { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+
+html[data-theme='dark'] .lesson-hero {
+  background:
+    radial-gradient(700px 300px at 80% -20%, rgba(200, 169, 81, .12), transparent 60%),
+    linear-gradient(135deg, #0b1511 0%, #0e1c16 55%, #0a1712 100%);
+  border-color: rgba(200, 220, 208, .14);
+}
+html[data-theme='dark'] .lesson-hero h1 { color: #e9f0ea; }
+html[data-theme='dark'] .lesson-hero-lede { color: #a9b8af; }
+html[data-theme='dark'] .lesson-complete {
+  background: color-mix(in srgb, var(--is-emerald) 12%, #000);
+  border-color: color-mix(in srgb, var(--is-emerald) 22%, transparent);
+}
+html[data-theme='dark'] .lesson-complete.is-done {
+  background: color-mix(in srgb, #1a7f4b 14%, #000);
+}
+html[data-theme='dark'] .arabic { color: #d8d8b8; }
+html[data-theme='dark'] .translation { color: #c3d0c8; }
+
+/* Mobile */
+@media (max-width: 720px) {
+  .lesson-shell { padding: 0 14px; padding-bottom: 32px; }
+  .lesson-hero { padding: 18px 18px 16px; border-radius: 20px; }
+  .lesson-hero h1 { font-size: 1.55rem; }
+  .lesson-hero-ar { font-size: 26px; right: 12px; top: 12px; }
+  .islam-card.ayah-block,
+  .islam-card.hadith-block,
+  .islam-card.dua-block,
+  .islam-card.callout-block,
+  .islam-card.media-block,
+  .islam-card.prose-block { padding: 16px 18px !important; }
+  .lesson-complete { flex-direction: column; align-items: flex-start; }
 }

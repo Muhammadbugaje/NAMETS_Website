@@ -1,45 +1,68 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiIslam, QuizPayload, QuizResult } from '../../lib/islam'
+import { apiIslam, QuizResult, QuizStartResponse } from '../../lib/islam'
 import Icon from './Icon'
 
 /**
- * One lesson quiz. Questions are fetched without answer keys; submission
- * returns the score, the correct choices and each explanation. A pass also
- * completes the lesson server-side, so the XP cannot be lost on refresh.
+ * Variable-length lesson quiz.
+ *
+ * Question count depends on chapter difficulty (easy 10 / medium 15 / hard
+ * 25). Pass mark is 65%. Previously-asked question IDs are excluded so
+ * retakes serve new questions with little repetition. A pass completes the
+ * lesson server-side so the XP cannot be lost on refresh.
  */
-export default function LessonQuiz({ quizId, next }: {
-  quizId: number
+interface Props {
+  moduleSlug: string
+  unitSlug: string
   next?: { href: string; label: string } | null
-}) {
-  const [quiz, setQuiz] = useState<QuizPayload | null>(null)
+}
+
+const DIFFICULTY_LABEL: Record<string, string> = {
+  easy: 'Easy · 10 questions',
+  medium: 'Intermediate · 15 questions',
+  hard: 'Hard · 25 questions',
+}
+
+const PASS_MARK = 65
+
+export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
+  const [started, setStarted] = useState<QuizStartResponse | null>(null)
   const [answers, setAnswers] = useState<number[]>([])
+  const [seenIds, setSeenIds] = useState<number[]>([])
   const [result, setResult] = useState<QuizResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [celebrate, setCelebrate] = useState(false)
+  const [retakes, setRetakes] = useState(0)
   const [pieces, setPieces] = useState<{ left: number; delay: number; dur: number; color: string }[]>([])
   const celebrateTimer = useRef(0)
 
   useEffect(() => () => window.clearTimeout(celebrateTimer.current), [])
 
+  /* Fetch a fresh batch of questions, excluding any we have already asked. */
+  async function startQuiz() {
+    setBusy(true); setError(''); setResult(null); setCelebrate(false)
+    try {
+      const s = await apiIslam.quizStart(moduleSlug, unitSlug)
+      setSeenIds((prev) => [...new Set([...prev, ...s.question_ids])])
+      setStarted(s)
+    } catch (e) {
+      setError(String(e))
+    } finally { setBusy(false) }
+  }
+
   useEffect(() => {
-    let alive = true
-    apiIslam.quiz(quizId)
-      .then((payload) => { if (alive) setQuiz(payload) })
-      .catch((e) => { if (alive) setError(String(e)) })
-    return () => { alive = false }
-  }, [quizId])
+    void startQuiz()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function submit() {
-    if (!quiz) return
-    setBusy(true)
-    setError('')
+    if (!started) return
+    setBusy(true); setError('')
     try {
-      const r = await apiIslam.submitQuiz(quiz.id, answers)
+      const r = await apiIslam.submitQuiz(started.quiz_id, answers, started.question_ids)
       setResult(r)
-      if (r.passed && r.total > 0 && r.score === r.total) {
-        // Every answer right: a brief, light celebration — then it's gone.
+      if (r.passed) {
         const colors = ['#0f3d2e', '#c8a951', '#2d7d5a', '#e6d39a', '#7fc8a9']
         setPieces(Array.from({ length: 26 }, () => ({
           left: Math.random() * 100,
@@ -53,30 +76,48 @@ export default function LessonQuiz({ quizId, next }: {
       }
     } catch (e) {
       setError(String(e))
-    } finally {
-      setBusy(false)
-    }
+    } finally { setBusy(false) }
   }
 
-  if (error && !quiz) return null
-  if (!quiz) {
+  function retake() {
+    if (busy) return
+    setResult(null); setAnswers([]); setCelebrate(false)
+    setRetakes((n) => n + 1)
+    void startQuiz()
+  }
+
+  if (error && !started) return <div className="studyhub-error" role="alert">{error}</div>
+  if (!started) {
     return <div className="skeleton" style={{ height: 220, marginBottom: 16 }} />
   }
-  if (!quiz.questions.length) return null
+
+  const { questions, question_count, difficulty, pass_mark } = started
+  if (!questions.length) return null
+
+  const percentage = result ? result.percentage : 0
+  const failed = result && !result.passed
+  const canRetake = failed && retakes < 5
 
   return (
     <section className="lesson-quiz">
       <div className="lesson-quiz-head">
-        <span className="islam-chip accent"><Icon name="sparkle" size={12} /> Lesson quiz</span>
-        <h2>{quiz.title}</h2>
+        <span className="islam-chip accent">
+          <Icon name="sparkle" size={12} /> Lesson quiz
+        </span>
+        <h2>{started.title}</h2>
         <p>
-          {quiz.questions.length} question{quiz.questions.length === 1 ? '' : 's'} ·
-          {' '}pass mark {quiz.pass_mark}%
-          {quiz.time_limit_minutes ? ` · ${quiz.time_limit_minutes} min` : ''}
+          <span>{question_count} question{question_count === 1 ? '' : 's'}</span>
+          {' · '}
+          <span style={{ fontWeight: 800, color: DIFFICULTY_LABEL[difficulty] ? '#0f3d2e' : 'inherit' }}>
+            {DIFFICULTY_LABEL[difficulty] ?? difficulty}
+          </span>
+          {' · pass mark '}
+          <span style={{ fontWeight: 800, color: '#b07d1e' }}>{PASS_MARK}%</span>
+          {retakes > 0 && ` · retake ${retakes}`}
         </p>
       </div>
 
-      {quiz.questions.map((q, index) => {
+      {questions.map((q, index) => {
         const review = result?.review.find((row) => row.question === q.id)
         return (
           <fieldset key={q.id} className={`lesson-question${review ? (review.correct ? ' is-correct' : ' is-wrong') : ''}`}>
@@ -85,9 +126,10 @@ export default function LessonQuiz({ quizId, next }: {
               {q.options.map((option, optionIndex) => {
                 const chosen = answers[index] === optionIndex
                 const correct = review?.correct_index === optionIndex
+                const isWrongPick = review && chosen && !review.correct
                 return (
                   <label key={optionIndex}
-                         className={`lesson-option${chosen ? ' chosen' : ''}${result && correct ? ' correct' : ''}${result && chosen && !correct ? ' wrong' : ''}`}>
+                         className={`lesson-option${chosen ? ' chosen' : ''}${review && correct ? ' correct' : ''}${review && isWrongPick ? ' wrong' : ''}`}>
                     <input
                       type="radio"
                       name={`q-${q.id}`}
@@ -119,7 +161,7 @@ export default function LessonQuiz({ quizId, next }: {
             <span>
               {result.passed
                 ? 'This lesson is marked complete and your XP has been added.'
-                : `You need ${result.pass_mark}% to pass. Review the explanations and try again.`}
+                : `You need ${PASS_MARK}% to pass. Review the explanations and try again.`}
             </span>
           </div>
           <div className="lesson-quiz-result-actions">
@@ -128,16 +170,22 @@ export default function LessonQuiz({ quizId, next }: {
                 Next: {next.label} <Icon name="arrow-right" size={16} />
               </Link>
             )}
-            <button type="button" className="islam-btn ghost"
-                    onClick={() => { setAnswers([]); setResult(null) }}>
-              Try again
-            </button>
+            {canRetake && (
+              <button type="button" className="islam-btn ghost" onClick={retake} disabled={busy}>
+                Retake with new questions <Icon name="arrow-right" size={16} />
+              </button>
+            )}
+            {!result.passed && !canRetake && (
+              <button type="button" className="islam-btn ghost" onClick={() => { setAnswers([]); setResult(null); void startQuiz() }} disabled={busy}>
+                Try again
+              </button>
+            )}
           </div>
         </div>
       ) : (
         <div className="lesson-quiz-actions">
-          <span>{answers.filter((a) => a !== undefined).length}/{quiz.questions.length} answered</span>
-          <button type="button" className="islam-btn primary" disabled={busy}
+          <span>{answers.filter((a) => a !== undefined).length}/{questions.length} answered</span>
+          <button type="button" className="islam-btn primary" disabled={busy || answers.length < questions.length}
                   onClick={submit}>
             {busy ? 'Checking…' : 'Submit quiz'} <Icon name="arrow-right" size={15} />
           </button>

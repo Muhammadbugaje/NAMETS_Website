@@ -22,10 +22,10 @@
   "Standing against a majority belief when it is wrong"
  ],
  "ageNote": "Not specified.",
- "cover": "/art/photos/hud-5.jpg",
+ "cover": "/art/photos/mountain.jpg",
  "coverScene": "mountain",
- "totalWords": 1598,
- "totalMinutes": 11,
+ "totalWords": 2361,
+ "totalMinutes": 16,
  "chapters": [
   {
    "id": "ilyas-ch-01",
@@ -208,6 +208,78 @@
    ],
    "words": 236,
    "minutes": 2
+  },
+  {
+   "id": "ilyas-ch-08",
+   "title": "The Drought and the Raven",
+   "titleAr": "القحط والغراب",
+   "summary": "A nation that prayed to Ba'l for rain learns who actually opens the sky, and the prophet is fed by a bird.",
+   "summaryAr": "",
+   "scene": "dunes",
+   "ambience": "wind",
+   "image": "/art/photos/desert.jpg",
+   "paragraphs": [
+    {
+     "en": "The Hebrew Bible tells of a drought declared by Elijah before Ahab: “As the Lord, the God of Israel, lives, before whom I stand, there shall be neither dew nor rain these years, except by my word.” The drought was not a random natural disaster. It was a sign aimed at the one thing Ba'l was supposed to control. A people who had made a storm god their lord were about to discover that the storm was a servant.",
+     "ref": "1 Kings 17:1 [T]"
+    },
+    {
+     "en": "The Qur'an teaches the same principle without the Israelite details. “Say: 'Have you considered: if Allah should make for you the night continuous until the Day of Resurrection, what deity other than Allah could bring you light?'” The questions are rhetorical because the answer is obvious. The rain falls by the permission of the One who created the water cycle. A nation can build a temple to the thunder and still be dependent on the God it has forgotten.",
+     "ref": "Qur'an 28:71-73; 16:10-11"
+    },
+    {
+     "en": "In the Bible, Elijah is fed by ravens at the brook Cherith. The raven is an unclean bird in the law, and it becomes the waiter at the prophet's table. The detail is a quiet joke at the expense of human respectability: Allah can feed His servant through a creature that the religious establishment would not touch. The drought is a lesson for a kingdom, and the raven is a lesson for the prophet. Both are being taught that provision is not a matter of merit.",
+     "ref": "1 Kings 17:2-6 [T]"
+    }
+   ]
+  },
+  {
+   "id": "ilyas-ch-09",
+   "title": "The Widow of Zarephath",
+   "titleAr": "أرملة صرفة",
+   "summary": "The prophet is sent outside Israel to a widow with nothing left, and the miracle happens in a pagan town.",
+   "summaryAr": "",
+   "scene": "spring",
+   "ambience": "water",
+   "image": "/art/photos/well.jpg",
+   "paragraphs": [
+    {
+     "en": "The Bible says Elijah was sent to Zarephath, a town in the territory of Sidon — the heartland of Ba'l worship. The woman he meets is a widow gathering sticks for what she believes will be her last meal. He asks her for water and bread, and she answers: “As the Lord your God lives, I have nothing baked, only a handful of flour and a little oil.” The prophet of Allah is sent to a foreign widow in the land of the idol, and she is the one who feeds him.",
+     "ref": "1 Kings 17:8-12 [T]"
+    },
+    {
+     "en": "The miracle is not a public contest. There is no crowd, no fire and no royal audience. A jar of flour does not run out and a jug of oil does not empty, and a household survives the famine. The Qur'an's ethic of hidden mercy runs through the scene. The Prophet ﷺ said: “The one who cares for a widow and the poor is like a warrior in the way of Allah.” The widow of Zarephath did not know the God of Israel by name at first, but she became a sign of His care for the outsider.",
+     "ref": "1 Kings 17:13-16 [T]; Sahih al-Bukhari 5353"
+    },
+    {
+     "en": "The story continues with the widow's son, who falls ill and dies. Elijah prays and the child is restored. The woman says: “Now I know that you are a man of God.” The miracle did not come to the powerful, the priestly or the connected. It came to a household with no status and no food. Ilyas is remembered in the Qur'an as a warner to kings, and the tradition remembers him kneeling in a poor woman's upstairs room, asking for a child's life.",
+     "ref": "1 Kings 17:17-24 [T]; Qur'an 37:123-126"
+    }
+   ]
+  },
+  {
+   "id": "ilyas-ch-10",
+   "title": "The Chariot and the Mantle",
+   "titleAr": "المركبة والرداء",
+   "summary": "A prophet is taken up, his mantle falls, and the mission passes to a ploughman who becomes the next voice of God.",
+   "summaryAr": "",
+   "scene": "mountain",
+   "ambience": "wind",
+   "image": "/art/photos/mount.jpg",
+   "paragraphs": [
+    {
+     "en": "The end of Elijah's life is one of the strangest scenes in the Bible. He and Elisha walk together, and Elisha asks for a double portion of his spirit. A chariot of fire and horses of fire separates them, and Elijah goes up in a whirlwind. Elisha picks up the mantle that fell from his master and strikes the water with it. The water parts, and the prophets say: “The spirit of Elijah rests on Elisha.”",
+     "ref": "2 Kings 2:9-15 [T]"
+    },
+    {
+     "en": "The Qur'an does not narrate the chariot. It says only that Ilyas was among the messengers, that he called his people away from Ba'l, and that Allah left a blessing upon him among later generations. The silence is not a denial of the tradition; it is a boundary. The Qur'an gives the theology, and the Bible gives the scenery. A Muslim can read the second as history without treating it as revelation, and can hold the first as the criterion of what matters.",
+     "ref": "Qur'an 37:123-132"
+    },
+    {
+     "en": "The falling mantle is a picture of succession. A prophet's work is not finished when his voice is silenced; it is finished when the next voice takes up the same message. Ilyas was taken, and Elisha continued. The kingdom still had idols, the people still had ears that would not hear, and the mission still needed a man. The comfort of the story is that Allah does not leave a generation without a witness. The mantle falls on the ploughman, and the ploughman becomes a prophet.",
+     "ref": "2 Kings 2:13-15 [T]; Qur'an 6:85"
+    }
+   ]
   }
  ],
  "sources": [

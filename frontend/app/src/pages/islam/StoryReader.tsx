@@ -430,8 +430,10 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                   aria-label="Choose a chapter">
             {story.chapters.map((c, i) => <option key={c.id} value={i}>{i + 1}. {c.title}</option>)}
           </select>
-          <button type="button" className="islam-btn ghost pth-reader-listen" onClick={togglePlay}>
-            <Icon name={playing ? 'pause' : 'play'} size={15} /> {playing ? 'Pause' : 'Listen'}
+          <button type="button" className="islam-btn ghost pth-reader-listen" onClick={togglePlay}
+                  aria-label={playing ? 'Pause narration' : 'Listen to this chapter'}>
+            <Icon name={playing ? 'pause' : 'play'} size={15} />
+            <span className="pth-reader-listen-label">{playing ? 'Pause' : 'Listen'}</span>
           </button>
         </div>
         <div className="pth-reader-progress"><i style={{ width: `${((chapterIdx + 1) / story.chapters.length) * 100}%` }} /></div>

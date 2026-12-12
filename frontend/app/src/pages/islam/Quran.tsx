@@ -414,6 +414,52 @@ export function QuranReader() {
   const [learnPace, setLearnPace] = useState<'beginner' | 'intermediate' | 'experienced'>('intermediate')
   const [learnDays, setLearnDays] = useState(0)
   const [learnRemind, setLearnRemind] = useState('')
+  const [dbPosition, setDbPosition] = useState<{ surah: number; ayah: number; reciter: string; playback: Record<string, unknown> } | null>(null)
+  const dbSyncRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  /* Load the listening position from the database on mount so it survives
+   * browser data loss and roams across devices. Falls back to localStorage. */
+  useEffect(() => {
+    let alive = true
+    apiIslam.quranPosition().then((r) => {
+      if (!alive || !r.position) return
+      setDbPosition(r.position)
+    }).catch(() => { /* DB unavailable — keep localStorage */ })
+    return () => { alive = false }
+  }, [])
+
+  /* Persist position to the database at most once every 5 minutes, and
+   * whenever the user explicitly changes surah/ayah/reciter/playback. */
+  const scheduleDbSync = useCallback(() => {
+    if (dbSyncRef.current) window.clearTimeout(dbSyncRef.current)
+    dbSyncRef.current = window.setTimeout(() => {
+      const raw = localStorage.getItem('islam:audio-position')
+      let pos: { surah: number; ayah: number } | null = null
+      try { pos = raw ? JSON.parse(raw) : null } catch { /* ignore */ }
+      const rec = localStorage.getItem('islam:reciter') || ''
+      const pb = localStorage.getItem('namets:quranPlayback')
+      let playback: Record<string, unknown> = {}
+      try { playback = pb ? JSON.parse(pb) : {} } catch { /* ignore */ }
+      if (pos) {
+        void apiIslam.quranPositionSave({
+          surah: pos.surah, ayah: pos.ayah,
+          reciter, playback,
+        })
+      }
+    }, 5 * 60 * 1000)
+  }, [])
+
+  useEffect(() => {
+    scheduleDbSync()
+    return () => { if (dbSyncRef.current) window.clearTimeout(dbSyncRef.current) }
+  }, [scheduleDbSync])
+
+  /* Sync on every position change (debounced by the 5-minute timer above). */
+  useEffect(() => {
+    scheduleDbSync()
+  }, [number, nowPlaying, scheduleDbSync])
+
+
   const [sheetAyah, setSheetAyah] = useState<number | null>(null)
   const longPressTimer = useRef(0)
   const [playback, setPlayback] = useState<{ speed: number; repeatAyah: number; repeatRange: number; pauseMs: number; fromAyah: number; toAyah: number }>(() => {
@@ -1526,13 +1572,18 @@ export function QuranReader() {
                   </span>
                 )}
                 {audioError && <span className="quran-tool-note error" role="alert">{audioError}</span>}
-                {resumePos && resumePos.surah === number && nowPlaying !== resumePos.ayah
-                  && ayahList.some((a: any) => a.number === resumePos.ayah) && (
-                  <button type="button" className="islam-chip"
-                          onClick={() => startRangePlayback(resumePos.ayah, playback.toAyah || ayahList.length)}>
-                    Resume listening from ayah {resumePos.ayah}
-                  </button>
-                )}
+                {(() => {
+                  const rp = resumePos && resumePos.surah === number ? resumePos : null
+                  const dp = dbPosition && dbPosition.surah === number ? dbPosition : null
+                  const resume = rp ?? dp
+                  if (!resume || nowPlaying === resume.ayah) return null
+                  return (
+                    <button type="button" className="islam-chip"
+                            onClick={() => startRangePlayback(resume.ayah, playback.toAyah || ayahList.length)}>
+                      Resume listening from ayah {resume.ayah}
+                    </button>
+                  )
+                })()}
               </div>
             </div>
             </div>
@@ -2110,6 +2161,9 @@ export function QuranReader() {
                           </button>
                           <button type="button" className="islam-btn ghost" onClick={toggleImmersive}>
                             <Icon name="expand" size={14} /> Immerse
+                          </button>
+                          <button type="button" className="islam-btn ghost" aria-expanded={showLearn} onClick={() => setShowLearn((v) => !v)}>
+                            <Icon name="graduation" size={14} /> Learn
                           </button>
                         </div>
                       </div>

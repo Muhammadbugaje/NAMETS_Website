@@ -25,10 +25,10 @@
   "Gentleness is strength, not weakness"
  ],
  "ageNote": "Not specified. Stories of his death in tradition differ [T].",
- "cover": "/art/photos/hira.jpg",
+ "cover": "/art/photos/purity.jpg",
  "coverScene": "purity",
- "totalWords": 1774,
- "totalMinutes": 12,
+ "totalWords": 2237,
+ "totalMinutes": 15,
  "chapters": [
   {
    "id": "yahya-ch-01",
@@ -237,6 +237,54 @@
    ],
    "words": 215,
    "minutes": 1
+  },
+  {
+   "id": "yahya-ch-09",
+   "title": "The Voice in the Wilderness",
+   "titleAr": "الصوت في البرية",
+   "summary": "Yahya's austerity was not a rejection of the world; it was a freedom from the things that silence a prophet.",
+   "summaryAr": "",
+   "scene": "dunes",
+   "ambience": "wind",
+   "image": "/art/photos/dunes.jpg",
+   "paragraphs": [
+    {
+     "en": "The Gospel of Mark describes John the Baptist as a man clothed in camel's hair, with a leather belt and a diet of locusts and wild honey. The picture is deliberate: he looked like Elijah, the prophet of the wilderness, and the people recognised the resemblance. His food and clothing were not a fashion statement. They were a declaration that a man does not need the court's permission to speak for God.",
+     "ref": "Mark 1:6 [T]; 2 Kings 1:8 [T]"
+    },
+    {
+     "en": "The Qur'an describes Yahya as hasur — restrained, abstaining — and as pure. The two words guard against two errors. The first error is to think that prophethood requires wealth, comfort and the approval of the powerful. The second is to think that austerity itself is the goal. Yahya's abstention was not a hatred of Allah's creation; it was a heart free enough to obey without calculation. The Qur'an praises the freedom, not the discomfort.",
+     "ref": "Qur'an 3:39; 19:13"
+    },
+    {
+     "en": "The Prophet ﷺ warned against inventing a monasticism that Allah did not prescribe, and he taught that the body, the family and the world have rights. Yahya's wilderness was a calling, not a rule for everyone. Most believers will serve Allah in a house, a shop and a school, with food in the fridge and children underfoot. The lesson of the wilderness is not “leave your life.” It is “do not let your life own you.”",
+     "ref": "Qur'an 57:27; Sunan Ibn Majah 1846 [T]"
+    }
+   ]
+  },
+  {
+   "id": "yahya-ch-10",
+   "title": "The River and the Difference",
+   "titleAr": "النهر والفرق",
+   "summary": "The Gospels place Yahya at the Jordan baptising; the Qur'an places him beside Isa as a witness to a different kind of birth.",
+   "summaryAr": "",
+   "scene": "spring",
+   "ambience": "water",
+   "image": "/art/photos/spring.jpg",
+   "paragraphs": [
+    {
+     "en": "The Gospels describe John baptising in the Jordan and preparing a people for the coming of the Messiah. They also describe Isa coming to him for baptism, and a voice from heaven declaring: “This is my beloved Son.” The scene is central to Christian theology and to the Christian doctrine of baptism. A Muslim reads it within the Qur'anic frame, which rejects the idea that Allah has a son and rejects the idea that a ritual washes away an inherited guilt.",
+     "ref": "Matthew 3:13-17 [T]"
+    },
+    {
+     "en": "The Qur'an's Yahya is “confirming a word from Allah” — a witness to Isa, the Messiah, who was created by a word: “Be.” The two cousins stand together in the second heaven in the hadith of the Mi'raj. The Qur'an does not narrate the baptism, but it gives the relationship: Yahya came to confirm, not to compete. The forerunner and the Messiah are two signs of the same power that creates without a human cause.",
+     "ref": "Qur'an 3:39; 3:45-47; Sahih al-Bukhari 3207"
+    },
+    {
+     "en": "The difference matters because it shapes the meaning of purity. In the Qur'an, the child is born on the fitrah — the original disposition toward Allah — and the task of religion is to nurture and restore that disposition, not to erase an inherited stain. Yahya was called pure because Allah made him pure, not because a ritual was performed over him. The river is a beautiful symbol, but the Qur'an points to the One who sends the water, not to the water itself.",
+     "ref": "Qur'an 30:30; 19:13"
+    }
+   ]
   }
  ],
  "sources": [

@@ -24,6 +24,8 @@ export default function IslamShell() {
   const isStudyHub = pathname.startsWith('/islam/studyhub')
   // The story reader is an immersive reading surface with its own top bar.
   const isStory = pathname.startsWith('/islam/prophets/')
+  // Lessons are a focused reader; on phones their own hero replaces the banner.
+  const isLesson = pathname.startsWith('/islam/lesson/')
   const trackRef = useRef<HTMLDivElement>(null)
 
   // On a phone the nine tabs are wider than the screen. Bring the active
@@ -37,8 +39,15 @@ export default function IslamShell() {
     track.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
   }, [pathname])
 
+  // The reader owns the phone screen: the marketing header would otherwise
+  // sit on top of its sticky title bar and hide the chapter picker.
+  useEffect(() => {
+    document.body.classList.toggle('islam-story', isStory)
+    return () => { document.body.classList.remove('islam-story') }
+  }, [isStory])
+
   return (
-    <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}`}>
+    <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}${isLesson ? ' is-lesson' : ''}`}>
       <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">

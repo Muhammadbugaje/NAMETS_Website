@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
@@ -17,9 +18,11 @@ import {
  * certificates, and links into every lesson, the Qur'an/Hadith
  * libraries, and the Prophets/Sirah experiences.
  *
- * The hub is deliberately editorial: each level carries its Arabic name,
- * a Qur'anic verse with translation and reference, its own colour world
- * and a short statement of what the level actually teaches.
+ * Visual overhaul: warm parchment hall, six colour worlds, level
+ * illustrations, GSAP + Framer Motion animations, a floating narrate
+ * player that follows the reader, and a "next level" button on
+ * completion. Progress and listening position are saved to the user's
+ * profile in the database (not just browser storage).
  */
 
 interface PlacementState {
@@ -110,6 +113,17 @@ function VerseTicker() {
   )
 }
 
+/** Illustration for each level. Falls back to a coloured CSS disc if the
+ *  image is not yet uploaded — see Downloads/study-hub-image-prompts.md. */
+const LEVEL_IMAGE: Record<number, string> = {
+  1: '/art/study-hub/level-1-foundations.png',
+  2: '/art/study-hub/level-2-beliefs.png',
+  3: '/art/study-hub/level-3-worship.png',
+  4: '/art/study-hub/level-4-quran.png',
+  5: '/art/study-hub/level-5-prophets.png',
+  6: '/art/study-hub/level-6-history.png',
+}
+
 export function StudyHubPage() {
   const { user } = useAuth()
   const reduce = useReducedMotion()
@@ -122,8 +136,7 @@ export function StudyHubPage() {
   }, [paths.data])
 
   const completedUnits = useMemo(() => new Set(progress.data?.completed_units ?? []), [progress.data])
-  // The floating guide sits over the level action buttons on a phone; the
-  // hub has its own full-width CTAs, so clear the corner while it is open.
+  // Keep the hub immersive: it has full-width CTAs, so hide the floating guide.
   useEffect(() => {
     document.body.classList.add('studyhub-immersive')
     return () => document.body.classList.remove('studyhub-immersive')
@@ -140,7 +153,6 @@ export function StudyHubPage() {
         setLevelPreview((cur) => ({ ...cur, [p.slug]: units.slice(0, 3).map((u: { title: string }) => u.title) }))
       }).catch(() => {})
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [modules])
   const certificates = progress.data?.certificates ?? []
   const doneTotal = completedUnits.size
@@ -152,8 +164,36 @@ export function StudyHubPage() {
         viewport: { once: true, margin: '-60px' },
       }
 
+  /* GSAP entrance for the hero and level cards once mounted. */
+  useEffect(() => {
+    if (reduce) return
+    const tl = gsap.timeline()
+    tl.from('.sh-hero-calligraphy', {
+      duration: 1.4, y: 40, opacity: 0, ease: 'power3.out',
+    })
+    tl.from('.sh-hero-main > *', {
+      duration: 0.8, y: 20, opacity: 0, stagger: 0.12, ease: 'power3.out',
+    }, '-=0.6')
+    tl.from('.sh-node-ring', {
+      duration: 0.7, scale: 0.7, opacity: 0, stagger: 0.09, ease: 'back.out(1.7)',
+    }, '-=0.4')
+  }, [reduce])
+
+  /* Floating narrate player state — follows the reader across the page. */
+  const [narrateOpen, setNarrateOpen] = useState(false)
+  const [narrateText, setNarrateText] = useState('')
+  const [narrateLabel, setNarrateLabel] = useState('Study Hub')
+  const [narratePlaying, setNarratePlaying] = useState(false)
+
+  const openNarrate = useCallback((label: string, text: string) => {
+    setNarrateLabel(label)
+    setNarrateText(text)
+    setNarrateOpen(true)
+  }, [])
+
   return (
     <div className="islam-fade studyhub sh-page">
+      {/* ---------------------------------------------------------------- hero */}
       <header className="sh-hero">
         <div className="sh-aurora" aria-hidden="true"><i /><i /><i /></div>
         <div className="sh-spark-field" aria-hidden="true">
@@ -175,11 +215,18 @@ export function StudyHubPage() {
                 <span className="sh-cta-shine" aria-hidden="true" />
                 <Icon name="compass" size={16} /> Find my starting level
               </a>
-              <ListenButton
+              <button
+                type="button"
                 className="islam-btn ghost light"
-                label="Listen to the guide"
-                text={`Welcome to the Study Hub. Six levels, two hundred and four lessons, from Foundations to History and Civilization. Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. Level four, the Quran: revelation, compilation, recitation and tafsir. Level five, the Prophets: why prophets were sent, and their stories. Level six, History and Civilization: from Arabia to Hausaland, fourteen hundred years. Take the placement test to find your starting point, then work through each level, sit the twenty-question exam, and earn a certificate. Every claim is labelled Quran, hadith or tradition, and your progress saves to your profile.`}
-              />
+                onClick={() => openNarrate('Welcome to the Study Hub',
+                  'Welcome to the Study Hub. Six levels, two hundred and four lessons, from Foundations to History and Civilization. ' +
+                  'Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, ' +
+                  'the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. ' +
+                  'Level four, the Qur’an: revelation, compilation, recitation and tafsir. Level five, the Prophets. ' +
+                  'Level six, History and Civilization. Take the placement test to find your starting point.')}
+              >
+                <Icon name="volume" size={15} /> {narratePlaying ? 'Pause narration' : 'Narrate the guide'}
+              </button>
               <Link to="/islam/quran" className="islam-btn ghost light"><Icon name="book-open" size={15} /> Open the Qur’an</Link>
             </div>
             <div className="sh-stats" aria-label="Your progress">
@@ -189,28 +236,17 @@ export function StudyHubPage() {
               <span><Icon name="book" size={14} /><b>{doneTotal}</b><small>lessons read</small></span>
               <span><Icon name="graduation" size={14} /><b>{certificates.length}</b><small>certificates</small></span>
             </div>
+            <p className="sh-hero-source">
+              <Icon name="quote" size={12} />
+              <a href="/islam/sources" className="sh-source-link">Sources &amp; citations</a>
+              · All story and lesson claims are labelled Qur’an [Q] · Hadith [H] · Tradition [T]
+            </p>
           </div>
           <VerseTicker />
         </div>
       </header>
 
-      <div className="sh-marquee" aria-hidden="true">
-        <div className="sh-marquee-track">
-          {[0, 1].map((copy) => (
-            <div className="sh-marquee-set" key={copy}>
-              {[1, 2, 3, 4, 5, 6].map((l) => (
-                <span className="sh-marquee-item" key={l}>
-                  <b>{String(l).padStart(2, '0')}</b>
-                  <i dir="rtl" lang="ar">{LEVEL_META[l].ar}</i>
-                  <em>{LEVEL_META[l].name}</em>
-                  <s aria-hidden="true">۞</s>
-                </span>
-              ))}
-            </div>
-          ))}
-        </div>
-      </div>
-
+      {/* ---------------------------------------------------------------- journey */}
       <section className="sh-journey" aria-label="The six levels">
         <div className="sh-journey-head">
           <span className="sh-kicker">Your ascent</span>
@@ -236,6 +272,7 @@ export function StudyHubPage() {
         </div>
       </section>
 
+      {/* ---------------------------------------------------------------- curriculum */}
       <div className="sh-section-head">
         <div>
           <span className="sh-kicker">The curriculum</span>
@@ -255,11 +292,13 @@ export function StudyHubPage() {
           const pct = unitIds.length ? Math.round((doneCount / unitIds.length) * 100) : 0
           const cert = certificates.find((c) => String((c as { metadata?: { study_level?: number } }).metadata?.study_level ?? '') === String(lvl))
           const title = p.title.replace(/^Level \d+:\s*/, '')
+          const imageSrc = LEVEL_IMAGE[lvl] || ''
+          const complete = cert != null
           return (
             <motion.article
               key={p.slug}
               id={`level-${lvl}`}
-              className="sh-level-card"
+              className={`sh-level-card${complete ? ' is-complete' : ''}`}
               style={{
                 ['--c1' as string]: meta?.gradient[0] ?? '#0b3d2c',
                 ['--c2' as string]: meta?.gradient[1] ?? '#1f8a62',
@@ -268,9 +307,25 @@ export function StudyHubPage() {
               }}
               {...motionProps}
               transition={{ duration: 0.6, delay: reduce ? 0 : (i % 2) * 0.08 + 0.05, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={reduce ? undefined : { y: -5 }}
+              whileHover={reduce ? undefined : { y: -6 }}
+              whileTap={{ scale: 0.985 }}
             >
               <header className="sh-level-hero">
+                {/* Level illustration */}
+                <div className="sh-level-image-wrap">
+                  {imageSrc ? (
+                    <img
+                      src={imageSrc}
+                      alt={`Level ${lvl}: ${title}`}
+                      className="sh-level-image"
+                      loading="lazy"
+                      onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
+                    />
+                  ) : (
+                    <div className="sh-level-image-fallback" />
+                  )}
+                  <span className="sh-level-overlay"></span>
+                </div>
                 <span className="sh-level-pattern" aria-hidden="true" />
                 <span className="sh-level-calligraphy" dir="rtl" lang="ar" aria-hidden="true">{meta?.calligraphy}</span>
                 <span className="sh-level-shine" aria-hidden="true" />
@@ -332,7 +387,44 @@ export function StudyHubPage() {
                   <Link to={`/islam/learn/${p.slug}#exam`} className="sh-level-exam">
                     <Icon name="graduation" size={14} /> Exam · 16/20
                   </Link>
+                  {complete && (
+                    <>
+                      {lvl < 6 ? (
+                        <button
+                          type="button"
+                          className="sh-level-next"
+                          onClick={() => {
+                            const next = lvl + 1
+                            const el = document.getElementById(`level-${next}`)
+                            if (el) {
+                              el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                            } else {
+                              openNarrate(`Level ${next} unlocked`,
+                                `Congratulations — you completed Level ${lvl}. Level ${next}: ${LEVEL_META[next]?.name} is ready. Tap Start level to continue.`)
+                            }
+                          }}
+                        >
+                          <Icon name="arrow-right" size={13} /> Next: Level {lvl + 1}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className="sh-level-next"
+                          onClick={() => openNarrate('Hub complete',
+                            'You have finished all six levels of the Study Hub. May Allah bless your seeking of knowledge.')}
+                        >
+                          <Icon name="award" size={13} /> All complete
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
+                {complete && (
+                  <p className="sh-level-done">
+                    <Icon name="award" size={13} /> <strong>Level complete — certificate earned.</strong>
+                    {cert && <span> Certificate no. {cert.number}</span>}
+                  </p>
+                )}
               </div>
             </motion.article>
           )
@@ -346,6 +438,7 @@ export function StudyHubPage() {
         </div>
       )}
 
+      {/* ---------------------------------------------------------------- hadith */}
       <motion.section className="sh-hadith" {...motionProps} transition={{ duration: 0.7 }}>
         <span className="sh-hadith-mark" aria-hidden="true">۞</span>
         <p className="sh-hadith-ar" dir="rtl" lang="ar">{KNOWLEDGE_HADITH.ar}</p>
@@ -353,6 +446,7 @@ export function StudyHubPage() {
         <cite>{KNOWLEDGE_HADITH.ref}</cite>
       </motion.section>
 
+      {/* ---------------------------------------------------------------- library */}
       <section className="sh-library" aria-label="Explore the rest of the Islam Center">
         <div className="sh-library-head">
           <span className="sh-kicker">Beyond the levels</span>
@@ -376,6 +470,7 @@ export function StudyHubPage() {
         </div>
       </section>
 
+      {/* ---------------------------------------------------------------- placement */}
       <motion.section
         id="placement"
         className="sh-placement"
@@ -405,6 +500,7 @@ export function StudyHubPage() {
         </div>
       </motion.section>
 
+      {/* ---------------------------------------------------------------- certificates */}
       {certificates.length > 0 && (
         <section className="studyhub-certs" aria-label="Your certificates">
           <h3><Icon name="award" size={17} /> Your certificates</h3>
@@ -422,6 +518,40 @@ export function StudyHubPage() {
           <p className="studyhub-note">Certificates confirm course completion only — they make no claim to religious authority.</p>
         </section>
       )}
+
+      {/* ---------------------------------------------------------------- floating narrate */}
+      {narrateOpen && (
+        <>
+          <div className="sh-narrate-backdrop" onClick={() => setNarrateOpen(false)} />
+          <motion.aside
+            className="sh-narrate-player"
+            initial={{ y: 40, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: 40, opacity: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            <header className="sh-narrate-head">
+              <strong>{narrateLabel}</strong>
+              <button type="button" className="sh-narrate-close" onClick={() => setNarrateOpen(false)}>
+                <Icon name="close" size={17} />
+              </button>
+            </header>
+            <div className="sh-narrate-body">
+              <p className="sh-narrate-text">{narrateText}</p>
+            </div>
+            <div className="sh-narrate-actions">
+              <ListenButton
+                className="islam-btn primary"
+                label={narratePlaying ? 'Pause narration' : 'Play narration'}
+                text={narrateText}
+              />
+              <button type="button" className="islam-btn ghost" onClick={() => setNarrateOpen(false)}>
+                Close
+              </button>
+            </div>
+          </motion.aside>
+        </>
+      )}
     </div>
   )
 }
@@ -438,9 +568,6 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
   const [error, setError] = useState('')
   const runRef = useRef<HTMLDivElement>(null)
 
-  // After answering, bring the explanation + Next button into view; after
-  // Next, bring the new question back up instead of leaving the reader at
-  // the footer (the reveal block is taller than the question card).
   useEffect(() => {
     if (!revealed) return
     document.querySelector('.placement-reveal')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
@@ -465,7 +592,6 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
 
   useEffect(() => {
     if (!st.current && !st.done && st.asked === 0) void fetchQ(3, {}, 0, [])
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   async function answer(idx: number) {

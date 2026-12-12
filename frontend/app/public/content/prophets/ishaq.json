@@ -28,8 +28,8 @@
  "ageNote": "Reports commonly give 180 years [T].",
  "cover": "/art/photos/stars.jpg",
  "coverScene": "stars",
- "totalWords": 1818,
- "totalMinutes": 13,
+ "totalWords": 2294,
+ "totalMinutes": 16,
  "chapters": [
   {
    "id": "ishaq-ch-01",
@@ -212,6 +212,54 @@
    ],
    "words": 248,
    "minutes": 2
+  },
+  {
+   "id": "ishaq-ch-08",
+   "title": "The Wells of the South",
+   "titleAr": "آبار الجنوب",
+   "summary": "Ishaq reopens his father's wells, digs new ones, and chooses peace over a water war.",
+   "summaryAr": "",
+   "scene": "well",
+   "ambience": "water",
+   "image": "/art/photos/well.jpg",
+   "paragraphs": [
+    {
+     "en": "The Bible remembers Ishaq as a man of wells. He reopened the wells his father Ibrahim had dug, and the Philistines had stopped up after Ibrahim's death. He gave them the names his father had given them. Then his servants dug new wells, and the herdsmen of Gerar quarrelled with him: “The water is ours.” He named the well Esek — contention — and moved on. He dug another, and they quarrelled again; he named it Sitnah — enmity — and moved on.",
+     "ref": "Genesis 26:18-21 [T]"
+    },
+    {
+     "en": "The third well was different. “He moved from there and dug another well, and they did not quarrel over it. He called it Rehoboth, saying, 'For now the Lord has made room for us, and we shall be fruitful in the land.'” The name means “broad places.” Ishaq did not win the water war; he outlasted it. He kept digging until he found a place where there was room for both his family and his neighbours.",
+     "ref": "Genesis 26:22 [T]"
+    },
+    {
+     "en": "The Qur'an praises the believers who make peace: “And if they incline to peace, then incline to it and trust in Allah.” The verse is about war, but the principle is wider. Ishaq's wells are a lesson in conflict and generosity. A man with a covenant from Allah could have demanded every spring in the valley. Instead he named his losses and kept digging. The promised land was large enough, and the God who promised it was not anxious about water.",
+     "ref": "Qur'an 8:61; 49:10"
+    }
+   ]
+  },
+  {
+   "id": "ishaq-ch-09",
+   "title": "The Blessing Is Not a Prize",
+   "titleAr": "البركة ليست جائزة",
+   "summary": "The Bible tells of a stolen blessing and a broken family; the Qur'an tells of a promise that no human hand can steal.",
+   "summaryAr": "",
+   "scene": "night",
+   "ambience": "night",
+   "image": "/art/photos/night.jpg",
+   "paragraphs": [
+    {
+     "en": "The book of Genesis tells a painful story. Ishaq is old and blind, and he asks his elder son Esau to hunt and prepare a meal so that he can bless him. Yaqub, the younger twin, disguises himself in Esau's clothes, brings the meal and receives the blessing. When Esau returns, the deception is exposed, and the family is torn apart. The Bible does not sanitise the scene; it shows a household where favouritism, hunger and fear produced a lie.",
+     "ref": "Genesis 27:1-41 [T]"
+    },
+    {
+     "en": "The Qur'an does not narrate the deception, and it does not need to. It gives the theological correction: the covenant is not a piece of property that can be transferred by a clever trick or a plate of food. “And We gave him Ishaq and Yaqub, and We made prophethood and revelation among his descendants.” The gift is from Allah, and Allah is not deceived by a costume or a bowl of stew. The blessing cannot be stolen; it can only be received.",
+     "ref": "Qur'an 29:27; 6:84"
+    },
+    {
+     "en": "The lesson for families is severe and merciful. Severe, because favouritism and secrecy can wound a household for generations. Merciful, because the story does not end with the lie. Yaqub becomes a prophet, Esau finds a place, and the two brothers eventually bury their father together. The Qur'an's silence about the deception is not approval. It is a refusal to let the worst moment of a family become the definition of its destiny.",
+     "ref": "Genesis 33:4; 35:29 [T]; Qur'an 12:100"
+    }
+   ]
   }
  ],
  "sources": [

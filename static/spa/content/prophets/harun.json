@@ -28,8 +28,8 @@
  "ageNote": "Reports give 122 or 123 years; he died before Musa [T].",
  "cover": "/art/photos/mountain.jpg",
  "coverScene": "mountain",
- "totalWords": 1616,
- "totalMinutes": 11,
+ "totalWords": 2490,
+ "totalMinutes": 17,
  "chapters": [
   {
    "id": "harun-ch-01",
@@ -186,6 +186,78 @@
    ],
    "words": 254,
    "minutes": 2
+  },
+  {
+   "id": "harun-ch-07",
+   "title": "The Staff and the White Hand",
+   "titleAr": "العصا واليد البيضاء",
+   "summary": "Two brothers stand before Pharaoh with two signs, and the first miracle is a shepherd's stick.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "courtyard",
+   "image": "/art/photos/hud-1.jpg",
+   "paragraphs": [
+    {
+     "en": "Pharaoh's court was designed to make men small. The throne rose above the floor, the guards stood in rows, and the priests of Egypt controlled the calendar of the gods. Musa and Harun entered that room with no army and no invitation. Their credentials were two signs: a staff that became a serpent and a hand that came out of the armpit white without disease. “And We showed Pharaoh all Our signs, but he denied them and refused.” The confrontation was not a debate between equals; it was a creature pretending to be the Creator, and a shepherd carrying a stick.",
+     "ref": "Qur'an 7:103-108; 20:17-24"
+    },
+    {
+     "en": "Allah had prepared Musa for the moment with a question: “And what is that in your right hand, O Musa?” He answered: “It is my staff; I lean upon it, and I bring down leaves for my sheep and I have therein other uses.” The staff was not a magic wand. It was a working tool, worn smooth by years of walking and herding. When Allah commanded him to throw it, the ordinary object became a serpent. The sign began with the thing Musa used every day. Allah does not always need a new instrument; sometimes He transforms the one already in your hand.",
+     "ref": "Qur'an 20:17-21"
+    },
+    {
+     "en": "Then the command: “Put your hand into your bosom, and it will come out white without disease, as another sign.” The hand was not leprous or painted; it was a light that belonged to the unseen. The two signs answered the two claims of Pharaoh: the serpent challenged the magicians, and the white hand challenged the sun-priests who claimed to control light. Harun stood beside his brother through both, the eloquent voice beside the quiet miracle. The court saw two men and two signs, and it did not know which frightened it more.",
+     "ref": "Qur'an 20:22-24; 7:105-108"
+    }
+   ]
+  },
+  {
+   "id": "harun-ch-08",
+   "title": "The Day of the Magicians",
+   "titleAr": "يوم السحرة",
+   "summary": "Pharaoh gathers the best sorcerers in Egypt, and the contest ends with the experts bowing to the God of Harun and Musa.",
+   "summaryAr": "",
+   "scene": "fire",
+   "ambience": "fire",
+   "image": "/art/photos/fire.svg",
+   "paragraphs": [
+    {
+     "en": "Pharaoh called it a festival. He gathered the magicians from across Egypt, promised them wealth and rank, and set a day when the people would watch his religion defeat the God of the Hebrews. The magicians threw their ropes and staffs, and the Qur'an says they bewitched the eyes of the people and struck terror into them. “And they produced a mighty magic.” For a moment, the court's narrative held: the gods of Egypt were still in control, and two foreigners were about to be exposed.",
+     "ref": "Qur'an 7:109-116; 20:57-66"
+    },
+    {
+     "en": "Then Musa threw his staff, and it swallowed what they had fabricated. “So the truth was established, and what they were doing was invalidated. So they were defeated there and returned humiliated.” The magicians were professionals. They knew the difference between illusion and reality better than anyone in the crowd. They had spent their lives learning to make eyes see what was not there, and they saw immediately that this was not a trick. Their response is one of the most stunning reversals in the Qur'an: “They said: 'We have believed in the Lord of the worlds, the Lord of Musa and Harun.'”",
+     "ref": "Qur'an 7:117-122; 20:67-70"
+    },
+    {
+     "en": "Pharaoh threatened them with crucifixion and the cutting of hands and feet. They answered: “We will never prefer you over what has come to us of clear proofs, and over the One who created us. So decree whatever you are to decree. You can only decree for this worldly life.” The experts in magic had become experts in faith in a single afternoon. Harun, standing beside Musa, watched the men who were supposed to destroy them choose death over denial. The helper's role that day was to be a witness: the truth did not need his eloquence once Allah had spoken.",
+     "ref": "Qur'an 20:71-73"
+    }
+   ]
+  },
+  {
+   "id": "harun-ch-09",
+   "title": "The Road Through the Sea",
+   "titleAr": "الطريق في البحر",
+   "summary": "The brothers lead a nation out of Egypt, and the sea that opens for the fugitives closes on the tyrant.",
+   "summaryAr": "",
+   "scene": "sea",
+   "ambience": "sea",
+   "image": "/art/photos/sea.jpg",
+   "paragraphs": [
+    {
+     "en": "The night of the departure is one of the great scenes of the Qur'an. Musa leads the Children of Israel out of Egypt, and Pharaoh gathers his army and follows. By dawn the fugitives are trapped between the water and the dust of the approaching chariots. “And when the two companies saw one another, the companions of Musa said: 'Indeed, we are to be overtaken!' He said: 'No! Indeed, with me is my Lord; He will guide me.'” The confidence is not in the plan; it is in the presence. Harun is in that crowd, the older brother who had spoken for Musa in the palace, now watching his brother speak to the sea.",
+     "ref": "Qur'an 26:52-62"
+    },
+    {
+     "en": "“Then We inspired to Musa: 'Strike with your staff the sea,' and it parted, and each portion was like a great towering mountain.” The road was not a natural ford or a lucky low tide. It was a corridor of dry ground between walls of water, and the Qur'an says the people crossed while Pharaoh's army entered behind them. “And We caused the others to drown.” The sea that had been a barrier became a gate for the believers and a grave for the tyrant. The same water, two different mercies.",
+     "ref": "Qur'an 26:63-66; 2:50"
+    },
+    {
+     "en": "The Qur'an remembers the crossing as a beginning, not an ending. The people who walked through the sea would worship a calf within weeks. Harun, who had seen the staff become a serpent and the sea split open, would be left in charge of them while Musa climbed the mountain. The miracle does not automatically produce faith; it produces a witness. The witness is what you do after the water closes behind you. That is the question Harun's life keeps asking.",
+     "ref": "Qur'an 2:50-54; 7:138-142"
+    }
+   ]
   }
  ],
  "sources": [

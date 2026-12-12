@@ -22,6 +22,7 @@ from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
     LearningPath, ProphetWorldSetting, QuranAyah, QuranEdition, QuranSurah,
+    QuranListeningPosition,
 )
 
 router = Router(tags=['islam'])
@@ -695,6 +696,47 @@ def progress_unit(request):
     }
 
 
+@router.get('/quran/position', auth=AUTH)
+def quran_position(request):
+    """Last Qur'an listening position for the signed-in user."""
+    from .models import QuranListeningPosition
+    pos = QuranListeningPosition.objects.filter(user=request.user).first()
+    if not pos:
+        return {'position': None}
+    return {
+        'position': {
+            'surah': pos.surah,
+            'ayah': pos.ayah,
+            'reciter': pos.reciter or '',
+            'playback': pos.playback or {},
+            'updated_at': pos.updated_at.isoformat(),
+        }
+    }
+
+
+@router.post('/quran/position', auth=AUTH)
+def quran_position_save(request):
+    """Save the Qur'an listening position (synced from the client every few
+    minutes so it survives browser data loss and roams across devices)."""
+    import json
+    from .models import QuranListeningPosition
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    surah = int(payload.get('surah') or 0)
+    ayah = int(payload.get('ayah') or 0)
+    if surah < 1 or surah > 114 or ayah < 1:
+        return {'error': 'invalid_position'}
+    reciter = str(payload.get('reciter') or '')[:64]
+    playback = payload.get('playback') if isinstance(payload.get('playback'), dict) else {}
+    row, _ = QuranListeningPosition.objects.update_or_create(
+        user=request.user,
+        defaults={'surah': surah, 'ayah': ayah, 'reciter': reciter, 'playback': playback},
+    )
+    return {'saved': True, 'surah': row.surah, 'ayah': row.ayah}
+
+
 @router.post('/enroll', auth=AUTH)
 def enroll(request):
     import json
@@ -740,7 +782,13 @@ def quiz_submit(request, quiz_id: int):
     except ValueError:
         return {'error': 'invalid_json'}
     answers = payload.get('answers') if isinstance(payload.get('answers'), list) else []
-    questions = list(quiz.questions.order_by('order', 'id'))
+    question_ids = payload.get('question_ids') if isinstance(payload.get('question_ids'), list) else None
+    all_questions = list(quiz.questions.order_by('order', 'id'))
+    if question_ids:
+        id_set = set(question_ids)
+        questions = [q for q in all_questions if q.pk in id_set]
+    else:
+        questions = all_questions
     if not questions:
         return {'error': 'empty_quiz'}
     score = 0
@@ -764,7 +812,8 @@ def quiz_submit(request, quiz_id: int):
     passed = percentage >= quiz.pass_mark
     attempt = IslamQuizAttempt.objects.create(
         user=request.user, quiz=quiz, score=score, total=total,
-        percentage=percentage, answers=answers, passed=passed)
+        percentage=percentage, answers=answers, passed=passed,
+        question_ids=[q.pk for q in questions])
     if passed:
         _award_xp(request.user, 20 + score * 2, 'quiz_pass', 'quiz', quiz.pk)
         unit = quiz.unit
@@ -780,6 +829,76 @@ def quiz_submit(request, quiz_id: int):
         'attempt': attempt.pk, 'score': score, 'total': total,
         'percentage': percentage, 'passed': passed,
         'pass_mark': quiz.pass_mark, 'review': review,
+    }
+
+
+@router.get('/quiz/start/{module_slug}/{unit_slug}', auth=AUTH)
+def quiz_start(request, module_slug: str, unit_slug: str):
+    """Start a variable-length quiz for a lesson unit.
+
+    Question count depends on chapter difficulty:
+      easy   -> 10 questions
+      medium -> 15 questions
+      hard   -> 25 questions
+    Pass mark is 65%. Previously-asked question IDs are excluded so
+    retakes serve new questions with little repetition.
+    """
+    import random as _random
+    from .models import IslamUnit, IslamQuiz, IslamQuestion, IslamQuizAttempt
+
+    unit = (
+        IslamUnit.objects.filter(
+            module__slug=module_slug, slug=unit_slug, is_published=True
+        )
+        .select_related('module')
+        .first()
+    )
+    if unit is None:
+        return {'error': 'unit_not_found'}
+
+    quiz = (
+        IslamQuiz.objects.filter(unit=unit, is_published=True)
+        .order_by('-created_at')
+        .first()
+    )
+    if quiz is None:
+        return {'error': 'quiz_not_found'}
+
+    difficulty = quiz.difficulty or 'medium'
+    count_map = {'easy': 10, 'medium': 15, 'hard': 25}
+    n = count_map.get(difficulty, 15)
+
+    # Previously-asked question IDs for this user + quiz, so retakes serve
+    # new questions with little to no repetition.
+    seen = set()
+    for attempt in IslamQuizAttempt.objects.filter(user=request.user, quiz=quiz):
+        seen.update(attempt.question_ids or [])
+
+    all_q = list(IslamQuestion.objects.filter(quiz=quiz))
+    unseen = [q for q in all_q if q.pk not in seen]
+    if not unseen:
+        # All questions exhausted — allow a full retake of everything.
+        unseen = list(all_q)
+
+    _random.shuffle(unseen)
+    picked = unseen[:n]
+
+    questions = []
+    for q in picked:
+        questions.append({
+            'id': q.pk,
+            'text': q.text,
+            'options': q.options or [],
+        })
+
+    return {
+        'quiz_id': quiz.pk,
+        'title': quiz.title,
+        'pass_mark': 65,
+        'question_count': len(questions),
+        'difficulty': difficulty,
+        'questions': questions,
+        'question_ids': [q.pk for q in picked],
     }
 
 

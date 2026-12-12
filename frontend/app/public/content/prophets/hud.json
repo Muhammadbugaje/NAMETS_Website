@@ -28,8 +28,8 @@
  "ageNote": "Not specified. A figure of 150 is reported without a strong source [T].",
  "cover": "/art/photos/dunes.jpg",
  "coverScene": "dunes",
- "totalWords": 1809,
- "totalMinutes": 12,
+ "totalWords": 2494,
+ "totalMinutes": 17,
  "chapters": [
   {
    "id": "hud-ch-01",
@@ -186,6 +186,78 @@
    ],
    "words": 274,
    "minutes": 2
+  },
+  {
+   "id": "hud-ch-07",
+   "title": "A Brother, Not a Stranger",
+   "titleAr": "أخ لهم لا غريب",
+   "summary": "Hud does not come to 'Ad as a foreign reformer; he comes as their brother, and that is part of the message.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "courtyard",
+   "image": "/art/photos/hud-1.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an introduces Hud with a word that changes the tone of the story: “And to 'Ad [We sent] their brother Hud.” He was not an outsider with a foreign god and a foreign accent. He was one of them, from the same tribe, the same language and the same history. The messenger was a brother, and the people still treated him as an enemy.",
+     "ref": "Qur'an 7:65; 11:50"
+    },
+    {
+     "en": "His first sentence is the creed: “O my people, worship Allah; you have no deity other than Him. Then will you not fear Him?” The question is not addressed to atheists. It is addressed to people who already knew that a Creator existed, and who had added intermediaries, idols and ancestral customs to His worship. The prophetic task is often not to convince people that God exists but to convince them that He is enough.",
+     "ref": "Qur'an 7:65; 11:50-52"
+    },
+    {
+     "en": "Hud asked for nothing in return: “O my people, I do not ask of you any reward for it. My reward is only from the One who created me. Then will you not reason?” The leaders of 'Ad had wealth, land and power to give. A prophet who refuses their money is a prophet they cannot buy. The refusal is a credential. It tells the people that the message is not a career plan.",
+     "ref": "Qur'an 11:51; 26:127"
+    }
+   ]
+  },
+  {
+   "id": "hud-ch-08",
+   "title": "The Argument of the Chiefs",
+   "titleAr": "جدال الملأ",
+   "summary": "The elite of 'Ad do not debate the evidence; they attack the messenger's credibility and appeal to custom.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "courtyard",
+   "image": "/art/photos/hud-2.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an preserves the chiefs' response: “Indeed, we see you in foolishness, and indeed, we think you are of the liars.” The two accusations are the standard tools of power against a prophet. First, make him foolish — if he is mad, no one needs to answer his argument. Second, make him a liar — if he is dishonest, no one needs to trust his character. Neither charge engages the content of his message.",
+     "ref": "Qur'an 7:66"
+    },
+    {
+     "en": "Hud answers with the quiet confidence of a man who knows his source: “O my people, there is not foolishness in me, but I am a messenger from the Lord of the worlds. I convey to you the messages of my Lord, and I am to you a trustworthy adviser.” The word “adviser” is significant. He is not a conqueror demanding surrender. He is a well-wisher who has come with a diagnosis and a cure.",
+     "ref": "Qur'an 7:67-68"
+    },
+    {
+     "en": "The chiefs then appeal to the argument that has defeated every generation of reformers: “We have not seen any evidence for what you say, and we do not think you are anything but a liar.” The evidence was the creation, the rain, the gardens and the very existence of a man whose life had been trustworthy. But evidence is not the same as willingness. The heart that has decided to keep its idols will call the clearest proof a rumour.",
+     "ref": "Qur'an 11:53; 7:70-71"
+    }
+   ]
+  },
+  {
+   "id": "hud-ch-09",
+   "title": "The Years of Patience",
+   "titleAr": "سنوات الصبر",
+   "summary": "Between the call and the punishment there is a long, unglamorous period of warning — and the Qur'an does not skip it.",
+   "summaryAr": "",
+   "scene": "dunes",
+   "ambience": "wind",
+   "image": "/art/photos/desert.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an says Hud warned his people for a long time, and it records his patience in a sentence: “So be patient, as the messengers of determination were patient, and do not seek to hasten for them [the punishment].” The phrase ulul-'azm — the messengers of determination — places Hud among the prophets who endured the longest. His story is not a single confrontation. It is a career of speaking to people who did not want to hear.",
+     "ref": "Qur'an 46:35; 11:53"
+    },
+    {
+     "en": "The Prophet ﷺ said: “The most severely tested among people are the prophets, then the righteous, then the next best and the next best.” The hadith helps us read the long silence between the call of Hud and the destruction of 'Ad. The delay was not neglect. It was mercy giving the city time to repent, and it was a test for the prophet who had to watch the city enjoy its wealth while he warned it.",
+     "ref": "Jami' al-Tirmidhi 2398 — graded sahih"
+    },
+    {
+     "en": "The Qur'an's advice to the prophet in that situation is the advice it gives to every believer who is tired of speaking: “And be patient, for indeed, Allah does not allow to be lost the reward of those who do good.” The reward is not the audience's applause. It is the record of faithfulness. Hud kept speaking until the cloud came. The cloud was not a sign that his words had failed. It was the proof that they had been heard by the One who sent them.",
+     "ref": "Qur'an 11:115; 11:57"
+    }
+   ]
   }
  ],
  "sources": [

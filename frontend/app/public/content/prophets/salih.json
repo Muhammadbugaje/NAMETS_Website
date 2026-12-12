@@ -26,10 +26,10 @@
   "Cities that ignore justice do not last"
  ],
  "ageNote": "Not specified.",
- "cover": "/art/photos/dunes.jpg",
+ "cover": "/art/photos/mountain.jpg",
  "coverScene": "mountain",
- "totalWords": 1649,
- "totalMinutes": 11,
+ "totalWords": 2376,
+ "totalMinutes": 16,
  "chapters": [
   {
    "id": "salih-ch-01",
@@ -186,6 +186,78 @@
    ],
    "words": 272,
    "minutes": 2
+  },
+  {
+   "id": "salih-ch-07",
+   "title": "The Spring and the Share",
+   "titleAr": "العين والنصيب",
+   "summary": "The she-camel is not only a miracle; she is a daily test of whether a rich city can share its water.",
+   "summaryAr": "",
+   "scene": "well",
+   "ambience": "water",
+   "image": "/art/photos/well.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an describes the sign of Salih with a detail that turns a miracle into an economic arrangement: “And O my people, this is the she-camel of Allah, a sign for you. So leave her to eat within Allah's land and do not touch her with harm, lest there seize you a painful punishment.” The camel was not a pet or a trophy. She was a living test of the city's relationship with what did not belong to them.",
+     "ref": "Qur'an 7:73; 11:64"
+    },
+    {
+     "en": "The Qur'an says the camel had a share of the water: “And inform them that the water is to be shared between them; each drink is attended.” Thamud was a city with springs, gardens and carved homes. The command was not “give the camel a drink,” but “the water is shared.” A society that had learned to hoard its resources was asked to let a creature drink on its appointed day and to trust that the spring would still be there for them.",
+     "ref": "Qur'an 54:28; 26:155"
+    },
+    {
+     "en": "The test is astonishingly modern. Every generation has a version of the shared water: the river, the aquifer, the grazing land, the budget, the attention of the powerful. The camel made the invisible dependence visible. If the water could not be shared with a sign from Allah, it would not be shared with the poor. The she-camel was a divine audit of the city's generosity, and the audit found the city bankrupt.",
+     "ref": "Qur'an 54:27-29; 26:156"
+    }
+   ]
+  },
+  {
+   "id": "salih-ch-08",
+   "title": "The Earth as a Trust",
+   "titleAr": "الأرض أمانة",
+   "summary": "Salih calls his people to worship the One who formed them from the earth and settled them in it — a doctrine of work.",
+   "summaryAr": "",
+   "scene": "mountain",
+   "ambience": "wind",
+   "image": "/art/photos/mount.jpg",
+   "paragraphs": [
+    {
+     "en": "The first call of Salih is one of the most beautiful statements of creation and vocation in the Qur'an: “O my people, worship Allah; you have no deity other than Him. He has produced you from the earth and settled you in it, so ask forgiveness of Him and then repent to Him. Indeed, my Lord is near and responsive.” The Arabic verb istat'amar means to settle, to make habitable, to entrust with building. The earth is not a hotel room. It is a trust.",
+     "ref": "Qur'an 11:61"
+    },
+    {
+     "en": "Thamud had carved palaces out of mountains, cut houses in the rock and built a civilisation that impressed its neighbours. The Qur'an does not condemn the architecture; it condemns the pride behind it. “And you carve out of the mountains, homes, while you are skillful.” The skill was a gift from the One who made the mountains. The error began when the skill became evidence that they did not need the Giver.",
+     "ref": "Qur'an 26:149-152; 7:74"
+    },
+    {
+     "en": "The doctrine of the trust is a remedy for the two diseases of success: entitlement and forgetfulness. Entitlement says, “We built this, so it belongs to us.” Forgetfulness says, “We built this, so we do not need Allah.” Salih's answer is neither. He says: the land is yours to use and not yours to worship. It was given to you by the One who formed you from it, and it will be taken from you by the One who owns it. The only secure wealth is the wealth that is held with an open hand.",
+     "ref": "Qur'an 11:61-63; 57:7"
+    }
+   ]
+  },
+  {
+   "id": "salih-ch-09",
+   "title": "The Ruins That Teach",
+   "titleAr": "الديار التي تعلّم",
+   "summary": "When the Prophet ﷺ passed the ruins of Thamud, he did not let his companions treat them as a tourist site.",
+   "summaryAr": "",
+   "scene": "dunes",
+   "ambience": "wind",
+   "image": "/art/photos/desert.jpg",
+   "paragraphs": [
+    {
+     "en": "The ruins of Thamud are located in the region of al-Hijr, and the Prophet ﷺ passed through it on the expedition to Tabuk. He warned his companions not to enter the dwellings of those who had been punished, and he told them not to drink from the wells or use the water for wudu except in extreme need. The reports are in al-Bukhari and Muslim, and the reason he gave was characteristically gentle: he did not want them to be touched by the same test.",
+     "ref": "Sahih al-Bukhari and Sahih Muslim [T]"
+    },
+    {
+     "en": "The Prophet ﷺ described the punishment of Thamud as a single cry: “A single shriek seized them, and they became like the dry stubble of a pen.” A nation with carved palaces, gardens and a profitable pilgrimage economy was reduced to dust in a moment. The Qur'an repeats the story across many surahs because the pattern is not ancient. It happens whenever a people confuses security with permanence and power with permission.",
+     "ref": "Qur'an 54:31; 15:83; 7:78"
+    },
+    {
+     "en": "The ruins are a classroom, but only if the tourist becomes a student. The Qur'an says: “Have they not traveled through the earth and observed how was the end of those before them? They were greater than them in power, and they ploughed the earth and built it up more than they have built it up.” The point is not archaeology. It is the mirror. The question is not “what happened to them?” but “what would remain of us if the same wind came?”",
+     "ref": "Qur'an 30:9; 22:45-46"
+    }
+   ]
   }
  ],
  "sources": [

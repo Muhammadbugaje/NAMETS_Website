@@ -23,10 +23,10 @@
   "Honour comes from Allah, not from fame"
  ],
  "ageNote": "Not specified. A figure of 365 circulates without a strong source [T].",
- "cover": "/art/photos/idris-3.jpg",
+ "cover": "/art/photos/stars.jpg",
  "coverScene": "stars",
- "totalWords": 1602,
- "totalMinutes": 11,
+ "totalWords": 2330,
+ "totalMinutes": 16,
  "chapters": [
   {
    "id": "idris-ch-01",
@@ -209,6 +209,78 @@
    ],
    "words": 211,
    "minutes": 1
+  },
+  {
+   "id": "idris-ch-08",
+   "title": "Truth in the Marketplace",
+   "titleAr": "الصدق في السوق",
+   "summary": "A truthful man is measured where no one is watching: in trade, in promises and in the small print of daily life.",
+   "summaryAr": "",
+   "scene": "sunrise",
+   "ambience": "dawn",
+   "image": "/art/photos/sunrise.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an calls Idris siddiq, and the word has commercial roots. It comes from the same family as sadaqah, the voluntary charity, and sidq, the truth that matches reality. A siddiq is a person whose word can be used as evidence. If he says the goods weigh a certain amount, they do. If he says he will return, he returns. If he says he did not do something, his denial is worth more than another man's oath.",
+     "ref": "Qur'an 19:56; 33:70-71"
+    },
+    {
+     "en": "The Qur'an commands truthfulness in the language of a trader's contract: “O you who have believed, fear Allah and be with those who are truthful.” The company of the truthful is a command, not a compliment. It means that honesty is not only a private virtue but a social environment. A community is healthy when the truthful are trusted and the liars are not rewarded with status. Idris lived in the first generations of humanity, when the market was a tent and a handshake. The principle has not changed with the invention of the contract.",
+     "ref": "Qur'an 9:119"
+    },
+    {
+     "en": "The Prophet ﷺ said: “Truthfulness leads to righteousness, and righteousness leads to Paradise. A man continues to tell the truth until he is recorded with Allah as a truthful person. Lying leads to wickedness, and wickedness leads to the Fire.” The hadith describes a trajectory, not a single act. Every truth makes the next truth easier, and every lie makes the next lie necessary. Idris's title was the end of a thousand small choices, most of which no one wrote down.",
+     "ref": "Sahih al-Bukhari 6094; Sahih Muslim 2607"
+    }
+   ]
+  },
+  {
+   "id": "idris-ch-09",
+   "title": "The Teacher of the First Generations",
+   "titleAr": "معلّم الأجيال الأولى",
+   "summary": "Before there were schools, there were prophets — and the first curriculum was the difference between truth and delusion.",
+   "summaryAr": "",
+   "scene": "garden",
+   "ambience": "dawn",
+   "image": "/art/photos/idris-3.jpg",
+   "paragraphs": [
+    {
+     "en": "The Qur'an praises the scholars of the Children of Israel who taught the Book: “Be worshippers of the One who taught the Book and studied it.” The verse is addressed to a community that had produced teachers, judges and scribes. A prophet's work is not complete when he receives revelation. It is complete when the revelation is taught, understood and lived by the next generation. Idris, remembered as a writer and a teacher, stands in that chain.",
+     "ref": "Qur'an 3:79; 19:56"
+    },
+    {
+     "en": "Teaching is an act of patience. The Qur'an describes Musa's frustration with Khidr: “How can you be patient about that which you have not encompassed in knowledge?” The teacher knows that the student will ask the same question twice, misunderstand the answer and forget the lesson by morning. The reward is not in the speed of the student; it is in the faithfulness of the teacher. Idris was called patient before he was called a prophet, and the order is instructive.",
+     "ref": "Qur'an 18:68; 21:85"
+    },
+    {
+     "en": "The Prophet ﷺ said: “The best of you are those who learn the Qur'an and teach it.” The hadith makes teaching the completion of learning. A person who learns and does not teach is a reservoir with no outlet; a person who teaches without learning is a guide without a map. Idris, whose life the Qur'an records in a few lines, is remembered by the tradition as one who wrote and taught. If that memory is sound, he understood that the pen is a way of multiplying a single life.",
+     "ref": "Sahih al-Bukhari 5027"
+    }
+   ]
+  },
+  {
+   "id": "idris-ch-10",
+   "title": "The Fourth Heaven",
+   "titleAr": "السماء الرابعة",
+   "summary": "The Qur'an says Idris was raised; the Night Journey shows where the final Prophet met him.",
+   "summaryAr": "",
+   "scene": "stars",
+   "ambience": "night",
+   "image": "/art/photos/stars.jpg",
+   "paragraphs": [
+    {
+     "en": "The story of the Isra and Mi'raj is one of the great signs of the Prophet's mission. “Exalted is He who took His Servant by night from al-Masjid al-Haram to al-Masjid al-Aqsa, whose surroundings We have blessed, to show him of Our signs.” The journey began in Mecca, passed through Jerusalem and continued through the heavens. At each gate, the Prophet ﷺ was received by a prophet who had gone before him.",
+     "ref": "Qur'an 17:1"
+    },
+    {
+     "en": "In the fourth heaven, the Prophet ﷺ met Idris. The hadith in Sahih al-Bukhari records that Idris said: “Welcome to the righteous brother and the righteous prophet.” The welcome is a recognition across centuries. Idris, whose earthly life the Qur'an barely describes, was given a station where he could greet the final Messenger as a brother. The silence of his biography is compensated by the intimacy of that meeting.",
+     "ref": "Sahih al-Bukhari 3207"
+    },
+    {
+     "en": "The Prophet ﷺ also met Adam, Isa, Yahya, Yusuf, Musa, Harun and Ibrahim at different levels of the heavens. The arrangements differ in the reports, and scholars have discussed them, but the central picture is consistent: the prophets are alive, they know one another, and they received the final Messenger as one of their own. Idris is not a legend from a forgotten century. He is a member of that assembly, and the Qur'an's “high station” is the place from which he welcomed the Prophet ﷺ.",
+     "ref": "Sahih al-Bukhari 3207; Sahih Muslim 162"
+    }
+   ]
   }
  ],
  "sources": [

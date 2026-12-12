@@ -723,6 +723,10 @@ class IslamQuiz(models.Model):
     is_assessed = models.BooleanField(default=False)
     is_published = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    difficulty = models.CharField(
+        choices=[('easy', 'Easy'), ('medium', 'Medium'), ('hard', 'Hard')],
+        default='medium', max_length=8,
+    )
 
     class Meta:
         ordering = ['-created_at']
@@ -768,6 +772,7 @@ class IslamQuizAttempt(models.Model):
     total = models.PositiveIntegerField(default=0)
     percentage = models.FloatField(default=0)
     answers = models.JSONField(default=list, blank=True)
+    question_ids = models.JSONField(default=list, blank=True)
     passed = models.BooleanField(default=False)
     taken_at = models.DateTimeField(auto_now_add=True)
 
@@ -776,6 +781,28 @@ class IslamQuizAttempt(models.Model):
 
     def __str__(self):
         return f'{self.user} {self.quiz_id} {self.score}/{self.total}'
+
+
+class QuranListeningPosition(models.Model):
+    """Where a user last stopped in the Qur'an reader, synced to the database
+    so it survives browser data loss and is available on every device."""
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='quran_positions')
+    surah = models.PositiveSmallIntegerField()
+    ayah = models.PositiveSmallIntegerField()
+    reciter = models.CharField(max_length=64, blank=True, default='')
+    playback = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(fields=['user'], name='one_quran_position_per_user'),
+        ]
+
+    def __str__(self):
+        return f'{self.user} · {self.surah}:{self.ayah}'
 
 
 # ---------------------------------------------------------------------------

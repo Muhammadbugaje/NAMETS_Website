@@ -198,6 +198,18 @@ export interface QuizResult {
   review: { question: number; given: number; correct_index: number; correct: boolean; explanation: string }[]
 }
 
+/** Variable-length quiz start: question count depends on chapter difficulty,
+ * previously-asked IDs are excluded so retakes serve new questions. */
+export interface QuizStartResponse {
+  quiz_id: number
+  title: string
+  pass_mark: number
+  question_count: number
+  difficulty: string
+  questions: { id: number; text: string; options: string[] }[]
+  question_ids: number[]
+}
+
 export interface Lesson {
   id: number
   module: { slug: string; title: string }
@@ -287,8 +299,16 @@ export const apiIslam = {
   enroll: (path: string) =>
     post<{ enrolled: boolean; created: boolean; path: string }>('/islam/enroll', { path }),
   quiz: (id: number) => get<QuizPayload>(`/islam/quiz/${id}`),
-  submitQuiz: (id: number, answers: number[]) =>
-    post<QuizResult>(`/islam/quiz/${id}/submit`, { answers }),
+  quizStart: (moduleSlug: string, unitSlug: string) =>
+    get<QuizStartResponse>(
+      `/islam/quiz/start/${encodeURIComponent(moduleSlug)}/${encodeURIComponent(unitSlug)}`,
+      true
+    ),
+  submitQuiz: (id: number, answers: number[], questionIds?: number[]) =>
+    post<QuizResult>(`/islam/quiz/${id}/submit`, { answers, question_ids: questionIds }),
+  quranPosition: () => get<{ position: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown>; updated_at: string } | null }>('/islam/quran/position', true),
+  quranPositionSave: (body: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown> }) =>
+    post<{ saved: boolean; surah: number; ayah: number }>('/islam/quran/position', body),
   memorizePlans: () => get<{ results: MemorizationPlan[] }>('/islam/memorize/plans', true),
   createMemorizationPlan: (body: { surah: number; pace?: string; days?: number; remind_time?: string }) =>
     post<MemorizationPlan>('/islam/memorize/plans', body),
