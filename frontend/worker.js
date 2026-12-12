@@ -423,7 +423,10 @@ async function proxy(request, url, ctx) {
   // because their URL changes with their content.
   const assetPath = url.pathname;
   const isHashedChunk = /^\/static\/spa\/chunk-[^/]+-[A-Za-z0-9_-]{8,}\.js$/.test(assetPath);
-  const isTextAsset = /\.(js|css)$/.test(assetPath);
+  // Story JSON lives at fixed URLs and is rewritten on deploy, so it must be
+  // revalidated like app.js — caching it as immutable pinned old chapters at
+  // the edge for a year.
+  const isTextAsset = /\.(js|css|json)$/.test(assetPath);
   const isAsset = /^\/(static|media)\//.test(assetPath) && (isHashedChunk || !isTextAsset);
   const isRevalidatedAsset = /^\/static\//.test(assetPath) && isTextAsset && !isHashedChunk;
   const cache = caches.default;
