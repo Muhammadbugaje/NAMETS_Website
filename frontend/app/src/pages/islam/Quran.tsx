@@ -1237,23 +1237,34 @@ export function QuranReader() {
     : Math.min(100, Math.max(0, (((nowPlaying - rangeStart) + ayahFraction) / Math.max(1, rangeEnd - rangeStart + 1)) * 100))
 
   /* Cumulative clock for the active span. Durations arrive from the metadata
-   * prefetcher; until every one is measured the total is marked with "≈". */
+   * prefetcher; until every one is measured the total is marked with "≈".
+   * An unmeasured ayah is estimated from its Arabic length — a fixed 6.5s
+   * placeholder made a long surah look minutes too short at the start. */
   const spanAyahs = timelineSpan
     ? ayahList.filter((a: any) => a.number >= timelineSpan.from && a.number <= timelineSpan.to)
     : []
-  // A stable placeholder keeps the total from bouncing while metadata streams
-  // in; real measurements replace it ayah by ayah.
-  const averageDuration = 6.5
+  const measuredSpan = spanAyahs
+    .map((a: any) => [a, durationMap[a.number]] as const)
+    .filter(([, d]) => typeof d === 'number' && d > 0)
+  let secondsPerChar = 0.12
+  if (measuredSpan.length) {
+    const chars = measuredSpan.reduce((total, [a]) => total + Math.max(1, a.text_uthmani?.length ?? 0), 0)
+    const seconds = measuredSpan.reduce((total, [, d]) => total + (d as number), 0)
+    const rate = (seconds - 1.85 * measuredSpan.length) / Math.max(1, chars)
+    if (Number.isFinite(rate)) secondsPerChar = Math.min(0.25, Math.max(0.06, rate))
+  }
+  const estimateAyah = (a: any) => 1.85 + Math.max(1, a.text_uthmani?.length ?? 20) * secondsPerChar
   let timelineTotal = 0
   let timelineBefore = 0
   for (const a of spanAyahs) {
-    const d = durationMap[a.number] ?? averageDuration
+    const d = durationMap[a.number] ?? estimateAyah(a)
     if (nowPlaying != null && a.number < nowPlaying) timelineBefore += d
     timelineTotal += d
   }
   const timelineExact = spanAyahs.length > 0 && spanAyahs.every((a: any) => durationMap[a.number] > 0)
+  const currentAyah = nowPlaying != null ? ayahList.find((a: any) => a.number === nowPlaying) : null
   const currentDuration = nowPlaying != null
-    ? (durationMap[nowPlaying] ?? (audioDuration > 0 ? audioDuration : averageDuration))
+    ? (durationMap[nowPlaying] ?? (audioDuration > 0 ? audioDuration : currentAyah ? estimateAyah(currentAyah) : 0))
     : 0
   const timelineElapsed = nowPlaying == null
     ? 0
