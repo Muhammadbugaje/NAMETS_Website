@@ -1541,16 +1541,18 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
   .islam-app.is-lesson .islam-tabs { margin-top: 0; }
 }
 
-/* The story reader carries its own title bar and chapter picker. On phones
-   the Islam Center masthead + tab ribbon only push the story two screens
-   down, so the reader gets the whole first screen. */
+/* The story reader carries its own title bar and chapter picker. It is an
+   immersive surface at every width: the Islam Center masthead and tab
+   ribbon would only push the story two screens down. */
+.islam-app.is-story { padding-top: 18px; }
+.islam-app.is-story .islam-masthead,
+.islam-app.is-story .islam-tabs { display: none; }
+.islam-app.is-story .islam-body { padding-top: 0; }
+.islam-app.is-story .pth-reader-top { top: 65px; }
 @media (max-width: 900px) {
   body.islam-story .site-header { display: none !important; }
   body.islam-story .main-content { padding-top: 0 !important; }
   .islam-app.is-story { padding-top: 0; }
-  .islam-app.is-story .islam-masthead,
-  .islam-app.is-story .islam-tabs { display: none; }
-  .islam-app.is-story .islam-body { padding-top: 0; }
   .islam-app.is-story .pth-reader-top { margin-top: 0; top: 0; }
 }
 

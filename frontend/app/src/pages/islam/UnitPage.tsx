@@ -52,6 +52,7 @@ export function UnitPage() {
   }, [lesson.loading])
   const modulesData = useCachedData('islam:modules', () => apiIslam.modules())
   const { user } = useAuth()
+  const reduceMotion = useReducedMotion()
   const [progress, setProgress] = useState<IslamProgress | null>(null)
   const [done, setDone] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -75,44 +76,14 @@ export function UnitPage() {
     return () => { alive = false }
   }, [user, lid])
 
-  if (lesson.loading) {
-    return (
-      <div className="islam-fade lesson-shell">
-        <div className="skeleton" style={{ height: 120, marginBottom: 16 }} />
-        <div className="skeleton" style={{ height: 260 }} />
-        {showSlowLesson && (
-          <div className="islam-loading-pill" role="status" aria-live="polite">
-            <span className="islam-loading-spinner" aria-hidden="true" />
-            Loading lesson… please wait
-          </div>
-        )}
-      </div>
-    )
-  }
-  if (lesson.error || !l) {
-    return (
-      <div className="islam-fade lesson-shell">
-        <strong>Lesson not found</strong>
-        <p><Link to={`/islam/${moduleSlug}`}>Back to the module</Link>.</p>
-      </div>
-    )
-  }
-
-  const sources = l.blocks.map((b) => b.source).filter(Boolean)
-  const unitList = ((moduleData.data?.units ?? []) as { slug: string; title: string }[])
-  const unitIndex = unitList.findIndex((u) => u.slug === unitSlug)
-  const nextUnit = unitIndex >= 0 && unitIndex < unitList.length - 1 ? unitList[unitIndex + 1] : null
-  const moduleList = (modulesData.data?.results ?? []) as { slug: string; title: string }[]
-  const moduleIndex = moduleList.findIndex((m) => m.slug === moduleSlug)
-  const nextModule = !nextUnit && moduleIndex >= 0 && moduleIndex < moduleList.length - 1
-    ? moduleList[moduleIndex + 1] : null
-  const ld = l
-
-  const narrationText = [
-    ld.title,
-    ld.summary,
-    ld.body_md,
-    ...ld.blocks.map((b) => {
+  /* Every hook below must run on both the loading and the loaded render:
+     an early return above them changes the hook count and React throws
+     "Rendered more hooks than during the previous render" on a cold load. */
+  const narrationText = l ? [
+    l.title,
+    l.summary,
+    l.body_md,
+    ...l.blocks.map((b) => {
       if (b.kind === 'ayah' && b.ayahs?.length) {
         return b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
       }
@@ -122,11 +93,11 @@ export function UnitPage() {
       return [p.text, p.content_summary, p.body, p.md].find(
         (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
     }),
-  ].filter(Boolean).join('\n\n')
+  ].filter(Boolean).join('\n\n') : ''
 
   /* Map each narration chunk to the block it lives in, so we can highlight
    * + scroll to the right place as the voice reads. */
-  const blockTexts = ld.blocks.map((b) => {
+  const blockTexts = l ? l.blocks.map((b) => {
     if (b.kind === 'ayah' && b.ayahs?.length) {
       return b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
     }
@@ -135,18 +106,18 @@ export function UnitPage() {
     const p = b.payload || {}
     return [p.text, p.content_summary, p.body, p.md].find(
       (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
-  })
+  }) : []
   const blockBoundaries = useMemo(() => {
     const out: { start: number; end: number; blockId: number }[] = []
     let pos = 0
-    ld.blocks.forEach((b, i) => {
+    ;(l?.blocks ?? []).forEach((b, i) => {
       const id = b.id ?? i
       const text = blockTexts[i] ?? ''
       out.push({ start: pos, end: pos + text.length, blockId: id })
       pos += text.length + 1 // +1 for the '\n\n' separator
     })
     return out
-  }, [ld.blocks, blockTexts])
+  }, [l, blockTexts])
 
   const [narrating, setNarrating] = useState(false)
   const [narratingBlock, setNarratingBlock] = useState<number | null>(null)
@@ -213,7 +184,7 @@ export function UnitPage() {
 
   /* GSAP entrance animations for the lesson blocks. */
   useEffect(() => {
-    if (useReducedMotion()) return
+    if (reduceMotion) return
     const tl = gsap.timeline()
     tl.from('.lesson-hero > *', {
       duration: 0.7, y: 20, opacity: 0, stagger: 0.08, ease: 'power3.out',
@@ -221,23 +192,56 @@ export function UnitPage() {
     tl.from('.islam-card.lesson-body-card, .islam-card > section', {
       duration: 0.6, y: 18, opacity: 0, stagger: 0.1, ease: 'power3.out',
     }, '-=0.5')
-  }, [])
+  }, [reduceMotion])
 
   async function completeLesson() {
-    if (!user || done || saving) return
+    if (!user || !l || done || saving) return
     setSaving(true)
     setNotice('')
     try {
-      const r = await apiIslam.markUnit(ld.module.slug, ld.slug, 'completed')
+      const r = await apiIslam.markUnit(l.module.slug, l.slug, 'completed')
       setDone(true)
       setNotice(`+${Math.max(0, (r.xp || 0) - (progress?.xp || 0))} XP · ${r.streak || 1}-day streak`)
-      setProgress((p) => p ? { ...p, xp: r.xp, streak: r.streak, completed_units: [...p.completed_units, ld.id] } : p)
+      setProgress((p) => p ? { ...p, xp: r.xp, streak: r.streak, completed_units: [...p.completed_units, l.id] } : p)
     } catch (e) {
       setNotice(String(e))
     } finally {
       setSaving(false)
     }
   }
+
+  if (lesson.loading) {
+    return (
+      <div className="islam-fade lesson-shell">
+        <div className="skeleton" style={{ height: 120, marginBottom: 16 }} />
+        <div className="skeleton" style={{ height: 260 }} />
+        {showSlowLesson && (
+          <div className="islam-loading-pill" role="status" aria-live="polite">
+            <span className="islam-loading-spinner" aria-hidden="true" />
+            Loading lesson… please wait
+          </div>
+        )}
+      </div>
+    )
+  }
+  if (lesson.error || !l) {
+    return (
+      <div className="islam-fade lesson-shell">
+        <strong>Lesson not found</strong>
+        <p><Link to={`/islam/${moduleSlug}`}>Back to the module</Link>.</p>
+      </div>
+    )
+  }
+
+  const ld = l
+  const sources = ld.blocks.map((b) => b.source).filter(Boolean)
+  const unitList = ((moduleData.data?.units ?? []) as { slug: string; title: string }[])
+  const unitIndex = unitList.findIndex((u) => u.slug === unitSlug)
+  const nextUnit = unitIndex >= 0 && unitIndex < unitList.length - 1 ? unitList[unitIndex + 1] : null
+  const moduleList = (modulesData.data?.results ?? []) as { slug: string; title: string }[]
+  const moduleIndex = moduleList.findIndex((m) => m.slug === moduleSlug)
+  const nextModule = !nextUnit && moduleIndex >= 0 && moduleIndex < moduleList.length - 1
+    ? moduleList[moduleIndex + 1] : null
 
   return (
     <div className="islam-fade lesson-shell">

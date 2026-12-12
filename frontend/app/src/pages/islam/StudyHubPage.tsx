@@ -8,21 +8,18 @@ import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
 import ListenButton from './ListenButton'
 import {
-  HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, VERSE_CAROUSEL,
+  HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, LEVEL_MODULES, LEVEL_IMAGE, PASS_MARK, VERSE_CAROUSEL,
 } from './studyHubContent'
 
 /**
- * Study Hub — the guide's 204 lessons in 6 levels (§18): an adaptive
- * 30-question placement test, per-level progress saved to the profile,
- * 20-question level exams (16 to pass) with course-completion
- * certificates, and links into every lesson, the Qur'an/Hadith
- * libraries, and the Prophets/Sirah experiences.
+ * Study Hub — NAMETS learning experience.
  *
- * Visual overhaul: warm parchment hall, six colour worlds, level
- * illustrations, GSAP + Framer Motion animations, a floating narrate
- * player that follows the reader, and a "next level" button on
- * completion. Progress and listening position are saved to the user's
- * profile in the database (not just browser storage).
+ * Six colour worlds, GSAP cinematic entrances, Framer Motion throughout,
+ * per-level illustrations from your generated art, Qur'anic verses on every
+ * level, narrate player that follows you, placement test, level exams,
+ * certificates, and progress saved to your profile database.
+ *
+ * Source labels: [Q] Qur'an · [H] Hadith · [T] Tradition · [C] Modern claim.
  */
 
 interface PlacementState {
@@ -46,16 +43,16 @@ function placementLevel(perLevel: Record<number, { correct: number; total: numbe
   return found ? best : 1
 }
 
-function ProgressRing({ pct, accent }: { pct: number; accent: string }) {
-  const radius = 21
+function ProgressRing({ pct, accent, size = 62 }: { pct: number; accent: string; size?: number }) {
+  const radius = size / 2 - 6
   const circumference = 2 * Math.PI * radius
   return (
     <div className="sh-ring" style={{ ['--ring' as string]: accent }} aria-label={`${pct}% complete`}>
-      <svg viewBox="0 0 52 52" aria-hidden="true">
-        <circle className="sh-ring-track" cx="26" cy="26" r={radius} />
+      <svg viewBox="0 0 100 100" style={{ width: size, height: size }}>
+        <circle className="sh-ring-track" cx="50" cy="50" r={radius} />
         <motion.circle
           className="sh-ring-fill"
-          cx="26" cy="26" r={radius}
+          cx="50" cy="50" r={radius}
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           whileInView={{ strokeDashoffset: circumference - (pct / 100) * circumference }}
@@ -72,9 +69,7 @@ function VerseTicker() {
   const [index, setIndex] = useState(0)
   const verse = VERSE_CAROUSEL[index]
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      setIndex((i) => (i + 1) % VERSE_CAROUSEL.length)
-    }, 9000)
+    const timer = window.setInterval(() => setIndex((i) => (i + 1) % VERSE_CAROUSEL.length), 9000)
     return () => window.clearInterval(timer)
   }, [])
   return (
@@ -113,17 +108,6 @@ function VerseTicker() {
   )
 }
 
-/** Illustration for each level. Falls back to a coloured CSS disc if the
- *  image is not yet uploaded — see Downloads/study-hub-image-prompts.md. */
-const LEVEL_IMAGE: Record<number, string> = {
-  1: '/art/study-hub/level-1-foundations.png',
-  2: '/art/study-hub/level-2-beliefs.png',
-  3: '/art/study-hub/level-3-worship.png',
-  4: '/art/study-hub/level-4-quran.png',
-  5: '/art/study-hub/level-5-prophets.png',
-  6: '/art/study-hub/level-6-history.png',
-}
-
 export function StudyHubPage() {
   const { user } = useAuth()
   const reduce = useReducedMotion()
@@ -136,7 +120,7 @@ export function StudyHubPage() {
   }, [paths.data])
 
   const completedUnits = useMemo(() => new Set(progress.data?.completed_units ?? []), [progress.data])
-  // Keep the hub immersive: it has full-width CTAs, so hide the floating guide.
+
   useEffect(() => {
     document.body.classList.add('studyhub-immersive')
     return () => document.body.classList.remove('studyhub-immersive')
@@ -150,7 +134,7 @@ export function StudyHubPage() {
         const units = detail.modules[0]?.units ?? []
         const ids = units.map((u: { id: number }) => u.id)
         setLevelUnits((cur) => ({ ...cur, [p.slug]: ids }))
-        setLevelPreview((cur) => ({ ...cur, [p.slug]: units.slice(0, 3).map((u: { title: string }) => u.title) }))
+        setLevelPreview((cur) => ({ ...cur, [p.slug]: units.slice(0, 4).map((u: { title: string }) => u.title) }))
       }).catch(() => {})
     })
   }, [modules])
@@ -164,19 +148,14 @@ export function StudyHubPage() {
         viewport: { once: true, margin: '-60px' },
       }
 
-  /* GSAP entrance for the hero and level cards once mounted. */
+  /* Cinematic GSAP entrance once mounted. */
   useEffect(() => {
     if (reduce) return
     const tl = gsap.timeline()
-    tl.from('.sh-hero-calligraphy', {
-      duration: 1.4, y: 40, opacity: 0, ease: 'power3.out',
-    })
-    tl.from('.sh-hero-main > *', {
-      duration: 0.8, y: 20, opacity: 0, stagger: 0.12, ease: 'power3.out',
-    }, '-=0.6')
-    tl.from('.sh-node-ring', {
-      duration: 0.7, scale: 0.7, opacity: 0, stagger: 0.09, ease: 'back.out(1.7)',
-    }, '-=0.4')
+    tl.from('.sh-hero-calligraphy', { duration: 1.4, y: 40, opacity: 0, ease: 'power3.out' })
+    tl.from('.sh-hero-main > *', { duration: 0.8, y: 20, opacity: 0, stagger: 0.1, ease: 'power3.out' }, '-=0.6')
+    tl.from('.sh-node-ring', { duration: 0.7, scale: 0.7, opacity: 0, stagger: 0.09, ease: 'back.out(1.7)' }, '-=0.4')
+    tl.from('.sh-level-card', { duration: 0.6, y: 24, opacity: 0, stagger: 0.07, ease: 'power3.out' }, '-=0.2')
   }, [reduce])
 
   /* Floating narrate player state — follows the reader across the page. */
@@ -191,24 +170,34 @@ export function StudyHubPage() {
     setNarrateOpen(true)
   }, [])
 
+  const heroText = `Welcome to the Study Hub. Six levels, 210 lessons, from Foundations to History and Civilization.
+Level 1, Foundations: what Islam is and how its daily life works.
+Level 2, Beliefs: God, angels, books, messengers, the Last Day and decree.
+Level 3, Worship and Daily Life: purification, prayer, fasting, charity and family.
+Level 4, the Qur'an: revelation, compilation, recitation and tafsir.
+Level 5, the Prophets: why prophets were sent, and their stories from Adam to Muhammad.
+Level 6, History and Civilization: from Arabia to Hausaland, fourteen hundred years.
+Take the placement test to find your starting point, then work through each level, sit the exam, and earn a certificate.
+Every claim is labelled Qur'an, hadith or tradition.`
+
   return (
     <div className="islam-fade studyhub sh-page">
       {/* ---------------------------------------------------------------- hero */}
       <header className="sh-hero">
         <div className="sh-aurora" aria-hidden="true"><i /><i /><i /></div>
         <div className="sh-spark-field" aria-hidden="true">
-          {Array.from({ length: 9 }).map((_, i) => <b key={i} style={{ ['--i' as string]: i }} />)}
+          {Array.from({ length: 12 }).map((_, i) => <b key={i} style={{ ['--i' as string]: i }} />)}
         </div>
         <span className="sh-hero-calligraphy" dir="rtl" lang="ar" aria-hidden="true">وَقُل رَّبِّ زِدْنِي عِلْمًا</span>
 
         <div className="sh-hero-grid">
           <div className="sh-hero-main">
-            <span className="sh-eyebrow"><i aria-hidden="true" /> NAMETS · Study Hub · 204 lessons · 6 levels</span>
+            <span className="sh-eyebrow"><i aria-hidden="true" /> NAMETS · Study Hub · 210 lessons · 6 levels</span>
             <h2>Learn Islam,<br /><em>level by level.</em></h2>
             <p className="sh-hero-lede">
-              From the first questions of faith to the scholars of Kano and Katsina: six levels
-              trace one tradition across creed, worship, the Qur’an, the prophets and fourteen
-              centuries of civilisation — every claim labelled Qur’an, ḥadīth or tradition.
+              From the first questions of faith to the scholars of Kano and Katsina: six levels trace one
+              tradition across creed, worship, the Qur'an, the prophets and fourteen centuries of civilisation —
+              every claim labelled Qur'an [Q] · ḥadīth [H] · tradition [T].
             </p>
             <div className="sh-hero-actions">
               <a href="#placement" className="sh-cta">
@@ -218,16 +207,13 @@ export function StudyHubPage() {
               <button
                 type="button"
                 className="islam-btn ghost light"
-                onClick={() => openNarrate('Welcome to the Study Hub',
-                  'Welcome to the Study Hub. Six levels, two hundred and four lessons, from Foundations to History and Civilization. ' +
-                  'Level one, Foundations: what Islam is and how its daily life works. Level two, Beliefs: God, angels, books, messengers, ' +
-                  'the Last Day and decree. Level three, Worship and Daily Life: purification, prayer, fasting, charity and family. ' +
-                  'Level four, the Qur’an: revelation, compilation, recitation and tafsir. Level five, the Prophets. ' +
-                  'Level six, History and Civilization. Take the placement test to find your starting point.')}
+                onClick={() => openNarrate('Welcome to the Study Hub', heroText)}
+                aria-label="Narrate the guide"
               >
-                <Icon name="volume" size={15} /> {narratePlaying ? 'Pause narration' : 'Narrate the guide'}
+                <Icon name={narratePlaying ? 'pause' : 'volume'} size={15} />
+                {narratePlaying ? 'Pause narration' : 'Narrate the guide'}
               </button>
-              <Link to="/islam/quran" className="islam-btn ghost light"><Icon name="book-open" size={15} /> Open the Qur’an</Link>
+              <Link to="/islam/quran" className="islam-btn ghost light"><Icon name="book-open" size={15} /> Open the Qur'an</Link>
             </div>
             <div className="sh-stats" aria-label="Your progress">
               <span><Icon name="sparkle" size={14} /><b>{progress.data?.xp ?? 0}</b><small>XP</small></span>
@@ -239,7 +225,7 @@ export function StudyHubPage() {
             <p className="sh-hero-source">
               <Icon name="quote" size={12} />
               <a href="/islam/sources" className="sh-source-link">Sources &amp; citations</a>
-              · All story and lesson claims are labelled Qur’an [Q] · Hadith [H] · Tradition [T]
+              · Every story and lesson claim carries its source label
             </p>
           </div>
           <VerseTicker />
@@ -253,19 +239,18 @@ export function StudyHubPage() {
           <p>Start where you stand. Climb as far as you can.</p>
         </div>
         <div className="sh-journey-rail">
-          {modules.map((p, i) => {
-            const lvl = Number(p.slug.replace('study-level-', '')) || i + 1
-            const meta = LEVEL_META[lvl]
+          {[1, 2, 3, 4, 5, 6].map((l, i) => {
+            const meta = LEVEL_META[l]
             return (
               <a
-                key={p.slug}
-                href={`#level-${lvl}`}
+                key={l}
+                href={`#level-${l}`}
                 className="sh-node"
-                style={{ ['--c1' as string]: meta?.gradient[0], ['--c2' as string]: meta?.gradient[1], ['--d' as string]: `${i * 0.06}s` }}
+                style={{ ['--c1' as string]: meta.gradient[0], ['--c2' as string]: meta.gradient[1], ['--d' as string]: `${i * 0.06}s` }}
               >
-                <span className="sh-node-ring"><b>{String(lvl).padStart(2, '0')}</b></span>
-                <span className="sh-node-name">{meta?.ar ?? `Level ${lvl}`}</span>
-                <span className="sh-node-en">{meta?.blurb.split(',')[0]}</span>
+                <span className="sh-node-ring"><b>{String(l).padStart(2, '0')}</b></span>
+                <span className="sh-node-name">{meta.ar}</span>
+                <span className="sh-node-en">{meta.blurb}</span>
               </a>
             )
           })}
@@ -284,69 +269,74 @@ export function StudyHubPage() {
       {paths.loading && <div className="skeleton" style={{ height: 220 }} />}
 
       <div className="sh-level-grid">
-        {modules.map((p, i) => {
-          const lvl = Number(p.slug.replace('study-level-', '')) || 0
+        {[1, 2, 3, 4, 5, 6].map((lvl, i) => {
           const meta = LEVEL_META[lvl]
-          const unitIds = levelUnits[p.slug] ?? []
+          const mod = modules.find((m) => Number(m.slug.replace('study-level-', '')) === lvl)
+          const unitIds = mod ? (levelUnits[mod.slug] ?? []) : []
           const doneCount = unitIds.filter((id) => completedUnits.has(id)).length
           const pct = unitIds.length ? Math.round((doneCount / unitIds.length) * 100) : 0
           const cert = certificates.find((c) => String((c as { metadata?: { study_level?: number } }).metadata?.study_level ?? '') === String(lvl))
-          const title = p.title.replace(/^Level \d+:\s*/, '')
-          const imageSrc = LEVEL_IMAGE[lvl] || ''
           const complete = cert != null
+          const imageSrc = LEVEL_IMAGE[lvl] || ''
           return (
             <motion.article
-              key={p.slug}
+              key={lvl}
               id={`level-${lvl}`}
               className={`sh-level-card${complete ? ' is-complete' : ''}`}
               style={{
-                ['--c1' as string]: meta?.gradient[0] ?? '#0b3d2c',
-                ['--c2' as string]: meta?.gradient[1] ?? '#1f8a62',
-                ['--accent' as string]: meta?.accent ?? '#e8d49a',
-                ['--soft' as string]: meta?.soft ?? 'rgba(31,138,98,.10)',
+                ['--c1' as string]: meta.gradient[0],
+                ['--c2' as string]: meta.gradient[1],
+                ['--accent' as string]: meta.accent,
+                ['--soft' as string]: meta.soft,
               }}
               {...motionProps}
-              transition={{ duration: 0.6, delay: reduce ? 0 : (i % 2) * 0.08 + 0.05, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={reduce ? undefined : { y: -6 }}
+              transition={{ duration: 0.6, delay: reduce ? 0 : i * 0.07 + 0.04, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={reduce ? undefined : { y: -8 }}
               whileTap={{ scale: 0.985 }}
             >
               <header className="sh-level-hero">
-                {/* Level illustration */}
+                {/* Level illustration — your generated art, with a CSS disc fallback */}
                 <div className="sh-level-image-wrap">
                   {imageSrc ? (
                     <img
                       src={imageSrc}
-                      alt={`Level ${lvl}: ${title}`}
+                      alt={`Level ${lvl}: ${meta.name}`}
                       className="sh-level-image"
                       loading="lazy"
+                      decoding="async"
                       onError={(e) => { (e.target as HTMLImageElement).style.display = 'none' }}
                     />
                   ) : (
                     <div className="sh-level-image-fallback" />
                   )}
-                  <span className="sh-level-overlay"></span>
+                  <span className="sh-level-overlay" />
                 </div>
                 <span className="sh-level-pattern" aria-hidden="true" />
-                <span className="sh-level-calligraphy" dir="rtl" lang="ar" aria-hidden="true">{meta?.calligraphy}</span>
+                <span className="sh-level-calligraphy" dir="rtl" lang="ar" aria-hidden="true">{meta.calligraphy}</span>
                 <span className="sh-level-shine" aria-hidden="true" />
                 <span className="sh-level-ghostnum" aria-hidden="true">{String(lvl).padStart(2, '0')}</span>
                 <div className="sh-level-hero-top">
                   <span className="sh-level-badge">Level {String(lvl).padStart(2, '0')}</span>
-                  <span className="sh-level-ar-name" dir="rtl" lang="ar">{meta?.ar}</span>
+                  <span className="sh-level-ar-name" dir="rtl" lang="ar">{meta.ar}</span>
                   {cert && <span className="sh-cert-chip"><Icon name="award" size={12} /> Certificate {cert.number}</span>}
                 </div>
                 <div className="sh-level-hero-main">
-                  <span className="sh-level-icon"><Icon name={meta?.icon ?? 'compass'} size={21} /></span>
+                  <span className="sh-level-icon"><Icon name={meta.icon} size={21} /></span>
                   <div className="sh-level-hero-title">
-                    <h3>{title}</h3>
-                    <p className="sh-level-blurb">{meta?.blurb ?? p.description_md}</p>
+                    <h3>{meta.name}</h3>
+                    <p className="sh-level-blurb">{meta.blurb}</p>
                   </div>
-                  <ProgressRing pct={pct} accent={meta?.accent ?? '#e8d49a'} />
+                  <ProgressRing pct={pct} accent={meta.accent} size={66} />
                 </div>
               </header>
 
               <div className="sh-level-body">
-                <p className="sh-level-detail">{meta?.detail}</p>
+                <p className="sh-level-detail">{meta.detail}</p>
+
+                <div className="sh-level-preview-row">
+                  <span className="sh-preview-label">In this level</span>
+                  {meta.preview.map((t) => <span key={t}>{t}</span>)}
+                </div>
 
                 {meta && (
                   <blockquote className="sh-level-verse">
@@ -357,13 +347,13 @@ export function StudyHubPage() {
                 )}
 
                 <div className="sh-level-themes">
-                  {(meta?.themes ?? []).map((t) => <span key={t}>{t}</span>)}
+                  {meta.themes.map((t) => <span key={t}>{t}</span>)}
                 </div>
 
-                {(levelPreview[p.slug]?.length ?? 0) > 0 && (
+                {(levelPreview[mod?.slug ?? '']?.length ?? 0) > 0 && (
                   <p className="sh-level-preview">
                     <span>First lessons</span>
-                    {levelPreview[p.slug].map((t) => <em key={t}>{t}</em>)}
+                    {levelPreview[mod?.slug ?? ''].map((t) => <em key={t}>{t}</em>)}
                   </p>
                 )}
 
@@ -380,43 +370,35 @@ export function StudyHubPage() {
                 </div>
 
                 <div className="sh-level-actions">
-                  <Link to={`/islam/learn/${p.slug}`} className="sh-level-start">
-                    <span className="sh-cta-shine" aria-hidden="true" />
-                    <Icon name="play" size={14} /> {doneCount > 0 ? 'Continue level' : 'Start level'}
-                  </Link>
-                  <Link to={`/islam/learn/${p.slug}#exam`} className="sh-level-exam">
+                  {mod && (
+                    <Link to={`/islam/learn/${mod.slug}`} className="sh-level-start">
+                      <span className="sh-cta-shine" aria-hidden="true" />
+                      <Icon name="play" size={14} /> {doneCount > 0 ? 'Continue level' : 'Start level'}
+                    </Link>
+                  )}
+                  <Link to={`/islam/learn/study-level-${lvl}#exam`} className="sh-level-exam">
                     <Icon name="graduation" size={14} /> Exam · 16/20
                   </Link>
-                  {complete && (
-                    <>
-                      {lvl < 6 ? (
-                        <button
-                          type="button"
-                          className="sh-level-next"
-                          onClick={() => {
-                            const next = lvl + 1
-                            const el = document.getElementById(`level-${next}`)
-                            if (el) {
-                              el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-                            } else {
-                              openNarrate(`Level ${next} unlocked`,
-                                `Congratulations — you completed Level ${lvl}. Level ${next}: ${LEVEL_META[next]?.name} is ready. Tap Start level to continue.`)
-                            }
-                          }}
-                        >
-                          <Icon name="arrow-right" size={13} /> Next: Level {lvl + 1}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          className="sh-level-next"
-                          onClick={() => openNarrate('Hub complete',
-                            'You have finished all six levels of the Study Hub. May Allah bless your seeking of knowledge.')}
-                        >
-                          <Icon name="award" size={13} /> All complete
-                        </button>
-                      )}
-                    </>
+                  {complete && lvl < 6 && (
+                    <button
+                      type="button"
+                      className="sh-level-next"
+                      onClick={() => {
+                        const el = document.getElementById(`level-${lvl + 1}`)
+                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                      }}
+                    >
+                      <Icon name="arrow-right" size={13} /> Next: Level {lvl + 1}
+                    </button>
+                  )}
+                  {complete && lvl === 6 && (
+                    <button
+                      type="button"
+                      className="sh-level-next sh-level-next-final"
+                      onClick={() => openNarrate('Hub complete', 'You have finished all six levels of the Study Hub. May Allah bless your seeking of knowledge.')}
+                    >
+                      <Icon name="award" size={13} /> All complete
+                    </button>
                   )}
                 </div>
                 {complete && (
@@ -434,7 +416,7 @@ export function StudyHubPage() {
       {!paths.loading && modules.length === 0 && (
         <div className="islam-empty">
           <strong>The Study Hub is being prepared</strong>
-          <p>Run <code>python3 manage.py seed_study_hub</code> to plant all 204 lessons.</p>
+          <p>Run <code>python3 manage.py seed_study_hub</code> to plant all 210 lessons.</p>
         </div>
       )}
 
@@ -455,7 +437,7 @@ export function StudyHubPage() {
         <div className="sh-library-grid">
           {([
             ['/islam/quran', 'book-open', 'Qur’an', '114 surahs, recitation and tafsir', 'quran', 'القرآن'],
-            ['/islam/hadith', 'scroll', 'Hadith', 'Nine collections, chain and matn', 'hadith', 'الحديث'],
+            ['/islam/hadith', 'scroll', 'Hadith', 'Collections, chain and matn', 'hadith', 'الحديث'],
             ['/islam/prophets', 'users', '25 Prophets', 'Full narrated stories', 'prophets', 'الأنبياء'],
             ['/islam/sirah', 'route', 'Seerah', 'The life of the Prophet ﷺ', 'sirah', 'السيرة'],
           ] as const).map(([to, icon, name, note, cls, ar]) => (
@@ -484,8 +466,7 @@ export function StudyHubPage() {
             <h3>Find your starting level</h3>
             <p className="sh-placement-lede">
               Questions adapt as you answer — right answers climb a level, wrong ones step down.
-              Your starting level is the highest where you answer 3 of 4 correctly. You can always
-              override it.
+              Your starting level is the highest where you answer 3 of 4 correctly. You can always override it.
             </p>
           </div>
           <span className="sh-placement-ar" dir="rtl" lang="ar">اِبْدَأْ مِنْ حَيْثُ أَنْتَ</span>
@@ -630,14 +611,12 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
         <p className="studyhub-note">{LEVEL_META[st.placed ?? 1]?.name} — {LEVEL_META[st.placed ?? 1]?.blurb}. You can start exactly there, or override below.</p>
         <div className="quran-seg" role="group" aria-label="Override starting level">
           {[1, 2, 3, 4, 5, 6].map((l) => (
-            <button key={l} type="button" aria-pressed={lvl === l} className={lvl === l ? 'active' : ''}
-                    onClick={() => setOverrideLevel(l)}>{l}</button>
+            <button key={l} type="button" aria-pressed={lvl === l} className={lvl === l ? 'active' : ''} onClick={() => setOverrideLevel(l)}>{l}</button>
           ))}
         </div>
         <div className="studyhub-row">
           <Link to={`/islam/learn/study-level-${lvl}`} className="islam-btn primary">Start Level {lvl}: {LEVEL_META[lvl]?.name}</Link>
-          <button type="button" className="islam-btn ghost"
-                  onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, seen: [], done: false, placed: null, nextLevel: null }); void fetchQ(3, {}, 0, []) }}>
+          <button type="button" className="islam-btn ghost" onClick={() => { setSt({ level: 3, asked: 0, perLevel: {}, current: null, seen: [], done: false, placed: null, nextLevel: null }); void fetchQ(3, {}, 0, []) }}>
             Retake placement
           </button>
         </div>
@@ -668,21 +647,21 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
           exit={reduce ? undefined : { opacity: 0, y: -12 }}
           transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
         >
-        <p id="placement-question" className="placement-question">{st.current.text}</p>
-        <div className="placement-opts">
-          {st.current.options.map((o: string, i: number) => {
-            const isPicked = picked === i
-            const isRight = revealed && i === revealed.correctIndex
-            const isWrongPick = revealed && isPicked && !revealed.correct
-            return (
-              <button key={i} type="button" disabled={!!revealed || busy}
-                      className={`placement-opt${isPicked ? ' picked' : ''}${isRight ? ' right' : ''}${isWrongPick ? ' wrong' : ''}`}
-                      onClick={() => void answer(i)}>
-                <b>{'ABCD'[i]}</b> {o}
-              </button>
-            )
-          })}
-        </div>
+          <p id="placement-question" className="placement-question">{st.current.text}</p>
+          <div className="placement-opts">
+            {st.current.options.map((o: string, i: number) => {
+              const isPicked = picked === i
+              const isRight = revealed && i === revealed.correctIndex
+              const isWrongPick = revealed && isPicked && !revealed.correct
+              return (
+                <button key={i} type="button" disabled={!!revealed || busy}
+                        className={`placement-opt${isPicked ? ' picked' : ''}${isRight ? ' right' : ''}${isWrongPick ? ' wrong' : ''}`}
+                        onClick={() => void answer(i)}>
+                  <b>{'ABCD'[i]}</b> {o}
+                </button>
+              )
+            })}
+          </div>
         </motion.div>
       </AnimatePresence>
       {revealed && (
