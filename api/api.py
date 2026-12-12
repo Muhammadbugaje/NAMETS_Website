@@ -1699,6 +1699,45 @@ def cbt_public_tab_switch(request, session_key: str):
     }
 
 
+@api.post('/cbt/{session_key}/violation', response=dict, auth=None)
+def cbt_public_violation(request, session_key: str):
+    """Log a single anti-cheat violation for the current CBT session.
+
+    The client reports rule-break events (tab switch, fullscreen exit,
+    copy/paste attempts, right-click, dev tools). Strikes are counted per
+    attempt (the attempt id, defaults to the session key); the third
+    strike makes the server flag the attempt for an automatic submit.
+    """
+    from academics.models import CBTViolation
+    test = _cbt_store_get(session_key)
+    if not test:
+        return api.create_response(request, {'detail': 'This test session has expired.'}, status=404)
+    data = _json_payload(request) or {}
+    vtype = str(data.get('violation_type') or '').strip()
+    valid_types = {code for code, _ in CBTViolation.VIOLATION_TYPES}
+    if vtype not in valid_types:
+        return api.create_response(request, {'detail': 'Unknown violation type'}, status=400)
+    attempt_id = str(data.get('attempt_id') or session_key).strip() or session_key
+    prior_count = CBTViolation.objects.filter(attempt_id=attempt_id).count()
+    new_count = prior_count + 1
+    will_trigger_submit = new_count >= 3
+    metadata = data.get('metadata') if isinstance(data.get('metadata'), dict) else {}
+    CBTViolation.objects.create(
+        attempt_id=attempt_id,
+        user=_cbt_detect_user(request),
+        course_id=test.get('course_id'),
+        violation_type=vtype,
+        metadata=metadata,
+        triggered_submit=will_trigger_submit,
+    )
+    return {
+        'ok': True,
+        'total': new_count,
+        'should_submit': will_trigger_submit,
+        'remaining': max(0, 3 - new_count),
+    }
+
+
 @api.post('/cbt/{session_key}/submit', response=dict, auth=None)
 def cbt_public_submit(request, session_key: str):
     from django.utils import timezone as dj_timezone

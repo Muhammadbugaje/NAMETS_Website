@@ -109,6 +109,10 @@ export const apiCbtTabSwitch = (key: string) =>
   post<{ ok: boolean; switches: number; threshold: number; should_warn: boolean }>(
     `/cbt/${key}/tab-switch`, { delta: 1 })
 
+export const apiCbtViolation = (key: string, vtype: string, metadata?: Record<string, unknown>) =>
+  post<{ ok: boolean; total: number; should_submit: boolean; remaining: number }>(
+    `/cbt/${key}/violation`, { violation_type: vtype, metadata: metadata || {} })
+
 export const apiCbtSubmit = (key: string, answers: CbtAnswers, flagged: number[]) =>
   post<CbtResult>(`/cbt/${key}/submit`, { answers, flagged })
 

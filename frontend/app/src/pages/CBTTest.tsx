@@ -6,13 +6,14 @@ import { useCachedData } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
   CbtAnswers, CbtHostedLookup, CbtResult, CbtTestPayload, apiCbtBegin, apiCbtSaveAnswers,
-  apiCbtStart, apiCbtState, apiCbtSubmit, apiCbtTabSwitch, apiCbtHostedLookup, forgetActiveTest,
-  forgetResult, recallActiveTest, recallResult, rememberActiveTest, rememberResult,
+  apiCbtStart, apiCbtState, apiCbtSubmit, apiCbtTabSwitch, apiCbtHostedLookup, apiCbtViolation,
+  forgetActiveTest, forgetResult, recallActiveTest, recallResult, rememberActiveTest, rememberResult,
 } from '../lib/cbt'
 
 type Stage = 'setup' | 'pretest' | 'take' | 'result'
 
 const LETTERS = ['a', 'b', 'c', 'd'] as const
+const MAX_CBT_STRIKES = 3
 const BAND_META: Record<string, { label: string; icon: string; message: string; color: string }> = {
   excellent: { label: 'Excellent', icon: '🌟', color: '#1a7f4b', message: 'MashaAllah — outstanding work.' },
   good: { label: 'Good', icon: '👍', color: '#2f6fed', message: 'Well done — keep it up.' },
@@ -59,13 +60,16 @@ export default function CBTTest() {
   const [flagged, setFlagged] = useState<number[]>([])
   const [current, setCurrent] = useState(0)
   const [confirmSubmit, setConfirmSubmit] = useState(false)
-  const [warnOpen, setWarnOpen] = useState(false)
   const [saveStatus, setSaveStatus] = useState('')
   const [now, setNow] = useState(Date.now())
   const [reviewFilter, setReviewFilter] = useState<'all' | 'wrong' | 'flagged' | 'unanswered' | 'correct'>('all')
   const [countdown, setCountdown] = useState<number | null>(null)
   const [exitOpen, setExitOpen] = useState(false)
   const [tabSwitches, setTabSwitches] = useState(0)
+  const [strikes, setStrikes] = useState(0)
+  const [lastStrike, setLastStrike] = useState<{ vtype: string; at: string } | null>(null)
+  const [leftScreen, setLeftScreen] = useState(false)
+  const [strikeDismissed, setStrikeDismissed] = useState(false)
   const [animPct, setAnimPct] = useState(0)
   const [overviewOpen, setOverviewOpen] = useState(false)
   const [hostedInfo, setHostedInfo] = useState<CbtHostedLookup | null>(null)
@@ -203,30 +207,105 @@ export default function CBTTest() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [now])
 
-  /* ---------------- tab-switch guard + pagehide save ---------------- */
+  /* ---------------- pagehide save ---------------- */
   useEffect(() => {
     if (stage !== 'take') return
-    const onVisible = () => {
-      if (document.visibilityState !== 'hidden') return
-      const t = testRef.current
-      if (!t) return
-      const at = Date.now()
-      if (at - tabPingAt.current < 1500) return
-      tabPingAt.current = at
-      apiCbtTabSwitch(t.session_key).then((r) => {
-        setTabSwitches(r.switches)
-        if (r.should_warn) setWarnOpen(true)
-      }).catch(() => {})
-      saveNow(true)
-    }
     const onHide = () => saveNow(true)
-    document.addEventListener('visibilitychange', onVisible)
     window.addEventListener('pagehide', onHide)
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('pagehide', onHide)
-    }
+    return () => window.removeEventListener('pagehide', onHide)
   }, [stage, saveNow])
+
+  /* ---------------- anti-cheat strike detection ----------------
+     Rule-break events (tab switch / leaving the screen, fullscreen
+     exit, copy, paste, right-click, dev tools) are reported to the
+     server as strikes. The third strike makes the server flag the
+     attempt for an automatic submit. */
+  useEffect(() => {
+    if (stage !== 'take' || !test) return
+    let lastViolationAt = 0
+    let fsActive = !!(document.fullscreenElement)
+
+    const recordViolation = (vtype: string, meta?: Record<string, unknown>) => {
+      const now = Date.now()
+      if (now - lastViolationAt < 1500) return
+      lastViolationAt = now
+      // Keep the session tab-switch counter in sync for the tutor monitor.
+      if (vtype === 'tab_switch') {
+        apiCbtTabSwitch(test.session_key).then((r) => setTabSwitches(r.switches)).catch(() => {})
+      }
+      apiCbtViolation(test.session_key, vtype, meta || {}).then((r) => {
+        setStrikes(r.total)
+        setLastStrike({ vtype, at: new Date().toLocaleTimeString() })
+        setStrikeDismissed(false)
+        if (r.should_submit) {
+          // Third strike: the server flags the attempt for auto-submit.
+          void doSubmit()
+        }
+      }).catch(() => {})
+    }
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        setLeftScreen(true)
+        saveNow(true)
+        recordViolation('tab_switch', { at: new Date().toISOString() })
+      } else {
+        setLeftScreen(false)
+      }
+    }
+    const onBlur = () => {
+      window.setTimeout(() => {
+        if (document.visibilityState === 'hidden') return
+        if (document.activeElement && document.activeElement.tagName === 'IFRAME') return
+        recordViolation('tab_switch', {})
+      }, 60)
+    }
+    const onFsChange = () => {
+      if (document.fullscreenElement) {
+        fsActive = true
+        return
+      }
+      if (fsActive) {
+        fsActive = false
+        recordViolation('fullscreen_exit', {})
+      }
+    }
+    const onCopy = (e: ClipboardEvent) => { e.preventDefault(); recordViolation('copy_attempt', { event: 'copy' }) }
+    const onCut = (e: ClipboardEvent) => { e.preventDefault(); recordViolation('copy_attempt', { event: 'cut' }) }
+    const onPaste = (e: ClipboardEvent) => { e.preventDefault(); recordViolation('paste_attempt', {}) }
+    const onContext = (e: MouseEvent) => { e.preventDefault(); recordViolation('right_click', {}) }
+    const onKey = (e: KeyboardEvent) => {
+      const k = (e.key || '').toLowerCase()
+      if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && ['i', 'j', 'c'].includes(k)) || (e.ctrlKey && k === 'u')) {
+        e.preventDefault()
+        recordViolation('devtools', { how: 'keys' })
+        return
+      }
+      if (e.ctrlKey && ['c', 'x', 'v'].includes(k)) {
+        e.preventDefault()
+        recordViolation(k === 'v' ? 'paste_attempt' : 'copy_attempt', { keys: 'ctrl+' + k })
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('blur', onBlur)
+    document.addEventListener('fullscreenchange', onFsChange)
+    document.addEventListener('copy', onCopy, true)
+    document.addEventListener('cut', onCut, true)
+    document.addEventListener('paste', onPaste, true)
+    document.addEventListener('contextmenu', onContext)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('blur', onBlur)
+      document.removeEventListener('fullscreenchange', onFsChange)
+      document.removeEventListener('copy', onCopy, true)
+      document.removeEventListener('cut', onCut, true)
+      document.removeEventListener('paste', onPaste, true)
+      document.removeEventListener('contextmenu', onContext)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [stage, test])
 
   /* Hosted live test: prefill course + identity from the code/reg in the URL. */
   useEffect(() => {
@@ -595,7 +674,9 @@ export default function CBTTest() {
       ? qLeft / question.allocated_seconds
       : test.time_limit_seconds > 0 ? totalLeft / test.time_limit_seconds : 1
     const timerClass = timerFrac <= 0.12 ? 'critical' : timerFrac <= 0.25 ? 'danger' : timerFrac <= 0.5 ? 'warn' : ''
-    const strikeDots = Array.from({ length: Math.max(1, test.tab_warning_threshold) }, (_, i) => i)
+    const strikeDots = Array.from({ length: MAX_CBT_STRIKES }, (_, i) => i)
+    const remainingStrikes = Math.max(0, MAX_CBT_STRIKES - strikes)
+    const lastStrikeMsg = lastStrike ? `${lastStrike.vtype.replace(/_/g, ' ')} at ${lastStrike.at}` : ''
     return (
       <div className="cbt2-wrap take-page">
         <div className="take-topbar">
@@ -605,12 +686,14 @@ export default function CBTTest() {
           </div>
           <div className="take-topbar-right">
             <button type="button" className="exit-btn" onClick={() => setOverviewOpen(true)}>☰ All questions</button>
-            <span className={`strike-display${tabSwitches > 0 ? ' has-strikes' : ''}`}
-                  title="Tab switches recorded during this test" aria-label={`${tabSwitches} tab switches recorded`}>
+            <span className={`strike-display${strikes > 0 ? ' has-strikes' : ''}`}
+                  title="Anti-cheat strikes recorded during this test"
+                  aria-label={`${strikes} strikes recorded during this test`}>
               {strikeDots.map((i) => (
-                <span key={i} className={`strike-dot${i < tabSwitches ? ' hit' : ''}`} />
+                <span key={i} className={`strike-dot${i < strikes ? ' hit' : ''}`} />
               ))}
-              <span>{tabSwitches}</span>
+              <span>{strikes}/{MAX_CBT_STRIKES}</span>
+              {strikes > 0 && <span>{remainingStrikes} left</span>}
             </span>
             <span className="take-save" role="status">{saveStatus}</span>
             <span className={`timer-pill ${timerClass}`} aria-label="Time remaining">
@@ -682,6 +765,41 @@ export default function CBTTest() {
             )}
           </div>
         </div>
+
+        {strikes > 0 && !strikeDismissed && !leftScreen && createPortal((
+          <div className="cbt-strike-overlay" role="alertdialog" aria-label={`Strike ${strikes} of ${MAX_CBT_STRIKES}`}>
+            <div className="cbt-strike-card">
+              <h2>⚠ Strike {strikes} of {MAX_CBT_STRIKES}</h2>
+              <p className="cbt-strike-msg">{lastStrikeMsg}</p>
+              <div className="cbt-strike-dots" aria-label={`${strikes} of ${MAX_CBT_STRIKES} strikes used`}>
+                {Array.from({ length: MAX_CBT_STRIKES }, (_, i) => (
+                  <span key={i} className={`cbt-strike-dot${i < strikes ? ' hit' : ''}`} />
+                ))}
+              </div>
+              <p className="cbt-strike-remaining">{remainingStrikes} strike{remainingStrikes === 1 ? '' : 's'} remaining</p>
+              <p className="cbt-strike-hint">Your answers so far are saved. The test is submitted automatically when the strike count reaches {MAX_CBT_STRIKES}.</p>
+              <div className="cbt-strike-actions">
+                <button type="button" className="btn btn-secondary" onClick={() => { setStrikeDismissed(true); try { void document.documentElement.requestFullscreen?.().catch(() => {}) } catch { /* unsupported */ } }}>Continue to test</button>
+              </div>
+            </div>
+          </div>
+        ), document.body)}
+
+        {leftScreen && createPortal((
+          <div className="cbt-leave-overlay" role="alertdialog" aria-label="You left the test screen">
+            <div className="cbt-strike-card">
+              <h2>🪟 You left the test screen</h2>
+              <p className="cbt-strike-msg">The test is still open on this device. Strike tracking is shown here while the screen is away.</p>
+              <div className="cbt-strike-dots" aria-label={`${strikes} of ${MAX_CBT_STRIKES} strikes used`}>
+                {Array.from({ length: MAX_CBT_STRIKES }, (_, i) => (
+                  <span key={i} className={`cbt-strike-dot${i < strikes ? ' hit' : ''}`} />
+                ))}
+              </div>
+              <p className="cbt-strike-remaining">{remainingStrikes} strike{remainingStrikes === 1 ? '' : 's'} remaining</p>
+              <p className="cbt-strike-hint">Switch back to the test tab to continue. Each rule broken is logged as a strike.</p>
+            </div>
+          </div>
+        ), document.body)}
 
         {overviewOpen && createPortal((
           <div className="cbt-overview-scrim" onClick={() => setOverviewOpen(false)}>
@@ -756,17 +874,6 @@ export default function CBTTest() {
           </div>
         )}
 
-        {warnOpen && (
-          <div className="cbt2-modal-scrim" role="dialog" aria-modal="true" aria-labelledby="cbt2-warn-title">
-            <div className="cbt2-modal">
-              <h2 id="cbt2-warn-title">👀 We noticed you switched away</h2>
-              <p>Switching tabs or apps during a test is recorded. Please stay on this page so your answers can save properly — your progress is safe.</p>
-              <div className="cbt2-row">
-                <button type="button" className="btn btn-primary" onClick={() => setWarnOpen(false)}>Back to my test</button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     )
   }
@@ -827,8 +934,7 @@ export default function CBTTest() {
               <li className="warn">
                 <i className="fas fa-exclamation-triangle" aria-hidden="true" />
                 <span>
-                  <strong>Tab switches are recorded.</strong> After {test.tab_warning_threshold} switches we’ll warn you —
-                  repeated switching is logged for review.
+                  <strong>Every rule broken is logged as a strike</strong> (tab switch, leaving fullscreen, copy/paste attempts, right-click, dev tools). After 3 strikes the test is submitted automatically.
                 </span>
               </li>
             </ul>
