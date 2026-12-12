@@ -2675,3 +2675,67 @@ html[data-theme='dark'] .lesson-toc-mobile { background: linear-gradient(180deg,
   .path-hero-media img { animation: none !important; }
   .path-chapter, .lesson-block { transition: none !important; }
 }
+/* --- Enhanced narration player (slider, checkpoints, voice/speed) --- */
+.sh-narrate-seek { position: relative; padding: 6px 0 18px; }
+.sh-narrate-slider {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 999px;
+  background: rgba(255,255,255,.18); outline: none; cursor: pointer; margin: 0;
+}
+.sh-narrate-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 18px; border-radius: 50%;
+  background: #e8cf8c; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer;
+}
+.sh-narrate-slider::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 50%; background: #e8cf8c; border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer;
+}
+.sh-narrate-checkpoints { position: absolute; left: 0; right: 0; top: 18px; height: 16px; pointer-events: none; }
+.sh-narrate-checkpoint {
+  position: absolute; transform: translateX(-50%); top: 0; width: 18px; height: 16px;
+  background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; pointer-events: auto;
+}
+.sh-narrate-checkpoint span {
+  display: block; width: 6px; height: 6px; margin: 4px auto 0; border-radius: 50%;
+  background: rgba(255,255,255,.35); transition: transform .15s ease, background .15s ease;
+}
+.sh-narrate-checkpoint:hover span, .sh-narrate-checkpoint.active span { background: #e8cf8c; transform: scale(1.5); }
+.sh-narrate-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.sh-narrate-ctrl {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(255,255,255,.08); color: #f6f0dd; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex: 0 0 auto;
+}
+.sh-narrate-ctrl:hover { background: rgba(255,255,255,.16); }
+.sh-narrate-ctrl-main { width: 44px; height: 44px; background: #e8cf8c; color: #172b21; border-color: #e8cf8c; }
+.sh-narrate-ctrl-main:hover { filter: brightness(1.05); }
+.sh-narrate-selects { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.sh-narrate-select { display: flex; flex-direction: column; gap: 2px; font-size: 9px; color: rgba(238,245,239,.65); }
+.sh-narrate-select select {
+  background: rgba(255,255,255,.1); color: #f6f0dd; border: 1px solid rgba(255,255,255,.2);
+  border-radius: 8px; padding: 4px 6px; font-size: 11px; max-width: 140px;
+}
+.sh-narrate-select option { color: #111; }
+@media (max-width: 520px) {
+  .sh-narrate-player-lesson { width: calc(100vw - 20px); left: 10px; right: 10px; bottom: 10px; padding: 14px 14px 12px; }
+  .sh-narrate-selects { width: 100%; margin-left: 0; justify-content: space-between; }
+  .sh-narrate-select { flex: 1 1 120px; }
+  .sh-narrate-select select { width: 100%; max-width: none; }
+  .sh-narrate-controls { gap: 8px; }
+}
+/* Stronger narration highlight on the active block */
+.lesson-block[data-narrate='true'] {
+  box-shadow: 0 0 0 2px rgba(200, 169, 81, .55), 0 12px 28px rgba(15, 61, 46, .12);
+  background: linear-gradient(180deg, rgba(200,169,81,.08), rgba(255,255,255,0));
+  transition: box-shadow .25s ease, background .25s ease;
+}
+.lesson-excerpt[data-narrate='true'], .lesson-excerpt.lesson-excerpt-hadith[data-narrate='true'] {
+  box-shadow: 0 0 0 2px rgba(200, 169, 81, .45);
+  border-radius: 12px;
+  background: rgba(200,169,81,.06);
+}
+
+/* Mobile polish for the generic study-hub narrate modal */
+@media (max-width: 640px) {
+  .sh-narrate-player { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; padding: 14px; }
+  .sh-narrate-body .sh-narrate-text { font-size: 13px; max-height: 28vh; overflow: auto; }
+  .sh-narrate-actions { flex-wrap: wrap; }
+}

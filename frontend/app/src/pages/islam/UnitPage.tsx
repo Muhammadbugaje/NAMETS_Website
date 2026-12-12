@@ -6,8 +6,8 @@ import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
 import { apiIslam, IslamProgress } from '../../lib/islam'
-import { speakHadith, stopHadithAudio, chunksOf, type NarrationVoice } from '../../lib/hadithAudio'
-import { loadNarratorConfig } from './Narrator'
+import { speakHadith, stopHadithAudio, chunksOf, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
+import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import Icon from './Icon'
 import Markdown from './Markdown'
 import LessonQuiz from './LessonQuiz'
@@ -249,70 +249,180 @@ export function UnitPage() {
   }, [l, sections, sectionTexts, blockTexts, narrationPreface])
 
   const [narrating, setNarrating] = useState(false)
+  const [narratePaused, setNarratePaused] = useState(false)
   const [narratingBlock, setNarratingBlock] = useState<string | null>(null)
   const [narrateProgress, setNarrateProgress] = useState({ index: 0, total: 0 })
   const [narrateLabel, setNarrateLabel] = useState('Preparing the voice')
+  const [narrateRate, setNarrateRate] = useState(() => loadNarratorConfig().rate || 1)
+  const [narrateVoiceId, setNarrateVoiceId] = useState(() => loadNarratorConfig().englishVoice?.id || '')
+  const [userTouching, setUserTouching] = useState(false)
   const stopNarrateRef = useRef<(() => void) | null>(null)
   const narrateRefs = useRef<Map<string, HTMLElement>>(new Map())
+  const touchTimerRef = useRef<number>(0)
+
+  const narratorVoices = ENGLISH_VOICES
+  const activeNarrateVoice = useMemo(
+    () => narratorVoices.find((v) => v.id === narrateVoiceId) || narratorVoices[0] || loadNarratorConfig().englishVoice,
+    [narratorVoices, narrateVoiceId],
+  )
 
   const registerNarrateRef = useCallback((id: string, el: HTMLElement | null) => {
     if (el) narrateRefs.current.set(id, el)
   }, [])
 
-  const scrollToBlock = useCallback((id: string) => {
+  // Pause auto-scroll while the user is touching/scrolling the page.
+  useEffect(() => {
+    const onTouchStart = () => { window.clearTimeout(touchTimerRef.current); setUserTouching(true) }
+    const onTouchEnd = () => { window.clearTimeout(touchTimerRef.current); touchTimerRef.current = window.setTimeout(() => setUserTouching(false), 1200) }
+    const onWheel = () => { setUserTouching(true); window.clearTimeout(touchTimerRef.current); touchTimerRef.current = window.setTimeout(() => setUserTouching(false), 1200) }
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('wheel', onWheel, { passive: true })
+    return () => {
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('wheel', onWheel)
+      window.clearTimeout(touchTimerRef.current)
+    }
+  }, [])
+
+  const userTouchingRef = useRef(false)
+  useEffect(() => { userTouchingRef.current = userTouching }, [userTouching])
+
+  const scrollToBlock = useCallback((id: string, force = false) => {
+    if (!force && userTouchingRef.current) return
     const el = narrateRefs.current.get(id)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [])
 
+  const allChunks = useMemo(() => chunksOf(narrationText.slice(0, 16000), 190), [narrationText])
+  const totalChunks = allChunks.length || 1
+
+  // Map a section to the first chunk index that falls inside it.
+  const sectionCheckpoints = useMemo(() => {
+    const points: { id: string; label: string; chunkIndex: number }[] = []
+    let cursor = 0
+    for (const b of blockBoundaries) {
+      const textBefore = narrationText.slice(0, b.start)
+      const beforeChunks = chunksOf(textBefore.slice(0, 16000), 190).length
+      const chunkIndex = Math.min(beforeChunks, Math.max(0, totalChunks - 1))
+      points.push({ id: b.id, label: b.label, chunkIndex })
+      cursor = chunkIndex
+    }
+    // ensure first is 0
+    if (points.length && points[0].chunkIndex !== 0) points[0].chunkIndex = 0
+    return points
+  }, [blockBoundaries, narrationText, totalChunks])
+
+  const narrationTextRef = useRef(narrationText)
+  const blockBoundariesRef = useRef(blockBoundaries)
+  useEffect(() => { narrationTextRef.current = narrationText }, [narrationText])
+  useEffect(() => { blockBoundariesRef.current = blockBoundaries }, [blockBoundaries])
+
   const chunkToBlock = useCallback(
     (chunkText: string, chunkIndex: number, total: number) => {
       setNarrateProgress({ index: chunkIndex, total })
-      const start = narrationText.indexOf(chunkText)
+      const start = narrationTextRef.current.indexOf(chunkText)
       if (start < 0) return
-      const boundary = blockBoundaries.find((b) => start >= b.start && start < b.end)
+      const boundary = blockBoundariesRef.current.find((b) => start >= b.start && start < b.end)
       if (boundary) {
         setNarratingBlock(boundary.id)
         setNarrateLabel(boundary.label)
         scrollToBlock(boundary.id)
       }
     },
-    [narrationText, blockBoundaries, scrollToBlock],
+    [scrollToBlock],
   )
 
-  const startNarrate = useCallback(() => {
-    const cfg = loadNarratorConfig()
-    setNarrateProgress({ index: 0, total: 0 })
-    setNarrateLabel('Preparing the voice')
+  const stopNarrate = useCallback((keepPaused = false) => {
+    stopNarrateRef.current?.()
+    stopNarrateRef.current = null
+    stopHadithAudio()
+    setNarrating(false)
+    setNarratePaused(keepPaused)
+    if (!keepPaused) setNarratingBlock(null)
+  }, [])
+
+  const startNarrateAt = useCallback((chunkIndex: number, opts?: { rate?: number; voiceId?: string }) => {
+    const rate = opts?.rate ?? narrateRate
+    const voice = narratorVoices.find((v) => v.id === (opts?.voiceId ?? narrateVoiceId)) || activeNarrateVoice
+    const cfgBase = loadNarratorConfig()
+    // Text from the target chunk onward.
+    const prefix = allChunks.slice(0, chunkIndex).join(' ')
+    const offset = prefix.length ? prefix.length + 1 : 0
+    const textFrom = narrationText.slice(offset, 16000)
+    if (!textFrom.trim()) return
+    stopNarrateRef.current?.()
     stopNarrateRef.current = speakHadith({
       arabic: '',
-      english: narrationText.slice(0, 16000),
+      english: textFrom,
       kind: 'en',
-      rate: cfg.rate,
-      englishVoice: cfg.englishVoice,
-      onChunkStart: chunkToBlock,
+      rate,
+      englishVoice: voice,
+      arabicVoice: cfgBase.arabicVoice,
+      onChunkStart: (chunkText, idx, total) => {
+        // idx is relative to textFrom; map back to global
+        chunkToBlock(chunkText, chunkIndex + idx, Math.max(totalChunks, chunkIndex + total))
+      },
       onDone: () => {
         stopNarrateRef.current = null
         setNarrating(false)
+        setNarratePaused(false)
         setNarratingBlock(null)
       },
     })
+    setNarrateProgress({ index: chunkIndex, total: totalChunks })
     setNarrating(true)
-    setNarratingBlock(null)
-  }, [narrationText, chunkToBlock])
-
-  const stopNarrate = useCallback(() => {
-    stopNarrateRef.current?.()
-    stopNarrateRef.current = null
-    setNarrating(false)
-    setNarratingBlock(null)
-  }, [])
+    setNarratePaused(false)
+  }, [narrateRate, narrateVoiceId, narratorVoices, activeNarrateVoice, allChunks, narrationText, totalChunks, chunkToBlock])
 
   const openNarrate = useCallback(() => {
-    if (narrating) { stopNarrate(); return }
-    startNarrate()
-  }, [narrating, startNarrate, stopNarrate])
+    if (narrating) { stopNarrate(true); return }
+    startNarrateAt(narratePaused ? narrateProgress.index : 0)
+  }, [narrating, narratePaused, narrateProgress.index, startNarrateAt, stopNarrate])
 
-  useEffect(() => () => stopNarrate(), [stopNarrate])
+  const seekNarrate = useCallback((chunkIndex: number) => {
+    const clamped = Math.max(0, Math.min(totalChunks - 1, chunkIndex))
+    setNarrateProgress((p) => ({ ...p, index: clamped, total: totalChunks }))
+    if (narrating) {
+      startNarrateAt(clamped)
+    } else {
+      // move marker while paused/stopped
+      const chunkText = allChunks[clamped] || ''
+      const start = narrationText.indexOf(chunkText)
+      const boundary = start >= 0 ? blockBoundaries.find((b) => start >= b.start && start < b.end) : null
+      if (boundary) { setNarratingBlock(boundary.id); setNarrateLabel(boundary.label) }
+      setNarratePaused(true)
+    }
+  }, [narrating, startNarrateAt, totalChunks, allChunks, narrationText, blockBoundaries])
+
+  const nextSection = useCallback(() => {
+    const cur = narrateProgress.index
+    const next = sectionCheckpoints.find((p) => p.chunkIndex > cur + 1)
+    if (next) { seekNarrate(next.chunkIndex); scrollToBlock(next.id, true) }
+  }, [narrateProgress.index, sectionCheckpoints, seekNarrate, scrollToBlock])
+
+  const prevSection = useCallback(() => {
+    const cur = narrateProgress.index
+    const prev = [...sectionCheckpoints].reverse().find((p) => p.chunkIndex < cur - 1)
+    seekNarrate(prev ? prev.chunkIndex : 0)
+    if (prev) scrollToBlock(prev.id, true)
+  }, [narrateProgress.index, sectionCheckpoints, seekNarrate, scrollToBlock])
+
+  const changeRate = useCallback((rate: number) => {
+    setNarrateRate(rate)
+    const cfg = loadNarratorConfig(); saveNarratorConfig({ ...cfg, rate } as any)
+    if (narrating) startNarrateAt(narrateProgress.index, { rate })
+  }, [narrating, narrateProgress.index, startNarrateAt])
+
+  const changeVoice = useCallback((voiceId: string) => {
+    setNarrateVoiceId(voiceId)
+    const v = narratorVoices.find((x) => x.id === voiceId)
+    if (v) { const cfg = loadNarratorConfig(); saveNarratorConfig({ ...cfg, englishVoice: v } as any) }
+    if (narrating) startNarrateAt(narrateProgress.index, { voiceId })
+  }, [narrating, narrateProgress.index, startNarrateAt, narratorVoices])
+
+  useEffect(() => () => { stopNarrateRef.current?.(); stopHadithAudio() }, [])
 
   /* GSAP entrance animations for the lesson shell. */
   useEffect(() => {
@@ -790,36 +900,80 @@ export function UnitPage() {
           transformed page wrapper, highlighting and scrolling as it reads. */}
       {createPortal(
         <AnimatePresence>
-          {narrating && (
+          {(narrating || narratePaused) && (
             <>
-              <div className="sh-narrate-backdrop" onClick={stopNarrate} />
+              <div className="sh-narrate-backdrop" onClick={() => stopNarrate(false)} />
               <motion.aside
                 className="sh-narrate-player sh-narrate-player-lesson"
                 initial={{ y: 40, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 40, opacity: 0 }}
                 transition={{ duration: 0.3 }}
+                aria-label="Lesson narration player"
               >
                 <header className="sh-narrate-head">
-                  <span className="sh-narrate-live"><i aria-hidden="true" /> Following along</span>
-                  <strong>{narrateLabel}</strong>
-                  <button type="button" className="sh-narrate-close" onClick={stopNarrate} aria-label="Stop narration">
+                  <span className="sh-narrate-live"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
+                  <strong>{narrateLabel || 'Lesson narration'}</strong>
+                  <button type="button" className="sh-narrate-close" onClick={() => stopNarrate(false)} aria-label="Close narration">
                     <Icon name="close" size={17} />
                   </button>
                 </header>
                 <div className="sh-narrate-body">
-                  <div className="sh-narrate-progress" aria-hidden="true">
-                    <i style={{ transform: `scaleX(${narrateProgress.total ? Math.min(1, (narrateProgress.index + 1) / narrateProgress.total) : 0})` }} />
+                  <div className="sh-narrate-seek">
+                    <input
+                      type="range"
+                      className="sh-narrate-slider"
+                      min={0}
+                      max={Math.max(0, totalChunks - 1)}
+                      value={Math.min(narrateProgress.index, Math.max(0, totalChunks - 1))}
+                      onChange={(e) => seekNarrate(Number(e.target.value))}
+                      aria-label="Narration position"
+                    />
+                    <div className="sh-narrate-checkpoints" aria-hidden="true">
+                      {sectionCheckpoints.map((p, i) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          className={`sh-narrate-checkpoint${narratingBlock === p.id ? ' active' : ''}`}
+                          style={{ left: `${(p.chunkIndex / Math.max(1, totalChunks - 1)) * 100}%` }}
+                          title={p.label}
+                          onClick={() => { seekNarrate(p.chunkIndex); scrollToBlock(p.id, true) }}
+                        >
+                          <span />
+                        </button>
+                      ))}
+                    </div>
                   </div>
                   <p className="sh-narrate-text">
-                    {narratingBlock === null
-                      ? 'The voice begins in a few seconds. The page will scroll to each section as it is read.'
-                      : 'Reading aloud. The highlighted card below follows the voice; touch or scroll anywhere to pause reading, or stop below.'}
+                    {narrating
+                      ? (userTouching ? 'Paused scrolling while you touch the page — the highlight keeps following the voice.' : 'Reading aloud. The highlighted section follows the voice.')
+                      : 'Paused. Press play to continue, or drag the slider to jump to a section.'}
                   </p>
                 </div>
+                <div className="sh-narrate-controls">
+                  <button type="button" className="sh-narrate-ctrl" onClick={prevSection} aria-label="Previous section"><Icon name="chevron-left" size={16} /></button>
+                  <button type="button" className="sh-narrate-ctrl sh-narrate-ctrl-main" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
+                    <Icon name={narrating ? 'pause' : 'play'} size={18} />
+                  </button>
+                  <button type="button" className="sh-narrate-ctrl" onClick={nextSection} aria-label="Next section"><Icon name="chevron-right" size={16} /></button>
+                  <div className="sh-narrate-selects">
+                    <label className="sh-narrate-select">
+                      <span>Speed</span>
+                      <select value={String(narrateRate)} onChange={(e) => changeRate(Number(e.target.value))}>
+                        {[0.75, 1, 1.25, 1.5, 1.75].map((r) => <option key={r} value={r}>{r}×</option>)}
+                      </select>
+                    </label>
+                    <label className="sh-narrate-select">
+                      <span>Voice</span>
+                      <select value={narrateVoiceId} onChange={(e) => changeVoice(e.target.value)}>
+                        {narratorVoices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                </div>
                 <div className="sh-narrate-actions">
-                  <span className="sh-narrate-count">{narratingBlock ? `Section ${outline.findIndex((o) => o.id === narratingBlock) + 1} of ${outline.length}` : 'Preparing…'}</span>
-                  <button type="button" className="islam-btn ghost" onClick={stopNarrate}>Stop</button>
+                  <span className="sh-narrate-count">{narratingBlock ? `Section ${Math.max(1, outline.findIndex((o) => o.id === narratingBlock) + 1)} of ${outline.length}` : (narratePaused ? 'Paused' : 'Preparing…')}</span>
+                  <span className="sh-narrate-count">{Math.min(narrateProgress.index + 1, totalChunks)}/{totalChunks}</span>
                 </div>
               </motion.aside>
             </>
