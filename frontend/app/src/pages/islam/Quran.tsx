@@ -569,6 +569,103 @@ export function QuranReader() {
   }, [number, bookPages])
   const audioBase = reciters.data?.base || 'https://cdn.islamic.network/quran/audio/128'
 
+  /* Whole-range clock: the dock used to show only the current ayah's length.
+   * These maps hold the measured duration of every ayah, so the timeline can
+   * report the true length of a selected range or the whole surah. */
+  const [durationMap, setDurationMap] = useState<Record<number, number>>({})
+  const durationsRef = useRef<Record<number, number>>({})
+  const durationRequests = useRef<Set<number>>(new Set())
+  const durationSaveTimer = useRef(0)
+  const [timelineSpan, setTimelineSpan] = useState<{ from: number; to: number } | null>(null)
+  const durationCacheKey = `namets:quran:durations:${reciter}:${number}`
+
+  // Fresh surah/reciter: load the measurement cache, then let the prefetcher
+  // fill the gaps (it also caches what it learns).
+  useEffect(() => {
+    durationRequests.current.clear()
+    let stored: Record<string, number> = {}
+    try { stored = JSON.parse(localStorage.getItem(durationCacheKey) || '{}') } catch { /* ignore */ }
+    const clean: Record<number, number> = {}
+    for (const [k, v] of Object.entries(stored)) {
+      const n = Number(k)
+      const d = Number(v)
+      if (Number.isFinite(n) && Number.isFinite(d) && d > 0.2) clean[n] = d
+    }
+    durationsRef.current = clean
+    setDurationMap(clean)
+  }, [durationCacheKey])
+
+  // Measure every ayah in the active range with a metadata-only audio element
+  // (3 at a time). Durations are cached in localStorage so the total is
+  // instant on the next visit. Nothing outside the range is fetched — a
+  // listener on a metered phone should not pay for ayahs they did not choose.
+  useEffect(() => {
+    if (nowPlaying == null || !ayahList.length || !timelineSpan) return
+    const inSpan = ayahList.filter((a: any) => a.number >= timelineSpan.from && a.number <= timelineSpan.to)
+    const missing = inSpan.filter(
+      (a: any) => durationsRef.current[a.number] == null && !durationRequests.current.has(a.number)
+    )
+    if (!missing.length) return
+
+    let cancelled = false
+    let cursor = 0
+    let pendingFlush = 0
+    const publish = () => setDurationMap({ ...durationsRef.current })
+    const save = () => {
+      window.clearTimeout(durationSaveTimer.current)
+      durationSaveTimer.current = window.setTimeout(() => {
+        try { localStorage.setItem(durationCacheKey, JSON.stringify(durationsRef.current)) } catch { /* ignore */ }
+      }, 800)
+    }
+    const measure = (a: any) => new Promise<number | null>((resolve) => {
+      const el = new Audio()
+      el.preload = 'metadata'
+      let settled = false
+      const finish = (d: number | null) => {
+        if (settled) return
+        settled = true
+        el.onloadedmetadata = null
+        el.onerror = null
+        try { el.removeAttribute('src'); el.load() } catch { /* ignore */ }
+        resolve(d)
+      }
+      el.onloadedmetadata = () => {
+        const d = el.duration
+        finish(Number.isFinite(d) && d > 0 ? d : null)
+      }
+      el.onerror = () => finish(null)
+      el.src = reciterSrc(currentReciter(), number, a, audioBase)
+      window.setTimeout(() => finish(null), 20000)
+    })
+    // Start a moment after playback begins so the recitation is never
+    // competing with a burst of metadata requests for the first bytes.
+    const run = async () => {
+      await new Promise((r) => window.setTimeout(r, 1400))
+      while (!cancelled && cursor < missing.length) {
+        const a = missing[cursor++]
+        durationRequests.current.add(a.number)
+        const d = await measure(a)
+        durationRequests.current.delete(a.number)
+        if (cancelled) return
+        if (d) {
+          durationsRef.current[a.number] = d
+          pendingFlush += 1
+          if (pendingFlush % 8 === 0) publish()
+        }
+      }
+    }
+    void Promise.all([run(), run(), run()]).then(() => {
+      if (cancelled) return
+      publish()
+      save()
+    })
+    return () => { cancelled = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [number, reciter, audioBase, timelineSpan, ayahList.length, nowPlaying == null])
+
+  useEffect(() => () => window.clearTimeout(durationSaveTimer.current), [])
+
+
   function pauseAllAudio() {
     for (const el of [audioARef.current, audioBRef.current]) el?.pause()
   }
@@ -725,6 +822,7 @@ export function QuranReader() {
     setNowPlaying(null)
     setPaused(false)
     setAutoplay(false)
+    setTimelineSpan(null)
   }, [number])
 
   function playAyah(a: any, auto = false) {
@@ -742,6 +840,10 @@ export function QuranReader() {
     setAudioError('')
     setAutoplay(auto)
     setPaused(false)
+    setTimelineSpan({
+      from: a.number,
+      to: auto ? (ayahList[ayahList.length - 1]?.number ?? a.number) : a.number,
+    })
     setNowPlaying(a.number)
     setPlayToken((t) => t + 1)
   }
@@ -774,6 +876,7 @@ export function QuranReader() {
     setAutoplay(true)
     setPaused(false)
     setAudioError('')
+    setTimelineSpan({ from: lo, to: hi })
     setNowPlaying(lo)
     setPlayToken((t) => t + 1)
     setConsoleOpen(true)
@@ -1127,11 +1230,46 @@ export function QuranReader() {
   const hasPrev = currentIndex > 0
   const hasNext = currentIndex >= 0 && currentIndex < ayahList.length - 1
   const ayahFraction = audioDuration > 0 ? Math.min(1, audioTime / audioDuration) : 0
-  const rangeStart = rangeRef.current?.from ?? 1
-  const rangeEnd = rangeRef.current?.to ?? totalAyahs
+  const rangeStart = timelineSpan?.from ?? 1
+  const rangeEnd = timelineSpan?.to ?? totalAyahs
   const overallPct = nowPlaying == null
     ? 0
     : Math.min(100, Math.max(0, (((nowPlaying - rangeStart) + ayahFraction) / Math.max(1, rangeEnd - rangeStart + 1)) * 100))
+
+  /* Cumulative clock for the active span. Durations arrive from the metadata
+   * prefetcher; until every one is measured the total is marked with "≈". */
+  const spanAyahs = timelineSpan
+    ? ayahList.filter((a: any) => a.number >= timelineSpan.from && a.number <= timelineSpan.to)
+    : []
+  // A stable placeholder keeps the total from bouncing while metadata streams
+  // in; real measurements replace it ayah by ayah.
+  const averageDuration = 6.5
+  let timelineTotal = 0
+  let timelineBefore = 0
+  for (const a of spanAyahs) {
+    const d = durationMap[a.number] ?? averageDuration
+    if (nowPlaying != null && a.number < nowPlaying) timelineBefore += d
+    timelineTotal += d
+  }
+  const timelineExact = spanAyahs.length > 0 && spanAyahs.every((a: any) => durationMap[a.number] > 0)
+  const currentDuration = nowPlaying != null
+    ? (durationMap[nowPlaying] ?? (audioDuration > 0 ? audioDuration : averageDuration))
+    : 0
+  const timelineElapsed = nowPlaying == null
+    ? 0
+    : Math.min(timelineTotal, timelineBefore + Math.min(audioTime, currentDuration))
+  const timelinePct = timelineTotal > 0
+    ? Math.min(100, Math.max(0, (timelineElapsed / timelineTotal) * 100))
+    : 0
+  const timelineTotalLabel = `${timelineExact ? '' : '≈ '}${fmtTime(timelineTotal)}`
+
+  const rememberDuration = (ayahNumber: number, seconds: number) => {
+    if (!Number.isFinite(seconds) || seconds <= 0) return
+    const prev = durationsRef.current[ayahNumber]
+    if (prev && Math.abs(prev - seconds) < 0.25) return
+    durationsRef.current[ayahNumber] = seconds
+    setDurationMap({ ...durationsRef.current })
+  }
   const displayReciter = activeReciter?.name || reciter
   const speedLabel = `${Number(playback.speed.toFixed(2))}×`
 
@@ -1154,6 +1292,7 @@ export function QuranReader() {
     setAutoplay(true)
     setPaused(false)
     setAudioError('')
+    setTimelineSpan({ from: n, to })
     setNowPlaying(n)
     setPlayToken((t) => t + 1)
   }
@@ -1757,7 +1896,9 @@ export function QuranReader() {
             }
           }}
           onLoadedMetadata={(e) => {
-            if (e.currentTarget === activeElRef.current) setAudioDuration(e.currentTarget.duration || 0)
+            if (e.currentTarget !== activeElRef.current) return
+            setAudioDuration(e.currentTarget.duration || 0)
+            if (nowPlaying != null) rememberDuration(nowPlaying, e.currentTarget.duration)
           }}
         />
         <audio
@@ -1773,7 +1914,9 @@ export function QuranReader() {
             }
           }}
           onLoadedMetadata={(e) => {
-            if (e.currentTarget === activeElRef.current) setAudioDuration(e.currentTarget.duration || 0)
+            if (e.currentTarget !== activeElRef.current) return
+            setAudioDuration(e.currentTarget.duration || 0)
+            if (nowPlaying != null) rememberDuration(nowPlaying, e.currentTarget.duration)
           }}
         />
         {sheetAyah != null && (
@@ -1939,7 +2082,7 @@ export function QuranReader() {
                   <Icon name="chevron-up" size={18} />
                 </button>
                 {nowPlaying != null && (
-                  <span className="qc-mini-progress" aria-hidden="true"><i style={{ width: `${overallPct}%` }} /></span>
+                  <span className="qc-mini-progress" aria-hidden="true"><i style={{ width: `${timelinePct}%` }} /></span>
                 )}
               </motion.div>
             ) : (
@@ -1976,9 +2119,9 @@ export function QuranReader() {
                         <i style={{ width: `${overallPct}%` }} aria-hidden="true" />
                       </div>
                       <div className="qc-times">
-                        <span>{fmtTime(audioTime)}</span>
+                        <span title="Elapsed in this range">{fmtTime(timelineElapsed)}</span>
                         <span>{nowPlaying != null ? `Ayah ${nowPlaying} / ${totalAyahs || ayahList.length}` : `${totalAyahs || ayahList.length} ayahs`}</span>
-                        <span>{fmtTime(audioDuration)}</span>
+                        <span title="Total length of this range">{timelineTotalLabel}</span>
                       </div>
 
                       <div className="qc-controls" role="group" aria-label="Playback controls">
