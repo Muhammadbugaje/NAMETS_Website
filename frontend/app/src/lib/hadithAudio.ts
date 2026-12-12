@@ -41,26 +41,26 @@ export const ARABIC_VOICES: NarrationVoice[] = [
 ]
 
 export const ENGLISH_VOICES: NarrationVoice[] = [
+  // Google speaks within ~1–2s, so it is the default that opens a story or a
+  // lesson instantly. The Aura voices are richer but generate in real time and
+  // are metered by Workers AI neurons; pick one in Narration settings.
+  { id: 'en-google-uk', label: 'English · British narrator (recommended)', lang: 'en', ttsLocale: 'en-GB', provider: 'google' },
+  { id: 'en-google-us', label: 'English · Google US', lang: 'en', ttsLocale: 'en-US', provider: 'google' },
+  { id: 'en-google-au', label: 'English · Australian', lang: 'en', ttsLocale: 'en-AU', provider: 'google' },
   // TV-documentary grade voices (Deepgram Aura-2 via the Worker [ai] binding).
-  // Aura generates audio at roughly real time, so 900-character chunks meant
-  // a 30–60 second silence before the first word. Keep each chunk short and
-  // prefetch the next one while the current sentence plays.
+  // Chunks stay short and the next one is prefetched while the current plays.
   { id: 'aura-orion', label: 'Orion · Deepgram Aura — documentary baritone', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
   { id: 'aura-atlas', label: 'Atlas · Deepgram Aura — warm elder', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
   { id: 'aura-arcas', label: 'Arcas · Deepgram Aura — bright storyteller', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
   { id: 'aura-zeus', label: 'Zeus · Deepgram Aura — gravitas', lang: 'en', ttsLocale: 'en-US', provider: 'aura', maxChunk: 320 },
-  { id: 'en-google-us', label: 'English · Google US', lang: 'en', ttsLocale: 'en-US', provider: 'google' },
-  { id: 'en-google-uk', label: 'English · British narrator (recommended)', lang: 'en', ttsLocale: 'en-GB', provider: 'google' },
-  { id: 'en-google-au', label: 'English · Australian', lang: 'en', ttsLocale: 'en-AU', provider: 'google' },
 ]
 
 export const ALL_NARRATION_VOICES: NarrationVoice[] = [...ARABIC_VOICES, ...ENGLISH_VOICES]
 
 const ARABIC_KEY = 'namets:narration:arabic-voice'
 const ENGLISH_KEY = 'namets:narration:english-voice'
-// The site now prefers the Aura documentary voices when the Worker AI
-// binding is available; fall back to Google if Aura audio fails.
-const DEFAULT_ENGLISH_ID = 'aura-orion'
+// Default to the fast British narrator; Aura stays one tap away.
+const DEFAULT_ENGLISH_ID = 'en-google-uk'
 
 function storedVoice(key: string, fallback: string): string {
   try { return localStorage.getItem(key) || fallback } catch { return fallback }
@@ -272,13 +272,15 @@ export function speakHadith(opts: SpeakOptions): () => void {
 
   const audio = getAudio()
   audio.playbackRate = rate
-  interface QItem { url: string; text: string; onChunkStart?: (text: string, index: number, total: number) => void }
+  interface QItem { url: string; text: string; voice: NarrationVoice; onChunkStart?: (text: string, index: number, total: number) => void }
   const queue: QItem[] = []
   segments.forEach((seg) => chunksOf(seg.text, seg.voice.maxChunk ?? 190).forEach((chunk) => {
-    queue.push({ url: ttsUrl(seg.voice, chunk), text: chunk, onChunkStart: (text, index, total) => opts.onChunkStart?.(text, index, total) })
+    queue.push({ url: ttsUrl(seg.voice, chunk), text: chunk, voice: seg.voice, onChunkStart: (text, index, total) => opts.onChunkStart?.(text, index, total) })
   }))
   const total = queue.length
   let usedFallback = false
+  let usedGoogle = false
+  let retrying = false
 
   /* Pull the next sentence into a blob while the current one is playing —
    * Aura needs a few seconds per chunk, and this hides that latency. */
@@ -296,8 +298,35 @@ export function speakHadith(opts: SpeakOptions): () => void {
       .finally(() => fetching.delete(i))
   }
 
+  /* Aura is metered and can be unavailable (quota, network). Rather than
+   * dropping straight to the robotic device voice, rebuild every remaining
+   * chunk with the Google voice and keep the narration going. */
+  const switchToGoogle = () => {
+    if (usedGoogle || runId !== myRun) return false
+    usedGoogle = true
+    audio.pause()
+    releaseAll()
+    for (const item of queue) {
+      if (item.voice.provider !== 'aura') continue
+      const alt = item.voice.lang === 'en'
+        ? ENGLISH_VOICES.find((v) => v.id === 'en-google-uk') || ENGLISH_VOICES[0]
+        : ARABIC_VOICES[0]
+      item.voice = alt
+      item.url = ttsUrl(alt, item.text)
+    }
+    idx = Math.max(0, idx - 1)
+    retrying = true
+    opts.onError?.('Cinematic voice busy — continuing with the British narrator.')
+    playNext()
+    return true
+  }
+
   const fallbackAll = () => {
-    if (usedFallback || runId !== myRun) return
+    if (retrying || runId !== myRun) return
+    if (!usedGoogle && queue.some((q) => q.voice.provider === 'aura')) {
+      if (switchToGoogle()) return
+    }
+    if (usedFallback) return
     usedFallback = true
     audio.pause()
     releaseAll()
@@ -325,7 +354,7 @@ export function speakHadith(opts: SpeakOptions): () => void {
       playNext()
     }
     audio.onerror = () => fallbackAll()
-    audio.onplaying = () => { if (idx < total) prefetch(idx) }
+    audio.onplaying = () => { retrying = false; if (idx < total) prefetch(idx) }
     audio.src = prefetched.get(idx - 1) || item.url
     const p = audio.play()
     if (p) p.catch(() => fallbackAll())
@@ -340,12 +369,8 @@ export function speakHadith(opts: SpeakOptions): () => void {
   }
   audio.onpause = () => { if (runId === myRun && total > 0) opts.onProgress?.(Math.min(1, (chunkIndex < 0 ? 0 : chunkIndex) / total)) }
 
-  // Preheat the first chunk (still inside the click gesture on iOS).
-  const first = new Audio()
-  first.preload = 'auto'
-  first.src = queue[0]?.url
-  void first.load()
-  window.setTimeout(() => { if (runId === myRun) playNext() }, 30)
+  // Start synchronously, inside the click gesture (iOS blocks later plays).
+  playNext()
 
   return stop
 }
