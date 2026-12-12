@@ -42,13 +42,117 @@ export interface LevelMeta {
 
 /** Images live in public/art/study-hub/ — generated from your prompts. */
 export const LEVEL_IMAGE: Record<number, string> = {
-  1: '/art/study-hub/level-1-foundations.png',
-  2: '/art/study-hub/level-2-beliefs.png',
-  3: '/art/study-hub/level-3-worship.png',
-  4: '/art/study-hub/level-4-quran.png',
-  5: '/art/study-hub/level-5-prophets.png',
-  6: '/art/study-hub/level-6-history.png',
+  1: '/art/study-hub/level-1-foundations.jpg',
+  2: '/art/study-hub/level-2-beliefs.jpg',
+  3: '/art/study-hub/level-3-worship.jpg',
+  4: '/art/study-hub/level-4-quran.jpg',
+  5: '/art/study-hub/level-5-prophets.jpg',
+  6: '/art/study-hub/level-6-history.jpg',
 }
+
+/** A gentle chapter rhythm for the 34 study lessons of each level. Ranges are
+ *  1-based lesson order; the exam sits outside the chapters. */
+export const LEVEL_CHAPTERS: Record<number, { title: string; note: string; range: [number, number] }[]> = {
+  1: [
+    { title: 'The ground floor', note: 'What Islam is, who a Muslim is, the name Allah', range: [1, 3] },
+    { title: 'A world of Muslims', note: 'The Qur’an, the Prophet ﷺ, other faiths, Arabic, the calendar', range: [4, 9] },
+    { title: 'Manners in public', note: 'Mosque etiquette, greeting, neighbours, honesty', range: [10, 11] },
+    { title: 'Pillars, articles and boundaries', note: 'The five, the six, halal and haram, misconceptions', range: [12, 15] },
+    { title: 'The worship year', note: 'Ramadan, the two Eids, Friday, the names of God', range: [16, 20] },
+    { title: 'Prayer and charity', note: 'Wudu, qibla, the first prayer, giving', range: [21, 24] },
+    { title: 'Character and community', note: 'Family, neighbours, trade, parents, animals, the earth', range: [25, 30] },
+    { title: 'Life, family and glossary', note: 'Death, marriage, Hausa greetings, key terms', range: [31, 34] },
+  ],
+  2: [
+    { title: 'Tawhid and its boundaries', note: 'Oneness, al-Ikhlas, Ayat al-Kursi, the names of God, shirk', range: [1, 5] },
+    { title: 'The unseen world', note: 'The unseen, angels, Jibril, jinn, Iblis and Adam', range: [6, 10] },
+    { title: 'Books and prophethood', note: 'Revelation, the Torah and Gospel, the messengers', range: [11, 15] },
+    { title: 'The Last Day', note: 'Death, resurrection, the Scale, the Bridge, Paradise and Hell', range: [16, 21] },
+    { title: 'Decree, faith and repentance', note: 'Qadar, free will, deeds, taqwa and tawbah', range: [22, 26] },
+    { title: 'The Hour and the unseen future', note: 'Intercession, signs of the Hour, Dajjal and the return of Isa', range: [27, 29] },
+    { title: 'Evidence and reason', note: 'Doubt, proof, atheism, science, scholarly disagreement', range: [30, 34] },
+  ],
+  3: [
+    { title: 'Purification', note: 'Water, wudu, ghusl, the conditions of cleanliness', range: [1, 4] },
+    { title: 'Prayer', note: 'Times, the step-by-step prayer, recitation, travel, illness, congregation', range: [5, 10] },
+    { title: 'Weekly and festival prayer', note: 'Jumu’ah, Eid, the funeral prayer, the night prayer', range: [11, 14] },
+    { title: 'Dua and dhikr', note: 'Supplication and remembrance as daily practice', range: [15, 16] },
+    { title: 'Charity', note: 'Zakat, its recipients, sadaqah, waqf', range: [17, 20] },
+    { title: 'Fasting', note: 'Rules, exemptions, i’tikaf, Laylat al-Qadr', range: [21, 24] },
+    { title: 'Hajj and sacrifice', note: 'The steps of Hajj, Umrah, qurbani', range: [25, 27] },
+    { title: 'Ethics, family and dress', note: 'Trade, riba, contracts, marriage, inheritance, modesty', range: [28, 34] },
+  ],
+  4: [
+    { title: 'Revelation and structure', note: 'How the Qur’an came down, Makki and Madani, its names', range: [1, 4] },
+    { title: 'Compilation and recitation', note: 'Abu Bakr, Uthman, the ahruf, qira’at', range: [5, 8] },
+    { title: 'Tajweed and tafsir', note: 'Recitation rules, memorisation, translation, tafsir', range: [9, 13] },
+    { title: 'Reading the text', note: 'Occasions of revelation, abrogation, i’jaz, style', range: [14, 17] },
+    { title: 'The opening and the law', note: 'Al-Fatihah, Al-Baqarah, Ali Imran, An-Nisa, Al-Ma’idah', range: [18, 22] },
+    { title: 'Prophets and stories', note: 'Al-An’am, Al-A’raf, Yusuf, Maryam, Al-Kahf', range: [23, 27] },
+    { title: 'Protection and the short surahs', note: 'Ya-Sin, Ar-Rahman, Al-Mulk, Juz Amma', range: [28, 31] },
+    { title: 'Themes and stories', note: 'Justice, mercy, and the Qur’an’s narrative method', range: [32, 34] },
+  ],
+  5: [
+    { title: 'Why prophets?', note: 'The first human, Idris, Nuh, Hud, Salih', range: [1, 6] },
+    { title: 'Ibrahim and his household', note: 'The tests, Hajar, Ismail, Zamzam, the Kaaba, Lut, Ishaq and Yaqub', range: [7, 12] },
+    { title: 'Yusuf, Ayyub and Shuayb', note: 'The dream, Egypt, patience and honest trade', range: [13, 16] },
+    { title: 'Musa and Harun', note: 'Birth, Pharaoh, the Exodus, Khidr', range: [17, 22] },
+    { title: 'The kings and the prophets', note: 'Dawud, Sulayman, Ilyas, Alyasa, Yunus', range: [23, 27] },
+    { title: 'Maryam, Isa and Muhammad ﷺ', note: 'The final messengers and the map of prophethood', range: [28, 32] },
+    { title: 'Reading the stories well', note: 'Isra’iliyyat and women in the prophetic story', range: [33, 34] },
+  ],
+  6: [
+    { title: 'Arabia and the Kaaba', note: 'Before Islam, Makkah, the early life of the Prophet ﷺ', range: [1, 3] },
+    { title: 'Revelation and persecution', note: 'Hira, opposition, Abyssinia, Isra and Mi’raj', range: [4, 7] },
+    { title: 'Hijra and the founding', note: 'Madinah, the mosque, Badr, Uhud', range: [8, 11] },
+    { title: 'The covenant and the conquest', note: 'The Trench, Hudaybiyyah, the conquest, the farewell', range: [12, 15] },
+    { title: 'The caliphates', note: 'The rightly guided caliphs, the Umayyads, the Abbasids', range: [16, 18] },
+    { title: 'The golden age', note: 'Baghdad, Andalusia, medicine, libraries, the Crusades and the Mongols', range: [19, 24] },
+    { title: 'Later empires and traditions', note: 'The Ottomans, Mughals, Safavids, Sunni and Shia, Sufism, law', range: [25, 29] },
+    { title: 'West Africa and today', note: 'Kano, Katsina, Sokoto, colonialism, the global ummah', range: [30, 34] },
+  ],
+}
+
+/** What a learner should be able to do by the end of each level. */
+export const LEVEL_OUTCOMES: Record<number, string[]> = {
+  1: [
+    'Explain what Islam is, and what it asks of a person, in your own words.',
+    'Name the five pillars and the six articles of faith, with one source for each.',
+    'Describe wudu, the daily prayers and the etiquette of the mosque.',
+    'Recognise the difference between a revealed teaching and a local custom.',
+  ],
+  2: [
+    'State the meaning of tawhid and identify the three categories of shirk.',
+    'Name the angels, the revealed books and the finality of prophethood.',
+    'Describe the stages of the Last Day with their Qur’anic evidence.',
+    'Hold together divine decree and human responsibility without collapsing either.',
+  ],
+  3: [
+    'Perform wudu and the prayer in the correct order and explain the conditions.',
+    'Calculate zakat on a simple holding and name the eight recipients.',
+    'Explain the rules and exemptions of fasting, and the steps of Hajj.',
+    'Apply the ethics of trade, family and modesty to a concrete situation.',
+  ],
+  4: [
+    'Describe how the Qur’an was revealed, compiled and preserved.',
+    'Explain what tafsir is and how the major tafsirs differ in method.',
+    'Identify the theme and central lesson of the key surahs in this level.',
+    'Use a verse in context rather than as a slogan.',
+  ],
+  5: [
+    'Explain why Allah sent prophets and what every prophetic call shares.',
+    'Retell the major prophetic stories with their Qur’anic references.',
+    'Distinguish revelation from isra’iliyyat and later storytelling.',
+    'Draw one practical lesson from each prophet for your own life.',
+  ],
+  6: [
+    'Trace the main phases of the Prophet’s life and the early community.',
+    'Explain the development of the caliphates and the golden age.',
+    'Describe Islam in West Africa and the Sokoto Caliphate.',
+    'Read the present against the past without nostalgia or panic.',
+  ],
+}
+
 
 export const HERO_VERSE: StudyVerse = {
   ar: 'وَقُل رَّبِّ زِدْنِي عِلْمًا',

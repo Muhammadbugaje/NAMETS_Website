@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
@@ -10,6 +11,7 @@ import ListenButton from './ListenButton'
 import {
   HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, LEVEL_MODULES, LEVEL_IMAGE, PASS_MARK, VERSE_CAROUSEL,
 } from './studyHubContent'
+import { assetUrl } from './storyLoader'
 
 /**
  * Study Hub — NAMETS learning experience.
@@ -277,7 +279,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
           const pct = unitIds.length ? Math.round((doneCount / unitIds.length) * 100) : 0
           const cert = certificates.find((c) => String((c as { metadata?: { study_level?: number } }).metadata?.study_level ?? '') === String(lvl))
           const complete = cert != null
-          const imageSrc = LEVEL_IMAGE[lvl] || ''
+          const imageSrc = assetUrl(LEVEL_IMAGE[lvl] || '')
           return (
             <motion.article
               key={lvl}
@@ -501,37 +503,40 @@ Every claim is labelled Qur'an, hadith or tradition.`
       )}
 
       {/* ---------------------------------------------------------------- floating narrate */}
-      {narrateOpen && (
-        <>
-          <div className="sh-narrate-backdrop" onClick={() => setNarrateOpen(false)} />
-          <motion.aside
-            className="sh-narrate-player"
-            initial={{ y: 40, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 40, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <header className="sh-narrate-head">
-              <strong>{narrateLabel}</strong>
-              <button type="button" className="sh-narrate-close" onClick={() => setNarrateOpen(false)}>
-                <Icon name="close" size={17} />
-              </button>
-            </header>
-            <div className="sh-narrate-body">
-              <p className="sh-narrate-text">{narrateText}</p>
-            </div>
-            <div className="sh-narrate-actions">
-              <ListenButton
-                className="islam-btn primary"
-                label={narratePlaying ? 'Pause narration' : 'Play narration'}
-                text={narrateText}
-              />
-              <button type="button" className="islam-btn ghost" onClick={() => setNarrateOpen(false)}>
-                Close
-              </button>
-            </div>
-          </motion.aside>
-        </>
+      {createPortal(
+        narrateOpen ? (
+          <>
+            <div className="sh-narrate-backdrop" onClick={() => setNarrateOpen(false)} />
+            <motion.aside
+              className="sh-narrate-player"
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+            >
+              <header className="sh-narrate-head">
+                <strong>{narrateLabel}</strong>
+                <button type="button" className="sh-narrate-close" onClick={() => setNarrateOpen(false)}>
+                  <Icon name="close" size={17} />
+                </button>
+              </header>
+              <div className="sh-narrate-body">
+                <p className="sh-narrate-text">{narrateText}</p>
+              </div>
+              <div className="sh-narrate-actions">
+                <ListenButton
+                  className="islam-btn primary"
+                  label={narratePlaying ? 'Pause narration' : 'Play narration'}
+                  text={narrateText}
+                />
+                <button type="button" className="islam-btn ghost" onClick={() => setNarrateOpen(false)}>
+                  Close
+                </button>
+              </div>
+            </motion.aside>
+          </>
+        ) : null,
+        document.body,
       )}
     </div>
   )

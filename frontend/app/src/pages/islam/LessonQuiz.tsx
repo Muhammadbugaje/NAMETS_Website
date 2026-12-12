@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiIslam, QuizResult, QuizStartResponse } from '../../lib/islam'
+import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
 
 /**
@@ -26,6 +27,7 @@ const DIFFICULTY_LABEL: Record<string, string> = {
 const PASS_MARK = 65
 
 export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
+  const { user, ready } = useAuth()
   const [started, setStarted] = useState<QuizStartResponse | null>(null)
   const [answers, setAnswers] = useState<number[]>([])
   const [seenIds, setSeenIds] = useState<number[]>([])
@@ -52,9 +54,9 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
   }
 
   useEffect(() => {
-    void startQuiz()
+    if (user) void startQuiz()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [user])
 
   async function submit() {
     if (!started) return
@@ -86,7 +88,41 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
     void startQuiz()
   }
 
-  if (error && !started) return <div className="studyhub-error" role="alert">{error}</div>
+  if (!ready) {
+    return <div className="skeleton" style={{ height: 220, marginBottom: 16 }} />
+  }
+  if (!user) {
+    return (
+      <section className="lesson-quiz lesson-quiz-gate">
+        <div className="lesson-quiz-head">
+          <span className="islam-chip accent"><Icon name="graduation" size={12} /> Lesson quiz</span>
+          <h2>Check what stayed with you</h2>
+          <p>
+            Ten to twenty-five questions, depending on the difficulty of this level.
+            Pass mark 65%. Retakes draw fresh questions.
+          </p>
+        </div>
+        <div className="lesson-quiz-gate-body">
+          <p>
+            Sign in to take the quiz and have your score, XP and retakes saved to
+            your profile. You can also mark the lesson complete without it.
+          </p>
+          <Link to="/login" className="islam-btn primary">
+            Sign in to take the quiz <Icon name="arrow-right" size={15} />
+          </Link>
+        </div>
+      </section>
+    )
+  }
+  if (error && !started) {
+    return (
+      <div className="studyhub-error" role="alert">
+        {/401|unauthor/i.test(error) ? (
+          <>Your session has expired. <Link to="/login">Sign in again</Link> to take the quiz.</>
+        ) : error}
+      </div>
+    )
+  }
   if (!started) {
     return <div className="skeleton" style={{ height: 220, marginBottom: 16 }} />
   }

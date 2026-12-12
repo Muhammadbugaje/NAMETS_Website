@@ -1,9 +1,15 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
+import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
-import { apiIslam } from '../../lib/islam'
+import { useAuth } from '../../lib/auth'
+import { apiIslam, IslamProgress } from '../../lib/islam'
 import Icon from './Icon'
 import Markdown from './Markdown'
 import ListenButton from './ListenButton'
+import { LEVEL_CHAPTERS, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES } from './studyHubContent'
+import { assetUrl } from './storyLoader'
 
 export function LearnIndex() {
   const paths = useCachedData('islam:paths', apiIslam.paths)
@@ -72,12 +78,111 @@ export function LearnIndex() {
   )
 }
 
+/* -------------------------------------------------------------------------
+ * Level / path page
+ * ---------------------------------------------------------------------- */
+
+function levelFromPath(slug: string, level: string): number {
+  const m = slug.match(/study-level-(\d+)/)
+  if (m) return Math.min(6, Math.max(1, Number(m[1])))
+  if (/advanced/i.test(level)) return 5
+  if (/intermediate/i.test(level)) return 3
+  return 1
+}
+
 export function LearnPathPage() {
   const { slug = '' } = useParams()
   const path = useCachedData(`islam:path:${slug}`, () => apiIslam.path(slug))
+  const { user } = useAuth()
+  const reduce = useReducedMotion()
+  const [progress, setProgress] = useState<IslamProgress | null>(null)
+  const heroRef = useRef<HTMLElement>(null)
 
-  if (path.loading) return <div className="skeleton" style={{ height: 320 }} />
-  if (path.error || !path.data) {
+  useEffect(() => {
+    if (!user) { setProgress(null); return }
+    let alive = true
+    apiIslam.progress().then((r) => { if (alive) setProgress(r) }).catch(() => { /* optional */ })
+    return () => { alive = false }
+  }, [user])
+
+  const p = path.data
+  const level = p ? levelFromPath(p.slug, p.level) : 1
+  const meta = LEVEL_META[level] ?? LEVEL_META[1]
+  const image = assetUrl(LEVEL_IMAGE[level] ?? LEVEL_IMAGE[1])
+
+  const units = useMemo(() => {
+    if (!p) return []
+    return p.modules.flatMap((m) =>
+      (m.units ?? []).map((u) => ({
+        ...u,
+        moduleSlug: m.slug,
+        moduleTitle: m.title,
+        required: m.required,
+      })),
+    )
+  }, [p])
+
+  const lessons = useMemo(() => units.filter((u) => !/exam/i.test(`${u.slug} ${u.title}`)), [units])
+  const exam = useMemo(() => units.find((u) => /exam/i.test(`${u.slug} ${u.title}`)), [units])
+  const completed = useMemo(() => new Set(progress?.completed_units ?? []), [progress])
+  const doneCount = lessons.filter((u) => completed.has(u.id)).length
+  const pct = lessons.length ? Math.round((doneCount / lessons.length) * 100) : 0
+  const next = lessons.find((u) => !completed.has(u.id)) ?? lessons[0]
+  const nextHref = next ? `/islam/lesson/${next.moduleSlug}/${next.slug}` : null
+  const examHref = exam ? `/islam/lesson/${exam.moduleSlug}/${exam.slug}` : null
+  const totalMinutes = lessons.reduce((n, u) => n + (u.est_minutes || 0), 0)
+  const isStudyLevel = /^study-level-\d+$/.test(slug)
+  const allDone = lessons.length > 0 && doneCount === lessons.length
+  const ctaHref = allDone && examHref ? examHref : nextHref
+
+  const chapters = useMemo(() => {
+    if (!p) return []
+    /* The six study levels have a hand-written chapter rhythm. Any other
+       path (e.g. the short Foundations sampler) simply uses its modules as
+       chapters, so the same design works without invented groupings. */
+    if (!isStudyLevel) {
+      return p.modules
+        .map((m) => {
+          const items = lessons.filter((u) => u.moduleSlug === m.slug)
+          return {
+            index: 0,
+            title: m.title,
+            note: m.subtitle || `${items.length} short lesson${items.length === 1 ? '' : 's'}`,
+            items,
+            done: items.filter((u) => completed.has(u.id)).length,
+          }
+        })
+        .filter((c) => c.items.length > 0)
+        .map((c, i) => ({ ...c, index: i + 1 }))
+    }
+    const map = LEVEL_CHAPTERS[level] ?? []
+    return map.map((c, i) => {
+      const items = lessons.slice(c.range[0] - 1, c.range[1])
+      const chapterDone = items.filter((u) => completed.has(u.id)).length
+      return { ...c, index: i + 1, items, done: chapterDone }
+    }).filter((c) => c.items.length > 0)
+  }, [p, isStudyLevel, level, lessons, completed])
+
+  useEffect(() => {
+    if (reduce || !heroRef.current) return
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline()
+      tl.from('.path-hero-copy > *', { duration: 0.75, y: 22, opacity: 0, stagger: 0.08, ease: 'power3.out' })
+      tl.from('.path-hero-panel', { duration: 0.7, y: 26, opacity: 0, ease: 'power3.out' }, '-=0.45')
+    }, heroRef)
+    return () => ctx.revert()
+  }, [reduce, slug])
+
+  if (path.loading) {
+    return (
+      <div className="islam-fade path-page">
+        <div className="skeleton" style={{ height: 300, borderRadius: 28, marginBottom: 20 }} />
+        <div className="skeleton" style={{ height: 90, marginBottom: 12 }} />
+        <div className="skeleton" style={{ height: 90 }} />
+      </div>
+    )
+  }
+  if (path.error || !p) {
     return (
       <div className="islam-empty">
         <strong>Path not found</strong>
@@ -86,70 +191,221 @@ export function LearnPathPage() {
     )
   }
 
-  const p = path.data
-  const unitCount = p.modules.reduce((n, m) => n + (m.units?.length ?? 0), 0)
-
   return (
-    <div className="islam-fade">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, fontSize: 13 }}>
-        <Link to="/islam/learn" style={{ color: 'var(--is-muted)', textDecoration: 'none' }}>Learn</Link>
-        <span style={{ color: 'var(--is-faint)' }}>/</span>
-        <span style={{ fontWeight: 600 }}>{p.title}</span>
-      </div>
+    <div className="islam-fade path-page">
+      <nav className="path-crumbs" aria-label="Breadcrumb">
+        <Link to="/islam/learn">Learn</Link>
+        <span aria-hidden="true">/</span>
+        <Link to="/islam/studyhub">Study Hub</Link>
+        <span aria-hidden="true">/</span>
+        <b>{p.title}</b>
+      </nav>
 
-      <article className="path-card">
-        <div>
-          <span className="islam-hero-kicker">{p.level} · {p.est_weeks} weeks</span>
-          <h2 style={{ marginTop: 8 }}>{p.title}</h2>
-          <Markdown text={p.description_md} />
-          <div style={{ marginTop: 16 }}>
+      <header
+        className="path-hero"
+        ref={heroRef}
+        style={{
+          ['--p1' as string]: meta.gradient[0],
+          ['--p2' as string]: meta.gradient[1],
+          ['--pa' as string]: meta.accent,
+        }}
+      >
+        <div className="path-hero-media" aria-hidden="true">
+          <img src={image} alt="" loading="eager" decoding="async" />
+        </div>
+        <span className="path-hero-wash" aria-hidden="true" />
+        <span className="path-hero-calligraphy" dir="rtl" lang="ar" aria-hidden="true">{meta.calligraphy}</span>
+
+        <div className="path-hero-copy">
+          <span className="path-hero-kicker">
+            <i aria-hidden="true" />
+            {isStudyLevel ? `Level ${String(level).padStart(2, '0')} · ${p.level}` : `Learning path · ${p.audience || p.level}`}
+            {' '}· {p.est_weeks} weeks
+          </span>
+          <div className="path-hero-title">
+            <span className="path-hero-ar" dir="rtl" lang="ar">{meta.ar}</span>
+            <h1>{p.title}</h1>
+          </div>
+          <p className="path-hero-lede">{p.description_md}</p>
+          <div className="path-hero-actions">
+            {ctaHref && (
+              <Link to={ctaHref} className="path-cta">
+                <span className="sh-cta-shine" aria-hidden="true" />
+                <Icon name={allDone ? 'graduation' : doneCount > 0 ? 'play' : 'compass'} size={16} />
+                {allDone ? 'Sit the level exam' : doneCount > 0 ? 'Continue the level' : 'Begin the level'}
+              </Link>
+            )}
+            {examHref && (
+              <Link to={examHref} className="path-ghost-btn">
+                <Icon name="graduation" size={15} /> Level exam
+              </Link>
+            )}
             <ListenButton
-              className="islam-btn ghost light"
-              label="Listen to this level"
-              text={`${p.title}. ${p.description_md || ''} This level has ${p.modules.length} modules and ${unitCount} lessons.`}
+              className="path-ghost-btn"
+              label="Listen to the level"
+              text={`${p.title}. ${p.description_md || ''} This level has ${p.modules.length} modules and ${lessons.length} lessons, about ${totalMinutes} minutes of reading.`}
             />
           </div>
+          <div className="path-hero-stats">
+            <span><b>{p.modules.length}</b><small>module{p.modules.length === 1 ? '' : 's'}</small></span>
+            <span><b>{lessons.length}</b><small>lessons</small></span>
+            <span><b>{Math.round(totalMinutes / 60)}</b><small>hours of reading</small></span>
+            <span><b>{p.est_weeks}</b><small>weeks</small></span>
+          </div>
         </div>
-        <div className="path-side">
-          <b>{p.modules.length}</b><span>modules</span>
-          <b>{unitCount}</b><span>lessons</span>
-        </div>
-      </article>
 
-      <div className="islam-section">
-        <div className="islam-section-head">
-          <h2>Modules in this path</h2>
-          <div className="islam-rule" />
+        <aside className="path-hero-panel" aria-label="Your progress">
+          <div className="path-progress-ring" style={{ ['--pct' as string]: `${pct}%` }}>
+            <span><b>{pct}%</b><small>complete</small></span>
+          </div>
+          <div className="path-panel-copy">
+            <strong>{user ? (allDone ? 'Level complete' : doneCount ? 'Keep climbing' : 'Your first step') : 'Your progress'}</strong>
+            <p>
+              {user
+                ? allDone
+                  ? `All ${lessons.length} lessons read.${exam ? ' Sit the exam to earn the certificate.' : ''}`
+                  : `${doneCount} of ${lessons.length} lessons complete. ${next ? 'Next: ' + next.title : ''}`
+                : 'Sign in to save progress, XP and your place across devices.'}
+            </p>
+            {!user && <Link to="/login" className="path-panel-link">Sign in <Icon name="arrow-right" size={13} /></Link>}
+          </div>
+          {chapters.length > 1 && (
+            <nav className="path-chapter-jump" aria-label="Chapters in this level">
+              {chapters.map((c) => (
+                <a key={c.index} href={`#chapter-${c.index}`} className={c.done === c.items.length ? 'is-done' : ''}>
+                  <span>{String(c.index).padStart(2, '0')}</span>
+                  {c.title}
+                  {c.done === c.items.length && <Icon name="check" size={11} />}
+                </a>
+              ))}
+            </nav>
+          )}
+        </aside>
+      </header>
+
+      <div className="path-mobile-jump">
+        {chapters.map((c) => (
+          <a key={c.index} href={`#chapter-${c.index}`} className={c.done === c.items.length ? 'is-done' : ''}>
+            {String(c.index).padStart(2, '0')} · {c.title}
+          </a>
+        ))}
+      </div>
+
+      <section className="path-route" aria-labelledby="path-route-heading">
+        <div className="path-section-head">
+          <div>
+            <span className="sh-kicker">The route</span>
+            <h2 id="path-route-heading">{isStudyLevel ? <>One level, <em>step by step</em></> : <>Your path, <em>step by step</em></>}</h2>
+          </div>
+          <p>
+            {lessons.length} lessons in {chapters.length} chapter{chapters.length === 1 ? '' : 's'}
+            {exam ? ', then the level exam.' : '.'} Every lesson is short enough for one sitting.
+          </p>
         </div>
-        <div className="path-steps">
-          {p.modules.map((m, i) => (
-            <div key={m.slug} style={{ display: 'grid', gap: 8 }}>
-              <Link to={`/islam/${m.slug}`} className="path-step">
-                <span className="path-step-num">{i + 1}</span>
-                <span className="path-step-body">
-                  <strong>{m.title}</strong>
-                  <span>{m.subtitle || (m.required ? 'Required module' : 'Optional module')}</span>
-                </span>
-                <Icon name="arrow-right" size={16} />
-              </Link>
-              {m.units && m.units.length > 0 && (
-                <div style={{ display: 'grid', gap: 6, marginLeft: 24 }}>
-                  {m.units.map((u) => (
-                    <Link key={u.id} to={`/islam/lesson/${m.slug}/${u.slug}`} className="unit-row">
-                      <span className="unit-row-icon"><Icon name="book-open" size={16} /></span>
-                      <span className="unit-row-body">
-                        <strong>{u.title}</strong>
-                        <span>{u.est_minutes} min read</span>
-                      </span>
-                      <Icon name="arrow-right" size={14} />
-                    </Link>
-                  ))}
+
+        <div className="path-chapters">
+          {chapters.map((c, ci) => (
+            <motion.section
+              key={c.index}
+              id={`chapter-${c.index}`}
+              className="path-chapter"
+              initial={reduce ? false : { opacity: 0, y: 18 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-60px' }}
+              transition={{ duration: 0.5, delay: reduce ? 0 : Math.min(ci * 0.03, 0.12), ease: [0.22, 1, 0.36, 1] }}
+            >
+              <header className="path-chapter-head">
+                <span className="path-chapter-num">{String(c.index).padStart(2, '0')}</span>
+                <div className="path-chapter-title">
+                  <h3>{c.title}</h3>
+                  <p>{c.note}</p>
                 </div>
-              )}
+                <span className={`path-chapter-progress${c.done === c.items.length ? ' is-done' : ''}`}>
+                  {c.done === c.items.length
+                    ? <><Icon name="check" size={12} /> Chapter complete</>
+                    : <>{c.done}/{c.items.length} read</>}
+                </span>
+              </header>
+              <div className="path-lesson-list">
+                {c.items.map((u, i) => {
+                  const isDone = completed.has(u.id)
+                  const isNext = next?.id === u.id
+                  return (
+                    <Link
+                      key={u.id}
+                      to={`/islam/lesson/${u.moduleSlug}/${u.slug}`}
+                      className={`path-lesson${isDone ? ' is-done' : ''}${isNext ? ' is-next' : ''}`}
+                      aria-current={isNext ? 'step' : undefined}
+                    >
+                      <span className="path-lesson-num">
+                        {isDone ? <Icon name="check" size={14} /> : String(ci === 0 ? i + 1 : lessons.findIndex((x) => x.id === u.id) + 1).padStart(2, '0')}
+                      </span>
+                      <span className="path-lesson-body">
+                        <strong>{u.title}</strong>
+                        <span>{u.est_minutes} min read · {isDone ? 'Completed' : isNext ? 'Up next' : 'Lesson'}</span>
+                      </span>
+                      {isNext && <span className="path-lesson-now">Continue</span>}
+                      <Icon name="arrow-right" size={15} />
+                    </Link>
+                  )
+                })}
+              </div>
+            </motion.section>
+          ))}
+        </div>
+
+        {isStudyLevel && (
+          <div className="path-destination" id="exam">
+            <div className="path-destination-mark" aria-hidden="true">۞</div>
+            <div className="path-destination-copy">
+              <span className="sh-kicker light">The destination</span>
+              <h3>Level {level} exam</h3>
+              <p>
+                Twenty questions across the level, drawn from all {lessons.length} lessons. Pass mark 16/20.
+                Retake as many times as you need; the certificate records completion, not authority.
+              </p>
+              <div className="path-destination-tags">
+                <span><Icon name="award" size={13} /> Certificate on completion</span>
+                <span><Icon name="route" size={13} /> Unlimited retakes</span>
+              </div>
+            </div>
+            {examHref ? (
+              <Link to={examHref} className="path-destination-btn">
+                <Icon name="graduation" size={16} />
+                Sit the exam <Icon name="arrow-right" size={15} />
+              </Link>
+            ) : (
+              <Link to={`/islam/${p.modules[0]?.slug ?? ''}`} className="path-destination-btn">
+                Open the module <Icon name="arrow-right" size={15} />
+              </Link>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="path-outcomes" aria-labelledby="path-outcomes-heading">
+        <div className="path-outcomes-head">
+          <span className="sh-kicker">By the end</span>
+          <h2 id="path-outcomes-heading">What you will be able to do</h2>
+        </div>
+        <div className="path-outcomes-grid">
+          {(LEVEL_OUTCOMES[level] ?? []).map((o, i) => (
+            <div key={o} className="path-outcome">
+              <span>{String(i + 1).padStart(2, '0')}</span>
+              <p>{o}</p>
             </div>
           ))}
         </div>
-      </div>
+        <blockquote className="path-verse">
+          <p dir="rtl" lang="ar">{meta.verse.ar}</p>
+          <footer>“{meta.verse.en}” <cite>{meta.verse.ref}</cite></footer>
+        </blockquote>
+        <p className="path-source-note">
+          <Icon name="quote" size={12} />
+          Every claim {isStudyLevel ? 'in this level' : 'on this path'} is labelled <b>[Q]</b> Qur’an, <b>[H]</b> hadith or <b>[T]</b> tradition.
+          {' '}<Link to="/islam/sources">Read the sources &amp; credits</Link>.
+        </p>
+      </section>
     </div>
   )
 }

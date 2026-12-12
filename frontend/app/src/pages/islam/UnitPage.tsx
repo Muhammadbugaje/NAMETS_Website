@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
@@ -11,6 +12,10 @@ import Icon from './Icon'
 import Markdown from './Markdown'
 import LessonQuiz from './LessonQuiz'
 import ListenButton from './ListenButton'
+import {
+  KNOWLEDGE_HADITH, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES,
+} from './studyHubContent'
+import { assetUrl } from './storyLoader'
 
 interface ModuleUnit {
   id: number
@@ -20,6 +25,13 @@ interface ModuleUnit {
   content_type: string
   est_minutes: number
   language: string
+}
+
+interface LessonSection {
+  id: string
+  title: string
+  kind: 'opening' | 'core' | 'sunnah' | 'mistake' | 'practice' | 'check' | 'deeper' | 'prose'
+  md: string
 }
 
 /** Image per content type — falls back to a coloured disc if missing.
@@ -52,6 +64,58 @@ function speakable(input: string): string {
     .replace(/[#*_>`|]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
+}
+
+function sectionKind(title: string): LessonSection['kind'] {
+  const t = title.toLowerCase()
+  if (/sunnah|hadith/.test(t)) return 'sunnah'
+  if (/mistake|misconception|warning/.test(t)) return 'mistake'
+  if (/practice|rhythm|apply|this week/.test(t)) return 'practice'
+  if (/check yourself|review|test yourself|questions/.test(t)) return 'check'
+  if (/going deeper|further reading|sources/.test(t)) return 'deeper'
+  if (/before you begin|opening|invitation/.test(t)) return 'opening'
+  if (/heart|question|belongs|changes|why|read the/.test(t)) return 'core'
+  return 'prose'
+}
+
+/** Split the lesson body at H2 boundaries; the opening block keeps its H3. */
+function parseLessonSections(md: string): LessonSection[] {
+  if (!md.trim()) return []
+  const lines = md.replace(/\r\n/g, '\n').split('\n')
+  const raw: { title: string; body: string[] }[] = []
+  let current: { title: string; body: string[] } = { title: '', body: [] }
+  for (const line of lines) {
+    if (line.startsWith('## ')) {
+      raw.push(current)
+      current = { title: line.slice(3).trim(), body: [] }
+    } else {
+      current.body.push(line)
+    }
+  }
+  raw.push(current)
+  return raw
+    .map((s, i) => {
+      let title = s.title
+      let body = s.body.join('\n').trim()
+      if (!title) {
+        const h3 = body.match(/^###\s+(.+)$/m)
+        title = h3?.[1]?.trim() ?? 'Before you begin'
+        if (h3) body = body.replace(/^###\s+.+\n?/m, '').trim()
+      }
+      return { id: `lesson-sec-${i}`, title, md: body, kind: sectionKind(title) }
+    })
+    .filter((s) => s.md.length > 0)
+}
+
+const BLOCK_ICON: Record<LessonSection['kind'], string> = {
+  opening: 'sparkle',
+  core: 'book-open',
+  sunnah: 'scroll',
+  mistake: 'info',
+  practice: 'hands',
+  check: 'check',
+  deeper: 'compass',
+  prose: 'book',
 }
 
 export function UnitPage() {
@@ -93,15 +157,63 @@ export function UnitPage() {
     return () => { alive = false }
   }, [user, lid])
 
+  /* Sections are parsed from the body so the page can give each one its own
+     card, icon and outline entry — and so narration can follow them. */
+  const sections = useMemo(() => parseLessonSections(l?.body_md ?? ''), [l?.body_md])
+  const level = useMemo(() => {
+    const m = moduleSlug.match(/study-level-(\d+)/)
+    return m ? Math.min(6, Math.max(1, Number(m[1]))) : 1
+  }, [moduleSlug])
+  const meta = LEVEL_META[level] ?? LEVEL_META[1]
+  const heroImage = assetUrl(LEVEL_IMAGE[level] ?? LEVEL_IMAGE[1])
+  const isStudyLevel = /^study-level-\d+$/.test(moduleSlug)
+  const backHref = isStudyLevel ? `/islam/learn/${moduleSlug}` : `/islam/${moduleSlug}`
+
+  /* Reading progress + active section, for the top rail and side outline. */
+  const [readPct, setReadPct] = useState(0)
+  const [activeSection, setActiveSection] = useState<string | null>(sections[0]?.id ?? null)
+  useEffect(() => {
+    setActiveSection(sections[0]?.id ?? null)
+  }, [sections])
+  useEffect(() => {
+    if (!sections.length) return
+    let frame = 0
+    const onScroll = () => {
+      if (frame) return
+      frame = window.requestAnimationFrame(() => {
+        frame = 0
+        const max = document.documentElement.scrollHeight - window.innerHeight
+        setReadPct(max > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / max) * 100))) : 0)
+        let current = sections[0]?.id ?? null
+        for (const s of sections) {
+          const el = document.getElementById(s.id)
+          if (el && el.getBoundingClientRect().top <= 200) current = s.id
+        }
+        setActiveSection(current)
+      })
+    }
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [sections])
+
+  const jumpToSection = useCallback((id: string) => {
+    const el = document.getElementById(id)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [])
+
   /* Every hook below must run on both the loading and the loaded render:
      an early return above them changes the hook count and React throws
      "Rendered more hooks than during the previous render" on a cold load. */
   const narrationPreface = l
-    ? speakable([l.title, l.summary, l.body_md].filter(Boolean).join('\n\n'))
+    ? speakable([l.title, l.summary].filter(Boolean).join('\n\n'))
     : ''
-
-  /* Map each narration chunk to the block it lives in, so we can highlight
-   * + scroll to the right place as the voice reads. */
+  const sectionTexts = sections.map((s) => speakable(s.md))
   const blockTexts = l ? l.blocks.map((b) => speakable(
     b.kind === 'ayah' && b.ayahs?.length
       ? b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
@@ -115,55 +227,65 @@ export function UnitPage() {
                 (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
             })(),
   )) : []
-  const narrationText = [narrationPreface, ...blockTexts].filter(Boolean).join('\n\n')
+  const narrationText = [narrationPreface, ...sectionTexts, ...blockTexts].filter(Boolean).join('\n\n')
+
+  interface Boundary { start: number; end: number; id: string; label: string }
   const blockBoundaries = useMemo(() => {
-    const out: { start: number; end: number; blockId: number }[] = []
+    const out: Boundary[] = []
     let pos = narrationPreface.length ? narrationPreface.length + 2 : 0
+    sections.forEach((s, i) => {
+      const text = sectionTexts[i] ?? ''
+      if (!text) return
+      out.push({ start: pos, end: pos + text.length, id: s.id, label: s.title })
+      pos += text.length + 2
+    })
     ;(l?.blocks ?? []).forEach((b, i) => {
       const text = blockTexts[i] ?? ''
       if (!text) return
-      const id = b.id ?? i
-      out.push({ start: pos, end: pos + text.length, blockId: id })
-      pos += text.length + 2 // +2 for the '\n\n' separator
+      out.push({ start: pos, end: pos + text.length, id: `lesson-block-${b.id ?? i}`, label: 'Source excerpt' })
+      pos += text.length + 2
     })
     return out
-  }, [l, blockTexts, narrationPreface])
+  }, [l, sections, sectionTexts, blockTexts, narrationPreface])
 
   const [narrating, setNarrating] = useState(false)
-  const [narratingBlock, setNarratingBlock] = useState<number | null>(null)
+  const [narratingBlock, setNarratingBlock] = useState<string | null>(null)
+  const [narrateProgress, setNarrateProgress] = useState({ index: 0, total: 0 })
+  const [narrateLabel, setNarrateLabel] = useState('Preparing the voice')
   const stopNarrateRef = useRef<(() => void) | null>(null)
-  const narrateRefs = useRef<Map<number, HTMLElement>>(new Map())
+  const narrateRefs = useRef<Map<string, HTMLElement>>(new Map())
 
-  const registerNarrateRef = useCallback((id: number, el: HTMLElement | null) => {
+  const registerNarrateRef = useCallback((id: string, el: HTMLElement | null) => {
     if (el) narrateRefs.current.set(id, el)
   }, [])
 
-  const scrollToBlock = useCallback((id: number) => {
+  const scrollToBlock = useCallback((id: string) => {
     const el = narrateRefs.current.get(id)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [])
 
   const chunkToBlock = useCallback(
     (chunkText: string, chunkIndex: number, total: number) => {
-      // Find where this chunk starts in the full narration text.
+      setNarrateProgress({ index: chunkIndex, total })
       const start = narrationText.indexOf(chunkText)
       if (start < 0) return
-      const boundary = blockBoundaries.find(
-        (b) => start >= b.start && start < b.end
-      )
+      const boundary = blockBoundaries.find((b) => start >= b.start && start < b.end)
       if (boundary) {
-        setNarratingBlock(boundary.blockId)
-        scrollToBlock(boundary.blockId)
+        setNarratingBlock(boundary.id)
+        setNarrateLabel(boundary.label)
+        scrollToBlock(boundary.id)
       }
     },
-    [narrationText, blockBoundaries, scrollToBlock]
+    [narrationText, blockBoundaries, scrollToBlock],
   )
 
   const startNarrate = useCallback(() => {
     const cfg = loadNarratorConfig()
+    setNarrateProgress({ index: 0, total: 0 })
+    setNarrateLabel('Preparing the voice')
     stopNarrateRef.current = speakHadith({
       arabic: '',
-      english: narrationText.slice(0, 12000),
+      english: narrationText.slice(0, 16000),
       kind: 'en',
       rate: cfg.rate,
       englishVoice: cfg.englishVoice,
@@ -192,17 +314,20 @@ export function UnitPage() {
 
   useEffect(() => () => stopNarrate(), [stopNarrate])
 
-  /* GSAP entrance animations for the lesson blocks. */
+  /* GSAP entrance animations for the lesson shell. */
   useEffect(() => {
     if (reduceMotion) return
-    const tl = gsap.timeline()
-    tl.from('.lesson-hero > *', {
-      duration: 0.7, y: 20, opacity: 0, stagger: 0.08, ease: 'power3.out',
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline()
+      tl.from('.lesson-hero-copy > *', {
+        duration: 0.7, y: 24, opacity: 0, stagger: 0.08, ease: 'power3.out',
+      })
+      tl.from('.lesson-hero-art', {
+        duration: 1, scale: 1.06, opacity: 0.4, ease: 'power2.out',
+      }, 0)
     })
-    tl.from('.islam-card.lesson-body-card, .islam-card > section', {
-      duration: 0.6, y: 18, opacity: 0, stagger: 0.1, ease: 'power3.out',
-    }, '-=0.5')
-  }, [reduceMotion])
+    return () => ctx.revert()
+  }, [reduceMotion, moduleSlug, unitSlug])
 
   async function completeLesson() {
     if (!user || !l || done || saving) return
@@ -245,284 +370,462 @@ export function UnitPage() {
 
   const ld = l
   const sources = ld.blocks.map((b) => b.source).filter(Boolean)
-  const unitList = ((moduleData.data?.units ?? []) as { slug: string; title: string }[])
+  const unitList = ((moduleData.data?.units ?? []) as { id?: number; slug: string; title: string; content_type?: string }[])
+  const lessonUnits = unitList.filter((u) => (u.content_type ?? 'lesson') !== 'quiz' && !/exam/i.test(`${u.slug} ${u.title}`))
+  const lessonIndex = lessonUnits.findIndex((u) => u.slug === unitSlug)
   const unitIndex = unitList.findIndex((u) => u.slug === unitSlug)
   const nextUnit = unitIndex >= 0 && unitIndex < unitList.length - 1 ? unitList[unitIndex + 1] : null
   const moduleList = (modulesData.data?.results ?? []) as { slug: string; title: string }[]
   const moduleIndex = moduleList.findIndex((m) => m.slug === moduleSlug)
   const nextModule = !nextUnit && moduleIndex >= 0 && moduleIndex < moduleList.length - 1
     ? moduleList[moduleIndex + 1] : null
+  const nextLevel = unitIndex === unitList.length - 1 && isStudyLevel && level < 6 ? level + 1 : null
+  const nextLevelPath = nextLevel ? LEVEL_META[nextLevel] : null
+  const moduleDone = progress ? unitList.filter((u) => progress.completed_units.includes((u as unknown as { id?: number }).id ?? -1)).length : 0
+  const modulePct = unitList.length ? Math.round((moduleDone / unitList.length) * 100) : 0
+  const quranRefs = Array.from(new Set(
+    (ld.body_md.match(/\(?\b\d{1,3}:\d{1,3}(?:\s*[-–]\s*\d{1,3})?\)?/g) ?? [])
+      .map((s) => s.replace(/[()]/g, '').replace(/\s+/g, '')),
+  )).slice(0, 5)
+  const hadithRefs = Array.from(new Set(
+    (ld.body_md.match(/Sahih (?:al-)?(?:Bukhari|Muslim)[^.;\]\n]*/gi) ?? [])
+      .map((s) => s.trim().replace(/\s+/g, ' ')),
+  )).slice(0, 3)
+  const outline = [
+    ...sections.map((s) => ({ id: s.id, title: s.title, kind: s.kind })),
+    ...(ld.quiz ? [{ id: 'lesson-check', title: 'Check your understanding', kind: 'check' as const }] : []),
+  ]
 
   return (
-    <div className="islam-fade lesson-shell">
+    <div className={`islam-fade lesson-shell sh-lesson level-${level}${narrating ? ' is-narrating' : ''}`}>
+      <div className="lesson-progress-track" aria-hidden="true">
+        <i style={{ width: `${readPct}%` }} />
+      </div>
+
       <nav className="lesson-crumbs" aria-label="Breadcrumb">
         <Link to="/islam/learn">Learn</Link>
         <span aria-hidden="true">/</span>
-        <Link to={`/islam/${l.module.slug}`}>{l.module.title}</Link>
+        <Link to={backHref}>{isStudyLevel ? `Level ${level}: ${meta.name}` : ld.module.title}</Link>
         <span aria-hidden="true">/</span>
-        <b>{l.title}</b>
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--is-faint)' }}>
-          {l.est_minutes} min read
+        <b>{ld.title}</b>
+        <span className="lesson-crumb-progress">
+          <Icon name="clock" size={12} /> {readPct}% read
         </span>
       </nav>
 
-      <header className="lesson-hero">
-        <span className="lesson-hero-ar" aria-hidden="true">اقرأ</span>
-        <span className="lesson-hero-kicker">{l.content_type} · {l.est_minutes} min read · NAMETS Study Hub</span>
-        <h1>{l.title}</h1>
-        {l.summary && <p className="lesson-hero-lede">{l.summary}</p>}
-        <div className="islam-chip-row lesson-hero-chips">
-          {done && <span className="islam-chip accent"><Icon name="check" size={12} /> Completed</span>}
-          {progress && <span className="islam-chip">{progress.xp} XP · level {progress.level}</span>}
-          {progress && <span className="islam-chip">{progress.streak}-day streak</span>}
-          {sources.map((s, i) => (
-            <span key={i} className="islam-chip gold">
-              <Icon name="quote" size={11} /> {s!.citation}
+      <header
+        className="lesson-hero"
+        style={{
+          ['--lh1' as string]: meta.gradient[0],
+          ['--lh2' as string]: meta.gradient[1],
+          ['--lha' as string]: meta.accent,
+        }}
+      >
+        <div className="lesson-hero-art" aria-hidden="true">
+          <img src={heroImage} alt="" loading="eager" decoding="async" />
+        </div>
+        <span className="lesson-hero-wash" aria-hidden="true" />
+        <span className="lesson-hero-grain" aria-hidden="true" />
+        <span className="lesson-hero-ar" aria-hidden="true">{isStudyLevel ? meta.calligraphy : 'اقرأ'}</span>
+
+        <div className="lesson-hero-copy">
+          <span className="lesson-hero-kicker">
+            <i aria-hidden="true" /> {isStudyLevel ? `Level ${String(level).padStart(2, '0')} · ${meta.name}` : ld.module.title}
+            <span className="lesson-hero-kicker-meta">
+              <em>·</em> {ld.content_type} <em>·</em> {ld.est_minutes} min
             </span>
-          ))}
+          </span>
+          <div className="lesson-hero-title-row">
+            {isStudyLevel && <span className="lesson-hero-ar-name" dir="rtl" lang="ar">{meta.ar}</span>}
+            <h1>{ld.title}</h1>
+          </div>
+          {ld.summary && <p className="lesson-hero-lede">{ld.summary}</p>}
+          <div className="lesson-hero-chips">
+            {isStudyLevel && <span className="lesson-hero-chip"><Icon name="book-open" size={12} /> {lessonIndex >= 0 ? `Lesson ${lessonIndex + 1} of ${lessonUnits.length}` : 'Level exam'}</span>}
+            {done && <span className="lesson-hero-chip is-done"><Icon name="check" size={12} /> Completed</span>}
+            {progress && <span className="lesson-hero-chip"><Icon name="sparkle" size={12} /> {progress.xp} XP · Level {progress.level}</span>}
+            {progress && <span className="lesson-hero-chip"><Icon name="flame" size={12} /> {progress.streak}-day streak</span>}
+            {!progress && <span className="lesson-hero-chip"><Icon name="quote" size={12} /> Sources labelled [Q] · [H] · [T]</span>}
+          </div>
+          <div className="lesson-hero-actions">
+            <button
+              type="button"
+              className="lesson-cta"
+              onClick={openNarrate}
+              aria-pressed={narrating}
+              title={narrating ? 'Stop narration' : 'Narrate this lesson'}
+            >
+              <span className="sh-cta-shine" aria-hidden="true" />
+              <Icon name={narrating ? 'pause' : 'volume'} size={15} />
+              {narrating ? 'Stop narration' : 'Narrate this lesson'}
+            </button>
+            <Link to={backHref} className="lesson-ghost-btn">
+              <Icon name="arrow-left" size={15} /> {isStudyLevel ? `Level ${level} route` : 'All lessons'}
+            </Link>
+            {ld.quiz && (
+              <button type="button" className="lesson-ghost-btn" onClick={() => jumpToSection('lesson-check')}>
+                <Icon name="graduation" size={15} /> Jump to quiz
+              </button>
+            )}
+          </div>
         </div>
-        <div className="lesson-hero-actions">
-          <button
-            type="button"
-            className="islam-btn ghost light"
-            onClick={openNarrate}
-            aria-pressed={narrating}
-            title={narrating ? 'Stop narration' : 'Narrate this lesson'}
-          >
-            <Icon name={narrating ? 'pause' : 'volume'} size={15} />
-            {narrating ? 'Stop narration' : 'Narrate this lesson'}
-          </button>
-          <Link to={`/islam/${l.module.slug}`} className="islam-btn ghost light">
-            <Icon name="arrow-left" size={15} /> All lessons in this module
-          </Link>
-        </div>
+        <span className="lesson-art-credit">Illustration · NAMETS art collection</span>
       </header>
 
-      {l.body_md && (
-        <section className="islam-card lesson-body-card">
-          <Markdown text={l.body_md} />
-        </section>
-      )}
-
-      {l.blocks.map((b, bi) => {
-        const blockId = b.id ?? bi
-        if (b.kind === 'ayah' && b.ayahs?.length) {
-          return (
-            <section
-              key={blockId}
-              className="islam-card ayah-block"
-              style={{ padding: '24px 28px', marginBottom: 16 }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              {b.ayahs.map((a) => (
-                <div key={`${a.surah}-${a.number}`} style={{ marginBottom: 18 }}>
-                  <div className="arabic" dir="rtl">{a.text_uthmani}</div>
-                  {a.translations?.map((t) => (
-                    <p key={t.edition} className="translation muted" style={{ marginTop: 8 }}>{t.text}</p>
-                  ))}
-                  <span className="cite" style={{ marginTop: 6, display: 'inline-flex' }}>
-                    Quran {a.surah}:{a.number}
-                  </span>
-                </div>
+      <div className="lesson-layout">
+        <main className="lesson-column">
+          <details className="lesson-toc-mobile">
+            <summary>
+              <span><Icon name="book-open" size={15} /> In this lesson</span>
+              <Icon name="chevron-down" size={16} />
+            </summary>
+            <ol>
+              {outline.map((s, i) => (
+                <li key={s.id}>
+                  <a href={`#${s.id}`} onClick={(e) => { e.preventDefault(); jumpToSection(s.id) }}>
+                    <span>{String(i + 1).padStart(2, '0')}</span>{s.title}
+                  </a>
+                </li>
               ))}
-            </section>
-          )
-        }
-        if (b.kind === 'hadith' && b.hadith) {
-          const h = b.hadith
-          return (
-            <section
-              key={blockId}
-              className="islam-card hadith-block"
-              style={{ padding: '24px 28px', marginBottom: 16 }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              <div className="hadith-card-top">
-                <span className="islam-chip accent">{h.collection_name} #{h.number}</span>
-                {h.grade && <span className="islam-chip grade-sahih">{h.grade}</span>}
-              </div>
-              <div className="arabic small" dir="rtl">{h.arabic}</div>
-              <p className="translation" style={{ marginTop: 12 }}>{h.translation}</p>
-              {h.source_url && (
-                <a href={h.source_url} target="_blank" rel="noreferrer noopener" className="cite" style={{ marginTop: 12, display: 'inline-flex' }}>
-                  sunnah.com <Icon name="external" size={12} />
-                </a>
-              )}
-            </section>
-          )
-        }
-        if (b.kind === 'dua' && b.dua) {
-          return (
-            <section
-              key={blockId}
-              className="islam-card dua-block"
-              style={{ padding: '24px 28px', marginBottom: 16 }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              <h3 style={{ marginBottom: 10 }}>{b.dua.title}</h3>
-              <div className="arabic small" dir="rtl">{b.dua.arabic}</div>
-              {b.dua.translation && <p className="translation muted" style={{ marginTop: 10 }}>{b.dua.translation}</p>}
-            </section>
-          )
-        }
-        if ((b.kind === 'callout' || b.kind === 'markdown') && typeof b.payload?.text === 'string') {
-          return (
-            <section
-              key={blockId}
-              className={`${b.kind === 'callout' ? 'islam-note' : 'islam-card'} callout-block`}
-              style={{ marginBottom: 16, padding: '18px 22px' }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              {b.kind === 'callout' && <Icon name="info" size={17} />}
-              <Markdown text={b.payload.text as string} />
-            </section>
-          )
-        }
-        if (b.media) {
-          return (
-            <figure
-              key={blockId}
-              className="islam-card media-block"
-              style={{ padding: 16, marginBottom: 16 }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              {b.media.kind === 'image' && (
-                <img
-                  src={b.media.url}
-                  alt={b.media.alt || ''}
-                  loading="lazy"
-                  style={{ borderRadius: 12, width: '100%', height: 'auto', display: 'block' }}
-                />
-              )}
-              {b.media.kind === 'audio' && <audio controls src={b.media.url} style={{ width: '100%' }} />}
-              {(b.media.credit || b.media.license) && (
-                <figcaption style={{ fontSize: 11.5, color: 'var(--is-faint)', marginTop: 8 }}>
-                  {b.media.credit}{b.media.license ? ` · ${b.media.license}` : ''}
-                </figcaption>
-              )}
-            </figure>
-          )
-        }
-        const p = (b.payload || {}) as Record<string, unknown>
-        const text = [p.text, p.content_summary, p.body, p.md].find(
-          (v): v is string => typeof v === 'string' && v.trim().length > 0)
-        if (text) {
-          const heading = [p.subbab, p.heading, p.title].find(
-            (v): v is string => typeof v === 'string' && v.trim().length > 0)
-          return (
-            <section
-              key={blockId}
-              className="islam-card prose-block"
-              style={{ marginBottom: 16, padding: '24px 28px' }}
-              ref={(el) => registerNarrateRef(blockId, el)}
-              data-narrate={narratingBlock === blockId}
-            >
-              {heading && <h3 style={{ margin: '0 0 12px' }}>{heading}</h3>}
-              <Markdown text={text} />
-            </section>
-          )
-        }
-        return null
-      })}
+            </ol>
+          </details>
 
-      {l.quiz && (
-        <LessonQuiz
-          moduleSlug={l.module.slug}
-          unitSlug={l.slug}
-          next={nextUnit
-            ? { href: `/islam/lesson/${l.module.slug}/${nextUnit.slug}`, label: nextUnit.title }
-            : nextModule
-              ? { href: `/islam/${nextModule.slug}`, label: nextModule.title }
-              : null}
-        />
-      )}
+          {sections.map((s, i) => (
+            <motion.section
+              key={s.id}
+              id={s.id}
+              className={`lesson-block lesson-block-${s.kind}`}
+              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, margin: '-50px' }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              ref={(el) => { if (el) registerNarrateRef(s.id, el) }}
+              data-narrate={narratingBlock === s.id || undefined}
+            >
+              <header className="lesson-block-head">
+                <span className="lesson-block-icon"><Icon name={BLOCK_ICON[s.kind]} size={17} /></span>
+                <div>
+                  <small>Section {String(i + 1).padStart(2, '0')}</small>
+                  <h2>{s.title}</h2>
+                </div>
+                <button
+                  type="button"
+                  className="lesson-block-narrate"
+                  onClick={openNarrate}
+                  aria-label={narrating ? 'Stop narration' : 'Narrate this lesson'}
+                >
+                  <Icon name={narrating ? 'stop' : 'volume'} size={14} />
+                </button>
+              </header>
+              <Markdown text={s.md} />
+            </motion.section>
+          ))}
 
-      <section className={`lesson-complete${done ? ' is-done' : ''}`}>
-        <div>
-          <strong>{done ? 'Lesson complete' : 'Finished this lesson?'}</strong>
-          <span>
-            {done
-              ? 'Your progress is saved. Keep the streak going with the next lesson.'
-              : user
-                ? 'Mark it complete to earn XP and keep your learning streak.'
-                : 'Sign in to save your progress, XP and streak across devices.'}
-          </span>
-        </div>
-        <div className="lesson-complete-actions">
-          {notice && <span className="lesson-toast">{notice}</span>}
-          {user ? (
-            <button type="button" className="islam-btn primary" disabled={done || saving}
-                    onClick={completeLesson}>
-              <Icon name="check" size={15} /> {done ? 'Completed' : saving ? 'Saving…' : 'Mark complete'}
-            </button>
-          ) : (
-            <Link to="/login" className="islam-btn primary">Sign in to save progress</Link>
+          {ld.blocks.length > 0 && (
+            <section className="lesson-block lesson-block-appendix" id="lesson-sources">
+              <header className="lesson-block-head">
+                <span className="lesson-block-icon"><Icon name="scroll" size={17} /></span>
+                <div><small>Appendix</small><h2>Source excerpts</h2></div>
+              </header>
+              {ld.blocks.map((b, bi) => {
+                const blockId = `lesson-block-${b.id ?? bi}`
+                if (b.kind === 'ayah' && b.ayahs?.length) {
+                  return (
+                    <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt">
+                      {b.ayahs.map((a) => (
+                        <div key={`${a.surah}-${a.number}`}>
+                          <div className="arabic" dir="rtl" lang="ar">{a.text_uthmani}</div>
+                          {a.translations?.map((t) => (
+                            <p key={t.edition} className="translation muted">{t.text}</p>
+                          ))}
+                          <span className="cite">Qur’an {a.surah}:{a.number}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )
+                }
+                if (b.kind === 'hadith' && b.hadith) {
+                  const h = b.hadith
+                  return (
+                    <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt lesson-excerpt-hadith">
+                      <div className="hadith-card-top">
+                        <span className="islam-chip accent">{h.collection_name} #{h.number}</span>
+                        {h.grade && <span className="islam-chip grade-sahih">{h.grade}</span>}
+                      </div>
+                      <div className="arabic small" dir="rtl" lang="ar">{h.arabic}</div>
+                      <p className="translation">{h.translation}</p>
+                      {h.source_url && (
+                        <a href={h.source_url} target="_blank" rel="noreferrer noopener" className="cite">
+                          sunnah.com <Icon name="external" size={12} />
+                        </a>
+                      )}
+                    </div>
+                  )
+                }
+                if (b.kind === 'dua' && b.dua) {
+                  return (
+                    <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt">
+                      <h3>{b.dua.title}</h3>
+                      <div className="arabic small" dir="rtl" lang="ar">{b.dua.arabic}</div>
+                      {b.dua.translation && <p className="translation muted">{b.dua.translation}</p>}
+                    </div>
+                  )
+                }
+                if ((b.kind === 'callout' || b.kind === 'markdown') && typeof b.payload?.text === 'string') {
+                  return (
+                    <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className={b.kind === 'callout' ? 'islam-note' : 'lesson-excerpt'}>
+                      {b.kind === 'callout' && <Icon name="info" size={17} />}
+                      <Markdown text={b.payload.text as string} />
+                    </div>
+                  )
+                }
+                if (b.media) {
+                  return (
+                    <figure key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt">
+                      {b.media.kind === 'image' && <img src={b.media.url} alt={b.media.alt || ''} loading="lazy" />}
+                      {b.media.kind === 'audio' && <audio controls src={b.media.url} />}
+                      {(b.media.credit || b.media.license) && (
+                        <figcaption>{b.media.credit}{b.media.license ? ` · ${b.media.license}` : ''}</figcaption>
+                      )}
+                    </figure>
+                  )
+                }
+                const p = (b.payload || {}) as Record<string, unknown>
+                const text = [p.text, p.content_summary, p.body, p.md].find(
+                  (v): v is string => typeof v === 'string' && v.trim().length > 0)
+                if (text) {
+                  const heading = [p.subbab, p.heading, p.title].find(
+                    (v): v is string => typeof v === 'string' && v.trim().length > 0)
+                  return (
+                    <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt">
+                      {heading && <h3>{heading}</h3>}
+                      <Markdown text={text} />
+                    </div>
+                  )
+                }
+                return null
+              })}
+            </section>
           )}
-        </div>
-      </section>
 
-      <div className="islam-pager" style={{ justifyContent: 'space-between' }}>
-        <Link to={`/islam/${l.module.slug}`} className="islam-btn ghost">
-          <Icon name="arrow-left" size={15} /> All {l.module.title} lessons
-        </Link>
-        {nextUnit ? (
-          <Link to={`/islam/lesson/${l.module.slug}/${nextUnit.slug}`} className="islam-btn primary">
-            Next: {nextUnit.title} <Icon name="arrow-right" size={15} />
-          </Link>
-        ) : nextModule ? (
-          <Link to={`/islam/${nextModule.slug}`} className="islam-btn primary">
-            Next module: {nextModule.title} <Icon name="arrow-right" size={15} />
-          </Link>
-        ) : (
-          <Link to="/islam/learn" className="islam-btn ghost">
-            More learning paths <Icon name="arrow-right" size={15} />
-          </Link>
-        )}
+          {ld.quiz && (
+            <div id="lesson-check" className="lesson-quiz-wrap">
+              <LessonQuiz
+                moduleSlug={ld.module.slug}
+                unitSlug={ld.slug}
+                next={nextUnit
+                  ? { href: `/islam/lesson/${ld.module.slug}/${nextUnit.slug}`, label: nextUnit.title }
+                  : nextModule
+                    ? { href: `/islam/${nextModule.slug}`, label: nextModule.title }
+                    : null}
+              />
+            </div>
+          )}
+
+          <section className={`lesson-complete${done ? ' is-done' : ''}`}>
+            <div>
+              <strong>{done ? 'Lesson complete' : 'Finished this lesson?'}</strong>
+              <span>
+                {done
+                  ? 'Your progress is saved. Keep the streak going with the next lesson.'
+                  : user
+                    ? 'Mark it complete to earn XP and keep your learning streak.'
+                    : 'Sign in to save your progress, XP and streak across devices.'}
+              </span>
+            </div>
+            <div className="lesson-complete-actions">
+              {notice && <span className="lesson-toast">{notice}</span>}
+              {user ? (
+                <button type="button" className="islam-btn primary" disabled={done || saving}
+                        onClick={completeLesson}>
+                  <Icon name="check" size={15} /> {done ? 'Completed' : saving ? 'Saving…' : 'Mark complete'}
+                </button>
+              ) : (
+                <Link to="/login" className="islam-btn primary">Sign in to save progress</Link>
+              )}
+            </div>
+          </section>
+
+          {nextLevel && nextLevelPath && (
+            <section className="lesson-next-level">
+              <span className="lesson-next-level-mark" aria-hidden="true">۞</span>
+              <span className="sh-kicker light">Level {level} complete</span>
+              <h2>Continue to Level {nextLevel}: {nextLevelPath.name}</h2>
+              <p>{nextLevelPath.blurb}. {nextLevelPath.detail}</p>
+              <div className="lesson-next-level-actions">
+                <Link to={`/islam/learn/study-level-${nextLevel}`} className="path-cta">
+                  <span className="sh-cta-shine" aria-hidden="true" />
+                  Next level <Icon name="arrow-right" size={15} />
+                </Link>
+                <Link to="/islam/learn/study-level-6" className="lesson-ghost-btn">See the full ascent</Link>
+              </div>
+            </section>
+          )}
+
+          <div className="islam-pager lesson-pager">
+            <Link to={backHref} className="islam-btn ghost">
+              <Icon name="arrow-left" size={15} /> {isStudyLevel ? `Level ${level} route` : 'All lessons'}
+            </Link>
+            {nextUnit ? (
+              <Link to={`/islam/lesson/${ld.module.slug}/${nextUnit.slug}`} className="islam-btn primary">
+                Next lesson <Icon name="arrow-right" size={15} />
+              </Link>
+            ) : nextLevel ? (
+              <Link to={`/islam/learn/study-level-${nextLevel}`} className="islam-btn primary">
+                Next level <Icon name="arrow-right" size={15} />
+              </Link>
+            ) : nextModule ? (
+              <Link to={`/islam/${nextModule.slug}`} className="islam-btn primary">
+                Next module <Icon name="arrow-right" size={15} />
+              </Link>
+            ) : (
+              <Link to="/islam/learn" className="islam-btn ghost">
+                More learning paths <Icon name="arrow-right" size={15} />
+              </Link>
+            )}
+          </div>
+        </main>
+
+        <aside className="lesson-rail" aria-label="Lesson tools">
+          <div className="lesson-rail-card lesson-rail-outline">
+            <span className="lesson-rail-kicker"><Icon name="book-open" size={13} /> In this lesson</span>
+            <ol>
+              {outline.map((s, i) => (
+                <li key={s.id}>
+                  <button
+                    type="button"
+                    className={activeSection === s.id ? 'is-active' : ''}
+                    onClick={() => jumpToSection(s.id)}
+                  >
+                    <span>{String(i + 1).padStart(2, '0')}</span>
+                    {s.title}
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <div className="lesson-rail-read">
+              <div className="studyhub-bar" role="progressbar" aria-valuenow={readPct} aria-valuemin={0} aria-valuemax={100} aria-label="Reading progress">
+                <i style={{ width: `${readPct}%` }} />
+              </div>
+              <span>{readPct}% read</span>
+            </div>
+          </div>
+
+          {isStudyLevel && (
+            <div className="lesson-rail-card lesson-rail-progress">
+              <span className="lesson-rail-kicker"><Icon name="route" size={13} /> Your place in Level {level}</span>
+              <div className="lesson-rail-progress-head">
+                <strong>{lessonIndex >= 0 ? lessonIndex + 1 : '۞'}</strong>
+                <span>{lessonIndex >= 0 ? `of ${lessonUnits.length} lessons` : 'Level exam'}</span>
+                {progress && <em>{modulePct}%</em>}
+              </div>
+              <div className="studyhub-bar" role="progressbar" aria-valuenow={modulePct} aria-valuemin={0} aria-valuemax={100}>
+                <i style={{ width: `${modulePct}%` }} />
+              </div>
+              {nextUnit ? (
+                <Link to={`/islam/lesson/${ld.module.slug}/${nextUnit.slug}`} className="lesson-rail-next">
+                  Up next · {nextUnit.title} <Icon name="arrow-right" size={13} />
+                </Link>
+              ) : nextLevel ? (
+                <Link to={`/islam/learn/study-level-${nextLevel}`} className="lesson-rail-next">
+                  Next level · {nextLevelPath?.name} <Icon name="arrow-right" size={13} />
+                </Link>
+              ) : (
+                <Link to="/islam/learn" className="lesson-rail-next">
+                  More paths <Icon name="arrow-right" size={13} />
+                </Link>
+              )}
+            </div>
+          )}
+
+          <div className="lesson-rail-card lesson-rail-sources">
+            <span className="lesson-rail-kicker"><Icon name="quote" size={13} /> Source ledger</span>
+            {sources.length > 0 ? (
+              <ul>
+                {sources.map((s, i) => (
+                  <li key={i}>
+                    {s!.url ? <a href={s!.url} target="_blank" rel="noreferrer noopener">{s!.citation} <Icon name="external" size={11} /></a> : <span>{s!.citation}</span>}
+                    {s!.grade && <small>{s!.grade}</small>}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <>
+                {quranRefs.length > 0 && (
+                  <div className="lesson-rail-refgroup">
+                    <b>Qur’an</b>
+                    <span>{quranRefs.map((r) => <em key={r}>{r}</em>)}</span>
+                  </div>
+                )}
+                {hadithRefs.length > 0 && (
+                  <div className="lesson-rail-refgroup">
+                    <b>Hadith</b>
+                    <span>{hadithRefs.map((r) => <em key={r}>{r}</em>)}</span>
+                  </div>
+                )}
+                {quranRefs.length === 0 && hadithRefs.length === 0 && (
+                  <div className="lesson-rail-refgroup">
+                    <b>This level</b>
+                    <span><em>{meta.verse.ref}</em><em>{KNOWLEDGE_HADITH.ref}</em></span>
+                  </div>
+                )}
+              </>
+            )}
+            <p className="lesson-rail-legend"><b>[Q]</b> Qur’an · <b>[H]</b> hadith · <b>[T]</b> tradition · <b>[C]</b> modern claim.</p>
+            <Link to="/islam/sources" className="lesson-rail-link">Sources &amp; credits <Icon name="arrow-right" size={12} /></Link>
+          </div>
+
+          {LEVEL_OUTCOMES[level]?.length > 0 && (
+            <div className="lesson-rail-card lesson-rail-outcomes">
+              <span className="lesson-rail-kicker"><Icon name="star" size={13} /> By the end of Level {level}</span>
+              <ul>
+                {LEVEL_OUTCOMES[level].slice(0, 3).map((o) => <li key={o}>{o}</li>)}
+              </ul>
+            </div>
+          )}
+        </aside>
       </div>
 
-      {/* Floating narrate player for this lesson — highlights + scrolls as it reads. */}
-      {narrating && (
-        <>
-          <div className="sh-narrate-backdrop" onClick={stopNarrate} />
-          <motion.aside
-            className="sh-narrate-player sh-narrate-player-lesson"
-            initial={{ y: 40, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: 40, opacity: 0 }}
-            transition={{ duration: 0.3 }}
-          >
-            <header className="sh-narrate-head">
-              <strong>{ld.title}</strong>
-              <button type="button" className="sh-narrate-close" onClick={stopNarrate}>
-                <Icon name="close" size={17} />
-              </button>
-            </header>
-            <div className="sh-narrate-body">
-              <p className="sh-narrate-text">
-                {narrationText.length > 900 ? narrationText.slice(0, 900) + '…' : narrationText}
-              </p>
-              {narratingBlock == null ? (
-                <p className="sh-narrate-hint" style={{ marginTop: 10, fontSize: 11.5, color: 'var(--is-faint)' }}>
-                  Preparing the voice… the first line begins in a few seconds.
-                </p>
-              ) : (
-                <p className="sh-narrate-hint" style={{ marginTop: 10, fontSize: 11.5, color: 'var(--is-faint)' }}>
-                  Reading: <strong>block {narratingBlock}</strong> — highlight follows above.
-                </p>
-              )}
-            </div>
-            <div className="sh-narrate-actions">
-              <button type="button" className="islam-btn ghost" onClick={stopNarrate}>
-                {narrating ? 'Stop' : 'Close'}
-              </button>
-            </div>
-          </motion.aside>
-        </>
+      {/* Floating narrate player — portalled so fixed positioning escapes the
+          transformed page wrapper, highlighting and scrolling as it reads. */}
+      {createPortal(
+        <AnimatePresence>
+          {narrating && (
+            <>
+              <div className="sh-narrate-backdrop" onClick={stopNarrate} />
+              <motion.aside
+                className="sh-narrate-player sh-narrate-player-lesson"
+                initial={{ y: 40, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 40, opacity: 0 }}
+                transition={{ duration: 0.3 }}
+              >
+                <header className="sh-narrate-head">
+                  <span className="sh-narrate-live"><i aria-hidden="true" /> Following along</span>
+                  <strong>{narrateLabel}</strong>
+                  <button type="button" className="sh-narrate-close" onClick={stopNarrate} aria-label="Stop narration">
+                    <Icon name="close" size={17} />
+                  </button>
+                </header>
+                <div className="sh-narrate-body">
+                  <div className="sh-narrate-progress" aria-hidden="true">
+                    <i style={{ transform: `scaleX(${narrateProgress.total ? Math.min(1, (narrateProgress.index + 1) / narrateProgress.total) : 0})` }} />
+                  </div>
+                  <p className="sh-narrate-text">
+                    {narratingBlock === null
+                      ? 'The voice begins in a few seconds. The page will scroll to each section as it is read.'
+                      : 'Reading aloud. The highlighted card below follows the voice; touch or scroll anywhere to pause reading, or stop below.'}
+                  </p>
+                </div>
+                <div className="sh-narrate-actions">
+                  <span className="sh-narrate-count">{narratingBlock ? `Section ${outline.findIndex((o) => o.id === narratingBlock) + 1} of ${outline.length}` : 'Preparing…'}</span>
+                  <button type="button" className="islam-btn ghost" onClick={stopNarrate}>Stop</button>
+                </div>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>,
+        document.body,
       )}
     </div>
   )
