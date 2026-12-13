@@ -2755,3 +2755,207 @@ html[data-theme='dark'] .lesson-toc-mobile { background: linear-gradient(180deg,
   .islam-md li.md-follow,
   .islam-md blockquote p.md-follow { transition: none; }
 }
+
+/* ==========================================================================
+   Narration dock v2 — same language as the Qur'an console: a compact glass
+   pill that never blocks the lesson, unfolding to a small player on demand.
+   ========================================================================== */
+body.sh-narrating .guide-dock { display: none !important; }
+
+.sh-narrate-player.sh-narrate-player-lesson {
+  left: auto; right: 22px; bottom: calc(22px + env(safe-area-inset-bottom));
+  margin: 0;
+  width: min(344px, calc(100vw - 24px));
+  padding: 0;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid rgba(224, 201, 138, .4);
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(255, 255, 255, .14), transparent 55%),
+    linear-gradient(165deg, rgba(24, 62, 46, .9) 0%, rgba(9, 31, 23, .96) 62%, rgba(5, 20, 14, .98) 100%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  backdrop-filter: blur(28px) saturate(175%);
+  box-shadow:
+    0 30px 70px -26px rgba(0, 0, 0, .85),
+    inset 0 1px 0 rgba(255, 255, 255, .17),
+    inset 0 -1px 0 rgba(0, 0, 0, .32);
+  transition: width .25s cubic-bezier(.22, 1, .36, 1);
+}
+.sh-narrate-player.sh-narrate-player-lesson.is-open {
+  width: min(430px, calc(100vw - 24px));
+}
+.sh-narrate-player.sh-narrate-player-lesson :focus-visible {
+  outline: 2px solid #e8cf8c;
+  outline-offset: 2px;
+}
+.sh-narrate-panel { padding: 13px 14px 14px; }
+
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-head {
+  display: flex; flex-direction: row; align-items: flex-start; justify-content: space-between;
+  gap: 10px; margin: 0 0 9px; padding: 0;
+}
+.sh-narrate-head-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-head .sh-narrate-live { font-size: 8px; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-head strong {
+  max-width: 100%; font-family: 'Merriweather', Georgia, serif;
+  font-size: 14.5px; font-weight: 700; line-height: 1.25; color: #f6f0df;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sh-narrate-head-copy small {
+  max-width: 100%; font-size: 9.5px; font-weight: 700; letter-spacing: .02em;
+  color: rgba(238, 245, 239, .52);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sh-narrate-head-actions { display: inline-flex; flex: none; gap: 6px; }
+.sh-narrate-icon-btn {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  color: #f2f7f2; background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .16);
+  transition: background .18s ease, border-color .18s ease, transform .15s ease;
+}
+.sh-narrate-icon-btn:hover { background: rgba(255, 255, 255, .16); border-color: rgba(232, 207, 140, .46); }
+.sh-narrate-icon-btn:active { transform: scale(.93); }
+.sh-narrate-icon-btn.is-close:hover { background: rgba(192, 57, 43, .2); border-color: rgba(223, 123, 108, .5); }
+
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-seek { padding: 4px 0 17px; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-slider {
+  width: 100%; height: 6px; margin: 0; border-radius: 999px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07);
+  outline: none; cursor: pointer;
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-slider::-webkit-slider-thumb {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #f3e3b4; border: 2px solid #143629;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 3px rgba(232, 207, 140, .16);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-slider::-moz-range-thumb {
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #f3e3b4; border: 2px solid #143629;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .35), 0 0 0 3px rgba(232, 207, 140, .16);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-checkpoints { top: 15px; height: 14px; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-checkpoint { width: 16px; height: 14px; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-checkpoint span {
+  width: 5px; height: 5px; margin-top: 4px; background: rgba(255, 255, 255, .3);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-checkpoint:hover span,
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-checkpoint.active span { background: #e8cf8c; transform: scale(1.6); }
+
+.sh-narrate-meta {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin: -6px 1px 0; font-size: 9px; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase;
+  color: rgba(238, 245, 239, .46); font-variant-numeric: tabular-nums;
+}
+.sh-narrate-offline {
+  color: #e8cf8c;
+  white-space: nowrap;
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-text {
+  margin: 7px 0 0; font-size: 10.5px; line-height: 1.5;
+  color: rgba(238, 245, 239, .6);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-controls { margin-top: 10px; gap: 7px; }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-ctrl {
+  width: 34px; height: 34px; border-color: rgba(255, 255, 255, .16);
+  background: rgba(255, 255, 255, .07);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-ctrl:hover { background: rgba(255, 255, 255, .14); }
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-ctrl-main {
+  width: 42px; height: 42px; border: 0;
+  color: #10241b;
+  background: radial-gradient(circle at 34% 28%, #fffaf0 0%, #ecdca9 55%, #d3b877 100%);
+  box-shadow: 0 10px 24px -8px rgba(200, 169, 81, .85), inset 0 1px 0 #fff;
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-selects {
+  width: 100%; margin: 7px 0 0;
+  display: grid; grid-template-columns: 86px minmax(0, 1fr); gap: 7px;
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-select {
+  min-width: 0; flex: none;
+  font-size: 8px; color: rgba(238, 245, 239, .5);
+}
+.sh-narrate-player.sh-narrate-player-lesson .sh-narrate-select select {
+  width: 100%; min-width: 0; max-width: 100%;
+  padding: 4px 5px; border-radius: 7px; font-size: 10.5px;
+  background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16);
+}
+
+/* collapsed pill */
+.sh-narrate-mini {
+  position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) 38px 30px 30px;
+  align-items: center; gap: 6px;
+  padding: 9px 9px 13px 14px;
+}
+.sh-narrate-mini-title {
+  display: flex; flex-direction: column; gap: 2px; align-items: flex-start;
+  min-width: 0; padding: 3px 2px; border: 0; border-radius: 9px;
+  background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sh-narrate-mini-title:hover { background: rgba(255, 255, 255, .05); }
+.sh-narrate-mini-title .sh-narrate-live { font-size: 7.5px; }
+.sh-narrate-mini-title strong {
+  max-width: 100%; font-family: 'Merriweather', Georgia, serif;
+  font-size: 12px; font-weight: 700; line-height: 1.25; color: #f6f0df;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sh-narrate-mini-title small {
+  max-width: 100%; font-size: 9px; font-weight: 700; letter-spacing: .03em;
+  color: rgba(238, 245, 239, .5);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sh-narrate-mini-play {
+  width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer; color: #10241b;
+  background: radial-gradient(circle at 34% 28%, #fffaf0 0%, #ecdca9 55%, #d3b877 100%);
+  box-shadow: 0 8px 20px -7px rgba(200, 169, 81, .8);
+  transition: transform .15s ease;
+}
+.sh-narrate-mini-play:hover { transform: scale(1.05); }
+.sh-narrate-mini-play:active { transform: scale(.95); }
+.sh-narrate-mini-expand,
+.sh-narrate-mini-close {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; cursor: pointer;
+  color: #f2f7f2; background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .14);
+  transition: background .18s ease, border-color .18s ease;
+}
+.sh-narrate-mini-expand:hover,
+.sh-narrate-mini-close:hover { background: rgba(255, 255, 255, .15); border-color: rgba(232, 207, 140, .42); }
+.sh-narrate-mini-close:hover { background: rgba(192, 57, 43, .18); border-color: rgba(223, 123, 108, .45); }
+.sh-narrate-mini-progress {
+  position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px;
+  border-radius: 999px; background: rgba(255, 255, 255, .12);
+  overflow: hidden; pointer-events: none;
+}
+.sh-narrate-mini-progress i {
+  display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, #1f8a62, #e8cf8c);
+  transition: width .35s ease;
+}
+
+@media (max-width: 900px) {
+  .sh-narrate-player.sh-narrate-player-lesson {
+    right: 14px; bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 560px) {
+  .sh-narrate-player.sh-narrate-player-lesson,
+  .sh-narrate-player.sh-narrate-player-lesson.is-open {
+    left: 10px; right: 10px; width: auto;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .sh-narrate-panel { padding: 12px 12px 13px; }
+  .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-selects {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+  .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-select select { font-size: 11px; }
+  .sh-narrate-mini { grid-template-columns: minmax(0, 1fr) 38px 30px 30px; padding-left: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-narrate-player.sh-narrate-player-lesson,
+  .sh-narrate-mini-progress i { transition: none; }
+}

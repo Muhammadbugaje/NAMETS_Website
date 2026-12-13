@@ -17,6 +17,7 @@
  * cached separately at the edge.
  */
 import { useEffect, useState } from 'react'
+import { prefetchInBackground } from './audioStore'
 
 export type HadithAudioKind = 'ar' | 'en' | 'both'
 
@@ -245,9 +246,26 @@ function narratable(text: string): string {
   return out
 }
 
-function ttsUrl(voice: NarrationVoice, text: string): string {
+export function ttsUrl(voice: NarrationVoice, text: string): string {
   const spoken = voice.lang === 'en' ? narratable(text) : text
   return `/api/tts?lang=${voice.lang}&voice=${encodeURIComponent(voice.id)}&text=${encodeURIComponent(spoken)}`
+}
+
+/** Every chunk URL for a text in a given voice — used to warm the offline
+    store before the reader presses play. */
+export function narrationUrls(text: string, voice: NarrationVoice): string[] {
+  if (!text.trim()) return []
+  return chunksOf(text, voice.maxChunk ?? 190).map((chunk) => ttsUrl(voice, chunk))
+}
+
+/** Download a body of narration in the background, starting immediately. */
+export function prefetchNarration(
+  parts: Array<{ text: string; voice: NarrationVoice }>,
+  opts: { concurrency?: number } = {},
+): void {
+  const urls: string[] = []
+  for (const part of parts) urls.push(...narrationUrls(part.text, part.voice))
+  if (urls.length) prefetchInBackground(urls, { concurrency: opts.concurrency ?? 2 })
 }
 
 function speakViaBrowser(voice: NarrationVoice, text: string, rate: number, onDone?: () => void) {
@@ -286,6 +304,10 @@ export interface SpeakOptions {
   onError?: (msg: string) => void
   onProgress?: (ratio: number) => void
   onChunkStart?: (text: string, index: number, total: number) => void
+  /** Start at this queue chunk (resume from a saved position). */
+  startChunk?: number
+  /** Reports the chunk that is now speaking, for resume + highlighting. */
+  onPosition?: (index: number, total: number) => void
 }
 
 /** Play Arabic (and optionally English) through the shared audio element.
@@ -335,6 +357,11 @@ export function speakHadith(opts: SpeakOptions): () => void {
   let usedGoogle = false
   let retrying = false
 
+  /* Start filling the offline store for the whole narration now. It runs in
+   * the background beside playback, so a whole hadith/lesson becomes
+   * available offline without the reader waiting. */
+  prefetchInBackground(queue.map((q) => q.url), { concurrency: 2 })
+
   /* Pull the next sentence into a blob while the current one is playing —
    * Aura needs a few seconds per chunk, and this hides that latency. */
   const prefetch = (i: number) => {
@@ -367,6 +394,7 @@ export function speakHadith(opts: SpeakOptions): () => void {
       item.voice = alt
       item.url = ttsUrl(alt, item.text)
     }
+    prefetchInBackground(queue.slice(idx).map((q) => q.url), { concurrency: 2 })
     idx = Math.max(0, idx - 1)
     retrying = true
     opts.onError?.('Cinematic voice busy — continuing with the British narrator.')
@@ -390,9 +418,9 @@ export function speakHadith(opts: SpeakOptions): () => void {
     next()
   }
 
-  let idx = 0
+  let idx = Math.max(0, Math.min(total, Math.floor(opts.startChunk ?? 0)))
   let currentText: string | null = null
-  let chunkIndex = -1
+  let chunkIndex = Math.max(-1, idx - 1)
   const playNext = () => {
     if (runId !== myRun) return
     if (idx >= total) { finish(); return }
@@ -401,6 +429,7 @@ export function speakHadith(opts: SpeakOptions): () => void {
     currentText = item.text
     chunkIndex = idx - 1
     if (item.onChunkStart) item.onChunkStart(item.text, chunkIndex, total)
+    opts.onPosition?.(chunkIndex, total)
     audio.onended = () => {
       const used = prefetched.get(idx - 1)
       if (used) { URL.revokeObjectURL(used); prefetched.delete(idx - 1) }

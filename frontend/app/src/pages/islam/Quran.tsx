@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { readCache, useCachedData, writeCache } from '../../lib/cache'
 import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition, type SurahDetail } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
-import { cachedAudioCount, downloadAyahsAudio } from '../../lib/offline'
+import { cachedAudioCount, downloadAyahsAudio, uncachedAudioUrls } from '../../lib/offline'
 import Icon from './Icon'
 
 const pad3 = (n: number) => String(Math.max(0, Number(n) || 0)).padStart(3, '0')
@@ -391,7 +391,7 @@ export function QuranReader() {
   const [audioError, setAudioError] = useState('')
   const [download, setDownload] = useState<{ busy: boolean; done: number; total: number; failed: number }>({ busy: false, done: 0, total: 0, failed: 0 })
   const [downloadedCount, setDownloadedCount] = useState(0)
-  const [resumePos] = useState<{ surah: number; ayah: number } | null>(() => {
+  const [resumePos, setResumePos] = useState<{ surah: number; ayah: number; time?: number; savedAt?: number } | null>(() => {
     try {
       const raw = localStorage.getItem('islam:audio-position')
       return raw ? JSON.parse(raw) : null
@@ -424,6 +424,35 @@ export function QuranReader() {
     apiIslam.quranPosition().then((r) => {
       if (!alive || !r.position) return
       setDbPosition(r.position)
+      const remoteMs = Date.parse(r.position.updated_at) || 0
+      let localSaved = 0
+      let localTime = 0
+      let localPos: { surah: number; ayah: number; reciter?: string } | null = null
+      try {
+        const raw = localStorage.getItem('islam:audio-position')
+        const local = raw ? JSON.parse(raw) : null
+        localSaved = Number(local?.savedAt) || 0
+        localTime = Number(local?.time) || 0
+        if (local?.surah && local?.ayah) localPos = local
+      } catch { /* ignore */ }
+      const remoteTime = Number((r.position.playback as any)?.position_time) || 0
+      if (remoteMs > localSaved + 1000) {
+        const next = {
+          surah: r.position.surah,
+          ayah: r.position.ayah,
+          reciter: r.position.reciter || '',
+          time: remoteTime,
+          savedAt: remoteMs,
+        }
+        setResumePos(next)
+        try { localStorage.setItem('islam:audio-position', JSON.stringify(next)) } catch { /* ignore */ }
+      } else if (localPos && localSaved && localTime > 0) {
+        // This device is ahead of the database; push it on the next sync.
+        setResumePos((p) => p ?? {
+          surah: localPos!.surah, ayah: localPos!.ayah,
+          reciter: localPos!.reciter || '', time: localTime, savedAt: localSaved,
+        })
+      }
     }).catch(() => { /* DB unavailable — keep localStorage */ })
     return () => { alive = false }
   }, [])
@@ -434,7 +463,7 @@ export function QuranReader() {
     if (dbSyncRef.current) window.clearTimeout(dbSyncRef.current)
     dbSyncRef.current = window.setTimeout(() => {
       const raw = localStorage.getItem('islam:audio-position')
-      let pos: { surah: number; ayah: number } | null = null
+      let pos: { surah: number; ayah: number; time?: number; savedAt?: number } | null = null
       try { pos = raw ? JSON.parse(raw) : null } catch { /* ignore */ }
       const rec = localStorage.getItem('islam:reciter') || ''
       const pb = localStorage.getItem('namets:quranPlayback')
@@ -443,7 +472,12 @@ export function QuranReader() {
       if (pos) {
         void apiIslam.quranPositionSave({
           surah: pos.surah, ayah: pos.ayah,
-          reciter, playback,
+          reciter,
+          playback: {
+            ...playback,
+            position_time: Number(pos.time) || 0,
+            position_saved_at: Number(pos.savedAt) || Date.now(),
+          },
         })
       }
     }, 5 * 60 * 1000)
@@ -483,6 +517,7 @@ export function QuranReader() {
   const audioARef = useRef<HTMLAudioElement | null>(null)
   const audioBRef = useRef<HTMLAudioElement | null>(null)
   const activeElRef = useRef<HTMLAudioElement | null>(null)
+  const lastPosSaveRef = useRef(0)
   const handoffRef = useRef<{ tail: HTMLAudioElement; number: number; src: string } | null>(null)
   const handoffTimer = useRef(0)
   const [playToken, setPlayToken] = useState(0)
@@ -702,6 +737,20 @@ export function QuranReader() {
     return null
   }
 
+  /** Save the in-ayah position every few seconds so resume is exact. */
+  function rememberAudioTime(el: HTMLAudioElement) {
+    if (nowPlaying == null) return
+    const now = performance.now()
+    if (now - lastPosSaveRef.current < 4000) return
+    lastPosSaveRef.current = now
+    try {
+      localStorage.setItem('islam:audio-position', JSON.stringify({
+        surah: number, ayah: nowPlaying, reciter,
+        time: el.currentTime || 0, savedAt: Date.now(),
+      }))
+    } catch { /* ignore */ }
+  }
+
   function maybeHandoff(el: HTMLAudioElement) {
     if (el !== activeElRef.current) return
     if (!autoplay || paused || playback.pauseMs > 0) return
@@ -782,7 +831,32 @@ export function QuranReader() {
     el.playbackRate = playback.speed
     retryRef.current = 0
     setAudioError('')
-    if (changed) { setAudioTime(0); setAudioDuration(0) }
+    if (changed) {
+      setAudioTime(0)
+      setAudioDuration(0)
+      /* Resume inside the ayah, not just at its first word. The saved time
+       * is only applied when this is the same surah/ayah/reciter and the
+       * seek target still exists. */
+      try {
+        const raw = localStorage.getItem('islam:audio-position')
+        const saved = raw ? JSON.parse(raw) : null
+        const seconds = Number(saved?.time)
+        if (saved?.surah === number && saved?.ayah === ayah && saved?.reciter === reciter
+            && Number.isFinite(seconds) && seconds > 2) {
+          const seek = () => {
+            try {
+              const dur = el.duration
+              if (!Number.isFinite(dur) || seconds < dur - 2) {
+                el.currentTime = seconds
+                setAudioTime(seconds)
+              }
+            } catch { /* ignore */ }
+          }
+          if (el.readyState >= 1) seek()
+          else el.addEventListener('loadedmetadata', seek, { once: true })
+        }
+      } catch { /* ignore */ }
+    }
     if (paused) {
       pauseAllAudio()
       cancelHandoff()
@@ -809,7 +883,14 @@ export function QuranReader() {
       }
     }
     try {
-      localStorage.setItem('islam:audio-position', JSON.stringify({ surah: number, ayah: nowPlaying, reciter }))
+      const raw = localStorage.getItem('islam:audio-position')
+      const prev = raw ? JSON.parse(raw) : null
+      const keepTime = prev?.surah === number && prev?.ayah === nowPlaying
+        && prev?.reciter === reciter && Number.isFinite(Number(prev?.time))
+        ? Number(prev.time) : 0
+      localStorage.setItem('islam:audio-position', JSON.stringify({
+        surah: number, ayah: nowPlaying, reciter, time: keepTime, savedAt: Date.now(),
+      }))
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowPlaying, reciter, audioBase, paused, playToken, number])
@@ -1006,23 +1087,59 @@ export function QuranReader() {
   /* ----- offline download, immersive, scroll-position memory ----- */
   async function downloadSurah() {
     if (download.busy || !ayahList.length) return
-    const urls = ayahList.map((a: any) => `${audioBase}/${reciter}/${a.global}.mp3`)
-    setDownload({ busy: true, done: 0, total: urls.length, failed: 0 })
-    const result = await downloadAyahsAudio(urls, (done, total) => {
-      setDownload((d) => ({ ...d, busy: true, done, total }))
+    const urls = ayahList.map((a: any) => reciterSrc(currentReciter(), number, a, audioBase))
+    const missing = await uncachedAudioUrls(urls)
+    const base = urls.length - missing.length
+    if (!missing.length) {
+      setDownload({ busy: false, done: urls.length, total: urls.length, failed: 0 })
+      setDownloadedCount(urls.length)
+      return
+    }
+    setDownload({ busy: true, done: base, total: urls.length, failed: 0 })
+    const result = await downloadAyahsAudio(missing, (done) => {
+      setDownload({ busy: true, done: base + done, total: urls.length, failed: 0 })
     })
-    setDownload({ busy: false, done: result.done, total: urls.length, failed: result.failed })
+    setDownload({ busy: false, done: base + result.done, total: urls.length, failed: result.failed })
     setDownloadedCount(await cachedAudioCount(urls).catch(() => 0))
   }
 
   useEffect(() => {
     if (!ayahList.length) return
     let alive = true
-    cachedAudioCount(ayahList.map((a: any) => `${audioBase}/${reciter}/${a.global}.mp3`))
+    const urls = ayahList.map((a: any) => reciterSrc(currentReciter(), number, a, audioBase))
+    cachedAudioCount(urls)
       .then((n) => { if (alive) setDownloadedCount(n) })
       .catch(() => {})
     return () => { alive = false }
   }, [ayahList.length, reciter, audioBase])
+
+  /* Start the offline copy as soon as the surah opens — the reader should
+   * never have to press "download" before a surah is available on a plane.
+   * Only missing ayahs are fetched; the UI shows progress without blocking. */
+  const autoDownloadRef = useRef('')
+  useEffect(() => {
+    if (!detail.data || !ayahList.length) return
+    const urls = ayahList.map((a: any) => reciterSrc(currentReciter(), number, a, audioBase))
+    const id = `${reciter}:${number}:${urls.length}`
+    if (autoDownloadRef.current === id) return
+    autoDownloadRef.current = id
+    let alive = true
+    ;(async () => {
+      const missing = await uncachedAudioUrls(urls)
+      const base = urls.length - missing.length
+      if (!alive || !missing.length) return
+      setDownload((d) => (d.busy ? d : { busy: true, done: base, total: urls.length, failed: 0 }))
+      const result = await downloadAyahsAudio(missing, (done) => {
+        if (!alive) return
+        setDownload({ busy: true, done: base + done, total: urls.length, failed: 0 })
+      })
+      if (!alive) return
+      setDownload({ busy: false, done: base + result.done, total: urls.length, failed: result.failed })
+      setDownloadedCount(base + result.done)
+    })()
+    return () => { alive = false }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detail.data, ayahList, reciter, number, audioBase])
 
   useEffect(() => {
     if (!detail.data) return
@@ -1711,10 +1828,10 @@ export function QuranReader() {
                   <button type="button" disabled={download.busy || !ayahList.length} onClick={downloadSurah}>
                     <Icon name="download" size={13} />{' '}
                     {download.busy
-                      ? `Downloading ${download.done}/${download.total}…`
+                      ? `Saving offline ${download.done}/${download.total}…`
                       : downloadedCount > 0
-                        ? `Offline: ${downloadedCount} ayahs`
-                        : 'Download for offline'}
+                        ? `Offline: ${downloadedCount}/${totalAyahs || ayahList.length} ayahs`
+                        : 'Save for offline'}
                   </button>
                   <button type="button" onClick={toggleImmersive}>
                     <Icon name="expand" size={13} /> Immerse
@@ -1914,6 +2031,7 @@ export function QuranReader() {
             if (e.currentTarget === activeElRef.current) {
               setAudioTime(e.currentTarget.currentTime || 0)
               setAudioDuration(e.currentTarget.duration || 0)
+              rememberAudioTime(e.currentTarget)
               maybeHandoff(e.currentTarget)
             }
           }}
@@ -1932,6 +2050,7 @@ export function QuranReader() {
             if (e.currentTarget === activeElRef.current) {
               setAudioTime(e.currentTarget.currentTime || 0)
               setAudioDuration(e.currentTarget.duration || 0)
+              rememberAudioTime(e.currentTarget)
               maybeHandoff(e.currentTarget)
             }
           }}
@@ -2322,7 +2441,7 @@ export function QuranReader() {
                         <div className="qc-more-actions">
                           <button type="button" className="islam-btn ghost" disabled={download.busy || !ayahList.length} onClick={downloadSurah}>
                             <Icon name="download" size={14} />{' '}
-                            {download.busy ? `Downloading ${download.done}/${download.total}…` : downloadedCount > 0 ? `Offline: ${downloadedCount} ayahs` : 'Download for offline'}
+                            {download.busy ? `Saving offline ${download.done}/${download.total}…` : downloadedCount > 0 ? `Offline: ${downloadedCount}/${totalAyahs || ayahList.length} ayahs` : 'Save for offline'}
                           </button>
                           <button type="button" className="islam-btn ghost" onClick={toggleImmersive}>
                             <Icon name="expand" size={14} /> Immerse

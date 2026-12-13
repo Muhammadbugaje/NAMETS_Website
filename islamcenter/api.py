@@ -21,8 +21,8 @@ from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
-    LearningPath, ProphetWorldSetting, QuranAyah, QuranEdition, QuranSurah,
-    QuranListeningPosition,
+    LearningPath, PlaybackPosition, ProphetWorldSetting, QuranAyah,
+    QuranEdition, QuranSurah, QuranListeningPosition,
 )
 
 router = Router(tags=['islam'])
@@ -749,6 +749,76 @@ def quran_position_save(request):
         defaults={'surah': surah, 'ayah': ayah, 'reciter': reciter, 'playback': playback},
     )
     return {'saved': True, 'surah': row.surah, 'ayah': row.ayah}
+
+
+@router.get('/playback/position', auth=AUTH)
+def playback_position(request, medium: str = '', key: str = ''):
+    """Last narration stop for one medium/key (hadith, story, lesson)."""
+    medium = (medium or '').strip()
+    key = (key or '').strip()[:200]
+    if medium not in dict(PlaybackPosition.MEDIUM_CHOICES) or not key:
+        return {'position': None}
+    row = PlaybackPosition.objects.filter(
+        user=request.user, medium=medium, key=key).first()
+    if not row:
+        return {'position': None}
+    return {
+        'position': {
+            'medium': row.medium,
+            'key': row.key,
+            'position': row.position or {},
+            'updated_at': row.updated_at.isoformat(),
+        }
+    }
+
+
+@router.post('/playback/position', auth=AUTH)
+def playback_position_save(request):
+    """Upsert a narration stop. Body: {medium, key, position}."""
+    import json
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    medium = str(payload.get('medium') or '').strip()
+    key = str(payload.get('key') or '').strip()[:200]
+    position = payload.get('position')
+    if medium not in dict(PlaybackPosition.MEDIUM_CHOICES) or not key:
+        return {'error': 'invalid_medium_or_key'}
+    if not isinstance(position, dict):
+        return {'error': 'invalid_position'}
+    # Keep the row small; a position is a handful of numbers, not a document.
+    if len(json.dumps(position)) > 4000:
+        return {'error': 'position_too_large'}
+    row, _ = PlaybackPosition.objects.update_or_create(
+        user=request.user, medium=medium, key=key,
+        defaults={'position': position},
+    )
+    return {
+        'saved': True, 'medium': row.medium, 'key': row.key,
+        'updated_at': row.updated_at.isoformat(),
+    }
+
+
+@router.get('/playback/recent', auth=AUTH)
+def playback_recent(request, medium: str = '', limit: int = 20):
+    """Recent stops, newest first — powers Continue listening rows."""
+    medium = (medium or '').strip()
+    qs = PlaybackPosition.objects.filter(user=request.user)
+    if medium in dict(PlaybackPosition.MEDIUM_CHOICES):
+        qs = qs.filter(medium=medium)
+    limit = max(1, min(50, int(limit or 20)))
+    return {
+        'results': [
+            {
+                'medium': row.medium,
+                'key': row.key,
+                'position': row.position or {},
+                'updated_at': row.updated_at.isoformat(),
+            }
+            for row in qs[:limit]
+        ]
+    }
 
 
 @router.post('/enroll', auth=AUTH)

@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+  type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion, MotionConfig } from 'framer-motion'
 import { Link } from 'react-router-dom'
@@ -69,11 +72,12 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
   const [creditsOpen, setCreditsOpen] = useState(false); const [credits,setCredits]=useState<ProphetCredit[]>([]);const [creditsLoading,setCreditsLoading]=useState(false);const [creditsError,setCreditsError]=useState('')
   const [story, setStory] = useState<ProphetStory | null>(null); const [chapterIdx,setChapterIdx]=useState(0); const [progressError,setProgressError]=useState(''); const [completed,setCompleted]=useState<string[]>(readCompleted); const [savingProgress,setSavingProgress]=useState(false); const [sceneDoneNotice,setSceneDoneNotice]=useState('')
   const [sceneVeil,setSceneVeil]=useState(false)
-  // On phones the preview card would cover the whole diorama, so it opens as
-  // a headline and the reader can unfold the chapters when they want them.
-  const [previewCollapsed,setPreviewCollapsed]=useState(() =>
-    typeof window !== 'undefined' && window.innerWidth < 700,
-  )
+  // The preview starts as a headline so the diorama is never buried. It can be
+  // unfolded, lifted out of the way, or dismissed entirely.
+  const [previewCollapsed, setPreviewCollapsed] = useState(true)
+  const [previewLift, setPreviewLift] = useState(0)
+  const [previewDragging, setPreviewDragging] = useState(false)
+  const previewDragRef = useRef<{ startY: number; startLift: number } | null>(null)
   const introTimerRef = useRef<number|null>(null); const handleRef = useRef<WorldHandle | null>(null)
 
   const selectedIdx = useMemo(
@@ -186,7 +190,52 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
     setLabel(text)
   }, [])
 
-  const pick = useCallback((slug: string) => { setSelected(slug);setChapterIdx(0);setProgressError('');setSceneDoneNotice('') }, [])
+  const pick = useCallback((slug: string) => {
+    setSelected(slug); setChapterIdx(0); setProgressError(''); setSceneDoneNotice('')
+    setPreviewLift(0)
+  }, [])
+
+  const previewMaxLift = useCallback(() => {
+    if (typeof window === 'undefined') return 160
+    return Math.max(96, Math.min(320, Math.round(window.innerHeight * 0.34)))
+  }, [])
+
+  const startPreviewDrag = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    previewDragRef.current = { startY: e.clientY, startLift: previewLift }
+    setPreviewDragging(true)
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* pointer capture unavailable */ }
+    e.preventDefault()
+  }, [previewLift])
+
+  const movePreviewDrag = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = previewDragRef.current
+    if (!drag) return
+    setPreviewLift(Math.min(previewMaxLift(), Math.max(0, drag.startLift + drag.startY - e.clientY)))
+  }, [previewMaxLift])
+
+  const endPreviewDrag = useCallback((e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!previewDragRef.current) return
+    previewDragRef.current = null
+    setPreviewDragging(false)
+    try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* already released */ }
+  }, [])
+
+  const nudgePreview = useCallback((e: ReactKeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Home') { e.preventDefault(); setPreviewLift(0); return }
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return
+    e.preventDefault()
+    setPreviewLift((value) => Math.min(
+      previewMaxLift(),
+      Math.max(0, value + (e.key === 'ArrowUp' ? 36 : -36)),
+    ))
+  }, [previewMaxLift])
+
+  const closePreview = useCallback(() => {
+    setSelected(null)
+    setPreviewLift(0)
+    setPreviewCollapsed(true)
+  }, [])
 
   useEffect(() => {
     let live=true;setStory(null);setChapterIdx(0);if(!prophet?.slug)return;loadStory(prophet.slug).then(s=>{if(live)setStory(s)}).catch(()=>{if(live)setStory(null)});return()=>{live=false}
@@ -326,17 +375,34 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
       </nav>
 
       {/* ---------------------------------------------------------- preview card */}
-      <div className="pws-preview-wrap">
+      <div
+        className={`pws-preview-wrap${previewCollapsed ? ' is-collapsed' : ' is-expanded'}`}
+        style={{ '--pws-lift': `${previewLift}px` } as CSSProperties}
+      >
         <AnimatePresence mode="wait">
           {prophet && meta ? (
             <motion.article
               key={prophet.slug}
-              className="pws-preview"
+              className={`pws-preview${previewCollapsed ? ' is-collapsed' : ''}${previewDragging ? ' is-dragging' : ''}`}
               initial={{ opacity: 0, y: 26, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 14, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 190, damping: 22 }}
+              onWheel={(e) => e.stopPropagation()}
             >
+              <button
+                type="button"
+                className="pws-preview-grab"
+                onPointerDown={startPreviewDrag}
+                onPointerMove={movePreviewDrag}
+                onPointerUp={endPreviewDrag}
+                onPointerCancel={endPreviewDrag}
+                onKeyDown={nudgePreview}
+                aria-label="Move the preview up or down. Use the arrow keys to adjust, or Home to reset."
+                title="Drag up or down"
+              >
+                <span aria-hidden="true" />
+              </button>
               <div className="pws-preview-head">
                 <span className="pws-preview-eyebrow">
                   {prophet.order} of 25 · {prophet.relation}
@@ -346,13 +412,23 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
                   <span className="pws-preview-chapters">{chapterCount} chapters · {meta.totalMinutes} min</span>
                   <button
                     type="button"
+                    className="pws-preview-close"
+                    onClick={closePreview}
+                    aria-label="Close prophet preview"
+                    title="Close preview"
+                  >
+                    <Icon name="close" size={14} />
+                  </button>
+                  <button
+                    type="button"
                     className="pws-preview-toggle"
                     onClick={() => setPreviewCollapsed((v) => !v)}
                     aria-expanded={!previewCollapsed}
                     aria-label={previewCollapsed ? 'Show story details' : 'Hide story details'}
                     title={previewCollapsed ? 'Show story details' : 'Hide story details'}
                   >
-                    <Icon name={previewCollapsed ? 'chevron-up' : 'chevron-down'} size={15} />
+                    <span>{previewCollapsed ? 'Details' : 'Less'}</span>
+                    <Icon name={previewCollapsed ? 'chevron-up' : 'chevron-down'} size={14} />
                   </button>
                 </span>
               </div>
@@ -360,9 +436,9 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
                 {prophet.name_en} <span className="pws-honorific">{honorific}</span>
                 <span dir="rtl">{prophet.name_ar} <em>{arHonorific}</em></span>
               </h2>
-              <p className="pws-preview-tagline">{prophet.tagline}</p>
+              <p className={`pws-preview-tagline${previewCollapsed ? ' is-clamped' : ''}`}>{prophet.tagline}</p>
               {!previewCollapsed && (
-                <>
+                <div className="pws-preview-scroll">
                   <div className="pws-chapter-nav" aria-label="Story chapters">
                     {Array.from({length:chapterCount},(_,i)=><button type="button" key={i} className={i===chapterIdx?'is-active':''} onClick={()=>setChapterIdx(i)} aria-pressed={i===chapterIdx}><span>{String(i+1).padStart(2,'0')}</span>{chapters[i]?.title ?? meta.chapters[i]?.title ?? `Chapter ${i+1}`}</button>)}
                   </div>
@@ -378,7 +454,7 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
                   {serverFeatures['islam.3d_garden_hunt']===true ? <button type="button" className="pws-garden-hunt" onClick={()=>setHiddenFound(handleRef.current?.revealHidden()??false)}>{hiddenFound?'Hidden detail found ✓':'Garden hunt — reveal hidden detail'}</button> : null}
                   <div className="pws-progress-row"><button type="button" className={sceneDone?'is-done':''} disabled={savingProgress} onClick={markSceneDone}>{savingProgress?'Saving…':sceneDone?'Scene studied ✓':'Mark scene studied'}</button><span>{completed.length}/{ORDERED.length} scenes on this device</span><Link to="/islam/learn/study-level-5">Level 5 certification →</Link></div>
                   {progressError ? <p className="pws-progress-message is-error" role="alert">{progressError}</p> : sceneDoneNotice ? <p className="pws-progress-message" role="status">{sceneDoneNotice}</p> : null}
-                </>
+                </div>
               )}
             </motion.article>
           ) : (

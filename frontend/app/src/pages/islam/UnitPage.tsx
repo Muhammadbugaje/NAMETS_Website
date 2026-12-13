@@ -6,7 +6,9 @@ import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
 import { apiIslam, IslamProgress } from '../../lib/islam'
-import { speakHadith, stopHadithAudio, chunkSpansOf, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
+import { speakHadith, stopHadithAudio, chunkSpansOf, narrationUrls, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
+import { prefetchAudio } from '../../lib/audioStore'
+import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import Icon from './Icon'
 import Markdown from './Markdown'
@@ -265,7 +267,8 @@ export function UnitPage() {
   const [narratingBlock, setNarratingBlock] = useState<string | null>(null)
   const [narratingText, setNarratingText] = useState<string | null>(null)
   const [narrateProgress, setNarrateProgress] = useState({ index: 0, total: 0 })
-  const [narrateLabel, setNarrateLabel] = useState('Preparing the voice')
+  const [narrateLabel, setNarrateLabel] = useState('Lesson narration')
+  const [narrateOpen, setNarrateOpen] = useState(false)
   const [narrateRate, setNarrateRate] = useState(() => loadNarratorConfig().rate || 1)
   const [narrateVoiceId, setNarrateVoiceId] = useState(() => loadNarratorConfig().englishVoice?.id || '')
   const [userTouching, setUserTouching] = useState(false)
@@ -336,6 +339,80 @@ export function UnitPage() {
   useEffect(() => { allChunksRef.current = allChunks }, [allChunks])
   useEffect(() => { blockBoundariesRef.current = blockBoundaries }, [blockBoundaries])
 
+  const playbackKey = `${moduleSlug}/${unitSlug}`
+  const [offline, setOffline] = useState<{ done: number; total: number } | null>(null)
+  const resumeLoadedRef = useRef('')
+  const userNarratedRef = useRef(false)
+
+  const offlinePct = offline && offline.total
+    ? Math.min(100, Math.round((offline.done / offline.total) * 100))
+    : 0
+
+  /* Warm the whole lesson's narration straight away. This runs in the
+   * background while the reader is still scrolling; nothing waits for it. */
+  useEffect(() => {
+    if (!narrationText.trim()) return
+    const urls = narrationUrls(narrationText.slice(0, 16000), activeNarrateVoice)
+    if (!urls.length) return
+    let alive = true
+    setOffline({ done: 0, total: urls.length })
+    void prefetchAudio(urls, {
+      concurrency: 2,
+      onProgress: (p) => {
+        if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+      },
+    }).then((p) => {
+      if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+    })
+    return () => { alive = false }
+  }, [narrationText, activeNarrateVoice])
+
+  const saveNarratePosition = useCallback((chunkIndex: number) => {
+    const span = allChunksRef.current[chunkIndex]
+    const boundary = span
+      ? blockBoundariesRef.current.find((b) => span.start >= b.start && span.start < b.end)
+      : null
+    savePlayback('study', playbackKey, {
+      chunk: chunkIndex,
+      section: boundary?.id ?? '',
+      label: boundary?.label ?? '',
+      total: allChunksRef.current.length,
+    })
+  }, [playbackKey])
+
+  /* Restore the exact chunk from the database/local copy. It opens paused so
+   * autoplay policies never fight the reader; pressing play continues there. */
+  useEffect(() => {
+    if (!narrationText.trim() || !allChunks.length || resumeLoadedRef.current === playbackKey) return
+    resumeLoadedRef.current = playbackKey
+    let alive = true
+    void loadPlayback('study', playbackKey).then((stop) => {
+      if (!alive || !stop || userNarratedRef.current) return
+      const chunk = Number(stop.position.chunk)
+      if (!Number.isFinite(chunk) || chunk <= 0) return
+      const clamped = Math.max(0, Math.min(totalChunks - 1, Math.floor(chunk)))
+      const span = allChunks[clamped]
+      const boundary = span
+        ? blockBoundaries.find((b) => span.start >= b.start && span.start < b.end)
+        : null
+      setNarrateProgress({ index: clamped, total: totalChunks })
+      setNarrating(false)
+      setNarratePaused(true)
+      setNarrateOpen(false)
+      setNarratingText(span?.text ?? null)
+      if (boundary) {
+        setNarratingBlock(boundary.id)
+        setNarrateLabel(boundary.label)
+        narratingBlockRef.current = boundary.id
+      }
+    })
+    return () => { alive = false }
+  }, [playbackKey, narrationText, totalChunks, allChunks, blockBoundaries])
+
+  useEffect(() => () => {
+    flushPlayback('study', playbackKey)
+  }, [playbackKey])
+
   const chunkToBlock = useCallback(
     (chunkIndex: number, total: number) => {
       setNarrateProgress({ index: chunkIndex, total })
@@ -350,8 +427,9 @@ export function UnitPage() {
       setNarratingBlock(boundary.id)
       setNarrateLabel(boundary.label)
       setNarratingText(span.text)
+      saveNarratePosition(chunkIndex)
     },
-    [scrollToBlock],
+    [scrollToBlock, saveNarratePosition],
   )
 
   const stopNarrate = useCallback((keepPaused = false) => {
@@ -362,7 +440,10 @@ export function UnitPage() {
     setNarratePaused(keepPaused)
     setNarratingText(null)
     narratingBlockRef.current = null
-    if (!keepPaused) setNarratingBlock(null)
+    if (!keepPaused) {
+      setNarratingBlock(null)
+      setNarrateOpen(false)
+    }
   }, [])
 
   /* Follow the spoken sentence itself, not just the section: find the block
@@ -381,6 +462,7 @@ export function UnitPage() {
   }, [narratingBlock, narratingText])
 
   const startNarrateAt = useCallback((chunkIndex: number, opts?: { rate?: number; voiceId?: string }) => {
+    userNarratedRef.current = true
     const rate = opts?.rate ?? narrateRate
     const voice = narratorVoices.find((v) => v.id === (opts?.voiceId ?? narrateVoiceId)) || activeNarrateVoice
     const cfgBase = loadNarratorConfig()
@@ -408,6 +490,7 @@ export function UnitPage() {
         setNarratingBlock(null)
         setNarratingText(null)
         narratingBlockRef.current = null
+        setNarrateOpen(false)
       },
     })
     setNarrateProgress({ index: chunkIndex, total: totalChunks })
@@ -421,6 +504,7 @@ export function UnitPage() {
   }, [narrating, narratePaused, narrateProgress.index, startNarrateAt, stopNarrate])
 
   const seekNarrate = useCallback((chunkIndex: number) => {
+    userNarratedRef.current = true
     const clamped = Math.max(0, Math.min(totalChunks - 1, chunkIndex))
     setNarrateProgress((p) => ({ ...p, index: clamped, total: totalChunks }))
     if (narrating) {
@@ -435,9 +519,10 @@ export function UnitPage() {
         narratingBlockRef.current = boundary.id
         setNarratingText(span?.text ?? null)
       }
+      saveNarratePosition(clamped)
       setNarratePaused(true)
     }
-  }, [narrating, startNarrateAt, totalChunks, allChunks, blockBoundaries])
+  }, [narrating, startNarrateAt, totalChunks, allChunks, blockBoundaries, saveNarratePosition])
 
   const nextSection = useCallback(() => {
     const cur = narrateProgress.index
@@ -464,6 +549,12 @@ export function UnitPage() {
     if (v) { const cfg = loadNarratorConfig(); saveNarratorConfig({ ...cfg, englishVoice: v } as any) }
     if (narrating) startNarrateAt(narrateProgress.index, { voiceId })
   }, [narrating, narrateProgress.index, startNarrateAt, narratorVoices])
+
+  useEffect(() => {
+    const active = narrating || narratePaused
+    document.body.classList.toggle('sh-narrating', active)
+    return () => { document.body.classList.remove('sh-narrating') }
+  }, [narrating, narratePaused])
 
   useEffect(() => () => { stopNarrateRef.current?.(); stopHadithAudio() }, [])
 
@@ -548,6 +639,15 @@ export function UnitPage() {
     ...sections.map((s) => ({ id: s.id, title: s.title, kind: s.kind })),
     ...(ld.quiz ? [{ id: 'lesson-check', title: 'Check your understanding', kind: 'check' as const }] : []),
   ]
+  const narrationSection = narratingBlock
+    ? Math.max(0, outline.findIndex((o) => o.id === narratingBlock) + 1)
+    : 0
+  const narrationStatus = narratingBlock && outline.length
+    ? `Section ${narrationSection} of ${outline.length}`
+    : (narratePaused ? 'Paused' : 'Preparing…')
+  const seekPercent = totalChunks > 1
+    ? Math.min(100, Math.max(0, (narrateProgress.index / (totalChunks - 1)) * 100))
+    : 0
 
   return (
     <div className={`islam-fade lesson-shell sh-lesson level-${level}${narrating ? ' is-narrating' : ''}`}>
@@ -950,24 +1050,31 @@ export function UnitPage() {
       {createPortal(
         <AnimatePresence>
           {(narrating || narratePaused) && (
-            <>
-              <div className="sh-narrate-backdrop" onClick={() => stopNarrate(false)} />
-              <motion.aside
-                className="sh-narrate-player sh-narrate-player-lesson"
-                initial={{ y: 40, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 40, opacity: 0 }}
-                transition={{ duration: 0.3 }}
-                aria-label="Lesson narration player"
-              >
-                <header className="sh-narrate-head">
-                  <span className="sh-narrate-live"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
-                  <strong>{narrateLabel || 'Lesson narration'}</strong>
-                  <button type="button" className="sh-narrate-close" onClick={() => stopNarrate(false)} aria-label="Close narration">
-                    <Icon name="close" size={17} />
-                  </button>
-                </header>
-                <div className="sh-narrate-body">
+            <motion.aside
+              className={`sh-narrate-player sh-narrate-player-lesson ${narrateOpen ? 'is-open' : 'is-mini'}`}
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ duration: 0.3 }}
+              aria-label="Lesson narration player"
+            >
+              {narrateOpen ? (
+                <div className="sh-narrate-panel">
+                  <header className="sh-narrate-head">
+                    <div className="sh-narrate-head-copy">
+                      <span className="sh-narrate-live" aria-live="polite"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
+                      <strong>{narrateLabel || 'Lesson narration'}</strong>
+                      <small>{narrationStatus} · {Math.min(narrateProgress.index + 1, totalChunks)} of {totalChunks}</small>
+                    </div>
+                    <div className="sh-narrate-head-actions">
+                      <button type="button" className="sh-narrate-icon-btn" onClick={() => setNarrateOpen(false)} aria-label="Minimise narration" title="Minimise">
+                        <Icon name="chevron-down" size={16} />
+                      </button>
+                      <button type="button" className="sh-narrate-icon-btn is-close" onClick={() => stopNarrate(false)} aria-label="Stop narration" title="Stop narration">
+                        <Icon name="close" size={15} />
+                      </button>
+                    </div>
+                  </header>
                   <div className="sh-narrate-seek">
                     <input
                       type="range"
@@ -976,16 +1083,18 @@ export function UnitPage() {
                       max={Math.max(0, totalChunks - 1)}
                       value={Math.min(narrateProgress.index, Math.max(0, totalChunks - 1))}
                       onChange={(e) => seekNarrate(Number(e.target.value))}
+                      style={{ background: `linear-gradient(90deg, #e8cf8c ${seekPercent}%, rgba(255,255,255,.16) ${seekPercent}%)` }}
                       aria-label="Narration position"
                     />
-                    <div className="sh-narrate-checkpoints" aria-hidden="true">
-                      {sectionCheckpoints.map((p, i) => (
+                    <div className="sh-narrate-checkpoints" aria-label="Jump to a section">
+                      {sectionCheckpoints.map((p) => (
                         <button
                           key={p.id}
                           type="button"
                           className={`sh-narrate-checkpoint${narratingBlock === p.id ? ' active' : ''}`}
                           style={{ left: `${(p.chunkIndex / Math.max(1, totalChunks - 1)) * 100}%` }}
                           title={p.label}
+                          aria-label={p.label}
                           onClick={() => { seekNarrate(p.chunkIndex); scrollToBlock(p.id, true) }}
                         >
                           <span />
@@ -993,39 +1102,69 @@ export function UnitPage() {
                       ))}
                     </div>
                   </div>
+                  <div className="sh-narrate-meta">
+                    <span>{narrationStatus}</span>
+                    <span>{Math.min(narrateProgress.index + 1, totalChunks)} of {totalChunks}</span>
+                    {offline && (
+                      <span className="sh-narrate-offline" title="Narration is saved on this device for offline listening">
+                        {offlinePct >= 100 ? 'Offline ready' : `Saving ${offlinePct}%`}
+                      </span>
+                    )}
+                  </div>
                   <p className="sh-narrate-text">
                     {narrating
-                      ? (userTouching ? 'Paused scrolling while you touch the page — the highlight keeps following the voice.' : 'Reading aloud. The highlighted section follows the voice.')
-                      : 'Paused. Press play to continue, or drag the slider to jump to a section.'}
+                      ? (userTouching ? 'Auto-scroll pauses while you read — the voice keeps going.' : 'The highlighted passage follows the voice.')
+                      : 'Paused. Play to continue, or jump to any section.'}
                   </p>
-                </div>
-                <div className="sh-narrate-controls">
-                  <button type="button" className="sh-narrate-ctrl" onClick={prevSection} aria-label="Previous section"><Icon name="chevron-left" size={16} /></button>
-                  <button type="button" className="sh-narrate-ctrl sh-narrate-ctrl-main" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
-                    <Icon name={narrating ? 'pause' : 'play'} size={18} />
-                  </button>
-                  <button type="button" className="sh-narrate-ctrl" onClick={nextSection} aria-label="Next section"><Icon name="chevron-right" size={16} /></button>
-                  <div className="sh-narrate-selects">
-                    <label className="sh-narrate-select">
-                      <span>Speed</span>
-                      <select value={String(narrateRate)} onChange={(e) => changeRate(Number(e.target.value))}>
-                        {[0.75, 1, 1.25, 1.5, 1.75].map((r) => <option key={r} value={r}>{r}×</option>)}
-                      </select>
-                    </label>
-                    <label className="sh-narrate-select">
-                      <span>Voice</span>
-                      <select value={narrateVoiceId} onChange={(e) => changeVoice(e.target.value)}>
-                        {narratorVoices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-                      </select>
-                    </label>
+                  <div className="sh-narrate-controls">
+                    <button type="button" className="sh-narrate-ctrl" onClick={prevSection} aria-label="Previous section"><Icon name="chevron-left" size={16} /></button>
+                    <button type="button" className="sh-narrate-ctrl sh-narrate-ctrl-main" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
+                      <Icon name={narrating ? 'pause' : 'play'} size={18} />
+                    </button>
+                    <button type="button" className="sh-narrate-ctrl" onClick={nextSection} aria-label="Next section"><Icon name="chevron-right" size={16} /></button>
+                    <div className="sh-narrate-selects">
+                      <label className="sh-narrate-select">
+                        <span>Speed</span>
+                        <select value={String(narrateRate)} onChange={(e) => changeRate(Number(e.target.value))}>
+                          {[0.75, 1, 1.25, 1.5, 1.75].map((r) => <option key={r} value={r}>{r}×</option>)}
+                        </select>
+                      </label>
+                      <label className="sh-narrate-select">
+                        <span>Voice</span>
+                        <select value={narrateVoiceId} onChange={(e) => changeVoice(e.target.value)}>
+                          {narratorVoices.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.label.replace(' (recommended)', ' ✦').split(' — ')[0]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
                   </div>
                 </div>
-                <div className="sh-narrate-actions">
-                  <span className="sh-narrate-count">{narratingBlock ? `Section ${Math.max(1, outline.findIndex((o) => o.id === narratingBlock) + 1)} of ${outline.length}` : (narratePaused ? 'Paused' : 'Preparing…')}</span>
-                  <span className="sh-narrate-count">{Math.min(narrateProgress.index + 1, totalChunks)}/{totalChunks}</span>
+              ) : (
+                <div className="sh-narrate-mini">
+                  <span className="sh-narrate-mini-progress" aria-hidden="true"><i style={{ width: `${seekPercent}%` }} /></span>
+                  <button type="button" className="sh-narrate-mini-title" onClick={() => setNarrateOpen(true)} aria-label="Open lesson narration player">
+                    <span className="sh-narrate-live"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
+                    <strong>{narrateLabel || 'Lesson narration'}</strong>
+                    <small>
+                      {narrationStatus}
+                      {offlinePct >= 100 ? ' · offline' : offlinePct > 0 ? ` · saving ${offlinePct}%` : ''}
+                    </small>
+                  </button>
+                  <button type="button" className="sh-narrate-mini-play" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
+                    <Icon name={narrating ? 'pause' : 'play'} size={18} />
+                  </button>
+                  <button type="button" className="sh-narrate-mini-expand" onClick={() => setNarrateOpen(true)} aria-label="Open narration player">
+                    <Icon name="chevron-up" size={15} />
+                  </button>
+                  <button type="button" className="sh-narrate-mini-close" onClick={() => stopNarrate(false)} aria-label="Stop narration">
+                    <Icon name="close" size={14} />
+                  </button>
                 </div>
-              </motion.aside>
-            </>
+              )}
+            </motion.aside>
           )}
         </AnimatePresence>,
         document.body,

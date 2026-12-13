@@ -198,3 +198,50 @@ class LessonQuizGradingTests(TestCase):
                          data=json.dumps({'answers': [0] * 16 + [1] * 4, 'question_ids': ids}),
                          content_type='application/json')
         self.assertTrue(r2.json()['passed'])
+
+
+class PlaybackPositionTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='qa-playback', email='qa-playback@namets.org', password='Correct-horse-9')
+        self.c = Client()
+        self.c.force_login(self.user)
+
+    def test_round_trip_position(self):
+        body = {
+            'medium': 'study',
+            'key': 'study-level-1/m01-what-is-islam',
+            'position': {'chunk': 17, 'section': 'lesson-sec-2', 'seconds': 42.5},
+        }
+        r = self.c.post('/api/v1/islam/playback/position',
+                        data=json.dumps(body), content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['saved'])
+        got = self.c.get('/api/v1/islam/playback/position',
+                         {'medium': 'study', 'key': body['key']}).json()
+        self.assertEqual(got['position']['position']['chunk'], 17)
+        self.assertEqual(got['position']['position']['section'], 'lesson-sec-2')
+
+    def test_upsert_keeps_one_row(self):
+        from .models import PlaybackPosition
+        for chunk in (2, 9):
+            self.c.post('/api/v1/islam/playback/position',
+                        data=json.dumps({
+                            'medium': 'hadith', 'key': 'bukhari:1',
+                            'position': {'chunk': chunk},
+                        }), content_type='application/json')
+        self.assertEqual(PlaybackPosition.objects.filter(
+            user=self.user, medium='hadith', key='bukhari:1').count(), 1)
+        row = PlaybackPosition.objects.get(user=self.user, medium='hadith', key='bukhari:1')
+        self.assertEqual(row.position['chunk'], 9)
+
+    def test_rejects_unknown_medium(self):
+        r = self.c.post('/api/v1/islam/playback/position',
+                        data=json.dumps({'medium': 'nope', 'key': 'x', 'position': {}}),
+                        content_type='application/json')
+        self.assertEqual(r.json().get('error'), 'invalid_medium_or_key')
+
+    def test_requires_auth(self):
+        anon = Client()
+        r = anon.get('/api/v1/islam/playback/position', {'medium': 'study', 'key': 'x'})
+        self.assertIn(r.status_code, (401, 403))

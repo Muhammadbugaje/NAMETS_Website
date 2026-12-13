@@ -29,6 +29,21 @@ export async function cachedAudioCount(urls: string[]): Promise<number> {
   }
 }
 
+/** Only the files that still need a network trip. */
+export async function uncachedAudioUrls(urls: string[]): Promise<string[]> {
+  if (typeof caches === 'undefined') return urls;
+  try {
+    const cache = await caches.open(AUDIO_CACHE);
+    const missing: string[] = [];
+    for (const u of urls) {
+      if (!(await cache.match(u, { ignoreVary: true }))) missing.push(u);
+    }
+    return missing;
+  } catch {
+    return urls;
+  }
+}
+
 /**
  * Download every ayah file for a surah so it plays offline. Requests go
  * through the service worker, which stores complete 200 responses.

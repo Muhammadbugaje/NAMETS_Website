@@ -309,6 +309,14 @@ export const apiIslam = {
   quranPosition: () => get<{ position: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown>; updated_at: string } | null }>('/islam/quran/position', true),
   quranPositionSave: (body: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown> }) =>
     post<{ saved: boolean; surah: number; ayah: number }>('/islam/quran/position', body),
+  playbackPosition: (medium: string, key: string) =>
+    get<{ position: { medium: string; key: string; position: Record<string, unknown>; updated_at: string } | null }>(
+      `/islam/playback/position?medium=${encodeURIComponent(medium)}&key=${encodeURIComponent(key)}`, true),
+  playbackSave: (body: { medium: string; key: string; position: Record<string, unknown> }) =>
+    post<{ saved: boolean; medium: string; key: string; updated_at: string }>('/islam/playback/position', body),
+  playbackRecent: (medium = '', limit = 20) =>
+    get<{ results: { medium: string; key: string; position: Record<string, unknown>; updated_at: string }[] }>(
+      `/islam/playback/recent?medium=${encodeURIComponent(medium)}&limit=${limit}`, true),
   memorizePlans: () => get<{ results: MemorizationPlan[] }>('/islam/memorize/plans', true),
   createMemorizationPlan: (body: { surah: number; pace?: string; days?: number; remind_time?: string }) =>
     post<MemorizationPlan>('/islam/memorize/plans', body),

@@ -805,6 +805,50 @@ class QuranListeningPosition(models.Model):
         return f'{self.user} · {self.surah}:{self.ayah}'
 
 
+class PlaybackPosition(models.Model):
+    """Last stop for any narrated medium (hadith, prophet story, study lesson).
+
+    The Qur'an keeps its richer ``QuranListeningPosition`` (surah/ayah/reciter
+    plus playback prefs). Everything else stores a small, medium-specific JSON
+    blob here so listening resumes on the exact passage, paragraph or chunk
+    the reader stopped at — on any device.
+    """
+    MEDIUM_HADITH = 'hadith'
+    MEDIUM_PROPHET = 'prophet'
+    MEDIUM_STUDY = 'study'
+    MEDIUM_SIRAH = 'sirah'
+    MEDIUM_CHOICES = [
+        (MEDIUM_HADITH, 'Hadith'),
+        (MEDIUM_PROPHET, 'Prophet story'),
+        (MEDIUM_STUDY, 'Study lesson'),
+        (MEDIUM_SIRAH, 'Sirah'),
+    ]
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+        related_name='playback_positions')
+    medium = models.CharField(max_length=16, choices=MEDIUM_CHOICES)
+    key = models.CharField(max_length=200)
+    position = models.JSONField(default=dict, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'medium', 'key'],
+                name='one_playback_position_per_medium_key'),
+        ]
+        indexes = [
+            models.Index(
+                fields=['user', 'medium', '-updated_at'],
+                name='islamcenter_user_id_2b6c7a_idx'),
+        ]
+
+    def __str__(self):
+        return f'{self.user} · {self.medium}:{self.key}'
+
+
 # ---------------------------------------------------------------------------
 # Hifz and plans
 # ---------------------------------------------------------------------------

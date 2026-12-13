@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
 import { apiIslam } from '../../lib/islam'
 import Icon from './Icon'
-import { ARABIC_VOICES, ENGLISH_VOICES, speakHadith, useNarrationVoices } from '../../lib/hadithAudio'
+import {
+  ARABIC_VOICES, ENGLISH_VOICES, chunksOf, narrationUrls, speakHadith,
+  useNarrationVoices,
+} from '../../lib/hadithAudio'
+import { prefetchAudio } from '../../lib/audioStore'
+import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
 
 const GRADE_CLASS: Record<string, string> = {
   sahih: 'grade-sahih',
@@ -346,88 +352,397 @@ export function HadithCollectionPage() {
 
 /* ----------------------------------------------------------------- detail */
 
-/** Browser-voice narration: Arabic, English, or both in sequence.
-    Uses the device's own Arabic/English voices (no audio files to host),
-    chunked into short utterances so long hadiths don't stall. */
-function HadithAudio({ arabic, english }: { arabic: string; english: string }) {
-  const [playing, setPlaying] = useState<'ar' | 'en' | 'both' | null>(null)
-  const [rate, setRate] = useState(1)
-  const [audioError, setAudioError] = useState('')
-  const { arabicVoice, englishVoice, setArabicId, setEnglishId } = useNarrationVoices()
-  const supported = true
-  const runRef = useRef(0)
+const HADITH_KIND_LABEL: Record<'ar' | 'en' | 'both', string> = {
+  ar: 'Arabic',
+  en: 'English',
+  both: 'Arabic then English',
+}
 
-  const stop = useCallback(() => {
-    runRef.current += 1
-    if (supported) window.speechSynthesis.cancel()
-    setPlaying(null)
-  }, [supported])
+/** Hadith narration on the same glass console as the Qur'an and stories.
+ *  Arabic then English, resumable mid-hadith, and pre-downloaded for
+ *  offline listening as soon as the entry opens. */
+function HadithAudio({
+  arabic, english, hadithKey, label,
+}: { arabic: string; english: string; hadithKey: string; label: string }) {
+  const { arabicVoice, englishVoice, setArabicId, setEnglishId } = useNarrationVoices()
+  const [kind, setKind] = useState<'ar' | 'en' | 'both'>('both')
+  const [rate, setRate] = useState(1)
+  const [playing, setPlaying] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [active, setActive] = useState(false)
+  const [open, setOpen] = useState(false)
+  const [view, setView] = useState<'player' | 'more'>('player')
+  const [position, setPosition] = useState(0)
+  const [total, setTotal] = useState(0)
+  const [audioError, setAudioError] = useState('')
+  const [offline, setOffline] = useState({ done: 0, total: 0 })
+  const [resume, setResume] = useState<{ kind: 'ar' | 'en' | 'both'; chunk: number; total: number } | null>(null)
+  const stopRef = useRef<(() => void) | null>(null)
+  const kindsRef = useRef({ kind, position, total })
+  kindsRef.current = { kind, position, total }
+
+  const metaTotal = useMemo(() => {
+    const ar = kind !== 'en' && arabic.trim() ? chunksOf(arabic, arabicVoice.maxChunk ?? 190).length : 0
+    const en = kind !== 'ar' && english.trim() ? chunksOf(english, englishVoice.maxChunk ?? 190).length : 0
+    return ar + en
+  }, [kind, arabic, english, arabicVoice, englishVoice])
+  const displayTotal = total || metaTotal || 1
+  const pct = Math.min(100, Math.round(((position + 1) / displayTotal) * 100))
+  const offlinePct = offline.total
+    ? Math.min(100, Math.round((offline.done / offline.total) * 100))
+    : 0
+
+  /* Download the whole hadith immediately, before anyone presses play. */
+  useEffect(() => {
+    const urls = [
+      ...narrationUrls(arabic, arabicVoice),
+      ...narrationUrls(english, englishVoice),
+    ]
+    if (!urls.length) return
+    let alive = true
+    setOffline({ done: 0, total: urls.length })
+    void prefetchAudio(urls, {
+      concurrency: 2,
+      onProgress: (p) => {
+        if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+      },
+    }).then((p) => {
+      if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+    })
+    return () => { alive = false }
+  }, [arabic, english, arabicVoice, englishVoice])
+
+  /* Restore the exact chunk this reader stopped on. */
+  useEffect(() => {
+    let alive = true
+    void loadPlayback('hadith', hadithKey).then((stop) => {
+      if (!alive || !stop) return
+      const savedKind = stop.position.kind
+      const savedChunk = Number(stop.position.chunk)
+      const savedTotal = Number(stop.position.total)
+      if (savedKind !== 'ar' && savedKind !== 'en' && savedKind !== 'both') return
+      if (!Number.isFinite(savedChunk) || savedChunk <= 0) return
+      setKind(savedKind)
+      setPosition(savedChunk)
+      setTotal(Number.isFinite(savedTotal) && savedTotal > 0 ? savedTotal : 0)
+      setResume({
+        kind: savedKind,
+        chunk: savedChunk,
+        total: Number.isFinite(savedTotal) ? savedTotal : 0,
+      })
+      setPaused(true)
+      setActive(true)
+    })
+    return () => { alive = false }
+  }, [hadithKey])
+
+  useEffect(() => {
+    if (!active) return
+    document.body.classList.add('hadith-console-open')
+    return () => document.body.classList.remove('hadith-console-open')
+  }, [active])
 
   useEffect(() => () => {
-    runRef.current += 1
-    if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-  }, [arabic, english])
+    stopRef.current?.()
+    flushPlayback('hadith', hadithKey)
+  }, [hadithKey])
 
-  if (!supported) return null
-
-  function play(kind: 'ar' | 'en' | 'both') {
-    stop()
-    setAudioError('')
-    window.setTimeout(() => {
-      setPlaying(kind)
-      speakHadith({
-        arabic, english, kind, rate, arabicVoice, englishVoice,
-        onDone: () => setPlaying(null),
-        onError: (msg) => setAudioError(msg),
-      })
-    }, 60)
+  function stopAudio(keepResume = true) {
+    stopRef.current?.()
+    stopRef.current = null
+    setPlaying(false)
+    setPaused(false)
+    if (keepResume) {
+      const current = kindsRef.current
+      setResume({ kind: current.kind, chunk: current.position, total: current.total })
+    }
+    flushPlayback('hadith', hadithKey)
   }
 
-  return (
-    <div className="hadith-audio" aria-label="Listen to this hadith">
-      <span className="hadith-audio-label">🎧 Listen</span>
-      <button type="button" className={`islam-btn ghost${playing === 'ar' ? ' active' : ''}`}
-              disabled={!arabic} onClick={() => (playing ? stop() : play('ar'))}>
-        {playing === 'ar' ? 'Stop' : 'Arabic'}
+  function start(nextKind: 'ar' | 'en' | 'both' = kind, from?: number) {
+    if (!arabic && !english) return
+    stopRef.current?.()
+    setAudioError('')
+    setKind(nextKind)
+    setView('player')
+    setActive(true)
+    setOpen(true)
+    setPlaying(true)
+    setPaused(false)
+    const saved = resume && resume.kind === nextKind ? resume.chunk : 0
+    const startChunk = Math.max(0, Math.floor(from ?? saved))
+    const run = speakHadith({
+      arabic, english, kind: nextKind, rate, arabicVoice, englishVoice,
+      startChunk,
+      onPosition: (index, count) => {
+        setPosition(index)
+        setTotal(count)
+        setResume({ kind: nextKind, chunk: index, total: count })
+        savePlayback('hadith', hadithKey, { kind: nextKind, chunk: index, total: count })
+      },
+      onDone: () => {
+        stopRef.current = null
+        setPlaying(false)
+        setPaused(false)
+        setResume(null)
+        setPosition(0)
+        setTotal(0)
+        flushPlayback('hadith', hadithKey)
+      },
+      onError: (msg) => setAudioError(msg),
+    })
+    stopRef.current = run
+  }
+
+  /* Speed/voice changes take effect immediately, from the same chunk. */
+  const lastRateRef = useRef(rate)
+  const lastVoiceRef = useRef(`${arabicVoice.id}:${englishVoice.id}`)
+  useEffect(() => {
+    if (lastRateRef.current === rate) return
+    lastRateRef.current = rate
+    if (playing) start(kind, position)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rate])
+  useEffect(() => {
+    const id = `${arabicVoice.id}:${englishVoice.id}`
+    if (lastVoiceRef.current === id) return
+    lastVoiceRef.current = id
+    if (playing) start(kind, position)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arabicVoice.id, englishVoice.id])
+
+  function pause() {
+    stopAudio(true)
+    setPaused(true)
+  }
+
+  function closeAll() {
+    stopAudio(true)
+    setActive(false)
+    setOpen(false)
+  }
+
+  const kindLabel = HADITH_KIND_LABEL[kind]
+  const resumeLabel = resume && resume.chunk > 0
+    ? `Resume at ${resume.chunk + 1}${resume.total ? `/${resume.total}` : ''}`
+    : 'Listen'
+
+  const mini = (
+    <div className="qc-collapsed">
+      <button type="button" className="qc-mini-title" onClick={() => setOpen(true)}
+              aria-label="Open the hadith narration player">
+        <strong>{label}</strong>
+        <small>{playing ? 'Narrating' : paused ? 'Paused' : 'Ready'} · chunk {position + 1} of {displayTotal}</small>
       </button>
-      {english && (
-        <button type="button" className={`islam-btn ghost${playing === 'en' ? ' active' : ''}`}
-                onClick={() => (playing ? stop() : play('en'))}>
-          {playing === 'en' ? 'Stop' : 'English'}
-        </button>
-      )}
-      {arabic && english && (
-        <button type="button" className={`islam-btn ghost${playing === 'both' ? ' active' : ''}`}
-                onClick={() => (playing ? stop() : play('both'))}>
-          {playing === 'both' ? 'Stop' : 'Arabic then English'}
-        </button>
-      )}
-      <label className="hadith-audio-rate">
-        Speed
-        <select value={rate} onChange={(e) => setRate(Number(e.target.value))} aria-label="Narration speed">
-          <option value={0.8}>0.8×</option>
-          <option value={1}>1×</option>
-          <option value={1.15}>1.15×</option>
-          <option value={1.3}>1.3×</option>
-        </select>
-      </label>
-      <span className="hadith-audio-note">Real Arabic voice narrates the Arabic — it works on iPhone too.</span>
-      <label className="hadith-audio-rate">
-        Arabic voice
-        <select value={arabicVoice.id} onChange={(e) => setArabicId(e.target.value)} aria-label="Arabic narration voice">
-          {ARABIC_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-        </select>
-      </label>
-      {english && (
-        <label className="hadith-audio-rate">
-          English voice
-          <select value={englishVoice.id} onChange={(e) => setEnglishId(e.target.value)} aria-label="English narration voice">
-            {ENGLISH_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-          </select>
-        </label>
-      )}
-      {audioError && <span className="hadith-audio-error" role="alert">{audioError}</span>}
+      <button type="button" className="qc-collapsed-play"
+              onClick={() => { if (playing) pause(); else start(kind, position) }}
+              aria-label={playing ? 'Pause narration' : 'Play narration'}>
+        <Icon name={playing ? 'pause' : 'play'} size={24} />
+      </button>
+      <button type="button" className="qc-expand" onClick={() => setOpen(true)}
+              aria-label="Open the player">
+        <Icon name="chevron-up" size={18} />
+      </button>
+      <span className="qc-mini-progress" aria-hidden="true"><i style={{ width: `${pct}%` }} /></span>
     </div>
+  )
+
+  const playerView = (
+    <div className="qc-view">
+      <div className="qc-head">
+        <button type="button" className="qc-title" onClick={() => setView('more')}
+                aria-label="Open narration settings">
+          <strong>{label}</strong>
+          <small>{kindLabel} · {arabicVoice.label.split('·')[0].trim()}</small>
+        </button>
+        <button type="button" className="qc-circle qc-collapse" aria-label="Collapse player"
+                onClick={() => setOpen(false)}>
+          <Icon name="chevron-down" size={19} />
+        </button>
+      </div>
+
+      <div className="qc-progress">
+        <input type="range" min={0} max={Math.max(0, displayTotal - 1)} step={1}
+               value={Math.min(position, Math.max(0, displayTotal - 1))}
+               onChange={(e) => start(kind, Number(e.target.value))}
+               aria-label="Narration position" />
+        <i style={{ width: `${pct}%` }} aria-hidden="true" />
+      </div>
+      <div className="qc-times">
+        <span>{pct}%</span>
+        <span>Chunk {position + 1} / {displayTotal}</span>
+        <span>{offlinePct >= 100 ? 'Offline ready' : offlinePct > 0 ? `Saving ${offlinePct}%` : 'Saving…'}</span>
+      </div>
+
+      <div className="qc-controls" role="group" aria-label="Narration controls">
+        <button type="button" className="qc-ctl" onClick={() => start(kind, Math.max(0, position - 1))}
+                disabled={position <= 0} aria-label="Previous chunk">
+          <Icon name="arrow-left" size={19} /><span>Prev</span>
+        </button>
+        <button type="button" className={`qc-ctl qc-ctl-speed${rate !== 1 ? ' is-alt' : ''}`}
+                onClick={() => setView('more')}
+                aria-label={`Narration speed ${rate}×. Open settings`}>
+          <b>{rate}×</b><span>Speed</span>
+        </button>
+        <button type="button" className="qc-play"
+                onClick={() => { if (playing) pause(); else start(kind, position) }}
+                aria-label={playing ? 'Pause narration' : 'Play narration'}>
+          <Icon name={playing ? 'pause' : 'play'} size={28} />
+        </button>
+        <button type="button" className="qc-ctl qc-ctl-stop" onClick={() => stopAudio(true)}
+                disabled={!playing && !paused} aria-label="Stop narration">
+          <Icon name="stop" size={17} /><span>Stop</span>
+        </button>
+        <button type="button" className="qc-ctl" onClick={() => setView('more')}
+                aria-label="More narration settings">
+          <Icon name="more" size={20} /><span>More</span>
+        </button>
+        <button type="button" className="qc-ctl"
+                onClick={() => start(kind, Math.min(displayTotal - 1, position + 1))}
+                disabled={position >= displayTotal - 1} aria-label="Next chunk">
+          <Icon name="arrow-right" size={19} /><span>Next</span>
+        </button>
+      </div>
+      {audioError && <p className="qc-error" role="alert">{audioError}</p>}
+    </div>
+  )
+
+  const moreView = (
+    <div className="qc-view qc-more">
+      <div className="qc-head">
+        <button type="button" className="qc-circle" aria-label="Back to the player"
+                onClick={() => setView('player')}>
+          <Icon name="arrow-left" size={18} />
+        </button>
+        <div className="qc-head-body">
+          <strong>Narration settings</strong>
+          <span>{kindLabel} · {rate}× · saved offline automatically</span>
+        </div>
+        <button type="button" className="qc-circle qc-collapse" aria-label="Collapse player"
+                onClick={() => setOpen(false)}>
+          <Icon name="chevron-down" size={19} />
+        </button>
+      </div>
+      <div className="qc-more-scroll">
+        <section className="qc-section qc-speed-section">
+          <h4>Narration speed <b>{rate}×</b></h4>
+          <input type="range" className="quran-speed-range qc-speed-slider" min={0.5} max={2}
+                 step={0.05} value={rate}
+                 onChange={(e) => setRate(Number(e.target.value))}
+                 aria-label="Narration speed" />
+          <div className="qc-seg qc-seg-wrap" role="group" aria-label="Speed presets" style={{ marginTop: 8 }}>
+            {([[0.8, 'Gentle'], [1, 'Measured'], [1.15, 'Storyteller'], [1.3, 'Brisk']] as const).map(([r, l]) => (
+              <button key={r} type="button" aria-pressed={Math.abs(rate - r) < 0.03}
+                      className={Math.abs(rate - r) < 0.03 ? 'active' : ''}
+                      onClick={() => setRate(r)}>{l}</button>
+            ))}
+          </div>
+        </section>
+
+        <section className="qc-section">
+          <h4>What to narrate</h4>
+          <div className="qc-seg qc-seg-wrap" role="group" aria-label="Narration language">
+            {(['both', 'ar', 'en'] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={kind === k}
+                      className={kind === k ? 'active' : ''}
+                      disabled={k === 'ar' && !arabic || k === 'en' && !english}
+                      onClick={() => { setKind(k); if (playing) start(k, 0) }}>
+                {HADITH_KIND_LABEL[k]}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="qc-section">
+          <h4>Arabic voice</h4>
+          <select className="qc-select" value={arabicVoice.id}
+                  onChange={(e) => setArabicId(e.target.value)}
+                  aria-label="Arabic narration voice">
+            {ARABIC_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+          </select>
+        </section>
+
+        {english && (
+          <section className="qc-section">
+            <h4>English voice</h4>
+            <select className="qc-select" value={englishVoice.id}
+                    onChange={(e) => setEnglishId(e.target.value)}
+                    aria-label="English narration voice">
+              {ENGLISH_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+            </select>
+          </section>
+        )}
+
+        <section className="qc-section">
+          <h4>Offline</h4>
+          <div className="qc-seg qc-seg-wrap">
+            <button type="button" disabled aria-pressed={offlinePct >= 100}>
+              <Icon name="download" size={13} />{' '}
+              {offlinePct >= 100 ? 'Saved on this device' : `Saving ${offlinePct}%`}
+            </button>
+          </div>
+          <p className="qc-note" style={{ textAlign: 'left', marginTop: 8 }}>
+            The whole hadith downloads in the background as soon as it opens. Once the
+            bar reaches 100% it plays with no connection.
+          </p>
+        </section>
+
+        <div className="qc-more-actions">
+          <button type="button" className="islam-btn ghost"
+                  onClick={() => { setView('player'); setOpen(false) }}>
+            <Icon name="book-open" size={14} /> Back to the hadith
+          </button>
+          <button type="button" className="islam-btn ghost" onClick={closeAll}>
+            <Icon name="close" size={14} /> Close player
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <>
+      <div className="hadith-audio" aria-label="Listen to this hadith">
+        <span className="hadith-audio-label"><Icon name="volume" size={14} /> Listen</span>
+        <button type="button" className="islam-btn primary"
+                onClick={() => { if (playing) pause(); else start(kind, resume?.chunk ?? 0) }}>
+          <Icon name={playing ? 'pause' : 'play'} size={14} />
+          {playing ? 'Pause' : resumeLabel}
+        </button>
+        <button type="button" className={`islam-btn ghost${kind === 'ar' ? ' active' : ''}`}
+                disabled={!arabic}
+                onClick={() => start('ar', 0)}>Arabic</button>
+        {english && (
+          <button type="button" className={`islam-btn ghost${kind === 'en' ? ' active' : ''}`}
+                  onClick={() => start('en', 0)}>English</button>
+        )}
+        {arabic && english && (
+          <button type="button" className={`islam-btn ghost${kind === 'both' ? ' active' : ''}`}
+                  onClick={() => start('both', 0)}>Arabic then English</button>
+        )}
+        {active && (
+          <button type="button" className="islam-btn ghost" onClick={() => { setActive(true); setOpen(true) }}>
+            <Icon name="sliders" size={14} /> Player
+          </button>
+        )}
+        <span className="hadith-audio-note">
+          Real Arabic voice · saves for offline automatically · resumes where you stopped.
+        </span>
+        {audioError && !active && <span className="hadith-audio-error" role="alert">{audioError}</span>}
+      </div>
+
+      {active && createPortal(
+        <div className={`quran-console hadith-console${open ? ' is-open' : ''}`}
+             role="region" aria-label="Hadith narration player">
+          {open ? (
+            <div className="qc-panel">
+              {view === 'player' ? playerView : moreView}
+            </div>
+          ) : mini}
+        </div>,
+        document.body,
+      )}
+    </>
   )
 }
 
@@ -578,7 +893,12 @@ export function HadithDetailPage() {
         )}
         {!enMatn && <p className="translation muted">English translation coming soon for this entry.</p>}
 
-        <HadithAudio arabic={arMatn} english={enMatn} />
+        <HadithAudio
+          arabic={arMatn}
+          english={enMatn}
+          hadithKey={`${h.collection}:${h.number}`}
+          label={`${h.collection_name} #${h.number}`}
+        />
 
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--is-border)' }}>
           <button type="button" className="islam-btn ghost" onClick={copy}>

@@ -2,7 +2,15 @@
 .pws { isolation:isolate; }
 .pws * { box-sizing:border-box; }
 .pws :focus-visible { outline:2px solid #e4cf95; outline-offset:3px; }
-.pws .pws-preview { max-height:min(68vh,720px);overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(216,194,138,.35) transparent;overscroll-behavior:contain; }
+.pws .pws-preview { overscroll-behavior:contain; }
+.pws-preview-scroll {
+  max-height:min(30vh,300px); overflow-y:auto; overscroll-behavior:contain;
+  padding-right:5px; margin-right:-3px;
+  -webkit-overflow-scrolling:touch;
+  scrollbar-width:thin; scrollbar-color:rgba(216,194,138,.35) transparent;
+}
+.pws-preview-scroll::-webkit-scrollbar { width:5px; }
+.pws-preview-scroll::-webkit-scrollbar-thumb { background:rgba(216,194,138,.3); border-radius:3px; }
 .pws .pws-preview-title { align-items:center; }
 .pws .pws-preview-title .pws-honorific { font-family:inherit;font-size:.34em;letter-spacing:.03em;color:rgba(242,239,226,.55);font-style:normal; }
 .pws .pws-preview-title > span[dir="rtl"] { display:inline-flex;align-items:baseline;gap:7px; }
@@ -81,8 +89,9 @@ html[data-theme='dark'] .pws-credits { background:rgba(13,17,15,.96);color:#f4f0
 
 @media (max-width:900px) {
   .pws .pws-preview-chips { display:flex; }
-  .pws .pws-preview-wrap { left:12px;right:12px;bottom:12px;transform:none;width:auto; }
-  .pws .pws-preview { max-height:54vh; }
+  .pws .pws-preview-wrap,
+  .pws .pws-preview-wrap.is-expanded { left:12px;right:12px;bottom:calc(12px + var(--pws-lift,0px));transform:none;width:auto; }
+  .pws-preview-scroll { max-height:min(34vh,320px); }
   .pws-tool span { display:none; }
   .pws-select span { display:none; }
   .pws-source-note { display:none; }
@@ -112,18 +121,46 @@ html[data-theme='dark'] .pws-credits { background:rgba(13,17,15,.96);color:#f4f0
   .pws-scene-veil { transition: none; }
 }
 
-/* Preview card can fold down to its headline so the 3D scene is unobstructed. */
+/* Preview card can fold down to its headline so the 3D scene is unobstructed.
+   A slim grab handle lets the reader lift it clear of the tree entirely. */
 .pws-preview-head { align-items: flex-start; }
-.pws-preview-head-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.pws-preview-head-right { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; }
+.pws .pws-preview.is-collapsed .pws-preview-chapters { display: none; }
 .pws-preview-toggle {
-  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
-  border-radius: 50%; cursor: pointer; color: rgba(242,239,226,.72);
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.16);
+  height: 28px; flex: none; display: inline-flex; align-items: center; gap: 3px;
+  padding: 0 9px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 9px; font-weight: 850; letter-spacing: .07em; text-transform: uppercase;
+  color: rgba(242,239,226,.78);
+  background: rgba(255,255,255,.07);
+  border: 1px solid rgba(255,255,255,.17);
   transition: color .2s ease, border-color .2s ease, background .2s ease;
 }
 .pws-preview-toggle:hover { color: #f7f1dc; border-color: rgba(216,194,138,.5); background: rgba(216,194,138,.12); }
-.pws-preview-toggle:focus-visible { outline: 2px solid #d8c28a; outline-offset: 2px; }
+.pws-preview-toggle:focus-visible,
+.pws-preview-close:focus-visible,
+.pws-preview-grab:focus-visible { outline: 2px solid #d8c28a; outline-offset: 2px; }
+.pws-preview-close {
+  width: 28px; height: 28px; flex: none; display: grid; place-items: center;
+  padding: 0; border-radius: 50%; cursor: pointer; color: rgba(242,239,226,.72);
+  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.16);
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.pws-preview-close:hover { color: #ffd9d1; border-color: rgba(223,123,108,.5); background: rgba(192,57,43,.2); }
+.pws-preview-grab {
+  position: absolute; top: -12px; left: 50%; transform: translateX(-50%);
+  z-index: 3; width: 64px; height: 26px; padding: 0; border: 0;
+  display: grid; place-items: center; background: transparent;
+  cursor: grab; touch-action: none;
+}
+.pws-preview-grab span {
+  width: 36px; height: 4px; border-radius: 999px;
+  background: rgba(242,239,226,.24); box-shadow: 0 1px 4px rgba(0,0,0,.25);
+  transition: background .18s ease, width .18s ease;
+}
+.pws-preview-grab:hover span,
+.pws-preview.is-dragging .pws-preview-grab span { width: 44px; background: rgba(232,207,140,.72); }
+.pws-preview.is-dragging .pws-preview-grab { cursor: grabbing; }
+.pws-preview.is-dragging { user-select: none; }
 
 /* The world is a full-screen modal; the site-wide guide bubble would sit on
    top of the story card, so park it while the stage is open. */

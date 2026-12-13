@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import gsap from 'gsap'
 import { Link, useParams } from 'react-router-dom'
-import { ENGLISH_VOICES, speakHadith, stopHadithAudio } from '../../lib/hadithAudio'
+import { ENGLISH_VOICES, narrationUrls, speakHadith, stopHadithAudio } from '../../lib/hadithAudio'
+import { prefetchAudio } from '../../lib/audioStore'
+import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
 import { startAmbience } from './ambience'
 import { loadProgress, loadStory, saveProgress, type ProphetStory, type StoryChapter } from './storyLoader'
 import { assetUrl } from './storyLoader'
@@ -98,20 +100,67 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   const [dockOpen, setDockOpen] = useState(false)
   const [dockView, setDockView] = useState<'player' | 'more'>('player')
   const [artCopied, setArtCopied] = useState(false)
+  const [offline, setOffline] = useState<{ done: number; total: number }>({ done: 0, total: 0 })
+  const userMovedRef = useRef(false)
 
   const chapter: StoryChapter = story.chapters[chapterIdx]
   const para = chapter?.paragraphs[paraIdx] ?? null
+  const offlinePct = offline.total
+    ? Math.min(100, Math.round((offline.done / offline.total) * 100))
+    : 0
   const sleepRef = useRef(sleep)
   const advanceTimer = useRef<number | null>(null)
 
   useEffect(() => { sleepRef.current = sleep }, [sleep])
 
-  // persist position
+  // persist position locally + in the database
   useEffect(() => {
     if (chapterIdx >= 0 && chapterIdx < story.chapters.length) {
       saveProgress(story.slug, chapterIdx, paraIdx, chapterIdx)
+      savePlayback('prophet', story.slug, { chapter: chapterIdx, paragraph: paraIdx })
     }
   }, [story.slug, chapterIdx, paraIdx])
+
+  useEffect(() => () => flushPlayback('prophet', story.slug), [story.slug])
+
+  /* A newer stop from another device wins — but never yank the page after
+   * the reader has already moved. */
+  useEffect(() => {
+    let alive = true
+    void loadPlayback('prophet', story.slug).then((stop) => {
+      if (!alive || !stop || userMovedRef.current) return
+      const local = loadProgress(story.slug)
+      if (local && stop.updatedAt <= local.updatedAt + 1000) return
+      const nextChapter = Math.max(0, Math.min(story.chapters.length - 1,
+        Math.floor(Number(stop.position.chapter) || 0)))
+      const paras = story.chapters[nextChapter]?.paragraphs.length ?? 1
+      const nextPara = Math.max(0, Math.min(paras - 1,
+        Math.floor(Number(stop.position.paragraph) || 0)))
+      setChapterIdx(nextChapter)
+      setParaIdx(nextPara)
+    })
+    return () => { alive = false }
+  }, [story.slug, story.chapters])
+
+  /* Save the current and next chapter for offline listening as soon as the
+   * story opens. Runs behind the reader, never blocking the page. */
+  useEffect(() => {
+    const chapters = [story.chapters[chapterIdx], story.chapters[chapterIdx + 1]].filter(Boolean)
+    const urls = chapters.flatMap((ch) => ch.paragraphs.flatMap((p) =>
+      p.en ? narrationUrls(p.en, cfg.englishVoice) : []))
+    if (!urls.length) return
+    let alive = true
+    setOffline({ done: 0, total: urls.length })
+    void prefetchAudio(urls, {
+      concurrency: 2,
+      onProgress: (p) => {
+        if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+      },
+    }).then((p) => {
+      if (alive) setOffline({ done: p.done + p.failed, total: p.total })
+    })
+    return () => { alive = false }
+  }, [story, chapterIdx, cfg.englishVoice])
 
   // ambient for the current scene
   useEffect(() => {
@@ -190,6 +239,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
 
   const goChapter = useCallback((i: number) => {
     if (i < 0 || i >= story.chapters.length) return
+    userMovedRef.current = true
     setChapterIdx(i)
     setParaIdx(0)
   }, [story.chapters.length])
@@ -197,6 +247,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   /** Step a passage, crossing chapter boundaries in either direction. */
   const jumpPassage = useCallback((delta: number) => {
     if (!chapter) return
+    userMovedRef.current = true
     const next = paraIdx + delta
     if (next >= 0 && next < chapter.paragraphs.length) { setParaIdx(next); return }
     if (next < 0 && chapterIdx > 0) {
@@ -273,7 +324,10 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
       <div className="qc-progress">
         <input type="range" min={1} max={Math.max(1, paraCount)} step={1}
                value={paraIdx + 1}
-               onChange={(e) => setParaIdx(Number(e.target.value) - 1)}
+               onChange={(e) => {
+                 userMovedRef.current = true
+                 setParaIdx(Number(e.target.value) - 1)
+               }}
                aria-label="Seek to passage" />
         <i style={{ width: `${currentRatio * 100}%` }} aria-hidden="true" />
       </div>
@@ -311,6 +365,13 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
           <Icon name="arrow-right" size={19} /><span>Next</span>
         </button>
       </div>
+      {offline.total > 0 && (
+        <p className="qc-note">
+          {offlinePct >= 100
+            ? 'This chapter is saved for offline listening.'
+            : `Saving this chapter for offline… ${offlinePct}%`}
+        </p>
+      )}
     </motion.div>
   )
 
