@@ -68,6 +68,12 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
   const [serverFeatures,setServerFeatures] = useState<Record<string,boolean|string|null>>({})
   const [creditsOpen, setCreditsOpen] = useState(false); const [credits,setCredits]=useState<ProphetCredit[]>([]);const [creditsLoading,setCreditsLoading]=useState(false);const [creditsError,setCreditsError]=useState('')
   const [story, setStory] = useState<ProphetStory | null>(null); const [chapterIdx,setChapterIdx]=useState(0); const [progressError,setProgressError]=useState(''); const [completed,setCompleted]=useState<string[]>(readCompleted); const [savingProgress,setSavingProgress]=useState(false); const [sceneDoneNotice,setSceneDoneNotice]=useState('')
+  const [sceneVeil,setSceneVeil]=useState(false)
+  // On phones the preview card would cover the whole diorama, so it opens as
+  // a headline and the reader can unfold the chapters when they want them.
+  const [previewCollapsed,setPreviewCollapsed]=useState(() =>
+    typeof window !== 'undefined' && window.innerWidth < 700,
+  )
   const introTimerRef = useRef<number|null>(null); const handleRef = useRef<WorldHandle | null>(null)
 
   const selectedIdx = useMemo(
@@ -81,6 +87,9 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    // The global guide dock sits above the WebGL stage and covers the story
+    // card on phones; the world is a modal, so park it while we are inside.
+    document.body.classList.add('pws-open')
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
       if (e.key === 'ArrowRight') setSelected((s) => {
@@ -95,6 +104,7 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
     window.addEventListener('keydown', onKey)
     return () => {
       document.body.style.overflow = prev
+      document.body.classList.remove('pws-open')
       window.removeEventListener('keydown', onKey)
     }
   }, [onClose])
@@ -131,6 +141,16 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
     if (!ready) return
     handleRef.current?.setWeather(weather)
   }, [weather, ready])
+
+  /* A short gold-dust veil covers the collapse/hold/rebuild of the outgoing
+     and incoming prophet stations, so the environment change reads as one
+     cinematic breath rather than a pop. */
+  useEffect(() => {
+    if (!ready || !selected || reducedMotion) { setSceneVeil(false); return }
+    setSceneVeil(true)
+    const timer = window.setTimeout(() => setSceneVeil(false), 2100)
+    return () => window.clearTimeout(timer)
+  }, [selected, ready, reducedMotion])
 
   const sceneKind = selected === 'nuh'
     ? 'flood'
@@ -204,6 +224,7 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
         />
         <div className="pws-vignette" aria-hidden="true" />
         <div className="pws-grain" aria-hidden="true" />
+        <div className={`pws-scene-veil${sceneVeil ? ' is-on' : ''}`} aria-hidden="true" />
       </div>
 
       {/* ---------------------------------------------------------- top bar */}
@@ -248,14 +269,14 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
             <Icon name="wave" size={16} />
             <span>{weather ? 'Weather' : 'Calm'}</span>
           </button>
-          <label className="pws-select" title="Rendering quality"><span>Quality</span><select aria-label="Rendering quality" value={quality} disabled={serverFeatures['islam.3d_quality_override']==='low'||serverFeatures['islam.3d_quality_override']==='medium'||serverFeatures['islam.3d_quality_override']==='high'} onChange={e=>{if(serverFeatures['islam.3d_quality_override'])return;const v=e.target.value;if(v==='low'||v==='medium'||v==='high'){setQuality(v);try{localStorage.setItem('namets:prophet-world-quality',v)}catch{/* blocked */}}}}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
-          <button type="button" className={`pws-tool${reducedMotion?' is-on':''}`} onClick={()=>setReducedMotion(v=>!v)} aria-pressed={reducedMotion} title="Reduced motion"><span>Motion</span></button>
-          <button type="button" className={`pws-tool${ambientOnly?' is-on':''}`} onClick={()=>setAmbientOnly(v=>!v)} aria-pressed={ambientOnly} title="Ambient only; no extra sound accents"><span>Ambient</span></button>
+          <label className="pws-select pws-quality" title="Rendering quality"><span>Quality</span><select aria-label="Rendering quality" value={quality} disabled={serverFeatures['islam.3d_quality_override']==='low'||serverFeatures['islam.3d_quality_override']==='medium'||serverFeatures['islam.3d_quality_override']==='high'} onChange={e=>{if(serverFeatures['islam.3d_quality_override'])return;const v=e.target.value;if(v==='low'||v==='medium'||v==='high'){setQuality(v);try{localStorage.setItem('namets:prophet-world-quality',v)}catch{/* blocked */}}}}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+          <button type="button" className={`pws-tool pws-tool-secondary${reducedMotion?' is-on':''}`} onClick={()=>setReducedMotion(v=>!v)} aria-pressed={reducedMotion} aria-label="Reduced motion" title="Reduced motion"><Icon name="sliders" size={16} /><span>Motion</span></button>
+          <button type="button" className={`pws-tool pws-tool-secondary${ambientOnly?' is-on':''}`} onClick={()=>setAmbientOnly(v=>!v)} aria-pressed={ambientOnly} aria-label="Ambient only; no extra sound accents" title="Ambient only; no extra sound accents"><Icon name="wave" size={16} /><span>Ambient</span></button>
           <button type="button" className="pws-tool pws-tool-icon pws-reset" onClick={() => handleRef.current?.resetView()} title="Reset the view" aria-label="Reset the view">
             <Icon name="compass" size={17} />
           </button>
           <button type="button" className="pws-tool pws-tool-icon pws-reset" onClick={replayIntro} disabled={serverFeatures['islam.3d_intro']===false} title="Replay intro" aria-label="Replay intro"><Icon name="play" size={15} /></button>
-          <button type="button" className={`pws-tool${creditsOpen?' is-on':''}`} onClick={()=>setCreditsOpen(v=>!v)} aria-pressed={creditsOpen} title="Credits and sources"><span>Credits</span></button>
+          <button type="button" className={`pws-tool pws-tool-credits${creditsOpen?' is-on':''}`} onClick={()=>setCreditsOpen(v=>!v)} aria-pressed={creditsOpen} aria-label="Credits and sources" title="Credits and sources"><Icon name="info" size={16} /><span>Credits</span></button>
           <button type="button" className="pws-close" onClick={onClose} title="Leave the world" aria-label="Close the 3D world">
             <Icon name="close" size={18} />
           </button>
@@ -321,28 +342,44 @@ export default function WorldStage({ onClose, initialSlug }: Props) {
                   {prophet.order} of 25 · {prophet.relation}
                   {prophet.ululAzm ? ' · Ulul ʿAzm ✦' : ''}
                 </span>
-                <span className="pws-preview-chapters">{chapterCount} chapters · {meta.totalMinutes} min</span>
+                <span className="pws-preview-head-right">
+                  <span className="pws-preview-chapters">{chapterCount} chapters · {meta.totalMinutes} min</span>
+                  <button
+                    type="button"
+                    className="pws-preview-toggle"
+                    onClick={() => setPreviewCollapsed((v) => !v)}
+                    aria-expanded={!previewCollapsed}
+                    aria-label={previewCollapsed ? 'Show story details' : 'Hide story details'}
+                    title={previewCollapsed ? 'Show story details' : 'Hide story details'}
+                  >
+                    <Icon name={previewCollapsed ? 'chevron-up' : 'chevron-down'} size={15} />
+                  </button>
+                </span>
               </div>
               <h2 className="pws-preview-title">
                 {prophet.name_en} <span className="pws-honorific">{honorific}</span>
                 <span dir="rtl">{prophet.name_ar} <em>{arHonorific}</em></span>
               </h2>
               <p className="pws-preview-tagline">{prophet.tagline}</p>
-              <div className="pws-chapter-nav" aria-label="Story chapters">
-                {Array.from({length:chapterCount},(_,i)=><button type="button" key={i} className={i===chapterIdx?'is-active':''} onClick={()=>setChapterIdx(i)} aria-pressed={i===chapterIdx}><span>{String(i+1).padStart(2,'0')}</span>{chapters[i]?.title ?? meta.chapters[i]?.title ?? `Chapter ${i+1}`}</button>)}
-              </div>
-              <div className="pws-chapter-copy"><strong>{activeChapterTitle}</strong><p>{activeChapterSummary}</p></div>
-              <div className="pws-source-row"><span className="pws-source-label" data-kind={sourceKinds(chapter)[0]}>{source}</span><span className="pws-source-note">[Q] Qur'an · [H] Hadith · [T] Tradition</span></div>
-              <div className="pws-preview-chips pws-verse-chips"><span className="islam-chip gold">{prophet.scenes?.[0]?.caption || prophet.sceneTitle}</span>{verses.length ? verses.map(v=><span className="islam-chip" key={v}>{v}</span>) : <span className="islam-chip">{source}</span>}</div>
-              {sourceNote ? <p className="pws-source-note pws-source-detail">{sourceNote}</p> : null}
-              <div className="pws-preview-actions">
-                <Link to={`/islam/prophets/${prophet.slug}`} className="islam-btn primary"><Icon name="play" size={15} /> Open the full story</Link>
-                <Link to={certificationLink} className="islam-btn ghost"><Icon name="graduation" size={15} /> Take the quiz</Link>
-                <button type="button" className="islam-btn ghost" onClick={()=>{const i=ORDERED.findIndex(p=>p.slug===prophet.slug);pick(ORDERED[(i+1)%ORDERED.length].slug)}}>Next prophet <Icon name="arrow-right" size={14} /></button>
-              </div>
-              {serverFeatures['islam.3d_garden_hunt']===true ? <button type="button" className="pws-garden-hunt" onClick={()=>setHiddenFound(handleRef.current?.revealHidden()??false)}>{hiddenFound?'Hidden detail found ✓':'Garden hunt — reveal hidden detail'}</button> : null}
-              <div className="pws-progress-row"><button type="button" className={sceneDone?'is-done':''} disabled={savingProgress} onClick={markSceneDone}>{savingProgress?'Saving…':sceneDone?'Scene studied ✓':'Mark scene studied'}</button><span>{completed.length}/{ORDERED.length} scenes on this device</span><Link to="/islam/learn/study-level-5">Level 5 certification →</Link></div>
-              {progressError ? <p className="pws-progress-message is-error" role="alert">{progressError}</p> : sceneDoneNotice ? <p className="pws-progress-message" role="status">{sceneDoneNotice}</p> : null}
+              {!previewCollapsed && (
+                <>
+                  <div className="pws-chapter-nav" aria-label="Story chapters">
+                    {Array.from({length:chapterCount},(_,i)=><button type="button" key={i} className={i===chapterIdx?'is-active':''} onClick={()=>setChapterIdx(i)} aria-pressed={i===chapterIdx}><span>{String(i+1).padStart(2,'0')}</span>{chapters[i]?.title ?? meta.chapters[i]?.title ?? `Chapter ${i+1}`}</button>)}
+                  </div>
+                  <div className="pws-chapter-copy"><strong>{activeChapterTitle}</strong><p>{activeChapterSummary}</p></div>
+                  <div className="pws-source-row"><span className="pws-source-label" data-kind={sourceKinds(chapter)[0]}>{source}</span><span className="pws-source-note">[Q] Qur'an · [H] Hadith · [T] Tradition</span></div>
+                  <div className="pws-preview-chips pws-verse-chips"><span className="islam-chip gold">{prophet.scenes?.[0]?.caption || prophet.sceneTitle}</span>{verses.length ? verses.map(v=><span className="islam-chip" key={v}>{v}</span>) : <span className="islam-chip">{source}</span>}</div>
+                  {sourceNote ? <p className="pws-source-note pws-source-detail">{sourceNote}</p> : null}
+                  <div className="pws-preview-actions">
+                    <Link to={`/islam/prophets/${prophet.slug}`} className="islam-btn primary"><Icon name="play" size={15} /> Open the full story</Link>
+                    <Link to={certificationLink} className="islam-btn ghost"><Icon name="graduation" size={15} /> Take the quiz</Link>
+                    <button type="button" className="islam-btn ghost" onClick={()=>{const i=ORDERED.findIndex(p=>p.slug===prophet.slug);pick(ORDERED[(i+1)%ORDERED.length].slug)}}>Next prophet <Icon name="arrow-right" size={14} /></button>
+                  </div>
+                  {serverFeatures['islam.3d_garden_hunt']===true ? <button type="button" className="pws-garden-hunt" onClick={()=>setHiddenFound(handleRef.current?.revealHidden()??false)}>{hiddenFound?'Hidden detail found ✓':'Garden hunt — reveal hidden detail'}</button> : null}
+                  <div className="pws-progress-row"><button type="button" className={sceneDone?'is-done':''} disabled={savingProgress} onClick={markSceneDone}>{savingProgress?'Saving…':sceneDone?'Scene studied ✓':'Mark scene studied'}</button><span>{completed.length}/{ORDERED.length} scenes on this device</span><Link to="/islam/learn/study-level-5">Level 5 certification →</Link></div>
+                  {progressError ? <p className="pws-progress-message is-error" role="alert">{progressError}</p> : sceneDoneNotice ? <p className="pws-progress-message" role="status">{sceneDoneNotice}</p> : null}
+                </>
+              )}
             </motion.article>
           ) : (
             <motion.div

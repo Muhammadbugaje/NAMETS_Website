@@ -10,7 +10,7 @@ registrations) is never mirrored into the shared cache.
 """
 from django.apps import apps
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import post_delete, post_migrate, post_save
 
 from core.supabase_cache import queue_refresh
 
@@ -114,8 +114,31 @@ def _on_model_change(sender, instance, **kwargs):
     transaction.on_commit(lambda: queue_refresh(keys))
 
 
+def _refresh_home_after_migrate(sender, **kwargs):
+    """After a deploy's migrations land, rewrite the shared home payload.
+
+    Data migrations update rows with ``QuerySet.update()``, which fires no
+    post_save signal, so the Supabase ``home`` row would otherwise serve the
+    previous hero copy until its six-hour repair refresh. The migration has
+    committed by the time post_migrate fires, so an in-process fetch sees the
+    new rows. No-op when the service-role key is absent (local dev/tests).
+    """
+    if getattr(sender, 'label', '') != 'core':
+        return
+    try:
+        from core.supabase_cache import refresh_key
+        refresh_key('home', '/api/v1/home')
+    except Exception:
+        pass
+
+
 def connect_cache_signals():
     """Connect save/delete receivers once, at app-ready time."""
+    post_migrate.connect(
+        _refresh_home_after_migrate,
+        dispatch_uid='namets-cache-refresh-home-post-migrate',
+        weak=False,
+    )
     wanted = set(MODEL_KEYS)
     for model in apps.get_models():
         label = f'{model._meta.app_label}.{model._meta.model_name}'

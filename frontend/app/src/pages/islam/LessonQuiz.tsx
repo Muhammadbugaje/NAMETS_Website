@@ -19,12 +19,10 @@ interface Props {
 }
 
 const DIFFICULTY_LABEL: Record<string, string> = {
-  easy: 'Easy · 10 questions',
-  medium: 'Intermediate · 15 questions',
-  hard: 'Hard · 25 questions',
+  easy: 'Easy',
+  medium: 'Intermediate',
+  hard: 'Hard',
 }
-
-const PASS_MARK = 65
 
 export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
   const { user, ready } = useAuth()
@@ -65,6 +63,9 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
       const r = await apiIslam.submitQuiz(started.quiz_id, answers, started.question_ids)
       setResult(r)
       if (r.passed) {
+        window.dispatchEvent(new CustomEvent('namets:unit-completed', {
+          detail: { module: moduleSlug, unit: unitSlug },
+        }))
         const colors = ['#0f3d2e', '#c8a951', '#2d7d5a', '#e6d39a', '#7fc8a9']
         setPieces(Array.from({ length: 26 }, () => ({
           left: Math.random() * 100,
@@ -88,6 +89,8 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
     void startQuiz()
   }
 
+  const isExamUnit = /^level-\d+-exam$/.test(unitSlug)
+
   if (!ready) {
     return <div className="skeleton" style={{ height: 220, marginBottom: 16 }} />
   }
@@ -95,11 +98,12 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
     return (
       <section className="lesson-quiz lesson-quiz-gate">
         <div className="lesson-quiz-head">
-          <span className="islam-chip accent"><Icon name="graduation" size={12} /> Lesson quiz</span>
-          <h2>Check what stayed with you</h2>
+          <span className="islam-chip accent"><Icon name="graduation" size={12} /> {isExamUnit ? 'Level exam' : 'Lesson quiz'}</span>
+          <h2>{isExamUnit ? 'Sit the level exam' : 'Check what stayed with you'}</h2>
           <p>
-            Ten to twenty-five questions, depending on the difficulty of this level.
-            Pass mark 65%. Retakes draw fresh questions.
+            {isExamUnit
+              ? 'Twenty questions across the level, drawn from all its lessons. Pass mark 16/20 (80%). Unlimited retakes.'
+              : 'Ten to twenty-five questions, depending on the difficulty of this level. Pass mark 65%. Retakes draw fresh questions.'}
           </p>
         </div>
         <div className="lesson-quiz-gate-body">
@@ -145,10 +149,12 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
           <span>{question_count} question{question_count === 1 ? '' : 's'}</span>
           {' · '}
           <span style={{ fontWeight: 800, color: DIFFICULTY_LABEL[difficulty] ? '#0f3d2e' : 'inherit' }}>
-            {DIFFICULTY_LABEL[difficulty] ?? difficulty}
+            {isExamUnit ? 'Level exam' : (DIFFICULTY_LABEL[difficulty] ?? difficulty)}
           </span>
           {' · pass mark '}
-          <span style={{ fontWeight: 800, color: '#b07d1e' }}>{PASS_MARK}%</span>
+          <span style={{ fontWeight: 800, color: '#b07d1e' }}>
+            {isExamUnit ? `${Math.ceil(question_count * pass_mark / 100)}/${question_count} (${pass_mark}%)` : `${pass_mark}%`}
+          </span>
           {retakes > 0 && ` · retake ${retakes}`}
         </p>
       </div>
@@ -197,7 +203,7 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
             <span>
               {result.passed
                 ? 'This lesson is marked complete and your XP has been added.'
-                : `You need ${PASS_MARK}% to pass. Review the explanations and try again.`}
+                : `You need ${pass_mark}% to pass. Review the explanations and try again.`}
             </span>
           </div>
           <div className="lesson-quiz-result-actions">

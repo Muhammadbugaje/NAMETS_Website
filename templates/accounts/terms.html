@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Terms of Service — NAMETS{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:720px; margin:2rem auto; padding:0 1rem;">
+  <div class="glass-card" style="padding:2rem 2.5rem; border-radius:16px;">
+    <h1 class="card-title">Terms of Service</h1>
+    <p class="card-desc" style="color:var(--muted, #666); margin-bottom:1.5rem;">
+      Last updated: {% now "Y" %}
+    </p>
+
+    <h2>1. Acceptance of Terms</h2>
+    <p>By accessing or using the NAMETS platform (the "Site"), you accept these Terms of Service. If you do not agree, you may not use the Site.</p>
+
+    <h2>2. Eligibility</h2>
+    <p>You must be a student, alumnus, tutor, or member of the NAMETS community at Ahmadu Bello University, Zaria (or otherwise invited) to create an account.</p>
+
+    <h2>3. Accounts</h2>
+    <p>You are responsible for keeping your account credentials secure. NAMETS may suspend or terminate accounts that violate these Terms.</p>
+
+    <h2>4. Islamic Content</h2>
+    <p>Quran, hadith, dua, and learning materials on the Islam Center are labeled with their source (Quran / Hadith / Tradition) and grade where known. Users should consult qualified scholars for matters of fiqh and personal guidance.</p>
+
+    <h2>5. User Conduct</h2>
+    <p>You agree not to upload or share unlawful, obscene, or harmful content, and not to impersonate others or attempt to circumvent security controls (including CBT anti-cheat measures).</p>
+
+    <h2>6. Limitation of Liability</h2>
+    <p>The Site is provided "as is" without warranties. NAMETS and its contributors are not liable for indirect or consequential damages arising from your use of the Site.</p>
+
+    <h2>7. Changes to These Terms</h2>
+    <p>NAMETS may update these Terms from time to time. Continued use of the Site constitutes acceptance of the revised Terms.</p>
+
+    <h2>8. Contact</h2>
+    <p>Questions about these Terms: <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a></p>
+
+    <p style="margin-top:2rem;">
+      <a href="{% url 'core:privacy' %}" class="btn btn-primary">View Privacy Policy</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

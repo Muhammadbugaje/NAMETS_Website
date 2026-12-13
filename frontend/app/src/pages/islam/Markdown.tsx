@@ -24,7 +24,27 @@ function inline(text: string, keyPrefix: string): ReactNode[] {
   return out
 }
 
-export default function Markdown({ text, className }: { text: string; className?: string }) {
+/** Strip the same markdown/source marks the narrator strips, then normalise
+    whitespace, so a TTS chunk can be matched to rendered prose. */
+function norm(value: string) {
+  return value
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/\[ar\]/gi, ' ')
+    .replace(/\[[QHTC]\]/g, ' ')
+    .replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]+/g, ' ')
+    .replace(/[#*_>`|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export default function Markdown({ text, className, follow }: {
+  text: string
+  className?: string
+  /** The sentence/section currently being narrated. The block containing it
+      gets a soft highlight so the reader can follow the voice. */
+  follow?: string | null
+}) {
   if (!text) return null
   const lines = text.replace(/\r\n/g, '\n').split('\n')
   const nodes: ReactNode[] = []
@@ -32,6 +52,26 @@ export default function Markdown({ text, className }: { text: string; className?
   let para: string[] = []
   let quote: string[] = []
   let key = 0
+  const followNorm = norm(follow || '')
+  const followProbe = followNorm.slice(0, 72)
+  // A speech chunk may span two paragraphs (it groups whole sentences up to
+  // the length budget), so also try each sentence: the correct paragraph then
+  // still lights up even when the chunk begins in the previous paragraph.
+  const followSentences = followNorm
+    .split(/(?<=[.!?؟:;])\s+/)
+    .map(norm)
+    .filter((s) => s.length > 18)
+  const isFollowing = (plain: string) => {
+    if (!followNorm) return false
+    const p = norm(plain)
+    if (!p) return false
+    if (p.includes(followNorm) || followNorm.includes(p)) return true
+    if (followProbe.length > 14 && p.includes(followProbe)) return true
+    for (const sentence of followSentences) {
+      if (p.includes(sentence.slice(0, 72))) return true
+    }
+    return false
+  }
 
   const flushQuote = () => {
     if (!quote.length) return
@@ -42,7 +82,7 @@ export default function Markdown({ text, className }: { text: string; className?
           const text = isArabic ? q.slice(5) : q
           return isArabic
             ? <p key={idx} className="md-ar" dir="rtl" lang="ar">{inline(text, `q${key}-${idx}`)}</p>
-            : <p key={idx}>{inline(text, `q${key}-${idx}`)}</p>
+            : <p key={idx} className={isFollowing(text) ? 'md-follow' : undefined}>{inline(text, `q${key}-${idx}`)}</p>
         })}
       </blockquote>,
     )
@@ -51,14 +91,16 @@ export default function Markdown({ text, className }: { text: string; className?
   const flushPara = () => {
     if (!para.length) return
     const joined = para.join(' ').trim()
-    if (joined) nodes.push(<p key={`p${key++}`}>{inline(joined, `p${key}`)}</p>)
+    if (joined) nodes.push(<p key={`p${key++}`} className={isFollowing(joined) ? 'md-follow' : undefined}>{inline(joined, `p${key}`)}</p>)
     para = []
   }
   const flushList = () => {
     if (!list.length) return
     nodes.push(
       <ul key={`u${key++}`}>
-        {list.map((item, idx) => <li key={idx}>{inline(item, `l${key}-${idx}`)}</li>)}
+        {list.map((item, idx) => (
+          <li key={idx} className={isFollowing(item) ? 'md-follow' : undefined}>{inline(item, `l${key}-${idx}`)}</li>
+        ))}
       </ul>,
     )
     list = []

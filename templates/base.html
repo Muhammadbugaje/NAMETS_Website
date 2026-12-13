@@ -103,6 +103,7 @@
         <a href="/app/guide">Guide</a>
         <span class="dj-header-actions">
           <button type="button" class="dj-theme-btn" aria-label="Toggle theme"></button>
+          <a href="/app/signup" class="dj-signin-btn dj-signup-link">Sign up</a>
           <a href="/app/login" class="dj-signin-btn dj-signin-link">Sign in</a>
           <a href="/app/dashboard" class="dj-dash-btn dj-dashboard-link" style="display:none">Dashboard</a>
         </span>
@@ -145,6 +146,7 @@
     </nav>
     <div class="dj-drawer-actions">
       <button type="button" class="dj-theme-btn" aria-label="Toggle theme"></button>
+      <a href="/app/signup" class="dj-signin-btn dj-signup-link">Sign up</a>
       <a href="/app/login" class="dj-signin-btn dj-signin-link">Sign in</a>
       <a href="/app/dashboard" class="dj-dash-btn dj-dashboard-link" style="display:none">Dashboard</a>
     </div>
@@ -204,6 +206,8 @@
       <div class="footer-col">
         <h3 class="footer-heading">Quick Links</h3>
         <ul>
+          <li><a href="/app/signup">Sign up</a></li>
+          <li><a href="/app/login">Sign in</a></li>
           <li><a href="/app/">Home</a></li>
           <li><a href="{% url 'community:question_list' %}">Q&amp;A</a></li>
           <li><a href="{% url 'community:about' %}">About</a></li>
@@ -223,6 +227,8 @@
           <li><a href="{% url 'communications:prayer_times' %}">Prayer Times</a></li>
           <li><a href="{% url 'lostfound:list' %}">Lost &amp; Found</a></li>
           <li><a href="{% url 'communications:announcement_list' %}">Announcements</a></li>
+          <li><a href="{% url 'core:terms' %}">Terms of Service</a></li>
+          <li><a href="{% url 'core:privacy' %}">Privacy Policy</a></li>
         </ul>
       </div> 
       <div class="footer-col">

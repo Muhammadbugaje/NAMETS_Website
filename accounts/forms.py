@@ -115,3 +115,52 @@ class UserCreationForm(forms.ModelForm):
         user._temporary_password = temporary_password
 
         return user
+
+
+class PublicSignupForm(forms.Form):
+    """Public self-service signup form.
+
+    Fields: name, email, password, terms consent.
+    Reuses existing HTML classes via the signup.html template.
+    """
+    name = forms.CharField(max_length=200, required=False,
+                           widget=forms.TextInput(attrs={
+                               'placeholder': 'e.g. Fatima Bello',
+                               'autocomplete': 'name',
+                           }))
+    email = forms.EmailField(required=True,
+                             widget=forms.EmailInput(attrs={
+                                 'placeholder': 'you@example.com',
+                                 'autocomplete': 'email',
+                             }))
+    password = forms.CharField(min_length=8, required=True,
+                               widget=forms.PasswordInput(attrs={
+                                   'placeholder': 'Create a password (min. 8 characters)',
+                                   'autocomplete': 'new-password',
+                               }))
+    terms = forms.BooleanField(required=True,
+                               widget=forms.CheckboxInput(attrs={
+                                   'class': 'form-checkbox',
+                               }),
+                               label='I agree to the Terms of Service and Privacy Policy')
+
+    def clean_email(self):
+        email = (self.cleaned_data.get('email') or '').strip().lower()
+        if not email:
+            raise forms.ValidationError('Enter a valid email address.')
+        from django.contrib.auth import get_user_model
+        User = get_user_model()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError('An account with this email already exists. Please sign in instead.')
+        return email
+
+    def clean_password(self):
+        password = self.cleaned_data.get('password') or ''
+        if len(password) < 8:
+            raise forms.ValidationError('Password must be at least 8 characters.')
+        from django.contrib.auth.password_validation import validate_password
+        try:
+            validate_password(password)
+        except forms.ValidationError as exc:
+            raise forms.ValidationError(exc.messages)
+        return password

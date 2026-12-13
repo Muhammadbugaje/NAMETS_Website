@@ -6,7 +6,7 @@ import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
 import { apiIslam, IslamProgress } from '../../lib/islam'
-import { speakHadith, stopHadithAudio, chunksOf, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
+import { speakHadith, stopHadithAudio, chunkSpansOf, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import Icon from './Icon'
 import Markdown from './Markdown'
@@ -157,6 +157,18 @@ export function UnitPage() {
     return () => { alive = false }
   }, [user, lid])
 
+  /* A passed quiz already marks the unit complete server-side. Reflect it
+     immediately instead of leaving the "Mark complete" card behind. */
+  useEffect(() => {
+    if (!l?.slug) return
+    const onCompleted = (event: Event) => {
+      const detail = (event as CustomEvent<{ unit?: string }>).detail
+      if (detail?.unit === l.slug) setDone(true)
+    }
+    window.addEventListener('namets:unit-completed', onCompleted)
+    return () => window.removeEventListener('namets:unit-completed', onCompleted)
+  }, [l?.slug])
+
   /* Sections are parsed from the body so the page can give each one its own
      card, icon and outline entry — and so narration can follow them. */
   const sections = useMemo(() => parseLessonSections(l?.body_md ?? ''), [l?.body_md])
@@ -251,6 +263,7 @@ export function UnitPage() {
   const [narrating, setNarrating] = useState(false)
   const [narratePaused, setNarratePaused] = useState(false)
   const [narratingBlock, setNarratingBlock] = useState<string | null>(null)
+  const [narratingText, setNarratingText] = useState<string | null>(null)
   const [narrateProgress, setNarrateProgress] = useState({ index: 0, total: 0 })
   const [narrateLabel, setNarrateLabel] = useState('Preparing the voice')
   const [narrateRate, setNarrateRate] = useState(() => loadNarratorConfig().rate || 1)
@@ -295,41 +308,48 @@ export function UnitPage() {
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [])
 
-  const allChunks = useMemo(() => chunksOf(narrationText.slice(0, 16000), 190), [narrationText])
+  // The speech queue chunks with the selected voice's own limit (Aura 320,
+  // Google 190). Chunk here with the same limit or the follow cursor and the
+  // seek slider would drift for Aura voices.
+  const allChunks = useMemo(
+    () => chunkSpansOf(narrationText.slice(0, 16000), activeNarrateVoice?.maxChunk ?? 190),
+    [narrationText, activeNarrateVoice],
+  )
   const totalChunks = allChunks.length || 1
 
   // Map a section to the first chunk index that falls inside it.
   const sectionCheckpoints = useMemo(() => {
     const points: { id: string; label: string; chunkIndex: number }[] = []
-    let cursor = 0
     for (const b of blockBoundaries) {
-      const textBefore = narrationText.slice(0, b.start)
-      const beforeChunks = chunksOf(textBefore.slice(0, 16000), 190).length
-      const chunkIndex = Math.min(beforeChunks, Math.max(0, totalChunks - 1))
+      let chunkIndex = allChunks.findIndex((c) => c.start >= b.start)
+      if (chunkIndex < 0) chunkIndex = Math.max(0, totalChunks - 1)
       points.push({ id: b.id, label: b.label, chunkIndex })
-      cursor = chunkIndex
     }
     // ensure first is 0
     if (points.length && points[0].chunkIndex !== 0) points[0].chunkIndex = 0
     return points
-  }, [blockBoundaries, narrationText, totalChunks])
+  }, [blockBoundaries, allChunks, totalChunks])
 
-  const narrationTextRef = useRef(narrationText)
+  const allChunksRef = useRef(allChunks)
   const blockBoundariesRef = useRef(blockBoundaries)
-  useEffect(() => { narrationTextRef.current = narrationText }, [narrationText])
+  const narratingBlockRef = useRef<string | null>(null)
+  useEffect(() => { allChunksRef.current = allChunks }, [allChunks])
   useEffect(() => { blockBoundariesRef.current = blockBoundaries }, [blockBoundaries])
 
   const chunkToBlock = useCallback(
-    (chunkText: string, chunkIndex: number, total: number) => {
+    (chunkIndex: number, total: number) => {
       setNarrateProgress({ index: chunkIndex, total })
-      const start = narrationTextRef.current.indexOf(chunkText)
-      if (start < 0) return
-      const boundary = blockBoundariesRef.current.find((b) => start >= b.start && start < b.end)
-      if (boundary) {
-        setNarratingBlock(boundary.id)
-        setNarrateLabel(boundary.label)
+      const span = allChunksRef.current[chunkIndex]
+      if (!span) return
+      const boundary = blockBoundariesRef.current.find((b) => span.start >= b.start && span.start < b.end)
+      if (!boundary) return
+      if (narratingBlockRef.current !== boundary.id) {
+        narratingBlockRef.current = boundary.id
         scrollToBlock(boundary.id)
       }
+      setNarratingBlock(boundary.id)
+      setNarrateLabel(boundary.label)
+      setNarratingText(span.text)
     },
     [scrollToBlock],
   )
@@ -340,16 +360,33 @@ export function UnitPage() {
     stopHadithAudio()
     setNarrating(false)
     setNarratePaused(keepPaused)
+    setNarratingText(null)
+    narratingBlockRef.current = null
     if (!keepPaused) setNarratingBlock(null)
   }, [])
+
+  /* Follow the spoken sentence itself, not just the section: find the block
+     Markdown highlighted for the current chunk and glide it to the middle of
+     the viewport. Touch/wheel pauses this so the reader stays in control. */
+  const lastFollowElRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (!narratingBlock || !narratingText) return
+    const sectionEl = narrateRefs.current.get(narratingBlock)
+    if (!sectionEl) return
+    const target = sectionEl.querySelector('.md-follow') as HTMLElement | null
+    if (!target || lastFollowElRef.current === target) return
+    if (userTouchingRef.current) return
+    lastFollowElRef.current = target
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [narratingBlock, narratingText])
 
   const startNarrateAt = useCallback((chunkIndex: number, opts?: { rate?: number; voiceId?: string }) => {
     const rate = opts?.rate ?? narrateRate
     const voice = narratorVoices.find((v) => v.id === (opts?.voiceId ?? narrateVoiceId)) || activeNarrateVoice
     const cfgBase = loadNarratorConfig()
-    // Text from the target chunk onward.
-    const prefix = allChunks.slice(0, chunkIndex).join(' ')
-    const offset = prefix.length ? prefix.length + 1 : 0
+    // Text from the target chunk onward. Using the chunk's exact source
+    // offset keeps the follow-along cursor aligned with the page.
+    const offset = allChunks[chunkIndex]?.start ?? 0
     const textFrom = narrationText.slice(offset, 16000)
     if (!textFrom.trim()) return
     stopNarrateRef.current?.()
@@ -360,15 +397,17 @@ export function UnitPage() {
       rate,
       englishVoice: voice,
       arabicVoice: cfgBase.arabicVoice,
-      onChunkStart: (chunkText, idx, total) => {
-        // idx is relative to textFrom; map back to global
-        chunkToBlock(chunkText, chunkIndex + idx, Math.max(totalChunks, chunkIndex + total))
+      onChunkStart: (_chunkText, idx, total) => {
+        // idx is relative to textFrom; map back to the global chunk list.
+        chunkToBlock(chunkIndex + idx, Math.max(totalChunks, chunkIndex + total))
       },
       onDone: () => {
         stopNarrateRef.current = null
         setNarrating(false)
         setNarratePaused(false)
         setNarratingBlock(null)
+        setNarratingText(null)
+        narratingBlockRef.current = null
       },
     })
     setNarrateProgress({ index: chunkIndex, total: totalChunks })
@@ -388,13 +427,17 @@ export function UnitPage() {
       startNarrateAt(clamped)
     } else {
       // move marker while paused/stopped
-      const chunkText = allChunks[clamped] || ''
-      const start = narrationText.indexOf(chunkText)
-      const boundary = start >= 0 ? blockBoundaries.find((b) => start >= b.start && start < b.end) : null
-      if (boundary) { setNarratingBlock(boundary.id); setNarrateLabel(boundary.label) }
+      const span = allChunks[clamped]
+      const boundary = span ? blockBoundaries.find((b) => span.start >= b.start && span.start < b.end) : null
+      if (boundary) {
+        setNarratingBlock(boundary.id)
+        setNarrateLabel(boundary.label)
+        narratingBlockRef.current = boundary.id
+        setNarratingText(span?.text ?? null)
+      }
       setNarratePaused(true)
     }
-  }, [narrating, startNarrateAt, totalChunks, allChunks, narrationText, blockBoundaries])
+  }, [narrating, startNarrateAt, totalChunks, allChunks, blockBoundaries])
 
   const nextSection = useCallback(() => {
     const cur = narrateProgress.index
@@ -627,7 +670,7 @@ export function UnitPage() {
                   <Icon name={narrating ? 'stop' : 'volume'} size={14} />
                 </button>
               </header>
-              <Markdown text={s.md} />
+              <Markdown text={s.md} follow={narratingBlock === s.id ? narratingText : null} />
             </motion.section>
           ))}
 
@@ -685,7 +728,10 @@ export function UnitPage() {
                   return (
                     <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className={b.kind === 'callout' ? 'islam-note' : 'lesson-excerpt'}>
                       {b.kind === 'callout' && <Icon name="info" size={17} />}
-                      <Markdown text={b.payload.text as string} />
+                      <Markdown
+                        text={b.payload.text as string}
+                        follow={narratingBlock === blockId ? narratingText : null}
+                      />
                     </div>
                   )
                 }
@@ -709,7 +755,10 @@ export function UnitPage() {
                   return (
                     <div key={blockId} ref={(el) => { if (el) registerNarrateRef(blockId, el) }} data-narrate={narratingBlock === blockId || undefined} className="lesson-excerpt">
                       {heading && <h3>{heading}</h3>}
-                      <Markdown text={text} />
+                      <Markdown
+                        text={text}
+                        follow={narratingBlock === blockId ? narratingText : null}
+                      />
                     </div>
                   )
                 }

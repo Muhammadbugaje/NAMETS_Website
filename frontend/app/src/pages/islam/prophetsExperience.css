@@ -477,7 +477,14 @@ html[data-theme="dark"] .pth-glass {
 .pws-rail-head { padding: 2px 8px 12px; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 8px; }
 .pws-rail-head span { display: block; font-size: 9.5px; letter-spacing: .22em; color: #d8c28a; }
 .pws-rail-head em { display: block; margin-top: 4px; font-style: normal; font-size: 12px; color: rgba(242,239,226,.55); }
-.pws-rail-list { overflow: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 2px; scrollbar-width: thin; scrollbar-color: rgba(216,194,138,.3) transparent; }
+.pws-rail-list {
+  overflow: auto; display: flex; flex-direction: column; gap: 2px;
+  padding-right: 2px; padding-bottom: 26px;
+  scrollbar-width: thin; scrollbar-color: rgba(216,194,138,.3) transparent;
+  /* Soft fade instead of a hard cut where the list leaves the card. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 30px), transparent 100%);
+}
 .pws-rail-list::-webkit-scrollbar { width: 5px; }
 .pws-rail-list::-webkit-scrollbar-thumb { background: rgba(216,194,138,.28); border-radius: 3px; }
 .pws-node {
@@ -720,3 +727,13 @@ html[data-theme='dark'] .pth-reader-progress { background: rgba(255,255,255,.14)
 .pth-source-links a svg:last-child { color: var(--is-gold); }
 a.pth-ref { text-decoration: none; border-bottom: 1px dotted color-mix(in srgb, var(--is-gold) 55%, transparent); }
 a.pth-ref:hover { color: var(--is-emerald); }
+
+/* Wide tablets and small laptops: the full tool labels pushed Credits and the
+   close button off-screen at ~1100px. Keep every control, icon-only. */
+@media (max-width: 1240px) {
+  .pws-bar { gap: 8px; padding: 12px 14px; }
+  .pws-brand em { display: none; }
+  .pws-brand strong { font-size: 16px; }
+  .pws-tool span { display: none; }
+  .pws-tool { padding: 9px; }
+}

@@ -170,3 +170,13 @@ def edge_cache_stub(request, key):
     response['Cache-Control'] = 'no-store'
     return response
 
+
+def terms(request):
+    """Terms of Service page (reuses base.html shell, no new styling)."""
+    return render(request, 'accounts/terms.html')
+
+
+def privacy(request):
+    """Privacy Policy page (reuses base.html shell, no new styling)."""
+    return render(request, 'accounts/privacy.html')
+

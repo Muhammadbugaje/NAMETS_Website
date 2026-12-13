@@ -48,6 +48,14 @@
     .auth-container input:focus {
         border-color: #0F3D2E; outline: none; box-shadow: 0 0 0 4px rgba(15,61,46,0.14);
     }
+    /* Consent/remember boxes must stay small; the text-input sizing above
+       would otherwise stretch them into 48px squares. */
+    .auth-container input[type="checkbox"] {
+        width: 20px; height: 20px; min-height: 0; flex: 0 0 auto;
+        margin: 3px 0 0; padding: 0; border-radius: 5px;
+        accent-color: #0F3D2E; box-shadow: none;
+    }
+    html[data-theme="dark"] .auth-container input[type="checkbox"] { background: #222227; }
     .auth-container .btn-submit {
         width: 100%; padding: 14px 24px; min-height: 50px;
         background: #0F3D2E; color: #ffffff; border: none; border-radius: 999px;

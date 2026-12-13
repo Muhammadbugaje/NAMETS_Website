@@ -53,7 +53,10 @@ interface Preset {
 /** Reference tree presentation: larger than the authored diorama, resting on
  * the ground, while keeping every label/node mesh intact. */
 const TREE_TARGET_SCALE = 4.8
-const TREE_GROUND = 0.02
+// v2 tree + landscape are extracted from the same authored diorama with their
+// original node transforms, so the tree simply sits at the scene origin and
+// keeps the exact relationship it had in Blender (no manual grounding).
+const TREE_GROUND = 0
 /** Scale up the authored diorama + props around the enlarged tree. */
 const WORLD_SCALE = 6
 const CAMERA_TARGET_Y = 4.4
@@ -340,8 +343,12 @@ function assetBase() {
   return import.meta.env.DEV ? '/' : import.meta.env.BASE_URL
 }
 function fileFor(key: AssetKey) {
-  if (key === 'ark') return 'noah-ark'
-  if (key === 'tree') return 'tree-of-prophets'
+  // v2: high-detail authored dioramas re-exported from the Blender sources
+  // without flattening, so the 25 named prophet groups survive for picking.
+  if (key === 'ark') return 'prophets-v2/nuh'
+  if (key === 'tree') return 'prophets-v2/tree'
+  if (key === 'landscape') return 'prophets-v2/landscape'
+  if (key === 'palace') return 'prophets-v2/palace'
   return key
 }
 function loadGLB(key: AssetKey): Promise<GLTF> {
@@ -515,6 +522,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     const kind = i % 9
     const h = 5 + (i % 5) * 2.8 + Math.random() * 4
     let mesh: THREE.Mesh
+    let baseY = h * 0.24 - 0.1
     if (kind === 0 || kind === 1 || kind === 2) {
       // Distant square pyramids, like the authored pyramids but on the horizon.
       mesh = new THREE.Mesh(new THREE.ConeGeometry(5.5 + Math.random() * 4, h + 4, 4, 1), horizonGold)
@@ -524,11 +532,14 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       mesh = new THREE.Mesh(new THREE.ConeGeometry(7 + Math.random() * 6, h + 5, 7, 1), horizonRock)
       mesh.scale.z = 1.4 + Math.random() * 1.8
     } else {
-      // Low dunes and ruin shoulders, spaced across the whole horizon.
-      mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 6), horizonDune)
-      mesh.scale.set(8 + Math.random() * 14, 1.1 + Math.random() * 1.5, 5 + Math.random() * 9)
+      // Low dunes: squashed spheres sunk most of the way into the ground so
+      // they read as rolling sand, never as floating discs on the skyline.
+      const sy = 2.6 + Math.random() * 2.8
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 7), horizonDune)
+      mesh.scale.set(8 + Math.random() * 12, sy, 5 + Math.random() * 8)
+      baseY = sy * 0.14
     }
-    mesh.position.set(Math.cos(a) * r, h * 0.24 - 0.1, Math.sin(a) * r)
+    mesh.position.set(Math.cos(a) * r, baseY, Math.sin(a) * r)
     mesh.rotation.y += a
     mesh.receiveShadow = true
     vastGroup.add(mesh)
@@ -541,7 +552,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   ring.position.y = -0.04
   vastGroup.add(ring)
 
-  const landGroup = new THREE.Group(); landGroup.name='landGroup'; worldGroup.add(landGroup); landGroup.scale.setScalar(3); landGroup.position.set(-95, 0, 75)
+  const landGroup = new THREE.Group(); landGroup.name='landGroup'; worldGroup.add(landGroup); landGroup.scale.setScalar(TREE_TARGET_SCALE); landGroup.position.set(0, 0, 0)
   const cloudGroup = new THREE.Group(); cloudGroup.name='cloudGroup'; worldGroup.add(cloudGroup)
   const animalGroup = new THREE.Group(); animalGroup.name='animalGroup'; worldGroup.add(animalGroup); animalGroup.scale.setScalar(WORLD_SCALE)
   const propGroup = new THREE.Group(); propGroup.name='propGroup'; worldGroup.add(propGroup); propGroup.scale.setScalar(WORLD_SCALE)
@@ -600,6 +611,28 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     props: Partial<Record<PropKind, THREE.Object3D>>
   }
   const models: ModelSet = { props: {} }
+
+  /* Authored animals keep their own names now, so they can breathe and graze
+     instead of sitting frozen inside the merged landscape. */
+  interface LandAnimal {
+    obj: THREE.Object3D
+    basePos: THREE.Vector3
+    baseRot: number
+    phase: number
+    kind: 'sheep' | 'camel' | 'ram'
+  }
+  const landAnimals: LandAnimal[] = []
+  interface Bird {
+    group: THREE.Group
+    wingL: THREE.Mesh
+    wingR: THREE.Mesh
+    radius: number
+    height: number
+    speed: number
+    phase: number
+    center: THREE.Vector3
+  }
+  const birds: Bird[] = []
 
   /* ---------------------------------------------------------- prep helpers */
   function addMerged(gltfScene: THREE.Object3D, parent: THREE.Group, target?: number) {
@@ -660,7 +693,7 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     const savedScale = treeGroup.scale.clone()
     const savedRot = treeGroup.rotation.clone()
     treeGroup.position.set(0, 0, 0); treeGroup.scale.setScalar(1); treeGroup.rotation.set(0, 0, 0)
-    root.updateMatrixWorld(true)
+    treeGroup.updateMatrixWorld(true)
     const measuredBox = new THREE.Box3().setFromObject(root)
     if (Number.isFinite(measuredBox.min.y)) treeRootMinY = measuredBox.min.y
     treeGroup.position.copy(savedPos); treeGroup.scale.copy(savedScale); treeGroup.rotation.copy(savedRot)
@@ -693,6 +726,40 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     treeGroup.scale.setScalar(0.001)
     // Face the camera/front like the reference composition.
     treeGroup.rotation.y = 0
+  }
+
+  /* ---------------------------------------------------------- ambient birds */
+  /* A small resident flock: distant silhouettes that wheel above the island
+     and flap. They are landscape life, never figures or faces. */
+  function buildAmbientBirds() {
+    if (birds.length || disposed) return
+    const aviary = new THREE.Group(); aviary.name = 'ambient-birds'
+    worldGroup.add(aviary)
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x2f302b, roughness: 0.95 })
+    const wingMat = new THREE.MeshStandardMaterial({ color: 0x393a33, roughness: 0.95, side: THREE.DoubleSide })
+    for (let i = 0; i < 7; i += 1) {
+      const group = new THREE.Group()
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), bodyMat)
+      body.scale.set(0.8, 0.65, 1.8)
+      group.add(body)
+      const wingGeo = new THREE.PlaneGeometry(0.9, 0.26)
+      wingGeo.rotateX(-Math.PI / 2)
+      const wingL = new THREE.Mesh(wingGeo, wingMat)
+      wingL.position.x = -0.48
+      const wingR = new THREE.Mesh(wingGeo.clone(), wingMat)
+      wingR.position.x = 0.48
+      group.add(wingL, wingR)
+      group.scale.setScalar(0.85 + Math.random() * 0.5)
+      aviary.add(group)
+      birds.push({
+        group, wingL, wingR,
+        radius: 10 + Math.random() * 11,
+        height: 11 + Math.random() * 7,
+        speed: 0.07 + Math.random() * 0.07,
+        phase: Math.random() * Math.PI * 2,
+        center: new THREE.Vector3((Math.random() - 0.5) * 10, 0, (Math.random() - 0.5) * 10),
+      })
+    }
   }
 
   /* ---------------------------------------------------------- procedural clouds */
@@ -800,8 +867,31 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
   }
 
   const landPromise = loadGLB('landscape').then((gltf) => {
-    const merged = addMerged(gltf.scene, landGroup)
+    // Keep the authored hierarchy (rather than bake-merging it) so the
+    // grazing sheep, camels and distant pyramids stay individually alive and
+    // can receive idle animation. ~140 extra draw calls is a fair trade for a
+    // scene that no longer looks like a static postcard.
+    const root = gltf.scene
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      mesh.castShadow = true
+      mesh.receiveShadow = true
+      if (mesh.material instanceof THREE.MeshStandardMaterial) mesh.material.envMapIntensity = 0.75
+    })
+    landGroup.add(root)
     landGroup.position.y = 0
+    const animals: [string, LandAnimal['kind']][] = [
+      ['Grazing sheep 1', 'sheep'], ['Grazing sheep 2', 'sheep'],
+      ['Desert camel', 'camel'], ['She-camel of Salih', 'camel'], ['Ram of Ibrahim', 'ram'],
+    ]
+    animals.forEach(([name, kind], i) => {
+      const obj = root.getObjectByName(name)
+      if (!obj) return
+      landAnimals.push({ obj, basePos: obj.position.clone(), baseRot: obj.rotation.y, phase: i * 1.73, kind })
+    })
+    buildAmbientBirds()
+    const seenMats = new Set<THREE.Material>()
     // inject liquid ripple into every landscape material
     landGroup.traverse((o) => {
       const mesh = o as THREE.Mesh
@@ -809,7 +899,8 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
       mats.forEach((mat) => {
         const m = mat as THREE.MeshStandardMaterial
-        if (!m || !('onBeforeCompile' in m)) return
+        if (!m || !('onBeforeCompile' in m) || seenMats.has(m)) return
+        seenMats.add(m)
         m.onBeforeCompile = (shader) => {
           shader.uniforms.uBend = bendU
           shader.uniforms.uTime = timeU
@@ -852,15 +943,33 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
 
   const sunPromise = loadGLB('sun').then((gltf) => {
     const m = addMerged(gltf.scene, sunGroup, 20)
-    m.traverse((o) => { if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).castShadow = false })
-    sunGroup.add(makeGlow(0xffd9a0, 58, 0.7))
+    m.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      mesh.castShadow = false
+      // The sun sits ~190 world units out; exponential fog would swallow it
+      // and leave an ashen ring. Sky bodies stay crisp above the haze.
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      mats.forEach((mat) => { const mm = mat as THREE.MeshStandardMaterial; if (mm) mm.fog = false })
+    })
+    const glow = makeGlow(0xffd9a0, 58, 0.7)
+    ;(glow.material as THREE.SpriteMaterial).fog = false
+    sunGroup.add(glow)
     sunGroup.position.set(-105, 43, -150)
     progress('sun')
   }).catch(() => progress('sun'))
 
   const moonPromise = loadGLB('moon').then((gltf) => {
-    addMerged(gltf.scene, moonGroup, 14)
-    moonGroup.add(makeGlow(0xaec8ff, 34, 0.5))
+    const m = addMerged(gltf.scene, moonGroup, 14)
+    m.traverse((o) => {
+      const mesh = o as THREE.Mesh
+      if (!mesh.isMesh) return
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+      mats.forEach((mat) => { const mm = mat as THREE.MeshStandardMaterial; if (mm) mm.fog = false })
+    })
+    const glow = makeGlow(0xaec8ff, 34, 0.5)
+    ;(glow.material as THREE.SpriteMaterial).fog = false
+    moonGroup.add(glow)
     moonGroup.position.set(95, 48, -140)
     progress('moon')
   }).catch(() => progress('moon'))
@@ -981,11 +1090,42 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     if (weatherPoints) {
       weatherGroup.remove(weatherPoints)
       weatherPoints.geometry.dispose()
-      ;(weatherPoints.material as THREE.Material).dispose()
+      const mat = weatherPoints.material as THREE.PointsMaterial
+      mat.map?.dispose()
+      mat.dispose()
       weatherPoints = null
     }
     weatherPos = null
     weatherVel = null
+  }
+
+  /* A soft sprite keeps fireflies/petals/bubbles round instead of the raw
+     square points that PointsMaterial draws when it has no map. Rain gets a
+     vertical streak. Created once per weather rebuild and disposed with it. */
+  function weatherSprite(kind: Weather) {
+    const cvs = document.createElement('canvas')
+    cvs.width = 64; cvs.height = 64
+    const ctx = cvs.getContext('2d')
+    if (!ctx) return null
+    if (kind === 'rain') {
+      const grad = ctx.createLinearGradient(0, 0, 0, 64)
+      grad.addColorStop(0, 'rgba(255,255,255,0)')
+      grad.addColorStop(0.35, 'rgba(255,255,255,.85)')
+      grad.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = grad
+      ctx.fillRect(26, 0, 12, 64)
+    } else {
+      const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
+      grad.addColorStop(0, 'rgba(255,255,255,1)')
+      grad.addColorStop(0.35, 'rgba(255,255,255,.85)')
+      grad.addColorStop(0.72, 'rgba(255,255,255,.22)')
+      grad.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = grad
+      ctx.beginPath(); ctx.arc(32, 32, 32, 0, Math.PI * 2); ctx.fill()
+    }
+    const tex = new THREE.CanvasTexture(cvs)
+    tex.colorSpace = THREE.SRGBColorSpace
+    return tex
   }
 
   function buildWeather(kind: Weather, count: number) {
@@ -1027,12 +1167,14 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
     const colors: Record<string, number> = {
       rain: 0xa8c2d8, fireflies: 0xffe6a0, embers: 0xffa24d, dust: 0xe4d2a8, bubbles: 0xaee7ff, snow: 0xffffff,
     }
-    const sizes: Record<string, number> = { rain: 0.16, fireflies: 0.5, embers: 0.34, dust: 0.3, bubbles: 0.36, snow: 0.4 }
+    const sizes: Record<string, number> = { rain: 0.6, fireflies: 0.34, embers: 0.38, dust: 0.34, bubbles: 0.4, snow: 0.46 }
     const mat = new THREE.PointsMaterial({
       color: colors[kind] ?? 0xffffff,
       size: sizes[kind] ?? 0.3,
+      map: weatherSprite(kind),
+      alphaTest: 0.02,
       transparent: true,
-      opacity: kind === 'rain' ? 0.55 : 0.85,
+      opacity: kind === 'rain' ? 0.55 : kind === 'fireflies' ? 0.72 : 0.85,
       depthWrite: false,
       blending: kind === 'fireflies' || kind === 'embers' || kind === 'bubbles' ? THREE.AdditiveBlending : THREE.NormalBlending,
       sizeAttenuation: true,
@@ -1382,7 +1524,10 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       treeGroup.rotation.y = -0.25 + (reducedMotion ? 0 : Math.sin(elapsed * 0.24) * 0.035)
       if (introSeed.visible) { const seedQ=clamp01(introT/.75); introSeed.scale.setScalar(.001+Math.sin(seedQ*Math.PI/2)*.55); introSeed.position.y=.3; introSeed.visible=introT < (reducedMotion?.45:1.15) }
       if (grow >= 1 && !treeGrounded) {
-        treeGroup.updateMatrixWorld(true); const actual = new THREE.Box3().setFromObject(treeGroup); if (Number.isFinite(actual.min.y)) { treeGroup.position.y += TREE_GROUND - actual.min.y; treeGroup.updateMatrixWorld(true) }; treeGrounded=true
+        // The authored diorama already places the tree on its garden bed, so
+        // never shift it during/after the intro. (Box3 grounding used to sink
+        // the re-exported tree by its own authored root height.)
+        treeGroup.updateMatrixWorld(true); treeGrounded=true
       }
       treeGroup.rotation.z = reducedMotion ? 0 : Math.sin(elapsed * 0.42) * 0.008
       nodeGroups.forEach((g, i) => {
@@ -1401,6 +1546,42 @@ export function createProphetWorld(canvas: HTMLCanvasElement, options: WorldOpti
       rm.opacity = .78 + Math.sin(elapsed * 1.3) * .08
       baseRiver.position.y = .04 + Math.sin(elapsed * 1.4) * .012
     }
+
+    // Authored animals: grazing bob, tail-sway and a slow drift, so the
+    // diorama feels inhabited without deforming the mesh.
+    landAnimals.forEach((a, i) => {
+      const t = elapsed
+      if (a.kind === 'sheep' || a.kind === 'ram') {
+        a.obj.position.x = a.basePos.x + Math.sin(t * 0.16 + a.phase) * 0.05
+        a.obj.position.z = a.basePos.z + Math.cos(t * 0.13 + a.phase) * 0.05
+        a.obj.position.y = a.basePos.y + Math.max(0, Math.sin(t * 0.7 + a.phase)) * 0.008
+        a.obj.rotation.y = a.baseRot + Math.sin(t * 0.11 + a.phase) * 0.16
+      } else {
+        a.obj.position.x = a.basePos.x + Math.sin(t * 0.08 + a.phase) * 0.12
+        a.obj.position.z = a.basePos.z + Math.cos(t * 0.06 + a.phase) * 0.12
+        a.obj.position.y = a.basePos.y + Math.max(0, Math.sin(t * 0.5 + a.phase)) * 0.01
+        a.obj.rotation.y = a.baseRot + Math.sin(t * 0.07 + a.phase) * 0.12
+      }
+      if (reducedMotion) {
+        a.obj.position.copy(a.basePos); a.obj.rotation.y = a.baseRot
+      }
+      void i
+    })
+
+    // Resident birds wheel above the garden; wings flap in opposite phase.
+    birds.forEach((b) => {
+      const a = elapsed * b.speed + b.phase
+      b.group.position.set(
+        b.center.x + Math.cos(a) * b.radius,
+        b.height + Math.sin(a * 1.7) * 0.7,
+        b.center.z + Math.sin(a) * b.radius,
+      )
+      b.group.rotation.y = -a + Math.PI / 2
+      b.group.rotation.z = Math.sin(a * 1.4) * 0.08
+      const flap = reducedMotion ? 0.12 : Math.sin(elapsed * 7.5 + b.phase) * 0.55
+      b.wingL.rotation.z = flap
+      b.wingR.rotation.z = -flap
+    })
 
     // per-prophet authored + procedural scenes; shared collapse + rebuild
     prophetSceneGroup.children.forEach((scene) => {

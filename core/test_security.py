@@ -399,7 +399,8 @@ class TokenApiCsrfExemptTests(TestCase):
         r = self.client.post('/api/v1/auth/register',
                              data=json.dumps({'name': 'Csrf Tester',
                                               'email': 'csrf.tester@b.co',
-                                              'password': 'Correct-horse-9'}),
+                                              'password': 'Correct-horse-9',
+                                              'terms': True}),
                              content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         token = r.json()['token']

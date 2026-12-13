@@ -1,0 +1,71 @@
+{% extends "accounts/base_accounts.html" %}
+{% load static %}
+
+{% block auth_content %}
+<h2>Create your NAMETS account</h2>
+<p class="sub">Join in seconds. An administrator will assign any Exco role after you register.</p>
+
+{% if messages %}
+    <div class="messages">
+        {% for message in messages %}
+            <div class="{% if message.tags == 'error' %}error{% else %}success{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<form method="post" id="signupForm" novalidate>
+    {% csrf_token %}
+    <div class="form-group">
+        <label for="id_name">Full name</label>
+        {{ form.name }}
+    </div>
+    <div class="form-group">
+        <label for="id_email">Email address</label>
+        {{ form.email }}
+        {% if form.email.errors %}
+            <div class="error" style="margin-top:6px; font-size:0.85rem;">{{ form.email.errors.0 }}</div>
+        {% endif %}
+    </div>
+    <div class="form-group">
+        <label for="id_password">Password</label>
+        {{ form.password }}
+        {% if form.password.errors %}
+            <div class="error" style="margin-top:6px; font-size:0.85rem;">{{ form.password.errors.0 }}</div>
+        {% endif %}
+    </div>
+    <div class="form-group" style="display:flex; align-items:flex-start; gap:10px; margin-bottom:18px;">
+        {{ form.terms }}
+        <label for="id_terms" style="margin:0; font-size:0.9rem; line-height:1.5;">
+            I agree to the <a href="{% url 'core:terms' %}" style="color:#0F3D2E; text-decoration:underline;">Terms of Service</a>
+            and <a href="{% url 'core:privacy' %}" style="color:#0F3D2E; text-decoration:underline;">Privacy Policy</a>.
+        </label>
+        {% if form.terms.errors %}
+            <div class="error" style="margin-top:6px; font-size:0.85rem;">{{ form.terms.errors.0 }}</div>
+        {% endif %}
+    </div>
+    <button type="submit" class="btn-submit" id="signupBtn">
+        <span class="btn-text">Create account</span>
+        <span class="spinner-border spinner-border-sm d-none" id="signupSpinner"></span>
+    </button>
+    <p style="margin-top:14px; font-size:0.9rem; color:#7d8aa5;">
+        We will email you a secure verification link to confirm your address.
+    </p>
+</form>
+
+<p class="auth-switch" style="margin-top:1.25rem; font-size:0.9rem; color:#7d8aa5;">
+    Already have an account? <a href="/app/login" style="color:#0F3D2E; font-weight:600;">Sign in</a>
+</p>
+
+<script>
+document.getElementById('signupForm').addEventListener('submit', function() {
+    const btn = document.getElementById('signupBtn');
+    const text = btn.querySelector('.btn-text');
+    const spinner = document.getElementById('signupSpinner');
+    btn.disabled = true;
+    text.textContent = 'Creating account…';
+    spinner.classList.remove('d-none');
+});
+</script>
+{% endblock %}

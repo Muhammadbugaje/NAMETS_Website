@@ -111,3 +111,90 @@ class StudyHubPlacementExamTests(TestCase):
                         data=json.dumps({'answers': [1] * 20}), content_type='application/json')
         self.assertFalse(r.json()['passed'])
         self.assertIsNone(r.json()['certificate'])
+
+
+class LessonQuizGradingTests(TestCase):
+    """Practice checks pass at 65% and grade in the order served to the SPA."""
+
+    def setUp(self):
+        self.c = Client()
+        self.user = User.objects.create_user(email='quizzer@example.com', password='pw123456')
+        from .models import IslamModule, IslamQuestion, IslamQuiz, IslamUnit
+        self.module = IslamModule.objects.create(
+            slug='quiz-level', title='Quiz Level', kind='learning', order=1)
+        self.unit = IslamUnit.objects.create(
+            module=self.module, slug='chapter-one', title='Chapter One',
+            content_type='lesson', is_published=True, order=1)
+        self.quiz = IslamQuiz.objects.create(
+            unit=self.unit, title='Check: chapter one', pass_mark=80, is_published=True)
+        for i, correct in enumerate([1, 2, 3, 0, 2]):
+            IslamQuestion.objects.create(
+                quiz=self.quiz, text=f'Question {i}?', options=['A', 'B', 'C', 'D'],
+                correct_index=correct, order=i)
+        self.c.force_login(self.user)
+
+    def _questions(self):
+        return list(self.quiz.questions.order_by('order', 'id'))
+
+    def test_submit_grades_answers_in_served_order(self):
+        served = list(reversed(self._questions()))
+        body = {
+            'answers': [q.correct_index for q in served],
+            'question_ids': [q.pk for q in served],
+        }
+        r = self.c.post(f'/api/v1/islam/quiz/{self.quiz.pk}/submit',
+                        data=json.dumps(body), content_type='application/json')
+        data = r.json()
+        self.assertEqual(r.status_code, 200, data)
+        self.assertEqual(data['score'], 5)
+        self.assertEqual(data['percentage'], 100.0)
+        self.assertTrue(data['passed'])
+        self.assertEqual(data['pass_mark'], 65)
+
+    def test_practice_check_passes_at_65_percent(self):
+        from .models import IslamQuestion
+        self.quiz.questions.all().delete()
+        for i in range(20):
+            IslamQuestion.objects.create(
+                quiz=self.quiz, text=f'Q{i}', options=['Right', 'Wrong'],
+                correct_index=0, order=i)
+        ids = [q.pk for q in self.quiz.questions.order_by('order', 'id')]
+        answers = [0] * 13 + [1] * 7  # 13/20 = 65%
+        r = self.c.post(f'/api/v1/islam/quiz/{self.quiz.pk}/submit',
+                        data=json.dumps({'answers': answers, 'question_ids': ids}),
+                        content_type='application/json')
+        data = r.json()
+        self.assertEqual(data['percentage'], 65.0)
+        self.assertTrue(data['passed'])
+        self.assertEqual(data['pass_mark'], 65)
+
+    def test_level_exam_serves_full_bank_and_keeps_80_percent(self):
+        from .models import IslamQuestion, IslamUnit
+        exam_unit = IslamUnit.objects.create(
+            module=self.module, slug='level-1-exam', title='Level 1 Exam',
+            content_type='quiz', is_published=True, order=99)
+        exam = self.quiz
+        exam.unit = exam_unit
+        exam.title = 'Level 1 Exam — Foundations'
+        exam.pass_mark = 80
+        exam.save(update_fields=['unit', 'title', 'pass_mark'])
+        exam.questions.all().delete()
+        for i in range(20):
+            IslamQuestion.objects.create(
+                quiz=exam, text=f'Exam Q{i}', options=['Right', 'Wrong'],
+                correct_index=0, order=i)
+        start = self.c.get('/api/v1/islam/quiz/start/quiz-level/level-1-exam').json()
+        self.assertEqual(start['question_count'], 20)
+        self.assertEqual(start['pass_mark'], 80)
+        ids = start['question_ids']
+        # 15/20 = 75% must not pass a level exam.
+        r = self.c.post(f'/api/v1/islam/quiz/{exam.pk}/submit',
+                        data=json.dumps({'answers': [0] * 15 + [1] * 5, 'question_ids': ids}),
+                        content_type='application/json')
+        self.assertFalse(r.json()['passed'])
+        self.assertEqual(r.json()['pass_mark'], 80)
+        # 16/20 = 80% passes.
+        r2 = self.c.post(f'/api/v1/islam/quiz/{exam.pk}/submit',
+                         data=json.dumps({'answers': [0] * 16 + [1] * 4, 'question_ids': ids}),
+                         content_type='application/json')
+        self.assertTrue(r2.json()['passed'])

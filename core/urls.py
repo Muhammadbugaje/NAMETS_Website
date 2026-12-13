@@ -22,4 +22,6 @@ urlpatterns = [
     path('admin/hero-slides/<int:pk>/edit/', views_hero.hero_slide_form, name='hero_slide_edit'),
     path('admin/hero-slides/<int:pk>/delete/', views_hero.hero_slide_delete, name='hero_slide_delete'),
     path('admin/hero-slides/<int:pk>/toggle/', views_hero.hero_slide_toggle, name='hero_slide_toggle'),
+    path('terms/', views.terms, name='terms'),
+    path('privacy/', views.privacy, name='privacy'),
 ]

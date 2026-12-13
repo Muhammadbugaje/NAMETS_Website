@@ -567,6 +567,17 @@ export function QuranReader() {
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [number, bookPages])
+  /* Recitation drives the mushaf: when the player crosses onto another
+     page, turn the book with it. Manual page turns still win while paused,
+     because the effect only fires when nowPlaying changes. */
+  useEffect(() => {
+    if (prefs.style !== 'book' || nowPlaying == null) return
+    setBookPageIdx((prev) => {
+      const found = bookPages.findIndex((g) => g.ayahs.some((a: any) => a.number === nowPlaying))
+      if (found < 0) return prev
+      return effectiveSpread ? found - (found % 2) : found
+    })
+  }, [nowPlaying, prefs.style, bookPages, effectiveSpread])
   const audioBase = reciters.data?.base || 'https://cdn.islamic.network/quran/audio/128'
 
   /* Whole-range clock: the dock used to show only the current ayah's length.
@@ -1186,12 +1197,12 @@ export function QuranReader() {
         <div className="quran-book-nav" dir="ltr">
           <button type="button" className="islam-chip" disabled={idx === 0}
                   onClick={() => setBookPageIdx(Math.max(0, idx - step))}>
-            ← Page {bookPages[idx - step]?.page ?? ''}
+            ← {bookPages[idx - step] ? `Page ${bookPages[idx - step].page}` : 'Start'}
           </button>
           <span>Page {current?.page ?? '–'}{nextPage ? `–${nextPage.page}` : ''} · Juz {current?.ayahs[0]?.juz ?? '–'} · {idx + 1}/{bookPages.length}</span>
           <button type="button" className="islam-chip" disabled={idx + step >= bookPages.length}
                   onClick={() => setBookPageIdx(Math.min(bookPages.length - 1, idx + step))}>
-            Page {bookPages[idx + step]?.page ?? ''} →
+            {bookPages[idx + step] ? `Page ${bookPages[idx + step].page}` : 'End'} →
           </button>
           {isWide && (
             <span className="quran-seg">

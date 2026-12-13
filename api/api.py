@@ -902,6 +902,10 @@ def register_account(request):
     email = str(payload.get('email') or '').strip().lower()
     password = str(payload.get('password') or '')
     name = str(payload.get('name') or '').strip()
+    terms = bool(payload.get('terms'))
+    if not terms:
+        return api.create_response(request, {
+            'detail': 'You must agree to the Terms of Service and Privacy Policy.'}, status=400)
     if '@' not in email or len(password) < 8:
         return api.create_response(request, {
             'detail': 'Enter a valid email and a password of at least 8 characters.'}, status=400)
@@ -956,13 +960,13 @@ def login_account(request):
 @api.post('/auth/send-verification', response=dict, auth=AUTH)
 def send_verification(request):
     """Send the NAMETS verification email (Brevo -> Gmail) for the signed-in user."""
-    from django.contrib.auth.tokens import PasswordResetTokenGenerator
     from django.utils.encoding import force_str
     from django.utils.http import urlsafe_base64_encode
+    from core.security import email_verification_token
     user = request.user
     if _is_verified_account(user):
         return {'ok': True, 'already_verified': True}
-    token = PasswordResetTokenGenerator().make_token(user, salt='namets-email-verify')
+    token = email_verification_token.make_token(user)
     uid = urlsafe_base64_encode(force_str(user.pk).encode())
     link = f"{_public_origin()}/accounts/verify-email/{uid}/{token}/"
     first = (user.get_full_name().split()[0] if user.get_full_name() else '')

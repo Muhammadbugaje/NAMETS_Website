@@ -114,23 +114,76 @@ export function speechSupported(): boolean {
   return true
 }
 
-export function chunksOf(text: string, maxLen = 190): string[] {
-  const sentences = text.split(/(?<=[.!؟?:؛])\s+/)
-  const out: string[] = []
-  let cur = ''
-  for (const raw of sentences.map((x) => x.trim()).filter(Boolean)) {
-    let s = raw
+export interface ChunkSpan {
+  text: string
+  /** Offset of the chunk in the source text, so readers can map a chunk back
+      to the exact paragraph instead of guessing with indexOf (duplicate
+      sentences and normalised whitespace used to break follow-along). */
+  start: number
+  end: number
+}
+
+/** Split text into speech chunks while retaining their exact source offsets.
+    Sentences are grouped up to maxLen; over-long sentences are cut at a
+    space. Chunk text is verbatim, so highlighting always lands on the words
+    the narrator is speaking. */
+export function chunkSpansOf(text: string, maxLen = 190): ChunkSpan[] {
+  if (!text) return []
+  const sentenceSpans: { start: number; end: number }[] = []
+  const boundary = /[.!؟?:؛]\s+/g
+  let from = 0
+  let m: RegExpExecArray | null
+  while ((m = boundary.exec(text)) !== null) {
+    sentenceSpans.push({ start: from, end: m.index + 1 })
+    from = m.index + m[0].length
+  }
+  if (from < text.length) sentenceSpans.push({ start: from, end: text.length })
+
+  const out: ChunkSpan[] = []
+  let cur: { start: number; end: number } | null = null
+  const push = (s: { start: number; end: number }) => {
+    let a = s.start
+    let b = s.end
+    while (a < b && /\s/.test(text[a])) a += 1
+    while (b > a && /\s/.test(text[b - 1])) b -= 1
+    if (b > a) out.push({ text: text.slice(a, b), start: a, end: b })
+  }
+  for (const sentence of sentenceSpans) {
+    let start = sentence.start
+    const end = sentence.end
+    while (start < end && /\s/.test(text[start])) start += 1
+    let s = text.slice(start, end)
     while (s.length > maxLen) {
       const cut = s.lastIndexOf(' ', maxLen)
-      const piece = cut > 40 ? s.slice(0, cut) : s.slice(0, maxLen)
-      out.push(piece.trim())
-      s = s.slice(piece.length).trim()
+      const size = cut > 40 ? cut : maxLen
+      const pieceEnd = start + size
+      push({ start, end: pieceEnd })
+      start = pieceEnd
+      while (start < end && /\s/.test(text[start])) start += 1
+      s = text.slice(start, end)
     }
-    if ((cur + ' ' + s).trim().length > maxLen && cur) { out.push(cur); cur = s }
-    else cur = (cur + ' ' + s).trim()
+    const sentenceLength = end - start
+    if (cur && (text.slice(cur.start, cur.end).length + 1 + sentenceLength) > maxLen) {
+      push(cur)
+      cur = { start, end }
+    } else if (cur) {
+      cur = { start: cur.start, end }
+    } else {
+      cur = { start, end }
+    }
   }
-  if (cur) out.push(cur)
-  return out.length ? out : [text]
+  if (cur) push(cur)
+  if (!out.length) {
+    const trimmed = text.trim()
+    const start = text.indexOf(trimmed)
+    return trimmed ? [{ text: trimmed, start: Math.max(0, start), end: Math.max(0, start) + trimmed.length }] : []
+  }
+  return out
+}
+
+export function chunksOf(text: string, maxLen = 190): string[] {
+  const spans = chunkSpansOf(text, maxLen)
+  return spans.length ? spans.map((s) => s.text) : [text]
 }
 
 /* TTS engines read English transliterations of Arabic names unevenly.

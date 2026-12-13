@@ -2739,3 +2739,19 @@ html[data-theme='dark'] .lesson-toc-mobile { background: linear-gradient(180deg,
   .sh-narrate-body .sh-narrate-text { font-size: 13px; max-height: 28vh; overflow: auto; }
   .sh-narrate-actions { flex-wrap: wrap; }
 }
+
+/* Follow-along: the paragraph being narrated gets a soft gold wash so the
+   reader's eye lands on the exact sentence, matching the Qur'an reader. */
+.islam-md p.md-follow,
+.islam-md li.md-follow,
+.islam-md blockquote p.md-follow {
+  background: linear-gradient(90deg, rgba(200, 169, 81, .22), rgba(200, 169, 81, .05));
+  box-shadow: inset 3px 0 0 rgba(169, 133, 58, .95);
+  border-radius: 5px;
+  transition: background .35s ease, box-shadow .35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .islam-md p.md-follow,
+  .islam-md li.md-follow,
+  .islam-md blockquote p.md-follow { transition: none; }
+}

@@ -6,25 +6,24 @@ from django.conf import settings
 from django.contrib.auth.views import PasswordResetView
 from django.urls import reverse_lazy
 from django.contrib import messages
-from core.email_utils import send_templated_email
+from core.email_utils import send_mail, send_templated_email
 from django.utils.html import strip_tags
 
-from .forms import CustomPasswordResetForm
+from .forms import CustomPasswordResetForm, PublicSignupForm
 
 
 def verify_email(request, uidb64, token):
     """NAMETS custom email verification (sent via Brevo/Gmail): clicking the
     emailed link marks the account verified and lands on the dashboard."""
-    from django.contrib.auth.tokens import PasswordResetTokenGenerator
     from django.contrib.auth import get_user_model
     from django.utils.http import urlsafe_base64_decode
+    from core.security import email_verification_token
     public = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
     ok = False
     try:
         uid = urlsafe_base64_decode(uidb64).decode('utf-8')
         user = get_user_model().objects.filter(pk=uid).first()
-        if user is not None and PasswordResetTokenGenerator().check_token(
-                user, token, salt='namets-email-verify'):
+        if user is not None and email_verification_token.check_token(user, token):
             ok = True
             if not user.email_verified:
                 user.email_verified = True
@@ -78,6 +77,80 @@ def portal_entry(request):
         rate_check('login', 'id:' + ident)
         messages.error(request, "Invalid credentials.")
     return render(request, 'accounts/portal_entry.html', {'next': request.GET.get('next', '')})
+
+
+def signup_view(request):
+    """Public self-service registration.
+
+    Reuses base_accounts.html shell (glass-card styling already defined there)
+    so the page matches the existing auth UI — no new styling added.
+    On success creates a Django student account (kind='student',
+    email_verified=False), sends a verification email via Brevo/Gmail, and
+    redirects to the SPA dashboard welcome page.
+    """
+    if request.method == 'POST':
+        form = PublicSignupForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data['email']
+            password = form.cleaned_data['password']
+            name = (form.cleaned_data.get('name') or '').strip()
+            from django.contrib.auth import get_user_model
+            User = get_user_model()
+            if User.objects.filter(email__iexact=email).exists():
+                form.add_error('email', 'An account with this email already exists. Please sign in instead.')
+            else:
+                parts = name.split()
+                first = parts[0] if parts else ''
+                last = ' '.join(parts[1:]) if len(parts) > 1 else ''
+                user = User.objects.create_user(
+                    email=email, password=password, kind='student',
+                    first_name=first, last_name=last, email_verified=False)
+                # Sign the new student in immediately (the same soft-gate used by
+                # the SPA: they can browse, while personal records wait for the
+                # verification link). This keeps the fallback form from dead-ending
+                # on a login screen right after a successful signup.
+                auth_login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+                # Send verification email (Brevo -> Gmail fallback)
+                try:
+                    from django.utils.encoding import force_str
+                    from django.utils.http import urlsafe_base64_encode
+                    from core.security import email_verification_token
+                    public = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+                    token = email_verification_token.make_token(user)
+                    uid = urlsafe_base64_encode(force_str(user.pk).encode())
+                    link = f"{public}/accounts/verify-email/{uid}/{token}/"
+                    first = (user.get_full_name().split()[0] if user.get_full_name() else '')
+                    html = (
+                        f"<p>Marhaba{', ' + first if first else ''}, welcome to NAMETS!</p>"
+                        f"<p>Please verify your email address to finish creating your account.</p>"
+                        f"<p><a href=\"{link}\" style=\"background:#0F3D2E;color:#fff;"
+                        f"padding:10px 20px;text-decoration:none;border-radius:6px;\">"
+                        f"Verify your email</a></p>"
+                    )
+                    text = (
+                        f"Marhaba{', ' + first if first else ''}. Please verify your email address to finish "
+                        f"creating your NAMETS account: {link}"
+                    )
+                    sent = send_mail(
+                        subject='Welcome to NAMETS — verify your email',
+                        recipients=[email],
+                        html_message=html,
+                        text_message=text,
+                        category='credentials',
+                    )
+                except Exception:
+                    sent = False
+                messages.success(
+                    request,
+                    "Account created! " + (
+                        "A verification email has been sent — please open it to finish." if sent
+                        else "Please check your email for a verification link."
+                    )
+                )
+                return redirect('/app/dashboard?welcome=1&unverified=1')
+    else:
+        form = PublicSignupForm()
+    return render(request, 'accounts/signup.html', {'form': form})
 
 
 

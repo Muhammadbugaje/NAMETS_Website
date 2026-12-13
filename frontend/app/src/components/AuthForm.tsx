@@ -47,6 +47,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [terms, setTerms] = useState(false)
   const [showPw, setShowPw] = useState(false)
   const [caps, setCaps] = useState(false)
   const [busyAction, setBusyAction] = useState<BusyAction>(null)
@@ -143,10 +144,14 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
         }
         finish()
       } else {
+        if (!terms) {
+          setKind('error'); setMessage('Please agree to the Terms of Service and Privacy Policy before creating an account.')
+          return
+        }
         // NAMETS-native registration first: instant dashboard access, then
         // verification happens from the dashboard banner (Brevo/Gmail email).
         try {
-          const r = await apiRegister(name.trim(), email.trim(), password)
+          const r = await apiRegister(name.trim(), email.trim(), password, terms)
           storeDjangoToken(r.token)
           if (onSuccess) onSuccess()
           else navigate('/dashboard?welcome=1')
@@ -272,6 +277,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     setMode(next)
     setMessage('')
     setAwaiting(false)
+    setTerms(false)
   }
 
   const isLogin = mode === 'login'
@@ -397,6 +403,17 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
               </div>
             )}
           </div>
+
+          {!isLogin && (
+            <div className="auth-field" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+              <input id="auth-terms" type="checkbox" required
+                     checked={terms} onChange={(e) => setTerms(e.target.checked)} />
+              <label htmlFor="auth-terms" className="auth-hint" style={{ margin: 0, lineHeight: 1.5 }}>
+                I agree to the <a href="/terms" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
+                and <a href="/privacy" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
+              </label>
+            </div>
+          )}
 
           {isLogin && (
             <div className="auth-row-end">

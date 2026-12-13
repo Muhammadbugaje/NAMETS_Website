@@ -213,9 +213,17 @@ def upsert(key, payload):
 
 def _fetch_json(path):
     """Fetch one of our own API paths in-process (no HTTP round trip)."""
+    from django.conf import settings
     from django.test import Client
-    client = Client(RaiseRequestException=False)
-    resp = client.get(path)
+    # Django's test client defaults to Host: testserver. Production
+    # ALLOWED_HOSTS deliberately excludes it, so use a host this deployment
+    # actually allows or every cache refresh would be rejected.
+    allowed = [h for h in getattr(settings, 'ALLOWED_HOSTS', []) if h and h != '*']
+    host = allowed[0] if allowed else 'localhost'
+    client = Client(SERVER_NAME=host, RaiseRequestException=False)
+    # `secure=True` keeps SECURE_SSL_REDIRECT from turning the in-process
+    # request into a 301 during production builds.
+    resp = client.get(path, secure=True)
     if resp.status_code != 200:
         return None
     try:

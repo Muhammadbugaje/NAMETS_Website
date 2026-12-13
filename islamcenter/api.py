@@ -28,6 +28,20 @@ from .models import (
 router = Router(tags=['islam'])
 AUTH = [django_auth, SupabaseJWTAuth(), DjangoTokenAuth()]
 
+# Practice checks pass at 65%. Level exams keep their authored 16/20 (80%)
+# standard and always present the full question bank. The SPA, the
+# quiz-start payload and this grader must all agree, otherwise a learner can
+# see "73%" and still be told "Not yet".
+QUIZ_PASS_MARK = 65
+
+
+def _is_level_exam_unit(unit) -> bool:
+    return bool(unit and unit.slug.endswith('-exam'))
+
+
+def _quiz_pass_mark(quiz) -> int:
+    return quiz.pass_mark if _is_level_exam_unit(quiz.unit) else QUIZ_PASS_MARK
+
 
 def _module(m: IslamModule) -> dict:
     return {
@@ -761,7 +775,7 @@ def quiz_detail(request, quiz_id: int):
     if quiz is None:
         return {'error': 'not_found'}
     return {
-        'id': quiz.pk, 'title': quiz.title, 'pass_mark': quiz.pass_mark,
+        'id': quiz.pk, 'title': quiz.title, 'pass_mark': _quiz_pass_mark(quiz),
         'time_limit_minutes': quiz.time_limit_minutes,
         'questions': [{
             'id': q.pk, 'text': q.text, 'options': q.options,
@@ -785,8 +799,10 @@ def quiz_submit(request, quiz_id: int):
     question_ids = payload.get('question_ids') if isinstance(payload.get('question_ids'), list) else None
     all_questions = list(quiz.questions.order_by('order', 'id'))
     if question_ids:
-        id_set = set(question_ids)
-        questions = [q for q in all_questions if q.pk in id_set]
+        # The start endpoint may shuffle the paper (practice checks do), and
+        # answers are aligned to that served order — not to the bank order.
+        by_id = {q.pk: q for q in all_questions}
+        questions = [by_id[i] for i in question_ids if i in by_id]
     else:
         questions = all_questions
     if not questions:
@@ -809,7 +825,8 @@ def quiz_submit(request, quiz_id: int):
         })
     total = len(questions)
     percentage = round(score * 100 / total, 1)
-    passed = percentage >= quiz.pass_mark
+    pass_mark = _quiz_pass_mark(quiz)
+    passed = percentage >= pass_mark
     attempt = IslamQuizAttempt.objects.create(
         user=request.user, quiz=quiz, score=score, total=total,
         percentage=percentage, answers=answers, passed=passed,
@@ -828,7 +845,7 @@ def quiz_submit(request, quiz_id: int):
     return {
         'attempt': attempt.pk, 'score': score, 'total': total,
         'percentage': percentage, 'passed': passed,
-        'pass_mark': quiz.pass_mark, 'review': review,
+        'pass_mark': pass_mark, 'review': review,
     }
 
 
@@ -865,23 +882,30 @@ def quiz_start(request, module_slug: str, unit_slug: str):
         return {'error': 'quiz_not_found'}
 
     difficulty = quiz.difficulty or 'medium'
+    is_exam = _is_level_exam_unit(unit)
     count_map = {'easy': 10, 'medium': 15, 'hard': 25}
     n = count_map.get(difficulty, 15)
 
-    # Previously-asked question IDs for this user + quiz, so retakes serve
-    # new questions with little to no repetition.
-    seen = set()
-    for attempt in IslamQuizAttempt.objects.filter(user=request.user, quiz=quiz):
-        seen.update(attempt.question_ids or [])
-
     all_q = list(IslamQuestion.objects.filter(quiz=quiz))
-    unseen = [q for q in all_q if q.pk not in seen]
-    if not unseen:
-        # All questions exhausted — allow a full retake of everything.
-        unseen = list(all_q)
-
-    _random.shuffle(unseen)
-    picked = unseen[:n]
+    if is_exam:
+        # A level exam is a fixed paper: the full authored bank (20), in
+        # order, every sitting. No random thinning.
+        picked = all_q
+    else:
+        # Previously-asked question IDs for this user + quiz, so retakes
+        # serve new questions with little to no repetition.
+        seen = set()
+        for attempt in IslamQuizAttempt.objects.filter(user=request.user, quiz=quiz):
+            seen.update(attempt.question_ids or [])
+        unseen = [q for q in all_q if q.pk not in seen]
+        _random.shuffle(unseen)
+        # Prefer fresh questions, then top the draw up with earlier ones so a
+        # retake is never a short 3–5 question quiz just because the bank ran low.
+        if len(unseen) < n:
+            rest = [q for q in all_q if q.pk in seen]
+            _random.shuffle(rest)
+            unseen = unseen + rest
+        picked = unseen[:n]
 
     questions = []
     for q in picked:
@@ -894,7 +918,7 @@ def quiz_start(request, module_slug: str, unit_slug: str):
     return {
         'quiz_id': quiz.pk,
         'title': quiz.title,
-        'pass_mark': 65,
+        'pass_mark': _quiz_pass_mark(quiz),
         'question_count': len(questions),
         'difficulty': difficulty,
         'questions': questions,

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Privacy Policy — NAMETS{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:720px; margin:2rem auto; padding:0 1rem;">
+  <div class="glass-card" style="padding:2rem 2.5rem; border-radius:16px;">
+    <h1 class="card-title">Privacy Policy</h1>
+    <p class="card-desc" style="color:var(--muted, #666); margin-bottom:1.5rem;">
+      Last updated: {% now "Y" %}
+    </p>
+
+    <h2>1. Information We Collect</h2>
+    <p>When you register, we collect your name, email address, and password. Optionally, your profile may include gender, department, matric number, phone number, and address.</p>
+
+    <h2>2. How We Use Your Information</h2>
+    <p>To operate the Site, authenticate your account, send verification and password-reset emails, show your results and dashboard, and deliver prayer-time and announcement notifications.</p>
+
+    <h2>3. Islamic Content &amp; Learning Data</h2>
+    <p>Your Quran reading position, hifz (memorization) scores, CBT attempts, and learning-path progress are stored to personalize your experience. Hifz recognition runs in your browser; no audio is stored.</p>
+
+    <h2>4. Cookies &amp; Local Storage</h2>
+    <p>We use session cookies for authentication and localStorage for theme preference and auth state. Third-party services (Supabase, Cloudflare) may set their own cookies.</p>
+
+    <h2>5. Sharing</h2>
+    <p>We do not sell your personal data. Data is processed by service providers strictly to operate the Site (hosting, email, payments, analytics).</p>
+
+    <h2>6. Your Rights</h2>
+    <p>You may request access to, correction of, or deletion of your account data by contacting us. Deleted accounts are anonymized where related records (results, certificates) must be retained.</p>
+
+    <h2>7. Security</h2>
+    <p>Passwords are hashed with Argon2. Email verification is required for full access. Rate limiting protects against guessing attacks.</p>
+
+    <h2>8. Children</h2>
+    <p>The Site is intended for university students. We do not knowingly collect data from children under 13.</p>
+
+    <h2>9. Changes</h2>
+    <p>We may update this Policy. Continued use constitutes acceptance.</p>
+
+    <h2>10. Contact</h2>
+    <p>Privacy questions or data requests: <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a></p>
+
+    <p style="margin-top:2rem;">
+      <a href="{% url 'core:terms' %}" class="btn btn-primary">View Terms of Service</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

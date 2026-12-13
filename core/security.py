@@ -3,6 +3,8 @@ import hashlib
 import logging
 import time
 
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+
 from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse
@@ -232,3 +234,17 @@ def validate_upload(f, allowed_exts, max_mb=10):
     if kind is None or ext not in EXT_OK.get(kind, set()):
         raise ValidationError('The file content does not match its extension.')
     return f
+
+
+class EmailVerificationTokenGenerator(PasswordResetTokenGenerator):
+    """Token generator for NAMETS email verification links.
+
+    Django's PasswordResetTokenGenerator no longer accepts a custom ``salt``
+    in make_token/check_token (Django 6), so a dedicated subclass carries the
+    salt in ``key_salt`` instead. Tokens still expire after PASSWORD_RESET_TIMEOUT.
+    """
+    key_salt = 'namets.email.verify.v1'
+    algorithm = 'sha256'
+
+
+email_verification_token = EmailVerificationTokenGenerator()

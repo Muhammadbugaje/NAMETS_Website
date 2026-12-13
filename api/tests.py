@@ -507,7 +507,8 @@ class NativeAuthTests(TestCase):
         r = self.client.post('/api/v1/auth/register',
                              data=json.dumps({'name': 'New Student',
                                               'email': 'newbie@b.co',
-                                              'password': 'Correct-horse-9'}),
+                                              'password': 'Correct-horse-9',
+                                              'terms': True}),
                              content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         token = r.json()['token']
@@ -525,17 +526,28 @@ class NativeAuthTests(TestCase):
                                HTTP_AUTHORIZATION=f'Bearer {token}')
         self.assertEqual(sub.status_code, 403)
 
+    def test_register_requires_terms_consent(self):
+        r = self.client.post('/api/v1/auth/register',
+                             data=json.dumps({'name': 'No Consent',
+                                              'email': 'noconsent@b.co',
+                                              'password': 'Correct-horse-9'}),
+                             content_type='application/json')
+        self.assertEqual(r.status_code, 400, r.content[:300])
+        self.assertFalse(User.objects.filter(email__iexact='noconsent@b.co').exists())
+
     def test_register_rejects_existing_account(self):
         r = self.client.post('/api/v1/auth/register',
                              data=json.dumps({'name': 'New Student',
                                               'email': 'twice@b.co',
-                                              'password': 'Correct-horse-9'}),
+                                              'password': 'Correct-horse-9',
+                                              'terms': True}),
                              content_type='application/json')
         self.assertEqual(r.status_code, 200, r.content[:300])
         r2 = self.client.post('/api/v1/auth/register',
                               data=json.dumps({'name': 'New Student',
                                                'email': 'twice@b.co',
-                                               'password': 'Correct-horse-9'}),
+                                               'password': 'Correct-horse-9',
+                                               'terms': True}),
                               content_type='application/json')
         self.assertEqual(r2.status_code, 400)
 
@@ -543,7 +555,8 @@ class NativeAuthTests(TestCase):
         self.client.post('/api/v1/auth/register',
                          data=json.dumps({'name': 'New Student',
                                           'email': 'loginme@b.co',
-                                          'password': 'Correct-horse-9'}),
+                                          'password': 'Correct-horse-9',
+                                          'terms': True}),
                          content_type='application/json')
         r = self.client.post('/api/v1/auth/login',
                              data=json.dumps({'email': 'loginme@b.co',

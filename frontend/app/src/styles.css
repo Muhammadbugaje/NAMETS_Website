@@ -10994,6 +10994,10 @@ html[data-theme='light'] .quran-pop .quran-seg button.active { color: #fff !impo
 body.quran-route .guide-dock { display: none !important; }
 @media (max-width: 1023px) {
   body.quran-console-open .quran-main { padding-bottom: 340px; }
+  /* The recitation dock floats above the page end; keep the footer's last
+     line scrollable clear of it, in both collapsed and expanded states. */
+  body.quran-route .site-footer { padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  body.quran-route.quran-console-open .site-footer { padding-bottom: calc(200px + env(safe-area-inset-bottom)); }
 }
 .qc-progress input { -webkit-appearance: none; appearance: none; background: transparent; }
 .qc-progress input::-webkit-slider-runnable-track {

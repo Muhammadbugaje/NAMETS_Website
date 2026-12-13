@@ -122,8 +122,10 @@ async function readSupabaseCache(key: string): Promise<unknown | null> {
     clearTimeout(timer)
     if (res.ok) {
       const row = await res.json()
-      const value = acceptCacheRow(row)
-      if (value !== null) return value
+      // A 200 is authoritative: `payload: null` means the row is genuinely
+      // empty. Falling through to a direct Supabase read here would keep
+      // serving a stale row that the origin already replaced.
+      return acceptCacheRow(row)
     }
   } catch { /* Worker cache unavailable: try Supabase directly */ }
 
@@ -662,8 +664,8 @@ export interface TutorialRosterCourse {
   id: number; name: string; slug: string; enrolled: number
   students: TutorialRosterStudent[]
 }
-export const apiRegister = (name: string, email: string, password: string) =>
-  post<{ ok: boolean; token: string }>('/auth/register', { name, email, password })
+export const apiRegister = (name: string, email: string, password: string, terms = true) =>
+  post<{ ok: boolean; token: string }>('/auth/register', { name, email, password, terms })
 export const apiDjangoLogin = (email: string, password: string) =>
   post<{ ok: boolean; token: string }>('/auth/login', { email, password })
 

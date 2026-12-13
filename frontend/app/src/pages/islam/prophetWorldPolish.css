@@ -97,3 +97,49 @@ html[data-theme='dark'] .pws-credits { background:rgba(13,17,15,.96);color:#f4f0
   .pws-preview-title { font-size:25px; }
 }
 @media (prefers-reduced-motion: reduce) { .pws *,.pws *::before,.pws *::after { animation-duration:.01ms !important;transition-duration:.01ms !important;scroll-behavior:auto!important; } }
+
+/* Prophet-to-prophet transition: a warm dust veil over the station rebuild. */
+.pws-scene-veil {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background:
+    radial-gradient(58% 46% at 50% 60%, rgba(232, 207, 140, .22), rgba(200, 169, 81, .05) 44%, transparent 72%),
+    linear-gradient(180deg, rgba(5, 10, 7, .34), transparent 32%, transparent 68%, rgba(5, 10, 7, .46));
+  transition: opacity .42s ease;
+  z-index: 2;
+}
+.pws-scene-veil.is-on { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .pws-scene-veil { transition: none; }
+}
+
+/* Preview card can fold down to its headline so the 3D scene is unobstructed. */
+.pws-preview-head { align-items: flex-start; }
+.pws-preview-head-right { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.pws-preview-toggle {
+  width: 30px; height: 30px; flex: none; display: grid; place-items: center;
+  border-radius: 50%; cursor: pointer; color: rgba(242,239,226,.72);
+  background: rgba(255,255,255,.06);
+  border: 1px solid rgba(255,255,255,.16);
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+.pws-preview-toggle:hover { color: #f7f1dc; border-color: rgba(216,194,138,.5); background: rgba(216,194,138,.12); }
+.pws-preview-toggle:focus-visible { outline: 2px solid #d8c28a; outline-offset: 2px; }
+
+/* The world is a full-screen modal; the site-wide guide bubble would sit on
+   top of the story card, so park it while the stage is open. */
+body.pws-open .guide-dock { display: none !important; }
+
+/* Phones: keep the exit and the essential scene switches, fold the rest. */
+@media (max-width: 900px) {
+  .pws-quality, .pws-tool-secondary { display: none; }
+  .pws-tools { gap: 6px; }
+  .pws-close { width: 36px; height: 36px; flex: none; }
+  .pws-preview-hint, .pws-preview-hint p { max-width: 100%; overflow-wrap: anywhere; }
+  .pws-preview { -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 560px) {
+  .pws-tool-credits { display: none; }
+}
+@media (max-width: 380px) {
+  .pws-brand > span:last-child { display: none; }
+}
