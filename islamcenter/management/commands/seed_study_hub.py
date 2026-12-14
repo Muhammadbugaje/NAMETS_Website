@@ -21,6 +21,7 @@ from pathlib import Path
 from django.core.management.base import BaseCommand
 from django.utils.text import slugify
 
+from islamcenter.lesson_packs import get_pack, quiz_items, render_body
 from islamcenter.study_content import LEVEL_DEEP, NOTES as MODULE_NOTES
 from islamcenter.models import (
     IslamModule, IslamQuiz, IslamQuestion, IslamUnit, LearningPath, PathModule,
@@ -254,6 +255,17 @@ LEVEL_MISTAKE = {
 
 
 def lesson_body(level, number, title):
+    """Render one lesson.
+
+    Lessons with an authored pack get the pack: its own opening, its own
+    body, its own misconception, practice, self-check and further reading.
+    The shared scaffolding (methodology, five-day rhythm, generic
+    self-check) is never repeated inside a lesson body.
+    """
+    pack = get_pack(title)
+    if pack:
+        return render_body(level, title, pack)
+
     theme_label, theme_detail = LEVEL_THEMES[level]
     note = note_for(level, title)
     if not note:
@@ -283,17 +295,9 @@ def lesson_body(level, number, title):
 
 {verse_note}
 
-## The question this lesson answers
-
-{question}
-
 ## The heart of the matter
 
 {note}
-
-## Why this belongs in Level {level}
-
-{LEVEL_DEEP[level]}
 
 ## From the Sunnah
 
@@ -302,51 +306,27 @@ def lesson_body(level, number, title):
 
 {hadith_note}
 
-## How to read the sources
-
-Every claim in this lesson carries a label. **[Q]** means the Qur’an states it; read the verse in the reader and check the surrounding passage. **[H]** means an authentic hadith; the collection and grading are named so you can verify it. **[T]** means tradition, history or scholarly reasoning — valuable, but not revelation. **[C]** marks a modern claim that must be weighed, not repeated.
-
-This order matters. The Qur’an is the criterion; the Sunnah explains and embodies it; scholarship serves both. When you meet a claim online, ask: where is the verse, where is the hadith, what is its grade, and who explained it? A Muslim is not required to have an answer for everything, but we are required not to attribute to Allah what we do not know (2:169) [Q].
-
-## What this changes
-
-- You can explain **{title}** in two or three sentences, with its evidence, instead of repeating a slogan.
-- You can tell the difference between the essential teaching and the local custom that grew around it.
-- You can name one habit, conversation or decision that this lesson will alter this week.
-
-## A common mistake
-
-{mistake}
-
-## Practice this week
+## What this asks of you
 
 {practice}
 
-### A five-day rhythm
+## The mistake to avoid
 
-1. **Day 1 — Read.** Read the Qur’an passage above in Arabic and in two translations. Write one word that repeats.
-2. **Day 2 — Check.** Find the hadith in its collection and read the surrounding chapter. What problem was the Prophet ﷺ answering?
-3. **Day 3 — Explain.** Teach the idea to someone in ninety seconds, without notes. Where did you hesitate?
-4. **Day 4 — Apply.** Put the practice above into one concrete action, however small.
-5. **Day 5 — Review.** Write what changed in your conduct, not only in your feelings. Bring the remaining question to a teacher.
+{mistake}
 
-## Check yourself
+## Go deeper: sources
 
-1. What is the central claim of this lesson, in one sentence?
-2. Which verse or hadith supports it, and what label does that source carry?
-3. What is one common misunderstanding, and how would you correct it gently?
-4. What will you do differently this week because of what you have read?
-
-## Going deeper
-
-Use the NAMETS library beside this lesson: the Qur’an reader for the Arabic and translation, the Hadith library for the graded report, the Prophets library for the story in context, and the Seerah timeline for the historical setting. Key passages for this level: {verses} [Q]. When you can state the idea, give its evidence, and name one way it changes behaviour, you are ready for the check.
+Key passages for this level: {verses} [Q]. Read the verse above in the NAMETS reader beside two translations, then find the hadith in its collection and read the chapter around it.
 
 > This lesson is a study aid, not a fatwa. For a personal ruling, ask a qualified scholar who knows your situation.
 """
 
 
 def check_questions(level, number, title):
-    theme_label, _ = LEVEL_THEMES[level]
+    pack = get_pack(title)
+    if pack:
+        return quiz_items(title, pack)
+    _theme_label, _ = LEVEL_THEMES[level]
     bank = PLACEMENT_QUESTIONS[level]
     content_q = bank[number % len(bank)]
     questions = [
@@ -917,12 +897,14 @@ class Command(BaseCommand):
 
             for idx, title in enumerate(titles, start=1):
                 body_md = lesson_body(level, idx, title)
-                read_minutes = max(6, round(len(body_md.split()) / 190))
+                pack = get_pack(title)
+                read_minutes = max(4, round(len(body_md.split()) / 190))
                 unit, _ = IslamUnit.objects.update_or_create(
                     module=module, slug=f'm{idx:02d}-{slugify(title) or idx}', language='en',
                     defaults={
                         'title': title,
-                        'summary': f'Level {level} · Module {idx}: {title} — sources, context and practice.',
+                        'summary': (pack['one_line'] if pack else
+                                    f'Level {level} · Module {idx}: {title} — sources, context and practice.'),
                         'body_md': body_md,
                         'order': idx,
                         'est_minutes': read_minutes,
@@ -939,7 +921,10 @@ class Command(BaseCommand):
                 quiz.is_published = True
                 quiz.pass_mark = 80
                 quiz.save(update_fields=['is_published', 'pass_mark'])
-                if not quiz.questions.exists():
+                # A pack lesson owns its quiz items, so rebuild them on every
+                # seed. Lessons without a pack keep the existing bank.
+                if pack is not None or not quiz.questions.exists():
+                    quiz.questions.all().delete()
                     for qi, q in enumerate(check_questions(level, idx, title)):
                         IslamQuestion.objects.create(
                             quiz=quiz, text=q['text'], options=q['options'],

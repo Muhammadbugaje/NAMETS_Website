@@ -505,7 +505,7 @@ export const LEVEL_MODULES: Record<number, { title: string; slug: string; blurb:
     { title: 'Eid al-Fitr', slug: 'm17-eid-al-fitr', blurb: 'The festival of breaking the fast [T].' },
     { title: 'Eid al-Adha', slug: 'm18-eid-al-adha', blurb: 'The festival of sacrifice, remembering Ibrahim [Q 37:102-107].' },
     { title: 'Friday prayer', slug: 'm19-friday-prayer', blurb: 'Jumu’ah, the weekly congregational prayer [T].' },
-    { title: 'Names of God (selected)', slug: 'm20-names-of-god', blurb: '59:22-24, 7:180, Ayat al-Kursi 2:255 [Q].' },
+    { title: 'Names of God (selected)', slug: 'm20-names-of-god-selected', blurb: '59:22-24, 7:180, Ayat al-Kursi 2:255 [Q].' },
     { title: 'Prayer for beginners', slug: 'm21-prayer-for-beginners', blurb: 'How to pray from takbir to salam [T].' },
     { title: 'Ablution (wudu)', slug: 'm22-ablution-wudu', blurb: 'Purification before prayer [T].' },
     { title: 'Direction of prayer (qibla)', slug: 'm23-direction-of-prayer-qibla', blurb: 'Facing the Kaaba [Q 2:144].' },

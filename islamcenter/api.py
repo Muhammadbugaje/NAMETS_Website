@@ -1121,7 +1121,9 @@ def studyhub_level_exam_submit(request, level: int):
                        'correct': correct, 'explanation': question.explanation})
     total = len(questions)
     percentage = round(score * 100 / total, 1)
-    passed = score >= 16
+    # Pass mark scales with the bank: 80%, rounded up. A fixed 16 fails any
+    # exam that does not hold exactly 20 questions.
+    passed = score >= max(1, -(-total * 8 // 10)) if total else False
     attempt = IslamQuizAttempt.objects.create(
         user=request.user, quiz=quiz, score=score, total=total,
         percentage=percentage, answers=answers, passed=passed)
