@@ -12103,6 +12103,11 @@ html[data-theme=dark] .user-pop-signout:hover { background: rgba(255,140,140,.08
   .site-header .desktop-nav { display: none !important; }
   .site-header .menu-btn { display: inline-flex !important; }
   .site-header .header-inner { gap: 12px; }
+  /* The legacy stylesheet hides the drawer at >=1024px because the desktop
+     nav used to own those widths. The nav now hands over below 1320px, so
+     the drawer must be displayable again for tablets. */
+  .drawer { display: flex !important; }
+  .drawer-overlay { display: block !important; }
 }
 
 /* The profile popup must read as a solid sheet — translucent glass let the
