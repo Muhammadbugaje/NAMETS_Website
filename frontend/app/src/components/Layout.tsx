@@ -39,12 +39,27 @@ function initials(name: string, email: string): string {
   return (email[0] || '?').toUpperCase()
 }
 
+function MenuIcon({ kind }: { kind: 'home' | 'user' | 'settings' | 'shield' | 'book' | 'data' | 'building' | 'logout' }) {
+  const common = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const }
+  switch (kind) {
+    case 'home': return <svg {...common}><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V21h13V9.8"/><path d="M10 21v-5h4v5"/></svg>
+    case 'user': return <svg {...common}><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>
+    case 'settings': return <svg {...common}><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.8-3.1-2.4 1a7 7 0 0 0-1.7-1l-.3-2.6h-3.6l-.3 2.6c-.6.2-1.2.6-1.7 1l-2.4-1-1.8 3.1L5.1 11a7 7 0 0 0 0 2l-2.1 1.6 1.8 3.1 2.4-1c.5.4 1.1.8 1.7 1l.3 2.6h3.6l.3-2.6c.6-.2 1.2-.6 1.7-1l2.4 1 1.8-3.1L18.9 13c.1-.3.1-.7.1-1Z"/></svg>
+    case 'shield': return <svg {...common}><path d="M12 3 20 6v5c0 5.25-3.4 8.74-8 10-4.6-1.26-8-4.75-8-10V6l8-3Z"/><path d="m9 12 2 2 4-5"/></svg>
+    case 'book': return <svg {...common}><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H20v14H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 6.5v14A2.5 2.5 0 0 1 6.5 18H20"/></svg>
+    case 'data': return <svg {...common}><ellipse cx="12" cy="5" rx="7" ry="2.5"/><path d="M5 5v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5"/><path d="M5 12v7c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-7"/></svg>
+    case 'building': return <svg {...common}><path d="M4 21h16"/><path d="M7 21V7l5-3 5 3v14"/><path d="M9 10h2m2 0h2M9 14h2m2 0h2"/></svg>
+    case 'logout': return <svg {...common}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+  }
+}
+
 function UserMenu({ profile, email, onSignOut }: {
   profile: ProfileMini | null
   email: string
   onSignOut: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const [mounted, setMounted] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const name = profile?.full_name || email
   const pct = profile?.profile_completion ?? 0
@@ -52,54 +67,65 @@ function UserMenu({ profile, email, onSignOut }: {
   const isExco = Boolean(profile?.is_exco || isAdmin)
 
   useEffect(() => {
-    if (!open) return
-    const onDoc = (e: MouseEvent) => {
+    function onDoc(e: MouseEvent) {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false)
     }
+    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('mousedown', onDoc)
-    return () => document.removeEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey) }
+  }, [])
+
+  useEffect(() => {
+    if (open) { setMounted(true); return }
+    const t = window.setTimeout(() => setMounted(false), 180)
+    return () => window.clearTimeout(t)
   }, [open])
 
   const close = () => setOpen(false)
 
   return (
-    <span className="menu-wrap" ref={wrapRef}>
+    <span className={`menu-wrap user-menu-wrap${open ? ' is-open' : ''}`} ref={wrapRef}>
       <button type="button" className="avatar-btn" aria-label="Your account menu"
-              aria-expanded={open} onClick={() => setOpen((v) => !v)}
+              aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
               title={name}>
         {initials(name, email)}
       </button>
-      {open && (
-        <div className="menu-pop user-pop" role="menu">
+      {mounted && (
+        <div className={`menu-pop user-pop${open ? ' is-open' : ''}`} role="menu" aria-hidden={!open}>
           <div className="user-pop-head">
-            <span className="avatar-btn avatar-static">{initials(name, email)}</span>
+            <span className="avatar-btn avatar-static" aria-hidden="true">{initials(name, email)}</span>
             <span className="user-pop-id">
               <strong>{name}</strong>
               <span>{email}</span>
             </span>
           </div>
           <div className="user-pop-progress">
-            <span>Profile {pct}% complete</span>
-            <span className="user-pop-bar"><span style={{ width: `${pct}%` }} /></span>
+            <div className="user-pop-progress-row">
+              <span>Profile complete</span>
+              <strong>{pct}%</strong>
+            </div>
+            <span className="user-pop-bar" aria-hidden="true"><span style={{ width: `${pct}%` }} /></span>
             {pct < 100 && (
-              <Link to="/profile" onClick={close} className="user-pop-complete">
-                Complete your profile →
-              </Link>
+              <Link to="/profile" onClick={close} className="user-pop-complete">Complete your profile</Link>
             )}
           </div>
-          <nav className="user-pop-items">
-            <Link to="/dashboard" onClick={close}>🏠 My Dashboard</Link>
-            <Link to="/profile" onClick={close}>👤 Edit Profile</Link>
-            <Link to="/settings" onClick={close}>⚙️ Settings</Link>
-            {isAdmin && <Link to="/admin/members" onClick={close}>🛡️ Manage Members</Link>}
-            {isAdmin && <Link to="/admin/tutorials" onClick={close}>🎓 Tutorial Rosters</Link>}
-            {isAdmin && <Link to="/admin/data" onClick={close}>🗄️ Data Centre</Link>}
-            {isExco && <a href="/accounts/namets-exco/">🏛️ NAMETS Exco Panel</a>}
+          <nav className="user-pop-items" aria-label="Account">
+            <Link to="/dashboard" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="home" /></span><span>My Dashboard</span></Link>
+            <Link to="/profile" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="user" /></span><span>Edit Profile</span></Link>
+            <Link to="/settings" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="settings" /></span><span>Settings</span></Link>
+            {(isAdmin || isExco) && <div className="user-pop-divider" role="separator" />}
+            {isAdmin && <Link to="/admin/members" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>Manage Members</span></Link>}
+            {isAdmin && <Link to="/admin/tutorials" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="book" /></span><span>Tutorial Rosters</span></Link>}
+            {isAdmin && <Link to="/admin/data" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="data" /></span><span>Data Centre</span></Link>}
+            {isExco && <a href="/accounts/namets-exco/" className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="building" /></span><span>NAMETS Exco Panel</span></a>}
           </nav>
-          <button type="button" className="user-pop-signout"
-                  onClick={() => { close(); onSignOut() }}>
-            Sign out
-          </button>
+          <div className="user-pop-footer">
+            <button type="button" className="user-pop-signout" onClick={() => { close(); onSignOut() }}>
+              <span className="user-pop-ico"><MenuIcon kind="logout" /></span>
+              <span>Sign out</span>
+            </button>
+          </div>
         </div>
       )}
     </span>
@@ -394,9 +420,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     document.addEventListener('keydown', onKey)
     const prevOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
+    document.body.classList.add('nav-drawer-open')
     return () => {
       document.removeEventListener('keydown', onKey)
       document.body.style.overflow = prevOverflow
+      document.body.classList.remove('nav-drawer-open')
     }
   }, [drawer])
 
@@ -520,7 +548,16 @@ export default function Layout({ children }: { children: ReactNode }) {
                   onClick={() => setDrawer(false)}>Settings</Link>
           )}
         </nav>
-        <div className="drawer-footer"><p>Assalamu Alaikum</p></div>
+        <div className="drawer-footer">
+          <p>Assalamu Alaikum</p>
+          {user && (
+            <button type="button" className="drawer-signout"
+                    onClick={() => { setDrawer(false); signOut() }}>
+              <MenuIcon kind="logout" />
+              <span>Sign out</span>
+            </button>
+          )}
+        </div>
       </aside>
 
       <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>

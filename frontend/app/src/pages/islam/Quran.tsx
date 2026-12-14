@@ -39,9 +39,9 @@ const FAVOURITE_RECITERS = [
 
 const loadedAt = new Map<string, number>()
 
-/** Load a long surah in two passes: first 50 ayahs immediately, then the
-    complete surah quietly in the background. The complete payload is kept
-    in the 24h client cache; Django keeps a 24h server copy too. */
+/** Load a long surah progressively: show the first chunk immediately, then
+    fetch the rest in small chunks so large surahs (Al-Baqarah = 286 ayahs)
+    never stall on one huge request. Complete payload is cached for 24h. */
 function useProgressiveSurah(number: number, translation: string, tafsirOn: boolean) {
   const cacheKey = `islam:surah:${number}:${translation}:${tafsirOn ? 't' : ''}`
   const initial = readCache<SurahDetail>(cacheKey)
@@ -62,44 +62,114 @@ function useProgressiveSurah(number: number, translation: string, tafsirOn: bool
       setLoading(true)
     }
     const complete = cached
-      ? (cached.ayahs?.length ?? 0) >= (cached.verses_count ?? 0)
+      ? (cached.ayahs?.length ?? 0) >= (cached.verses_count ?? cached.ayahs?.length ?? 0)
       : false
     const recentlyLoaded = Date.now() - (loadedAt.get(cacheKey) ?? 0) < 60_000
     if (recentlyLoaded) return () => { live = false }
 
-    const fetchFull = () => apiIslam.surah(number, translation, tafsir)
-      .then((full) => {
-        if (!live) return
-        setData(full)
-        setLoading(false)
-        setError('')
-        writeCache(cacheKey, full)
-        loadedAt.set(cacheKey, Date.now())
-      })
-      .catch((e) => {
-        if (!live) return
-        if (!cached) {
-          setLoading(false)
-          setError(String(e?.message || e))
-        }
-      })
+    const CHUNK = 50
 
-    if (complete) { void fetchFull(); return () => { live = false } }
+    const mergeAyahs = (base: SurahDetail, next: SurahDetail): SurahDetail => {
+      const seen = new Set<number>()
+      const merged = [...(base.ayahs ?? []), ...(next.ayahs ?? [])].filter((a: any) => {
+        const n = Number(a?.number ?? a?.number_in_surah)
+        if (seen.has(n)) return false
+        seen.add(n)
+        return true
+      }).sort((a: any, b: any) => Number(a.number) - Number(b.number))
+      return { ...base, ...next, ayahs: merged, partial: merged.length < (next.verses_count ?? base.verses_count ?? merged.length) }
+    }
+
+    const fetchRemaining = async (first: SurahDetail) => {
+      let current = first
+      const total = Number(first.verses_count ?? first.ayahs?.length ?? 0)
+      let offset = current.ayahs?.length ?? 0
+      // Fetch in chunks so no single request is too large/slow.
+      while (live && offset < total) {
+        try {
+          const part = await apiIslam.surah(number, translation, tafsir, { limit: CHUNK, offset })
+          if (!live) return
+          current = mergeAyahs(current, part)
+          setData(current)
+          offset = current.ayahs?.length ?? offset + CHUNK
+          // Safety valve: avoid infinite loop if server returns nothing.
+          if (!part.ayahs?.length) break
+        } catch {
+          // Retry once after a short pause; if it still fails keep what we have.
+          await new Promise((r) => setTimeout(r, 1200))
+          if (!live) return
+          try {
+            const part = await apiIslam.surah(number, translation, tafsir, { limit: CHUNK, offset })
+            if (!live) return
+            current = mergeAyahs(current, part)
+            setData(current)
+            offset = current.ayahs?.length ?? offset + CHUNK
+            if (!part.ayahs?.length) break
+          } catch (e) {
+            if (!live) return
+            // Keep partial data visible; surface a gentle error only if we got nothing.
+            if (!(current.ayahs?.length)) {
+              setError(String((e as any)?.message || e))
+            }
+            return
+          }
+        }
+      }
+      if (!live) return
+      const finished = { ...current, partial: false }
+      setData(finished)
+      setLoading(false)
+      setError('')
+      writeCache(cacheKey, finished)
+      loadedAt.set(cacheKey, Date.now())
+    }
+
+    if (complete) {
+      // Refresh in background but don't block the cached view.
+      void apiIslam.surah(number, translation, tafsir)
+        .then((full) => {
+          if (!live) return
+          const hasAll = (full.ayahs?.length ?? 0) >= (full.verses_count ?? 0)
+          if (hasAll) {
+            setData(full); writeCache(cacheKey, full); loadedAt.set(cacheKey, Date.now())
+          }
+        })
+        .catch(() => {})
+      return () => { live = false }
+    }
 
     // Fast first page. The reader becomes usable while the rest arrives.
-    apiIslam.surah(number, translation, tafsir, { limit: 50 })
+    apiIslam.surah(number, translation, tafsir, { limit: CHUNK, offset: 0 })
       .then((part) => {
         if (!live) return
         setData(part)
         setLoading(false)
-        if (!part.partial) {
+        const total = Number(part.verses_count ?? part.ayahs?.length ?? 0)
+        const got = part.ayahs?.length ?? 0
+        if (!part.partial && got >= total) {
           writeCache(cacheKey, part)
           loadedAt.set(cacheKey, Date.now())
           return
         }
-        void fetchFull()
+        void fetchRemaining(part)
       })
-      .catch(() => { if (live) void fetchFull() })
+      .catch((e) => {
+        if (!live) return
+        // Fallback: try a full fetch (smaller surahs / healthy network).
+        apiIslam.surah(number, translation, tafsir)
+          .then((full) => {
+            if (!live) return
+            setData(full); setLoading(false); setError('')
+            if ((full.ayahs?.length ?? 0) >= (full.verses_count ?? 0)) {
+              writeCache(cacheKey, full); loadedAt.set(cacheKey, Date.now())
+            }
+          })
+          .catch((e2) => {
+            if (!live) return
+            setLoading(false)
+            setError(String((e2 as any)?.message || e2 || e))
+          })
+      })
 
     return () => { live = false }
   }, [cacheKey, number, translation, tafsirOn])
@@ -557,6 +627,9 @@ export function QuranReader() {
   }, [reciter])
 
   const ayahList = detail.data?.ayahs ?? []
+  const ayahListRef = useRef(ayahList)
+  ayahListRef.current = ayahList
+  const pendingNextRef = useRef<number | null>(null)
   const plansQuery = useCachedData('islam:memorize-plans', () => apiIslam.memorizePlans())
   const activePlan = plansQuery.data?.results?.find((pl) => pl.surah === number && pl.is_active)
   const bookPages = useMemo(() => {
@@ -893,7 +966,7 @@ export function QuranReader() {
       }))
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nowPlaying, reciter, audioBase, paused, playToken, number])
+  }, [nowPlaying, reciter, audioBase, paused, playToken, number, detail.data?.ayahs?.length])
 
   useEffect(() => {
     for (const el of [audioARef.current, audioBRef.current]) {
@@ -958,8 +1031,9 @@ export function QuranReader() {
   }
 
   function startRangePlayback(from: number, to: number) {
-    const lo = Math.max(1, Math.min(from, to))
-    const hi = Math.max(lo, to > 0 ? to : ayahList.length)
+    const maxAyah = detail.data?.verses_count ?? (ayahList[ayahList.length - 1]?.number) ?? ayahList.length ?? 1
+    const lo = Math.max(1, Math.min(from, to > 0 ? to : from))
+    const hi = Math.max(lo, to > 0 ? Math.min(to, maxAyah) : maxAyah)
     pauseAllAudio()
     rangeRef.current = { from: lo, to: hi }
     ayahRepeatLeft.current = playback.repeatAyah === 0 ? Infinity : playback.repeatAyah
@@ -1022,7 +1096,15 @@ export function QuranReader() {
       if (!autoplay) { setNowPlaying(null); setPaused(false); return }
       const idx = ayahList.findIndex((a) => a.number === nowPlaying)
       nextNumber = ayahList[idx + 1]?.number ?? null
-      if (nextNumber == null) { setNowPlaying(null); setAutoplay(false); setPaused(false); return }
+      if (nextNumber == null) {
+        // If more ayahs are still loading, wait for them instead of stopping.
+        const maxAyah = detail.data?.verses_count ?? (ayahList[ayahList.length - 1]?.number) ?? 0
+        if ((nowPlaying ?? 0) < maxAyah) {
+          nextNumber = (nowPlaying ?? 0) + 1
+        } else {
+          setNowPlaying(null); setAutoplay(false); setPaused(false); return
+        }
+      }
     } else if (nowPlaying >= range.to) {
       if (rangePassLeft.current === Infinity || rangePassLeft.current > 1) {
         if (rangePassLeft.current !== Infinity) rangePassLeft.current -= 1
@@ -1635,17 +1717,17 @@ export function QuranReader() {
                   <select className="islam-select" value={playback.fromAyah}
                           onChange={(e) => setPlayback((p) => ({ ...p, fromAyah: Number(e.target.value) }))}
                           aria-label="Starting verse">
-                    {ayahList.map((a: any) => (
-                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
+                    {Array.from({ length: detail.data?.verses_count ?? ayahList.length }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>Ayah {n}</option>
                     ))}
                   </select>
                 </label>
                 <label>Ending verse
-                  <select className="islam-select" value={playback.toAyah || ayahList.length}
+                  <select className="islam-select" value={playback.toAyah || (detail.data?.verses_count ?? ayahList.length)}
                           onChange={(e) => setPlayback((p) => ({ ...p, toAyah: Number(e.target.value) }))}
                           aria-label="Ending verse">
-                    {ayahList.map((a: any) => (
-                      <option key={a.number} value={a.number}>Ayah {a.number}</option>
+                    {Array.from({ length: detail.data?.verses_count ?? ayahList.length }, (_, i) => i + 1).map((n) => (
+                      <option key={n} value={n}>Ayah {n}</option>
                     ))}
                   </select>
                 </label>
@@ -1692,7 +1774,7 @@ export function QuranReader() {
               </div>
               <div className="quran-playback-actions">
                 <button type="button" className="islam-btn primary" disabled={!ayahList.length}
-                        onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || ayahList.length)}>
+                        onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || (detail.data?.verses_count ?? ayahList.length))}>
                   <Icon name="play" size={15} /> Play Audio
                 </button>
                 <button type="button" className="islam-btn ghost" onClick={stopPlayback}>Stop</button>
@@ -1822,7 +1904,7 @@ export function QuranReader() {
                 <span>Listen</span>
                 <div className="quran-seg">
                   <button type="button" disabled={!ayahList.length}
-                          onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || ayahList.length)}>
+                          onClick={() => startRangePlayback(playback.fromAyah || 1, playback.toAyah || (detail.data?.verses_count ?? ayahList.length))}>
                     <Icon name="play" size={13} /> Play surah
                   </button>
                   <button type="button" disabled={download.busy || !ayahList.length} onClick={downloadSurah}>
@@ -1857,7 +1939,7 @@ export function QuranReader() {
                   if (!resume || nowPlaying === resume.ayah) return null
                   return (
                     <button type="button" className="islam-chip"
-                            onClick={() => startRangePlayback(resume.ayah, playback.toAyah || ayahList.length)}>
+                            onClick={() => startRangePlayback(resume.ayah, playback.toAyah || (detail.data?.verses_count ?? ayahList.length))}>
                       Resume listening from ayah {resume.ayah}
                     </button>
                   )
@@ -2013,6 +2095,12 @@ export function QuranReader() {
                       ? detail.data.ayahs.map((a: any) => renderAyahDual(a))
                       : detail.data.ayahs.map((a: any, i: number) => renderAyahSingle(a, i))}
                 </div>
+                {detail.data.partial && ayahList.length < (detail.data.verses_count ?? 0) && (
+                  <div className="islam-loading-pill" role="status" aria-live="polite" style={{ marginTop: 18 }}>
+                    <span className="islam-loading-spinner" aria-hidden="true" />
+                    Loading more ayahs… {ayahList.length} of {detail.data.verses_count}
+                  </div>
+                )}
               </>
             )}
           </div>

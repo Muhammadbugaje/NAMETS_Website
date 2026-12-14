@@ -164,14 +164,14 @@ export function LearnPathPage() {
   }, [p, isStudyLevel, level, lessons, completed])
 
   useEffect(() => {
-    if (reduce || !heroRef.current) return
+    if (reduce || path.loading || !heroRef.current) return
     const ctx = gsap.context(() => {
       const tl = gsap.timeline()
       tl.from('.path-hero-copy > *', { duration: 0.75, y: 22, opacity: 0, stagger: 0.08, ease: 'power3.out' })
       tl.from('.path-hero-panel', { duration: 0.7, y: 26, opacity: 0, ease: 'power3.out' }, '-=0.45')
     }, heroRef)
     return () => ctx.revert()
-  }, [reduce, slug])
+  }, [reduce, slug, path.loading])
 
   if (path.loading) {
     return (

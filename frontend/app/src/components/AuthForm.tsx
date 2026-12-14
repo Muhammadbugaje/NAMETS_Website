@@ -409,8 +409,8 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
               <input id="auth-terms" type="checkbox" required
                      checked={terms} onChange={(e) => setTerms(e.target.checked)} />
               <label htmlFor="auth-terms" className="auth-hint" style={{ margin: 0, lineHeight: 1.5 }}>
-                I agree to the <a href="/terms" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
-                and <a href="/privacy" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
+                I agree to the <a href="/terms/" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
+                {' '}and <a href="/privacy/" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
               </label>
             </div>
           )}
@@ -421,6 +421,15 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
                 ? <Link to="/forgot-password">Forgot password?</Link>
                 : <button type="button" className="linklike" onClick={() => navigate('/forgot-password')}>Forgot password?</button>}
             </div>
+          )}
+
+          {isLogin && (
+            <p className="auth-hint" style={{ margin: '2px 0 0', lineHeight: 1.6, textAlign: 'center' }}>
+              By signing in, you agree to our{' '}
+              <a href="/terms/" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
+              {' '}and{' '}
+              <a href="/privacy/" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
+            </p>
           )}
 
           <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>

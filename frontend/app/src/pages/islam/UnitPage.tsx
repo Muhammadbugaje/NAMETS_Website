@@ -558,9 +558,14 @@ export function UnitPage() {
 
   useEffect(() => () => { stopNarrateRef.current?.(); stopHadithAudio() }, [])
 
-  /* GSAP entrance animations for the lesson shell. */
+  /* GSAP entrance animations for the lesson shell. Wait for the lesson to
+     render first — otherwise the selectors do not exist yet and GSAP logs
+     "target not found" warnings while nothing animates. */
   useEffect(() => {
-    if (reduceMotion) return
+    if (reduceMotion || lesson.loading) return
+    const copy = document.querySelector('.lesson-hero-copy')
+    const art = document.querySelector('.lesson-hero-art')
+    if (!copy || !art) return
     const ctx = gsap.context(() => {
       const tl = gsap.timeline()
       tl.from('.lesson-hero-copy > *', {
@@ -571,7 +576,7 @@ export function UnitPage() {
       }, 0)
     })
     return () => ctx.revert()
-  }, [reduceMotion, moduleSlug, unitSlug])
+  }, [reduceMotion, moduleSlug, unitSlug, lesson.loading])
 
   async function completeLesson() {
     if (!user || !l || done || saving) return
