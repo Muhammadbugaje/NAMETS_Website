@@ -79,10 +79,15 @@ export default function Markdown({ text, className, follow }: {
       <blockquote key={`q${key++}`}>
         {quote.map((q, idx) => {
           const isArabic = q.startsWith('[ar] ')
-          const text = isArabic ? q.slice(5) : q
-          return isArabic
-            ? <p key={idx} className="md-ar" dir="rtl" lang="ar">{inline(text, `q${key}-${idx}`)}</p>
-            : <p key={idx} className={isFollowing(text) ? 'md-follow' : undefined}>{inline(text, `q${key}-${idx}`)}</p>
+          const isTranslit = q.startsWith('[tr] ')
+          const text = isArabic ? q.slice(5) : isTranslit ? q.slice(5) : q
+          if (isArabic) {
+            return <p key={idx} className="md-ar" dir="rtl" lang="ar">{inline(text, `q${key}-${idx}`)}</p>
+          }
+          if (isTranslit) {
+            return <p key={idx} className="md-tr" lang="ar-Latn">{inline(text, `q${key}-${idx}`)}</p>
+          }
+          return <p key={idx} className={isFollowing(text) ? 'md-follow' : undefined}>{inline(text, `q${key}-${idx}`)}</p>
         })}
       </blockquote>,
     )

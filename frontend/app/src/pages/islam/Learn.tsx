@@ -4,7 +4,11 @@ import { motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
-import { apiIslam, IslamProgress } from '../../lib/islam'
+import { apiIslam, IslamProgress, LearningPath } from '../../lib/islam'
+import {
+  downloadLevel, formatBytes, offlineLevel, removeLevel,
+  type DownloadProgress, type OfflineLevel,
+} from '../../lib/offlineLessons'
 import Icon from './Icon'
 import Markdown from './Markdown'
 import ListenButton from './ListenButton'
@@ -13,6 +17,9 @@ import { assetUrl } from './storyLoader'
 
 export function LearnIndex() {
   const paths = useCachedData('islam:paths', apiIslam.paths)
+  const studyPaths = (paths.data?.results ?? []).filter((p) => p.slug.startsWith('study-level-'))
+  const studyLessons = studyPaths.reduce((sum, p) => sum + (p.lesson_count ?? 0), 0)
+  const studyModules = studyPaths.reduce((sum, p) => sum + (p.modules?.length ?? 0), 0)
 
   return (
     <div className="islam-fade">
@@ -29,7 +36,7 @@ export function LearnIndex() {
 
       <article className="path-card studyhub-banner" style={{ marginBottom: 16 }}>
         <div>
-          <span className="islam-hero-kicker">204 lessons · 6 levels · placement test</span>
+          <span className="islam-hero-kicker">{studyLessons || '—'} lessons · 6 levels · placement test</span>
           <h2 style={{ marginTop: 8 }}>The Study Hub</h2>
           <p>Foundations → Beliefs → Worship → Qur’an → Prophets → History. The placement test finds your level; exams earn certificates. All saved to your profile.</p>
           <div style={{ marginTop: 14 }}>
@@ -38,7 +45,7 @@ export function LearnIndex() {
             </Link>
           </div>
         </div>
-        <div className="path-side"><b>6</b><span>levels</span><b>204</b><span>modules</span></div>
+        <div className="path-side"><b>6</b><span>levels</span><b>{studyLessons || '—'}</b><span>lessons</span></div>
       </article>
 
       {paths.loading && <div className="skeleton" style={{ height: 190 }} />}
@@ -50,7 +57,7 @@ export function LearnIndex() {
             <h2 style={{ marginTop: 8 }}>{p.title}</h2>
             <Markdown text={p.description_md} />
             <div className="path-meta">
-              <span className="islam-chip accent">{p.modules.length} modules</span>
+              <span className="islam-chip accent">{p.lesson_count ?? p.modules.length} lessons</span>
               <span className="islam-chip">{p.modules.filter((m) => m.required).length} required</span>
             </div>
             <div style={{ marginTop: 16 }}>
@@ -60,8 +67,8 @@ export function LearnIndex() {
             </div>
           </div>
           <div className="path-side">
-            <b>{p.modules.length}</b>
-            <span>modules</span>
+            <b>{p.lesson_count ?? p.modules.length}</b>
+            <span>lessons</span>
             <b>{p.est_weeks}</b>
             <span>weeks</span>
           </div>
@@ -75,6 +82,70 @@ export function LearnIndex() {
         </div>
       )}
     </div>
+  )
+}
+
+/* -------------------------------------------------------------------------
+ * Offline download
+ * ---------------------------------------------------------------------- */
+
+function OfflineLevelButton({ path, moduleSlug }: { path: LearningPath; moduleSlug: string }) {
+  const [record, setRecord] = useState<OfflineLevel | null>(() => offlineLevel(path.slug))
+  const [progress, setProgress] = useState<DownloadProgress | null>(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setRecord(offlineLevel(path.slug))
+  }, [path.slug])
+
+  async function start() {
+    setError('')
+    try {
+      const saved = await downloadLevel(path, moduleSlug, setProgress)
+      setRecord(saved)
+      if (saved.lessons === 0 || saved.bytes === 0) setError('Nothing could be saved. Check your connection.')
+    } catch {
+      setError('The download did not finish. Try again on a better connection.')
+    } finally {
+      setProgress(null)
+    }
+  }
+
+  async function forget() {
+    await removeLevel(path, moduleSlug)
+    setRecord(null)
+  }
+
+  if (progress) {
+    const pct = progress.total ? Math.round((progress.done / progress.total) * 100) : 0
+    return (
+      <span className="path-offline-btn is-busy" role="status" aria-live="polite">
+        <Icon name="download" size={15} />
+        Saving {pct}% · {formatBytes(progress.bytes)}
+      </span>
+    )
+  }
+
+  if (record) {
+    return (
+      <span className="path-offline-done">
+        <Icon name="download" size={14} />
+        <span>Offline ready · {record.lessons} lessons · {formatBytes(record.bytes)}</span>
+        <button type="button" onClick={forget} aria-label={`Remove saved Level ${moduleSlug.replace('study-level-', '')} from this device`}>
+          Remove
+        </button>
+      </span>
+    )
+  }
+
+  return (
+    <>
+      <button type="button" className="path-ghost-btn" onClick={start}
+              aria-label="Download this level to read offline">
+        <Icon name="download" size={15} /> Download level
+      </button>
+      {error && <span className="path-offline-error" role="alert">{error}</span>}
+    </>
   )
 }
 
@@ -245,6 +316,7 @@ export function LearnPathPage() {
               label="Listen to the level"
               text={`${p.title}. ${p.description_md || ''} This level has ${p.modules.length} modules and ${lessons.length} lessons, about ${totalMinutes} minutes of reading.`}
             />
+            {isStudyLevel && <OfflineLevelButton path={p} moduleSlug={slug} />}
           </div>
           <div className="path-hero-stats">
             <span><b>{p.modules.length}</b><small>module{p.modules.length === 1 ? '' : 's'}</small></span>

@@ -1,10 +1,34 @@
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
+/** Write /static/spa/precache.json so the service worker can precache every
+ *  content-hashed chunk emitted by this build (not only app.js/app.css). */
+function precacheManifest(): Plugin {
+  let outDir = ''
+  return {
+    name: 'namets-precache-manifest',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    writeBundle(_options, bundle) {
+      // Only root-level app shell chunks. Heavy optional chunks (three.js,
+      // the prophet world engine, draco decoders) stay on-demand so a slow
+      // connection does not download them just to install the worker.
+      const files = Object.keys(bundle)
+        .filter((name) => /\.(js|css)$/.test(name) && !name.includes('/') && !name.endsWith('.map'))
+        .sort()
+      writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify({ files }, null, 2))
+    },
+  }
+}
 
 // Built assets are served by Django from static/spa/ (same origin as the API,
 // so no CORS). Fixed filenames keep templates/spa.html simple.
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), precacheManifest()],
   base: '/static/spa/',
   build: {
     outDir: '../../static/spa',

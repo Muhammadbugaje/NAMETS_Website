@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiCbtHostedLookup, CbtHostedLookup } from '../lib/cbt'
-import { apiCBTFull } from '../lib/api'
-import { useCachedData } from '../lib/cache'
+import { apiCBTFull, apiDashboard, DashboardPayload } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { useCachedData, userCacheKey } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
 
 export default function CBTHome() {
@@ -21,7 +22,17 @@ export default function CBTHome() {
       setJoinError(String(e).replace(/^Error:\s*/, '') || 'No live test matches that code.')
     } finally { setJoinBusy(false) }
   }
-  const { data, loading, error } = useCachedData('cbt', apiCBTFull)
+  const { data, loading, error, refetch } = useCachedData('cbt', apiCBTFull)
+  const { user } = useAuth()
+  // Same cache key as the dashboard: one request feeds both surfaces.
+  const { data: dash } = useCachedData<DashboardPayload>(
+    userCacheKey(user?.email, 'dashboard'),
+    () => (user ? apiDashboard() : Promise.reject(new Error('signed out'))),
+  )
+  const attempts = (dash?.cbt_attempts ?? []).slice(0, 3)
+  const best = dash?.cbt_attempts?.length
+    ? Math.max(...dash.cbt_attempts.map((a) => Math.round(a.percentage || 0)))
+    : 0
 
   if (error && !data) {
     return (
@@ -29,8 +40,8 @@ export default function CBTHome() {
         <div className="empty-state glass card-reveal">
           <span className="empty-state-icon">🧠</span>
           <h3>Couldn’t load CBT courses</h3>
-          <p>{String(error)}</p>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => window.location.reload()}>Try again</button>
+          <p>{String(error).replace(/^Error:\s*/, '')}</p>
+          <button type="button" className="btn btn-primary btn-sm" onClick={refetch}>Try again</button>
         </div>
       </div>
     )
@@ -74,7 +85,52 @@ export default function CBTHome() {
         </div>
       </div>
 
-      <h2 className="section-title">🚀 How It Works</h2>
+      {user ? (
+        <section className="cbt-profile-strip" aria-label="Your CBT activity">
+          <div className="cbt-profile-head">
+            <div>
+              <h2>Your practice record</h2>
+              <p>
+                {attempts.length
+                  ? `${dash?.cbt_attempts.length ?? 0} saved attempt${(dash?.cbt_attempts.length ?? 0) === 1 ? '' : 's'} · best ${best}%`
+                  : 'No saved attempts yet.'}
+              </p>
+            </div>
+            <Link to="/dashboard#dash-cbt" className="btn btn-secondary btn-sm">Open in dashboard</Link>
+          </div>
+          {attempts.length ? (
+            <div className="cbt-attempt-row">
+              {attempts.map((a) => (
+                <div key={a.id} className="cbt-attempt">
+                  <strong>{Math.round(a.percentage)}%</strong>
+                  <span>{a.course || 'CBT'}</span>
+                  <small>
+                    {a.score}/{a.total}{a.taken_at ? ` · ${new Date(a.taken_at).toLocaleDateString()}` : ''}
+                  </small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="cbt-profile-empty">
+              Finish a test and your score appears here and on your dashboard.
+            </p>
+          )}
+          <p className="cbt-profile-note">
+            <i className="fas fa-user-circle" aria-hidden="true" /> Saved to <strong>{user.email}</strong>
+          </p>
+        </section>
+      ) : (
+        <section className="cbt-guest-strip">
+          <i className="fas fa-user-circle" aria-hidden="true" />
+          <span>
+            You can practise as a guest.<strong> Sign in</strong> to save every score to your profile
+            and see your progress on the dashboard.
+          </span>
+          <Link to="/login" className="btn btn-secondary btn-sm">Sign in</Link>
+        </section>
+      )}
+
+      <h2 className="section-title">How it works</h2>
       <div className="how-it-works">
         {[['STEP 1', '📚', 'Pick a Course', 'Choose any course you want to test yourself on.'],
           ['STEP 2', '⚙️', 'Customize', 'Set difficulty, topic and number of questions.'],
@@ -122,7 +178,7 @@ export default function CBTHome() {
         </div>
       </section>
 
-      <h2 className="section-title" id="courses">📖 Choose Your Course</h2>
+      <h2 className="section-title" id="courses">Choose your course</h2>
       {data.courses.length === 0 && (
         <div className="cbt-empty">
           <span className="icon">📚</span>

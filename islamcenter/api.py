@@ -7,6 +7,7 @@ flat so the SPA can cache each response under its own Supabase key.
 from __future__ import annotations
 
 import threading
+import re
 from datetime import timedelta
 
 from django.core.cache import cache
@@ -14,6 +15,7 @@ from django.db import connection
 from django.db.models import Count, Q
 from django.utils import timezone
 from ninja import Router
+from ninja.errors import HttpError
 from ninja.security import django_auth
 
 from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
@@ -215,7 +217,7 @@ def module_detail(request, slug: str):
     try:
         m = IslamModule.objects.get(slug=slug, enabled=True)
     except IslamModule.DoesNotExist:
-        return {'error': 'not_found'}
+        raise HttpError(404, 'not_found')
     units = m.units.filter(is_published=True, parent__isnull=True).order_by('order')
     return {
         **_module(m),
@@ -229,14 +231,18 @@ def module_detail(request, slug: str):
 
 @router.get('/units/{module_slug}/{unit_slug}', auth=None)
 def unit_detail(request, module_slug: str, unit_slug: str):
-    """One lesson with its blocks resolved into displayable content."""
+    """One lesson with its blocks resolved into displayable content.
+
+    This payload is deliberately anonymous: it never embeds per-user progress,
+    which lets the CDN and the service worker cache it for every reader.
+    """
     from .models import Dua as DuaModel, Hadith as HadithModel, IslamBlock, IslamUnit
 
     try:
         unit = IslamUnit.objects.select_related('module').get(
             module__slug=module_slug, slug=unit_slug, is_published=True)
     except IslamUnit.DoesNotExist:
-        return {'error': 'not_found'}
+        raise HttpError(404, 'not_found')
 
     def resolve(block: IslamBlock) -> dict:
         payload = block.payload or {}
@@ -275,11 +281,6 @@ def unit_detail(request, module_slug: str, unit_slug: str):
         return {**base, 'payload': payload}
 
     quiz = unit.quizzes.filter(is_published=True).order_by('-id').first()
-    progress = None
-    if getattr(request, 'user', None) is not None and request.user.is_authenticated:
-        from .models import UnitProgress
-        row = UnitProgress.objects.filter(user=request.user, unit=unit).first()
-        progress = row.status if row else 'not_started'
     return {
         'id': unit.pk,
         'module': {'slug': unit.module.slug, 'title': unit.module.title},
@@ -287,15 +288,20 @@ def unit_detail(request, module_slug: str, unit_slug: str):
         'title': unit.title,
         'summary': unit.summary,
         'body_md': unit.body_md,
+        'objectives': unit.objectives or [],
+        'word_count': unit.word_count,
         'content_type': unit.content_type,
         'est_minutes': unit.est_minutes,
         'language': unit.language,
         'blocks': [resolve(b) for b in unit.blocks.select_related('source', 'media')],
+        'glossary': [{
+            'term': term.term, 'definition': term.definition,
+            'aliases': term.aliases or [],
+        } for term in unit.glossary_terms.all()],
         'quiz': ({
-            'id': quiz.pk, 'title': quiz.title, 'pass_mark': quiz.pass_mark,
+            'id': quiz.pk, 'title': quiz.title, 'pass_mark': _quiz_pass_mark(quiz),
             'question_count': quiz.questions.count(),
         } if quiz else None),
-        'progress': progress,
     }
 
 
@@ -569,38 +575,77 @@ def duas(request, category: str = '', q: str = '', limit: int = 50, offset: int 
 # ---------------------------------------------------------------------------
 @router.get('/learn/paths', auth=None)
 def learn_paths(request):
-    qs = LearningPath.objects.filter(is_published=True)
-    return {'results': [{
-        'slug': p.slug, 'title': p.title, 'description_md': p.description_md,
-        'level': p.level, 'audience': p.audience, 'est_weeks': p.est_weeks,
-        'modules': [{
-            'slug': pm.module.slug, 'title': pm.module.title,
-            'order': pm.order, 'required': pm.is_required,
-        } for pm in p.modules.select_related('module').order_by('order')],
-    } for p in qs]}
+    from django.db.models import Prefetch
+    from .models import IslamUnit
+    unit_qs = IslamUnit.objects.filter(is_published=True, parent__isnull=True).order_by('order')
+    qs = LearningPath.objects.filter(is_published=True).prefetch_related(
+        Prefetch('modules__module__units', queryset=unit_qs),
+        'modules__module',
+    )
+    results = []
+    for p in qs:
+        modules = []
+        all_units = []
+        for pm in sorted(p.modules.all(), key=lambda row: (row.order, row.module.title)):
+            units = list(pm.module.units.all())
+            all_units.extend(units)
+            modules.append({
+                'slug': pm.module.slug, 'title': pm.module.title,
+                'order': pm.order, 'required': pm.is_required,
+                'unit_count': len(units),
+                'lesson_count': sum(1 for u in units if u.content_type != IslamUnit.TYPE_QUIZ),
+            })
+        lessons = [u for u in all_units if u.content_type != IslamUnit.TYPE_QUIZ]
+        results.append({
+            'slug': p.slug, 'title': p.title, 'description_md': p.description_md,
+            'level': p.level, 'audience': p.audience, 'est_weeks': p.est_weeks,
+            'unit_count': len(all_units),
+            'lesson_count': len(lessons),
+            'total_minutes': sum(u.est_minutes or 0 for u in lessons),
+            'unit_ids': [u.pk for u in all_units],
+            'preview': [u.title for u in lessons[:4]],
+            'modules': modules,
+        })
+    return {'results': results}
 
 
 @router.get('/learn/paths/{slug}', auth=None)
 def learn_path_detail(request, slug: str):
+    from django.db.models import Prefetch
+    from .models import IslamUnit
     try:
-        p = LearningPath.objects.get(slug=slug, is_published=True)
+        p = LearningPath.objects.prefetch_related(
+            Prefetch(
+                'modules__module__units',
+                queryset=IslamUnit.objects.filter(
+                    is_published=True, parent__isnull=True).order_by('order'),
+            ),
+            'modules__module',
+        ).get(slug=slug, is_published=True)
     except LearningPath.DoesNotExist:
-        return {'error': 'not_found'}
+        raise HttpError(404, 'not_found')
     modules = []
-    for pm in p.modules.select_related('module').order_by('order'):
+    all_units = []
+    for pm in sorted(p.modules.all(), key=lambda row: (row.order, row.module.title)):
         m = pm.module
+        units = list(m.units.all())
+        all_units.extend(units)
         modules.append({
             'slug': m.slug, 'title': m.title, 'subtitle': m.subtitle,
             'kind': m.kind, 'icon': m.icon, 'accent': m.accent,
             'order': pm.order, 'required': pm.is_required,
             'units': [{
                 'id': u.pk, 'slug': u.slug, 'title': u.title,
+                'summary': u.summary, 'content_type': u.content_type,
                 'est_minutes': u.est_minutes,
-            } for u in m.units.filter(is_published=True).order_by('order')],
+            } for u in units],
         })
+    lessons = [u for u in all_units if u.content_type != IslamUnit.TYPE_QUIZ]
     return {
         'slug': p.slug, 'title': p.title, 'description_md': p.description_md,
         'level': p.level, 'est_weeks': p.est_weeks, 'modules': modules,
+        'unit_count': len(all_units), 'lesson_count': len(lessons),
+        'total_minutes': sum(u.est_minutes or 0 for u in lessons),
     }
 
 
@@ -649,6 +694,28 @@ def progress(request):
         user=user, status='completed').values_list('unit_id', flat=True))
     in_progress = list(UnitProgress.objects.filter(
         user=user, status='in_progress').values_list('unit_id', flat=True))
+    active = [{
+        'unit': row.unit_id,
+        'module': row.unit.module.slug,
+        'slug': row.unit.slug,
+        'title': row.unit.title,
+        'status': row.status,
+        'position': row.last_position or {},
+        'updated_at': row.updated_at.isoformat(),
+    } for row in UnitProgress.objects.filter(
+        user=user, status='in_progress').select_related('unit', 'unit__module')[:12]]
+    # Every saved cursor, not just the in-progress ones: a reader who
+    # finished a lesson and comes back to it on another device still lands
+    # in the right section.
+    positions = [{
+        'unit': row.unit_id,
+        'module': row.unit.module.slug,
+        'slug': row.unit.slug,
+        'position': row.last_position or {},
+        'updated_at': row.updated_at.isoformat(),
+    } for row in UnitProgress.objects.filter(
+        user=user, last_position__isnull=False).exclude(
+        last_position={}).select_related('unit', 'unit__module')[:200]]
     enrollments = [{
         'id': e.pk, 'path': e.path.slug, 'title': e.path.title,
         'status': e.status, 'started_at': e.started_at.isoformat(),
@@ -657,26 +724,60 @@ def progress(request):
         'id': c.pk, 'number': c.number, 'kind': c.kind, 'status': c.status,
         'module': c.module.title if c.module_id else '',
         'path': c.path.title if c.path_id else '',
+        'metadata': c.metadata or {},
         'issued_at': c.issued_at.isoformat() if c.issued_at else None,
     } for c in Certificate.objects.filter(user=user).select_related('module', 'path')]
     return {
         'xp': getattr(level, 'xp_total', 0),
         'level': getattr(level, 'level', 1),
+        'placement_level': getattr(level, 'placement_level', None),
         'streak': getattr(streak, 'current', 0),
         'longest_streak': getattr(streak, 'longest', 0),
         'completed_units': completed,
         'in_progress_units': in_progress,
+        'in_progress': active,
+        'positions': positions,
         'enrollments': enrollments,
         'certificates': certificates,
     }
 
 
+def _clean_position(raw):
+    """Normalise a reading cursor. Pixels are a fallback; section anchors are
+    the durable part because font size and viewport change between devices."""
+    if not isinstance(raw, dict):
+        return None
+    try:
+        percent = float(raw.get('percent') or 0)
+    except (TypeError, ValueError):
+        percent = 0.0
+    try:
+        offset = int(float(raw.get('offset_px') or 0))
+    except (TypeError, ValueError):
+        offset = 0
+    try:
+        section_index = int(raw.get('section_index') or 0)
+    except (TypeError, ValueError):
+        section_index = 0
+    section = str(raw.get('section') or '')[:160]
+    title = str(raw.get('section_title') or '')[:200]
+    stamp = str(raw.get('updated_at') or '')
+    return {
+        'section': section,
+        'section_title': title,
+        'section_index': max(0, section_index),
+        'percent': round(min(1.0, max(0.0, percent / 100 if percent > 1 else percent)), 4),
+        'offset_px': max(0, offset),
+        'updated_at': stamp or timezone.now().isoformat(),
+    }
+
+
 @router.post('/progress/unit', auth=AUTH)
 def progress_unit(request):
-    """Mark a lesson in progress or complete.
+    """Mark a lesson in progress or complete, and/or save the reading cursor.
 
-    Completion is idempotent: XP is granted once per unit, while re-opening a
-    finished lesson still refreshes the streak.
+    Writes are idempotent. A client that was offline may replay an older
+    cursor after a newer one; the stored `updated_at` wins in that case.
     """
     import json
     from .models import IslamUnit, UnitProgress
@@ -686,7 +787,7 @@ def progress_unit(request):
         return {'error': 'invalid_json'}
     module_slug = str(payload.get('module') or '').strip()
     unit_slug = str(payload.get('unit') or '').strip()
-    status = str(payload.get('status') or 'completed').strip()
+    status = str(payload.get('status') or 'in_progress').strip()
     if status not in ('in_progress', 'completed'):
         return {'error': 'invalid_status'}
     unit = IslamUnit.objects.filter(
@@ -694,10 +795,16 @@ def progress_unit(request):
     if unit is None:
         return {'error': 'not_found'}
     row, _ = UnitProgress.objects.get_or_create(user=request.user, unit=unit)
+    position = _clean_position(payload.get('position'))
+    if position is not None:
+        previous = row.last_position or {}
+        previous_stamp = str(previous.get('updated_at') or '')
+        if not previous_stamp or position['updated_at'] >= previous_stamp:
+            row.last_position = position
     if status == 'completed' and row.status != 'completed':
         row.status = 'completed'
         row.completed_at = timezone.now()
-    elif status == 'in_progress' and row.status == 'not_started':
+    elif row.status == 'not_started':
         row.status = 'in_progress'
     row.save()
     if status == 'completed':
@@ -705,9 +812,88 @@ def progress_unit(request):
                   'unit_complete', 'unit', unit.pk)
     return {
         'saved': True, 'status': row.status,
+        'position': row.last_position or {},
         'xp': getattr(getattr(request.user, 'islam_level', None), 'xp_total', 0),
         'streak': getattr(getattr(request.user, 'islam_streak', None), 'current', 0),
     }
+
+
+@router.post('/progress/session', auth=AUTH)
+def progress_session(request):
+    """Small heartbeat: save the cursor without changing completion state."""
+    return progress_unit(request)
+
+
+@router.get('/progress/continue', auth=AUTH)
+def progress_continue(request):
+    """The single resume card on the hub: where this learner stopped, or the
+    next unread lesson if they finished the last one."""
+    from .models import IslamUnit, UnitProgress
+    user = request.user
+
+    def payload_for(unit, position=None, reason='resume'):
+        level_match = re.match(r'study-level-(\d+)', unit.module.slug)
+        return {
+            'module': unit.module.slug,
+            'unit': unit.slug,
+            'title': unit.title,
+            'level': int(level_match.group(1)) if level_match else 1,
+            'section': (position or {}).get('section', ''),
+            'section_title': (position or {}).get('section_title', ''),
+            'percent': int(round(float((position or {}).get('percent') or 0) * 100)),
+            'position': position or {},
+            'reason': reason,
+        }
+
+    latest = (UnitProgress.objects.filter(user=user)
+              .select_related('unit', 'unit__module')
+              .order_by('-updated_at').first())
+    if latest is None:
+        first = (IslamUnit.objects.filter(
+            module__slug='study-level-1', is_published=True,
+            content_type=IslamUnit.TYPE_LESSON, parent__isnull=True)
+            .order_by('order').first())
+        return {'continue': payload_for(first, reason='start') if first else None}
+
+    unit = latest.unit
+    if latest.status != 'completed':
+        return {'continue': payload_for(unit, latest.last_position, 'resume')}
+
+    # Finished: next published lesson in the same module, then the next level.
+    nxt = (IslamUnit.objects.filter(
+        module=unit.module, is_published=True, content_type=IslamUnit.TYPE_LESSON,
+        parent__isnull=True, order__gt=unit.order).order_by('order').first())
+    if nxt is None:
+        level_match = re.match(r'study-level-(\d+)', unit.module.slug)
+        level = int(level_match.group(1)) if level_match else 1
+        nxt = (IslamUnit.objects.filter(
+            module__slug=f'study-level-{level + 1}', is_published=True,
+            content_type=IslamUnit.TYPE_LESSON, parent__isnull=True)
+            .order_by('order').first())
+    if nxt is None:
+        return {'continue': payload_for(unit, latest.last_position, 'complete')}
+    return {'continue': payload_for(nxt, reason='next')}
+
+
+@router.post('/placement/result', auth=AUTH)
+def placement_result(request):
+    """Remember the placement level so the hub can pin a 'start here' ribbon."""
+    import json
+    from .models import UserLevel
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return {'error': 'invalid_json'}
+    try:
+        level = int(payload.get('level') or 0)
+    except (TypeError, ValueError):
+        return {'error': 'invalid_level'}
+    if level < 1 or level > 6:
+        return {'error': 'invalid_level'}
+    row, _ = UserLevel.objects.get_or_create(user=request.user)
+    row.placement_level = level
+    row.save(update_fields=['placement_level', 'updated_at'])
+    return {'saved': True, 'placement_level': level}
 
 
 @router.get('/quran/position', auth=AUTH)
@@ -892,6 +1078,7 @@ def quiz_submit(request, quiz_id: int):
             'question': question.pk, 'given': given,
             'correct_index': question.correct_index,
             'correct': correct, 'explanation': question.explanation,
+            'section': question.section,
         })
     total = len(questions)
     percentage = round(score * 100 / total, 1)
@@ -921,14 +1108,12 @@ def quiz_submit(request, quiz_id: int):
 
 @router.get('/quiz/start/{module_slug}/{unit_slug}', auth=AUTH)
 def quiz_start(request, module_slug: str, unit_slug: str):
-    """Start a variable-length quiz for a lesson unit.
+    """Start a lesson check or a level exam.
 
-    Question count depends on chapter difficulty:
-      easy   -> 10 questions
-      medium -> 15 questions
-      hard   -> 25 questions
-    Pass mark is 65%. Previously-asked question IDs are excluded so
-    retakes serve new questions with little repetition.
+    Lesson checks use the lesson's own authored items (six in a finished
+    pack). Previously-asked question IDs are preferred to be excluded so a
+    retake serves fresh questions, but a retake never shrinks below the full
+    authored set. Level exams always present their fixed paper.
     """
     import random as _random
     from .models import IslamUnit, IslamQuiz, IslamQuestion, IslamQuizAttempt
@@ -941,7 +1126,7 @@ def quiz_start(request, module_slug: str, unit_slug: str):
         .first()
     )
     if unit is None:
-        return {'error': 'unit_not_found'}
+        raise HttpError(404, 'unit_not_found')
 
     quiz = (
         IslamQuiz.objects.filter(unit=unit, is_published=True)
@@ -949,19 +1134,20 @@ def quiz_start(request, module_slug: str, unit_slug: str):
         .first()
     )
     if quiz is None:
-        return {'error': 'quiz_not_found'}
+        raise HttpError(404, 'quiz_not_found')
 
     difficulty = quiz.difficulty or 'medium'
     is_exam = _is_level_exam_unit(unit)
-    count_map = {'easy': 10, 'medium': 15, 'hard': 25}
-    n = count_map.get(difficulty, 15)
 
     all_q = list(IslamQuestion.objects.filter(quiz=quiz))
     if is_exam:
-        # A level exam is a fixed paper: the full authored bank (20), in
-        # order, every sitting. No random thinning.
+        # A level exam is a fixed paper: the full authored bank, in order,
+        # every sitting. No random thinning.
         picked = all_q
     else:
+        # The blueprint is six items per lesson. Older fallback banks hold
+        # five; show the whole bank rather than inventing filler.
+        n = min(len(all_q), 6)
         # Previously-asked question IDs for this user + quiz, so retakes
         # serve new questions with little to no repetition.
         seen = set()
@@ -970,7 +1156,7 @@ def quiz_start(request, module_slug: str, unit_slug: str):
         unseen = [q for q in all_q if q.pk not in seen]
         _random.shuffle(unseen)
         # Prefer fresh questions, then top the draw up with earlier ones so a
-        # retake is never a short 3–5 question quiz just because the bank ran low.
+        # retake is never a short quiz just because the bank ran low.
         if len(unseen) < n:
             rest = [q for q in all_q if q.pk in seen]
             _random.shuffle(rest)
@@ -1118,12 +1304,14 @@ def studyhub_level_exam_submit(request, level: int):
         score += int(correct)
         review.append({'question': question.pk, 'given': given,
                        'correct_index': question.correct_index,
-                       'correct': correct, 'explanation': question.explanation})
+                       'correct': correct, 'explanation': question.explanation,
+                       'section': question.section})
     total = len(questions)
     percentage = round(score * 100 / total, 1)
     # Pass mark scales with the bank: 80%, rounded up. A fixed 16 fails any
     # exam that does not hold exactly 20 questions.
-    passed = score >= max(1, -(-total * 8 // 10)) if total else False
+    pass_mark = max(1, -(-total * 8 // 10)) if total else 0
+    passed = score >= pass_mark if total else False
     attempt = IslamQuizAttempt.objects.create(
         user=request.user, quiz=quiz, score=score, total=total,
         percentage=percentage, answers=answers, passed=passed)
@@ -1144,7 +1332,7 @@ def studyhub_level_exam_submit(request, level: int):
                 row.save()
     return {
         'attempt': attempt.pk, 'score': score, 'total': total,
-        'percentage': percentage, 'passed': passed, 'pass_mark': 16,
+        'percentage': percentage, 'passed': passed, 'pass_mark': pass_mark,
         'certificate': certificate, 'review': review,
     }
 

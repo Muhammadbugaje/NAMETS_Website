@@ -212,18 +212,24 @@ function HeroButton({ url, className, children }: {
 export default function Home() {
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
+  const [heroPaused, setHeroPaused] = useState(false)
 
   useEffect(() => {
     const n = data?.hero_slides?.length ?? 0
-    if (n < 2) return
+    if (n < 2 || heroPaused) return
+    // Respect users who prefer reduced motion: no auto-advance.
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     const t = setInterval(() => setHeroIdx((i) => (i + 1) % n), 6000)
     return () => clearInterval(t)
-  }, [data?.hero_slides?.length])
+  }, [data?.hero_slides?.length, heroPaused])
 
   return (
     <>
       {data?.hero_slides?.length ? (
-        <section className="hero-carousel" id="heroCarousel">
+        <section className="hero-carousel" id="heroCarousel" aria-roledescription="carousel"
+                 aria-label="Featured highlights"
+                 onMouseEnter={() => setHeroPaused(true)} onMouseLeave={() => setHeroPaused(false)}
+                 onFocus={() => setHeroPaused(true)} onBlur={() => setHeroPaused(false)}>
           <div className="hero-track">
             <img className="hero-crest-img" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
             {data.hero_slides.map((slide, idx) => (
@@ -267,7 +273,9 @@ export default function Home() {
             <div className="hero-dots">
               {data.hero_slides.map((slide, idx) => (
                 <button key={slide.id} className={`hero-dot ${idx === heroIdx ? 'active' : ''}`}
-                        aria-label={`Slide ${idx + 1}`} onClick={() => setHeroIdx(idx)} />
+                        aria-label={`Show slide ${idx + 1} of ${data.hero_slides.length}`}
+                        aria-current={idx === heroIdx ? 'true' : undefined}
+                        onClick={() => setHeroIdx(idx)} />
               ))}
             </div>
           </div>

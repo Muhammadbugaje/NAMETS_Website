@@ -36,6 +36,28 @@ def get_cached(key, func, timeout=60):
     return data
 
 
+def _spa_preloads():
+    """Hashed assets the SPA shell should preload (vendor chunk, if built)."""
+    import json
+    import os
+    from django.conf import settings as dj_settings
+
+    def build():
+        path = os.path.join(dj_settings.BASE_DIR, 'static', 'spa', 'precache.json')
+        try:
+            with open(path, 'r', encoding='utf-8') as fh:
+                files = json.load(fh).get('files', [])
+        except (OSError, ValueError):
+            return {}
+        vendor = next(
+            (f for f in files if isinstance(f, str) and f.startswith('chunk-vendor-')),
+            '',
+        )
+        return {'spa_vendor_chunk': vendor}
+
+    return get_cached('spa_preloads', build, 30)
+
+
 @ensure_csrf_cookie
 def spa(request, rest=None):
     """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
@@ -55,6 +77,7 @@ def spa(request, rest=None):
         'public_origin': getattr(dj_settings, 'PUBLIC_SITE_URL', ''),
         'spa_js_version': asset_version('app.js'),
         'spa_css_version': asset_version('app.css'),
+        **_spa_preloads(),
     })
 
 

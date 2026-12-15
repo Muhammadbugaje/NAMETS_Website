@@ -73,13 +73,38 @@ class SecurityHeadersMiddleware:
             response[header] = csp_header()
         response.setdefault('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(self), payment=(self)')
         response.setdefault('Cross-Origin-Resource-Policy', 'same-site')
-        if request.user.is_authenticated and 'Cache-Control' not in response:
-            response['Cache-Control'] = 'private, no-store'
-        elif ('Cache-Control' not in response and request.method == 'GET'
-              and request.path.startswith('/api/v1/')
-              and not any(x in request.path for x in (
-                  '/auth/', '/dashboard', '/me', '/notifications', '/settings',
-                  '/admin/', '/profile', '/results', '/enrollment'))):
+        # Study Hub reads are anonymous and contain no per-user fields. They
+        # can be held at the edge and by the service worker, which is the
+        # cheapest fix for cold lesson latency on a slow connection.
+        study_public = (
+            request.method == 'GET'
+            and request.path.startswith('/api/v1/islam/')
+            and any(part in request.path for part in (
+                '/learn/paths', '/units/', '/modules'))
+        )
+        # Public catalogue GETs stay public even when the browser also carries
+        # a session cookie (the dashboard fetches them while signed in). The
+        # private markers below are the only paths that must never be cached.
+        private_markers = (
+            '/auth/', '/dashboard', '/me', '/notifications', '/settings',
+            '/admin/', '/profile', '/results', '/enrollment', '/progress',
+            '/islam/progress', '/islam/quiz', '/islam/placement', '/islam/playback',
+            '/workspace', '/subscription', '/cbt/hosted',
+        )
+        public_catalogue = (
+            request.method == 'GET'
+            and request.path.startswith('/api/v1/')
+            and not any(x in request.path for x in private_markers)
+        )
+        if study_public and 'Cache-Control' not in response:
+            response['Cache-Control'] = 'public, max-age=300, stale-while-revalidate=86400'
+            try:
+                from core.supabase_cache import maybe_schedule_refresh
+                full = request.path + (('?' + request.META.get('QUERY_STRING', '')) if request.META.get('QUERY_STRING') else '')
+                maybe_schedule_refresh(full)
+            except Exception:
+                pass
+        elif public_catalogue and 'Cache-Control' not in response:
             # Public catalogues (courses, events, gallery, ...) can be held
             # briefly at the edge/browser, so repeat visits feel instant.
             response['Cache-Control'] = 'public, max-age=60, stale-while-revalidate=300'
@@ -91,6 +116,8 @@ class SecurityHeadersMiddleware:
                 maybe_schedule_refresh(full)
             except Exception:
                 pass
+        elif request.user.is_authenticated and 'Cache-Control' not in response:
+            response['Cache-Control'] = 'private, no-store'
         return response
 
 

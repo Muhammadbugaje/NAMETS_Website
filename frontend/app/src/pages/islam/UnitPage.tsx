@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
-import { apiIslam, IslamProgress } from '../../lib/islam'
+import { apiIslam, IslamProgress, ReadingPosition } from '../../lib/islam'
+import {
+  localPosition, makePosition, saveReadingPosition, saveReadingPositionOnHide,
+} from '../../lib/progress'
 import { speakHadith, stopHadithAudio, chunkSpansOf, narrationUrls, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
 import { prefetchAudio } from '../../lib/audioStore'
 import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
@@ -142,11 +145,26 @@ export function UnitPage() {
   const [notice, setNotice] = useState('')
   const l = lesson.data
   const lid = l?.id
-  const lprogress = l?.progress
+  const isExamOnly = l?.content_type === 'quiz'
+  const [resume, setResume] = useState<ReadingPosition | null>(null)
+  const [resumeDismissed, setResumeDismissed] = useState(false)
+  const [glossaryTerm, setGlossaryTerm] = useState<{ term: string; definition: string } | null>(null)
+  // Opening a lesson must not overwrite a saved cursor with "0% at the top".
+  // Only start syncing after the reader has actually moved the page.
+  const engagedRef = useRef(false)
 
   useEffect(() => {
-    setDone(lprogress === 'completed')
-  }, [lid, lprogress])
+    setDone(false)
+    setResume(null)
+    setResumeDismissed(false)
+    setGlossaryTerm(null)
+    engagedRef.current = false
+  }, [unitSlug])
+
+  useEffect(() => {
+    const local = localPosition(`${moduleSlug}/${unitSlug}`)
+    if (local && local.percent > 0.02) setResume(local)
+  }, [moduleSlug, unitSlug])
 
   useEffect(() => {
     if (!user || !lid) { setProgress(null); return }
@@ -155,9 +173,19 @@ export function UnitPage() {
       if (!alive) return
       setProgress(p)
       if (p.completed_units.includes(lid)) setDone(true)
+      const saved = (p.positions ?? []).find(
+        (row) => row.module === moduleSlug && row.slug === unitSlug,
+      )?.position as ReadingPosition | undefined
+      const local = localPosition(`${moduleSlug}/${unitSlug}`) ?? undefined
+      // Prefer the furthest point: a stale "top of page" cursor from another
+      // tab must not hide a real position from this device (or vice versa).
+      const best = [saved, local]
+        .filter((pos): pos is ReadingPosition => !!pos && typeof pos.percent === 'number')
+        .sort((a, b) => b.percent - a.percent)[0]
+      if (best && best.percent > 0.02) setResume(best)
     }).catch(() => { /* progress is optional */ })
     return () => { alive = false }
-  }, [user, lid])
+  }, [user, lid, moduleSlug, unitSlug])
 
   /* A passed quiz already marks the unit complete server-side. Reflect it
      immediately instead of leaving the "Mark complete" card behind. */
@@ -196,6 +224,7 @@ export function UnitPage() {
       if (frame) return
       frame = window.requestAnimationFrame(() => {
         frame = 0
+        if (window.scrollY > 0) engagedRef.current = true
         const max = document.documentElement.scrollHeight - window.innerHeight
         setReadPct(max > 0 ? Math.min(100, Math.max(0, Math.round((window.scrollY / max) * 100))) : 0)
         let current = sections[0]?.id ?? null
@@ -220,6 +249,49 @@ export function UnitPage() {
     const el = document.getElementById(id)
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [])
+
+  /* The reading cursor is a section anchor plus a percent, not a pixel
+     offset: font size and viewport differ between devices. It is saved to
+     the profile every twenty seconds and again when the tab is hidden. */
+  const buildPosition = useCallback((): ReadingPosition | null => {
+    if (!sections.length) return null
+    const index = Math.max(0, sections.findIndex((s) => s.id === activeSection))
+    const section = sections[index] ?? sections[0]
+    if (!section) return null
+    return makePosition({
+      section: section.id,
+      sectionTitle: section.title,
+      sectionIndex: index,
+      percent: readPct,
+      offset: window.scrollY,
+    })
+  }, [sections, activeSection, readPct])
+  const buildPositionRef = useRef(buildPosition)
+  useEffect(() => { buildPositionRef.current = buildPosition }, [buildPosition])
+
+  useEffect(() => {
+    if (!user || !l || isExamOnly) return
+    const timer = window.setInterval(() => {
+      if (!engagedRef.current) return
+      const pos = buildPositionRef.current()
+      if (pos) void saveReadingPosition(moduleSlug, unitSlug, pos)
+    }, 20_000)
+    const flushHide = () => {
+      if (!engagedRef.current) return
+      const pos = buildPositionRef.current()
+      if (pos) saveReadingPositionOnHide(moduleSlug, unitSlug, pos)
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushHide()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('pagehide', flushHide)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('pagehide', flushHide)
+    }
+  }, [user, l, moduleSlug, unitSlug, isExamOnly])
 
   /* Every hook below must run on both the loading and the loaded render:
      an early return above them changes the hook count and React throws
@@ -583,7 +655,8 @@ export function UnitPage() {
     setSaving(true)
     setNotice('')
     try {
-      const r = await apiIslam.markUnit(l.module.slug, l.slug, 'completed')
+      const pos = buildPositionRef.current() ?? undefined
+      const r = await apiIslam.markUnit(l.module.slug, l.slug, 'completed', pos)
       setDone(true)
       setNotice(`+${Math.max(0, (r.xp || 0) - (progress?.xp || 0))} XP · ${r.streak || 1}-day streak`)
       setProgress((p) => p ? { ...p, xp: r.xp, streak: r.streak, completed_units: [...p.completed_units, l.id] } : p)
@@ -619,6 +692,11 @@ export function UnitPage() {
 
   const ld = l
   const sources = ld.blocks.map((b) => b.source).filter(Boolean)
+  // Authored packs carry their verse and hadith inside the prose, where the
+  // author's translation and note sit next to the point they support. The
+  // linked blocks are still used for the source ledger, but rendering their
+  // appendix too would print the same text twice.
+  const hasInlinePrimary = /^## (?:The text itself|From the Sunnah)\s*$/m.test(ld.body_md)
   const unitList = ((moduleData.data?.units ?? []) as { id?: number; slug: string; title: string; content_type?: string }[])
   const lessonUnits = unitList.filter((u) => (u.content_type ?? 'lesson') !== 'quiz' && !/exam/i.test(`${u.slug} ${u.title}`))
   const lessonIndex = lessonUnits.findIndex((u) => u.slug === unitSlug)
@@ -642,8 +720,14 @@ export function UnitPage() {
   )).slice(0, 3)
   const outline = [
     ...sections.map((s) => ({ id: s.id, title: s.title, kind: s.kind })),
+    ...(ld.glossary.length ? [{ id: 'lesson-glossary', title: 'Key terms', kind: 'prose' as const }] : []),
     ...(ld.quiz ? [{ id: 'lesson-check', title: 'Check your understanding', kind: 'check' as const }] : []),
   ]
+  // Long lessons get one deliberate pause at the midpoint. The cursor saves
+  // automatically anyway; the note tells the reader it is safe to stop.
+  const checkpointAt = !isExamOnly && sections.length >= 10
+    ? Math.floor(sections.length / 2)
+    : -1
   const narrationSection = narratingBlock
     ? Math.max(0, outline.findIndex((o) => o.id === narratingBlock) + 1)
     : 0
@@ -670,6 +754,36 @@ export function UnitPage() {
           <Icon name="clock" size={12} /> {readPct}% read
         </span>
       </nav>
+
+      {resume && !resumeDismissed && !isExamOnly && (
+        <div className="lesson-resume" role="status">
+          <Icon name="bookmark" size={15} />
+          <div>
+            <strong>You stopped here</strong>
+            <span>
+              {resume.section_title || 'Saved place'} · {Math.round((resume.percent || 0) * 100)}% read
+            </span>
+          </div>
+          <button
+            type="button"
+            className="lesson-resume-jump"
+            onClick={() => {
+              jumpToSection(resume.section || sections[0]?.id || '')
+              setResumeDismissed(true)
+            }}
+          >
+            Jump back in <Icon name="arrow-right" size={13} />
+          </button>
+          <button
+            type="button"
+            className="lesson-resume-dismiss"
+            aria-label="Dismiss the resume prompt"
+            onClick={() => setResumeDismissed(true)}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
 
       <header
         className="lesson-hero"
@@ -732,6 +846,18 @@ export function UnitPage() {
 
       <div className="lesson-layout">
         <main className="lesson-column">
+          {ld.objectives.length > 0 && (
+            <section className="lesson-objectives" id="lesson-objectives" aria-labelledby="lesson-objectives-title">
+              <span className="lesson-objectives-kicker">
+                <Icon name="star" size={14} /> What you will learn
+              </span>
+              <h2 id="lesson-objectives-title">By the end of this lesson</h2>
+              <ul>
+                {ld.objectives.map((o) => <li key={o}>{o}</li>)}
+              </ul>
+            </section>
+          )}
+
           <details className="lesson-toc-mobile">
             <summary>
               <span><Icon name="book-open" size={15} /> In this lesson</span>
@@ -749,8 +875,20 @@ export function UnitPage() {
           </details>
 
           {sections.map((s, i) => (
+            <Fragment key={s.id}>
+            {i === checkpointAt && (
+              <div className="lesson-checkpoint" role="note">
+                <Icon name="bookmark" size={16} />
+                <div>
+                  <strong>A good place to pause</strong>
+                  <span>
+                    You are halfway through. Your place saves automatically — close the tab and
+                    pick up here whenever you are ready.
+                  </span>
+                </div>
+              </div>
+            )}
             <motion.section
-              key={s.id}
               id={s.id}
               className={`lesson-block lesson-block-${s.kind}`}
               initial={reduceMotion ? false : { opacity: 0, y: 16 }}
@@ -777,9 +915,10 @@ export function UnitPage() {
               </header>
               <Markdown text={s.md} follow={narratingBlock === s.id ? narratingText : null} />
             </motion.section>
+            </Fragment>
           ))}
 
-          {ld.blocks.length > 0 && (
+          {ld.blocks.length > 0 && !hasInlinePrimary && (
             <section className="lesson-block lesson-block-appendix" id="lesson-sources">
               <header className="lesson-block-head">
                 <span className="lesson-block-icon"><Icon name="scroll" size={17} /></span>
@@ -869,6 +1008,24 @@ export function UnitPage() {
                 }
                 return null
               })}
+            </section>
+          )}
+
+          {ld.glossary.length > 0 && (
+            <section className="lesson-block lesson-block-glossary" id="lesson-glossary">
+              <header className="lesson-block-head">
+                <span className="lesson-block-icon"><Icon name="book" size={17} /></span>
+                <div><small>Reference</small><h2>Key terms</h2></div>
+              </header>
+              <p className="lesson-glossary-lede">Tap a term to see its working definition.</p>
+              <div className="lesson-glossary-grid">
+                {ld.glossary.map((g) => (
+                  <details key={g.term} className="lesson-glossary-item">
+                    <summary>{g.term}</summary>
+                    <p>{g.definition}</p>
+                  </details>
+                ))}
+              </div>
             </section>
           )}
 
@@ -980,8 +1137,8 @@ export function UnitPage() {
               <span className="lesson-rail-kicker"><Icon name="route" size={13} /> Your place in Level {level}</span>
               <div className="lesson-rail-progress-head">
                 <strong>{lessonIndex >= 0 ? lessonIndex + 1 : '۞'}</strong>
-                <span>{lessonIndex >= 0 ? `of ${lessonUnits.length} lessons` : 'Level exam'}</span>
-                {progress && <em>{modulePct}%</em>}
+                <span>{lessonIndex >= 0 ? `of ${lessonUnits.length} · current` : 'Level exam'}</span>
+                {progress && <em>{modulePct}% complete</em>}
               </div>
               <div className="studyhub-bar" role="progressbar" aria-valuenow={modulePct} aria-valuemin={0} aria-valuemax={100}>
                 <i style={{ width: `${modulePct}%` }} />
@@ -1039,6 +1196,19 @@ export function UnitPage() {
             <Link to="/islam/sources" className="lesson-rail-link">Sources &amp; credits <Icon name="arrow-right" size={12} /></Link>
           </div>
 
+          {ld.glossary.length > 0 && (
+            <div className="lesson-rail-card lesson-rail-glossary">
+              <span className="lesson-rail-kicker"><Icon name="book" size={13} /> Key terms</span>
+              <div className="lesson-glossary-list">
+                {ld.glossary.map((g) => (
+                  <button key={g.term} type="button" onClick={() => setGlossaryTerm(g)}>
+                    {g.term} <Icon name="arrow-right" size={11} />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {LEVEL_OUTCOMES[level]?.length > 0 && (
             <div className="lesson-rail-card lesson-rail-outcomes">
               <span className="lesson-rail-kicker"><Icon name="star" size={13} /> By the end of Level {level}</span>
@@ -1049,6 +1219,38 @@ export function UnitPage() {
           )}
         </aside>
       </div>
+
+      {createPortal(
+        <AnimatePresence>
+          {glossaryTerm && (
+            <motion.div
+              className="lesson-glossary-backdrop"
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setGlossaryTerm(null)}
+            >
+              <motion.div
+                className="lesson-glossary-pop"
+                role="dialog"
+                aria-modal="true"
+                aria-label={glossaryTerm.term}
+                initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: 12, scale: 0.98 }}
+                transition={{ duration: 0.22 }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="lesson-rail-kicker"><Icon name="book" size={13} /> Key term</span>
+                <h3>{glossaryTerm.term}</h3>
+                <p>{glossaryTerm.definition}</p>
+                <button type="button" className="islam-btn primary" onClick={() => setGlossaryTerm(null)}>
+                  Close
+                </button>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body,
+      )}
 
       {/* Floating narrate player — portalled so fixed positioning escapes the
           transformed page wrapper, highlighting and scrolling as it reads. */}

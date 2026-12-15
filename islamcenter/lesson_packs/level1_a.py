@@ -13,11 +13,10 @@ PACKS = {
         'hook': (
             "A man came to the Prophet ﷺ and asked him to describe Islam. "
             "The answer was not a slogan about peace, and it was not a "
-            "philosophy. It was a short list of acts a body performs — and "
-            "then a second list about what the heart holds, and a third about "
-            "the quality of the attention between them. Three words came out "
-            "of that one conversation: islam, iman, ihsan. Everything in this "
-            "level grows from the difference between them."
+            "philosophy. It was one list of acts, one list of beliefs, and one "
+            "word about attention. Three words came out of that conversation: "
+            "islam, iman, ihsan. This level grows from the difference between "
+            "them."
         ),
         'beats': [
             ('One root, three meanings', (
@@ -83,19 +82,17 @@ PACKS = {
                 "“O mankind, We created you from a male and a female and made "
                 "you peoples and tribes that you may know one another. Indeed "
                 "the most noble of you in the sight of Allah is the most "
-                "righteous of you” (49:13). Your passport, language and skin "
-                "are not the ranking. Your orientation of heart is."
+                "righteous of you” (49:13). Your orientation of heart is the "
+                "ranking, not your passport."
             )),
         ],
         'text': (
             'إِنَّ الدِّينَ عِندَ اللَّهِ الْإِسْلَامُ',
             'Indeed, the religion in the sight of Allah is Islam.',
             '3:19',
-            "Read the verse to its end and notice that the argument is not "
-            "about a name but about knowledge and its abuse: those who were "
-            "given the Book differed only after knowledge had come to them, "
-            "out of rivalry. The Qur'an names surrender, then names the human "
-            "habit that breaks it."
+            "Read the verse to its end: those given the Book differed only "
+            "after knowledge came to them, out of rivalry. The Qur'an names "
+            "surrender, then names the habit that breaks it."
         ),
         'hadith': (
             'Islam is that you testify that there is no god but Allah and that '
@@ -117,9 +114,8 @@ PACKS = {
             "**“Islam means peace, so Islam is only about peace.”** The root "
             "does give *salam*, peace, and the greeting of the religion is "
             "peace. But peace is the *fruit* of surrender, not a replacement "
-            "for it. A surgeon's hand is safe because it is under a trained "
-            "will; the safety is real because the surrender is real. When "
-            "people quote only the peace half of the root, the acts disappear, "
+            "for it. When people quote only the peace half of the root, the "
+            "acts disappear, "
             "and a religion with no acts is not the one the Prophet ﷺ taught."
         ),
         'practice': (
@@ -1289,7 +1285,14 @@ PACKS = {
                 "The mistake is trying to learn Arabic as an academic subject "
                 "before learning it as a worshipper. Students who start with "
                 "the prayer phrases reach usable understanding in weeks; "
-                "students who start with grammar tables often stop."
+                "students who start with grammar tables often stop.\n\n"
+                "The other half of the method is a teacher and a habit. Fifteen "
+                "minutes a day with a patient teacher beats a weekend of "
+                "intensive study twice a year. Ask your teacher to correct your "
+                "recitation before you add new material, and keep a notebook of "
+                "words you have met in prayer. Language is learned by return, "
+                "not by exposure: the same root must come back to you in a "
+                "different sentence before it belongs to you."
             )),
         ],
         'text': (
@@ -1396,3 +1399,396 @@ PACKS = {
         ],
     },
 }
+
+
+# ---------------------------------------------------------------------------
+# Audit pass for part A. The prose above is the original authored lesson;
+# these additions give every pack the final schema: measurable objectives,
+# key terms, structured sources and six quiz items instead of four. Kept in
+# one block so the lesson text above stays readable.
+# ---------------------------------------------------------------------------
+
+_EXTRAS = {
+    'What is Islam?': {
+        'objectives': [
+            'Define islam from its root and distinguish it from iman and ihsan.',
+            'Summarise the hadith of Jibril and what each of its three dimensions covers.',
+            'Explain why Islam is a way of life rather than a compartment.',
+            'Correct the claim that the acts of worship are optional once belief is held.',
+        ],
+        'key_terms': [
+            ('Islam', 'Surrender to Allah through outward acts of worship and obedience.'),
+            ('Iman', 'Inner conviction, expressed in the six articles of faith.'),
+            ('Ihsan', 'Worshipping Allah with the attention of one who knows He sees.'),
+            ('Taqwa', 'God-consciousness; the measure that ranks people above lineage and wealth.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 3:19', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The religion with Allah is islam.'},
+            {'citation': 'Qur’an 49:13', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The noblest are the most God-conscious.'},
+            {'citation': 'Qur’an 2:208', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Enter into islam completely.'},
+            {'citation': 'Sahih Muslim 8', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'The hadith of Jibril on islam, iman and ihsan.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Which of the three words names the outward acts of worship?',
+                'options': ['Islam', 'Iman', 'Ihsan', 'Taqwa'],
+                'correct_index': 0,
+                'explanation': 'Islam is the act of surrender expressed in worship and obedience; iman is conviction and ihsan is the quality of attention.',
+                'section': 'Three words that are not synonyms',
+                'difficulty': 'easy',
+            },
+            {
+                'text': 'Why does the Qur’an name the religion after an act rather than after its founder?',
+                'options': ['Because surrender to Allah is the core of every prophet’s message',
+                            'Because the Prophet ﷺ refused to be remembered',
+                            'Because Arabic names are shorter',
+                            'Because the religion began with the word'],
+                'correct_index': 0,
+                'explanation': 'The name describes the response every messenger called for: wholehearted surrender to the One God.',
+                'section': 'One root, three meanings',
+                'difficulty': 'medium',
+            },
+        ],
+    },
+
+    'Who is a Muslim?': {
+        'objectives': [
+            'Recite the two halves of the shahada and explain each one.',
+            'Explain what accepting the shahada commits a person to in belief and practice.',
+            'Distinguish between a Muslim who sins and a person who rejects the testimony.',
+            'Describe how a person born into a Muslim family can make the faith their own.',
+        ],
+        'key_terms': [
+            ('Shahada', 'The testimony that there is no god but Allah and Muhammad is His Messenger.'),
+            ('Tawhid', 'The oneness of Allah that the first half of the testimony affirms.'),
+            ('Ridda', 'Leaving Islam by a belief or act that rejects the testimony.'),
+            ('Kufr', 'Rejection or denial of faith; the opposite of iman.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 3:18', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Allah bears witness to His oneness, and so do the angels and people of knowledge.'},
+            {'citation': 'Qur’an 4:80', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Whoever obeys the Messenger has obeyed Allah.'},
+            {'citation': 'Qur’an 49:14', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Faith is more than saying “we believe”.'},
+            {'citation': 'Sahih Muslim 29', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'The five pillars and the meaning of testimony.'},
+        ],
+        'quiz': [
+            {
+                'text': 'What does the first half of the shahada do before it affirms Allah’s oneness?',
+                'options': ['It denies every false god', 'It names the Prophet ﷺ',
+                            'It lists the pillars', 'It quotes the Qur’an'],
+                'correct_index': 0,
+                'explanation': 'The testimony begins with negation — “there is no god” — and only then affirms “but Allah”.',
+                'section': 'The two halves of the testimony',
+                'difficulty': 'easy',
+            },
+            {
+                'text': 'A person says the shahada but treats the Prophet’s ﷺ rulings as optional. Which half of the testimony are they contradicting?',
+                'options': ['The first half only', 'The second half',
+                            'Neither', 'Both, but only in public'],
+                'correct_index': 1,
+                'explanation': 'The second half accepts Muhammad ﷺ as the Messenger whose guidance is authoritative.',
+                'section': 'What the sentence commits you to',
+                'difficulty': 'medium',
+            },
+        ],
+    },
+
+    'The word Allah': {
+        'objectives': [
+            'Explain the derivation of the word Allah and why it is a title.',
+            'Show from Arabic grammar why the word has no plural or gender.',
+            'Correct the idea that Allah is a tribal deity or a foreign name.',
+            'Explain how Arabic-speaking Jews and Christians use the word.',
+        ],
+        'key_terms': [
+            ('Allah', 'The Arabic name for God, from al-ilah, “the God”.'),
+            ('Al-Ilah', '“The God”, the phrase behind the contracted name Allah.'),
+            ('Al-Samad', 'The Eternal and self-sufficient; a name in Surah al-Ikhlas.'),
+            ('Tawhid', 'The doctrine of Allah’s absolute oneness.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 112:1–2', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Allah is One and al-Samad.'},
+            {'citation': 'Qur’an 39:38', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Quraysh acknowledged Allah as creator while associating others.'},
+            {'citation': 'Qur’an 7:180', 'kind': 'quran', 'grade': 'quran',
+             'note': 'To Allah belong the best names.'},
+            {'citation': 'Jami‘ al-Tirmidhi 3383', 'kind': 'hadith', 'grade': 'hasan',
+             'note': 'The ninety-nine names and their invitation.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Why does the word Allah have no plural form?',
+                'options': ['Arabic grammar treats the name as unique and uncountable',
+                            'Because Arabic lacks plurals',
+                            'Because the word is borrowed',
+                            'Because it is only used in prayer'],
+                'correct_index': 0,
+                'explanation': 'The name admits no plural or gender, which matches the doctrine it carries.',
+                'section': 'Not a foreign name for a tribal god',
+                'difficulty': 'medium',
+            },
+            {
+                'text': 'An Arabic-speaking Christian says “Allah” in church. What does this show?',
+                'options': ['That the word simply means God in Arabic',
+                            'That the Christian has secretly accepted Islam',
+                            'That Allah is a Christian name',
+                            'That Arabic has two gods'],
+                'correct_index': 0,
+                'explanation': 'Arabic-speaking Jews and Christians use the same word for God; the word is not a Muslim tribal name.',
+                'section': 'What the word does not mean',
+                'difficulty': 'easy',
+            },
+        ],
+    },
+
+    'Muslims in the world': {
+        'objectives': [
+            'Identify the main regions and countries where Muslims live today.',
+            'Distinguish the language of revelation from the languages of everyday worship.',
+            'Explain what the Qur’an says about religious plurality and justice.',
+            'Define the ummah and correct the idea that it requires a single state.',
+        ],
+        'key_terms': [
+            ('Ummah', 'The community of believers bound by creed and obligation.'),
+            ('Wasat', '“Middle”; the balanced community described in 2:143.'),
+            ('Muslim-majority', 'A country where Muslims form the larger share of the population.'),
+            ('Diaspora', 'Muslim communities living as minorities outside majority-Muslim countries.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 2:143', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The community made wasat, a witness to humanity.'},
+            {'citation': 'Qur’an 49:13', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Peoples and tribes were made to know one another.'},
+            {'citation': 'Qur’an 5:48', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Difference is a test of competition in good deeds.'},
+            {'citation': 'Sahih Muslim 2586', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'No superiority of Arab over non-Arab except by taqwa.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Which region holds the largest number of Muslims?',
+                'options': ['South and Southeast Asia', 'The Middle East',
+                            'North Africa', 'Europe'],
+                'correct_index': 0,
+                'explanation': 'Indonesia, Pakistan, India and Bangladesh together hold a large share of the global Muslim population.',
+                'section': 'The numbers, briefly',
+                'difficulty': 'easy',
+            },
+            {
+                'text': 'Qur’an 5:48 says nations were made different so that…',
+                'options': ['they may compete in good deeds', 'they may fight',
+                            'one may rule the others', 'they may abandon their laws'],
+                'correct_index': 0,
+                'explanation': 'The verse treats difference as a setting for moral competition, not for contempt.',
+                'section': 'What the Qur’an says about plurality',
+                'difficulty': 'medium',
+            },
+        ],
+    },
+
+    'The Quran in brief': {
+        'objectives': [
+            'Describe what the Qur’an is and how it was revealed.',
+            'Distinguish Makki and Madani chapters and their themes.',
+            'Explain why the arrangement is not chronological.',
+            'Choose a sensible starting method for a new reader.',
+        ],
+        'key_terms': [
+            ('Surah', 'A chapter of the Qur’an; there are 114.'),
+            ('Ayah', 'A verse, literally a “sign”.'),
+            ('Makki', 'Revelation given before the migration to Madinah.'),
+            ('Madani', 'Revelation given after the migration to Madinah.'),
+            ('Tafsir', 'Commentary that explains the Qur’an.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 15:9', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The promise to preserve the Reminder.'},
+            {'citation': 'Qur’an 2:2', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Book as guidance for the God-conscious.'},
+            {'citation': 'Qur’an 17:106', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Qur’an was sent down in stages.'},
+            {'citation': 'Sahih al-Bukhari 5027', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'The best of you are those who learn the Qur’an and teach it.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Why is the Qur’an not arranged in the order it was revealed?',
+                'options': ['Its final order was set by revelation and the Prophet’s ﷺ instruction',
+                            'The order was lost and rebuilt',
+                            'It is arranged alphabetically',
+                            'It was arranged only by length'],
+                'correct_index': 0,
+                'explanation': 'The mushaf order is transmitted, not editorial; it follows the Prophet’s ﷺ direction.',
+                'section': 'How it is arranged',
+                'difficulty': 'medium',
+            },
+            {
+                'text': 'What is tafsir?',
+                'options': ['Commentary that explains the Qur’an', 'A translation',
+                            'A style of recitation', 'A chapter heading'],
+                'correct_index': 0,
+                'explanation': 'Tafsir explains the meaning, context and grammar of the text.',
+                'section': 'How a beginner should read it',
+                'difficulty': 'easy',
+            },
+        ],
+    },
+
+    'The Prophet in brief': {
+        'objectives': [
+            'Place the main phases of the Prophet’s ﷺ life on a timeline.',
+            'Identify the key events of the Makkan and Madinan periods.',
+            'Explain why the Hijra begins the Islamic calendar.',
+            'Describe the role of the Sunnah alongside the Qur’an.',
+        ],
+        'key_terms': [
+            ('Sirah', 'The biographical record of the Prophet’s ﷺ life.'),
+            ('Sunnah', 'His sayings, actions and approvals as a model for Muslims.'),
+            ('Hijra', 'The migration from Makkah to Madinah in 622 CE.'),
+            ('Al-Amin', '“The trustworthy”; the name Makkah gave him before prophethood.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 33:21', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Messenger is the best model.'},
+            {'citation': 'Qur’an 21:107', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Sent as a mercy to the worlds.'},
+            {'citation': 'Qur’an 68:4', 'kind': 'quran', 'grade': 'quran',
+             'note': 'He is on a great moral character.'},
+            {'citation': 'Musnad Ahmad 8952', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'His character was the Qur’an.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Which event marks the beginning of the Hijri calendar?',
+                'options': ['The migration to Madinah', 'The first revelation',
+                            'The conquest of Makkah', 'The farewell pilgrimage'],
+                'correct_index': 0,
+                'explanation': 'The Hijra in 622 CE was chosen by Umar as the public start of the community.',
+                'section': 'The mission, 610–622',
+                'difficulty': 'easy',
+            },
+            {
+                'text': 'What is the difference between the Qur’an and the Sunnah?',
+                'options': ['The Qur’an is Allah’s verbatim word; the Sunnah is the Prophet’s ﷺ inspired example recorded by the companions',
+                            'They are the same book',
+                            'The Sunnah is a translation of the Qur’an',
+                            'The Qur’an is only for scholars'],
+                'correct_index': 0,
+                'explanation': 'Both are revelation, but the Qur’an is recited as Allah’s exact words while the Sunnah records the Prophet’s ﷺ guidance.',
+                'section': 'What kind of man he was',
+                'difficulty': 'medium',
+            },
+        ],
+    },
+
+    'Islam and other faiths': {
+        'objectives': [
+            'State the Qur’anic position on earlier scriptures and communities.',
+            'Explain the difference between theological disagreement and social contempt.',
+            'Apply 60:8 to everyday relations with non-Muslim neighbours.',
+            'Read a severe verse in its revealed context.',
+        ],
+        'key_terms': [
+            ('Ahl al-Kitab', '“People of the Book”; Jews and Christians.'),
+            ('Dhimmi', 'A protected non-Muslim citizen under classical Muslim rule.'),
+            ('Fitrah', 'The natural disposition toward God with which people are created.'),
+            ('Ummah', 'The Muslim community.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 60:8', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Kindness and justice to those who do not fight or expel Muslims.'},
+            {'citation': 'Qur’an 29:46', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Debate the People of the Book in the best manner.'},
+            {'citation': 'Qur’an 5:48', 'kind': 'quran', 'grade': 'quran',
+             'note': 'Difference as a test of good deeds.'},
+            {'citation': 'Sahih al-Bukhari 3166', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'The Prophet’s ﷺ guarantee of protection.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Qur’an 60:8 allows Muslims to show to peaceful non-Muslims…',
+                'options': ['kindness and justice', 'only tolerance when outnumbered',
+                            'no contact at all', 'superiority'],
+                'correct_index': 0,
+                'explanation': 'The verse commands goodness and justice to those who neither fight nor expel Muslims.',
+                'section': 'The legal position: protection and justice',
+                'difficulty': 'easy',
+            },
+            {
+                'text': 'Why must a verse about fighting be read with its occasion?',
+                'options': ['Because the Qur’an addresses concrete situations and later verses set the norm',
+                            'Because fighting verses are not part of the Qur’an',
+                            'Because all verses mean their opposite',
+                            'Because only scholars may read them'],
+                'correct_index': 0,
+                'explanation': 'Occasion and context distinguish a specific response to aggression from a general command.',
+                'section': 'Where the tension comes from',
+                'difficulty': 'medium',
+            },
+        ],
+    },
+
+    'The Arabic language': {
+        'objectives': [
+            'Explain why the Arabic Qur’an is the revelation and translations are aids.',
+            'Pronounce and use ten everyday Islamic terms.',
+            'Describe a practical route into Arabic for an adult learner.',
+            'Explain the reward for struggling with recitation.',
+        ],
+        'key_terms': [
+            ('Tajwid', 'The rules of Qur’anic recitation.'),
+            ('Taqwa', 'God-consciousness; the aim of understanding the text.'),
+            ('Root', 'The three-letter core that generates an Arabic word family.'),
+            ('Tafsir', 'Commentary on the Qur’an.'),
+        ],
+        'sources': [
+            {'citation': 'Qur’an 12:2', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Qur’an was sent down in Arabic so people may understand.'},
+            {'citation': 'Qur’an 41:44', 'kind': 'quran', 'grade': 'quran',
+             'note': 'The Arabic Qur’an as guidance and healing.'},
+            {'citation': 'Sahih al-Bukhari 4937', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'Two rewards for the one who struggles with recitation.'},
+            {'citation': 'Sahih Muslim 798', 'kind': 'hadith', 'grade': 'sahih',
+             'note': 'The proficient reciter and the struggling one.'},
+        ],
+        'quiz': [
+            {
+                'text': 'Why do Muslims pray in Arabic even when they do not speak it?',
+                'options': ['Because the revelation is Arabic and the prayer unites the community in one wording',
+                            'Because Arabic is the only language Allah understands',
+                            'Because translations are forbidden for every purpose',
+                            'Because the Prophet ﷺ spoke no other language'],
+                'correct_index': 0,
+                'explanation': 'The prayer preserves the revealed wording and lets a global community worship in one form.',
+                'section': 'Why the language is not incidental',
+                'difficulty': 'medium',
+            },
+            {
+                'text': 'What is the first step recommended for an adult learner?',
+                'options': ['Master the sounds and the meaning of the prayer',
+                            'Memorise the whole dictionary',
+                            'Read classical poetry first',
+                            'Study grammar tables before hearing the sounds'],
+                'correct_index': 0,
+                'explanation': 'Sounds come first, then the meaning of what is already recited, then roots one by one.',
+                'section': 'How to learn it as an adult',
+                'difficulty': 'easy',
+            },
+        ],
+    },
+}
+
+for _title, _extra in _EXTRAS.items():
+    _pack = PACKS[_title]
+    _pack['objectives'] = _extra['objectives']
+    _pack['key_terms'] = _extra['key_terms']
+    _pack['sources'] = _extra['sources']
+    _pack['quiz'].extend(_extra['quiz'])

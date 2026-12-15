@@ -1,6 +1,30 @@
 import { accessToken, supabase } from './supabase'
 import type { UiPrefs } from './prefs'
 
+let lastAuthToken = ''
+
+function storedToken(): string {
+  try {
+    const direct = localStorage.getItem('namets.djangoToken')
+    if (direct) return direct
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i) || ''
+      if (!/^sb-.*-auth-token$/.test(key)) continue
+      const raw = localStorage.getItem(key)
+      if (!raw) continue
+      const parsed = JSON.parse(raw)
+      const token = parsed?.access_token || parsed?.currentSession?.access_token
+      if (typeof token === 'string' && token) return token
+    }
+  } catch { /* storage disabled */ }
+  return ''
+}
+
+/** Synchronous best-effort token for a pagehide/keepalive write. */
+export function authTokenNow(): string {
+  return lastAuthToken || storedToken()
+}
+
 export interface Page<T> {
   count: number
   results: T[]
@@ -20,6 +44,7 @@ async function authHeaders(): Promise<Record<string, string>> {
     const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
     token = data?.session?.access_token ?? null
   }
+  if (token) lastAuthToken = token
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
@@ -90,6 +115,14 @@ function supabaseCacheKey(path: string): string | null {
   if (clean === '/islam/learn/paths') return 'islam-paths'
   if (parts.length === 4 && parts[1] === 'learn' && parts[2] === 'paths') return `islam-path-${parts[3]}`
   if (parts.length === 4 && parts[1] === 'units') return `islam-unit-${parts[2]}-${parts[3]}`
+
+  /* ---- Business, library and lost-found detail pages ---- */
+  if (clean === '/business/bookings' || clean === '/business/forms'
+      || clean === '/business/free-claims') return `business-${parts[1]}`
+  if (parts.length === 3 && parts[0] === 'business' && parts[1] === 'shop') return `business-shop-${parts[2]}`
+  if (parts.length === 3 && parts[0] === 'business' && parts[1] === 'bookings') return `business-booking-${parts[2]}`
+  if (parts.length === 2 && parts[0] === 'library' && /^\d+$/.test(parts[1])) return `library-book-${parts[1]}`
+  if (parts.length === 2 && parts[0] === 'lostfound' && /^\d+$/.test(parts[1])) return `lostfound-${parts[1]}`
 
   const MAP: Record<string, string> = {
     '/home': 'home', '/announcements': 'announcements', '/courses': 'courses',
@@ -164,7 +197,11 @@ async function fetchSupabaseCache(key: string): Promise<unknown | null> {
 }
 
 export async function get<T>(path: string, auth = false): Promise<T> {
-  if (!auth) {
+  // Offline, skip the edge/Supabase mirrors: both are network-only and the
+  // Supabase race would add a 2.5s stall before the service worker answers
+  // from its cache. Go straight to `/api/v1` and let the worker respond.
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false
+  if (!auth && !offline) {
     const cacheKey = supabaseCacheKey(path)
     if (cacheKey) {
       const cached = await fetchSupabaseCache(cacheKey)
@@ -574,6 +611,29 @@ export async function post<T>(path: string, body?: object): Promise<T> {
   }
   if (!res.ok) throw new Error(await errorText(res))
   return (await res.json()) as T
+}
+
+/** Last-gasp write when a tab is closing. `keepalive` lets the browser finish
+    the request after the page is gone; the token is read synchronously from
+    storage because there is no time to await a refresh. */
+export function postKeepalive(path: string, body?: object): boolean {
+  const token = authTokenNow()
+  if (!token) return false
+  try {
+    void fetch(`/api/v1${path}`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      keepalive: true,
+      headers: {
+        Accept: 'application/json', 'Content-Type': 'application/json',
+        'X-CSRFToken': csrfToken(), Authorization: `Bearer ${token}`,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    return true
+  } catch {
+    return false
+  }
 }
 
 async function errorText(res: Response): Promise<string> {

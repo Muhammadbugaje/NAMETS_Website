@@ -31,6 +31,8 @@ const PUBLIC_PREFIXES = [
   'library', 'library-', 'islam:', 'islam-', 'announcements', 'announcement-',
   'competition-results', 'exams', 'questions', 'apply', 'business',
   'donations', 'islamiyya', 'public-',
+  'shop-', 'booking', 'free-claims', 'sellable-form', 'library-book-',
+  'magazine-', 'article-', 'lostfound-',
 ]
 
 interface Entry<T> {
@@ -79,6 +81,35 @@ function readEntry<T>(key: string): Entry<T> | null {
 
 export function readCache<T>(key: string): T | null {
   return readEntry<T>(key)?.d ?? null
+}
+
+/** Age in ms of a cached entry, or null when there is none. */
+export function cacheAge(key: string): number | null {
+  const entry = readEntry<unknown>(key)
+  return entry ? Date.now() - entry.t : null
+}
+
+/** Build a per-user cache key. Signed-in data lives in sessionStorage only. */
+export function userCacheKey(email: string | null | undefined, base: string): string {
+  return `user:${(email || 'session').toLowerCase()}:${base}`
+}
+
+/** Drop every user-scoped cache entry. Call on sign-out / account switch. */
+export function clearUserCache(): void {
+  for (const key of [...memory.keys()]) {
+    if (key.startsWith('user:')) memory.delete(key)
+  }
+  for (const store of [safeStorage('local'), safeStorage('session')]) {
+    if (!store) continue
+    try {
+      const dead: string[] = []
+      for (let i = 0; i < store.length; i++) {
+        const rawKey = store.key(i)
+        if (rawKey?.startsWith(PREFIX + 'user:')) dead.push(rawKey)
+      }
+      dead.forEach((k) => store.removeItem(k))
+    } catch { /* ignore */ }
+  }
 }
 
 export function writeCache<T>(key: string, value: T): void {
@@ -183,7 +214,8 @@ function requestShared<T>(key: string, load: () => Promise<T>): Promise<T> {
  * Cached data paints synchronously; the network copy follows only when the
  * entry is stale (or when the server manifest marks this key as changed).
  */
-export function useCachedData<T>(key: string, load: () => Promise<T>) {
+export function useCachedData<T>(key: string, load: () => Promise<T>, opts?: { freshMs?: number }) {
+  const freshMs = opts?.freshMs ?? FRESH_MS
   const [data, setData] = useState<T | null>(() => readEntry<T>(key)?.d ?? null)
   const [error, setError] = useState('')
   const [fresh, setFresh] = useState(false)
@@ -197,7 +229,7 @@ export function useCachedData<T>(key: string, load: () => Promise<T>) {
     if (entry) setData(entry.d)
 
     // Fresh enough: paint from cache, skip the network entirely.
-    if (entry && Date.now() - entry.t < FRESH_MS) {
+    if (entry && Date.now() - entry.t < freshMs) {
       setFresh(true)
       return () => { alive = false }
     }
@@ -216,7 +248,7 @@ export function useCachedData<T>(key: string, load: () => Promise<T>) {
       .finally(() => { if (tracked) endLoad() })
 
     return () => { alive = false }
-  }, [key, version])
+  }, [key, version, freshMs])
 
   // A server-side edit invalidated this key: fetch just this payload again.
   useEffect(() => {
@@ -231,7 +263,10 @@ export function useCachedData<T>(key: string, load: () => Promise<T>) {
     return () => window.removeEventListener(CACHE_INVALIDATED_EVENT, onInvalidate)
   }, [key])
 
-  return { data, error, fresh, loading: data === null && !error }
+  /** Force a fresh network read (and tell every other hook on this key). */
+  const refetch = () => { invalidateCache([key]) }
+
+  return { data, error, fresh, loading: data === null && !error, refetch }
 }
 
 /** Warm the cache for a route the user is hovering/touching. */

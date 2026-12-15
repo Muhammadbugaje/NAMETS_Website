@@ -4,6 +4,7 @@ import {
 import type { Session, User as SupaUser } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { apiWorkspaceProfile, invalidateWorkspaceProfile } from '../lib/api'
+import { clearUserCache } from './cache'
 
 interface AuthState {
   session: Session | null
@@ -46,10 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     supabase.auth.getSession()
       .then(async ({ data }) => {
         setSession(data.session)
-        if (!data.session?.user && !djangoUserFromToken()) {
+        if (!data.session?.user && !djangoUserFromToken()
+            && window.location.pathname.startsWith('/dashboard')) {
           // Mounted inside the Exco portal (/dashboard/...): the Django
           // session cookie is the credential — adopt its identity so the
-          // studio works with the same login as the portal.
+          // studio works with the same login as the portal. On public /app/
+          // pages an anonymous visitor must not probe an authenticated
+          // endpoint (it only produced a 401 on every page load).
           try {
             const { profile } = await apiWorkspaceProfile()
             setDjangoUser({
@@ -76,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const hasToken = (() => { try { return Boolean(localStorage.getItem('namets.djangoToken')) } catch { return false } })()
     try { localStorage.removeItem('namets.djangoToken') } catch { /* noop */ }
     invalidateWorkspaceProfile()
+    clearUserCache()
     setDjangoUser(null)
     await supabase?.auth.signOut()
     // Session-only (portal) sign-in: end the Django session too.

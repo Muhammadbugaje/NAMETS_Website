@@ -243,6 +243,10 @@ class IslamUnit(models.Model):
     title = models.CharField(max_length=200)
     summary = models.TextField(blank=True)
     body_md = models.TextField(blank=True)
+    objectives = models.JSONField(
+        default=list, blank=True,
+        help_text='What the learner should be able to do by the end.')
+    word_count = models.PositiveIntegerField(default=0)
     language = models.CharField(max_length=8, default='en')
     order = models.PositiveIntegerField(default=0)
     est_minutes = models.PositiveIntegerField(default=5)
@@ -263,6 +267,23 @@ class IslamUnit(models.Model):
     @property
     def is_live(self):
         return self.is_published and (self.published_at is None or self.published_at <= timezone.now())
+
+
+class IslamGlossaryTerm(models.Model):
+    """A key term for one lesson, with a short definition the reader can tap."""
+    unit = models.ForeignKey(
+        IslamUnit, on_delete=models.CASCADE, related_name='glossary_terms')
+    term = models.CharField(max_length=120)
+    definition = models.TextField()
+    aliases = models.JSONField(default=list, blank=True)
+    order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['order', 'term']
+        unique_together = [('unit', 'term')]
+
+    def __str__(self):
+        return f'{self.unit_id}: {self.term}'
 
 
 class IslamBlock(models.Model):
@@ -607,6 +628,7 @@ class UnitProgress(models.Model):
     seconds_spent = models.PositiveIntegerField(default=0)
     last_position = models.JSONField(default=dict, blank=True)
     started_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -660,6 +682,7 @@ class UserLevel(models.Model):
         related_name='islam_level')
     xp_total = models.PositiveIntegerField(default=0)
     level = models.PositiveSmallIntegerField(default=1)
+    placement_level = models.PositiveSmallIntegerField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -750,6 +773,7 @@ class IslamQuestion(models.Model):
     options = models.JSONField(default=list)
     correct_index = models.PositiveSmallIntegerField(default=0)
     explanation = models.TextField(blank=True)
+    section = models.CharField(max_length=200, blank=True)
     source = models.ForeignKey(
         IslamSource, null=True, blank=True, on_delete=models.SET_NULL,
         related_name='questions')

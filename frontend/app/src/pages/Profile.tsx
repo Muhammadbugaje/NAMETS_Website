@@ -4,7 +4,23 @@ import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
 import { apiProfile, apiSaveProfile, ProfilePayload, ProfileUpdate } from '../lib/api'
+import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
+import PageLoading from '../components/PageSkeleton'
 import { supabase } from '../lib/supabase'
+
+function formFrom(d: ProfilePayload): ProfileUpdate {
+  return {
+    first_name: d.profile.first_name,
+    middle_name: d.profile.middle_name,
+    last_name: d.profile.last_name,
+    phone_number: d.profile.phone_number,
+    matric_number: d.profile.matric_number,
+    level: d.profile.level,
+    gender: d.profile.gender,
+    address: d.profile.address,
+    department_id: d.profile.department?.id ?? null,
+  }
+}
 
 const REQUIRED_FIELDS: [string, string][] = [
   ['department', 'Department'], ['level', 'Level'], ['gender', 'Gender'],
@@ -20,8 +36,15 @@ function jumpTo(field: string) {
 
 export default function Profile() {
   const { user, ready } = useAuth()
-  const [data, setData] = useState<ProfilePayload | null>(null)
-  const [form, setForm] = useState<ProfileUpdate>({})
+  const cacheKey = userCacheKey(user?.email, 'profile')
+  const [data, setData] = useState<ProfilePayload | null>(() => {
+    if (!user) return null
+    try { return readCache<ProfilePayload>(cacheKey) } catch { return null }
+  })
+  const [form, setForm] = useState<ProfileUpdate>(() => {
+    const cached = data
+    return cached ? formFrom(cached) : {}
+  })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -31,20 +54,11 @@ export default function Profile() {
     apiProfile()
       .then((d) => {
         setData(d)
-        setForm({
-          first_name: d.profile.first_name,
-          middle_name: d.profile.middle_name,
-          last_name: d.profile.last_name,
-          phone_number: d.profile.phone_number,
-          matric_number: d.profile.matric_number,
-          level: d.profile.level,
-          gender: d.profile.gender,
-          address: d.profile.address,
-          department_id: d.profile.department?.id ?? null,
-        })
+        setForm(formFrom(d))
+        writeCache(cacheKey, d)
       })
       .catch((e) => setError(String(e)))
-  }, [ready, user])
+  }, [ready, user, cacheKey])
 
   function set<K extends keyof ProfileUpdate>(key: K) {
     return (e: { target: { value: string } }) =>
@@ -58,7 +72,13 @@ export default function Profile() {
     setMessage('')
     try {
       const r = await apiSaveProfile(form)
-      setData((d) => (d ? { ...d, profile: r.profile } : d))
+      setData((d) => {
+        const next = d ? { ...d, profile: r.profile } : d
+        if (next) writeCache(cacheKey, next)
+        return next
+      })
+      // The dashboard greeting, ring and sidebar read the same profile facts.
+      invalidateCache([userCacheKey(user?.email, 'dashboard')])
       setMessage(r.profile.complete
         ? 'Profile complete. Your dashboard, applications and results are unlocked.'
         : `Saved. Still needed: ${r.profile.missing.join(', ')}.`)
@@ -74,7 +94,7 @@ export default function Profile() {
     window.location.href = '/app/'
   }
 
-  if (!ready) return <p>Loading…</p>
+  if (!ready) return <PageLoading label="Loading your profile…" />
   if (!user) {
     return (
       <section className="empty-state glass card-reveal">
@@ -86,7 +106,7 @@ export default function Profile() {
     )
   }
   if (error && !data) return <p className="error">Could not load your profile. {error}</p>
-  if (!data) return <p>Loading…</p>
+  if (!data) return <PageLoading label="Loading your profile…" />
 
   const p = data.profile
   const pct = p.profile_completion

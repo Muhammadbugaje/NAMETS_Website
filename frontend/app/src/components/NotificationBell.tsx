@@ -4,6 +4,8 @@ import {
   NotificationItem, apiMarkAllNotificationsRead, apiMarkNotificationRead,
   apiNotifications,
 } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { cacheAge, readCache, userCacheKey, writeCache } from '../lib/cache'
 
 const TYPE_ICON: Record<string, string> = {
   announcement: 'fas fa-bullhorn', event: 'far fa-calendar-alt', membership: 'fas fa-hand-holding-heart',
@@ -31,24 +33,36 @@ function timeAgo(iso: string): string {
   return days === 1 ? '1d ago' : `${days}d ago`
 }
 
+type BellPayload = { results: NotificationItem[]; unread_count: number }
+
 export default function NotificationBell() {
-  const [items, setItems] = useState<NotificationItem[]>([])
-  const [unread, setUnread] = useState(0)
+  const { user } = useAuth()
+  const cacheKey = userCacheKey(user?.email, 'notifications-bell')
+  const cached = user ? readCache<BellPayload>(cacheKey) : null
+  const [items, setItems] = useState<NotificationItem[]>(cached?.results ?? [])
+  const [unread, setUnread] = useState(cached?.unread_count ?? 0)
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLSpanElement>(null)
   const navigate = useNavigate()
 
-  const load = useCallback(async () => {
+  /** Cached first: at most one network read per minute, even with polling. */
+  const load = useCallback(async (force = false) => {
+    if (!user) return
+    if (!force) {
+      const age = cacheAge(cacheKey)
+      if (age !== null && age < 60_000) return
+    }
     try {
       const d = await apiNotifications(8)
+      writeCache(cacheKey, d)
       setItems(d.results)
       setUnread(d.unread_count)
     } catch { /* signed out or offline — bell stays quiet */ }
-  }, [])
+  }, [cacheKey, user])
 
   useEffect(() => {
     load()
-    const t = setInterval(() => { if (!document.hidden) load() }, 30000)
+    const t = setInterval(() => { if (!document.hidden) load() }, 60_000)
     return () => clearInterval(t)
   }, [load])
 
@@ -65,7 +79,11 @@ export default function NotificationBell() {
     try {
       await apiMarkAllNotificationsRead()
       setUnread(0)
-      setItems((xs) => xs.map((x) => ({ ...x, is_read: true })))
+      setItems((xs) => {
+        const next = xs.map((x) => ({ ...x, is_read: true }))
+        writeCache(cacheKey, { results: next, unread_count: 0 })
+        return next
+      })
     } catch { /* noop */ }
   }
 
@@ -73,7 +91,11 @@ export default function NotificationBell() {
     try {
       const r = await apiMarkNotificationRead(id)
       setUnread(r.unread)
-      setItems((xs) => xs.map((x) => (x.id === id ? { ...x, is_read: true } : x)))
+      setItems((xs) => {
+        const next = xs.map((x) => (x.id === id ? { ...x, is_read: true } : x))
+        writeCache(cacheKey, { results: next, unread_count: r.unread })
+        return next
+      })
     } catch { /* noop */ }
   }
 

@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import EmptyState from '../components/EmptyState'
-import { useCachedData } from '../lib/cache'
+import PageLoading, { CardSkeletonGrid } from '../components/PageSkeleton'
+import { useCachedData, userCacheKey } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
   apiBooking, apiBookings, apiFreeClaims, apiProfile, apiShopItem, apiSellableForms,
-  BookingItem, SellableForm, ShopItem, ShopItemDetail,
+  BookingItem, ProfilePayload, SellableForm, ShopItem, ShopItemDetail,
 } from '../lib/api'
 
 const Err = ({ e }: { e: string }) => e ? <p className="text-danger">{e}</p> : null
@@ -32,6 +33,7 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
   submitLabel: string
   prefill: Prefill
 }) {
+  const { user } = useAuth()
   const csrf = useCsrf()
   const [qty, setQty] = useState(1)
   const [name, setName] = useState(prefill.name)
@@ -41,9 +43,26 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
   useEffect(() => { if (!email && prefill.email) setEmail(prefill.email) }, [prefill.email, email])
   useEffect(() => { if (!phone && prefill.phone) setPhone(prefill.phone) }, [prefill.phone, phone])
   const total = price * Math.max(1, qty || 1)
+  const initials = (prefill.name || email || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   return (
     <form method="post" action={action} className="order-form">
       <input type="hidden" name="csrfmiddlewaretoken" value={csrf} />
+      {user && (prefill.name || prefill.email) ? (
+        <div className="order-profile-chip">
+          <span className="order-profile-avatar" aria-hidden="true">{initials || '•'}</span>
+          <span className="order-profile-id">
+            <span>Ordering as <strong>{prefill.name || user.email}</strong></span>
+            <small>{prefill.email || user.email}</small>
+          </span>
+          <Link to="/profile" className="order-profile-link">Edit profile</Link>
+          <Link to="/dashboard#dash-purchases" className="order-profile-link">Your orders</Link>
+        </div>
+      ) : !user ? (
+        <p className="order-signin-note">
+          <i className="fas fa-user-circle" aria-hidden="true" /> Have an account?{" "}
+          <Link to="/login">Sign in</Link> to keep this order on your dashboard.
+        </p>
+      ) : null}
       <div className="auth-field">
         <label htmlFor={`of-${prefix}-name`}>Full name</label>
         <input id={`of-${prefix}-name`} name={`${prefix}_name`} required autoComplete="name"
@@ -59,7 +78,7 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
         <input id={`of-${prefix}-phone`} name={`${prefix}_phone`} autoComplete="tel"
                value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="08012345678" />
       </div>
-      <div className="auth-field" style={{ maxWidth: 170 }}>
+      <div className="auth-field auth-field-narrow">
         <label htmlFor={`of-${prefix}-qty`}>Quantity</label>
         <input id={`of-${prefix}-qty`} type="number" name="quantity" required min={1}
                max={maxQty} value={qty}
@@ -82,16 +101,33 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
 
 function usePrefill(): Prefill {
   const { user } = useAuth()
-  const [prefill, setPrefill] = useState<Prefill>({ name: '', email: '', phone: '' })
-  useEffect(() => {
-    if (!user) return
-    apiProfile().then((d) => setPrefill({
-      name: d.profile.full_name || '',
-      email: d.profile.email || user.email || '',
-      phone: d.profile.phone_number || '',
-    })).catch(() => {})
-  }, [user])
-  return prefill
+  const key = userCacheKey(user?.email, 'profile')
+  // Shares the dashboard's cached profile payload, so opening an order form
+  // does not trigger a fresh profile request.
+  const { data } = useCachedData<ProfilePayload>(
+    key,
+    () => (user ? apiProfile() : Promise.reject(new Error('signed out'))),
+  )
+  if (!user) return { name: '', email: '', phone: '' }
+  return {
+    name: data?.profile.full_name || '',
+    email: data?.profile.email || user.email || '',
+    phone: data?.profile.phone_number || '',
+  }
+}
+
+function SignedInBar() {
+  const { user } = useAuth()
+  if (!user) return null
+  return (
+    <div className="biz-account-bar">
+      <span>
+        <i className="fas fa-circle-user" aria-hidden="true" />{" "}
+        Signed in as <strong>{user.email}</strong>
+      </span>
+      <Link to="/dashboard#dash-purchases" className="btn btn-secondary btn-sm">Your orders &amp; claims</Link>
+    </div>
+  )
 }
 
 export function ShopItemPage() {
@@ -99,7 +135,7 @@ export function ShopItemPage() {
   const prefill = usePrefill()
   const { data, error } = useCachedData<ShopItemDetail>(`shop-${id}`, () => apiShopItem(Number(id)))
   if (error) return <p className="text-danger">{error}</p>
-  if (!data) return <p>Loading…</p>
+  if (!data) return <PageLoading label="Opening item…" />
   return (<>
     <div className="shop-detail-page">
       <Link to={data.is_free ? '/business/free-claims' : '/business'} className="back-link">
@@ -168,8 +204,9 @@ export function FreeClaims() {
   const { data, error } = useCachedData<{ results: ShopItem[] }>('free-claims', apiFreeClaims)
   return (<>
     <PageHero badge="NAMETS Shop" title="Free Claims" subtitle="Items you can claim at no cost — while they last." />
+    <SignedInBar />
     <Err e={error} />
-    {!data ? <p>Loading…</p> : <ItemGrid items={data.results} />}
+    {!data ? <CardSkeletonGrid count={4} /> : <ItemGrid items={data.results} />}
   </>)
 }
 
@@ -186,8 +223,9 @@ export function Bookings() {
         <h1>🎟️ Bookings &amp; Tickets</h1>
         <p>Browse available events, workshops, and travel bookings.</p>
       </div>
+      <SignedInBar />
       <Err e={error} />
-      {!data ? <p>Loading…</p> : !data.results.length ? (
+      {!data ? <CardSkeletonGrid count={6} /> : !data.results.length ? (
         <EmptyState icon="🎟️" title="No bookings available"
                     message="Check back later for upcoming events and travel slots." />
       ) : (
@@ -227,7 +265,7 @@ export function BookingDetail() {
   const prefill = usePrefill()
   const { data, error } = useCachedData<BookingItem>(`booking-${id}`, () => apiBooking(Number(id)))
   if (error) return <p className="text-danger">{error}</p>
-  if (!data) return <p>Loading…</p>
+  if (!data) return <PageLoading label="Opening booking…" />
   const venue = data.venue || data.location
   return (<>
     <div className="booking-detail-page">
@@ -279,8 +317,9 @@ export function SellableForms() {
         <h1>📄 Forms &amp; Registration</h1>
         <p>Purchase access to registration forms and applications.</p>
       </div>
+      <SignedInBar />
       <Err e={error} />
-      {!data ? <p>Loading…</p> : !data.results.length ? (
+      {!data ? <CardSkeletonGrid count={6} /> : !data.results.length ? (
         <EmptyState icon="📄" title="No forms available"
                     message="Check back later for available forms." />
       ) : (
@@ -313,7 +352,7 @@ export function SellableFormDetail() {
   const prefill = usePrefill()
   const { data, error } = useCachedData<{ results: SellableForm[] }>('sellable-forms', apiSellableForms)
   if (error) return <p className="text-danger">{error}</p>
-  if (!data) return <p>Loading…</p>
+  if (!data) return <PageLoading label="Opening form…" />
   const form = data.results.find((x) => x.id === Number(id))
   if (!form) return (<>
     <div className="form-detail-page">

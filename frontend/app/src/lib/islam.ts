@@ -136,7 +136,12 @@ export interface PathModule {
   accent?: string
   order: number
   required: boolean
-  units?: { id: number; slug: string; title: string; est_minutes: number }[]
+  unit_count?: number
+  lesson_count?: number
+  units?: {
+    id: number; slug: string; title: string; summary?: string
+    content_type?: string; est_minutes: number
+  }[]
 }
 
 export interface LearningPath {
@@ -146,6 +151,11 @@ export interface LearningPath {
   level: string
   audience: string
   est_weeks: number
+  unit_count?: number
+  lesson_count?: number
+  total_minutes?: number
+  unit_ids?: number[]
+  preview?: string[]
   modules: PathModule[]
 }
 
@@ -161,15 +171,49 @@ export interface LessonBlock {
   media?: { kind: string; url: string; alt: string; credit: string; license: string }
 }
 
+export interface ReadingPosition {
+  section: string
+  section_title?: string
+  section_index: number
+  percent: number
+  offset_px: number
+  updated_at: string
+}
+
+export interface ContinueLesson {
+  module: string
+  unit: string
+  title: string
+  level: number
+  section: string
+  section_title: string
+  percent: number
+  position: ReadingPosition | Record<string, never>
+  reason: 'resume' | 'next' | 'start' | 'complete'
+}
+
 export interface IslamProgress {
   xp: number
   level: number
+  placement_level: number | null
   streak: number
   longest_streak: number
   completed_units: number[]
   in_progress_units: number[]
+  in_progress: {
+    unit: number; module: string; slug: string; title: string; status: string
+    position: ReadingPosition | Record<string, never>; updated_at: string
+  }[]
+  positions: {
+    unit: number; module: string; slug: string
+    position: ReadingPosition | Record<string, never>; updated_at: string
+  }[]
   enrollments: { id: number; path: string; title: string; status: string; started_at: string }[]
-  certificates: { id: number; number: string; kind: string; status: string; module: string; path: string; issued_at: string | null }[]
+  certificates: {
+    id: number; number: string; kind: string; status: string; module: string
+    path: string; metadata?: { study_level?: number; course_completion_only?: boolean; label?: string }
+    issued_at: string | null
+  }[]
 }
 
 export interface QuizQuestion {
@@ -195,7 +239,7 @@ export interface QuizResult {
   percentage: number
   passed: boolean
   pass_mark: number
-  review: { question: number; given: number; correct_index: number; correct: boolean; explanation: string }[]
+  review: { question: number; given: number; correct_index: number; correct: boolean; explanation: string; section?: string }[]
 }
 
 /** Variable-length quiz start: question count depends on chapter difficulty,
@@ -217,12 +261,14 @@ export interface Lesson {
   title: string
   summary: string
   body_md: string
+  objectives: string[]
+  word_count: number
   content_type: string
   est_minutes: number
   language: string
   blocks: LessonBlock[]
+  glossary: { term: string; definition: string; aliases: string[] }[]
   quiz: { id: number; title: string; pass_mark: number; question_count: number } | null
-  progress: 'not_started' | 'in_progress' | 'completed' | null
 }
 
 export interface MemorizationPlan {
@@ -293,9 +339,16 @@ export const apiIslam = {
     post<{ correct: boolean; correct_index: number; explanation: string; next_level: number }>(
       '/islam/placement/answer', { question_id: questionId, answer, level }),
   progress: () => get<IslamProgress>('/islam/progress', true),
-  markUnit: (moduleSlug: string, unitSlug: string, status: 'in_progress' | 'completed' = 'completed') =>
-    post<{ saved: boolean; status: string; xp: number; streak: number }>(
-      '/islam/progress/unit', { module: moduleSlug, unit: unitSlug, status }),
+  markUnit: (moduleSlug: string, unitSlug: string, status: 'in_progress' | 'completed' = 'completed', position?: ReadingPosition) =>
+    post<{ saved: boolean; status: string; position?: ReadingPosition; xp: number; streak: number }>(
+      '/islam/progress/unit', { module: moduleSlug, unit: unitSlug, status, position }),
+  saveSession: (moduleSlug: string, unitSlug: string, position: ReadingPosition) =>
+    post<{ saved: boolean; status: string; position?: ReadingPosition }>(
+      '/islam/progress/session', { module: moduleSlug, unit: unitSlug, status: 'in_progress', position }),
+  continueLearning: () =>
+    get<{ continue: ContinueLesson | null }>('/islam/progress/continue', true),
+  placementResult: (level: number) =>
+    post<{ saved: boolean; placement_level: number }>('/islam/placement/result', { level }),
   enroll: (path: string) =>
     post<{ enrolled: boolean; created: boolean; path: string }>('/islam/enroll', { path }),
   quiz: (id: number) => get<QuizPayload>(`/islam/quiz/${id}`),

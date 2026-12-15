@@ -1,8 +1,9 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import ExcoShell from './ExcoShell'
 import { apiDashboard, DashboardPayload } from '../lib/api'
+import { useCachedData, userCacheKey } from '../lib/cache'
 
 type Mini = DashboardPayload['profile']
 
@@ -23,23 +24,31 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
       { to: '/academics/tutorials', icon: 'fas fa-graduation-cap', label: 'Tutorials' },
       { to: '/academics/cbt', icon: 'fas fa-brain', label: 'CBT Practice' },
       { to: '/academics/exams', icon: 'fas fa-chart-bar', label: 'Exam Centre' },
+      { to: '/business', icon: 'fas fa-bag-shopping', label: 'Business Hub' },
       { to: '/donations', icon: 'fas fa-heart', label: 'Donations' },
     ],
   },
 ]
 
+const STUDIO_PREFIXES = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio', '/cbt-studio']
+
 /**
- * NBTE-style dashboard frame (copied from the NBTE ICT project): green
- * grouped sidebar, top bar, and a light content area. Wraps every
- * signed-in page (Dashboard, Profile, Settings, admin tools).
+ * NBTE-style dashboard frame: green grouped sidebar, top bar, and a light
+ * content area. Wraps every signed-in page (Dashboard, Profile, Settings,
+ * admin tools).
+ *
+ * The profile snapshot comes from the same user-scoped cache key as the
+ * Dashboard page (`user:<email>:dashboard`), so opening a page does not make
+ * a second request, and moving between routes does not refetch at all inside
+ * the 60 s freshness window.
  */
 export default function DashboardShell({ title, children }: { title: string; children: ReactNode }) {
   const { user, signOut } = useAuth()
   const { pathname } = useLocation()
   const navigate = useNavigate()
-  const [profile, setProfile] = useState<Mini | null>(null)
   const sideNavRef = useRef<HTMLElement | null>(null)
   const sideScrollRaf = useRef(0)
+  const inStudio = STUDIO_PREFIXES.some((p) => pathname.startsWith(p))
 
   // Sidebar scroll memory: stay where you were in the menu after navigating.
   useEffect(() => {
@@ -71,13 +80,12 @@ export default function DashboardShell({ title, children }: { title: string; chi
     }
   }, [])
 
-  useEffect(() => {
-    const inStudio = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio', '/cbt-studio'].some((p) => pathname.startsWith(p))
-    if (!user || inStudio) { setProfile(null); return }
-    let alive = true
-    apiDashboard().then((d) => { if (alive) setProfile(d.profile) }).catch(() => {})
-    return () => { alive = false }
-  }, [user, pathname])
+  const cacheKey = userCacheKey(user?.email, 'dashboard')
+  const { data } = useCachedData<DashboardPayload>(
+    cacheKey,
+    () => (user ? apiDashboard() : Promise.reject(new Error('signed out'))),
+  )
+  const profile: Mini | null = inStudio || !user ? null : (data?.profile ?? null)
 
   const name = profile?.full_name || user?.email || ''
   const initials = (name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase()
@@ -93,7 +101,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
 
   // Every /exco route gets the executive studio frame; the member portal keeps
   // its original NBTE-style dashboard.
-  if (['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio', '/cbt-studio'].some((p) => pathname.startsWith(p))) {
+  if (inStudio) {
     return <ExcoShell>{children}</ExcoShell>
   }
 
@@ -121,12 +129,13 @@ export default function DashboardShell({ title, children }: { title: string; chi
           </div>
         )}
 
-        <nav className="dash-side-nav" ref={sideNavRef} onScroll={rememberSideScroll}>
+        <nav className="dash-side-nav" ref={sideNavRef} onScroll={rememberSideScroll} aria-label="Portal pages">
           {groups.map((g) => (
             <div key={g.label} className="dash-side-group">
               <span className="dash-side-group-label">{g.label}</span>
               {g.links.map((l) => (
                 <Link key={l.to} to={l.to}
+                      aria-current={pathname === l.to ? 'page' : undefined}
                       className={`dash-side-link${pathname === l.to ? ' active' : ''}`}>
                   <span className="dash-side-icon" aria-hidden="true"><i className={l.icon} /></span>
                   <span>{l.label}</span>

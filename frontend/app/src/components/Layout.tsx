@@ -2,12 +2,12 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
-import { prefetch, prefetchWhenIdle } from '../lib/cache'
+import { cacheAge, prefetch, prefetchWhenIdle, readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
   api, apiAbout, apiBusiness, apiCompetitionResults, apiDonations,
   apiContact, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
   apiPrayerTimes, apiQuestions, apiResources, apiSaveSettings, apiSettings,
-  apiWorkspaceProfile, WorkspaceProfile,
+  apiWorkspaceProfile, SettingsPayload, WorkspaceProfile,
 } from '../lib/api'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
 import { useAuthModal } from './SignInModal'
@@ -436,9 +436,18 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [inStudio])
 
   // Signed-in appearance follows the account; guests keep their local choice.
+  // Uses the shared user settings cache: paint at once, refetch only when old.
   useEffect(() => {
     if (!ready || !user || inStudio) return
-    apiSettings().then((s) => applyUiPrefs(s.ui)).catch(() => {})
+    const key = userCacheKey(user.email, 'settings')
+    const cached = readCache<SettingsPayload>(key)
+    if (cached?.ui) applyUiPrefs(cached.ui)
+    const age = cacheAge(key)
+    if (cached && age !== null && age < 5 * 60_000) return
+    apiSettings().then((s) => {
+      writeCache(key, s)
+      applyUiPrefs(s.ui)
+    }).catch(() => {})
   }, [ready, user, inStudio])
 
   // Studio routes are a self-contained app: skip the marketing chrome (and its

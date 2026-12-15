@@ -4,6 +4,7 @@ import DashboardShell from '../components/DashboardShell'
 import PageLoading from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
 import { useAuth } from '../lib/auth'
+import { readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
   NotificationItem, apiMarkAllNotificationsRead, apiMarkNotificationRead, apiNotifications,
 } from '../lib/api'
@@ -34,26 +35,38 @@ function isInternal(link?: string): boolean {
     && !link.startsWith('/admin') && !link.startsWith('/django'))
 }
 
+type NotifPayload = { results: NotificationItem[]; unread_count: number }
+
 export default function Notifications() {
   const { user, ready } = useAuth()
   const navigate = useNavigate()
-  const [items, setItems] = useState<NotificationItem[]>([])
-  const [unread, setUnread] = useState(0)
-  const [loading, setLoading] = useState(true)
+  const cacheKey = userCacheKey(user?.email, 'notifications-page')
+  const cached = user ? readCache<NotifPayload>(cacheKey) : null
+  const [items, setItems] = useState<NotificationItem[]>(cached?.results ?? [])
+  const [unread, setUnread] = useState(cached?.unread_count ?? 0)
+  const [loading, setLoading] = useState(!cached)
   const [error, setError] = useState('')
 
+  const remember = useCallback((next: NotificationItem[], nextUnread: number) => {
+    setItems(next)
+    setUnread(nextUnread)
+    if (user?.email) {
+      writeCache(userCacheKey(user.email, 'notifications-page'), { results: next, unread_count: nextUnread })
+    }
+  }, [user?.email])
+
   const load = useCallback(async () => {
+    if (!user?.email) return
     try {
       const d = await apiNotifications(50)
-      setItems(d.results)
-      setUnread(d.unread_count)
+      remember(d.results, d.unread_count)
       setError('')
     } catch (e) {
       setError(String(e))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [user?.email, remember])
 
   useEffect(() => { if (ready && user) load() }, [ready, user, load])
   useEffect(() => { if (ready && !user) navigate('/login') }, [ready, user, navigate])
@@ -61,8 +74,7 @@ export default function Notifications() {
   async function markAll() {
     try {
       await apiMarkAllNotificationsRead()
-      setUnread(0)
-      setItems((xs) => xs.map((x) => ({ ...x, is_read: true })))
+      remember(items.map((x) => ({ ...x, is_read: true })), 0)
     } catch { /* noop */ }
   }
 
@@ -70,8 +82,7 @@ export default function Notifications() {
     if (!n.is_read) {
       try {
         await apiMarkNotificationRead(n.id)
-        setUnread((u) => Math.max(0, u - 1))
-        setItems((xs) => xs.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)))
+        remember(items.map((x) => (x.id === n.id ? { ...x, is_read: true } : x)), Math.max(0, unread - 1))
       } catch { /* navigate anyway */ }
     }
     if (isInternal(n.link)) navigate(n.link as string)

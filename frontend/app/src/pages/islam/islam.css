@@ -1528,6 +1528,10 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
     background: linear-gradient(90deg, transparent, var(--is-surface) 82%);
   }
   .islam-tabs-track { scroll-padding-inline: 12px; }
+  /* Extra trailing room so the active tab can scroll all the way to the
+     left edge on a phone (tabs near the end would otherwise clamp early and
+     leave half of the previous tab peeking out). */
+  .islam-tabs-track::after { content: ''; flex: 0 0 calc(100vw - 120px); }
 }
 
 

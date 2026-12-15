@@ -102,8 +102,8 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
           <h2>{isExamUnit ? 'Sit the level exam' : 'Check what stayed with you'}</h2>
           <p>
             {isExamUnit
-              ? 'Twenty questions across the level, drawn from all its lessons. Pass mark 16/20 (80%). Unlimited retakes.'
-              : 'Ten to twenty-five questions, depending on the difficulty of this level. Pass mark 65%. Retakes draw fresh questions.'}
+              ? 'A fixed paper drawn from this level\'s lessons. The pass mark is 80%. Unlimited retakes.'
+              : 'Six questions drawn from this lesson, with an explanation for each. Pass mark 65%; retakes draw fresh items first.'}
           </p>
         </div>
         <div className="lesson-quiz-gate-body">
@@ -162,8 +162,16 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
       {questions.map((q, index) => {
         const review = result?.review.find((row) => row.question === q.id)
         return (
-          <fieldset key={q.id} className={`lesson-question${review ? (review.correct ? ' is-correct' : ' is-wrong') : ''}`}>
-            <legend><span className="lesson-q-num">{index + 1}</span>{q.text}</legend>
+          <div
+            key={q.id}
+            role="group"
+            aria-labelledby={`q-${q.id}-prompt`}
+            className={`lesson-question${review ? (review.correct ? ' is-correct' : ' is-wrong') : ''}`}
+          >
+            <div className="lesson-q-head" id={`q-${q.id}-prompt`}>
+              <span className="lesson-q-num">{index + 1}</span>
+              <span>{q.text}</span>
+            </div>
             <div className="lesson-options">
               {q.options.map((option, optionIndex) => {
                 const chosen = answers[index] === optionIndex
@@ -192,7 +200,20 @@ export default function LessonQuiz({ moduleSlug, unitSlug, next }: Props) {
             {review?.explanation && (
               <p className="lesson-explanation"><Icon name="info" size={14} /> {review.explanation}</p>
             )}
-          </fieldset>
+            {review?.section && (
+              <button
+                type="button"
+                className="lesson-explanation-revisit"
+                onClick={() => {
+                  const heads = Array.from(document.querySelectorAll('.lesson-block h2'))
+                  const head = heads.find((h) => (h.textContent || '').trim() === review.section)
+                  head?.closest('.lesson-block')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                }}
+              >
+                Revisit “{review.section}” <Icon name="chevron-up" size={12} />
+              </button>
+            )}
+          </div>
         )
       })}
 

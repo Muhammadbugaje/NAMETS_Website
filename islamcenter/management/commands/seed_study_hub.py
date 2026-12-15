@@ -24,7 +24,8 @@ from django.utils.text import slugify
 from islamcenter.lesson_packs import get_pack, quiz_items, render_body
 from islamcenter.study_content import LEVEL_DEEP, NOTES as MODULE_NOTES
 from islamcenter.models import (
-    IslamModule, IslamQuiz, IslamQuestion, IslamUnit, LearningPath, PathModule,
+    IslamBlock, IslamGlossaryTerm, IslamModule, IslamQuestion, IslamQuiz,
+    IslamSource, IslamUnit, LearningPath, PathModule,
 )
 
 LEVElS = [
@@ -372,6 +373,111 @@ def check_questions(level, number, title):
         'difficulty': 'easy',
     }
     return questions
+
+
+def _grade(value):
+    text = (value or '').lower()
+    for key in ('sahih', 'hasan', 'daif', 'mutawatir', 'quran', 'scholarly', 'disputed'):
+        if key in text:
+            return key
+    return 'none'
+
+
+def _parse_quran_ref(ref):
+    import re
+    match = re.search(r'(\d{1,3})\s*:\s*(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?', ref or '')
+    if not match:
+        return None
+    start = int(match.group(2))
+    end = int(match.group(3) or start)
+    return int(match.group(1)), start, max(start, end)
+
+
+def _parse_hadith_ref(ref):
+    import re
+    text = ref or ''
+    lowered = text.lower()
+    collection = None
+    for needle, slug in (
+        ('bukhari', 'bukhari'), ('muslim', 'muslim'), ('abu dawud', 'abudawud'),
+        ("abu da'ud", 'abudawud'), ('tirmidhi', 'tirmidhi'), ("nasa'i", 'nasai'),
+        ('nasai', 'nasai'), ('ibn majah', 'ibnmajah'), ('malik', 'malik'),
+        ('ahmad', 'ahmed'), ('darimi', 'darimi'),
+    ):
+        if needle in lowered:
+            collection = slug
+            break
+    match = re.search(r'\b(\d{2,5})\b', text)
+    if not collection or not match:
+        return None
+    return collection, int(match.group(1))
+
+
+def _source_row(citation, kind='other', grade='none', url='', note=''):
+    source, _ = IslamSource.objects.update_or_create(
+        citation=citation[:300],
+        defaults={
+            'kind': kind,
+            'grade': grade,
+            'url': url or '',
+            'detail': note or '',
+        },
+    )
+    return source
+
+
+def _seed_pack_structure(unit, pack):
+    """Attach structured source excerpts and glossary rows to one pack unit."""
+    from islamcenter.models import QuranAyah
+
+    unit.blocks.all().delete()
+    unit.glossary_terms.all().delete()
+
+    order = 0
+    text = pack.get('text')
+    if text:
+        ar, en, ref, note = text[:4]
+        citation = f'Qur’an {ref}'
+        parsed = _parse_quran_ref(ref)
+        source = _source_row(citation, kind='quran', grade='quran', note=note)
+        exists = bool(parsed and QuranAyah.objects.filter(
+            surah__number=parsed[0], number=parsed[1]).exists())
+        if exists:
+            IslamBlock.objects.create(
+                unit=unit, order=order, kind=IslamBlock.KIND_AYAH, source=source,
+                payload={'surah': parsed[0], 'ayah_start': parsed[1],
+                         'ayah_end': parsed[2]})
+        else:
+            IslamBlock.objects.create(
+                unit=unit, order=order, kind=IslamBlock.KIND_MARKDOWN, source=source,
+                payload={'text': f'**{citation}**\n\n> [ar] ﴿ {ar} ﴾\n>\n> “{en}”\n\n{note}'})
+        order += 1
+
+    hadith = pack.get('hadith')
+    if hadith:
+        htext, href, hgrade = hadith
+        grade = _grade(hgrade)
+        source = _source_row(href, kind='hadith', grade=grade)
+        # The imported hadith database uses each collection's own numbering,
+        # which does not always match the popular citation numbers. Rendering
+        # the authored text keeps the lesson and the citation in agreement.
+        IslamBlock.objects.create(
+            unit=unit, order=order, kind=IslamBlock.KIND_MARKDOWN, source=source,
+            payload={'text': f'**{href}**\n\n> “{htext}”\n>\n> Grade: {hgrade}'})
+        order += 1
+
+    for item in pack.get('sources') or []:
+        _source_row(
+            item.get('citation', ''), kind=item.get('kind', 'other'),
+            grade=_grade(item.get('grade', '')), url=item.get('url', ''),
+            note=item.get('note', ''),
+        )
+
+    for index, (term, definition) in enumerate(pack.get('key_terms') or []):
+        IslamGlossaryTerm.objects.create(
+            unit=unit, term=term[:120], definition=definition,
+            aliases=[], order=index,
+        )
 
 
 PLACEMENT_QUESTIONS = {1: [{'text': 'What does the shahada affirm?',
@@ -898,7 +1004,8 @@ class Command(BaseCommand):
             for idx, title in enumerate(titles, start=1):
                 body_md = lesson_body(level, idx, title)
                 pack = get_pack(title)
-                read_minutes = max(4, round(len(body_md.split()) / 190))
+                words = len(body_md.split())
+                read_minutes = max(4, round(words / 190))
                 unit, _ = IslamUnit.objects.update_or_create(
                     module=module, slug=f'm{idx:02d}-{slugify(title) or idx}', language='en',
                     defaults={
@@ -906,14 +1013,21 @@ class Command(BaseCommand):
                         'summary': (pack['one_line'] if pack else
                                     f'Level {level} · Module {idx}: {title} — sources, context and practice.'),
                         'body_md': body_md,
+                        'objectives': (list(pack.get('objectives') or []) if pack else []),
+                        'word_count': words,
                         'order': idx,
                         'est_minutes': read_minutes,
                         'content_type': IslamUnit.TYPE_LESSON,
                         'is_published': True,
                     })
                 total_units += 1
-                quiz = IslamQuiz.objects.filter(
-                    unit=unit, title__icontains='check').order_by('-created_at').first()
+                if pack:
+                    _seed_pack_structure(unit, pack)
+                try:
+                    quiz = IslamQuiz.objects.filter(
+                        unit=unit, title__icontains='check').order_by('-created_at').first()
+                except IslamQuiz.DoesNotExist:
+                    quiz = None
                 if quiz is None:
                     quiz = IslamQuiz.objects.create(
                         module=module, unit=unit, title=f'Check: {title}',
@@ -929,6 +1043,7 @@ class Command(BaseCommand):
                         IslamQuestion.objects.create(
                             quiz=quiz, text=q['text'], options=q['options'],
                             correct_index=q['correct_index'], explanation=q['explanation'],
+                            section=q.get('section', ''),
                             difficulty=q['difficulty'], order=qi)
 
             # Level exam unit + 20-question exam quiz.
@@ -953,18 +1068,30 @@ class Command(BaseCommand):
                 exam_quiz = IslamQuiz.objects.create(
                     module=module, unit=exam_unit, title=f'Level {level} Exam — {level_name}',
                     pass_mark=80, time_limit_minutes=30, is_assessed=True, is_published=True)
-            if not exam_quiz.questions.exists():
-                pool = []
-                for idx, title in enumerate(titles, start=1):
-                    for qi, q in enumerate(check_questions(level, idx, title)):
-                        pool.append({**q, 'title': title, 'n': idx * 10 + qi})
-                rng.shuffle(pool)
-                for oi, q in enumerate(pool[:20]):
-                    IslamQuestion.objects.create(
-                        quiz=exam_quiz, text=q['text'], options=q['options'],
-                        correct_index=q['correct_index'], explanation=q['explanation'],
-                        difficulty=q['difficulty'], order=oi)
-            self.stdout.write(f'Level {level} ({level_name}): {len(titles)} modules + exam seeded')
+            else:
+                exam_quiz.module = module
+                exam_quiz.unit = exam_unit
+                exam_quiz.is_published = True
+                exam_quiz.pass_mark = 80
+                exam_quiz.save(update_fields=['module', 'unit', 'is_published', 'pass_mark'])
+            # Rebuild every run: the exam is drawn from the level's authored
+            # item pool, so content fixes reach it instead of being frozen
+            # behind an older generic bank.
+            exam_quiz.questions.all().delete()
+            pool = []
+            for idx, title in enumerate(titles, start=1):
+                for qi, q in enumerate(check_questions(level, idx, title)):
+                    pool.append({**q, 'title': title, 'n': idx * 10 + qi})
+            rng.shuffle(pool)
+            paper = pool[:20] if len(pool) >= 20 else pool
+            for oi, q in enumerate(paper):
+                IslamQuestion.objects.create(
+                    quiz=exam_quiz, text=q['text'], options=q['options'],
+                    correct_index=q['correct_index'], explanation=q['explanation'],
+                    section=q.get('section', ''), difficulty=q['difficulty'], order=oi)
+            self.stdout.write(
+                f'Level {level} ({level_name}): {len(titles)} modules, '
+                f'exam drawn from {len(pool)} authored items')
 
         # Placement quiz: 10 questions per level, difficulty='levelN'.
         placement = IslamQuiz.objects.filter(title__icontains='placement').order_by('-created_at').first()

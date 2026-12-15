@@ -28,15 +28,15 @@ export default function IslamShell() {
   const isLesson = pathname.startsWith('/islam/lesson/')
   const trackRef = useRef<HTMLDivElement>(null)
 
-  // On a phone the nine tabs are wider than the screen. Bring the active
-  // tab into the middle so the current section is never hidden off-screen.
+  // On a phone the nine tabs are wider than the screen. Park the active tab
+  // left-aligned inside the track padding; the 26px edge fade then covers
+  // the tail of the previous tab instead of showing a stray half-word.
   useEffect(() => {
     const track = trackRef.current
     if (!track) return
     const active = track.querySelector<HTMLElement>('.islam-tab.is-active')
     if (!active) return
-    const target = active.offsetLeft - (track.clientWidth - active.offsetWidth) / 2
-    track.scrollTo({ left: Math.max(0, target), behavior: 'smooth' })
+    track.scrollTo({ left: Math.max(0, active.offsetLeft - 12), behavior: 'smooth' })
   }, [pathname])
 
   // The reader owns the phone screen: the marketing header would otherwise

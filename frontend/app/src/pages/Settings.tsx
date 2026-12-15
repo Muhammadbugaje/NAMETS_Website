@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
 import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
+import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
   loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
   NOTIFY_EVENT, NotifyPrefs,
@@ -129,9 +130,17 @@ function NotificationsCard({ adminEnabled }: { adminEnabled?: boolean }) {
 export default function Settings() {
   const { user, ready, signOut } = useAuth()
   const navigate = useNavigate()
-  const [data, setData] = useState<SettingsPayload | null>(null)
-  const [sections, setSections] = useState<Record<string, boolean>>({})
-  const [ui, setUi] = useState<UiPrefs>({
+  const cacheKey = userCacheKey(user?.email, 'settings')
+  const cached = user ? readCache<SettingsPayload>(cacheKey) : null
+  const [data, setData] = useState<SettingsPayload | null>(cached)
+  const [sections, setSections] = useState<Record<string, boolean>>(cached?.dashboard_sections ?? {})
+  const [ui, setUi] = useState<UiPrefs>(cached?.ui ? {
+    theme: (cached.ui.theme as UiPrefs['theme']) || 'auto',
+    accent: (cached.ui.accent as UiPrefs['accent']) || 'emerald',
+    density: (cached.ui.density as UiPrefs['density']) || 'comfortable',
+    motion: (cached.ui.motion as UiPrefs['motion']) || 'on',
+    layout: (cached.ui.layout as UiPrefs['layout']) || 'rail',
+  } : {
     theme: 'auto', accent: 'emerald', density: 'comfortable', motion: 'on', layout: 'rail',
   })
   const [saved, setSaved] = useState('')
@@ -140,9 +149,11 @@ export default function Settings() {
 
   useEffect(() => { if (ready && !user) navigate('/login') }, [ready, user, navigate])
   useEffect(() => {
+    if (!user) return
     accessToken().then((t) => {
       if (!t) return
       apiSettings().then((d) => {
+        writeCache(userCacheKey(user.email, 'settings'), d)
         setData(d)
         setSections(d.dashboard_sections)
         if (uiTouched.current) return
@@ -153,7 +164,7 @@ export default function Settings() {
           motion: (d.ui.motion as UiPrefs['motion']) || 'on',
           layout: (d.ui.layout as UiPrefs['layout']) || 'rail',
         })
-      })
+      }).catch(() => {})
     })
   }, [user])
 
@@ -170,6 +181,12 @@ export default function Settings() {
     try {
       const r = await apiSaveSettings(sections, ui)
       applyUiPrefs(r.ui)
+      if (user) {
+        const key = userCacheKey(user.email, 'settings')
+        const base = readCache<SettingsPayload>(key) ?? data
+        if (base) writeCache(key, { ...base, ui: r.ui, dashboard_sections: sections })
+        invalidateCache([userCacheKey(user.email, 'dashboard')])
+      }
       setSaved('Saved. Your dashboard and appearance now follow these choices.')
     } catch (e) {
       setSaved(`Could not save (${String(e)}).`)

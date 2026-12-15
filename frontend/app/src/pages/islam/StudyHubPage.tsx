@@ -4,12 +4,13 @@ import { Link } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
-import { apiIslam } from '../../lib/islam'
+import { apiIslam, ContinueLesson } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
 import ListenButton from './ListenButton'
 import {
-  HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, LEVEL_MODULES, LEVEL_IMAGE, PASS_MARK, VERSE_CAROUSEL,
+  HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, LEVEL_MODULES, LEVEL_IMAGE,
+  LEVEL_OUTCOMES, PASS_MARK, VERSE_CAROUSEL,
 } from './studyHubContent'
 import { assetUrl } from './storyLoader'
 
@@ -110,11 +111,65 @@ function VerseTicker() {
   )
 }
 
+function ContinueCard({ data }: { data: ContinueLesson | null | undefined }) {
+  if (!data) return null
+  const meta = LEVEL_META[data.level] ?? LEVEL_META[1]
+  const href = `/islam/lesson/${data.module}/${data.unit}`
+  const lead = data.reason === 'start'
+    ? 'Begin at the beginning'
+    : data.reason === 'next'
+      ? 'Your next lesson'
+      : data.reason === 'complete'
+        ? 'You finished the path'
+        : 'Pick up where you stopped'
+  const detail = data.reason === 'complete'
+    ? 'Every lesson in this level is complete. Sit the exam to earn the certificate.'
+    : data.reason === 'next'
+      ? `${meta.name} · the next lesson opens here.`
+      : data.percent > 0
+        ? `${data.percent}% into ${data.section_title || data.title}.`
+        : `${meta.name} · ready when you are.`
+  return (
+    <motion.section
+      className="sh-continue"
+      aria-label="Continue learning"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      style={{ ['--accent' as string]: meta.accent, ['--soft' as string]: meta.soft }}
+    >
+      <span className="sh-continue-mark" aria-hidden="true">۞</span>
+      <div className="sh-continue-copy">
+        <span className="sh-kicker light">{lead}</span>
+        <h3>{data.title}</h3>
+        <p>{detail}</p>
+        {data.percent > 0 && (
+          <span className="sh-continue-bar" role="progressbar" aria-valuenow={data.percent} aria-valuemin={0} aria-valuemax={100} aria-label={`${data.percent}% read`}>
+            <i style={{ width: `${data.percent}%` }} />
+          </span>
+        )}
+      </div>
+      <Link to={href} className="sh-continue-btn">
+        <Icon name={data.reason === 'complete' ? 'graduation' : 'play'} size={15} />
+        {data.reason === 'complete' ? 'Go to the exam' : data.reason === 'start' ? 'Start Level 1' : 'Continue reading'}
+        <Icon name="arrow-right" size={14} />
+      </Link>
+    </motion.section>
+  )
+}
+
 export function StudyHubPage() {
-  const { user } = useAuth()
+  const { user, ready } = useAuth()
   const reduce = useReducedMotion()
   const paths = useCachedData('islam:paths', apiIslam.paths)
-  const progress = useCachedData('islam:progress-hub', () => apiIslam.progress())
+  // Private payloads wait for auth to hydrate, and use a non-public cache
+  // prefix so progress is never written to localStorage.
+  const progress = useCachedData(
+    `progress:hub:${user?.id ?? 'anon'}`,
+    () => (ready && user ? apiIslam.progress() : Promise.resolve(null)),
+  )
+  const cont = useCachedData(`continue:${user?.id ?? 'anon'}`, () =>
+    (ready && user ? apiIslam.continueLearning() : Promise.resolve({ continue: null })))
   const modules = useMemo(() => {
     return (paths.data?.results ?? [])
       .filter((p) => p.slug.startsWith('study-level-'))
@@ -122,6 +177,10 @@ export function StudyHubPage() {
   }, [paths.data])
 
   const completedUnits = useMemo(() => new Set(progress.data?.completed_units ?? []), [progress.data])
+  const studyLessonCount = useMemo(
+    () => modules.reduce((sum, m) => sum + (m.lesson_count ?? 0), 0),
+    [modules],
+  )
 
   useEffect(() => {
     document.body.classList.add('studyhub-immersive')
@@ -133,7 +192,11 @@ export function StudyHubPage() {
     modules.forEach((p) => {
       if (levelUnits[p.slug]) return
       void apiIslam.path(p.slug).then((detail) => {
-        const units = detail.modules[0]?.units ?? []
+        // Count lessons only: the level-exam unit lives in the same module.
+        const units = (detail.modules[0]?.units ?? []).filter(
+          (u: { content_type?: string; slug?: string; title?: string }) =>
+            u.content_type !== 'quiz' && !/exam/i.test(`${u.slug ?? ''} ${u.title ?? ''}`),
+        )
         const ids = units.map((u: { id: number }) => u.id)
         setLevelUnits((cur) => ({ ...cur, [p.slug]: ids }))
         setLevelPreview((cur) => ({ ...cur, [p.slug]: units.slice(0, 4).map((u: { title: string }) => u.title) }))
@@ -142,6 +205,9 @@ export function StudyHubPage() {
   }, [modules])
   const certificates = progress.data?.certificates ?? []
   const doneTotal = completedUnits.size
+  // Anonymous readers have no progress payload, so their zeros are real;
+  // signed-in readers get em-dashes until the request lands.
+  const progressPending = Boolean(user) && progress.loading
   const motionProps = reduce
     ? {}
     : {
@@ -150,14 +216,15 @@ export function StudyHubPage() {
         viewport: { once: true, margin: '-60px' },
       }
 
-  /* Cinematic GSAP entrance once mounted. */
+  /* Decorative entrance only. The hero copy is the page's first paint and
+   * must never be invisible while a timeline runs; the cards already reveal
+   * themselves with Framer's whileInView, so animating them here as well made
+   * the two libraries fight over opacity. */
   useEffect(() => {
     if (reduce) return
     const tl = gsap.timeline()
     tl.from('.sh-hero-calligraphy', { duration: 1.4, y: 40, opacity: 0, ease: 'power3.out' })
-    tl.from('.sh-hero-main > *', { duration: 0.8, y: 20, opacity: 0, stagger: 0.1, ease: 'power3.out' }, '-=0.6')
-    tl.from('.sh-node-ring', { duration: 0.7, scale: 0.7, opacity: 0, stagger: 0.09, ease: 'back.out(1.7)' }, '-=0.4')
-    tl.from('.sh-level-card', { duration: 0.6, y: 24, opacity: 0, stagger: 0.07, ease: 'power3.out' }, '-=0.2')
+    tl.from('.sh-node-ring', { duration: 0.7, scale: 0.7, opacity: 0, stagger: 0.09, ease: 'back.out(1.7)' }, '-=1')
   }, [reduce])
 
   /* Floating narrate player state — follows the reader across the page. */
@@ -172,7 +239,7 @@ export function StudyHubPage() {
     setNarrateOpen(true)
   }, [])
 
-  const heroText = `Welcome to the Study Hub. Six levels, 210 lessons, from Foundations to History and Civilization.
+  const heroText = `Welcome to the Study Hub. Six levels, ${studyLessonCount || 204} lessons, from Foundations to History and Civilization.
 Level 1, Foundations: what Islam is and how its daily life works.
 Level 2, Beliefs: God, angels, books, messengers, the Last Day and decree.
 Level 3, Worship and Daily Life: purification, prayer, fasting, charity and family.
@@ -194,7 +261,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
 
         <div className="sh-hero-grid">
           <div className="sh-hero-main">
-            <span className="sh-eyebrow"><i aria-hidden="true" /> NAMETS · Study Hub · 210 lessons · 6 levels</span>
+            <span className="sh-eyebrow"><i aria-hidden="true" /> NAMETS · Study Hub · {studyLessonCount || '—'} lessons · 6 levels</span>
             <h2>Learn Islam,<br /><em>level by level.</em></h2>
             <p className="sh-hero-lede">
               From the first questions of faith to the scholars of Kano and Katsina: six levels trace one
@@ -218,11 +285,11 @@ Every claim is labelled Qur'an, hadith or tradition.`
               <Link to="/islam/quran" className="islam-btn ghost light"><Icon name="book-open" size={15} /> Open the Qur'an</Link>
             </div>
             <div className="sh-stats" aria-label="Your progress">
-              <span><Icon name="sparkle" size={14} /><b>{progress.data?.xp ?? 0}</b><small>XP</small></span>
-              <span><Icon name="award" size={14} /><b>Level {progress.data?.level ?? 1}</b><small>learner</small></span>
-              <span><Icon name="flame" size={14} /><b>{progress.data?.streak ?? 0}</b><small>day streak</small></span>
-              <span><Icon name="book" size={14} /><b>{doneTotal}</b><small>lessons read</small></span>
-              <span><Icon name="graduation" size={14} /><b>{certificates.length}</b><small>certificates</small></span>
+              <span><Icon name="sparkle" size={14} /><b>{progressPending ? '—' : progress.data?.xp ?? 0}</b><small>XP</small></span>
+              <span><Icon name="award" size={14} /><b>{progressPending ? '—' : `Level ${progress.data?.level ?? 1}`}</b><small>learner</small></span>
+              <span><Icon name="flame" size={14} /><b>{progressPending ? '—' : progress.data?.streak ?? 0}</b><small>day streak</small></span>
+              <span><Icon name="book" size={14} /><b>{progressPending ? '—' : doneTotal}</b><small>lessons read</small></span>
+              <span><Icon name="graduation" size={14} /><b>{progressPending ? '—' : certificates.length}</b><small>certificates</small></span>
             </div>
             <p className="sh-hero-source">
               <Icon name="quote" size={12} />
@@ -233,6 +300,8 @@ Every claim is labelled Qur'an, hadith or tradition.`
           <VerseTicker />
         </div>
       </header>
+
+      {user && cont.data?.continue && <ContinueCard data={cont.data.continue} />}
 
       {/* ---------------------------------------------------------------- journey */}
       <section className="sh-journey" aria-label="The six levels">
@@ -321,6 +390,9 @@ Every claim is labelled Qur'an, hadith or tradition.`
                   <span className="sh-level-badge">Level {String(lvl).padStart(2, '0')}</span>
                   <span className="sh-level-ar-name" dir="rtl" lang="ar">{meta.ar}</span>
                   {cert && <span className="sh-cert-chip"><Icon name="award" size={12} /> Certificate {cert.number}</span>}
+                  {progress.data?.placement_level === lvl && !cert && (
+                    <span className="sh-start-chip"><Icon name="compass" size={12} /> Start here</span>
+                  )}
                 </div>
                 <div className="sh-level-hero-main">
                   <span className="sh-level-icon"><Icon name={meta.icon} size={21} /></span>
@@ -368,7 +440,11 @@ Every claim is labelled Qur'an, hadith or tradition.`
                       transition={{ duration: 1, ease: 'easeOut' }}
                     />
                   </div>
-                  <span>{doneCount}/{unitIds.length || '—'} lessons · {pct}%</span>
+                  <span>
+                    {progressPending || !unitIds.length
+                      ? '— lessons'
+                      : `${doneCount}/${unitIds.length} lessons · ${pct}%`}
+                  </span>
                 </div>
 
                 <div className="sh-level-actions">
@@ -379,7 +455,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
                     </Link>
                   )}
                   <Link to={`/islam/learn/study-level-${lvl}#exam`} className="sh-level-exam">
-                    <Icon name="graduation" size={14} /> Exam · 16/20
+                    <Icon name="graduation" size={14} /> Exam · 80% to pass
                   </Link>
                   {complete && lvl < 6 && (
                     <button
@@ -418,7 +494,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
       {!paths.loading && modules.length === 0 && (
         <div className="islam-empty">
           <strong>The Study Hub is being prepared</strong>
-          <p>Run <code>python3 manage.py seed_study_hub</code> to plant all 210 lessons.</p>
+          <p>Run <code>python3 manage.py seed_study_hub</code> to plant all {studyLessonCount || 204} lessons.</p>
         </div>
       )}
 
@@ -495,6 +571,16 @@ Every claim is labelled Qur'an, hadith or tradition.`
                   <strong>{c.number}</strong>
                   <small>{c.path || `Level ${(c as { metadata?: { study_level?: number } }).metadata?.study_level ?? ''}`} · course completion · {c.status}</small>
                 </div>
+                {(() => {
+                  const lvl = Number((c as { metadata?: { study_level?: number } }).metadata?.study_level || 0)
+                  const outcomes = LEVEL_OUTCOMES[lvl] ?? []
+                  return outcomes.length ? (
+                    <details className="studyhub-cert-outcomes">
+                      <summary>What this level certifies</summary>
+                      <ul>{outcomes.map((o) => <li key={o}>{o}</li>)}</ul>
+                    </details>
+                  ) : null
+                })()}
               </article>
             ))}
           </div>
@@ -594,7 +680,10 @@ function PlacementTest({ onPlaced }: { onPlaced?: () => void }) {
       const done = asked >= 30
       const placed = done ? placementLevel(perLevel) : null
       setSt({ ...st, perLevel, asked, done, placed: placed ?? st.placed, nextLevel: r.next_level })
-      if (done) onPlaced?.()
+      if (done) {
+        void apiIslam.placementResult(placed ?? 1).catch(() => { /* optional */ })
+        onPlaced?.()
+      }
     } catch (e) {
       setError(String(e))
     } finally { setBusy(false) }

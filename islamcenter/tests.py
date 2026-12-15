@@ -245,3 +245,33 @@ class PlaybackPositionTests(TestCase):
         anon = Client()
         r = anon.get('/api/v1/islam/playback/position', {'medium': 'study', 'key': 'x'})
         self.assertIn(r.status_code, (401, 403))
+
+
+class LessonPackRenderTests(TestCase):
+    """Authored packs must render as clean lesson bodies."""
+
+    def test_every_pack_renders_clean_markdown(self):
+        from .lesson_packs import PACKS, render_body
+
+        self.assertGreater(len(PACKS), 0)
+        for title, pack in PACKS.items():
+            body = render_body(1, title, pack)
+            with self.subTest(title=title):
+                # Escaped newlines inside authored strings must not reach
+                # Markdown as visible backslash-n.
+                self.assertNotIn('\\n', body)
+                # These blocks are model fields rendered separately by the
+                # reader; a second copy in the body would duplicate them.
+                self.assertNotIn('## What you will be able to do', body)
+                self.assertNotIn('## Key terms', body)
+                self.assertIn('### Start here', body)
+
+    def test_quiz_items_carry_section_and_six_items(self):
+        from .lesson_packs import PACKS, quiz_items
+
+        for title, pack in PACKS.items():
+            with self.subTest(title=title):
+                self.assertEqual(len(pack['quiz']), 6)
+                items = quiz_items(title, pack)
+                self.assertEqual(len(items), 6)
+                self.assertTrue(all(item['section'] for item in items))
