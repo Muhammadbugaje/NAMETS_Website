@@ -275,3 +275,24 @@ class LessonPackRenderTests(TestCase):
                 items = quiz_items(title, pack)
                 self.assertEqual(len(items), 6)
                 self.assertTrue(all(item['section'] for item in items))
+
+
+class SeedStudyHubLevelTests(TestCase):
+    """The seeder can rebuild one level without touching the others."""
+
+    def test_level_option_only_seeds_that_level(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import IslamModule, IslamQuiz, IslamUnit
+
+        call_command('seed_study_hub', level=2, stdout=StringIO())
+
+        self.assertTrue(IslamModule.objects.filter(slug='study-level-2').exists())
+        self.assertFalse(IslamModule.objects.filter(slug='study-level-1').exists())
+        self.assertFalse(IslamModule.objects.filter(slug='study-level-3').exists())
+        self.assertFalse(IslamQuiz.objects.filter(title__icontains='placement').exists())
+        units = IslamUnit.objects.filter(
+            module__slug='study-level-2', content_type=IslamUnit.TYPE_LESSON)
+        self.assertEqual(units.count(), 34)
+        authored = [u for u in units if u.objectives]
+        self.assertGreater(len(authored), 0)

@@ -967,10 +967,18 @@ def placement_questions_for(level, titles):
 class Command(BaseCommand):
     help = 'Seed the 210-module Study Hub (6 levels), placement quiz, level exams and paths.'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--level', type=int, choices=range(1, 7), default=None,
+            help='Reseed only one level. Skips the placement quiz and leaves '
+                 'the other levels untouched.')
+
     def handle(self, *args, **options):
         rng = random.Random(18)
         total_units = 0
-        for level, level_name, path_level, blurb in LEVElS:
+        only_level = options.get('level')
+        levels = [row for row in LEVElS if only_level is None or row[0] == only_level]
+        for level, level_name, path_level, blurb in levels:
             titles = MODULE_TITLES[level].split('|')
             module, _created = IslamModule.objects.update_or_create(
                 slug=f'study-level-{level}',
@@ -1093,24 +1101,28 @@ class Command(BaseCommand):
                 f'Level {level} ({level_name}): {len(titles)} modules, '
                 f'exam drawn from {len(pool)} authored items')
 
-        # Placement quiz: 10 questions per level, difficulty='levelN'.
-        placement = IslamQuiz.objects.filter(title__icontains='placement').order_by('-created_at').first()
-        if placement is None:
-            placement = IslamQuiz.objects.create(
-                title='Study Hub Placement Test', pass_mark=80, is_published=True)
-        # Rebuild every run so content fixes reach the live quiz instead of
-        # being skipped because an older 30-question set already exists.
-        if placement.questions.exists():
-            placement.questions.all().delete()
-            order = 0
-            for level, _name, _lvl, _blurb in LEVElS:
-                for q in placement_questions_for(level, MODULE_TITLES[level].split('|')):
-                    IslamQuestion.objects.create(
-                        quiz=placement, text=q['text'], options=q['options'],
-                        correct_index=q['correct_index'], explanation=q['explanation'],
-                        difficulty=q['difficulty'], order=order)
-                    order += 1
-        placement.is_published = True
-        placement.save(update_fields=['is_published'])
-        self.stdout.write(self.style.SUCCESS(
-            f'Study Hub seeded: {total_units} modules across 6 levels + exams + placement (60q).'))
+        if only_level is None:
+            # Placement quiz: 10 questions per level, difficulty='levelN'.
+            placement = IslamQuiz.objects.filter(title__icontains='placement').order_by('-created_at').first()
+            if placement is None:
+                placement = IslamQuiz.objects.create(
+                    title='Study Hub Placement Test', pass_mark=80, is_published=True)
+            # Rebuild every run so content fixes reach the live quiz instead of
+            # being skipped because an older 30-question set already exists.
+            if placement.questions.exists():
+                placement.questions.all().delete()
+                order = 0
+                for level, _name, _lvl, _blurb in LEVElS:
+                    for q in placement_questions_for(level, MODULE_TITLES[level].split('|')):
+                        IslamQuestion.objects.create(
+                            quiz=placement, text=q['text'], options=q['options'],
+                            correct_index=q['correct_index'], explanation=q['explanation'],
+                            difficulty=q['difficulty'], order=order)
+                        order += 1
+            placement.is_published = True
+            placement.save(update_fields=['is_published'])
+            self.stdout.write(self.style.SUCCESS(
+                f'Study Hub seeded: {total_units} modules across 6 levels + exams + placement (60q).'))
+        else:
+            self.stdout.write(self.style.SUCCESS(
+                f'Study Hub level {only_level} reseeded: {total_units} modules + exam.'))
