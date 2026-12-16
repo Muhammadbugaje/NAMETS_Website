@@ -135,6 +135,8 @@ change, run the seeder once against the production database:
 ```bash
 # DATABASE_URL is loaded from .env; confirm it points at the Aiven production DB
 python3 manage.py seed_study_hub
+# or reseed one released level without touching the others
+python3 manage.py seed_study_hub --level 2
 ```
 
 - Authored lesson packs live in `islamcenter/lesson_packs/`. The seeder writes their rendered
