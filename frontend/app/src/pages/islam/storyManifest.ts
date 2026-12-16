@@ -622,10 +622,130 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "Pledges at Aqabah",
         "minutes": 5,
         "scene": "night"
+      },
+      {
+        "title": "How to read this story",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "Part 1. The world before him",
+        "minutes": 8,
+        "scene": "dunes"
+      },
+      {
+        "title": "Part 2. Birth and childhood (about 570 to 583 CE)",
+        "minutes": 8,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Part 3. Youth and early manhood (about 583 to 610 CE)",
+        "minutes": 10,
+        "scene": "palms"
+      },
+      {
+        "title": "Part 4. The revelation (about 610 CE)",
+        "minutes": 8,
+        "scene": "hira"
+      },
+      {
+        "title": "Part 5. Persecution and patience (about 613 to 619 CE)",
+        "minutes": 12,
+        "scene": "mountain"
+      },
+      {
+        "title": "Part 6. The Night Journey and the road to Madinah (about 620 to 622 CE)",
+        "minutes": 8,
+        "scene": "stars"
+      },
+      {
+        "title": "Part 7. The Hijra (September 622 CE)",
+        "minutes": 10,
+        "scene": "mount"
+      },
+      {
+        "title": "Part 8. Building the community in Madinah (622 to 624 CE)",
+        "minutes": 9,
+        "scene": "palms"
+      },
+      {
+        "title": "Part 9. Years of trial and treaty (625 to 628 CE)",
+        "minutes": 22,
+        "scene": "mount"
+      },
+      {
+        "title": "Part 10. The years of victory (629 to 631 CE)",
+        "minutes": 18,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Part 11. The last year and the death of the Prophet ﷺ (10 to 11 AH, 632 CE)",
+        "minutes": 17,
+        "scene": "night"
+      },
+      {
+        "title": "Part 12. Twenty-five years with Khadija",
+        "minutes": 5,
+        "scene": "garden"
+      },
+      {
+        "title": "Part 13. His household: wives, children, and what became of them",
+        "minutes": 18,
+        "scene": "palms"
+      },
+      {
+        "title": "Part 14. Revelation: how it came, what it cost him, and what each key passage did",
+        "minutes": 9,
+        "scene": "lamp"
+      },
+      {
+        "title": "Part 15. The Night Journey and the Ascent, in full",
+        "minutes": 10,
+        "scene": "stars"
+      },
+      {
+        "title": "Part 16. The Companions: the four caliphs and the others around him",
+        "minutes": 22,
+        "scene": "palace"
+      },
+      {
+        "title": "Part 17. Every campaign, every wound, every plot",
+        "minutes": 16,
+        "scene": "mountain"
+      },
+      {
+        "title": "Part 18. After his death: the succession, the Quran, and the split",
+        "minutes": 14,
+        "scene": "scales"
+      },
+      {
+        "title": "Part 19. His home, his mosque, and Arabia from then to now",
+        "minutes": 11,
+        "scene": "palms"
+      },
+      {
+        "title": "Part 20. Sources, and what to check",
+        "minutes": 5,
+        "scene": "lamp"
+      },
+      {
+        "title": "Appendix A. What made him him: character and daily life",
+        "minutes": 8,
+        "scene": "garden"
+      },
+      {
+        "title": "Appendix B. Master timeline",
+        "minutes": 5,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Appendix C. Glossary",
+        "minutes": 2,
+        "scene": "lamp"
       }
     ],
-    "totalMinutes": 61,
-    "totalWords": 8871
+    "totalMinutes": 318,
+    "totalWords": 46059
   },
   "adam": {
     "order": 1,
@@ -1317,10 +1437,135 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Man Who Spoke with Allah",
         "minutes": 3,
         "scene": "stars"
+      },
+      {
+        "title": "How to read this story",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "Part 1. The world before Musa",
+        "minutes": 5,
+        "scene": "palace"
+      },
+      {
+        "title": "Part 2. The birth and the river",
+        "minutes": 7,
+        "scene": "spring"
+      },
+      {
+        "title": "Part 3. A young man in Pharaoh's house, and the flight",
+        "minutes": 5,
+        "scene": "palace"
+      },
+      {
+        "title": "Part 4. Madyan: the well, the marriage and the years of shepherding",
+        "minutes": 7,
+        "scene": "well"
+      },
+      {
+        "title": "Part 5. The fire on the mountain: the call at Tuwa",
+        "minutes": 7,
+        "scene": "fire"
+      },
+      {
+        "title": "Part 6. Before Pharaoh: the court, the magicians and the believer",
+        "minutes": 13,
+        "scene": "palace"
+      },
+      {
+        "title": "Part 7. The signs: years of warning in Egypt",
+        "minutes": 8,
+        "scene": "night"
+      },
+      {
+        "title": "Part 8. The night of the Exodus and the sea",
+        "minutes": 7,
+        "scene": "sea"
+      },
+      {
+        "title": "Part 9. In the wilderness: thirst, hunger and the people he led",
+        "minutes": 6,
+        "scene": "dunes"
+      },
+      {
+        "title": "Part 10. The appointment on the mountain: forty nights, the request to see God, and the tablets",
+        "minutes": 12,
+        "scene": "mount"
+      },
+      {
+        "title": "Part 11. The calf, the Samiri, and the return",
+        "minutes": 8,
+        "scene": "fire"
+      },
+      {
+        "title": "Part 12. The seventy, the mountain, the cow and Qarun",
+        "minutes": 11,
+        "scene": "scales"
+      },
+      {
+        "title": "Part 13. The holy land, the refusal, and the forty years",
+        "minutes": 6,
+        "scene": "dunes"
+      },
+      {
+        "title": "Part 14. The journey to the meeting of the two seas: Musa and al-Khidr",
+        "minutes": 10,
+        "scene": "sea"
+      },
+      {
+        "title": "Part 15. The death of Harun and the death of Musa",
+        "minutes": 5,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Part 16. His family and descendants",
+        "minutes": 4,
+        "scene": "garden"
+      },
+      {
+        "title": "Part 17. After Musa: Yusha, the kings, the exile, and the Torah",
+        "minutes": 10,
+        "scene": "palace"
+      },
+      {
+        "title": "Part 18. Musa in the life of Muhammad",
+        "minutes": 8,
+        "scene": "stars"
+      },
+      {
+        "title": "Part 19. Questions, disagreements and what is not known",
+        "minutes": 9,
+        "scene": "lamp"
+      },
+      {
+        "title": "Part 20. What made him Musa: character, prayers and lessons",
+        "minutes": 5,
+        "scene": "purity"
+      },
+      {
+        "title": "Appendix A. Timeline of Musa's life",
+        "minutes": 4,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Appendix B. Index of the Quranic passages on Musa",
+        "minutes": 1,
+        "scene": "lamp"
+      },
+      {
+        "title": "Appendix C. Sources, and what to check",
+        "minutes": 4,
+        "scene": "lamp"
+      },
+      {
+        "title": "Appendix D. Glossary",
+        "minutes": 1,
+        "scene": "lamp"
       }
     ],
-    "totalMinutes": 25,
-    "totalWords": 3571
+    "totalMinutes": 192,
+    "totalWords": 27813
   },
   "yahya": {
     "order": 23,
