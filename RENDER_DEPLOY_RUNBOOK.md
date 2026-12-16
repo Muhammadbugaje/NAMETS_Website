@@ -124,3 +124,22 @@ Set these in the Render dashboard (from `.env.example`, fill in real values):
 ## If you still see the crash after deploying
 
 Paste the error here and I'll help fix it. Do not remove the Quran/translations feature — the fix is small and correct; the blocker was purely that the build never ran to completion.
+
+---
+
+## Content updates (Study Hub and Prophet stories)
+
+The Render build runs `migrate`, but it does **not** reseed lesson content. After a content
+change, run the seeder once against the production database:
+
+```bash
+# DATABASE_URL is loaded from .env; confirm it points at the Aiven production DB
+python3 manage.py seed_study_hub
+```
+
+- Authored lesson packs live in `islamcenter/lesson_packs/`. The seeder writes their rendered
+  bodies, objectives, glossary terms, sources and quiz items into `IslamUnit` / `IslamQuiz`.
+- Prophet story payloads live in `frontend/app/public/content/prophets/`. The Vite build copies
+  them into `static/spa/content/prophets/`, so a normal Render deploy publishes them.
+- After changing the SPA, rebuild `static/spa` locally with `cd frontend/app && npx vite build`
+  and commit the regenerated bundle, or let the Render build regenerate it from source.
