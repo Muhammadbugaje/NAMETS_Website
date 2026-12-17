@@ -20,6 +20,7 @@ from ninja.security import django_auth
 
 from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 
+from .dua_titles import ALL_TITLES_EN, english_dua_title
 from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
@@ -176,7 +177,7 @@ def _hadith(h: Hadith) -> dict:
 def _dua(d: Dua) -> dict:
     return {
         'id': d.pk,
-        'title': d.title,
+        'title': english_dua_title(d.title),
         'arabic': d.arabic,
         'transliteration': d.transliteration,
         'translation': d.translation,
@@ -560,8 +561,15 @@ def duas(request, category: str = '', q: str = '', limit: int = 50, offset: int 
     if category:
         qs = qs.filter(category__slug=category)
     if q:
-        qs = qs.filter(Q(title__icontains=q) | Q(translation__icontains=q) |
-                       Q(arabic__icontains=q))
+        title_q = Q(title__icontains=q) | Q(translation__icontains=q) | Q(arabic__icontains=q)
+        # Rows imported before English titles were added still carry the Arabic
+        # heading, so match the English title back to its stored heading too.
+        needle = q.strip().lower()
+        if needle:
+            stored = [ar for ar, en in ALL_TITLES_EN.items() if needle in en.lower()]
+            if stored:
+                title_q |= Q(title__in=stored)
+        qs = qs.filter(title_q)
     total = qs.count()
     limit = max(1, min(limit, 200))
     return {

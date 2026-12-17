@@ -550,42 +550,42 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
     "chapters": [
       {
         "title": "The Seal of the Prophets: A Mercy to All the Worlds",
-        "minutes": 3,
+        "minutes": 7,
         "scene": "scales"
       },
       {
         "title": "The First Revelation in the Cave of Hira",
-        "minutes": 4,
+        "minutes": 8,
         "scene": "hira"
       },
       {
         "title": "The Early Call and Persecution in Makkah",
-        "minutes": 3,
+        "minutes": 7,
         "scene": "fire"
       },
       {
         "title": "The Night Journey: Al-Isra and Al-Mi'raj",
-        "minutes": 3,
+        "minutes": 6,
         "scene": "scales"
       },
       {
         "title": "The Hijrah to Madinah: A New Beginning",
-        "minutes": 3,
+        "minutes": 6,
         "scene": "scales"
       },
       {
         "title": "Divine Aid: The Battle of Badr and Trials of the Believers",
-        "minutes": 3,
+        "minutes": 5,
         "scene": "well"
       },
       {
         "title": "The Conquest of Makkah: Victory and Forgiveness",
-        "minutes": 3,
+        "minutes": 5,
         "scene": "flood"
       },
       {
         "title": "The Farewell Sermon and Completion of the Religion",
-        "minutes": 3,
+        "minutes": 6,
         "scene": "scales"
       },
       {
@@ -599,9 +599,24 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "caravan"
       },
       {
+        "title": "The Arbiter of the Black Stone",
+        "minutes": 6,
+        "scene": "scales"
+      },
+      {
         "title": "The Cave and the First Word",
         "minutes": 5,
         "scene": "hira"
+      },
+      {
+        "title": "The House of al-Arqam",
+        "minutes": 6,
+        "scene": "lamp"
+      },
+      {
+        "title": "The First Crossing to Abyssinia",
+        "minutes": 6,
+        "scene": "sea"
       },
       {
         "title": "The Boycott in the Valley",
@@ -619,9 +634,44 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "dunes"
       },
       {
+        "title": "The Luminous Night",
+        "minutes": 6,
+        "scene": "night"
+      },
+      {
         "title": "Pledges at Aqabah",
         "minutes": 5,
         "scene": "night"
+      },
+      {
+        "title": "The Grotto of Thawr",
+        "minutes": 7,
+        "scene": "hira"
+      },
+      {
+        "title": "The Dawn of Badr",
+        "minutes": 7,
+        "scene": "well"
+      },
+      {
+        "title": "The Slope of Uhud",
+        "minutes": 6,
+        "scene": "mount"
+      },
+      {
+        "title": "The Trench and the Wind",
+        "minutes": 6,
+        "scene": "night"
+      },
+      {
+        "title": "The Tree at Hudaybiyyah",
+        "minutes": 5,
+        "scene": "night"
+      },
+      {
+        "title": "The Day of Forgiveness",
+        "minutes": 5,
+        "scene": "scales"
       },
       {
         "title": "How to read this story",
@@ -629,123 +679,123 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "lamp"
       },
       {
-        "title": "Part 1. The world before him",
+        "title": "The World Before the Dawn",
         "minutes": 8,
         "scene": "dunes"
       },
       {
-        "title": "Part 2. Birth and childhood (about 570 to 583 CE)",
+        "title": "A Childhood of Loss and Shelter",
         "minutes": 8,
         "scene": "sunrise"
       },
       {
-        "title": "Part 3. Youth and early manhood (about 583 to 610 CE)",
+        "title": "The Trustworthy Merchant of Makkah",
         "minutes": 10,
         "scene": "palms"
       },
       {
-        "title": "Part 4. The revelation (about 610 CE)",
+        "title": "The Voice That Split the Silence",
         "minutes": 8,
         "scene": "hira"
       },
       {
-        "title": "Part 5. Persecution and patience (about 613 to 619 CE)",
+        "title": "The Years of Chains and Patience",
         "minutes": 12,
         "scene": "mountain"
       },
       {
-        "title": "Part 6. The Night Journey and the road to Madinah (about 620 to 622 CE)",
+        "title": "From the Farthest Mosque to Aqabah",
         "minutes": 8,
         "scene": "stars"
       },
       {
-        "title": "Part 7. The Hijra (September 622 CE)",
+        "title": "The Flight That Founded a City",
         "minutes": 10,
         "scene": "mount"
       },
       {
-        "title": "Part 8. Building the community in Madinah (622 to 624 CE)",
+        "title": "The Mosque, the Charter, and the Brotherhood",
         "minutes": 9,
         "scene": "palms"
       },
       {
-        "title": "Part 9. Years of trial and treaty (625 to 628 CE)",
+        "title": "The Years of Storm and Treaty",
         "minutes": 22,
         "scene": "mount"
       },
       {
-        "title": "Part 10. The years of victory (629 to 631 CE)",
+        "title": "The Opening of Makkah and the Tide of Victory",
         "minutes": 18,
         "scene": "sunrise"
       },
       {
-        "title": "Part 11. The last year and the death of the Prophet ﷺ (10 to 11 AH, 632 CE)",
+        "title": "The Farewell Pilgrimage and the Last Dawn",
         "minutes": 17,
         "scene": "night"
       },
       {
-        "title": "Part 12. Twenty-five years with Khadija",
+        "title": "Twenty-Five Years with Khadijah",
         "minutes": 5,
         "scene": "garden"
       },
       {
-        "title": "Part 13. His household: wives, children, and what became of them",
+        "title": "The Household of Mercy: Wives and Children",
         "minutes": 18,
         "scene": "palms"
       },
       {
-        "title": "Part 14. Revelation: how it came, what it cost him, and what each key passage did",
+        "title": "How the Revelation Came Down",
         "minutes": 9,
         "scene": "lamp"
       },
       {
-        "title": "Part 15. The Night Journey and the Ascent, in full",
+        "title": "The Night Journey in Full",
         "minutes": 10,
         "scene": "stars"
       },
       {
-        "title": "Part 16. The Companions: the four caliphs and the others around him",
+        "title": "The Companions Who Carried the Light",
         "minutes": 22,
         "scene": "palace"
       },
       {
-        "title": "Part 17. Every campaign, every wound, every plot",
+        "title": "Every Campaign, Every Wound, Every Plot",
         "minutes": 16,
         "scene": "mountain"
       },
       {
-        "title": "Part 18. After his death: the succession, the Quran, and the split",
+        "title": "After the Prophet: Succession and the Written Qur'an",
         "minutes": 14,
         "scene": "scales"
       },
       {
-        "title": "Part 19. His home, his mosque, and Arabia from then to now",
+        "title": "His Home, His Mosque, and the Arabia He Left",
         "minutes": 11,
         "scene": "palms"
       },
       {
-        "title": "Part 20. Sources, and what to check",
+        "title": "Sources, and What to Check",
         "minutes": 5,
         "scene": "lamp"
       },
       {
-        "title": "Appendix A. What made him him: character and daily life",
+        "title": "What Made Him Him: Character and Daily Life",
         "minutes": 8,
         "scene": "garden"
       },
       {
-        "title": "Appendix B. Master timeline",
+        "title": "Master Timeline of the Sirah",
         "minutes": 5,
         "scene": "sunrise"
       },
       {
-        "title": "Appendix C. Glossary",
+        "title": "Glossary of Names and Terms",
         "minutes": 2,
         "scene": "lamp"
       }
     ],
-    "totalMinutes": 318,
-    "totalWords": 46059
+    "totalMinutes": 400,
+    "totalWords": 58008
   },
   "adam": {
     "order": 1,
@@ -1390,53 +1440,103 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
     "chapters": [
       {
         "title": "A River, a Basket, a Promise",
-        "minutes": 3,
+        "minutes": 5,
         "scene": "garden"
       },
       {
         "title": "A Palace Cannot Hold Him",
-        "minutes": 2,
+        "minutes": 4,
         "scene": "palace"
       },
       {
         "title": "The Well at Madyan",
-        "minutes": 2,
+        "minutes": 4,
         "scene": "spring"
       },
       {
         "title": "Fire in the Valley of Tuwa",
-        "minutes": 2,
+        "minutes": 4,
         "scene": "fire"
       },
       {
         "title": "Before a Throne of Pretend Divinity",
-        "minutes": 3,
+        "minutes": 6,
         "scene": "palace"
       },
       {
         "title": "The Sea Has an Opinion",
-        "minutes": 2,
+        "minutes": 4,
         "scene": "sea"
       },
       {
         "title": "Forty Nights and a Calf of Gold",
-        "minutes": 3,
+        "minutes": 4,
         "scene": "mountain"
       },
       {
         "title": "The Land They Would Not Enter",
-        "minutes": 2,
+        "minutes": 5,
         "scene": "dunes"
       },
       {
         "title": "The Teacher by the Sea",
-        "minutes": 3,
+        "minutes": 5,
         "scene": "sea"
       },
       {
         "title": "The Man Who Spoke with Allah",
-        "minutes": 3,
+        "minutes": 5,
         "scene": "stars"
+      },
+      {
+        "title": "The Cradle on the Nile",
+        "minutes": 6,
+        "scene": "spring"
+      },
+      {
+        "title": "The Blow and the Flight",
+        "minutes": 5,
+        "scene": "desert"
+      },
+      {
+        "title": "The Valley of Tuwa",
+        "minutes": 5,
+        "scene": "fire"
+      },
+      {
+        "title": "The Court of the Magicians",
+        "minutes": 6,
+        "scene": "palace"
+      },
+      {
+        "title": "The Night of the Sea",
+        "minutes": 5,
+        "scene": "sea"
+      },
+      {
+        "title": "Bread from the Sky",
+        "minutes": 6,
+        "scene": "well"
+      },
+      {
+        "title": "The Mountain That Shook",
+        "minutes": 5,
+        "scene": "mountain"
+      },
+      {
+        "title": "The Calf of Gold",
+        "minutes": 5,
+        "scene": "fire"
+      },
+      {
+        "title": "The Earth Swallowed Qarun",
+        "minutes": 5,
+        "scene": "palace"
+      },
+      {
+        "title": "The Boat, the Boy, and the Wall",
+        "minutes": 5,
+        "scene": "sea"
       },
       {
         "title": "How to read this story",
@@ -1444,128 +1544,128 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "lamp"
       },
       {
-        "title": "Part 1. The world before Musa",
+        "title": "Egypt Before the Deliverer",
         "minutes": 5,
         "scene": "palace"
       },
       {
-        "title": "Part 2. The birth and the river",
+        "title": "A Mother's Trust on the Nile",
         "minutes": 7,
         "scene": "spring"
       },
       {
-        "title": "Part 3. A young man in Pharaoh's house, and the flight",
+        "title": "The Palace, the Blow, and the Flight",
         "minutes": 5,
         "scene": "palace"
       },
       {
-        "title": "Part 4. Madyan: the well, the marriage and the years of shepherding",
+        "title": "The Wells of Madyan and the Shepherd's Years",
         "minutes": 7,
         "scene": "well"
       },
       {
-        "title": "Part 5. The fire on the mountain: the call at Tuwa",
+        "title": "The Fire in the Valley of Tuwa",
         "minutes": 7,
         "scene": "fire"
       },
       {
-        "title": "Part 6. Before Pharaoh: the court, the magicians and the believer",
+        "title": "Before the Throne of Pharaoh",
         "minutes": 13,
         "scene": "palace"
       },
       {
-        "title": "Part 7. The signs: years of warning in Egypt",
+        "title": "The Nine Signs and the Years of Warning",
         "minutes": 8,
         "scene": "night"
       },
       {
-        "title": "Part 8. The night of the Exodus and the sea",
+        "title": "The Exodus and the Parting of the Sea",
         "minutes": 7,
         "scene": "sea"
       },
       {
-        "title": "Part 9. In the wilderness: thirst, hunger and the people he led",
+        "title": "Thirst, Hunger, and the Wilderness Road",
         "minutes": 6,
         "scene": "dunes"
       },
       {
-        "title": "Part 10. The appointment on the mountain: forty nights, the request to see God, and the tablets",
+        "title": "Forty Nights on the Mountain",
         "minutes": 12,
         "scene": "mount"
       },
       {
-        "title": "Part 11. The calf, the Samiri, and the return",
+        "title": "The Calf of Gold and the Return",
         "minutes": 8,
         "scene": "fire"
       },
       {
-        "title": "Part 12. The seventy, the mountain, the cow and Qarun",
+        "title": "The Seventy, the Cow, and the Fall of Qarun",
         "minutes": 11,
         "scene": "scales"
       },
       {
-        "title": "Part 13. The holy land, the refusal, and the forty years",
+        "title": "The Land They Refused and the Forty Years",
         "minutes": 6,
         "scene": "dunes"
       },
       {
-        "title": "Part 14. The journey to the meeting of the two seas: Musa and al-Khidr",
+        "title": "The Meeting of the Two Seas: Musa and al-Khidr",
         "minutes": 10,
         "scene": "sea"
       },
       {
-        "title": "Part 15. The death of Harun and the death of Musa",
+        "title": "The Passing of Harun and Musa",
         "minutes": 5,
         "scene": "sunrise"
       },
       {
-        "title": "Part 16. His family and descendants",
+        "title": "The Family and Descendants of Musa",
         "minutes": 4,
         "scene": "garden"
       },
       {
-        "title": "Part 17. After Musa: Yusha, the kings, the exile, and the Torah",
+        "title": "After Musa: Yusha, the Kings, and the Exile",
         "minutes": 10,
         "scene": "palace"
       },
       {
-        "title": "Part 18. Musa in the life of Muhammad",
+        "title": "Musa in the Life of the Prophet Muhammad",
         "minutes": 8,
         "scene": "stars"
       },
       {
-        "title": "Part 19. Questions, disagreements and what is not known",
+        "title": "Questions, Disagreements, and What Is Not Known",
         "minutes": 9,
         "scene": "lamp"
       },
       {
-        "title": "Part 20. What made him Musa: character, prayers and lessons",
+        "title": "The Character, Prayers, and Lessons of Musa",
         "minutes": 5,
         "scene": "purity"
       },
       {
-        "title": "Appendix A. Timeline of Musa's life",
+        "title": "Timeline of Musa's Life",
         "minutes": 4,
         "scene": "sunrise"
       },
       {
-        "title": "Appendix B. Index of the Quranic passages on Musa",
+        "title": "Index of Qur'anic Passages on Musa",
         "minutes": 1,
         "scene": "lamp"
       },
       {
-        "title": "Appendix C. Sources, and what to check",
+        "title": "Sources, and What to Check",
         "minutes": 4,
         "scene": "lamp"
       },
       {
-        "title": "Appendix D. Glossary",
+        "title": "Glossary of Names and Terms",
         "minutes": 1,
         "scene": "lamp"
       }
     ],
-    "totalMinutes": 192,
-    "totalWords": 27813
+    "totalMinutes": 267,
+    "totalWords": 38710
   },
   "yahya": {
     "order": 23,

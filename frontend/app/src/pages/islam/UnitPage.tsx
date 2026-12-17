@@ -17,6 +17,7 @@ import Icon from './Icon'
 import Markdown from './Markdown'
 import LessonQuiz from './LessonQuiz'
 import ListenButton from './ListenButton'
+import NarrationProgressRing from './NarrationProgressRing'
 import {
   KNOWLEDGE_HADITH, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES,
 } from './studyHubContent'
@@ -299,8 +300,8 @@ export function UnitPage() {
   const narrationPreface = l
     ? speakable([l.title, l.summary].filter(Boolean).join('\n\n'))
     : ''
-  const sectionTexts = sections.map((s) => speakable(s.md))
-  const blockTexts = l ? l.blocks.map((b) => speakable(
+  const sectionTexts = useMemo(() => sections.map((s) => speakable(s.md)), [sections])
+  const blockTexts = useMemo(() => (l ? l.blocks.map((b) => speakable(
     b.kind === 'ayah' && b.ayahs?.length
       ? b.ayahs.map((a) => a.translations?.[0]?.text || '').join(' ')
       : b.kind === 'hadith' && b.hadith
@@ -312,8 +313,11 @@ export function UnitPage() {
               return [p.text, p.content_summary, p.body, p.md].find(
                 (v): v is string => typeof v === 'string' && v.trim().length > 0) || ''
             })(),
-  )) : []
-  const narrationText = [narrationPreface, ...sectionTexts, ...blockTexts].filter(Boolean).join('\n\n')
+  )) : []), [l])
+  const narrationText = useMemo(
+    () => [narrationPreface, ...sectionTexts, ...blockTexts].filter(Boolean).join('\n\n'),
+    [narrationPreface, sectionTexts, blockTexts],
+  )
 
   interface Boundary { start: number; end: number; id: string; label: string }
   const blockBoundaries = useMemo(() => {
@@ -344,6 +348,13 @@ export function UnitPage() {
   const [narrateRate, setNarrateRate] = useState(() => loadNarratorConfig().rate || 1)
   const [narrateVoiceId, setNarrateVoiceId] = useState(() => loadNarratorConfig().englishVoice?.id || '')
   const [userTouching, setUserTouching] = useState(false)
+  const [narrateBuffering, setNarrateBuffering] = useState(false)
+  const [voiceLoad, setVoiceLoad] = useState<{ voiceId: string; pct: number } | null>(null)
+  const exactPosRef = useRef<{
+    chunk: number; offset: number; chunkRatio: number; charOffset: number; ratio: number; voiceId?: string
+  } | null>(null)
+  const voiceLoadTokenRef = useRef(0)
+  const lastExactSaveRef = useRef(0)
   const stopNarrateRef = useRef<(() => void) | null>(null)
   const narrateRefs = useRef<Map<string, HTMLElement>>(new Map())
   const touchTimerRef = useRef<number>(0)
@@ -414,6 +425,7 @@ export function UnitPage() {
   const playbackKey = `${moduleSlug}/${unitSlug}`
   const [offline, setOffline] = useState<{ done: number; total: number } | null>(null)
   const resumeLoadedRef = useRef('')
+  const resumeTokenRef = useRef(0)
   const userNarratedRef = useRef(false)
 
   const offlinePct = offline && offline.total
@@ -439,7 +451,9 @@ export function UnitPage() {
     return () => { alive = false }
   }, [narrationText, activeNarrateVoice])
 
-  const saveNarratePosition = useCallback((chunkIndex: number) => {
+  const saveNarratePosition = useCallback((chunkIndex: number, exact?: {
+    offset?: number; chunkRatio?: number; charOffset?: number; ratio?: number; voiceId?: string
+  }) => {
     const span = allChunksRef.current[chunkIndex]
     const boundary = span
       ? blockBoundariesRef.current.find((b) => span.start >= b.start && span.start < b.end)
@@ -449,24 +463,50 @@ export function UnitPage() {
       section: boundary?.id ?? '',
       label: boundary?.label ?? '',
       total: allChunksRef.current.length,
+      offset: Math.max(0, Number(exact?.offset) || 0),
+      chunkRatio: Math.max(0, Math.min(1, Number(exact?.chunkRatio) || 0)),
+      charOffset: Math.max(0, Math.floor(Number(exact?.charOffset) || 0)),
+      ratio: Math.max(0, Math.min(1, Number(exact?.ratio) || 0)),
+      voiceId: exact?.voiceId ?? '',
     })
   }, [playbackKey])
 
-  /* Restore the exact chunk from the database/local copy. It opens paused so
-   * autoplay policies never fight the reader; pressing play continues there. */
+  /* Restore the exact chunk + mid-word offset from the database/local copy.
+   * It opens paused so autoplay policies never fight the reader; pressing
+   * play continues at the very word where narration stopped. */
   useEffect(() => {
     if (!narrationText.trim() || !allChunks.length || resumeLoadedRef.current === playbackKey) return
-    resumeLoadedRef.current = playbackKey
+    const token = ++resumeTokenRef.current
     let alive = true
     void loadPlayback('study', playbackKey).then((stop) => {
-      if (!alive || !stop || userNarratedRef.current) return
+      if (!alive || token !== resumeTokenRef.current || userNarratedRef.current) return
+      if (resumeLoadedRef.current === playbackKey) return
+      if (!stop) return
       const chunk = Number(stop.position.chunk)
-      if (!Number.isFinite(chunk) || chunk <= 0) return
+      const offset = Math.max(0, Number(stop.position.offset) || 0)
+      const chunkRatio = Math.max(0, Math.min(1, Number(stop.position.chunkRatio) || 0))
+      const charOffset = Math.max(0, Math.floor(Number(stop.position.charOffset) || 0))
+      const ratio = Math.max(0, Math.min(1, Number(stop.position.ratio) || 0))
+      if (!Number.isFinite(chunk) || (chunk <= 0 && offset <= 0 && charOffset <= 0 && ratio <= 0)) {
+        resumeLoadedRef.current = playbackKey
+        return
+      }
+      resumeLoadedRef.current = playbackKey
       const clamped = Math.max(0, Math.min(totalChunks - 1, Math.floor(chunk)))
       const span = allChunks[clamped]
       const boundary = span
         ? blockBoundaries.find((b) => span.start >= b.start && span.start < b.end)
         : null
+      exactPosRef.current = {
+        chunk: clamped,
+        offset,
+        chunkRatio,
+        charOffset: charOffset || (span ? span.start : 0),
+        ratio,
+        voiceId: typeof stop.position.voiceId === 'string' && stop.position.voiceId
+          ? stop.position.voiceId
+          : activeNarrateVoice?.id,
+      }
       setNarrateProgress({ index: clamped, total: totalChunks })
       setNarrating(false)
       setNarratePaused(true)
@@ -479,44 +519,61 @@ export function UnitPage() {
       }
     })
     return () => { alive = false }
-  }, [playbackKey, narrationText, totalChunks, allChunks, blockBoundaries])
+  }, [playbackKey, narrationText, totalChunks, allChunks, blockBoundaries, activeNarrateVoice, user?.email])
 
   useEffect(() => () => {
     flushPlayback('study', playbackKey)
   }, [playbackKey])
 
   const chunkToBlock = useCallback(
-    (chunkIndex: number, total: number) => {
+    (chunkIndex: number, total: number, sourceStart?: number, exact?: {
+      chunk?: number; offset?: number; chunkRatio?: number; charOffset?: number; ratio?: number; voiceId?: string
+    }) => {
       setNarrateProgress({ index: chunkIndex, total })
       const span = allChunksRef.current[chunkIndex]
-      if (!span) return
-      const boundary = blockBoundariesRef.current.find((b) => span.start >= b.start && span.start < b.end)
-      if (!boundary) return
-      if (narratingBlockRef.current !== boundary.id) {
-        narratingBlockRef.current = boundary.id
-        scrollToBlock(boundary.id)
+      const at = sourceStart ?? span?.start ?? 0
+      const boundary = blockBoundariesRef.current.find((b) => at >= b.start && at < b.end)
+      if (boundary) {
+        if (narratingBlockRef.current !== boundary.id) {
+          narratingBlockRef.current = boundary.id
+          scrollToBlock(boundary.id)
+        }
+        setNarratingBlock(boundary.id)
+        setNarrateLabel(boundary.label)
       }
-      setNarratingBlock(boundary.id)
-      setNarrateLabel(boundary.label)
-      setNarratingText(span.text)
-      saveNarratePosition(chunkIndex)
+      if (span) setNarratingText(span.text)
+      saveNarratePosition(chunkIndex, exact)
     },
     [scrollToBlock, saveNarratePosition],
   )
 
   const stopNarrate = useCallback((keepPaused = false) => {
+    // speakHadith emits its final position synchronously on stop, so the
+    // exact mid-word checkpoint is already captured when we tear down.
     stopNarrateRef.current?.()
     stopNarrateRef.current = null
     stopHadithAudio()
+    if (keepPaused && exactPosRef.current) {
+      // Flush the exact pause point immediately: the throttled progress save
+      // can be up to 800ms behind when the reader pauses mid-word.
+      const exact = exactPosRef.current
+      saveNarratePosition(exact.chunk, exact)
+    }
+    if (!keepPaused) {
+      voiceLoadTokenRef.current += 1
+      setVoiceLoad(null)
+    }
     setNarrating(false)
     setNarratePaused(keepPaused)
     setNarratingText(null)
+    setNarrateBuffering(false)
     narratingBlockRef.current = null
     if (!keepPaused) {
       setNarratingBlock(null)
       setNarrateOpen(false)
+      exactPosRef.current = null
     }
-  }, [])
+  }, [saveNarratePosition])
 
   /* Follow the spoken sentence itself, not just the section: find the block
      Markdown highlighted for the current chunk and glide it to the middle of
@@ -533,17 +590,56 @@ export function UnitPage() {
     target.scrollIntoView({ behavior: 'smooth', block: 'center' })
   }, [narratingBlock, narratingText])
 
-  const startNarrateAt = useCallback((chunkIndex: number, opts?: { rate?: number; voiceId?: string }) => {
+  const startNarrateAt = useCallback((chunkIndex: number, opts?: {
+    rate?: number
+    voiceId?: string
+    offsetSeconds?: number
+    offsetRatio?: number
+    charOffset?: number
+    fresh?: boolean
+  }) => {
     userNarratedRef.current = true
     const rate = opts?.rate ?? narrateRate
     const voice = narratorVoices.find((v) => v.id === (opts?.voiceId ?? narrateVoiceId)) || activeNarrateVoice
     const cfgBase = loadNarratorConfig()
-    // Text from the target chunk onward. Using the chunk's exact source
-    // offset keeps the follow-along cursor aligned with the page.
-    const offset = allChunks[chunkIndex]?.start ?? 0
-    const textFrom = narrationText.slice(offset, 16000)
+    const fullText = narrationText.slice(0, 16000)
+    // Chunk with the target voice's own limit so offsets never drift when the
+    // voice (and therefore the chunk boundaries) changes.
+    const voiceChunks = chunkSpansOf(fullText, voice.maxChunk ?? 190)
+    const totalVoiceChunks = voiceChunks.length || 1
+    let targetChunk = Math.max(0, Math.min(totalVoiceChunks - 1, Math.floor(chunkIndex)))
+    let offsetSeconds = opts?.offsetSeconds ?? 0
+    let offsetRatio = opts?.offsetRatio ?? 0
+    const exact = opts?.fresh ? null : exactPosRef.current
+    if (opts?.fresh) {
+      exactPosRef.current = {
+        chunk: targetChunk,
+        offset: offsetSeconds,
+        chunkRatio: offsetRatio,
+        charOffset: opts?.charOffset ?? (voiceChunks[targetChunk]?.start ?? 0),
+        ratio: 0,
+        voiceId: voice.id,
+      }
+    } else if (exact && offsetSeconds === 0 && offsetRatio === 0) {
+      if (exact.voiceId === voice.id && exact.chunk === targetChunk) {
+        offsetSeconds = exact.offset
+        offsetRatio = exact.chunkRatio
+      } else if (exact.charOffset > 0) {
+        const charAt = Math.max(0, Math.min(Math.max(0, fullText.length - 1), exact.charOffset))
+        let ci = voiceChunks.findIndex((s) => charAt >= s.start && charAt < s.end)
+        if (ci < 0) ci = Math.min(totalVoiceChunks - 1, targetChunk)
+        targetChunk = ci
+        const sp = voiceChunks[ci]
+        offsetRatio = sp && sp.end > sp.start ? Math.min(1, Math.max(0, (charAt - sp.start) / (sp.end - sp.start))) : 0
+      }
+    }
+    const offset = voiceChunks[targetChunk]?.start ?? 0
+    const textFrom = fullText.slice(offset)
     if (!textFrom.trim()) return
     stopNarrateRef.current?.()
+    const myVoice = voice
+    const baseChunk = targetChunk
+    let lastSaved = 0
     stopNarrateRef.current = speakHadith({
       arabic: '',
       english: textFrom,
@@ -551,39 +647,97 @@ export function UnitPage() {
       rate,
       englishVoice: voice,
       arabicVoice: cfgBase.arabicVoice,
-      onChunkStart: (_chunkText, idx, total) => {
-        // idx is relative to textFrom; map back to the global chunk list.
-        chunkToBlock(chunkIndex + idx, Math.max(totalChunks, chunkIndex + total))
+      startChunk: 0,
+      startOffsetSeconds: offsetSeconds,
+      startOffsetRatio: offsetRatio,
+      onChunkStart: (chunkText, idx, total) => {
+        // idx is relative to textFrom; map back to the full-lesson chunk list.
+        const local = voiceChunks[idx]
+        const resumingMidChunk = idx === 0 && (offsetSeconds > 0 || offsetRatio > 0)
+          ? exactPosRef.current
+          : null
+        chunkToBlock(
+          baseChunk + idx,
+          Math.max(totalVoiceChunks, baseChunk + total),
+          local ? offset + local.start : undefined,
+          resumingMidChunk ?? undefined,
+        )
+        if (!exactPosRef.current || exactPosRef.current.voiceId !== myVoice.id) {
+          exactPosRef.current = {
+            chunk: baseChunk + idx,
+            offset: idx === 0 ? offsetSeconds : 0,
+            chunkRatio: idx === 0 ? offsetRatio : 0,
+            charOffset: local ? offset + local.start : offset,
+            ratio: (baseChunk + idx) / totalVoiceChunks,
+            voiceId: myVoice.id,
+          }
+        }
       },
+      onPosition: (idx, _total, currentTime, duration) => {
+        if (idx < 0) return
+        const local = voiceChunks[idx]
+        if (!local) return
+        const ct = currentTime ?? 0
+        const dur = duration && duration > 0 ? duration : 0
+        const chunkRatio = dur > 0 ? Math.min(1, Math.max(0, ct / dur)) : 0
+        const absStart = offset + local.start
+        const charOffset = Math.min(fullText.length, absStart + (dur > 0 ? chunkRatio * (local.end - local.start) : 0))
+        const globalChunk = baseChunk + idx
+        exactPosRef.current = {
+          chunk: globalChunk,
+          offset: ct,
+          chunkRatio,
+          charOffset,
+          ratio: Math.min(1, (globalChunk + chunkRatio) / Math.max(1, totalVoiceChunks)),
+          voiceId: myVoice.id,
+        }
+        const now = Date.now()
+        if (now - lastSaved > 800) {
+          lastSaved = now
+          saveNarratePosition(globalChunk, exactPosRef.current)
+        }
+      },
+      onBuffering: (on) => setNarrateBuffering(on),
       onDone: () => {
         stopNarrateRef.current = null
+        exactPosRef.current = null
         setNarrating(false)
         setNarratePaused(false)
+        setNarrateBuffering(false)
         setNarratingBlock(null)
         setNarratingText(null)
         narratingBlockRef.current = null
         setNarrateOpen(false)
       },
     })
-    setNarrateProgress({ index: chunkIndex, total: totalChunks })
+    setNarrateProgress({ index: targetChunk, total: totalVoiceChunks })
     setNarrating(true)
     setNarratePaused(false)
-  }, [narrateRate, narrateVoiceId, narratorVoices, activeNarrateVoice, allChunks, narrationText, totalChunks, chunkToBlock])
+  }, [narrateRate, narrateVoiceId, narratorVoices, activeNarrateVoice, narrationText, chunkToBlock, saveNarratePosition])
 
   const openNarrate = useCallback(() => {
+    if (voiceLoad) return
     if (narrating) { stopNarrate(true); return }
     startNarrateAt(narratePaused ? narrateProgress.index : 0)
-  }, [narrating, narratePaused, narrateProgress.index, startNarrateAt, stopNarrate])
+  }, [voiceLoad, narrating, narratePaused, narrateProgress.index, startNarrateAt, stopNarrate])
 
   const seekNarrate = useCallback((chunkIndex: number) => {
     userNarratedRef.current = true
     const clamped = Math.max(0, Math.min(totalChunks - 1, chunkIndex))
     setNarrateProgress((p) => ({ ...p, index: clamped, total: totalChunks }))
+    const span = allChunks[clamped]
+    exactPosRef.current = {
+      chunk: clamped,
+      offset: 0,
+      chunkRatio: 0,
+      charOffset: span?.start ?? 0,
+      ratio: clamped / Math.max(1, totalChunks),
+      voiceId: activeNarrateVoice?.id,
+    }
     if (narrating) {
-      startNarrateAt(clamped)
+      startNarrateAt(clamped, { fresh: true })
     } else {
       // move marker while paused/stopped
-      const span = allChunks[clamped]
       const boundary = span ? blockBoundaries.find((b) => span.start >= b.start && span.start < b.end) : null
       if (boundary) {
         setNarratingBlock(boundary.id)
@@ -594,7 +748,7 @@ export function UnitPage() {
       saveNarratePosition(clamped)
       setNarratePaused(true)
     }
-  }, [narrating, startNarrateAt, totalChunks, allChunks, blockBoundaries, saveNarratePosition])
+  }, [narrating, startNarrateAt, totalChunks, allChunks, blockBoundaries, saveNarratePosition, activeNarrateVoice])
 
   const nextSection = useCallback(() => {
     const cur = narrateProgress.index
@@ -616,11 +770,61 @@ export function UnitPage() {
   }, [narrating, narrateProgress.index, startNarrateAt])
 
   const changeVoice = useCallback((voiceId: string) => {
-    setNarrateVoiceId(voiceId)
     const v = narratorVoices.find((x) => x.id === voiceId)
-    if (v) { const cfg = loadNarratorConfig(); saveNarratorConfig({ ...cfg, englishVoice: v } as any) }
-    if (narrating) startNarrateAt(narrateProgress.index, { voiceId })
-  }, [narrating, narrateProgress.index, startNarrateAt, narratorVoices])
+    if (!v) return
+    if (voiceLoad) return
+    const wasActive = narrating || narratePaused
+    const token = ++voiceLoadTokenRef.current
+    // Capture the exact word where the old voice is stopping.
+    stopNarrateRef.current?.()
+    stopNarrateRef.current = null
+    stopHadithAudio()
+    setNarrating(false)
+    setNarrateBuffering(false)
+    if (wasActive) setNarratePaused(true)
+    const captured = exactPosRef.current
+    setNarrateVoiceId(voiceId)
+    const cfg = loadNarratorConfig(); saveNarratorConfig({ ...cfg, englishVoice: v } as any)
+    if (!wasActive) return
+    const urls = narrationUrls(narrationText.slice(0, 16000), v)
+    if (!urls.length) {
+      startNarrateAt(captured?.chunk ?? narrateProgress.index, { voiceId, fresh: true, charOffset: captured?.charOffset })
+      return
+    }
+    setVoiceLoad({ voiceId, pct: 0 })
+    void prefetchAudio(urls, {
+      concurrency: 2,
+      onProgress: (p) => {
+        if (voiceLoadTokenRef.current !== token) return
+        const pct = p.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 100
+        setVoiceLoad({ voiceId, pct })
+      },
+    }).then((p) => {
+      if (voiceLoadTokenRef.current !== token) return
+      setVoiceLoad({ voiceId, pct: 100 })
+      window.setTimeout(() => {
+        if (voiceLoadTokenRef.current !== token) return
+        setVoiceLoad(null)
+        // Map the exact character offset onto the new voice's chunk grid.
+        const fullText = narrationText.slice(0, 16000)
+        const newChunks = chunkSpansOf(fullText, v.maxChunk ?? 190)
+        const targetChar = Math.max(0, Math.min(Math.max(0, fullText.length - 1), captured?.charOffset ?? 0))
+        let ci = newChunks.findIndex((s) => targetChar >= s.start && targetChar < s.end)
+        if (ci < 0) ci = 0
+        const sp = newChunks[ci]
+        const ratio = sp && sp.end > sp.start ? Math.min(1, Math.max(0, (targetChar - sp.start) / (sp.end - sp.start))) : 0
+        exactPosRef.current = {
+          chunk: ci,
+          offset: 0,
+          chunkRatio: ratio,
+          charOffset: targetChar,
+          ratio: (ci + ratio) / Math.max(1, newChunks.length),
+          voiceId: v.id,
+        }
+        startNarrateAt(ci, { voiceId, offsetRatio: ratio, charOffset: targetChar, fresh: true })
+      }, 180)
+    })
+  }, [narrating, narratePaused, voiceLoad, narratorVoices, narrationText, narrateProgress.index, startNarrateAt])
 
   useEffect(() => {
     const active = narrating || narratePaused
@@ -737,6 +941,17 @@ export function UnitPage() {
   const seekPercent = totalChunks > 1
     ? Math.min(100, Math.max(0, (narrateProgress.index / (totalChunks - 1)) * 100))
     : 0
+  const loadRingPct = voiceLoad ? voiceLoad.pct : offlinePct
+  const showLoadRing = !!voiceLoad || (narrating && (narrateBuffering || (offline !== null && offlinePct < 100)))
+  const loadRingIndeterminate = !voiceLoad && narrateBuffering && offlinePct >= 100
+  const voiceLoadLabel = voiceLoad
+    ? narratorVoices.find((v) => v.id === voiceLoad.voiceId)?.label.split('—')[0].replace('(recommended)', '').trim() || 'New voice'
+    : ''
+  const panelStatus = voiceLoad
+    ? `Downloading ${voiceLoadLabel}… ${voiceLoad.pct}%`
+    : narrating && narrateBuffering
+      ? (offline && offlinePct < 100 ? `Loading narration… ${offlinePct}%` : 'Buffering narration…')
+      : narrationStatus
 
   return (
     <div className={`islam-fade lesson-shell sh-lesson level-${level}${narrating ? ' is-narrating' : ''}`}>
@@ -1269,9 +1484,9 @@ export function UnitPage() {
                 <div className="sh-narrate-panel">
                   <header className="sh-narrate-head">
                     <div className="sh-narrate-head-copy">
-                      <span className="sh-narrate-live" aria-live="polite"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
+                      <span className="sh-narrate-live" aria-live="polite"><i aria-hidden="true" /> {voiceLoad ? 'Changing voice' : narrating ? 'Following along' : 'Paused'}</span>
                       <strong>{narrateLabel || 'Lesson narration'}</strong>
-                      <small>{narrationStatus} · {Math.min(narrateProgress.index + 1, totalChunks)} of {totalChunks}</small>
+                      <small>{panelStatus} · {Math.min(narrateProgress.index + 1, totalChunks)} of {totalChunks}</small>
                     </div>
                     <div className="sh-narrate-head-actions">
                       <button type="button" className="sh-narrate-icon-btn" onClick={() => setNarrateOpen(false)} aria-label="Minimise narration" title="Minimise">
@@ -1310,7 +1525,7 @@ export function UnitPage() {
                     </div>
                   </div>
                   <div className="sh-narrate-meta">
-                    <span>{narrationStatus}</span>
+                    <span>{panelStatus}</span>
                     <span>{Math.min(narrateProgress.index + 1, totalChunks)} of {totalChunks}</span>
                     {offline && (
                       <span className="sh-narrate-offline" title="Narration is saved on this device for offline listening">
@@ -1318,6 +1533,12 @@ export function UnitPage() {
                       </span>
                     )}
                   </div>
+                  {voiceLoad && (
+                    <div className="pth-voice-loading" role="status" aria-live="polite">
+                      <NarrationProgressRing pct={voiceLoad.pct} size={28} stroke={3} />
+                      <span><b>{voiceLoadLabel}</b> — downloading {voiceLoad.pct}%. Playback starts automatically when ready.</span>
+                    </div>
+                  )}
                   <p className="sh-narrate-text">
                     {narrating
                       ? (userTouching ? 'Auto-scroll pauses while you read — the voice keeps going.' : 'The highlighted passage follows the voice.')
@@ -1325,8 +1546,12 @@ export function UnitPage() {
                   </p>
                   <div className="sh-narrate-controls">
                     <button type="button" className="sh-narrate-ctrl" onClick={prevSection} aria-label="Previous section"><Icon name="chevron-left" size={16} /></button>
-                    <button type="button" className="sh-narrate-ctrl sh-narrate-ctrl-main" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
-                      <Icon name={narrating ? 'pause' : 'play'} size={18} />
+                    <button type="button" className="sh-narrate-ctrl sh-narrate-ctrl-main" onClick={openNarrate}
+                            disabled={!!voiceLoad}
+                            aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : narrating ? 'Pause narration' : 'Play narration'}>
+                      {voiceLoad
+                        ? <NarrationProgressRing pct={voiceLoad.pct} size={30} stroke={3} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
+                        : <Icon name={narrating ? 'pause' : 'play'} size={18} />}
                     </button>
                     <button type="button" className="sh-narrate-ctrl" onClick={nextSection} aria-label="Next section"><Icon name="chevron-right" size={16} /></button>
                     <div className="sh-narrate-selects">
@@ -1338,7 +1563,7 @@ export function UnitPage() {
                       </label>
                       <label className="sh-narrate-select">
                         <span>Voice</span>
-                        <select value={narrateVoiceId} onChange={(e) => changeVoice(e.target.value)}>
+                        <select value={narrateVoiceId} disabled={!!voiceLoad} onChange={(e) => changeVoice(e.target.value)}>
                           {narratorVoices.map((v) => (
                             <option key={v.id} value={v.id}>
                               {v.label.replace(' (recommended)', ' ✦').split(' — ')[0]}
@@ -1352,16 +1577,36 @@ export function UnitPage() {
               ) : (
                 <div className="sh-narrate-mini">
                   <span className="sh-narrate-mini-progress" aria-hidden="true"><i style={{ width: `${seekPercent}%` }} /></span>
+                  {showLoadRing && (
+                    <NarrationProgressRing
+                      pct={loadRingPct}
+                      size={46}
+                      stroke={4}
+                      className="narr-ring-dock"
+                      indeterminate={loadRingIndeterminate}
+                      label={voiceLoad
+                        ? `Downloading ${voiceLoadLabel} ${voiceLoad.pct}%`
+                        : loadRingIndeterminate ? 'Loading narration' : `Narration downloaded ${loadRingPct}%`}
+                    />
+                  )}
                   <button type="button" className="sh-narrate-mini-title" onClick={() => setNarrateOpen(true)} aria-label="Open lesson narration player">
-                    <span className="sh-narrate-live"><i aria-hidden="true" /> {narrating ? 'Following along' : 'Paused'}</span>
+                    <span className="sh-narrate-live"><i aria-hidden="true" /> {voiceLoad ? 'Changing voice' : narrating ? 'Following along' : 'Paused'}</span>
                     <strong>{narrateLabel || 'Lesson narration'}</strong>
                     <small>
-                      {narrationStatus}
-                      {offlinePct >= 100 ? ' · offline' : offlinePct > 0 ? ` · saving ${offlinePct}%` : ''}
+                      {voiceLoad
+                        ? `Downloading ${voiceLoadLabel}… ${voiceLoad.pct}%`
+                        : narrateBuffering && narrating
+                          ? (offline && offlinePct < 100 ? `Loading narration… ${offlinePct}%` : 'Buffering narration…')
+                          : narrationStatus}
+                      {!voiceLoad && !narrateBuffering && (offlinePct >= 100 ? ' · offline' : offlinePct > 0 ? ` · saving ${offlinePct}%` : '')}
                     </small>
                   </button>
-                  <button type="button" className="sh-narrate-mini-play" onClick={openNarrate} aria-label={narrating ? 'Pause narration' : 'Play narration'}>
-                    <Icon name={narrating ? 'pause' : 'play'} size={18} />
+                  <button type="button" className="sh-narrate-mini-play" onClick={openNarrate}
+                          disabled={!!voiceLoad}
+                          aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : narrating ? 'Pause narration' : 'Play narration'}>
+                    {voiceLoad
+                      ? <NarrationProgressRing pct={voiceLoad.pct} size={34} stroke={3.5} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
+                      : <Icon name={narrating ? 'pause' : 'play'} size={18} />}
                   </button>
                   <button type="button" className="sh-narrate-mini-expand" onClick={() => setNarrateOpen(true)} aria-label="Open narration player">
                     <Icon name="chevron-up" size={15} />

@@ -48,31 +48,28 @@ export default function Duas() {
         Arabic is shown exactly as transmitted.
       </p>
 
-      <div className="dua-cats">
-        <button
-          type="button"
-          className={`dua-cat${active === '' ? ' is-active' : ''}`}
-          onClick={() => setActive('')}
-        >All</button>
-        {cats.map((c) => (
-          <button
-            key={c.slug}
-            type="button"
-            className={`dua-cat${active === c.slug ? ' is-active' : ''}`}
-            onClick={() => setActive(c.slug)}
+      <div className="islam-toolbar dua-toolbar">
+        <label className="islam-input dua-cat-field">
+          <Icon name="sliders" size={16} />
+          <span className="dua-cat-field-label">Category</span>
+          <select
+            value={active}
+            onChange={(e) => setActive(e.target.value)}
+            aria-label="Choose a dua category"
           >
-            {c.title} <span style={{ opacity: .7, fontSize: 11 }}>{c.count}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="islam-toolbar">
-        <label className="islam-input">
+            <option value="">All duas ({total})</option>
+            {cats.map((c) => (
+              <option key={c.slug} value={c.slug}>{c.title} ({c.count})</option>
+            ))}
+          </select>
+          <Icon name="chevron-down" size={14} className="dua-cat-chevron" />
+        </label>
+        <label className="islam-input dua-search">
           <Icon name="search" size={17} />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search duas…"
+            placeholder="Search duas by title or meaning…"
             aria-label="Search duas"
           />
         </label>

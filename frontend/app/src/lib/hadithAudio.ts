@@ -306,8 +306,16 @@ export interface SpeakOptions {
   onChunkStart?: (text: string, index: number, total: number) => void
   /** Start at this queue chunk (resume from a saved position). */
   startChunk?: number
-  /** Reports the chunk that is now speaking, for resume + highlighting. */
-  onPosition?: (index: number, total: number) => void
+  /** Exact seconds into the starting chunk (mid-word resume). */
+  startOffsetSeconds?: number
+  /** Fraction (0–1) into the starting chunk when seconds are unknown
+      (e.g. after switching voices and chunk boundaries changed). */
+  startOffsetRatio?: number
+  /** Reports the chunk that is now speaking, for resume + highlighting.
+      currentTime/duration describe the position inside that chunk. */
+  onPosition?: (index: number, total: number, currentTime?: number, duration?: number) => void
+  /** True while the current chunk is still loading/buffering. */
+  onBuffering?: (buffering: boolean) => void
 }
 
 /** Play Arabic (and optionally English) through the shared audio element.
@@ -320,6 +328,8 @@ export function speakHadith(opts: SpeakOptions): () => void {
   const arVoice = opts.arabicVoice ?? ARABIC_VOICES[0]
   const enVoice = opts.englishVoice ?? ENGLISH_VOICES[0]
   let finished = false
+  let currentText: string | null = null
+  let chunkIndex = -1
   const prefetched = new Map<number, string>()
   const fetching = new Set<number>()
   const releaseAll = () => {
@@ -330,12 +340,19 @@ export function speakHadith(opts: SpeakOptions): () => void {
   const finish = () => {
     if (finished) return
     finished = true
+    setBuffering(false)
     if (releasePrefetch === releaseAll) releasePrefetch = null
     releaseAll()
     if (runId === myRun) opts.onDone?.()
   }
   const stop = () => {
-    if (runId === myRun) stopHadithAudio()
+    if (runId === myRun) {
+      if (currentText) {
+        const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
+        opts.onPosition?.(chunkIndex, total, audio.currentTime || 0, dur)
+      }
+      stopHadithAudio()
+    }
     finish()
   }
 
@@ -356,6 +373,17 @@ export function speakHadith(opts: SpeakOptions): () => void {
   let usedFallback = false
   let usedGoogle = false
   let retrying = false
+  let bufferingNow = false
+  const setBuffering = (on: boolean) => {
+    if (bufferingNow === on) return
+    if (on && runId !== myRun) return
+    bufferingNow = on
+    opts.onBuffering?.(on)
+  }
+  let pendingOffset: { seconds: number; ratio: number } | null =
+    (opts.startOffsetSeconds && opts.startOffsetSeconds > 0) || (opts.startOffsetRatio && opts.startOffsetRatio > 0)
+      ? { seconds: Math.max(0, opts.startOffsetSeconds ?? 0), ratio: Math.min(1, Math.max(0, opts.startOffsetRatio ?? 0)) }
+      : null
 
   /* Start filling the offline store for the whole narration now. It runs in
    * the background beside playback, so a whole hadith/lesson becomes
@@ -419,8 +447,43 @@ export function speakHadith(opts: SpeakOptions): () => void {
   }
 
   let idx = Math.max(0, Math.min(total, Math.floor(opts.startChunk ?? 0)))
-  let currentText: string | null = null
-  let chunkIndex = Math.max(-1, idx - 1)
+  chunkIndex = Math.max(-1, idx - 1)
+  let pendingSeek: { seconds: number; ratio: number } | null = null
+  const applyPendingSeek = () => {
+    if (!pendingSeek) return
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
+    let target = pendingSeek.seconds
+    if (!(target > 0) && pendingSeek.ratio > 0) {
+      if (!(dur > 0)) return // wait until the duration is known
+      target = dur * pendingSeek.ratio
+    }
+    if (dur > 0) target = Math.min(target, Math.max(0, dur - 0.05))
+    if (target > 0) {
+      try {
+        audio.currentTime = target
+        pendingSeek = null
+      } catch { /* metadata not ready yet — retry on the next readiness event */ }
+    } else {
+      pendingSeek = null
+    }
+  }
+  audio.onloadedmetadata = () => {
+    if (runId === myRun) applyPendingSeek()
+  }
+  audio.oncanplay = () => {
+    if (runId === myRun) applyPendingSeek()
+  }
+  let lastPositionEmit = 0
+  const emitPosition = (force = false) => {
+    if (!currentText || runId !== myRun) return
+    const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
+    if (!force) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
+      if (now - lastPositionEmit < 200) return
+      lastPositionEmit = now
+    }
+    opts.onPosition?.(chunkIndex, total, audio.currentTime || 0, dur)
+  }
   const playNext = () => {
     if (runId !== myRun) return
     if (idx >= total) { finish(); return }
@@ -428,28 +491,48 @@ export function speakHadith(opts: SpeakOptions): () => void {
     idx += 1
     currentText = item.text
     chunkIndex = idx - 1
+    pendingSeek = pendingOffset
+    pendingOffset = null
     if (item.onChunkStart) item.onChunkStart(item.text, chunkIndex, total)
-    opts.onPosition?.(chunkIndex, total)
+    // When resuming inside a chunk, wait for the seek before reporting a
+    // position so the saved mid-word offset isn't overwritten with zero.
+    if (!pendingSeek) opts.onPosition?.(chunkIndex, total, 0, 0)
+    setBuffering(true)
     audio.onended = () => {
       const used = prefetched.get(idx - 1)
       if (used) { URL.revokeObjectURL(used); prefetched.delete(idx - 1) }
       playNext()
     }
-    audio.onerror = () => fallbackAll()
-    audio.onplaying = () => { retrying = false; if (idx < total) prefetch(idx) }
+    audio.onerror = () => { setBuffering(false); fallbackAll() }
+    audio.onwaiting = () => setBuffering(true)
+    audio.onplaying = () => {
+      retrying = false
+      setBuffering(false)
+      if (pendingSeek) applyPendingSeek()
+      if (idx < total) prefetch(idx)
+      emitPosition(true)
+    }
+    audio.onstalled = () => setBuffering(true)
     audio.src = prefetched.get(idx - 1) || item.url
     const p = audio.play()
-    if (p) p.catch(() => fallbackAll())
+    if (p) p.catch(() => { setBuffering(false); fallbackAll() })
   }
   // Progress callbacks for the story reader (word/sentence highlight).
   audio.ontimeupdate = () => {
     if (!currentText || runId !== myRun) return
+    if (pendingSeek) applyPendingSeek()
     const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0
     const ratio = dur > 0 ? Math.min(1, audio.currentTime / dur) : 0
     const done = (chunkIndex < 0 ? 0 : chunkIndex) + ratio
     if (opts.onProgress) opts.onProgress(total > 0 ? Math.min(1, done / total) : 0)
+    emitPosition()
   }
-  audio.onpause = () => { if (runId === myRun && total > 0) opts.onProgress?.(Math.min(1, (chunkIndex < 0 ? 0 : chunkIndex) / total)) }
+  audio.onpause = () => {
+    if (runId !== myRun) return
+    setBuffering(false)
+    emitPosition(true)
+    if (total > 0) opts.onProgress?.(Math.min(1, (chunkIndex < 0 ? 0 : chunkIndex) / total))
+  }
 
   // Start synchronously, inside the click gesture (iOS blocks later plays).
   playNext()

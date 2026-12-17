@@ -114,6 +114,16 @@ export interface StoryProgress {
   updatedAt: number
   /** Highest chapter index fully heard. */
   completed: number
+  /** Exact narration checkpoint inside the paragraph. */
+  chunk?: number
+  /** Seconds into the current chunk (mid-word resume). */
+  offset?: number
+  /** Fraction of the current chunk already heard (0–1). */
+  chunkRatio?: number
+  /** Character offset inside the paragraph — survives voice changes. */
+  charOffset?: number
+  /** Overall paragraph progress 0–1, for visual restore. */
+  ratio?: number
 }
 
 const KEY = (slug: string) => `namets:prophet:progress:${slug}`
@@ -130,21 +140,42 @@ export function loadProgress(slug: string): StoryProgress | null {
   }
 }
 
-export function saveProgress(slug: string, chapter: number, paragraph: number, completed = 0): StoryProgress {
+export function saveProgress(
+  slug: string,
+  chapter: number,
+  paragraph: number,
+  completed = 0,
+  exact?: { chunk?: number; offset?: number; chunkRatio?: number; charOffset?: number; ratio?: number },
+): StoryProgress {
   const prev = loadProgress(slug)
   const next: StoryProgress = {
     chapter,
     paragraph,
     updatedAt: Date.now(),
     completed: Math.max(prev?.completed ?? 0, completed),
+    chunk: Math.max(0, Math.floor(exact?.chunk ?? 0)),
+    offset: Math.max(0, Number(exact?.offset) || 0),
+    chunkRatio: Math.max(0, Math.min(1, Number(exact?.chunkRatio) || 0)),
+    charOffset: Math.max(0, Math.floor(exact?.charOffset ?? 0)),
+    ratio: Math.max(0, Math.min(1, Number(exact?.ratio) || 0)),
   }
   try { localStorage.setItem(KEY(slug), JSON.stringify(next)) } catch { /* storage full/blocked */ }
   return next
 }
 
-export function markChapterDone(slug: string, chapter: number): void {
+export function markChapterDone(slug: string, chapter: number): StoryProgress {
   const prev = loadProgress(slug)
-  saveProgress(slug, chapter, 0, Math.max(prev?.completed ?? 0, chapter))
+  const ch = Math.max(0, Math.floor(chapter))
+  if (!prev) {
+    return saveProgress(slug, ch, 0, ch)
+  }
+  const next: StoryProgress = {
+    ...prev,
+    updatedAt: Date.now(),
+    completed: Math.max(prev.completed ?? 0, ch),
+  }
+  try { localStorage.setItem(KEY(slug), JSON.stringify(next)) } catch { /* storage full/blocked */ }
+  return next
 }
 
 export interface ContinueEntry {

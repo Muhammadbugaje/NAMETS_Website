@@ -17,6 +17,7 @@ from pathlib import Path
 from django.db import transaction
 from django.utils import timezone
 
+from .dua_titles import english_dua_title
 from .models import (
     Dua, DuaCategory, Hadith, HadithChapter, HadithCollection,
     QuranAyah, QuranEdition, QuranSurah, QuranTranslation,
@@ -376,15 +377,27 @@ def import_duas(source_file: str | Path, batch: str | None = None) -> dict:
             footnote = [footnote]
         reference = ' | '.join(f.strip() for f in footnote if f and f.strip())
         slug, _, _ = _pick_category(title)
-        Dua.objects.update_or_create(
-            title=title[:200],
-            defaults={
-                'category': categories[slug],
-                'arabic': arabic,
-                'reference': reference[:300],
-                'order': order,
-            },
-        )
+        english = english_dua_title(title)[:200]
+        # Match older rows imported with the Arabic heading so a re-run
+        # relabels them in place instead of creating duplicates.
+        existing = (Dua.objects.filter(title=title[:200]).first()
+                    or Dua.objects.filter(title=english).first()
+                    or Dua.objects.filter(order=order).first())
+        if existing:
+            existing.title = english
+            existing.category = categories[slug]
+            existing.arabic = arabic
+            existing.reference = reference[:300]
+            existing.order = order
+            existing.save(update_fields=['title', 'category', 'arabic', 'reference', 'order'])
+        else:
+            Dua.objects.create(
+                title=english,
+                category=categories[slug],
+                arabic=arabic,
+                reference=reference[:300],
+                order=order,
+            )
         created += 1
 
     return {'batch': batch, 'duas': created, 'categories': len(categories)}

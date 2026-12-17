@@ -9261,7 +9261,7 @@ html[data-theme=dark] .cbt2-chip.gold { color: #e6d39a; }
 .cbt2-pal.current { outline: 2px solid #c8a951; outline-offset: 1px; }
 .cbt2-pal.flagged { border-color: #c8a951; }
 .cbt2-navrow { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.cbt2-modal-scrim { position: fixed; inset: 0; z-index: 10020; background: rgba(8,18,13,.5); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 18px; }
+.cbt2-modal-scrim { position: fixed; inset: 0; z-index: 10045; background: rgba(8,18,13,.5); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 18px; }
 .cbt2-modal { width: min(480px, 100%); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: 20px; padding: 24px; box-shadow: var(--shadow-md); }
 .cbt2-modal h2 { margin-top: 0; }
 .cbt2-result-hero { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
@@ -10895,7 +10895,7 @@ html[data-theme='dark'] .placement-feedback.ok { color: #4ade80; } html[data-the
 .qc-collapsed-play:hover { transform: scale(1.05); }
 .qc-collapsed-play:disabled { opacity: .45; }
 .qc-expand { justify-self: end; width: 30px; height: 30px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center; background: rgba(255,255,255,.08); color: #eef5ef; }
-.qc-expand svg { transform: rotate(180deg); }
+.qc-expand svg { transform: none; }
 .qc-mini-progress { position: absolute; left: 18px; right: 18px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(255,255,255,.12); overflow: hidden; pointer-events: none; }
 .qc-mini-progress i { display: block; height: 100%; background: linear-gradient(90deg, #c8a951, #e8d69f); border-radius: 2px; }
 
@@ -11167,13 +11167,13 @@ html[data-theme='dark'] .quran-mobile-playbig { background: #f5f5f7; color: #101
 
 .qc-controls {
   display: grid !important;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 60px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   align-items: center; gap: 6px;
   margin-top: 7px; padding: 0 1px;
 }
 .qc-ctl {
   display: flex !important; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  width: 100%; min-width: 0; height: 52px; padding: 0 2px; border-radius: 16px; cursor: pointer;
+  width: 100%; min-width: 0; height: 52px; padding: 0; border-radius: 16px; cursor: pointer; overflow: hidden;
   color: #f4f8f4; background: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,.045));
   border: 1px solid rgba(255,255,255,.14);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 4px 12px -6px rgba(0,0,0,.5);
@@ -11187,8 +11187,8 @@ html[data-theme='dark'] .quran-mobile-playbig { background: #f5f5f7; color: #101
 .qc-ctl-speed.is-alt { border-color: rgba(200,169,81,.55); background: linear-gradient(180deg, rgba(200,169,81,.22), rgba(200,169,81,.08)); }
 .qc-ctl-stop:hover { border-color: rgba(223, 123, 108, .6); background: rgba(192,57,43,.18); }
 .qc-play {
-  justify-self: center; width: 58px !important; height: 58px !important; border-radius: 50%;
-  display: grid !important; place-items: center; padding: 0; border: 0; cursor: pointer;
+  justify-self: center; width: 58px !important; height: 58px !important; max-width: 100%; border-radius: 50%;
+  display: grid !important; place-items: center; padding: 0; border: 0; cursor: pointer; line-height: 0;
   color: #10241b !important;
   background: radial-gradient(circle at 34% 28%, #fffaf0 0%, #ecdca9 55%, #d3b877 100%) !important;
   box-shadow: 0 12px 30px -9px rgba(200,169,81,.9), inset 0 -3px 8px rgba(120, 86, 20, .25), inset 0 1px 0 #fff !important;
@@ -11220,8 +11220,9 @@ html[data-theme='dark'] .quran-mobile-playbig { background: #f5f5f7; color: #101
 .qc-expand {
   width: 32px !important; height: 32px !important; border-radius: 50%; border: 1px solid rgba(255,255,255,.15);
   display: grid !important; place-items: center; cursor: pointer; background: rgba(255,255,255,.08); color: #f2f7f2;
+  padding: 0 !important; line-height: 0; box-sizing: border-box;
 }
-.qc-expand svg { transform: rotate(180deg); }
+.qc-expand svg { transform: none; display: block !important; margin: 0 !important; }
 
 .qc-scrim {
   position: fixed; inset: 0; z-index: 10005;
@@ -11972,6 +11973,20 @@ html[data-theme='light'] .quran-playback-hint { color: rgba(20, 45, 34, .58); }
   box-shadow: var(--ee-shadow-md);
 }
 .cbt2-modal h2 { margin-top: 0; font-family: var(--ee-font); }
+
+/* Visible submit failure toast on the take page (was silently hidden). */
+.cbt-submit-error {
+  position: fixed; left: 50%; top: 84px; transform: translateX(-50%); z-index: 10050;
+  display: flex; align-items: center; gap: 10px; max-width: min(560px, calc(100vw - 28px));
+  padding: 12px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 600; line-height: 1.4;
+  background: #fdecea; color: #8a1f17; border: 1px solid rgba(179, 66, 59, .35);
+  box-shadow: 0 12px 30px rgba(15, 30, 20, .18);
+}
+html[data-theme='dark'] .cbt-submit-error { background: #3a1b18; color: #ffd7d2; border-color: rgba(255, 120, 110, .35); }
+.cbt-submit-error-close {
+  margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer;
+  font-size: 18px; line-height: 1; padding: 2px 4px;
+}
 
 /* Phone tweaks for the CBT exam take page (390px and older). */
 @media (max-width: 640px) {

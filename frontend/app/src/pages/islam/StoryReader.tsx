@@ -3,12 +3,19 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import gsap from 'gsap'
 import { Link, useParams } from 'react-router-dom'
-import { ENGLISH_VOICES, narrationUrls, speakHadith, stopHadithAudio } from '../../lib/hadithAudio'
+import {
+  ENGLISH_VOICES, chunkSpansOf, narrationUrls, speakHadith, stopHadithAudio,
+  type NarrationVoice,
+} from '../../lib/hadithAudio'
 import { prefetchAudio } from '../../lib/audioStore'
 import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
 import { startAmbience } from './ambience'
-import { loadProgress, loadStory, saveProgress, type ProphetStory, type StoryChapter } from './storyLoader'
+import {
+  loadProgress, loadStory, markChapterDone, saveProgress, type ProphetStory, type StoryChapter,
+} from './storyLoader'
 import { assetUrl } from './storyLoader'
+import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
+import NarrationProgressRing from './NarrationProgressRing'
 import Icon from './Icon'
 
 /* ============================================================ helpers */
@@ -16,13 +23,43 @@ function splitSentences(text: string): string[] {
   return text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean)
 }
 
-function initialPosition(story: ProphetStory): { chapter: number; para: number } {
+interface ExactPos {
+  chapter: number
+  paragraph: number
+  /** Chunk index for the paragraph's current voice. */
+  chunk: number
+  /** Seconds into the current chunk (exact mid-word resume). */
+  offset: number
+  /** Fraction 0–1 of the current chunk already heard. */
+  chunkRatio: number
+  /** Character offset inside the paragraph — survives voice changes. */
+  charOffset: number
+  /** Overall paragraph progress 0–1, for the visible progress bar. */
+  ratio: number
+  /** Voice the chunk/offset values belong to. */
+  voiceId?: string
+}
+
+function blankPos(chapter: number, paragraph: number): ExactPos {
+  return { chapter, paragraph, chunk: 0, offset: 0, chunkRatio: 0, charOffset: 0, ratio: 0 }
+}
+
+function initialPosition(story: ProphetStory): ExactPos {
   const p = loadProgress(story.slug)
   if (p) {
     const ci = Math.min(p.chapter, story.chapters.length - 1)
-    return { chapter: ci, para: Math.min(p.paragraph, Math.max(0, story.chapters[ci].paragraphs.length - 1)) }
+    const para = Math.min(p.paragraph, Math.max(0, story.chapters[ci].paragraphs.length - 1))
+    return {
+      chapter: ci,
+      paragraph: para,
+      chunk: Math.max(0, Math.floor(Number(p.chunk) || 0)),
+      offset: Math.max(0, Number(p.offset) || 0),
+      chunkRatio: Math.max(0, Math.min(1, Number(p.chunkRatio) || 0)),
+      charOffset: Math.max(0, Math.floor(Number(p.charOffset) || 0)),
+      ratio: Math.max(0, Math.min(1, Number(p.ratio) || 0)),
+    }
   }
-  return { chapter: 0, para: 0 }
+  return blankPos(0, 0)
 }
 
 function activeSentenceIndex(paraEn: string, chunk: string | null): number {
@@ -84,15 +121,19 @@ export function ProphetStoryPage() {
 }
 
 function StoryReaderInner({ story }: { story: ProphetStory }) {
-  const [chapterIdx, setChapterIdx] = useState(() => initialPosition(story).chapter)
-  const [paraIdx, setParaIdx] = useState(() => initialPosition(story).para)
+  const [initial] = useState(() => initialPosition(story))
+  const [chapterIdx, setChapterIdx] = useState(initial.chapter)
+  const [paraIdx, setParaIdx] = useState(initial.paragraph)
   const [playing, setPlaying] = useState(false)
-  const [paraProgress, setParaProgress] = useState(0)
+  const [paraProgress, setParaProgress] = useState(() => initial.ratio || 0)
   const [activeChunk, setActiveChunk] = useState<string | null>(null)
-  const [cfg, setCfg] = useState(() => ({
-    rate: 1,
-    englishVoice: ENGLISH_VOICES[0],
-  }))
+  const [cfg, setCfg] = useState(() => {
+    const saved = loadNarratorConfig()
+    return {
+      rate: saved.rate || 1,
+      englishVoice: ENGLISH_VOICES.find((v) => v.id === saved.englishVoice?.id) ?? ENGLISH_VOICES[0],
+    }
+  })
   const [autoScroll, setAutoScroll] = useState(true)
   const [sleep, setSleep] = useState<'off' | '5' | '10' | '15' | '30' | 'end'>('off')
   const [ambientOn, setAmbientOn] = useState(false)
@@ -101,7 +142,18 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   const [dockView, setDockView] = useState<'player' | 'more'>('player')
   const [artCopied, setArtCopied] = useState(false)
   const [offline, setOffline] = useState<{ done: number; total: number }>({ done: 0, total: 0 })
+  const [completed, setCompleted] = useState(() => loadProgress(story.slug)?.completed ?? -1)
+  const [buffering, setBuffering] = useState(false)
+  const [voiceLoad, setVoiceLoad] = useState<{ voiceId: string; pct: number } | null>(null)
   const userMovedRef = useRef(false)
+  const posRef = useRef<ExactPos>({
+    ...initial,
+    voiceId: initial.chunk || initial.offset ? loadNarratorConfig().englishVoice?.id : undefined,
+  })
+  const completedRef = useRef(completed)
+  const cfgRef = useRef(cfg)
+  const lastSaveRef = useRef(0)
+  const voiceTokenRef = useRef(0)
 
   const chapter: StoryChapter = story.chapters[chapterIdx]
   const para = chapter?.paragraphs[paraIdx] ?? null
@@ -112,16 +164,47 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   const advanceTimer = useRef<number | null>(null)
 
   useEffect(() => { sleepRef.current = sleep }, [sleep])
+  useEffect(() => { completedRef.current = completed }, [completed])
+  useEffect(() => { cfgRef.current = cfg }, [cfg])
 
-  // persist position locally + in the database
+  const persistNow = useCallback((force = true) => {
+    const pos = posRef.current
+    if (pos.chapter < 0 || pos.chapter >= story.chapters.length) return
+    const now = Date.now()
+    if (!force && now - lastSaveRef.current < 600) return
+    lastSaveRef.current = now
+    saveProgress(story.slug, pos.chapter, pos.paragraph, completedRef.current, {
+      chunk: pos.chunk,
+      offset: pos.offset,
+      chunkRatio: pos.chunkRatio,
+      charOffset: pos.charOffset,
+      ratio: pos.ratio,
+    })
+    savePlayback('prophet', story.slug, {
+      chapter: pos.chapter,
+      paragraph: pos.paragraph,
+      chunk: pos.chunk,
+      offset: pos.offset,
+      chunkRatio: pos.chunkRatio,
+      charOffset: pos.charOffset,
+      ratio: pos.ratio,
+      voiceId: pos.voiceId ?? cfgRef.current.englishVoice.id,
+    })
+  }, [story.slug, story.chapters.length])
+
+  // persist position locally + in the database whenever the passage changes
   useEffect(() => {
-    if (chapterIdx >= 0 && chapterIdx < story.chapters.length) {
-      saveProgress(story.slug, chapterIdx, paraIdx, chapterIdx)
-      savePlayback('prophet', story.slug, { chapter: chapterIdx, paragraph: paraIdx })
+    if (posRef.current.chapter !== chapterIdx || posRef.current.paragraph !== paraIdx) {
+      posRef.current = blankPos(chapterIdx, paraIdx)
     }
-  }, [story.slug, chapterIdx, paraIdx])
+    persistNow(true)
+  }, [story.slug, chapterIdx, paraIdx, persistNow])
 
-  useEffect(() => () => flushPlayback('prophet', story.slug), [story.slug])
+  useEffect(() => () => {
+    voiceTokenRef.current += 1
+    persistNow(true)
+    flushPlayback('prophet', story.slug)
+  }, [story.slug, persistNow])
 
   /* A newer stop from another device wins — but never yank the page after
    * the reader has already moved. */
@@ -131,13 +214,26 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
       if (!alive || !stop || userMovedRef.current) return
       const local = loadProgress(story.slug)
       if (local && stop.updatedAt <= local.updatedAt + 1000) return
+      const s = stop.position
       const nextChapter = Math.max(0, Math.min(story.chapters.length - 1,
-        Math.floor(Number(stop.position.chapter) || 0)))
+        Math.floor(Number(s.chapter) || 0)))
       const paras = story.chapters[nextChapter]?.paragraphs.length ?? 1
       const nextPara = Math.max(0, Math.min(paras - 1,
-        Math.floor(Number(stop.position.paragraph) || 0)))
+        Math.floor(Number(s.paragraph) || 0)))
+      const exact: ExactPos = {
+        chapter: nextChapter,
+        paragraph: nextPara,
+        chunk: Math.max(0, Math.floor(Number(s.chunk) || 0)),
+        offset: Math.max(0, Number(s.offset) || 0),
+        chunkRatio: Math.max(0, Math.min(1, Number(s.chunkRatio) || 0)),
+        charOffset: Math.max(0, Math.floor(Number(s.charOffset) || 0)),
+        ratio: Math.max(0, Math.min(1, Number(s.ratio) || 0)),
+        voiceId: typeof s.voiceId === 'string' ? s.voiceId : undefined,
+      }
+      posRef.current = exact
       setChapterIdx(nextChapter)
       setParaIdx(nextPara)
+      setParaProgress(exact.ratio || 0)
     })
     return () => { alive = false }
   }, [story.slug, story.chapters])
@@ -168,9 +264,25 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     return () => { /* stop handled by unmount of next ambience start */ }
   }, [chapter?.ambience, ambientOn])
 
+  // continuous reading: a new chapter opens at the top of the page
+  const prevChapterRef = useRef(chapterIdx)
+  useEffect(() => {
+    if (prevChapterRef.current !== chapterIdx) {
+      prevChapterRef.current = chapterIdx
+      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+    }
+  }, [chapterIdx])
+
   // auto-scroll to the passage being narrated (GSAP glide)
+  const lastScrollRef = useRef({ chapter: -1, para: -1 })
   useEffect(() => {
     if (!autoScroll || !para) return
+    const last = lastScrollRef.current
+    lastScrollRef.current = { chapter: chapterIdx, para: paraIdx }
+    // A fresh chapter starts at the top; don't yank the reader to its first passage.
+    if (last.chapter !== chapterIdx && paraIdx === 0) return
+    if (last.chapter === -1 && paraIdx === 0) return
     const el = document.getElementById(`p-${chapterIdx}-${paraIdx}`)
     if (!el) return
     const y = el.getBoundingClientRect().top + window.scrollY - 110
@@ -184,45 +296,146 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     }
   }
 
+  const markDone = useCallback((ch: number) => {
+    if (ch < 0 || ch >= story.chapters.length) return
+    const p = markChapterDone(story.slug, ch)
+    completedRef.current = p.completed
+    setCompleted(p.completed)
+  }, [story.slug, story.chapters.length])
+
+  const moveTo = useCallback((ch: number, para: number) => {
+    const targetPara = Math.max(0, para)
+    posRef.current = blankPos(ch, targetPara)
+    setChapterIdx(ch)
+    setParaIdx(targetPara)
+    setParaProgress(0)
+    setActiveChunk(null)
+  }, [])
+
   // narration: speak the current passage, breathe, then advance
   useEffect(() => {
     if (!playing || !chapter || !para) return
     clearAdvance()
+    let cancelled = false
+    const voice = cfg.englishVoice
+    const spans = chunkSpansOf(para.en, voice.maxChunk ?? 190)
+    const pos = posRef.current
+    const samePara = pos.chapter === chapterIdx && pos.paragraph === paraIdx
+    let startChunk = 0
+    let offsetSeconds = 0
+    let offsetRatio = 0
+    if (samePara && (pos.chunk > 0 || pos.offset > 0 || pos.chunkRatio > 0 || pos.charOffset > 0)) {
+      if (pos.voiceId === voice.id && pos.chunk < spans.length) {
+        startChunk = pos.chunk
+        offsetSeconds = pos.offset
+        offsetRatio = pos.chunkRatio
+      } else if (spans.length) {
+        const charAt = Math.max(0, Math.min(Math.max(0, para.en.length - 1), pos.charOffset || 0))
+        let ci = spans.findIndex((s) => charAt >= s.start && charAt < s.end)
+        if (ci < 0) ci = Math.max(0, spans.length - 1)
+        startChunk = ci
+        const span = spans[ci]
+        offsetRatio = span.end > span.start
+          ? Math.min(1, Math.max(0, (charAt - span.start) / (span.end - span.start)))
+          : 0
+      }
+    }
     const run = speakHadith({
       arabic: '',
       english: para.en,
       kind: 'en',
-      englishVoice: cfg.englishVoice,
+      englishVoice: voice,
       rate: cfg.rate,
+      startChunk,
+      startOffsetSeconds: offsetSeconds,
+      startOffsetRatio: offsetRatio,
       onDone: () => {
+        if (cancelled) return
         const atChapterEnd = paraIdx + 1 >= chapter.paragraphs.length
         if (atChapterEnd && sleepRef.current === 'end') {
+          markDone(chapterIdx)
           setPlaying(false)
           setSleep('off')
           return
         }
         advanceTimer.current = window.setTimeout(() => {
           if (paraIdx + 1 < chapter.paragraphs.length) {
-            setParaIdx(paraIdx + 1)
+            moveTo(chapterIdx, paraIdx + 1)
           } else if (chapterIdx + 1 < story.chapters.length) {
-            setChapterIdx(chapterIdx + 1)
-            setParaIdx(0)
+            markDone(chapterIdx)
+            moveTo(chapterIdx + 1, 0)
           } else {
+            markDone(chapterIdx)
             setPlaying(false)
           }
         }, pauseMs)
       },
-      onProgress: (ratio: number) => setParaProgress(ratio),
-      onChunkStart: (text: string) => setActiveChunk(text),
+      onProgress: (ratio: number) => { if (!cancelled) setParaProgress(ratio) },
+      onChunkStart: (text: string) => { if (!cancelled) setActiveChunk(text) },
+      onPosition: (index, total, currentTime, duration) => {
+        if (cancelled) return
+        const span = spans[index]
+        if (!span) return
+        if (posRef.current.chapter !== chapterIdx || posRef.current.paragraph !== paraIdx) return
+        const ct = currentTime ?? 0
+        const dur = duration && duration > 0 ? duration : 0
+        const chunkRatio = dur > 0 ? Math.min(1, Math.max(0, ct / dur)) : 0
+        const charOffset = Math.min(
+          para.en.length,
+          span.start + Math.floor((dur > 0 ? chunkRatio : 0) * (span.end - span.start)),
+        )
+        posRef.current = {
+          chapter: chapterIdx,
+          paragraph: paraIdx,
+          chunk: index,
+          offset: ct,
+          chunkRatio,
+          charOffset,
+          ratio: total > 0 ? Math.min(1, (index + chunkRatio) / total) : 0,
+          voiceId: voice.id,
+        }
+        persistNow(false)
+      },
+      onBuffering: (on) => { if (!cancelled) setBuffering(on) },
     })
-    return () => { clearAdvance(); run() }
-  }, [playing, paraIdx, chapterIdx, chapter, cfg, pauseMs, story.chapters.length])
+    return () => {
+      clearAdvance()
+      setBuffering(false)
+      // stop() reports the final audio time synchronously, so a pause saves
+      // the exact mid-word position before the effect tears down.
+      run()
+      persistNow(true)
+      cancelled = true
+    }
+  }, [playing, paraIdx, chapterIdx, chapter, cfg, pauseMs, story.chapters.length,
+      markDone, moveTo, persistNow])
 
   // chapter change -> reset paragraph progress
   useEffect(() => {
-    setParaProgress(0)
-    setActiveChunk(null)
-  }, [chapterIdx])
+    if (posRef.current.chapter === chapterIdx && posRef.current.paragraph === paraIdx) {
+      setParaProgress(posRef.current.ratio || 0)
+    } else {
+      setParaProgress(0)
+      setActiveChunk(null)
+    }
+  }, [chapterIdx, paraIdx])
+
+  // mark a chapter complete when the reader reaches the end-of-chapter nav
+  const chapterEndRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    const el = chapterEndRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') return
+    let marked = -1
+    const observer = new IntersectionObserver((entries) => {
+      if (marked === chapterIdx) return
+      if (entries.some((e) => e.isIntersecting)) {
+        marked = chapterIdx
+        markDone(chapterIdx)
+      }
+    }, { threshold: 0.25 })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [chapterIdx, markDone])
 
   // timed sleep
   useEffect(() => {
@@ -235,33 +448,40 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     return () => window.clearTimeout(t)
   }, [playing, sleep])
 
-  useEffect(() => () => { stopHadithAudio() }, [])
+  useEffect(() => () => {
+    voiceTokenRef.current += 1
+    stopHadithAudio()
+  }, [])
 
   const goChapter = useCallback((i: number) => {
     if (i < 0 || i >= story.chapters.length) return
     userMovedRef.current = true
-    setChapterIdx(i)
-    setParaIdx(0)
-  }, [story.chapters.length])
+    moveTo(i, 0)
+  }, [story.chapters.length, moveTo])
+
+  const goNextChapter = useCallback(() => {
+    if (chapterIdx + 1 >= story.chapters.length) return
+    markDone(chapterIdx)
+    goChapter(chapterIdx + 1)
+  }, [chapterIdx, story.chapters.length, markDone, goChapter])
 
   /** Step a passage, crossing chapter boundaries in either direction. */
   const jumpPassage = useCallback((delta: number) => {
     if (!chapter) return
     userMovedRef.current = true
     const next = paraIdx + delta
-    if (next >= 0 && next < chapter.paragraphs.length) { setParaIdx(next); return }
+    if (next >= 0 && next < chapter.paragraphs.length) { moveTo(chapterIdx, next); return }
     if (next < 0 && chapterIdx > 0) {
       const ci = chapterIdx - 1
-      setChapterIdx(ci)
-      setParaIdx(Math.max(0, story.chapters[ci].paragraphs.length - 1))
+      moveTo(ci, Math.max(0, story.chapters[ci].paragraphs.length - 1))
     } else if (next >= chapter.paragraphs.length && chapterIdx + 1 < story.chapters.length) {
-      setChapterIdx(chapterIdx + 1)
-      setParaIdx(0)
+      markDone(chapterIdx)
+      moveTo(chapterIdx + 1, 0)
     }
-  }, [chapter, paraIdx, chapterIdx, story.chapters])
+  }, [chapter, paraIdx, chapterIdx, story.chapters, moveTo, markDone])
 
   const togglePlay = () => {
-    if (!para) return
+    if (!para || voiceLoad) return
     if (playing) {
       setPlaying(false)
     } else {
@@ -272,11 +492,64 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   }
 
   const stopAll = () => {
+    voiceTokenRef.current += 1
+    setVoiceLoad(null)
     setPlaying(false)
     stopHadithAudio()
     clearAdvance()
+    posRef.current = blankPos(chapterIdx, paraIdx)
+    persistNow(true)
     setParaProgress(0)
     setActiveChunk(null)
+  }
+
+  const updateRate = (rate: number) => {
+    setCfg((c) => {
+      const next = { ...c, rate }
+      const base = loadNarratorConfig()
+      saveNarratorConfig({ ...base, englishVoice: next.englishVoice, rate })
+      return next
+    })
+  }
+
+  const selectVoice = (nextVoice: NarrationVoice) => {
+    if (!nextVoice || voiceLoad) return
+    if (nextVoice.id === cfg.englishVoice.id) return
+    const token = ++voiceTokenRef.current
+    // Stop the current voice; its final position is captured synchronously.
+    setPlaying(false)
+    setBuffering(false)
+    const currentPara = para
+    if (!currentPara) {
+      setCfg((c) => ({ ...c, englishVoice: nextVoice }))
+      return
+    }
+    const urls = narrationUrls(currentPara.en, nextVoice)
+    if (!urls.length) {
+      setCfg((c) => ({ ...c, englishVoice: nextVoice }))
+      return
+    }
+    setVoiceLoad({ voiceId: nextVoice.id, pct: 0 })
+    // Show the live download progress on the main play button right away.
+    setDockView('player')
+    void prefetchAudio(urls, {
+      concurrency: 2,
+      onProgress: (p) => {
+        if (voiceTokenRef.current !== token) return
+        const pct = p.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 100
+        setVoiceLoad({ voiceId: nextVoice.id, pct })
+      },
+    }).then((p) => {
+      if (voiceTokenRef.current !== token) return
+      const pct = p.total ? Math.round(((p.done + p.failed) / p.total) * 100) : 100
+      setVoiceLoad({ voiceId: nextVoice.id, pct })
+      setCfg((c) => ({ ...c, englishVoice: nextVoice }))
+      const base = loadNarratorConfig()
+      saveNarratorConfig({ ...base, englishVoice: nextVoice, rate: cfgRef.current.rate })
+      setVoiceLoad(null)
+      setDockView('player')
+      setPlaying(true)
+    })
   }
 
   const currentRatio = para ? Math.min(1, Math.max(0, paraProgress)) : 0
@@ -286,6 +559,13 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     : 0
   const stepDisabledPrev = chapterIdx === 0 && paraIdx === 0
   const stepDisabledNext = chapterIdx >= story.chapters.length - 1 && paraIdx >= paraCount - 1
+  const completedCount = Math.max(0, Math.min(story.chapters.length, completed + 1))
+  const ringVisible = !!voiceLoad || (playing && (buffering || (paraProgress === 0 && offline.total > 0 && offlinePct < 100)))
+  const ringPct = voiceLoad ? voiceLoad.pct : offlinePct
+  const ringIndeterminate = !voiceLoad && buffering && offlinePct >= 100
+  const voiceLoadLabel = voiceLoad
+    ? ENGLISH_VOICES.find((v) => v.id === voiceLoad.voiceId)?.label.split('·')[0].trim() || 'New voice'
+    : ''
 
   // The story reader is an immersive surface: on phones the floating guide
   // button would sit on top of the narration dock, so hide it while reading.
@@ -326,13 +606,19 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                value={paraIdx + 1}
                onChange={(e) => {
                  userMovedRef.current = true
-                 setParaIdx(Number(e.target.value) - 1)
+                 moveTo(chapterIdx, Number(e.target.value) - 1)
                }}
                aria-label="Seek to passage" />
         <i style={{ width: `${currentRatio * 100}%` }} aria-hidden="true" />
       </div>
       <div className="qc-times">
-        <span>{playing && currentRatio === 0 ? 'Preparing voice…' : `${Math.round(currentRatio * 100)}%`}</span>
+        <span>
+          {voiceLoad
+            ? `Downloading voice… ${voiceLoad.pct}%`
+            : playing && currentRatio === 0
+              ? (offlinePct > 0 && offlinePct < 100 ? `Loading narration… ${offlinePct}%` : 'Preparing voice…')
+              : `${Math.round(currentRatio * 100)}%`}
+        </span>
         <span>Passage {paraIdx + 1} / {paraCount}</span>
         <span>{chapter?.minutes ?? 0} min chapter</span>
       </div>
@@ -349,11 +635,13 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
         </button>
         <button type="button" className="qc-play" onClick={togglePlay}
                 disabled={!para}
-                aria-label={playing ? 'Pause narration' : 'Play narration'}>
-          <Icon name={playing ? 'pause' : 'play'} size={28} />
+                aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : playing ? 'Pause narration' : 'Play narration'}>
+          {voiceLoad
+            ? <NarrationProgressRing pct={voiceLoad.pct} size={40} stroke={4} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
+            : <Icon name={playing ? 'pause' : 'play'} size={28} />}
         </button>
         <button type="button" className="qc-ctl qc-ctl-stop" onClick={stopAll}
-                disabled={!playing && paraProgress === 0} aria-label="Stop narration">
+                disabled={!playing && paraProgress === 0 && !voiceLoad} aria-label="Stop narration">
           <Icon name="stop" size={17} /><span>Stop</span>
         </button>
         <button type="button" className="qc-ctl" onClick={() => setDockView('more')}
@@ -365,7 +653,12 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
           <Icon name="arrow-right" size={19} /><span>Next</span>
         </button>
       </div>
-      {offline.total > 0 && (
+      {voiceLoad && (
+        <p className="qc-note" role="status" aria-live="polite">
+          Downloading {voiceLoadLabel}… {voiceLoad.pct}% · starts automatically when ready.
+        </p>
+      )}
+      {!voiceLoad && offline.total > 0 && (
         <p className="qc-note">
           {offlinePct >= 100
             ? 'This chapter is saved for offline listening.'
@@ -400,7 +693,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
           <div className="qc-speed-value">{fmtRate(cfg.rate)}</div>
           <input type="range" className="quran-speed-range qc-speed-slider" min={0.5} max={3} step={0.05}
                  value={cfg.rate}
-                 onChange={(e) => setCfg((c) => ({ ...c, rate: Number(e.target.value) }))}
+                 onChange={(e) => updateRate(Number(e.target.value))}
                  aria-label="Narration speed" />
           <div className="qc-speed-scale" aria-hidden="true">
             <span>0.5×</span><span>1×</span><span>2×</span><span>3×</span>
@@ -409,21 +702,28 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
             {([[0.8, 'Gentle'], [1, 'Measured'], [1.15, 'Storyteller'], [1.35, 'Brisk']] as const).map(([r, l]) => (
               <button key={r} type="button" aria-pressed={Math.abs(cfg.rate - r) < 0.03}
                       className={Math.abs(cfg.rate - r) < 0.03 ? 'active' : ''}
-                      onClick={() => setCfg((c) => ({ ...c, rate: r }))}>{l}</button>
+                      onClick={() => updateRate(r)}>{l}</button>
             ))}
           </div>
         </section>
 
         <section className="qc-section">
           <h4>Storyteller voice</h4>
-          <select className="qc-select" value={cfg.englishVoice.id}
-                  onChange={(e) => setCfg((c) => ({
-                    ...c,
-                    englishVoice: ENGLISH_VOICES.find((v) => v.id === e.target.value) ?? c.englishVoice,
-                  }))}
+          <select className="qc-select" value={voiceLoad?.voiceId ?? cfg.englishVoice.id}
+                  disabled={!!voiceLoad}
+                  onChange={(e) => {
+                    const v = ENGLISH_VOICES.find((x) => x.id === e.target.value)
+                    if (v) selectVoice(v)
+                  }}
                   aria-label="Choose a narrator voice">
             {ENGLISH_VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
           </select>
+          {voiceLoad && (
+            <div className="pth-voice-loading" role="status" aria-live="polite">
+              <NarrationProgressRing pct={voiceLoad.pct} size={26} stroke={3} />
+              <span><b>{voiceLoadLabel}</b> — downloading {voiceLoad.pct}%. Playback will start automatically when ready.</span>
+            </div>
+          )}
           <p className="pth-dock-hint">Aura documentary voices carry emotion and pacing. If the voice service is unreachable the reader falls back to your device voice automatically.</p>
         </section>
 
@@ -476,6 +776,9 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     </motion.div>
   )
 
+  const prevChapter = chapterIdx > 0 ? story.chapters[chapterIdx - 1] : null
+  const nextChapter = chapterIdx + 1 < story.chapters.length ? story.chapters[chapterIdx + 1] : null
+
   return (
     <div className="pth-reader">
       {/* top bar */}
@@ -489,12 +792,18 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
           <select className="pth-reader-chapters" value={chapterIdx}
                   onChange={(e) => goChapter(Number(e.target.value))}
                   aria-label="Choose a chapter">
-            {story.chapters.map((c, i) => <option key={c.id} value={i}>{i + 1}. {c.title}</option>)}
+            {story.chapters.map((c, i) => (
+              <option key={c.id} value={i}>
+                {completed >= i ? '✓ ' : ''}{i + 1}. {c.title}
+              </option>
+            ))}
           </select>
           <button type="button" className="islam-btn ghost pth-reader-listen" onClick={togglePlay}
                   aria-label={playing ? 'Pause narration' : 'Listen to this chapter'}>
-            <Icon name={playing ? 'pause' : 'play'} size={15} />
-            <span className="pth-reader-listen-label">{playing ? 'Pause' : 'Listen'}</span>
+            <Icon name={voiceLoad ? 'clock' : playing ? 'pause' : 'play'} size={15} />
+            <span className="pth-reader-listen-label">
+              {voiceLoad ? `${voiceLoad.pct}%` : playing ? 'Pause' : 'Listen'}
+            </span>
           </button>
         </div>
         <div className="pth-reader-progress"><i style={{ width: `${((chapterIdx + 1) / story.chapters.length) * 100}%` }} /></div>
@@ -503,17 +812,27 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
       <div className="pth-reader-layout">
         {/* chapter rail */}
         <aside className="pth-rail" aria-label="Chapters">
-          {story.chapters.map((c, i) => (
-            <button key={c.id} type="button"
-                    className={`pth-rail-item${i === chapterIdx ? ' is-current' : ''}`}
-                    onClick={() => goChapter(i)}>
-              <span className="pth-rail-num">{i + 1}</span>
-              <span className="pth-rail-body">
-                <span className="pth-rail-title">{c.title}</span>
-                <span className="pth-rail-meta">{c.minutes} min{c.extra ? ' · deep dive' : ''}</span>
-              </span>
-            </button>
-          ))}
+          <div className="pth-rail-head">
+            <span>Chapters</span>
+            <small>{completedCount} of {story.chapters.length} read</small>
+          </div>
+          {story.chapters.map((c, i) => {
+            const done = completed >= i
+            return (
+              <button key={c.id} type="button"
+                      className={`pth-rail-item${i === chapterIdx ? ' is-current' : ''}${done ? ' is-done' : ''}`}
+                      aria-current={i === chapterIdx ? 'page' : undefined}
+                      onClick={() => goChapter(i)}>
+                <span className="pth-rail-num">{done && i !== chapterIdx ? <Icon name="check" size={12} /> : i + 1}</span>
+                <span className="pth-rail-body">
+                  <span className="pth-rail-title">{c.title}</span>
+                  <span className="pth-rail-meta">
+                    {c.minutes} min{c.extra ? ' · deep dive' : ''}{done ? ' · read' : ''}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
         </aside>
 
         {/* main */}
@@ -554,6 +873,53 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
               </section>
             ))}
           </article>
+
+          {/* continuous reading: chapter checkpoints + Previous / Next cards */}
+          <nav className="pth-chapter-nav" aria-label="Chapter navigation" ref={chapterEndRef}>
+            <div className="pth-chapter-nav-head">
+              <span className="islam-eyebrow">Continue reading</span>
+              <span className="pth-chapter-nav-progress">
+                <i style={{ width: `${((chapterIdx + 1) / story.chapters.length) * 100}%` }} />
+              </span>
+              <small>Chapter {chapterIdx + 1} of {story.chapters.length} · {completedCount} read</small>
+            </div>
+            <div className="pth-chapter-nav-grid">
+              {prevChapter ? (
+                <button type="button" className="pth-chapter-nav-card is-prev"
+                        onClick={() => goChapter(chapterIdx - 1)}>
+                  <span className="pth-chapter-nav-kicker"><Icon name="arrow-left" size={14} /> Previous chapter</span>
+                  <strong>{prevChapter.title}</strong>
+                  <small>{prevChapter.minutes} min · Chapter {chapterIdx}</small>
+                </button>
+              ) : (
+                <span className="pth-chapter-nav-card is-prev is-disabled" aria-disabled="true">
+                  <span className="pth-chapter-nav-kicker"><Icon name="arrow-left" size={14} /> Previous chapter</span>
+                  <strong>You are at the beginning</strong>
+                  <small>{story.nameEn}</small>
+                </span>
+              )}
+              {nextChapter ? (
+                <button type="button" className="pth-chapter-nav-card is-next"
+                        onClick={goNextChapter}>
+                  <span className="pth-chapter-nav-kicker">Next chapter <Icon name="arrow-right" size={14} /></span>
+                  <strong>{nextChapter.title}</strong>
+                  <small>Chapter {chapterIdx + 2} · {nextChapter.minutes} min</small>
+                </button>
+              ) : (
+                <Link to="/islam/prophets" className="pth-chapter-nav-card is-next is-finish">
+                  <span className="pth-chapter-nav-kicker">Story complete <Icon name="check" size={14} /></span>
+                  <strong>Return to the prophets</strong>
+                  <small>May peace be upon him</small>
+                </Link>
+              )}
+            </div>
+            {chapterIdx > 0 && (
+              <button type="button" className="pth-chapter-nav-restart"
+                      onClick={() => goChapter(0)}>
+                <Icon name="book-open" size={13} /> Start from the beginning
+              </button>
+            )}
+          </nav>
 
           {/* art direction: every scene is illustrated without human figures */}
           <section className="pth-art namets-glass-soft">
@@ -603,6 +969,20 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
             transition={{ type: 'spring', stiffness: 420, damping: 38, mass: 0.9 }}
             className={`pth-player${dockOpen ? ' is-open' : ''}${dockView === 'more' ? ' is-more' : ''}`}
             role="region" aria-label="Story narration player">
+            {ringVisible && !(dockOpen && voiceLoad) && (
+              <NarrationProgressRing
+                pct={ringPct}
+                size={48}
+                stroke={4}
+                className="narr-ring-dock"
+                indeterminate={ringIndeterminate}
+                label={voiceLoad
+                  ? `Downloading ${voiceLoadLabel} ${voiceLoad.pct}%`
+                  : ringIndeterminate
+                    ? 'Loading narration'
+                    : `Narration downloaded ${ringPct}%`}
+              />
+            )}
             {!dockOpen ? (
               <motion.div key="mini" className="qc-collapsed"
                           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
@@ -613,14 +993,17 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                   <small>Chapter {chapterIdx + 1} · Passage {paraIdx + 1} of {paraCount}</small>
                 </button>
                 <button type="button" className="qc-collapsed-play" onClick={() => {
+                          if (voiceLoad) return
                           if (playing) { setPlaying(false); return }
                           setDockOpen(true)
                           setDockView('player')
                           if (para) setPlaying(true)
                         }}
                         disabled={!para}
-                        aria-label={playing ? 'Pause narration' : 'Play narration'}>
-                  <Icon name={playing ? 'pause' : 'play'} size={24} />
+                        aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : playing ? 'Pause narration' : 'Play narration'}>
+                  {voiceLoad
+                    ? <NarrationProgressRing pct={voiceLoad.pct} size={34} stroke={3.5} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
+                    : <Icon name={playing ? 'pause' : 'play'} size={24} />}
                 </button>
                 <button type="button" className="qc-expand" onClick={() => setDockOpen(true)}
                         aria-label="Open the player">

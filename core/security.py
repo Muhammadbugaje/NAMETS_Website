@@ -50,14 +50,19 @@ class TokenApiCsrfMiddleware:
             auth = request.headers.get('Authorization', '')
             if auth.lower().startswith('bearer '):
                 request._dont_enforce_csrf_checks = True
-        response = self.get_response(request)
-        if request.path.startswith('/api/v1/') and request.method == 'GET':
-            try:
-                from django.middleware.csrf import get_token
-                get_token(request)
-            except Exception:
-                pass
-        return response
+            # Issue the csrftoken cookie on API GETs BEFORE the response is
+            # built. get_token() marks the request so CsrfViewMiddleware's
+            # process_response writes the cookie; calling it after
+            # get_response() ran too late and the cookie was never set, so
+            # cookie-authenticated POSTs (CBT submit, profile saves) failed
+            # with 403 whenever the shell's cookie was missing or expired.
+            if request.method == 'GET':
+                try:
+                    from django.middleware.csrf import get_token
+                    get_token(request)
+                except Exception:
+                    pass
+        return self.get_response(request)
 
 
 class SecurityHeadersMiddleware:

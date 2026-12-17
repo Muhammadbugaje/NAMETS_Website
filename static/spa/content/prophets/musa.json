@@ -30,8 +30,8 @@
  "ageNote": "Tradition gives 120 years; reports differ [T].",
  "cover": "/art/photos/sea.jpg",
  "coverScene": "sea",
- "totalWords": 27813,
- "totalMinutes": 192,
+ "totalWords": 38710,
+ "totalMinutes": 267,
  "chapters": [
   {
    "id": "musa-ch-01",
@@ -44,20 +44,32 @@
    "image": "/art/photos/palms.jpg",
    "paragraphs": [
     {
-     "en": "Egypt was the greatest power on earth, and it had found a way to make its greatness permanent: it would kill the future. Pharaoh had been warned in a dream that a child born among the Children of Israel would end his throne — the report is preserved in tradition rather than revelation [T] — and so he ordered every newborn son of Israel drowned, while the girls were kept alive. The Nile that made Egypt rich became a grave for its infants. Qur'an 28:4 records the purpose behind the cruelty: Pharaoh wished to weaken a people already weakened, and to make himself the only power that remained.",
-     "ref": "Qur'an 28:4-6"
+     "en": "The mother of Musa listened to the river at night. The Nile did not hurry; it moved with a patient, brown strength, carrying the silt that made Egypt's fields green and the silence of a hundred villages toward the sea. In the years when Pharaoh's soldiers came into the lanes of the Israelites looking for newborn sons, the sound of that water became both terror and promise. She hid her child for months, feeding him in secret, muffling his cries with her palm. Then Allah put a thought into her heart that no mother would choose: cast him into the river when you fear for him, and do not grieve [Q 28:7].",
+     "ref": "Qur'an 28:7; 20:38-40"
     },
     {
-     "en": "Into that terror Musa was born. Allah says He inspired the mother of Musa: “Suckle him; but when you fear for him, cast him into the river, and do not fear and do not grieve. Indeed, We will return him to you and will make him one of the messengers.” A mother was asked to release her son into the same water that was drowning other sons. She placed him in a chest and set it on the Nile, and the current carried him downstream to the palace of the man hunting him. The river did not betray her. It delivered her child into the one house in Egypt where the order could not be undone.",
-     "ref": "Qur'an 28:7-9"
+     "en": "She made a small basket, sealed it with tar, and lined it with cloth. She walked to the bank before the world woke and set the box on the water. The current took it at once. She watched the basket turn slowly and grow smaller, and her whole body wanted to run along the bank after it. The Qur'an tells that her heart nearly emptied itself of hope, and that Allah strengthened her so she could believe the promise. The river carried her child toward the palace of the man who had ordered his people put to death. She did not know that the water was delivering her son to safety.",
+     "ref": "Qur'an 28:7-10"
     },
     {
-     "en": "The wife of Pharaoh, Asiyah, lifted the chest from the water and loved the child at once. She named him Musa — “drawn out” — and told her husband: “A delight of the eye for me and for you. Do not kill him; perhaps he may benefit us, or we may adopt him as a son.” The Qur'an calls her an example for the believers, a woman who believed while living inside the house of unbelief (66:11). Meanwhile the child refused every wet nurse. His sister, who had followed the chest at a distance, offered a household that might care for him, and so Musa was returned to his own mother's arms — paid a wage to nurse the son she had surrendered to Allah. “And We returned him to his mother that she might be comforted and not grieve, and that she might know that the promise of Allah is true.”",
-     "ref": "Qur'an 28:11-13; 66:11"
+     "en": "In the palace of Pharaoh, the river brought a basket to the reeds below the terrace. The servants drew it out. A woman named Asiyah, the wife of Pharaoh, looked at the sleeping infant and felt a tenderness she could not explain. \"Do not kill him,\" she said. \"Perhaps he will benefit us, or we will take him as a son\" [Q 28:9]. Pharaoh heard her and permitted it, not knowing that the child in the basket was the man whose name would be spoken against his throne for years. The decree that every Israelite boy must die had been defeated by a mother's basket and the mercy of a woman.",
+     "ref": "Qur'an 28:8-9"
+    },
+    {
+     "en": "The child would not take the milk of any wet nurse. The palace tried one woman after another; the infant turned away from every breast and cried until the household was in despair. Then the sister of Musa, who had followed the basket along the bank, approached and offered a solution: \"Shall I direct you to a household who will bring him up for you and will be sincere in their care?\" [Q 28:12]. The palace agreed. The nurse who came was his own mother. She held her son again, and the river delivered back what it had taken. She was even paid a wage for nursing the child she had feared drowning.",
+     "ref": "Qur'an 28:12-13"
+    },
+    {
+     "en": "Musa grew up between two worlds. He slept in a palace and heard the servants speak in the language of the people he came from. He saw the whips on the backs of the work gangs and the hush that fell over a room when the ruler entered. The Qur'an says that when he reached maturity, Allah gave him wisdom and knowledge [Q 28:14]. The ease of the palace did not make him forget the suffering outside its walls. He walked the city streets and looked at the Hebrew brick-makers and the elders of the market. Something in him was already leaning toward the weak.",
+     "ref": "Qur'an 28:14"
+    },
+    {
+     "en": "There is a quiet lesson in the way Allah prepared him. Musa was not raised among slaves to inherit their despair; he was raised in the house of the tyrant to learn his weaknesses. He knew how a court thinks and how its doors are guarded. He learned the customs of power before he was asked to confront it. The river that had swallowed the children of his people carried him into the one household where he could not be harmed. The plan of the tyrant became the school of his deliverer. And his mother, who had once stood helpless on the bank, would live to see the child she had trusted to Allah walk through the palace gates.",
+     "ref": "Qur'an 28:6; 28:13"
     }
    ],
-   "words": 376,
-   "minutes": 3
+   "words": 671,
+   "minutes": 5
   },
   {
    "id": "musa-ch-02",
@@ -70,20 +82,28 @@
    "image": "/art/photos/hud-1.jpg",
    "paragraphs": [
     {
-     "en": "Musa grew up in the palace, but he was not of it. The Qur'an says that when he reached full strength, Allah gave him judgement and knowledge. He walked into the city at a moment when the people were unaware and found two men fighting, one from his own people and one from the Egyptians. The Israelite called to him for help. Musa struck the Egyptian with his fist and the man died. “This is from the work of Satan,” Musa said, recognising at once that the devil had used his anger. “Indeed, he is a manifest, misleading enemy.” He did not excuse himself; he named the sin and asked forgiveness, and Allah forgave him.",
-     "ref": "Qur'an 28:14-16"
+     "en": "The young man from the palace went out into the city at the hour when the streets were busiest. On a road between the fields and the brick pits, he saw two men struggling: one from his own people, the Israelites, and one from the oppressors. The Israelite called to him for help. Musa stepped in and struck the Egyptian with his fist. The man fell to the ground and died. The Qur'an does not soften the blow: \"And he entered the city at a time of inattention and found there two men fighting, one from his faction and one from his enemies... then he struck him and killed him\" [Q 28:15]. The young prince stood over the body and said, \"This is from the work of Satan; indeed he is a clear and misleading enemy.\"",
+     "ref": "Qur'an 28:15-16"
     },
     {
-     "en": "The next morning Musa saw the same Israelite in another quarrel. When Musa moved toward the Egyptian, the man — thinking Musa meant to strike him too — blurted out: “Do you intend to kill me as you killed a soul yesterday? You only want to be a tyrant in the land.” The words exposed the killing. Courtiers began to speak of the Egyptian's death, and a man came running from the far side of the city to warn him: “O Musa, the chiefs are conferring about you to kill you, so leave this city. I am indeed a sincere adviser to you.”",
-     "ref": "Qur'an 28:18-20"
+     "en": "He confessed at once, \"My Lord, indeed I have wronged myself, so forgive me.\" Allah forgave him [Q 28:16]. The Qur'an calls him one who was guided to the mercy of God even before the mission began. But the city had seen a Hebrew's anger and the death of a powerful man's servant. Musa kept out of sight. The next morning he was walking in the market when the same Israelite was quarrelling with another man. Once again the man called to Musa for help. Musa saw that he had not changed; he was a man used to trouble. He raised his hand toward the troublemaker, but the man turned and said: \"Do you intend to kill me as you killed the man yesterday?\"",
+     "ref": "Qur'an 28:17-19"
     },
     {
-     "en": "Musa left in fear, watching over his shoulder, and prayed: “My Lord, save me from the wrongdoing people.” He had lost the palace, the privilege and the future that Egypt promised, and he did not know where he was going. The Qur'an does not describe a planned journey; it describes a man walking away from power with nothing but his conscience. That is the beginning of his prophethood: not a crown, but a road with no map.",
+     "en": "The word flew through the streets. The palace's men came looking for him. Musa understood that the story of a prince who had killed an Egyptian would end with a trial and a death. His years of ease in Pharaoh's household had not prepared him for the dust and the crowding of the cell. Then a man came running from the far edge of the city. \"O Musa,\" he said, \"the chiefs are taking counsel about you to kill you, so get out; indeed I am to you a sincere adviser\" [Q 28:20]. The warning was from a stranger, from someone who owed nothing to the young Israelite, and it arrived just before the doors closed.",
+     "ref": "Qur'an 28:20"
+    },
+    {
+     "en": "Musa left the city in the night with no guide and no plan. He prayed one of the great prayers of the Qur'an: \"My Lord, save me from the wrongdoing people\" [Q 28:21]. He walked into the desert, the land of Sinai and Madyan, a region he had never seen. The palaces of Egypt, the gold of the court, the language of his childhood, all of it was behind him. The road ahead held only desert and uncertainty. It soon narrowed from a flight into a question: where would he find refuge, and what would Allah do with a young man who had left behind everything?",
      "ref": "Qur'an 28:21-22"
+    },
+    {
+     "en": "The desert taught its own prayers. He learned to read the shade of a rock and the direction of the wind, to watch for the wells that a rider might miss, to read the sky for the coming cold. He had been trained in the palace as one of the comfortable; now he learned to be a guest. When he reached the country of Madyan, he found a well where the shepherds were drawing water for their flocks. Two young women stood apart, holding their sheep back from the crowd. Musa asked them why they did not water with the rest, and they told him that their father was an old man and they could not reach the water until the men had gone.",
+     "ref": "Qur'an 28:23"
     }
    ],
-   "words": 295,
-   "minutes": 2
+   "words": 606,
+   "minutes": 4
   },
   {
    "id": "musa-ch-03",
@@ -96,20 +116,28 @@
    "image": "/art/photos/well.svg",
    "paragraphs": [
     {
-     "en": "The road from Egypt ended at Madyan, a caravan town built around a well. Musa arrived exhausted and found a crowd of shepherds watering their animals while two young women held their flock back. He asked why they were waiting. “We cannot water until the shepherds take away their sheep,” they said, “and our father is a very old man.” Musa did not lecture them about their place in the crowd. He simply drew water for them, then withdrew into the shade and prayed: “My Lord, indeed I am, for whatever good You would send down to me, in need.”",
-     "ref": "Qur'an 28:23-24"
+     "en": "So the young man who had come without a friend rolled up his sleeves and went to the well. He drew water for the two sisters and watered their flock, and the men at the well moved aside for the stranger from Egypt. The sheep drank and the sun began to drop behind the pass. Musa did not ask their names or their father's name. He returned to the shade, sat down, and said, \"My Lord, indeed I am in need of whatever good You would send down to me\" [Q 28:24]. The words were the prayer of a man with nothing to show for his life but an open hand.",
+     "ref": "Qur'an 28:24"
     },
     {
-     "en": "One of the two women returned to him, walking with modesty, and said: “My father invites you that he may reward you for having watered our flocks.” The old man heard the story and offered Musa a place. Then came the proposal that changed the next decade of his life: stay and work for me for eight years, and if you complete ten, that is from your generosity. Musa agreed. He had entered Madyan with nothing; he would leave it with a family, a trade, a wife and a staff in his hand.",
-     "ref": "Qur'an 28:25-28"
+     "en": "One of the sisters came back to him. Her eyes were lowered, and she told him that her father invited him to repay his kindness. Musa followed her to the house and sat with the old man at the evening meal. The old man asked where he had come from, and Musa told him the truth: he had fled from Egypt after a man died. The old man of Madyan — many scholars identify him with Shuayb, while others say he was another righteous elder [T] — listened without fear. He told Musa not to be afraid, that he had escaped the wrongdoing people.",
+     "ref": "Qur'an 28:25-26"
     },
     {
-     "en": "The Qur'an preserves the daughter's assessment of him in one of the most beautiful lines in the story: “O my father, employ him. Indeed, the best one you can employ is the strong and the trustworthy.” She had seen his strength at the well and his restraint in the shade, and she understood that these two qualities together are the whole of character. Years later, the same staff that leaned beside the well would become the sign of his mission.",
-     "ref": "Qur'an 28:26"
+     "en": "The daughter spoke up in her father's hearing. \"O my father, hire him! Indeed, the best one you can hire is the strong, the trustworthy\" [Q 28:26]. It was a small sentence that contained a whole character. She had watched him draw water for her sheep; she had seen that he asked no reward and looked at her only with courtesy. The elder offered Musa a marriage to one of his daughters and eight years of work in return. \"If you complete ten, it will be a favour from you,\" he said. Musa accepted. The fugitive who had left Egypt with nothing had found a home, a wife, and honest work.",
+     "ref": "Qur'an 28:27-28"
+    },
+    {
+     "en": "The years that followed were slow and ordinary, and they were holy because of it. Musa lived among the wells and the sheep, walking the high roads of Madyan at dawn, sleeping in stone huts when the wind came down from the mountains. He had been raised in a palace; here he learned the patience of a shepherd, the patience that was needed to lead a people who would wander in their own hearts. The years of tending sheep were the years of tending arguments, doubts, and fears before they had a name. When the night became cold, the stars looked very close over the desert.",
+     "ref": "Qur'an 20:40; 28:28"
+    },
+    {
+     "en": "What did Musa carry with him into the wilderness? He carried the memory of the two sisters at the well, of the Egyptian who fell, of the mother who placed him in the river. A man's whole life is a compendium of these memories, and Allah does not waste them. The shepherd learned to love the creatures that depended on him. He learned that a flock is not driven with shouting, but guided by standing at the front and calling. He did not know that one day he would stand before Pharaoh with the same calling. The night of his departure from Madyan would open into a fire on a mountain.",
+     "ref": "Qur'an 28:29"
     }
    ],
-   "words": 273,
-   "minutes": 2
+   "words": 543,
+   "minutes": 4
   },
   {
    "id": "musa-ch-04",
@@ -122,20 +150,32 @@
    "image": "/art/photos/fire.svg",
    "paragraphs": [
     {
-     "en": "When the term was completed, Musa set out with his family toward Egypt. On the way, in the dark, he saw a fire on the side of the mountain. He told his family: “Stay here; I perceive a fire; perhaps I can bring you a torch from it, or find at the fire some guidance.” He approached the flame in the valley of Tuwa, and what he found there was not a torch. A voice called to him: “O Musa, indeed I am your Lord, so remove your sandals. Indeed, you are in the sacred valley of Tuwa.”",
-     "ref": "Qur'an 20:10-12; 28:29-30"
+     "en": "When the years of service were complete, Musa set out with his family toward Egypt. The road through the southern desert is a country of black rock and pale sand, where the wind carves the stones into shapes that look like creatures. They travelled in the evening and slept in the shade when the sun climbed. It was cold at night, the sort of cold that enters the bones. Musa had no idea that his name was about to be called by the Lord of the worlds. He was looking for a house, a fire, and a warm meal for his people.",
+     "ref": "Qur'an 20:10; 28:29"
     },
     {
-     "en": "The first command was not political. It was “remove your sandals” — the ground itself had become sacred, not because dirt can contain God, but because Allah had chosen to speak there. Then came the words that carry the whole religion: “Indeed, I am Allah. There is no deity except Me, so worship Me and establish prayer for My remembrance.” Before Musa is given a doctrine, an argument or a sign, he is given a relationship. The One who made the fire and the mountain and the child in the river was addressing him by name.",
-     "ref": "Qur'an 20:13-14"
+     "en": "On the edge of the valley of Tuwa, he saw a light on the side of the mountain. It did not flicker like a campfire; it burned steady and gold, and it cast no smoke. He said to his family, \"Stay here; I have perceived a fire. Perhaps I will bring you a burning torch or find a guide by the fire\" [Q 20:10 / 28:29]. He left his wife and children under the open sky and walked toward the mountain. Each step took him out of the world he knew. The ground under his sandals was sacred, made sacred by the presence of the One who has no equal.",
+     "ref": "Qur'an 20:11-12"
     },
     {
-     "en": "Allah asked him what was in his right hand. “A staff,” Musa answered, “I lean upon it, and I beat down leaves for my sheep, and I have other uses for it.” The answer is almost comic in its ordinariness — until he is told to throw it down, and it becomes a serpent moving swiftly. Then he is told to place his hand against his side, and it comes out white and shining. Two signs, earth and light. Musa looked at the staff that had been beside him for ten years and realised he could not touch it without fear. “My Lord,” he asked, “expand for me my breast, ease for me my task, untie the knot from my tongue that they may understand my speech, and appoint for me an assistant from my family — Harun, my brother.” Allah answered: “We will strengthen your arm through your brother, and give you both authority, so they will not reach you.”",
-     "ref": "Qur'an 20:17-36; 28:31-35"
+     "en": "A voice called him from the valley: \"O Musa, indeed I am Allah, there is no deity except Me, so worship Me and establish prayer for My remembrance\" [Q 20:14]. The voice was not heard through the ears alone; it filled the valley, the mountain, the sky, and the heart. The Qur'an says that he was told to remove his sandals because he was in the sacred valley of Tuwa. The fire on the mountain was a sign of the light of Allah, not a thing He lived inside. No human eye can encompass Him; the valley trembled with a presence beyond the created world.",
+     "ref": "Qur'an 20:11-16; 6:103"
+    },
+    {
+     "en": "Then came the questions that steadied a frightened man. \"What is that in your right hand, O Musa?\" \"It is my staff,\" he said; \"I lean on it, beat down leaves for my sheep, and have other uses for it.\" The Lord told him to cast it down. It became a serpent moving on the ground, and Musa turned and fled without looking back. \"Do not fear, O Musa; indeed I am with you, hearing and seeing\" [Q 20:46]. Then he was told to draw his hand back to his side, and it came out white and shining without any illness. Two signs: one from the earth, one from his own body.",
+     "ref": "Qur'an 20:17-23"
+    },
+    {
+     "en": "The mission was laid before him like a road at night: go to Pharaoh, who had rebelled; speak to him with gentle words; bring the signs to free the Children of Israel. Musa bowed and said, \"My Lord, expand for me my chest and ease for me my task and untie the knot from my tongue that they may understand my speech\" [Q 20:25-28]. He asked for a helper from his family: his brother Harun, who spoke more clearly. The Lord granted the request and gave them both a promise that would hold when the palace doors opened: \"Do not fear; indeed I am with you both, hearing and seeing\" [Q 20:46].",
+     "ref": "Qur'an 20:25-36, 20:44-46"
+    },
+    {
+     "en": "He turned back toward his family a different man. The road was the same desert, the nights were the same cold; but he was now a messenger, accompanied by a brother and by the command of God. The road to Pharaoh would be long, and the people he was going to rescue would spend many years learning how to be free. Yet in that moment on the mountain, with the fire behind him and the valley silent, Musa held everything a human being can be given: a voice that spoke with Allah, a name known in heaven, and a task that would define the rest of his life.",
+     "ref": "Qur'an 4:164; 19:51-52; 20:41"
     }
    ],
-   "words": 355,
-   "minutes": 2
+   "words": 649,
+   "minutes": 4
   },
   {
    "id": "musa-ch-05",
@@ -148,24 +188,40 @@
    "image": "/art/photos/hud-1.jpg",
    "paragraphs": [
     {
-     "en": "Musa and Harun walked into the court of Pharaoh, two men carrying a staff and a message. Pharaoh looked at this man who had been raised in his own palace and asked: “Did we not bring you up among us as a child, and you remained with us for many years of your life? And you did the deed you did — you are among the ungrateful.” Musa did not deny the past or pretend it had not happened. He answered: “I did it then, when I was of those who are astray. So I fled from you when I feared you, but my Lord granted me judgement and made me one of the messengers.” Then he turned to the charge that mattered: “This is a favour you reproach me with — that you have enslaved the Children of Israel.”",
-     "ref": "Qur'an 26:18-22"
+     "en": "The palace of Pharaoh opened its doors to two men with no soldiers behind them. Musa and Harun stood before the king of Egypt, whose word was the law of the land, and Musa said: \"We are the messengers of the Lord of the worlds. Send with us the Children of Israel\" [Q 26:16-17]. Pharaoh looked at this man who had been raised in his own house and asked, \"Did we not raise you among us as a child, and you remained among us for years of your life? And you did that deed of yours which you did, while you were one of the ungrateful?\" [Q 26:18-19]. He remembered the dead Egyptian. He had forgotten the mercy of Asiyah.",
+     "ref": "Qur'an 26:16-19"
     },
     {
-     "en": "Pharaoh changed the subject. “And what is the Lord of the worlds?” he asked. Musa answered: “The Lord of the heavens and the earth and what is between them, if you should be convinced.” Pharaoh accused him of madness. Musa went on: “Your Lord and the Lord of your first forefathers.” Pharaoh threatened to imprison him. Musa said: “Even if I brought you something clear?” The staff fell and became a serpent; the hand came out white. The court called him a magician and said he wished to drive them from their land.",
-     "ref": "Qur'an 26:23-35; 7:104-110"
+     "en": "Musa answered, \"I did it then, when I was of those who were astray. So I fled from you when I feared you; but my Lord has granted me judgment and made me one of the messengers\" [Q 26:20-21]. Then he held out the staff and the white hand. The courtiers recoiled. Pharaoh's chiefs whispered to one another, \"Indeed this is a learned magician, who wants to drive you out of your land by his magic\" [Q 26:34-35]. The king looked at the staff that moved and the hand that glowed and he did not bow. He turned instead to the strategy of all tyrants: deny the sign and call it a trick.",
+     "ref": "Qur'an 26:20-35"
     },
     {
-     "en": "Pharaoh gathered every skilled sorcerer in Egypt. He promised them wealth and nearness to himself. On the day of the contest, the magicians threw their ropes and staffs and the valley seemed alive with serpents. The Qur'an says Musa felt fear in himself — even a prophet feels doubt when the crowd turns against him — and Allah told him: “Throw your staff.” When he threw it, it swallowed what they had produced. The magicians knew their trade better than anyone in Egypt. This was not magic. They fell down in prostration and said: “We have believed in the Lord of all the worlds, the Lord of Musa and Harun.”",
-     "ref": "Qur'an 20:65-70; 26:46-48"
+     "en": "Pharaoh asked the question that comes from a throne: \"And who is the Lord of the worlds?\" Musa answered: \"The Lord of the heavens and the earth and whatever is between them, if you would be certain\" [Q 26:23-24]. Pharaoh turned to the audience around him: \"Do you not hear?\" Musa went on: \"Your Lord and the Lord of your first fathers.\" Pharaoh said to the court, \"Indeed your messenger who has been sent to you is mad\" [Q 26:26-27]. Musa answered him without heat: \"The Lord of the east and the west and whatever is between them, if you would use your reason.\" The argument was not about magic now. It was about who owned the world.",
+     "ref": "Qur'an 26:23-28"
     },
     {
-     "en": "Pharaoh threatened to cut off their hands and feet and crucify them. They answered: “We will never prefer you over what has come to us of clear proofs. So decree what you will decree. Indeed, you decree only concerning this worldly life.” They asked Allah to make them patient and to take them as Muslims. In one afternoon, the men hired to defend the lie became the witnesses of the truth. The contest was supposed to prove Pharaoh's power; it proved instead that power has a limit.",
-     "ref": "Qur'an 20:71-73"
+     "en": "The king did not want to debate. He wanted the question to disappear. He threatened Musa with prison if he took any god besides him, and Musa asked what he would say if he brought a clear proof. \"Then bring it,\" Pharaoh said, \"if you are one of the truthful\" [Q 26:29-31]. Musa cast down his staff, and it became a serpent, and the court saw it move. Then he drew out his hand and it was white to the onlookers. The palace stirred; the guards did not want to step between the king and the thing on the floor. The sign was clear, and still Pharaoh would not lower his head.",
+     "ref": "Qur'an 26:29-34"
+    },
+    {
+     "en": "He chose the oldest escape of the powerful: a contest. The magicians of Egypt were summoned from every district, the best in the land, and they came with ropes, staffs, and the confidence of men who had built their lives on the art of illusion. They asked for a prize and a public day. \"Have you come to us to turn us from what we found our fathers doing, and to have greatness in the land?\" Pharaoh said to Musa. \"We will not believe you even if you bring every sign.\" The stage was set; the people came out to watch; the magicians knew their lines.",
+     "ref": "Qur'an 20:56-59; 10:78"
+    },
+    {
+     "en": "On the day of the festival, the magicians threw their ropes and staffs, and the place moved with shapes that seemed alive. Musa felt a fear he did not hide from the Qur'an [Q 20:67]. The voice came to him: \"Do not fear; indeed you are the superior. Throw what is in your right hand; it will swallow up what they have made. What they have made is only a magician's trick, and the magician will not succeed wherever he may be\" [Q 20:68-69]. He threw the staff. The serpent of Musa opened its mouth and swallowed the illusions, one after another, until the floor was empty and the crowd was silent.",
+     "ref": "Qur'an 20:65-69; 26:43-48"
+    },
+    {
+     "en": "The magicians did not ask for their prize. They fell to the ground in prostration to the Lord of the worlds. \"We believe in the Lord of Musa and Harun,\" they said [Q 20:70]. Pharaoh rose from his throne, his face dark with fury. He threatened them with chains and crucifixion, and they answered: \"We will never prefer you over the clear proofs that have come to us and the One who created us. So decree what you will; you will only decree for this worldly life. Indeed we have believed in our Lord that He may forgive us our sins and the magic to which you compelled us; and Allah is better and more lasting\" [Q 20:72-73].",
+     "ref": "Qur'an 20:70-73"
+    },
+    {
+     "en": "The court had seen a man with no army, no palace, and no magic. It had seen the truth that power cannot silence: a sign that leaves the heart certain. The magicians walked out of the palace knowing what awaited them, and Musa walked out knowing that the confrontation had just begun. The plagues were coming, and with them the long argument between a king who called himself a god and a prophet who refused to bow. Yet the miracle of the day had been the magicians, not the serpent alone: they showed that even men trained to create illusions can recognise the light when it comes from God.",
+     "ref": "Qur'an 7:123-126; 26:49-51"
     }
    ],
-   "words": 430,
-   "minutes": 3
+   "words": 908,
+   "minutes": 6
   },
   {
    "id": "musa-ch-06",
@@ -178,20 +234,31 @@
    "image": "/art/photos/sea.jpg",
    "paragraphs": [
     {
-     "en": "After years of signs, plagues and stubborn refusal, Pharaoh's heart was sealed. The Qur'an describes the last wonders sent against Egypt — the flood, the locusts, the lice, the frogs and the blood — each one a warning, each one followed by a promise that was broken the moment relief came. Then Allah commanded Musa: “Travel by night with My servants; indeed, you will be pursued.” The Children of Israel left Egypt before dawn, and by the time the sun rose, the most powerful army in the world was behind them. Their joy at escaping became dread at the sight of a horizon filled with chariots.",
-     "ref": "Qur'an 44:23-24; 7:133-135"
+     "en": "Pharaoh did not let the people go. Nine signs followed one another through the fields and kitchens of Egypt: the flood, the locusts, the lice, the frogs, the blood; and the ruin of crops and the years of drought that the Qur'an records among the punishments of his people [Q 7:130-135; 17:101]. Each time the king's people ran to Musa and asked him to pray for relief. Each time they promised to believe and to free the Children of Israel. Each time the relief came and the promise was broken. The Qur'an says that when the punishment was lifted, they went back on their word.",
+     "ref": "Qur'an 7:130-135"
     },
     {
-     "en": "They reached the sea. Water ahead, an army behind. The people said: “Indeed, we are to be overtaken.” Musa said: “No! Indeed, my Lord is with me; He will guide me.” He did not know how. He had a staff, a command and a promise, and that was enough. Allah told him: “Strike the sea with your staff.” The sea split into walls of water, and a dry road opened between them. “And We parted the sea for them, and they crossed to the other side.” The wind, the tide and the dark water obeyed the One who had spoken from the fire.",
-     "ref": "Qur'an 26:60-63; 2:50"
+     "en": "The Qur'anic phrase for the signs is \"clear signs\" — nine of them. Some scholars count the nine as the plagues together with the staff and the hand; others list nine signs in Egypt and the sea [T]. What matters in the story is the rhythm. A people who could not be persuaded by reasoning were given sign after sign. Their daily bread was touched; the water they drank, the crop they harvested, their own bodies. The mercy of Allah in the warning was that it gave them room to change. The curse of Pharaoh's court was that every reprieve made it more certain it would never do so.",
+     "ref": "Qur'an 17:101-102"
     },
     {
-     "en": "Pharaoh's army followed onto the seabed. As the last Israelite reached the far shore, Allah commanded Musa to strike the sea again. The walls closed. Pharaoh, drowning, cried out: “I believe that there is no deity except Him whom the Children of Israel have believed in, and I am of the Muslims.” The answer came: “Now? But you had disobeyed before and were of the corrupters.” He had spent his life saying “I am the highest”; at the moment of death he tried to join the faith he had hunted. Allah saved his body, not his soul, as a sign for those who came after.",
-     "ref": "Qur'an 26:64-68; 10:90-92"
+     "en": "The signs ended and the night of departure came. Pharaoh's own house had felt the plagues, and when the Israelites left, he gathered his army and went after them. The Children of Israel went out in joy and terror at once. They carried their dough on their backs before it had leavened [T], and they took with them the ornaments of the Egyptians that the Qur'an mentions [Q 20:87]. Allah had commanded Musa to travel by night with His servants [Q 44:23]. Behind them, the dust of the army rose like a wall."
+    },
+    {
+     "en": "The miracle of the sea was not merely a path through water. It was a judgement on the difference between two kinds of leadership. Pharaoh led men by fear: he kept them at the building sites, took their children, and called himself a god. Musa led a people who were still learning to be free: he stood between the sea and the army and told them not to be afraid. \"Indeed, with me is my Lord; He will guide me\" [Q 26:62]. The words did not come from confidence in an army. Israel had none. They came from a man who knew the voice that had spoken to him in the valley of Tuwa was still speaking.",
+     "ref": "Qur'an 26:60-62"
+    },
+    {
+     "en": "The staff struck the water. The Qur'an says the sea opened into two mountains of water, each like a great firm mountain, and the people walked through on a dry path [Q 20:77-78; 26:63-66]. The believers went first, carrying their children, their cattle, and their doubts. When the last of them had reached the far shore, Pharaoh and his army entered the same path. The sea came back, and the king of Egypt died under the water he had claimed for his own. The Lord said: \"This day We will save you in your body that you may be a sign to those after you\" [Q 10:92]. Even in judgement, a sign was preserved for the world.",
+     "ref": "Qur'an 10:90-92"
+    },
+    {
+     "en": "On the far shore, the people looked back at the sea. The water had closed and the horizon was again only water. The sky was wide and empty. They had seen the greatest sign of their lives, and they had seen Pharaoh's helplessness at the edge of the tide. Musa gathered them under the sky and led them on. They would remember this night in songs and lessons for generations. But the journey was not finished; the hardest part of freedom was still ahead. A people can leave a tyrant's land and still carry his prison in their bones.",
+     "ref": "Qur'an 26:64-68; 2:50"
     }
    ],
-   "words": 314,
-   "minutes": 2
+   "words": 640,
+   "minutes": 4
   },
   {
    "id": "musa-ch-07",
@@ -204,24 +271,28 @@
    "image": "/art/photos/mountain.jpg",
    "paragraphs": [
     {
-     "en": "Allah appointed Musa thirty nights on Mount Sinai, and completed them with ten more — forty nights of communion in which the Tawrah was given. Before he left, Musa asked his brother Harun to take his place among the people and to put things right. Then he climbed the mountain and asked for the impossible: “My Lord, show me Yourself, that I may look at You.” The answer was a lesson for every human being who wants certainty on his own terms: “You will not see Me, but look at the mountain; if it remains in its place, then you will see Me.” When Allah revealed Himself to the mountain, it crumbled to dust, and Musa fell unconscious.",
-     "ref": "Qur'an 7:142-143; 2:92"
+     "en": "The wilderness that welcomed them was not a garden. It was stone, thorn-bush, and heat, stretching between the sea and the mountains. The people who had walked through the sea began to grumble almost at once. They ran out of water. They complained about the food they had left behind in Egypt, remembering the cucumbers, the melons, the lentils, and the onions as if the years of slavery had been a feast [Q 2:61]. The Qur'an records their complaints without flinching. Freedom brought hunger, and hunger made the old chains look comfortable.",
+     "ref": "Qur'an 2:57, 2:61"
     },
     {
-     "en": "When he woke, Musa said: “Exalted are You. I turn to You in repentance, and I am the first of the believers.” He descended with the tablets, carrying guidance and mercy — and found a scene he had not imagined. While he was gone, a man named al-Samiri had gathered the people's gold and fashioned a calf that gave off a lowing sound. “This is your god and the god of Musa,” he told them, “but he has forgotten.” A crowd who had seen the sea split now bowed to a piece of metal they had just melted themselves. Harun had stood in front of them and warned them, but they had overruled him and almost killed him.",
-     "ref": "Qur'an 20:85-91; 7:150"
+     "en": "Allah sent them water. Musa was told to strike a rock with his staff, and twelve springs gushed from it, one for each tribe of Israel, so that every family had a stream it could call its own [Q 7:160; 2:60]. Then the Qur'an says that manna and quail came down for them: small food, enough for the day, and the people were told to eat of the good things provided and not transgress. The text notes that they did not wrong Allah by their complaining; they wronged themselves [Q 2:57]. The manna could have taught them contentment. Instead it became another thing to be bored of.",
+     "ref": "Qur'an 2:57, 7:160-161"
     },
     {
-     "en": "Musa returned furious and sorrowful. He seized his brother by the head and dragged him forward; Harun said: “O son of my mother, the people overpowered me and almost killed me. So let not the enemies gloat over me, and do not include me among the wrongdoing people.” Musa understood, and prayed for his brother's forgiveness. Then he confronted al-Samiri and pronounced his punishment. The calf was burned and scattered into the sea. The golden god could not answer for itself, could not punish its enemies, could not even keep its own pieces together.",
-     "ref": "Qur'an 7:150-151; 20:94-97"
+     "en": "In the shade of the mountains, Musa climbed to receive the tablets. The people waited below with the water and the food that arrived each morning without their labour. This was a time of grace: their clothes did not wear out, the cloud gave them shade from the sun, and the sign of the two springs was still visible in the rock [Q 2:57]. But down in the camp, the people were looking at the gold they had carried from Egypt. They remembered the ornaments the Egyptians had given them as they left. Their hands were free; their hearts were already reaching backward.",
+     "ref": "Qur'an 20:80-82, 7:160"
     },
     {
-     "en": "But the story does not end with destruction. Musa placed the tablets down, went back up the mountain, and asked for something greater than justice: “My Lord, forgive me and my brother, and admit us into Your mercy, for You are the most merciful of the merciful.” Allah answered: “My mercy encompasses all things.” The people who had worshipped the calf were given a way back. The point of the story is not that they were weak; it is that the One they had sinned against was still more willing to pardon than they were to repent.",
-     "ref": "Qur'an 7:151-156"
+     "en": "The Qur'an gives a picture of this people that is both tender and severe. They were the children of Ibrahim, chosen to carry the next stage of revelation, delivered from a king who slaughtered their sons, and fed from the sky. They were also the people who had forgotten quickly. When they passed by a group of people worshipping idols, they asked Musa to make them a god like theirs. He answered: \"You are a foolish people. Indeed, these are destroyed and whatever they are doing is in vain\" [Q 7:138-139]. The memory of deliverance was not the same as the habit of faith. The habits of the heart took longer to change than the politics of Egypt.",
+     "ref": "Qur'an 7:138-141"
+    },
+    {
+     "en": "Allah had taken the Children of Israel across the sea, given them shade, water, and bread, and brought them to the foot of the mountain. Here Musa received the covenant, the tablets, and the revelation that would shape a people and a law. The Arabic Qur'an calls the mountain al-Tur and says that Allah raised it above them like a canopy [Q 7:171]. The moment was immense and terrifying. They heard the thunder of the mountain and the voice of Musa telling them to hold what he brought with strength [Q 2:63]. The blessing was complete. What came next would show what is in the human heart when the messenger goes up the mountain and the law is out of sight.",
+     "ref": "Qur'an 2:63; 7:171; 2:53"
     }
    ],
-   "words": 427,
-   "minutes": 3
+   "words": 541,
+   "minutes": 4
   },
   {
    "id": "musa-ch-08",
@@ -234,20 +305,31 @@
    "image": "/art/photos/dunes.jpg",
    "paragraphs": [
     {
-     "en": "The road from Sinai led north to the land Allah had promised to the descendants of Ibrahim. Musa sent twelve men to inspect it. They returned with grapes so large they carried them on a pole between two of them, and with a report that split the camp: the land was good, but the people there were giants, and their cities were fortified. “We will never enter it,” the majority said, “so go, you and your Lord, and fight. We are staying here.” They had watched the sea open, and now they refused to cross a new border because the odds looked bad.",
-     "ref": "Qur'an 5:22-24"
+     "en": "The spies went up from the wilderness and walked through the hills of the Holy Land. They saw ripe grapes so large they had to be carried on a pole between two men, they saw fields and springs, and they saw cities with high walls and strong people [Q 5:22-23]. When they returned to the camp, ten of them gave a report full of fear, spreading the size of the enemy's cities and the height of their walls through the tents. Only two men, among them Yusha ibn Nun [T], spoke of trust: \"Enter upon them through the gate, for when you have entered it, you will be conquerors. And put your trust in Allah if you are believers\" [Q 5:23].",
+     "ref": "Qur'an 5:20-24"
     },
     {
-     "en": "Only two men urged them to trust Allah: “Enter it by the gate, and when you enter it, you will be victorious.” Musa cried out in despair: “My Lord, I have no control over anyone except myself and my brother, so part us from the wrongdoing people.” The sentence that follows is one of the harshest in the Qur'an: “So it is forbidden to them for forty years, and they will wander in the earth. So do not grieve over the corrupting people.” The generation that had left Egypt would not see the land. Their children would. Sometimes the promise is delayed not because Allah is absent, but because the ones who are meant to receive it are not yet ready.",
+     "en": "The people looked at the two men and answered with the phrase that has echoed through the history of every hesitant community: \"O Musa, indeed we will never enter it as long as they are in it. So go, you and your Lord, and fight. Indeed we, right here, are sitting\" [Q 5:24]. They had crossed the sea, seen the plagues of Egypt, drunk from the twelve springs, and eaten the manna from the sky. Now they sat in the dust and informed a prophet of God that the fight was not theirs. The moment captured the difference between being saved and being converted.",
+     "ref": "Qur'an 5:24"
+    },
+    {
+     "en": "Musa turned to his Lord in grief and called out: The Qur'an gives his words: \"I possess control over no one except myself and my brother, so separate us from the wrongdoing people\" [Q 5:25]. The answer came: \"Indeed, it [the holy land] is forbidden to them for forty years; so they will be wandering throughout the land. And do not grieve for the defiantly disobedient people\" [Q 5:26]. The punishment was not a curse that fell from nowhere; it was the fruit of their own refusal. Forty years is a long time to walk in circles, long enough for a generation to learn that a land of promise must be entered with trust.",
      "ref": "Qur'an 5:25-26"
     },
     {
-     "en": "Yet the desert years were not empty. Allah shaded them with a cloud, sent down manna and quails, and brought water from a rock when Musa struck it with his staff. Twelve springs flowed, one for each tribe, so that no family had to fight for its share. These were not rewards for obedience — the people kept complaining and asking for the onions and lentils of Egypt — but gifts for a community that was still being formed. The Qur'an calls the desert a place of testing, and the whole of humanity's relationship with Moses a warning against nostalgia: the past always looks easier than the promise ahead.",
-     "ref": "Qur'an 2:57-60; 7:160"
+     "en": "What happened in those forty years? The Qur'an says they wandered. The stories of the tradition say that Musa and Harun remained with them, guiding, praying, waiting [T]. A generation that had spoken of returning to Egypt would pass away in the wilderness; their children would be the ones to enter the land. The delay was a mercy disguised as a punishment: the people of the camp had been shaped by slavery, and the land required builders, not complainers. In the wilderness, Musa would meet a servant of God by the meeting of the two seas, and in the wilderness his people would learn the law.",
+     "ref": "Qur'an 18:60-82"
+    },
+    {
+     "en": "The death of Harun came during those long years. The reports say that he passed away before Musa, and that Musa's grief for his brother was a grief that even a prophet carried [T]. Harun had been the tongue of his brother, the calm presence who could say \"O son of my mother\" when the price of anger was too high. Now Musa led the people without him. He who had asked for a helper from his family had to go on without the one he had asked for. The road to the border of the Holy Land stretched on ahead of him, stone by stone."
+    },
+    {
+     "en": "The land was called al-Sham, and the people were called to rise. From the first refusal in the desert to the final command, the Promised Land was not taken by the generation that left Egypt. It was taken by a people who had learned to listen. When the time came, the leaders who carried the ark and the law would go forward. Musa himself would look at the land from the edge of the hills, not with an army, but with patience. The Qur'an says that Allah chose him above the worlds at that time and spoke to him [Q 7:144; 20:13].",
+     "ref": "Qur'an 7:144, 20:13"
     }
    ],
-   "words": 333,
-   "minutes": 2
+   "words": 653,
+   "minutes": 5
   },
   {
    "id": "musa-ch-09",
@@ -260,24 +342,32 @@
    "image": "/art/photos/sea.jpg",
    "paragraphs": [
     {
-     "en": "The Qur'an tells of a journey that is not about politics or power at all. Musa said to his servant: “I will not cease until I reach the junction of the two seas, even if it takes me a very long time.” When they reached the meeting place, they forgot their fish, and it slipped into the sea. The servant was astonished; Musa understood the fish was a sign, and they turned back until they found a servant of Allah. Allah calls him “a servant from among Our servants to whom We had given mercy and knowledge.” Tradition names him al-Khidr [T].",
-     "ref": "Qur'an 18:60-65"
+     "en": "The Qur'an tells the story of Musa's journey to the meeting of the two seas with a strange, quiet opening. Musa said to his young servant: \"I will not cease until I reach the junction of the two seas, even if I must continue for ages\" [Q 18:60]. There was no political crisis, no angry king, no hungry camp in the verse. Musa was a prophet, a man who spoke with God, and yet he was told that there was a servant more knowledgeable than him. The journey began because he was willing to travel in order to learn.",
+     "ref": "Qur'an 18:60-61"
     },
     {
-     "en": "The servant agreed to let Musa follow, on one condition: “You will not be able to bear with me. And how could you be patient with what you have not encompassed in knowledge?” Musa promised to obey and not ask. Then they boarded a boat and the man made a hole in it. They passed a young boy and the man killed him. They came to a village whose people refused them hospitality, and the man rebuilt a wall that was about to collapse. Musa objected all three times, and each time the teacher reminded him of his promise.",
-     "ref": "Qur'an 18:66-76"
+     "en": "They took a fish with them for their meal. When they reached the junction of the two seas, they rested, and the fish slipped out of its basket and made its way into the water. The servant forgot to mention it until they had walked on, hungry and tired. \"Did you see when we took refuge on the rock?\" he said. \"Indeed I forgot the fish, and none made me forget to remember it except Satan, and it took its way into the sea, astonishingly\" [Q 18:63]. Musa recognized the sign: \"That is what we were seeking.\" They turned back, following their own footprints in the sand.",
+     "ref": "Qur'an 18:61-64"
     },
     {
-     "en": "At the end, the truth was revealed. The boat belonged to poor men who worked at sea; a king was taking every boat by force, so the damage preserved their livelihood. The parents of the boy were believers, and the child, if he had lived, would have driven them into arrogance and unbelief; Allah would replace him with a better son. The wall belonged to two orphans whose father had been righteous and whose treasure was buried beneath it; Allah kept it for the day they would reach maturity. Each act that looked cruel was mercy in a longer story.",
-     "ref": "Qur'an 18:79-82"
+     "en": "On the rock above the water, they found a servant of Allah. The Qur'an does not name him; the tradition calls him al-Khidr [T]. Allah had taught him a knowledge that did not come from books. Musa greeted him, and the servant asked, \"How can you be patient about that which you do not encompass in knowledge?\" Musa said, \"You will find me, if Allah wills, patient, and I will not disobey you in any matter\" [Q 18:67-69]. They set out together with a condition: the servant would explain nothing until the proper time came. The path would be strange, and Musa's patience would be tried again and again.",
+     "ref": "Qur'an 18:65-70"
     },
     {
-     "en": "The point is not that Musa was foolish. He was one of the greatest prophets, and he was the one who spoke with Allah. The point is that human sight is short. The teacher's knowledge came from “Our presence” — a direct gift — and Musa's law would always be a law for people who must act without seeing the end. The story gives every believer the same discipline: judge by the revealed command, not by the small piece of the picture that happens to be in front of you.",
-     "ref": "Qur'an 18:71-82"
+     "en": "They boarded a boat and the servant made a hole in its side. Musa forgot his promise at once: \"Have you made a hole in it to drown its people? You have certainly done a grave thing.\" The servant answered, \"Did I not say that you could not be patient with me?\" Musa apologised and asked not to be held to account [Q 18:71-73]. They went on. In a village they met a young boy; the servant took his life, and Musa cried out at what the servant had done. The servant answered gently: \"Did I not tell you that you could not be patient with me?\" The third time, they came to a wall in a town that was about to fall down, and the servant repaired it until it stood straight.",
+     "ref": "Qur'an 18:71-77"
+    },
+    {
+     "en": "The journey ended at the third act. \"This is the parting between me and you,\" the servant said. \"I will inform you of the interpretation of that about which you could not have patience\" [Q 18:78]. The boat belonged to poor men working on the sea, and there was a king behind them seizing every sound boat; the hole had saved them from the king [Q 18:79]. The boy's parents were believers, and Allah knew the child would grow into harm; a pure child would be granted to them in his place [Q 18:80-81]. The wall belonged to two orphaned boys in the town, and under it lay a treasure left by their righteous father; their Lord willed that they should reach maturity and bring it out as a mercy [Q 18:82].",
+     "ref": "Qur'an 18:78-82"
+    },
+    {
+     "en": "Musa walked away from the meeting with a lesson written on the very rock of his certainty. The world is not what it seems. A wound can hide a rescue; a death can hide a mercy; a wall can guard an inheritance. The prophet who spoke with Allah had been taught to follow someone who understood a layer of the unseen that his own vast knowledge could not reach. He did not lose his rank by learning from another servant of God. He showed that faith is not the refusal to ask questions, but the trust that allows us to be taught.",
+     "ref": "Qur'an 18:60-82; 2:216"
     }
    ],
-   "words": 391,
-   "minutes": 3
+   "words": 682,
+   "minutes": 5
   },
   {
    "id": "musa-ch-10",
@@ -290,23 +380,535 @@
    "image": "/art/photos/stars.jpg",
    "paragraphs": [
     {
-     "en": "The Qur'an honours Musa above every prophet in the frequency of his name. It calls him “the one who spoke to Allah”, the one whom Allah brought near. It mentions the Tawrah, his book and his law, and says that in him the Children of Israel were given a messenger and a mercy. The Prophet Muhammad ﷺ met him on the night of the Night Journey in the sixth heaven and found him “dark-browed, tall and well built.” When the Prophet returned from his audience with Allah with fifty prayers, it was Musa who told him again and again to go back and ask for fewer, until the number reached five. He had once received a law on a mountain; he understood what a burden revelation can place on a community.",
-     "ref": "Qur'an 19:51-53; 20:11-13; Bukhari 349, Muslim 162"
+     "en": "The last chapter of Musa's story is written in the soil of the wilderness, which has swallowed so much of the history of the prophets. After the years of wandering, the Children of Israel came to the edge of the land. The Qur'an says the land was forbidden to that generation for forty years [Q 5:26]. Musa led them to the border, gave them the law, and continued to bear their complaints as a father bears the weight of a large household. The man who had confronted Pharaoh in his palace now spent his strength keeping a people from falling into themselves.",
+     "ref": "Qur'an 5:20-26; 7:160-162"
     },
     {
-     "en": "The Qur'an is also honest about the cost of his calling. His people questioned his speech from the beginning, asked to see Allah, worshipped the calf, refused the land and said: “O Musa, we will not believe you until we see Allah with our own eyes.” He bore all of it, and he kept interceding for them. When he died — tradition places his death east of the Jordan, and the Qur'an does not describe it [T] — he was buried in a land he had seen but never entered. The messenger who had parted the sea could not part the boundary of another people's promise.",
-     "ref": "Qur'an 2:55; 5:26"
+     "en": "Harun had died on the way, and Musa carried the grief alone. The reports of the tradition say that when the angel of death came to Musa, the prophet asked for time to live a little longer, and that a stone was given to measure the span; the reports differ, and the details belong to the unseen [T]. What the Qur'an testifies is simpler and greater: \"And mention in the Book, Musa. Indeed he was chosen, and he was a messenger and a prophet. We called him from the right side of the Mount and brought him near in communion\" [Q 19:51-52]. A man who walked with God and stood before kings went to his Lord as one called to return.",
+     "ref": "Qur'an 19:51-53"
     },
     {
-     "en": "What remains is not a grave. It is the pattern of a life: a child saved from a river, a prince who chose his conscience, a shepherd with a staff, a prophet before a tyrant, a leader in the desert, and a teacher who learned that knowledge has levels. The sea closed behind him and opened before him, and the same hand is still over the small lives of people who are told their circumstances cannot be changed. The Qur'an says of him: “And mention in the Book Moses. Indeed, he was a chosen one, a messenger and a prophet. And We called him from the right side of the mountain and brought him near in communion.” Nearness is the highest thing the story offers, and it is offered to every reader who turns toward the voice in the fire.",
-     "ref": "Qur'an 19:51-52"
+     "en": "The Prophet Muhammad would speak of Musa with a tenderness that is easy to miss. During the Night Journey, the Prophet was received by the earlier prophets and greeted Musa among them [H]. When the Prophet visited Madinah, he found the Jews fasting on Ashura and asked them why. They said, \"This is the day Allah saved Musa\"; the Prophet said to his companions, \"You are closer to Musa than they are,\" and he fasted the day [H: Sahih al-Bukhari]. Musa enters the daily life of Islam through prayer and through the fast.",
+     "ref": "Qur'an 4:163-164; Sahih al-Bukhari [H]"
+    },
+    {
+     "en": "The Qur'an mentions Musa more than any other prophet. His staff, his hand, the sea, the mountain, the calf, the wilderness, and the servant by the sea recur through the surahs like a melody. He is one of the five messengers of firm resolve [Q 46:35], the kalim of Allah, the one who spoke directly with his Lord [Q 4:164]. His life is a complete arc: a child in a basket, a fugitive, a shepherd, a man caught in the fire of revelation, a defender of slaves, a lawgiver, and a patient leader of a stubborn people. The story of Islam includes him in its deepest foundations.",
+     "ref": "Qur'an 4:164; 46:35; 2:53"
+    },
+    {
+     "en": "The witnesses to his death were the stones of the hills and the people who remained. When the news spread that Musa had passed, his community had already been given the Law and the promise of the land. The Qur'an does not record the place of his grave; it tells us that he lived well, believed firmly, and left a Book whose light did not die. The questions that remain — his age at death, the length of his wandering, the name of the servant, the exact place of his burial — belong to the scholars and to Allah. The story itself is clear, and it has been read for thousands of years by people trying to be brave.",
+     "ref": "Qur'an 2:53; 6:84"
+    },
+    {
+     "en": "We end where his life begins: at the river. A mother puts a child into the water and trusts the One she cannot see. The river carries him to a palace, the palace leads him to a desert, the desert leads him to a fire, and the fire gives him a message that would shake an empire. He lived long enough to see the words of his Lord come true. Tradition places his grave in the land he had walked toward for forty years [T]. And in the quiet of every generation, people still hear the echo of the command at Tuwa: \"O Musa, indeed I am Allah, there is no deity except Me, so worship Me and establish prayer for My remembrance\" [Q 20:14].",
+     "ref": "Qur'an 20:11-14"
     }
    ],
-   "words": 377,
-   "minutes": 3
+   "words": 667,
+   "minutes": 5
   },
   {
    "id": "musa-extra-11",
+   "title": "The Cradle on the Nile",
+   "titleAr": "",
+   "summary": "Under a decree of death, a Hebrew mother seals her infant into a basket and trusts the river — and the river carries him to the daughter of the man hunting him.",
+   "summaryAr": "",
+   "scene": "spring",
+   "ambience": "water",
+   "image": "/art/photos/spring.jpg",
+   "paragraphs": [
+    {
+     "en": "The edict went out from the palace to the villages along the river: every male child born to the Children of Israel must be put to death. The soldiers came at dawn, moving between the mud-brick houses, their spears catching the first light. Pharaoh had been warned by a dream that a child would be born among his slaves who would pull down his throne [T], and his answer to the dream was to drown the future in the cradle. The Nile turned into a highway for the executioners. The mothers learned to hide their pregnancies under loose wraps and to listen for the boots of the guards on the village paths.",
+     "ar": ""
+    },
+    {
+     "en": "In one of those houses, a woman gave birth to a son. The Qur'an does not name her; she is simply the mother of Musa, and the text gives her something greater than a name. It gives her a promise. Allah inspired her: \"Suckle him; but when you fear for him, cast him into the river and do not fear and do not grieve. Indeed, We will return him to you and will make him one of the messengers\" [Q 28:7]. She held her son in the quiet hours and listened to the river beyond the wall. The promise asked of her the one thing no mother can give: to place her child in the hands of the unseen.",
+     "ar": ""
+    },
+    {
+     "en": "She built a small ark of papyrus. Her hands sealed the reeds with tar and lined the box with soft cloth. When the morning came for the soldiers to search the lane, she wrapped her child, laid him in the basket, and walked down to the bank. The water was brown and slow. She set the box on the surface and gave it a push. The river took it and turned it in the current. She stood at the edge watching until the basket became a speck of reed, and the Qur'an says her heart became almost empty, and she would have spoken of it if Allah had not strengthened her heart so she could remain among the believers [Q 28:10].",
+     "ar": ""
+    },
+    {
+     "en": "Her daughter followed at a distance, keeping the basket in sight along the green bank. She was a girl walking alone beside the great river, stepping over roots and irrigation ditches, pretending to gather reeds. The basket floated past the fields, past the ferrymen, past the temples of the gods, and entered the great bend where the palace gardens came down to the water. The girl stopped behind a palm and watched. She saw the servants of Pharaoh walking along the terrace. She saw them pointing at the box caught among the lilies. She saw a woman in fine linen step forward and kneel on the stone edge.",
+     "ar": ""
+    },
+    {
+     "en": "The servants lifted the basket from the water and opened it. Inside lay a child, awake and quiet. Asiyah, the wife of Pharaoh, looked at him and did not see a Hebrew child, or a criminal, or a danger to the state. She saw only a child, and she loved him with a suddenness that must have come from Allah. \"A comfort of the eye for me and for you,\" she said to Pharaoh. \"Do not kill him; perhaps he may benefit us, or we may adopt him as a son\" [Q 28:9]. The Qur'an adds that they did not perceive what was to come.",
+     "ar": ""
+    },
+    {
+     "en": "Suckling became a problem. The palace women brought nurse after nurse, and the child refused them all. He turned away from each of them and cried until the chamberlains were at a loss. The girl by the palace gate saw her chance. She came forward with a small bow and said to the steward, \"Shall I direct you to a household who will bring him up for you and will be sincere in their care?\" [Q 28:12]. The steward was relieved to find a local family. The girl led the palace servants back along the river path to her own door.",
+     "ar": ""
+    },
+    {
+     "en": "The mother opened the door to the guards and then to her son. She put him to her breast, and the crying stopped. The servants nodded: this was the right nurse. The palace promised her a wage and protection, and she nursed the child of the promise in her own house with the seal of Pharaoh on the contract. The river had carried her son away and the river had brought him back. The mother who had placed her infant in a box of reeds was now paid to raise him. She did not know how long she would be allowed to keep him.",
+     "ar": ""
+    },
+    {
+     "en": "When the child had been weaned, the mother walked him back to the palace gardens. She handed him over to the women of the court, and the doors closed behind him. The Qur'an says the Lord restored Musa to his mother so that her eyes might be cooled, that she would not grieve, and that she might know the promise of Allah was true — though most of the people did not know [Q 28:13]. The boy grew up inside the walls of the palace, with the same river flowing past the windows. His mother had given him a second birth: she had trusted the command that asked the impossible, and the child lived.",
+     "ar": ""
+    }
+   ],
+   "words": 884,
+   "minutes": 6,
+   "extra": true,
+   "quranRefs": [
+    "28:6-13",
+    "20:38-40"
+   ],
+   "sourceNote": "Qur'an 28:6-13; 20:38-40. Reports of Pharaoh's dream and the details of the basket come from qasas tradition [T]; the Qur'an account is followed wherever it speaks."
+  },
+  {
+   "id": "musa-extra-12",
+   "title": "The Blow and the Flight",
+   "titleAr": "",
+   "summary": "A young prince raised in Pharaoh's house steps into the street, tries to stop a quarrel, and in one rash moment becomes a fugitive carrying only a prayer for safety.",
+   "summaryAr": "",
+   "scene": "desert",
+   "ambience": "wind",
+   "image": "/art/photos/desert.jpg",
+   "paragraphs": [
+    {
+     "en": "The palace made a place for Musa at Pharaoh's table, but it never taught him to forget his people. When he had grown, Allah gave him wisdom and knowledge [Q 28:14]. He walked through the city of Memphis and saw the labor gangs and heard the Hebrew whispers. One afternoon, at the hour when the streets are empty of officials and full of servants, he went out to the market. Ahead of him there was a scuffle in a narrow lane. Two men were pressing at each other in the dust: one from the Children of Israel, the other a man of the oppressors. The Israelite called his name.",
+     "ar": ""
+    },
+    {
+     "en": "Musa stepped between them. He did not reach for a weapon; he had none. He did not plan to kill; he wanted the quarrel stopped. He struck the Egyptian a blow with his fist, and the man collapsed. Musa knelt in the dust and looked at what he had done. The Qur'an says: \"This is from the work of Satan; indeed he is a clear, misleading enemy\" [Q 28:15]. The palace taught a man to command; the street taught him his own weakness. He prayed in the silence of the lane: \"My Lord, indeed I have wronged myself, so forgive me.\" And Allah forgave him [Q 28:16].",
+     "ar": ""
+    },
+    {
+     "en": "A man had died because a prince from the palace had lost control. The family of the dead man would demand blood, and the law of Egypt did not exempt the adopted son of Pharaoh. Musa left the lane and did not go back to the palace. It is said that he hid among the houses for a day and a night, watching the gates. The Qur'an does not dwell on his fear; it records his prayer and the mercy that answered it. Then the morning came with another test. He was walking in a place where he should not have been, and he saw the same Israelite fighting with another man. The man called for help again.",
+     "ar": ""
+    },
+    {
+     "en": "The Israelite looked at Musa and said, \"Do you intend to kill me as you killed the man yesterday?\" [Q 28:19]. The words were loud enough to be heard. Musa understood that the peace of the city had been broken for good. He withdrew his hand and turned away, calling his Lord to protect him from the wrongdoing people. Before nightfall a man came running from the far end of the city — the Qur'an does not name him, though tradition remembers his warning [T]. \"O Musa,\" he said, \"the chiefs are taking counsel about you to kill you, so get out; indeed I am to you a sincere adviser\" [Q 28:20].",
+     "ar": ""
+    },
+    {
+     "en": "Musa went out of the city at night. He took the road south and then east, away from the river and into the Sinai. The road was not a trader's road; it was the edge of the desert, where the paths were faint and the wells were far apart. He had no horse, no guide, and no plan beyond the next morning. The Qur'an says that he said, \"My Lord, save me from the wrongdoing people\" [Q 28:21]. Then he walked. The sand was cold at night and the rocks were black under the stars. Behind him the palace of Egypt kept its lamps burning; ahead of him a country whose name he had only heard in caravans.",
+     "ar": ""
+    },
+    {
+     "en": "When he reached the land of Madyan, he sat in the shade of a tree by a well. A crowd of shepherds had gathered to water their flocks; the men pushed and called to each other, their buckets splashing. Two young women stood at the edge with their sheep. They did not push forward. Musa asked why they did not water their animals, and they told him that they waited until the men had gone because their father was old and they had no brother. They spoke with the directness of people who worked every day and did not waste words.",
+     "ar": ""
+    },
+    {
+     "en": "Musa got up and went to the well. He pushed through to the water, filled the heavy bucket, and carried it to the two flocks. He did it without asking for thanks, and when the job was done he did not stay to talk to the sisters. He went back to the shade and sat down. Then the tired fugitive from Egypt, who had been raised in a palace and had killed a man, prayed the prayer of a servant with nothing to offer: \"My Lord, indeed I am in need of whatever good You would send down to me\" [Q 28:24]. The shepherds finished and left. The shadow shortened. He waited.",
+     "ar": ""
+    }
+   ],
+   "words": 777,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "28:15-23",
+    "28:14-16",
+    "16:119"
+   ],
+   "sourceNote": "Qur'an 28:14-23; story details follow the Qur'an closely. Reports on the warning of the man in Madyan's approach and the desert route are from Ibn Kathir and Qisas tradition [T]."
+  },
+  {
+   "id": "musa-extra-13",
+   "title": "The Valley of Tuwa",
+   "titleAr": "",
+   "summary": "On a cold night on the road to Egypt, a fire on the mountain calls a shepherd by name, and the ground itself becomes sacred.",
+   "summaryAr": "",
+   "scene": "fire",
+   "ambience": "fire",
+   "image": "/art/photos/fire.jpg",
+   "paragraphs": [
+    {
+     "en": "The road from Madyan to Egypt runs through the land of the Bedouin and the edges of the Sinai. Musa travelled with his family after the years of service were complete. They walked in the cool of the evening, and when the sun dropped behind the mountains the desert became very large. It was on a night like this that he saw the fire. It was not close; it burned on the side of the mountain in a steady gold that did not waver or smoke. He stopped his family and told them to wait: \"I have perceived a fire; perhaps I will bring you a torch from it or find some guidance at the fire\" [Q 20:10].",
+     "ar": ""
+    },
+    {
+     "en": "He climbed toward the light. When he reached the edge of the valley, a voice called to him: \"O Musa, I am your Lord, so remove your sandals; indeed you are in the sacred valley of Tuwa\" [Q 20:11-12]. The valley was not a temple or a building; it was earth and stone and night air, made holy because Allah was speaking there. The command came to remove his sandals, for the ground itself was sacred. The voice told him that he had been chosen, that he should listen to what was revealed: \"Indeed, I am Allah; there is no deity except Me, so worship Me and establish prayer for My remembrance\" [Q 20:13-14].",
+     "ar": ""
+    },
+    {
+     "en": "Then the Lord asked him about the staff in his right hand. Musa answered, \"It is my staff; I lean upon it, and I beat down leaves with it for my sheep, and I have other uses for it\" [Q 20:18]. The answer was simple, the answer of a shepherd who had not yet learned that a shepherd's tool could divide a sea. The voice told him to throw it down. When it fell, it moved like a living serpent, and Musa turned and went away in a hurry. But the call was not a punishment: \"Do not fear, O Musa; indeed I am with you, hearing and seeing\" [Q 20:46]. He was told to return and take it up; it would become a staff again.",
+     "ar": ""
+    },
+    {
+     "en": "Then he was told to press his hand against his side and draw it out. It came out white and shining without any illness, another sign. The Qur'an says that these were two of the greater signs, to be shown to Pharaoh [Q 20:22-23]. The man who had left Madyan with a family and a few sheep was being given the instruments of a prophet. The staff and the hand were not weapons in the hands of a soldier; they were signs in the hands of a shepherd. The Lord of the heavens and the earth was asking Musa to go back to the palace he had fled and speak to the king who had ordered his death.",
+     "ar": ""
+    },
+    {
+     "en": "Musa answered with the honesty of a man who knew his own fear. He did not feel ready. He asked Allah to expand his chest and ease his task and untie the knot from his tongue so that people could understand his speech [Q 20:25-28]. He asked for a helper from his family: Harun, his brother, who was more eloquent than he was. He did not want to stand alone. The Lord not only granted the request; He gave them both the command to remember Him and promised: \"Indeed I am with you both, hearing and seeing\" [Q 20:46].",
+     "ar": ""
+    },
+    {
+     "en": "Then came the hardest instruction, framed with surprising gentleness: \"Go, both of you, to Pharaoh. Indeed, he has transgressed. But speak to him a gentle word; perhaps he will remember or fear\" [Q 20:43-44]. Musa and his brother were to approach the man whose soldiers had killed their people, whose throne had tried to extinguish them, and speak with softness. The mission was not a war cry. It was an invitation. The Lord promised that Pharaoh would not be left with the last word; the signs had been placed in their hands for the contest to come.",
+     "ar": ""
+    },
+    {
+     "en": "The fire on the mountain burned on in the dark. Musa came down from the mountain toward his family. He carried the memory of the voice in his chest. Ahead lay Egypt, the river, the palace, and Pharaoh. The valley of Tuwa was behind him; the command was in front. He had gone to the mountain as a tired traveller and came down as a man who had been called by name. The rest of his life would be the unfolding of what he heard that night. The God who spoke in the fire would walk him through the sea.",
+     "ar": ""
+    }
+   ],
+   "words": 772,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "20:9-48",
+    "27:7-12",
+    "28:29-35"
+   ],
+   "sourceNote": "Qur'an 20:9-48; 27:7-12; 28:29-35. Reports on the location of the valley and details of the staff are from tafsir and qasas tradition [T]."
+  },
+  {
+   "id": "musa-extra-14",
+   "title": "The Court of the Magicians",
+   "titleAr": "",
+   "summary": "Two brothers walk into the throne room of Pharaoh, and a contest between illusions and clear signs ends with the magicians of Egypt bowing to the Lord of the worlds.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "courtyard",
+   "image": "/art/photos/palace.jpg",
+   "paragraphs": [
+    {
+     "en": "Musa and Harun walked into the court of Pharaoh with no weapons and no escort. The room was long and cool, with columns painted like papyrus stalks and a throne raised on steps of black stone. The king looked down at the two men from Madyan and recognized the one who had grown up in his house. Musa spoke first: \"We are the messengers of the Lord of the worlds, that you should release the Children of Israel to us\" [Q 26:16-17]. The court went quiet. Pharaoh leaned forward and reminded him of the past: the palace, the years of comfort, the dead Egyptian.",
+     "ar": ""
+    },
+    {
+     "en": "Musa answered without flinching: \"I did it then while I was of those astray, and I fled from you when I feared you. But my Lord has granted me judgment and made me one of the messengers. And is that a favour which you reproach me with — that you have enslaved the Children of Israel?\" [Q 26:20-22]. The answer cut through the court's politeness. Pharaoh had meant the palace years as a debt; Musa showed that the debt was Israel's enslavement. Then Pharaoh asked the real question: \"And what is the Lord of the worlds?\" Musa said: \"The Lord of the heavens and the earth and whatever is between them, if you would be certain\" [Q 26:23-24].",
+     "ar": ""
+    },
+    {
+     "en": "The courtiers looked from Musa to the throne and back. Pharaoh turned to them with an awkward laugh: \"Do you not hear?\" Musa went on, \"Your Lord and the Lord of your former fathers.\" Pharaoh said to the chamberlains, \"Indeed, your messenger who has been sent to you is mad.\" Musa answered: \"The Lord of the east and the west and what is between them, if you would reason\" [Q 26:25-28]. The debate was not about a local deity or a family cult. The prophet was telling a king that his throne stood inside a world he did not make and would not rule forever.",
+     "ar": ""
+    },
+    {
+     "en": "The king's argument exhausted itself. He fell back on power. \"If you take a god other than me, I will surely place you among those imprisoned,\" he said. Musa replied, \"Even if I bring you a clear proof?\" Pharaoh said, \"Then bring it, if you are of the truthful\" [Q 26:29-31]. Musa cast down his staff and it became a serpent, and he drew out his hand and it was white to the onlookers. The courtiers pulled back. The guards hesitated. Pharaoh said to the chiefs around him: \"Indeed, this is a learned magician who wants to drive you out of your land by his magic\" [Q 26:34-35].",
+     "ar": ""
+    },
+    {
+     "en": "He decided on a contest. The magicians were summoned from every district, the best in Egypt, and the day was set as a festival so that the city could watch the two brothers' humiliation. The magicians came in their finest robes, carrying cords and staffs. They knew their art and they had a king's reward in front of them. Some of them asked Musa whether he would throw first or they would. He told them to throw. When they did, the plaza filled with moving shapes, ropes and staffs seeming to crawl and strike, and the Qur'an says that Musa felt a fear in himself [Q 20:66-67].",
+     "ar": ""
+    },
+    {
+     "en": "Then the voice came: \"Do not fear; indeed you are the superior. Throw what is in your right hand; it will swallow up what they have made. What they have made is only a magician's trick, and a magician will not succeed wherever he may be\" [Q 20:68-69]. Musa threw the staff. It became a serpent that swallowed the ropes and staffs of the magicians one by one, until the square was empty of their illusions. The crowd stared. The magicians stood still in their fine robes and looked at the thing on the ground that had eaten their life's work.",
+     "ar": ""
+    },
+    {
+     "en": "Then the magicians did what no one in the court expected. They fell on their knees in prostration. \"We believe in the Lord of the worlds, the Lord of Musa and Harun,\" they said [Q 26:47-48]. Pharaoh pushed himself up from the throne. He had hired these men to defend the gods of Egypt and they had turned to the God of the Hebrews. His voice shook as he threatened them with the amputation of hands and feet and with crucifixion. They answered: \"We will never prefer you over the clear proofs that have come to us and over the One who created us. So decree what you will; you will only decree for this worldly life\" [Q 20:72].",
+     "ar": ""
+    },
+    {
+     "en": "The court had gathered to watch a magic show and had witnessed a conversion. The magicians walked out of the palace carrying a belief that would outlast every throne in Egypt. Musa and Harun left through the same gate. The signs of the staff and the hand had been displayed; now the signs of the land and sky would follow, one after another, until the king of Egypt had to choose between his pride and his people. The prophet walked out into the sunlight of the courtyard, the staff in his hand, and the words of the magicians behind him in the air: \"We have believed in our Lord that He may forgive us our sins\" [Q 20:73].",
+     "ar": ""
+    }
+   ],
+   "words": 880,
+   "minutes": 6,
+   "extra": true,
+   "quranRefs": [
+    "20:49-73",
+    "26:10-52",
+    "7:103-126"
+   ],
+   "sourceNote": "Qur'an 20:49-73; 26:10-52; 7:103-126. The account follows the Qur'an's sequence; traditions about Pharaoh's name and the festival day are noted as [T]."
+  },
+  {
+   "id": "musa-extra-15",
+   "title": "The Night of the Sea",
+   "titleAr": "",
+   "summary": "After years of warnings and broken promises, the Children of Israel leave Egypt by night, and at the edge of the water a staff opens a road through the sea.",
+   "summaryAr": "",
+   "scene": "sea",
+   "ambience": "sea",
+   "image": "/art/photos/sea.jpg",
+   "paragraphs": [
+    {
+     "en": "The plagues came to Egypt one after another. The river ran dark, the frogs covered the houses, the fields yielded to locusts, and the people's bodies broke out in sores. The Qur'an tells that every time the punishment fell, Pharaoh and his chiefs ran to Musa and promised to believe if he would pray for relief. Every time it was lifted, they went back on their word. The Qur'an says that We punished them with years of drought and the failure of crops that they might remember [Q 7:130]. Their bread grew scarce, their children sickened, and the palace did not bow.",
+     "ar": ""
+    },
+    {
+     "en": "The command came to Musa: \"Travel by night with My servants; indeed you will be pursued\" [Q 44:23]. The Children of Israel gathered their children, their cattle, and whatever they could carry. The Qur'an mentions the ornaments of the Egyptians that they carried out with them [Q 20:87], and tradition describes their hurried departure with dough still unbaked [T]. They walked by the light of the moon along the river road, heading east toward the sea. Behind them, the palace woke up. Pharaoh found that the slaves whom he had used to raise his cities had walked out of Egypt.",
+     "ar": ""
+    },
+    {
+     "en": "At dawn Pharaoh's army came out after them, the chariots meeting at the edge of the desert and spreading across the plain. The Qur'an says that Pharaoh called his own people the small ones and pursued them with soldiers, horses, and chariots [Q 26:52-57]. The Israelites heard the wheels. The sea was in front of them; the army was behind; the sand was on both sides. They cried out to Musa: \"Indeed, we are to be overtaken!\" [Q 26:61]. They had seen the staff and the plagues, and now they were the same people they had always been: frightened.",
+     "ar": ""
+    },
+    {
+     "en": "Musa answered with one of the calmest sentences in the Qur'an: \"No! Indeed, with me is my Lord; He will guide me\" [Q 26:62]. He did not have a plan for a miraculous crossing. He had a Lord. The revelation came to him to strike the sea with his staff. He raised it and brought it down on the water. The Qur'an says Allah told him to strike a dry path through the sea, \"not fearing to be overtaken, nor being afraid\" [Q 20:77], and that the water stood on either side like vast firm mountains [Q 26:63].",
+     "ar": ""
+    },
+    {
+     "en": "The Israelites went into the path between the walls of water. Parents lifted their children; the cattle clattered over the wet ground; the walls of the sea stood higher than their heads like blue mountains. They reached the far shore on the edge of the Sinai desert. Behind them, Pharaoh's army drove into the same path, their horses panicking at the walls of water. Musa had been told not to fear. The last of the Israelites came up on the shore, and then the command came to the sea to return to its place. The waters closed over Pharaoh and his hosts.",
+     "ar": ""
+    },
+    {
+     "en": "Pharaoh, drowning, cried out: \"I believe that there is no deity except He in whom the Children of Israel have believed, and I am one of the Muslims\" [Q 10:90]. The answer came: \"Now? While you had certainly disobeyed before and were of those who spread corruption\" [Q 10:91]. But even in the judgement there was a sign: \"This day We will save you in your body that you may be a sign for those after you\" [Q 10:92]. The king who called himself a god was shown to be a man at the bottom of the water. On the other shore, Musa gathered his people at dawn, and they looked back at the sea that had swallowed their enemy.",
+     "ar": ""
+    },
+    {
+     "en": "The night of the sea was the birthday of a free people. The Children of Israel had crossed out of the land of their slavery and into the open desert. They did not yet have the law, a temple, or a land; they had something greater: a deliverance they could never explain away. The Qur'an remembers the sea in the account of the covenant and the sending of Musa to Pharaoh. On the night of Ashura, the Prophet Muhammad told his companions about that deliverance, and the day is remembered by Muslims in fasting and gratitude [H: Sahih al-Bukhari]. The sea has many shores, and every generation must decide whether it will walk into the path the Lord opens.",
+     "ar": ""
+    }
+   ],
+   "words": 740,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "26:52-68",
+    "20:77-80",
+    "44:17-33",
+    "10:90-92"
+   ],
+   "sourceNote": "Qur'an 26:52-68; 20:77-80; 44:17-33; 10:90-92. The nine signs are in Q 17:101 and Q 7:133-135. The crossing is narrated in the Qur'an itself; later legends about the sea are avoided."
+  },
+  {
+   "id": "musa-extra-16",
+   "title": "Bread from the Sky",
+   "titleAr": "",
+   "summary": "In the barren wilderness, a freed people wake each morning to food they did not plant, water from a rock, and a cloud that shades them — and still long for the onions of Egypt.",
+   "summaryAr": "",
+   "scene": "well",
+   "ambience": "dawn",
+   "image": "/art/photos/well.jpg",
+   "paragraphs": [
+    {
+     "en": "The far shore of the sea was a country of bare rock and thorn bushes. There was no bread, no market, no well with a rope. A people who had just walked between walls of water began to discover the ordinary terror of the desert: hunger that comes before noon, thirst that comes before the next dawn. The Qur'an says that the Children of Israel were given shade from the clouds and sent down manna and quail: \"Eat of the good things We have provided for you\" [Q 2:57]. Every morning the ground was white with the small seeds of manna, and in the evening the birds came low over the camp.",
+     "ar": ""
+    },
+    {
+     "en": "The water came from a rock. The Qur'an says that Musa was told to strike the rock with his staff, and twelve springs burst from it, one for each tribe, so that every clan knew where to drink [Q 7:160]. The people stood in the shade of the cloud and drank water that had not been there the day before. The Lord said to them: \"Eat and drink of the provision of Allah, and do not commit abuse on the earth, spreading corruption\" [Q 2:60]. The gift was more than a rescue; it was a daily lesson in the difference between need and greed. What they did not store, the morning brought again.",
+     "ar": ""
+    },
+    {
+     "en": "Yet the Qur'an records the complaints that followed the miracles. The people came to Musa and said, \"We will not endure one kind of food. So call upon your Lord to bring forth for us from the earth its green herbs, its cucumbers, its garlic, its lentils, and its onions\" [Q 2:61]. They remembered the vegetables of Egypt and forgot the lash of Egypt. The Qur'an answers them: \"Would you exchange what is better for what is less?\" The manna and the quail were called the good things; the cucumbers and onions belonged to the land of their humiliation. Their stomachs had made a treaty with the old slavery.",
+     "ar": ""
+    },
+    {
+     "en": "Musa's answer is heavy with the weariness of a leader who has seen too much. \"O my people,\" he said, \"why do you harm me when you know that I am the Messenger of Allah to you?\" [Q 61:5]. The Qur'an reminds them of the Sabbath and of the town by the sea whose people were tested on that day, when the fish came thick on the Sabbath and vanished on the other days [Q 2:65; 7:163-166]. The test was not about fish; it was about trusting that God's command is a mercy even when it seems to ask for a sacrifice.",
+     "ar": ""
+    },
+    {
+     "en": "For forty years the people lived on grace. The cloud shaded them at noon, and the morning bread and the water from the rock continued through the camp. The Qur'an says that Allah shaded them with clouds and sent down manna and quail throughout their wandering [Q 2:57; 7:160]. Each morning a new gift lay at the door of every tent, and each evening the birds came down as the light failed. They were being fed like a flock by a shepherd. The prophet who had once tended sheep in Madyan now led a people who needed to be taught that the hand that feeds them is also the hand that calls them to account.",
+     "ar": ""
+    },
+    {
+     "en": "When the time came for the giving of the Law, Musa climbed the mountain to meet his Lord. The people were left below with the cloud and the springs and the morning bread. They had been given a law that protected the poor, the orphan, the widow, and the stranger; they had been given a weekly day of rest; they had been given a covenant to worship no one but Allah. The wilderness taught them the alphabet of the servanthood they would carry into the land.",
+     "ar": ""
+    },
+    {
+     "en": "But the hearts of the people were hard even under the cloud. The Qur'an says that when they were asked to enter the land, they feared the people there more than they trusted Allah. In the wilderness they asked Musa to show them Allah openly, and a thunderbolt shook the mountain [Q 2:55; 7:155]. The manna and quail were still falling in the morning. The cloud was still standing over the camp at noon. The signs did not force faith; they only left the people without an excuse. The Qur'an says: \"And We shaded you with clouds and sent down to you manna and quail: Eat of the good things We have provided for you. And they wronged Us not, but they were only wronging themselves\" [Q 2:57].",
+     "ar": ""
+    },
+    {
+     "en": "The lesson of the wilderness is written for every generation that has been rescued from something. Freedom is not only the absence of a tyrant; it is the formation of a people who can live by gratitude. The Israelites had been slaves and then carried the wounds of slaves. The Lord fed them from the sky and gave them water from a rock so that they would discover that the earth is His. Before they could enter a promised land, they needed to learn that the One who gave them the promise was enough for the route. The bread came every morning; the question was whether they would look at it and see a gift.",
+     "ar": ""
+    }
+   ],
+   "words": 880,
+   "minutes": 6,
+   "extra": true,
+   "quranRefs": [
+    "2:57-61",
+    "7:160-162",
+    "20:80-82"
+   ],
+   "sourceNote": "Qur'an 2:57-61; 7:160-162; 20:80-82. The Qur'an account is followed on the twelve springs, manna and quail, the command to eat of the good things provided, and the testing of those who broke the Sabbath."
+  },
+  {
+   "id": "musa-extra-17",
+   "title": "The Mountain That Shook",
+   "titleAr": "",
+   "summary": "On Sinai, a prophet asks to see his Lord; the mountain crumbles to dust and a covenant is written for a nation learning that mercy comes before judgement.",
+   "summaryAr": "",
+   "scene": "mountain",
+   "ambience": "fire",
+   "image": "/art/photos/mountain.jpg",
+   "paragraphs": [
+    {
+     "en": "The Lord called Musa up to the mountain by appointment. The Qur'an says that We appointed thirty nights for him and completed them with ten, so that the term with his Lord was completed in forty nights [Q 7:142]. Before he climbed, Musa left Harun in charge of the people. \"Take my place among my people,\" he said, \"and act righteously and do not follow the way of the corrupters\" [Q 7:142]. A cloud descended on the mountain. The people watched the summit disappear into the light. Musa went up into the meeting place alone, and the mountain stood over the camp like a sentinel.",
+     "ar": ""
+    },
+    {
+     "en": "The tradition describes the nights of the appointment as a fast and a purification: Musa separated himself from the quarrels and the noise of the camp and stood before his Lord in the thin mountain air [T]. The Qur'an does not provide a diary of that month, only the weight of its completion. The man who had spoken with Allah in the valley of Tuwa was now brought higher, into a dialogue that the Qur'an records in fragment after fragment. The Lord told him that He had chosen him above the worlds at that time; He gave him the tablets as a guide and a mercy for the people [Q 7:144-145].",
+     "ar": ""
+    },
+    {
+     "en": "Out of the silence on the mountain came a request that no one else dared to make. Musa said, \"My Lord, show me that I may look at You.\" The answer was not anger; it was a boundary set with mercy: \"You will not see Me, but look at the mountain; if it remains in its place, then you will see Me\" [Q 7:143]. The mountain quivered and crumbled to dust at the gaze of the Lord, and Musa fell unconscious. When he awoke, he said, \"Exalted are You! I have repented to You, and I am the first of the believers\" [Q 7:143]. He had asked for the vision and received a lesson that no language can carry: the world itself cannot bear the direct weight of God's glory.",
+     "ar": ""
+    },
+    {
+     "en": "Then the tablets were given. The Qur'an says they contained everything the people needed: a guide and a mercy, and the command to \"hold firmly to what We have given you and remember what is in it, that you may become righteous\" [Q 2:63; 7:145]. The Prophet came down the mountain carrying a law for a people who would need it repeated. He had gone up to receive the boundaries of a new community. The words on the tablets were not chains; they were the walls of a house in which the weak could live without fear. He did not yet know what his people had done while he was gone.",
+     "ar": ""
+    },
+    {
+     "en": "Before the return to the camp, the Lord made other appointments. Musa was told to choose seventy men from among his people for the place of meeting [Q 7:155]. They came up the mountain and were shown a sign that shook them, and the mountain was raised over their heads like a roof [Q 7:171]. When the earth shook and they cried out, Musa prayed: \"My Lord, if You had willed, You could have destroyed them and me before. Would You destroy us for what the foolish among us have done? This is nothing but Your trial by which You lead astray whom You will and guide whom You will\" [Q 7:155].",
+     "ar": ""
+    },
+    {
+     "en": "That prayer of a leader standing between a frightened people and the storm is one of the greatest passages in the Qur'an. Musa does not tell the Lord that his people are innocent; he asks for mercy because the Lord is forgiving. The answer comes: \"My mercy encompasses all things, so I will decree it for those who fear Me and give zakah and those who believe in Our signs\" [Q 7:156]. The covenant is restored. The mountain settles. He comes down to a people who have been granted another chance, carrying a law that will outlast the mountain itself.",
+     "ar": ""
+    },
+    {
+     "en": "In the account of the mountain, the revelation teaches three things at once. It shows the distance between God and creation: no eye can see Him in this life, and the mountain itself cannot stand before His glory. It shows the nearness of His mercy: the request is not punished, and the covenant is renewed. And it shows the work of a prophet: Musa carries the law down to a people who will need it repeated and explained, a people whose hearts are still wandering. The tablets are placed in his hands, and the hill settles into silence. The mountain has done what the mountain was made to do.",
+     "ar": ""
+    }
+   ],
+   "words": 778,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "7:142-156",
+    "2:63",
+    "20:80-82"
+   ],
+   "sourceNote": "Qur'an 7:142-156; 2:63; 20:80-82. Details of the tablets and the seventy chosen come from the Qur'anic account; reports about how long Musa stayed or the exact nature of the tablets are not specified here."
+  },
+  {
+   "id": "musa-extra-18",
+   "title": "The Calf of Gold",
+   "titleAr": "",
+   "summary": "While the prophet is on the mountain, a people who have just crossed the sea forget the Lord of the sea, and a golden calf rises from their jewelry.",
+   "summaryAr": "",
+   "scene": "fire",
+   "ambience": "desert",
+   "image": "/art/photos/fire.jpg",
+   "paragraphs": [
+    {
+     "en": "The mountain was still burning above the camp, and below it the people had already begun to slip. The Qur'an says that they took the ornaments of the Egyptians they had carried from the sea and melted them into the shape of a calf. A man called al-Samiri shaped it for them. When it came out of the fire, it made a sound like lowing. The people looked at the calf and said: \"This is your god and the god of Musa, but he forgot\" [Q 20:85-88]. The gold did not speak; a trick of air and metal made it moo; and a nation that had walked through the sea bowed to a jewelry box.",
+     "ar": ""
+    },
+    {
+     "en": "Harun saw what was happening. He warned them: \"O my people, you have only been tried by it. Indeed your Lord is the Most Merciful, so follow me and obey my order\" [Q 20:90]. But they refused. They were not ready to let go of their own creation. \"We will not cease worshipping it until Musa returns to us,\" they said [Q 20:91]. The calf stood in the center of the camp with the dust of the desert on its gold. The man who had been left in charge could not pull the people back. They danced around the object they had made and waited for the prophet to come down.",
+     "ar": ""
+    },
+    {
+     "en": "Musa came down the mountain carrying the tablets. When he saw the calf and the dancing, the Qur'an says he was seized by anger and grief. He cast the tablets down; the reports say they broke [T]. He took hold of Harun by the beard, pulling him toward himself. Harun cried out: \"O son of my mother, indeed the people overpowered me and were about to kill me, so do not make the enemies rejoice over me and do not make me one of the wrongdoing people\" [Q 7:150]. Musa let him go. He prayed for forgiveness for his brother and for himself, and the Lord accepted them.",
+     "ar": ""
+    },
+    {
+     "en": "Then Musa turned to al-Samiri. \"What is your case, O Samiri?\" The man answered: \"I saw what they did not see, so I took a handful of dust from the messenger's track and cast it, and thus my soul suggested to me\" [Q 20:95-96]. The Qur'an does not explain the strange sentence. Musa pronounced his judgment: \"Go, for indeed your appointment is in this life that you will say, 'Do not touch me,' and indeed you have an appointment that you will not miss\" [Q 20:97]. Then he turned to the calf. He took the golden image, burned it over a fire, and scattered its ashes into the sea.",
+     "ar": ""
+    },
+    {
+     "en": "The punishment of the calf was not only the destruction of an idol. It was the unveiling of what idolatry had done to the people. They had chosen a thing they could see over the God who had delivered them. Musa made them confront the choice: the gold had no power, the sea had swallowed it, and the Lord who brought them out of Egypt was still speaking from the mountain. The Qur'an says that those who worshipped the calf fell into anger from their Lord and humiliation, and that the repentant among them found mercy [Q 7:152-153; 2:54].",
+     "ar": ""
+    },
+    {
+     "en": "The story of the calf is repeated in the Qur'an many times, not to shame the Children of Israel but to reveal the human heart. Every generation has its own calf. The golden object changes its face, but the impulse is the same: to hold onto something made with our own hands and call it God, or to prefer an idol that demands nothing of us over the Lord who asks us to be free. The people who had seen the sea become a wall were the same people who bowed to a metal animal a few weeks later. The lesson is not about them alone. It is a mirror held up to every believer.",
+     "ar": ""
+    }
+   ],
+   "words": 657,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "7:148-154",
+    "20:83-98",
+    "2:51-54"
+   ],
+   "sourceNote": "Qur'an 7:148-154; 20:83-98; 2:51-54. The role of al-Samiri is given in the Qur'an itself; specific details of the punishment and the animal's sound follow the Qur'anic description."
+  },
+  {
+   "id": "musa-extra-19",
+   "title": "The Earth Swallowed Qarun",
+   "titleAr": "",
+   "summary": "A man of Musa's own people builds a kingdom of treasure, refuses the counsel of mercy, and learns that wealth can become a trapdoor.",
+   "summaryAr": "",
+   "scene": "palace",
+   "ambience": "desert",
+   "image": "/art/photos/palace.jpg",
+   "paragraphs": [
+    {
+     "en": "Qarun was one of the people of Musa. The Qur'an says that Allah had given him such vast treasures that the keys to his storehouses would have weighed down a company of strong men [Q 28:76]. He had risen among the Israelites and built his fortune in the years after the sea. Traders came to his doors; harvests filled his barns; his name was spoken with the respect that people give to gold. And Qarun began to believe that the gold was his, that it had come from his own cleverness, and that the man who possessed it owed nothing to the Lord who had made him.",
+     "ar": ""
+    },
+    {
+     "en": "The Qur'an says his own people warned him: \"Do not exult; indeed Allah does not like the exultant. But seek the Home of the Hereafter by means of what Allah has given you, and do not forget your share of the world, and do good as Allah has done good to you, and desire not corruption on the earth; indeed Allah does not like corrupters\" [Q 28:76-77]. The advice was generous and balanced: enjoy what Allah has given you, but let it carry you toward the Hereafter. Qarun heard the counsel as ignorance. He said: \"I was given it only because of the knowledge I have\" [Q 28:78].",
+     "ar": ""
+    },
+    {
+     "en": "The story of Qarun is older than his treasure. The Qur'an says that Allah destroyed those before him who were stronger than he was, and that no one helped them when the decree came [Q 28:78]. A man who credits his wealth to his own \"knowledge\" has forgotten that the knowledge itself was a gift. Qarun had been raised among the people who had eaten manna from the sky and drunk from a rock. He had seen the best provision arrive at his tent door every morning. Yet in his mind, his storehouses were the proof of his own merit. The Lord who gives the harvest knows better than the farmer.",
+     "ar": ""
+    },
+    {
+     "en": "One day he went out among his people in his adorned state. The Qur'an says his appearance was a spectacle; those who desired the life of the world said: \"If only we had the like of what Qarun has been given!\" [Q 28:79]. Others, with more understanding, said: \"Woe to you! The reward of Allah is better for those who believe and do righteous deeds\" [Q 28:80]. The crowd looked at the rich man's robes and horses and saw success. The believers looked at his empty face and saw the future he was building on shifting sand.",
+     "ar": ""
+    },
+    {
+     "en": "Then the earth opened. The Qur'an says: \"And We swallowed him and his dwelling in the earth\" [Q 28:81]. There was no warning, no army, no day of negotiation. The ground that had held his palace and his storehouses took both back in a moment. In the morning, the people who had envied him stood in the street looking at the great hole where his property had been. They said: \"Indeed, it is Allah who extends provision to whom He wills and restricts it. Had He not favored us, He would have caused the earth to swallow us too\" [Q 28:82].",
+     "ar": ""
+    },
+    {
+     "en": "The story of Qarun was remembered by the Prophet Muhammad as a warning about the delusion of wealth. The Qur'an places it beside the stories of Pharaoh and Haman: three men of great power, three different forms of destruction [Q 29:39]. The Lord says: \"So each We seized for his sin. And among them was one on whom We sent a violent storm, and among them was one whom the blast seized, and among them was one whom We caused the earth to swallow\" [Q 29:40]. The lineage of arrogance is short. The man who thinks his treasure makes him safe is one hole in the ground away from the mercy of God.",
+     "ar": ""
+    },
+    {
+     "en": "Musa's people had seen Pharaoh's drowned army and Qarun's swallowed palace within the same lifetime. The Qur'an says the lesson of Qarun is that the life of the world is not a guarantee of God's favour, and that the home of the Hereafter is for those who do not exult [Q 28:83]. The earth of the desert had opened to teach the children of Israel the first commandment they kept forgetting: the Lord alone gives provision. The gold of Egypt was dust; the gold of Qarun was dust; the manna from the sky was a gift they ate every morning. To remember the silent mystery of everyday provision is the hidden entrance to gratitude.",
+     "ar": ""
+    }
+   ],
+   "words": 751,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "28:76-82",
+    "29:39",
+    "17:16"
+   ],
+   "sourceNote": "Qur'an 28:76-82; 29:39. Reports on Qarun's relations to Musa and the number of keys to his storehouses are from the qasas tradition [T]; the Qur'anic account is followed on the swallowing of the earth."
+  },
+  {
+   "id": "musa-extra-20",
+   "title": "The Boat, the Boy, and the Wall",
+   "titleAr": "",
+   "summary": "The prophet who spoke with God travels to the junction of two seas to learn from a servant whose knowledge was a gift — and discovers that mercy often hides under strange acts.",
+   "summaryAr": "",
+   "scene": "sea",
+   "ambience": "sea",
+   "image": "/art/photos/sea.jpg",
+   "paragraphs": [
+    {
+     "en": "After the crossing of the sea, a strange journey enters the Qur'an. Musa said: \"I will not cease until I reach the junction of the two seas, even if I must continue for ages\" [Q 18:60]. He took his servant, Yusha ibn Nun [T], and set out. They carried a fish in a basket for their meal. When they reached the place where the two seas meet, the water and the land made a quiet corner, and they rested on a rock. The fish woke in its basket. It slipped into the water and swam away, and the servant forgot to mention it.",
+     "ar": ""
+    },
+    {
+     "en": "They walked on for a long time before Musa asked for the morning meal. The servant looked back at the road they had come. \"Did you see when we took refuge on the rock?\" he said. \"Indeed I forgot the fish, and none made me forget to remember it except Satan, and it took its way into the sea, astonishingly\" [Q 18:63]. Musa recognized the sign he had almost lost. \"That is what we were seeking,\" he said. They turned back, retracing their steps until they came again to the rock by the water.",
+     "ar": ""
+    },
+    {
+     "en": "They found a servant of Allah there. The Qur'an says that We had given him mercy from Our presence and taught him knowledge from Our presence [Q 18:65]. Musa greeted him and asked whether he could follow him and learn some of what he had been taught. The servant looked at the prophet and asked: \"Indeed, you will not be able to be patient with me. And how could you be patient about that which you do not encompass in knowledge?\" [Q 18:67-68]. Musa promised, \"You will find me, if Allah wills, patient, and I will not disobey you in any matter\" [Q 18:69].",
+     "ar": ""
+    },
+    {
+     "en": "They walked together along the shore. They came to a boat, and the servant boarded it and made a hole in its hull. Musa reached out to stop him: \"Have you made a hole in it to drown its people? You have certainly done a grave thing\" [Q 18:71]. The servant said: \"Did I not say that you could not be patient with me?\" Musa asked to be excused for what he had forgotten and promised not to burden the servant's task [Q 18:72-73]. They walked on.",
+     "ar": ""
+    },
+    {
+     "en": "They came to a place where a young man was playing with other boys. The servant approached him and took his life. Musa cried out: \"Have you killed a pure soul for other than a soul? You have certainly done a deplorable thing\" [Q 18:74]. The servant said only: \"Did I not tell you that you could not be patient with me?\" [Q 18:75]. Musa said: \"If I ask you about anything after this, do not accompany me; you have reached an excuse from me\" [Q 18:76].",
+     "ar": ""
+    },
+    {
+     "en": "They came to a town where the people were inhospitable. They asked for food and were refused, and as they were leaving the servant stopped by a wall that was about to fall and repaired it until it stood straight. Musa said: \"If you wished, you could have taken for it a payment\" [Q 18:77]. The servant said: \"This is the parting between me and you; I will inform you of the interpretation of that about which you could not have patience\" [Q 18:78].",
+     "ar": ""
+    },
+    {
+     "en": "The servant began the explanation that would turn the whole journey upside down. \"As for the boat, it belonged to poor fishermen working for a king who seized every sound boat; I wished to put a defect in it so their boat would be spared [Q 18:79]. The boy's parents were believers, and the Lord knew the child would grow into harm; a pure child would be given to them in his place [Q 18:80-81]. The wall belonged to two orphan boys in the town, and under it lay a treasure left by their righteous father; their Lord willed that they should reach maturity and bring it out as a mercy from your Lord [Q 18:82].",
+     "ar": ""
+    },
+    {
+     "en": "Musa stood in the town and listened to the end. The prophet who spoke with Allah had followed a man whose deeds looked like harm and turned out to be protection. The sea had swallowed Pharaoh; Qarun's earth had opened; and now the hidden order of the world was being shown to Musa through a boat, a boy, and a wall. The Qur'an says that the servant did nothing of his own accord; it was a mercy from the Lord [Q 18:82]. The lesson was not that prophets know less than other men. It was that Allah gives to whom He wills, and that patience with God's wisdom is the deepest form of faith.",
+     "ar": ""
+    }
+   ],
+   "words": 789,
+   "minutes": 5,
+   "extra": true,
+   "quranRefs": [
+    "18:60-82"
+   ],
+   "sourceNote": "Qur'an 18:60-82. The servant is not named in the Qur'an; the name al-Khidr comes from the tradition [T]. The Qur'anic account is followed closely; no acts beyond the three in the Qur'an are narrated."
+  },
+  {
+   "id": "musa-extra-21",
    "title": "How to read this story",
    "titleAr": "",
    "summary": "How the full story is organised, what its source labels mean, and how to read it slowly.",
@@ -348,7 +950,7 @@
      "ar": ""
     },
     {
-     "en": "Dates. The Quran gives none. Historians place Musa in the thirteenth century BCE if he is linked to Ramesses II or his son Merneptah, though this is a modern reconstruction, and the Quran does not name the Pharaoh. Part 15 discusses it.",
+     "en": "Dates. The Quran gives none. Historians place Musa in the thirteenth century BCE if he is linked to Ramesses II or his son Merneptah, though this is a modern reconstruction, and the Quran does not name the Pharaoh. Chapter 36 discusses it.",
      "ar": ""
     }
    ],
@@ -359,8 +961,8 @@
    "sourceNote": "Full study text — How to read this story. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-12",
-   "title": "Part 1. The world before Musa",
+   "id": "musa-extra-22",
+   "title": "Egypt Before the Deliverer",
    "titleAr": "",
    "summary": "The story of Musa (peace be upon him) begins long before his birth, with the family of Yaqub (Jacob). The Quran tells how Yusuf (Joseph) rose to power in Egypt and brought his father and eleven brothers there [Q 12:99-100].",
    "summaryAr": "",
@@ -397,7 +999,7 @@
      "ar": ""
     },
     {
-     "en": "Who was Pharaoh? The Quran never names him, and neither does the Bible. Pharaoh was a title, like \"king\". Historians have proposed Ramesses II (reigned about 1279-1213 BCE) or his son Merneptah (about 1213-1203 BCE), both of the Nineteenth Dynasty. Part 15 sets out the evidence and the disagreement. For the story, it is enough to know that he was a real, absolute ruler of Egypt.",
+     "en": "Who was Pharaoh? The Quran never names him, and neither does the Bible. Pharaoh was a title, like \"king\". Historians have proposed Ramesses II (reigned about 1279-1213 BCE) or his son Merneptah (about 1213-1203 BCE), both of the Nineteenth Dynasty. Chapter 36 sets out the evidence and the disagreement. For the story, it is enough to know that he was a real, absolute ruler of Egypt.",
      "ar": ""
     },
     {
@@ -446,11 +1048,11 @@
     "28:8",
     "28:38"
    ],
-   "sourceNote": "Full study text — Part 1. The world before Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Egypt Before the Deliverer. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-13",
-   "title": "Part 2. The birth and the river",
+   "id": "musa-extra-23",
+   "title": "A Mother's Trust on the Nile",
    "titleAr": "",
    "summary": "Musa (peace be upon him) was born in the year of killing, according to the commentators [T]. The Quran tells the next part in Surah al-Qasas (28:7):",
    "summaryAr": "",
@@ -560,11 +1162,11 @@
     "66:11",
     "28:12"
    ],
-   "sourceNote": "Full study text — Part 2. The birth and the river. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — A Mother's Trust on the Nile. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-14",
-   "title": "Part 3. A young man in Pharaoh's house, and the flight",
+   "id": "musa-extra-24",
+   "title": "The Palace, the Blow, and the Flight",
    "titleAr": "",
    "summary": "The Quran passes quickly over the years in the palace. The point it makes is the contrast: Pharaoh raised in his own house the one whose destiny was to defy him.",
    "summaryAr": "",
@@ -621,7 +1223,7 @@
      "ar": ""
     },
     {
-     "en": "He turned his face toward Madyan (Midian), and said: \"Perhaps my Lord will guide me to the right way\" [Q 28:22]. The Quran says nothing about provisions or companions, and tradition says he travelled alone and on foot, with no supplies, so that, by one report, his sandals wore out and he lived on leaves [T, weak]. The distance was long, across the Sinai and into northwest Arabia. Part 4 follows him there.",
+     "en": "He turned his face toward Madyan (Midian), and said: \"Perhaps my Lord will guide me to the right way\" [Q 28:22]. The Quran says nothing about provisions or companions, and tradition says he travelled alone and on foot, with no supplies, so that, by one report, his sandals wore out and he lived on leaves [T, weak]. The distance was long, across the Sinai and into northwest Arabia. Chapter 25 follows him there.",
      "ar": ""
     }
    ],
@@ -638,11 +1240,11 @@
     "26:19",
     "26:20"
    ],
-   "sourceNote": "Full study text — Part 3. A young man in Pharaoh's house, and the flight. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Palace, the Blow, and the Flight. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-15",
-   "title": "Part 4. Madyan: the well, the marriage and the years of shepherding",
+   "id": "musa-extra-25",
+   "title": "The Wells of Madyan and the Shepherd's Years",
    "titleAr": "",
    "summary": "Madyan (Midian) was the land of the people of Shuayb, whose story the Quran tells separately [Q 7:85-93, 11:84-95].",
    "summaryAr": "",
@@ -752,11 +1354,11 @@
     "28:27",
     "28:28"
    ],
-   "sourceNote": "Full study text — Part 4. Madyan: the well, the marriage and the years of shepherding. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Wells of Madyan and the Shepherd's Years. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-16",
-   "title": "Part 5. The fire on the mountain: the call at Tuwa",
+   "id": "musa-extra-26",
+   "title": "The Fire in the Valley of Tuwa",
    "titleAr": "",
    "summary": "The Quran says: \"When Musa had fulfilled the term and was travelling with his family, he perceived a fire on the side of the mountain\" [Q 28:29].",
    "summaryAr": "",
@@ -817,7 +1419,7 @@
      "ar": ""
     },
     {
-     "en": "Some modern scholars argue that the mountain may have been in Midian, in the north-west of Arabia, near where Musa was staying. The Quran does not settle it. Part 15 sets out the debate.",
+     "en": "Some modern scholars argue that the mountain may have been in Midian, in the north-west of Arabia, near where Musa was staying. The Quran does not settle it. Chapter 36 sets out the debate.",
      "ar": ""
     },
     {
@@ -890,11 +1492,11 @@
     "95:2",
     "4:164"
    ],
-   "sourceNote": "Full study text — Part 5. The fire on the mountain: the call at Tuwa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Fire in the Valley of Tuwa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-17",
-   "title": "Part 6. Before Pharaoh: the court, the magicians and the believer",
+   "id": "musa-extra-27",
+   "title": "Before the Throne of Pharaoh",
    "titleAr": "",
    "summary": "God sent both brothers: \"Go, you and your brother, with My signs, and do not weaken in remembering Me. Go to Pharaoh.",
    "summaryAr": "",
@@ -1079,7 +1681,7 @@
      "ar": ""
     },
     {
-     "en": "Then Musa made a prayer against Pharaoh's court, in words that the Quran quotes at length [Q 10:88]: \"Our Lord, You have given Pharaoh and his chiefs splendour and wealth in the worldly life, our Lord, so that they may lead people astray from Your way. Our Lord, obliterate their wealth, and harden their hearts, so that they do not believe until they see the painful punishment.\" God said: \"Your prayer has been answered, so remain upright, and do not follow the way of those who do not know\" [Q 10:89]. What followed was the series of signs that Part 7 describes.",
+     "en": "Then Musa made a prayer against Pharaoh's court, in words that the Quran quotes at length [Q 10:88]: \"Our Lord, You have given Pharaoh and his chiefs splendour and wealth in the worldly life, our Lord, so that they may lead people astray from Your way. Our Lord, obliterate their wealth, and harden their hearts, so that they do not believe until they see the painful punishment.\" God said: \"Your prayer has been answered, so remain upright, and do not follow the way of those who do not know\" [Q 10:89]. What followed was the series of signs that chapter 28 describes.",
      "ar": ""
     }
    ],
@@ -1096,11 +1698,11 @@
     "20:65-66",
     "20:66-67"
    ],
-   "sourceNote": "Full study text — Part 6. Before Pharaoh: the court, the magicians and the believer. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Before the Throne of Pharaoh. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-18",
-   "title": "Part 7. The signs: years of warning in Egypt",
+   "id": "musa-extra-28",
+   "title": "The Nine Signs and the Years of Warning",
    "titleAr": "",
    "summary": "The Quran tells us that Musa was given nine clear signs [Q 17:101, 27:12]. It names several of them across different surahs, and it describes them as warnings in stages, each followed by a chance to turn back.",
    "summaryAr": "",
@@ -1213,7 +1815,7 @@
      "ar": ""
     },
     {
-     "en": "Ibn Kathir observes that the order and the details come from the Israelite reports. The Bible lists ten, not nine, and includes plagues of boils, hail, darkness and the death of the firstborn, which the Quran does not mention. The Quran, in its turn, gives the drought and the lack of fruit as signs, which the Bible does not list as separate plagues. This is one of the many places where the Quran and the Bible tell a similar story with different details. (See the comparison table in Part 18.)",
+     "en": "Ibn Kathir observes that the order and the details come from the Israelite reports. The Bible lists ten, not nine, and includes plagues of boils, hail, darkness and the death of the firstborn, which the Quran does not mention. The Quran, in its turn, gives the drought and the lack of fruit as signs, which the Bible does not list as separate plagues. This is one of the many places where the Quran and the Bible tell a similar story with different details. (See the comparison table in chapter 39.)",
      "ar": ""
     },
     {
@@ -1270,11 +1872,11 @@
     "20:22",
     "26:33"
    ],
-   "sourceNote": "Full study text — Part 7. The signs: years of warning in Egypt. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Nine Signs and the Years of Warning. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-19",
-   "title": "Part 8. The night of the Exodus and the sea",
+   "id": "musa-extra-29",
+   "title": "The Exodus and the Parting of the Sea",
    "titleAr": "",
    "summary": "The command to leave comes in the same words in several surahs: \"Travel by night with My servants. Indeed, you will be pursued\" [Q 26:52, 44:23].",
    "summaryAr": "",
@@ -1371,7 +1973,7 @@
      "ar": ""
     },
     {
-     "en": "As for his body, the Quran says it would be a sign for later generations [10:92]. It does not say where it was found or what happened to it, and Muslim scholars differ about whether it refers to a known mummy. Part 18 and the master guide discuss this.",
+     "en": "As for his body, the Quran says it would be a sign for later generations [10:92]. It does not say where it was found or what happened to it, and Muslim scholars differ about whether it refers to a known mummy. Chapter 39 and the master guide discuss this.",
      "ar": ""
     },
     {
@@ -1387,7 +1989,7 @@
      "ar": ""
     },
     {
-     "en": "The Quran does not name the place. The Arabic word is al-bahr (\"the sea\"), which can mean any large body of water, including a lake or a river. The place has been proposed in different ways by modern historians: the Gulf of Suez, one of the Bitter Lakes or Lake Timsah north of it, the northern Red Sea, or the Gulf of Aqaba, depending on the route that is thought to have been taken. The Bible uses the Hebrew Yam Suf, which is usually translated \"Red Sea\" and sometimes \"Sea of Reeds\". No Egyptian text mentions the event. See Part 18.",
+     "en": "The Quran does not name the place. The Arabic word is al-bahr (\"the sea\"), which can mean any large body of water, including a lake or a river. The place has been proposed in different ways by modern historians: the Gulf of Suez, one of the Bitter Lakes or Lake Timsah north of it, the northern Red Sea, or the Gulf of Aqaba, depending on the route that is thought to have been taken. The Bible uses the Hebrew Yam Suf, which is usually translated \"Red Sea\" and sometimes \"Sea of Reeds\". No Egyptian text mentions the event. See chapter 39.",
      "ar": ""
     }
    ],
@@ -1404,11 +2006,11 @@
     "44:24",
     "10:90-92"
    ],
-   "sourceNote": "Full study text — Part 8. The night of the Exodus and the sea. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Exodus and the Parting of the Sea. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-20",
-   "title": "Part 9. In the wilderness: thirst, hunger and the people he led",
+   "id": "musa-extra-30",
+   "title": "Thirst, Hunger, and the Wilderness Road",
    "titleAr": "",
    "summary": "The Quran tells what happened soon after the crossing, in Surah al-A'raf (7:138-141): \"And We took the Children of Israel across the sea, and they came upon a people devoted to some idols they had.",
    "summaryAr": "",
@@ -1481,7 +2083,7 @@
      "ar": ""
     },
     {
-     "en": "It also lists the community's leaders. \"And God took a covenant from the Children of Israel, and We appointed from among them twelve leaders\" [Q 5:12]. These were the heads (nuqaba') of the twelve tribes. They would later be sent to scout the holy land (see Part 13).",
+     "en": "It also lists the community's leaders. \"And God took a covenant from the Children of Israel, and We appointed from among them twelve leaders\" [Q 5:12]. These were the heads (nuqaba') of the twelve tribes. They would later be sent to scout the holy land (see chapter 34).",
      "ar": ""
     }
    ],
@@ -1496,11 +2098,11 @@
     "7:159",
     "5:12"
    ],
-   "sourceNote": "Full study text — Part 9. In the wilderness: thirst, hunger and the people he led. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Thirst, Hunger, and the Wilderness Road. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-21",
-   "title": "Part 10. The appointment on the mountain: forty nights, the request to see God, and the tablets",
+   "id": "musa-extra-31",
+   "title": "Forty Nights on the Mountain",
    "titleAr": "",
    "summary": "After the crossing and the first months in the wilderness, God called Musa to an appointment.",
    "summaryAr": "",
@@ -1529,7 +2131,7 @@
      "ar": ""
     },
     {
-     "en": "The Quran also reveals a moment of impatience. Musa went ahead of his people, who were to follow him up the mountain. God asked: \"And what made you hasten from your people, O Musa?\" He said: \"They are close upon my track, and I hastened to You, my Lord, that You might be pleased\" [Q 20:83-84]. God told him then, \"We have tried your people after you, and the Samiri has led them astray\" [Q 20:85]. At this point, as Part 11 will tell, events in the camp had already turned.",
+     "en": "The Quran also reveals a moment of impatience. Musa went ahead of his people, who were to follow him up the mountain. God asked: \"And what made you hasten from your people, O Musa?\" He said: \"They are close upon my track, and I hastened to You, my Lord, that You might be pleased\" [Q 20:83-84]. God told him then, \"We have tried your people after you, and the Samiri has led them astray\" [Q 20:85]. At this point, as chapter 32 will tell, events in the camp had already turned.",
      "ar": ""
     },
     {
@@ -1686,11 +2288,11 @@
     "2:55",
     "7:144"
    ],
-   "sourceNote": "Full study text — Part 10. The appointment on the mountain: forty nights, the request to see God, and the tablets. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Forty Nights on the Mountain. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-22",
-   "title": "Part 11. The calf, the Samiri, and the return",
+   "id": "musa-extra-32",
+   "title": "The Calf of Gold and the Return",
    "titleAr": "",
    "summary": "While Musa was on the mountain, the Israelites who remained below, under Harun, were tested. The Quran tells it in Surah Ta-Ha (20:85-98), Surah al-A'raf (7:148-153) and Surah al-Baqara (2:51-54, 92-93).",
    "summaryAr": "",
@@ -1800,11 +2402,11 @@
     "20:96",
     "20:86"
    ],
-   "sourceNote": "Full study text — Part 11. The calf, the Samiri, and the return. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Calf of Gold and the Return. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-23",
-   "title": "Part 12. The seventy, the mountain, the cow and Qarun",
+   "id": "musa-extra-33",
+   "title": "The Seventy, the Cow, and the Fall of Qarun",
    "titleAr": "",
    "summary": "The Quran says: \"And Musa chose from his people seventy men for Our appointment\" [Q 7:155].",
    "summaryAr": "",
@@ -1946,11 +2548,11 @@
     "2:93",
     "7:171"
    ],
-   "sourceNote": "Full study text — Part 12. The seventy, the mountain, the cow and Qarun. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Seventy, the Cow, and the Fall of Qarun. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-24",
-   "title": "Part 13. The holy land, the refusal, and the forty years",
+   "id": "musa-extra-34",
+   "title": "The Land They Refused and the Forty Years",
    "titleAr": "",
    "summary": "The Quran tells the next great event in Surah al-Ma'ida (5:20-26). It is a short passage, but it changed the history of his people.",
    "summaryAr": "",
@@ -2048,11 +2650,11 @@
     "5:26",
     "2:57"
    ],
-   "sourceNote": "Full study text — Part 13. The holy land, the refusal, and the forty years. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Land They Refused and the Forty Years. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-25",
-   "title": "Part 14. The journey to the meeting of the two seas: Musa and al-Khidr",
+   "id": "musa-extra-35",
+   "title": "The Meeting of the Two Seas: Musa and al-Khidr",
    "titleAr": "",
    "summary": "This story is told in Surah al-Kahf (18:60-82), the same surah that Muslims recite on Fridays. It is not placed in time.",
    "summaryAr": "",
@@ -2190,11 +2792,11 @@
     "18:77-78",
     "18:79"
    ],
-   "sourceNote": "Full study text — Part 14. The journey to the meeting of the two seas: Musa and al-Khidr. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Meeting of the Two Seas: Musa and al-Khidr. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-26",
-   "title": "Part 15. The death of Harun and the death of Musa",
+   "id": "musa-extra-36",
+   "title": "The Passing of Harun and Musa",
    "titleAr": "",
    "summary": "The commentators say that Harun died first, two or three years before Musa, while they were still wandering in the Wilderness [T, Ibn Kathir].",
    "summaryAr": "",
@@ -2281,11 +2883,11 @@
    "quranRefs": [
     "37:120"
    ],
-   "sourceNote": "Full study text — Part 15. The death of Harun and the death of Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Passing of Harun and Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-27",
-   "title": "Part 16. His family and descendants",
+   "id": "musa-extra-37",
+   "title": "The Family and Descendants of Musa",
    "titleAr": "",
    "summary": "The question of his family is one where the sources are thin, and it is better to say so than to fill it with guesses.",
    "summaryAr": "",
@@ -2322,7 +2924,7 @@
      "ar": ""
     },
     {
-     "en": "The father-in-law is unnamed (see Part 4).",
+     "en": "The father-in-law is unnamed (see chapter 25).",
      "ar": ""
     },
     {
@@ -2370,7 +2972,7 @@
      "ar": ""
     },
     {
-     "en": "The phrase \"the family of Musa\" (al Musa) appears once, in the verse about the Ark [Q 2:248]. The phrase \"the Children of Israel\" appears more than forty times in the Quran, and it is by that name that Musa's community is addressed. Their later history is in Part 17.",
+     "en": "The phrase \"the family of Musa\" (al Musa) appears once, in the verse about the Ark [Q 2:248]. The phrase \"the Children of Israel\" appears more than forty times in the Quran, and it is by that name that Musa's community is addressed. Their later history is in chapter 38.",
      "ar": ""
     }
    ],
@@ -2387,11 +2989,11 @@
     "20:10",
     "27:7"
    ],
-   "sourceNote": "Full study text — Part 16. His family and descendants. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Family and Descendants of Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-28",
-   "title": "Part 17. After Musa: Yusha, the kings, the exile, and the Torah",
+   "id": "musa-extra-38",
+   "title": "After Musa: Yusha, the Kings, and the Exile",
    "titleAr": "",
    "summary": "After the forty years, the leadership of the Children of Israel passed to Yusha ibn Nun (Joshua), Musa's young servant on the journey to Khidr.",
    "summaryAr": "",
@@ -2517,11 +3119,11 @@
     "2:251",
     "21:78-82"
    ],
-   "sourceNote": "Full study text — Part 17. After Musa: Yusha, the kings, the exile, and the Torah. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — After Musa: Yusha, the Kings, and the Exile. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-29",
-   "title": "Part 18. Musa in the life of Muhammad",
+   "id": "musa-extra-39",
+   "title": "Musa in the Life of the Prophet Muhammad",
    "titleAr": "",
    "summary": "Musa is more than a figure of the past in Islam. The Prophet Muhammad was reminded of him many times, and his name appears in the hadith as a model of patience, a rival in debate, and a presence in the heavens.",
    "summaryAr": "",
@@ -2574,7 +3176,7 @@
      "ar": ""
     },
     {
-     "en": "As told in Part 8, the Prophet fasted on the tenth of Muharram because it is the day God saved Musa and his people, and he told the Muslims that they had more right to Musa than the Jews of Madinah (Bukhari 2004; Muslim 1130) [H, check].",
+     "en": "As told in chapter 29, the Prophet fasted on the tenth of Muharram because it is the day God saved Musa and his people, and he told the Muslims that they had more right to Musa than the Jews of Madinah (Bukhari 2004; Muslim 1130) [H, check].",
      "ar": ""
     },
     {
@@ -2582,7 +3184,7 @@
      "ar": ""
     },
     {
-     "en": "When a quarrel arose between a Muslim and a Jew over who was best, the Prophet said: \"Do not give me preference over the prophets,\" and: \"Do not give me preference over Musa\" (Bukhari 3408, 2411; Muslim 2374; see Part 10) [H, check].",
+     "en": "When a quarrel arose between a Muslim and a Jew over who was best, the Prophet said: \"Do not give me preference over the prophets,\" and: \"Do not give me preference over Musa\" (Bukhari 3408, 2411; Muslim 2374; see chapter 31) [H, check].",
      "ar": ""
     },
     {
@@ -2641,11 +3243,11 @@
     "46:12",
     "33:69"
    ],
-   "sourceNote": "Full study text — Part 18. Musa in the life of Muhammad. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Musa in the Life of the Prophet Muhammad. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-30",
-   "title": "Part 19. Questions, disagreements and what is not known",
+   "id": "musa-extra-40",
+   "title": "Questions, Disagreements, and What Is Not Known",
    "titleAr": "",
    "summary": "The Quran never names him. \"Pharaoh\" is the title of the ruler of Egypt (from the Egyptian per-aa, \"great house\").",
    "summaryAr": "",
@@ -2702,7 +3304,7 @@
      "ar": ""
     },
     {
-     "en": "The Quran names al-Tur (\"the mountain\") [Q 2:63, 19:52, 20:80, 28:29, 52:1], Tur Sina' or Tur Sinin [Q 23:20, 95:2], and the valley Tuwa [Q 20:12, 79:16]. The traditional identification, from at least the fourth century, is with Jabal Musa in southern Sinai, near the Monastery of St Catherine. Some modern scholars argue for other sites, including mountains in Midian (north-west Arabia), or in the central or northern Sinai. The Quran does not say, and no site has been confirmed by archaeology. See Part 5.",
+     "en": "The Quran names al-Tur (\"the mountain\") [Q 2:63, 19:52, 20:80, 28:29, 52:1], Tur Sina' or Tur Sinin [Q 23:20, 95:2], and the valley Tuwa [Q 20:12, 79:16]. The traditional identification, from at least the fourth century, is with Jabal Musa in southern Sinai, near the Monastery of St Catherine. Some modern scholars argue for other sites, including mountains in Midian (north-west Arabia), or in the central or northern Sinai. The Quran does not say, and no site has been confirmed by archaeology. See chapter 26.",
      "ar": ""
     },
     {
@@ -2710,7 +3312,7 @@
      "ar": ""
     },
     {
-     "en": "See Part 4 (al-Bad' in north-west Arabia) and Part 8 (unknown; many proposals).",
+     "en": "See chapter 25 (al-Bad' in north-west Arabia) and chapter 29 (unknown; many proposals).",
      "ar": ""
     },
     {
@@ -2823,11 +3425,11 @@
     "28:29",
     "52:1"
    ],
-   "sourceNote": "Full study text — Part 19. Questions, disagreements and what is not known. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Questions, Disagreements, and What Is Not Known. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-31",
-   "title": "Part 20. What made him Musa: character, prayers and lessons",
+   "id": "musa-extra-41",
+   "title": "The Character, Prayers, and Lessons of Musa",
    "titleAr": "",
    "summary": "Strong. The woman at the well described him as \"the strong, the trustworthy\" [Q 28:26], and the commentators relate that he lifted the stone from the well alone [T].",
    "summaryAr": "",
@@ -2993,11 +3595,11 @@
     "18:60-82",
     "33:69"
    ],
-   "sourceNote": "Full study text — Part 20. What made him Musa: character, prayers and lessons. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — The Character, Prayers, and Lessons of Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-32",
-   "title": "Appendix A. Timeline of Musa's life",
+   "id": "musa-extra-42",
+   "title": "Timeline of Musa's Life",
    "titleAr": "",
    "summary": "A dated timeline of the life and mission, from the world before his birth to his passing.",
    "summaryAr": "",
@@ -3099,11 +3701,11 @@
     "28:29-35",
     "20:42-73"
    ],
-   "sourceNote": "Full study text — Appendix A. Timeline of Musa's life. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Timeline of Musa's Life. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-33",
-   "title": "Appendix B. Index of the Quranic passages on Musa",
+   "id": "musa-extra-43",
+   "title": "Index of Qur'anic Passages on Musa",
    "titleAr": "",
    "summary": "An index of Quranic passages on Musa, gathered for study and review.",
    "summaryAr": "",
@@ -3200,11 +3802,11 @@
    "minutes": 1,
    "extra": true,
    "quranRefs": [],
-   "sourceNote": "Full study text — Appendix B. Index of the Quranic passages on Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Index of Qur'anic Passages on Musa. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-34",
-   "title": "Appendix C. Sources, and what to check",
+   "id": "musa-extra-44",
+   "title": "Sources, and What to Check",
    "titleAr": "",
    "summary": "Sources, editions and reference works to consult, with notes on what to check.",
    "summaryAr": "",
@@ -3329,11 +3931,11 @@
    "minutes": 4,
    "extra": true,
    "quranRefs": [],
-   "sourceNote": "Full study text — Appendix C. Sources, and what to check. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Sources, and What to Check. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   },
   {
-   "id": "musa-extra-35",
-   "title": "Appendix D. Glossary",
+   "id": "musa-extra-45",
+   "title": "Glossary of Names and Terms",
    "titleAr": "",
    "summary": "Key terms used through the full story, briefly defined.",
    "summaryAr": "",
@@ -3406,7 +4008,7 @@
    "minutes": 1,
    "extra": true,
    "quranRefs": [],
-   "sourceNote": "Full study text — Appendix D. Glossary. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
+   "sourceNote": "Full study text — Glossary of Names and Terms. Inline labels: [Q] Qur’an, [H] hadith, [T] historical tradition/report."
   }
  ],
  "sources": [

@@ -2,7 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { createPortal } from 'react-dom'
 import { CBTHomeFull, apiCBTFull, apiProfile } from '../lib/api'
-import { useCachedData } from '../lib/cache'
+import { invalidateCache, useCachedData, userCacheKey } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
   CbtAnswers, CbtHostedLookup, CbtResult, CbtTestPayload, apiCbtBegin, apiCbtSaveAnswers,
@@ -157,13 +157,22 @@ export default function CBTTest() {
     if (!t || submittingRef.current) return
     submittingRef.current = true
     setBusy(true)
+    setMessage('')
     setConfirmSubmit(false)
     try {
-      const res = await apiCbtSubmit(t.session_key, answersRef.current, flaggedRef.current)
+      // Guard against a hung network request leaving the button stuck on
+      // "Submitting…" forever: fail visibly after 30s and allow a retry.
+      const res = await Promise.race([
+        apiCbtSubmit(t.session_key, answersRef.current, flaggedRef.current),
+        new Promise<never>((_, reject) => window.setTimeout(
+          () => reject(new Error('The server took too long to respond. Check your connection and try again.')), 30000)),
+      ])
       rememberResult(res)
       forgetActiveTest()
       setResult(res)
       setStage('result')
+      // The dashboard's saved-attempts copy is now stale.
+      try { invalidateCache([userCacheKey(user?.email, 'dashboard')]) } catch { /* ignore */ }
       window.scrollTo({ top: 0 })
     } catch (e) {
       setMessage(String(e).replace(/^Error:\s*/, '') || 'Could not submit your test. Please try again.')
@@ -171,7 +180,7 @@ export default function CBTTest() {
     } finally {
       setBusy(false)
     }
-  }, [])
+  }, [user?.email])
 
   /* ---------------- timers ---------------- */
   useEffect(() => {
@@ -679,6 +688,13 @@ export default function CBTTest() {
     const lastStrikeMsg = lastStrike ? `${lastStrike.vtype.replace(/_/g, ' ')} at ${lastStrike.at}` : ''
     return (
       <div className="cbt2-wrap take-page">
+        {message && (
+          <div className="cbt-submit-error" role="alert">
+            <i className="fas fa-circle-exclamation" aria-hidden="true" /> {message}
+            <button type="button" className="cbt-submit-error-close" aria-label="Dismiss"
+                    onClick={() => setMessage('')}>×</button>
+          </div>
+        )}
         <div className="take-topbar">
           <div className="take-topbar-left">
             <span className="take-course-badge">{test.course?.icon || '📘'} {test.course?.name || 'CBT'}</span>
@@ -848,8 +864,9 @@ export default function CBTTest() {
                 {totalQ - answeredCount > 0 && <> — <b>{totalQ - answeredCount} unanswered</b> will score zero</>}
                 {flagged.length > 0 && <> · {flagged.length} flagged for review</>}.
               </p>
+              {message && <p className="cbt2-error" role="alert">{message}</p>}
               <div className="cbt2-row">
-                <button type="button" className="btn btn-secondary" onClick={() => setConfirmSubmit(false)}>Keep going</button>
+                <button type="button" className="btn btn-secondary" onClick={() => { setMessage(''); setConfirmSubmit(false) }}>Keep going</button>
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void doSubmit()}>
                   {busy ? 'Submitting…' : 'Submit test'}
                 </button>

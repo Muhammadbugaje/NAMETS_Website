@@ -1244,22 +1244,55 @@ html[data-theme="dark"] .islam-chip.grade-daif { color: #ef8d8d; }
 .hadith-detail > .translation { margin-top: 14px; font-size: 15.5px; }
 
 /* ----------------------------------------------------------------- duas */
-.dua-cats { display: flex; flex-wrap: wrap; gap: 7px; margin: 16px 0 4px; }
-
-.dua-cat {
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 1px solid var(--is-border-strong);
-  background: var(--is-surface);
-  color: var(--is-muted);
-  font-size: 12px;
-  font-weight: 650;
+.dua-toolbar { align-items: stretch; }
+.dua-cat-field {
+  position: relative;
+  flex: 0 1 300px;
+  padding-right: 36px;
   cursor: pointer;
-  transition: background .12s ease, color .12s ease, border-color .12s ease;
 }
-
-.dua-cat:hover { border-color: var(--is-emerald); color: var(--is-ink); }
-.dua-cat.is-active { background: var(--is-emerald); border-color: var(--is-emerald); color: #fff; }
+.dua-cat-field:focus-within { border-color: var(--is-emerald); box-shadow: 0 0 0 3px color-mix(in srgb, var(--is-emerald) 12%, transparent); }
+.dua-cat-field-label {
+  flex: none;
+  padding-right: 10px;
+  border-right: 1px solid var(--is-border);
+  font-size: 9px;
+  font-weight: 850;
+  letter-spacing: .1em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--is-faint);
+}
+.dua-cat-field select {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--is-ink);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  text-overflow: ellipsis;
+}
+.dua-cat-field select option { background: var(--is-surface); color: var(--is-ink); }
+.dua-cat-chevron {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--is-faint);
+}
+.dua-search { flex: 1 1 280px; }
+@media (max-width: 640px) {
+  .dua-cat-field, .dua-search { flex: 1 1 100%; }
+}
 
 .dua-list { display: grid; gap: 14px; margin-top: 14px; }
 
