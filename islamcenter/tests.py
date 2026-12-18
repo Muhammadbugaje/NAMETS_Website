@@ -296,3 +296,19 @@ class SeedStudyHubLevelTests(TestCase):
         self.assertEqual(units.count(), 34)
         authored = [u for u in units if u.objectives]
         self.assertGreater(len(authored), 0)
+
+    def test_pack_difficulty_labels_fit_question_model(self):
+        """Descriptive authored labels must not overflow difficulty (8 chars)."""
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import IslamQuestion
+
+        call_command('seed_study_hub', level=3, stdout=StringIO())
+
+        allowed = dict(IslamQuestion.DIFFICULTY_CHOICES)
+        questions = IslamQuestion.objects.filter(
+            quiz__module__slug='study-level-3')
+        self.assertGreater(questions.count(), 0)
+        for q in questions:
+            self.assertLessEqual(len(q.difficulty), 8)
+            self.assertIn(q.difficulty, allowed)

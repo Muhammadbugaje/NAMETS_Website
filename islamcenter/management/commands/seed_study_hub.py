@@ -323,10 +323,28 @@ Key passages for this level: {verses} [Q]. Read the verse above in the NAMETS re
 """
 
 
+def _question_difficulty(value):
+    """Map authored difficulty labels to IslamQuestion's short choices.
+
+    IslamQuestion.difficulty is a CharField(max_length=8). Authored packs may
+    use descriptive labels such as "source-literacy" or "application"; those
+    are valid for authoring but must be coerced before touching the database.
+    """
+    text = str(value or '').strip().lower()
+    if text in ('easy', 'medium', 'hard'):
+        return text
+    if any(key in text for key in ('easy', 'recall', 'remember', 'knowledge')):
+        return 'easy'
+    if any(key in text for key in ('hard', 'application', 'apply', 'analysis', 'evaluate')):
+        return 'hard'
+    return 'medium'
+
+
 def check_questions(level, number, title):
     pack = get_pack(title)
     if pack:
-        return quiz_items(title, pack)
+        return [{**q, 'difficulty': _question_difficulty(q.get('difficulty'))}
+                for q in quiz_items(title, pack)]
     _theme_label, _ = LEVEL_THEMES[level]
     bank = PLACEMENT_QUESTIONS[level]
     content_q = bank[number % len(bank)]
