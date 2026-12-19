@@ -4,12 +4,14 @@ import DashboardShell from '../components/DashboardShell'
 import PageLoading from '../components/PageSkeleton'
 import {
   AdminBlock, AdminModuleDetail, AdminQuiz, AdminQuizQuestion, AdminUnit,
-  IslamAdminModule, IslamAdminOverview, IslamAdminPath, IslamCertificate,
-  IslamLearner, MemorizationPlanAdmin, apiAdminIslamCertificates, apiAdminIslamLearners,
+  IslamAdminModule, IslamAdminOverview, IslamAdminPath,
+  IslamLearner, MemorizationPlanAdmin, apiAdminIslamLearners,
   apiAdminMemorizationPlans,
-  apiAdminIslamModule, apiAdminIslamOverview, apiDecideCertificate,
+  apiAdminIslamModule, apiAdminIslamOverview,
   apiDeleteIslamUnit, apiSaveIslamModule, apiSaveIslamPath, apiSaveIslamUnit,
 } from '../lib/exco'
+import CertificateReview from './exco/CertificateReview'
+import CertificateDesignStudio from './exco/CertificateDesignStudio'
 
 type Tab = 'content' | 'learners' | 'certificates'
 
@@ -1030,95 +1032,26 @@ function MemorizationPlans() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Certificates                                                        */
+/* Certificates — dual sign-off queue + design canvas                  */
 /* ------------------------------------------------------------------ */
 function CertificatesTab() {
-  const [status, setStatus] = useState('')
-  const [rows, setRows] = useState<IslamCertificate[]>([])
-  const [loading, setLoading] = useState(true)
-  const [busy, setBusy] = useState(0)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-
-  async function load() {
-    setLoading(true)
-    try {
-      const payload = await apiAdminIslamCertificates(status)
-      setRows(payload.results)
-      setError('')
-    } catch (e) {
-      setError(String(e))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => { void load() /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [status])
-
-  async function decide(cert: IslamCertificate, decision: 'approved' | 'rejected' | 'revoked') {
-    const note = decision === 'rejected'
-      ? (window.prompt('Reason for rejecting (sent to the reviewer log):') || '')
-      : ''
-    setBusy(cert.id)
-    try {
-      await apiDecideCertificate(cert.id, decision, note)
-      setNotice(`${cert.number} ${decision}.`)
-      await load()
-    } catch (e) {
-      setError(String(e))
-    } finally {
-      setBusy(0)
-    }
-  }
+  const [view, setView] = useState<'review' | 'design'>('review')
 
   return (
     <>
-      <div className="exco-section-head">
-        <div><h2>Certificate review</h2><p>Approve, reject or revoke issued certificates.</p></div>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter certificates">
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-          <option value="revoked">Revoked</option>
-        </select>
+      <div className="cert-view-switch" role="tablist" aria-label="Certificate workspace">
+        <button type="button" role="tab" aria-selected={view === 'review'}
+                className={`cert-view-tab${view === 'review' ? ' active' : ''}`}
+                onClick={() => setView('review')}>
+          <i className="fas fa-stamp" aria-hidden="true" /> Review queue
+        </button>
+        <button type="button" role="tab" aria-selected={view === 'design'}
+                className={`cert-view-tab${view === 'design' ? ' active' : ''}`}
+                onClick={() => setView('design')}>
+          <i className="fas fa-palette" aria-hidden="true" /> Design canvas
+        </button>
       </div>
-      {notice && <p className="exco-notice" role="status">{notice}</p>}
-      {error && <p className="exco-alert" role="alert">{error}</p>}
-      {loading ? <PageLoading label="Loading certificates…" /> : (
-        <div className="exco-table-wrap">
-          <table className="exco-table">
-            <thead><tr><th>Number</th><th>Learner</th><th>Award</th><th>Score</th><th>Status</th><th>Issued</th><th></th></tr></thead>
-            <tbody>
-              {rows.map((c) => (
-                <tr key={c.id}>
-                  <td><strong>{c.number}</strong><small>{c.kind}</small></td>
-                  <td><strong>{c.user}</strong><small>{c.email}</small></td>
-                  <td>{c.module || c.path || '—'}</td>
-                  <td>{c.score ?? '—'}</td>
-                  <td><span className={`exco-status ${c.status === 'approved' ? 'on' : c.status === 'pending' ? 'wait' : 'off'}`}>{c.status}</span></td>
-                  <td>{c.issued_at ? new Date(c.issued_at).toLocaleDateString() : '—'}</td>
-                  <td className="actions">
-                    {c.status !== 'approved' && (
-                      <button type="button" className="exco-btn ghost small" disabled={busy === c.id}
-                              onClick={() => decide(c, 'approved')}>Approve</button>
-                    )}
-                    {c.status === 'pending' && (
-                      <button type="button" className="exco-btn ghost small danger" disabled={busy === c.id}
-                              onClick={() => decide(c, 'rejected')}>Reject</button>
-                    )}
-                    {c.status === 'approved' && (
-                      <button type="button" className="exco-btn ghost small danger" disabled={busy === c.id}
-                              onClick={() => decide(c, 'revoked')}>Revoke</button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {!rows.length && <tr><td colSpan={7} className="exco-muted">No certificates with that status.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {view === 'review' ? <CertificateReview /> : <CertificateDesignStudio />}
     </>
   )
 }

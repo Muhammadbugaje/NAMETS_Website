@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     'events',
     'academics',
     'islamcenter',
+    'memos',
     'accounts',
     'lostfound',
     'community',

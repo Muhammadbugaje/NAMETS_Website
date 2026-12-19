@@ -72,6 +72,9 @@ const CbtStudio = lazy(() => import('./pages/CbtStudio'))
 const TutorCbt = lazy(() => import('./pages/TutorCbt'))
 const ExcoRoles = lazy(() => import('./pages/ExcoRoles'))
 const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
+const MemoListPage = lazy(() => import('./pages/memos/MemoListPage'))
+const MemoFormPage = lazy(() => import('./pages/memos/MemoFormPage'))
+const MemoDetailPage = lazy(() => import('./pages/memos/MemoDetailPage'))
 export default function App() {
   useEffect(() => {
     // Offline recitation cache + in-page prayer/reminder notifications.
@@ -108,6 +111,10 @@ export default function App() {
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/memos" element={<MemoListPage />} />
+        <Route path="/memos/new" element={<MemoFormPage />} />
+        <Route path="/memos/:id" element={<MemoDetailPage />} />
+        <Route path="/memos/:id/edit" element={<MemoFormPage />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/notifications" element={<Notifications />} />

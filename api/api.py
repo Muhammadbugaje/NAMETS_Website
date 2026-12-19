@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from django.db import connection
 from django.db.models import Count, Q
+from django.http import HttpResponse
 from ninja import NinjaAPI
 from ninja.security import django_auth
 from core.supabase_auth import SupabaseJWTAuth, DjangoTokenAuth, issue_django_token
@@ -36,6 +37,10 @@ api = NinjaAPI(
 # Islam Center — Quran, hadith, duas, learning paths, progress.
 from islamcenter.api import router as islam_router  # noqa: E402
 api.add_router('/islam', islam_router)
+
+# Exco internal / external memos.
+from memos.api import router as memos_router  # noqa: E402
+api.add_router('/memos', memos_router)
 
 
 def _page(qs, request, limit: int = 50, offset: int = 0):
@@ -2584,9 +2589,45 @@ PROFILE_REQUIRED = (
 )
 
 
+def _signature_capabilities(user):
+    from accounts import signatures
+    roles = signatures.user_office_roles(user)
+    active = signatures.active_for(user)
+    can_use = bool(roles) or getattr(user, 'kind', '') == 'exco' or bool(
+        getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
+    return {
+        'signature_roles': roles,
+        'has_active_signature': active is not None,
+        'can_use_signature': can_use,
+    }
+
+
+def _can_use_memos(user):
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if (getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False)
+            or getattr(user, 'kind', '') == 'exco'):
+        return True
+    return user.office_assignments.filter(is_active=True).exists()
+
+
+def _can_use_signature(user):
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    return _signature_capabilities(user)['can_use_signature']
+
+
+def _validation_message(exc):
+    msgs = getattr(exc, 'messages', None)
+    if msgs:
+        return msgs[0]
+    return str(exc) or 'Invalid input.'
+
+
 def _profile_dict(u):
     missing = [label for field, label in PROFILE_REQUIRED
                if not getattr(u, field, None)]
+    sig_caps = _signature_capabilities(u)
     return {
         'id': u.id, 'email': u.email,
         'first_name': u.first_name, 'middle_name': u.middle_name,
@@ -2606,6 +2647,8 @@ def _profile_dict(u):
         'profile_completion': u.profile_completion_percentage,
         'missing': missing,
         'complete': not missing,
+        'can_use_memos': _can_use_memos(u),
+        **sig_caps,
     }
 
 
@@ -2682,6 +2725,167 @@ def update_profile(request):
     return {'saved': True, 'profile': _profile_dict(u)}
 
 
+# ---------------------------------------------------------------------------
+# Exco profile signature (private PNG bytes in the database)
+# ---------------------------------------------------------------------------
+def _signature_forbidden(request):
+    return api.create_response(
+        request,
+        {'detail': 'Signatures are available to Exco members and office holders.'},
+        status=403)
+
+
+@api.get('/profile/signature', response=dict, auth=AUTH)
+def get_profile_signature(request):
+    from accounts import signatures
+    if not _can_use_signature(request.user):
+        return _signature_forbidden(request)
+    state = signatures.signature_state(request.user)
+    state['can_use'] = True
+    return state
+
+
+@api.post('/profile/signature/upload', response=dict, auth=AUTH)
+def upload_profile_signature(request):
+    import base64
+    from django.core.exceptions import ValidationError
+    from accounts import signatures
+    u = request.user
+    if not _can_use_signature(u):
+        return _signature_forbidden(request)
+    content_type = (request.content_type or '').split(';')[0].strip().lower()
+    data = None
+    source_name = 'signature'
+    ink = 'navy'
+    if content_type == 'multipart/form-data':
+        upload = (request.FILES.get('file') or request.FILES.get('signature')
+                  or request.FILES.get('image'))
+        if upload is None:
+            return api.create_response(
+                request, {'detail': 'Choose a signature image to upload.'}, status=400)
+        if upload.size > signatures.MAX_SIGNATURE_BYTES:
+            return api.create_response(
+                request, {'detail': 'The signature image is larger than 8 MB.'}, status=400)
+        try:
+            data = upload.read()
+        except Exception:
+            data = None
+        source_name = getattr(upload, 'name', '') or 'signature'
+        ink = str(request.POST.get('ink') or 'navy').strip().lower()
+    else:
+        payload = _json_payload(request)
+        if not isinstance(payload, dict):
+            return api.create_response(
+                request, {'detail': 'Invalid JSON body.'}, status=400)
+        raw = (payload.get('data_url') or payload.get('data')
+               or payload.get('image') or '')
+        ink = str(payload.get('ink') or 'navy').strip().lower()
+        source_name = str(payload.get('filename') or payload.get('name')
+                          or 'signature')[:255]
+        text = str(raw or '').strip()
+        if text.startswith('data:'):
+            text = text.split(',', 1)[-1]
+        text = ''.join(text.split())
+        if not text:
+            return api.create_response(
+                request, {'detail': 'Choose a signature image to upload.'}, status=400)
+        try:
+            data = base64.b64decode(text, validate=True)
+        except Exception:
+            return api.create_response(
+                request, {'detail': 'The signature image could not be read. Try again.'},
+                status=400)
+    try:
+        sig = signatures.save_pending(
+            u, data=data or b'', source_kind='upload',
+            source_name=source_name, ink=ink)
+    except ValidationError as exc:
+        return api.create_response(
+            request, {'detail': _validation_message(exc)}, status=400)
+    _invalidate_member_caches(u)
+    return {
+        'saved': True,
+        'signature': signatures.serialize_signature(sig),
+        'state': signatures.signature_state(u),
+    }
+
+
+@api.post('/profile/signature/draw', response=dict, auth=AUTH)
+def draw_profile_signature(request):
+    from django.core.exceptions import ValidationError
+    from accounts import signatures
+    u = request.user
+    if not _can_use_signature(u):
+        return _signature_forbidden(request)
+    payload = _json_payload(request)
+    if not isinstance(payload, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    data_url = str(payload.get('data_url') or payload.get('data') or '').strip()
+    ink = str(payload.get('ink') or 'navy').strip().lower()
+    if not data_url:
+        return api.create_response(
+            request, {'detail': 'Draw your signature before saving.'}, status=400)
+    try:
+        sig = signatures.save_pending_drawing(u, data_url, ink=ink)
+    except ValidationError as exc:
+        return api.create_response(
+            request, {'detail': _validation_message(exc)}, status=400)
+    _invalidate_member_caches(u)
+    return {
+        'saved': True,
+        'signature': signatures.serialize_signature(sig),
+        'state': signatures.signature_state(u),
+    }
+
+
+@api.post('/profile/signature/accept', response=dict, auth=AUTH)
+def accept_profile_signature(request):
+    from django.core.exceptions import ValidationError
+    from accounts import signatures
+    u = request.user
+    if not _can_use_signature(u):
+        return _signature_forbidden(request)
+    try:
+        sig = signatures.accept_pending(u)
+    except ValidationError as exc:
+        return api.create_response(
+            request, {'detail': _validation_message(exc)}, status=400)
+    _invalidate_member_caches(u)
+    return {
+        'saved': True,
+        'signature': signatures.serialize_signature(sig),
+        'state': signatures.signature_state(u),
+    }
+
+
+@api.post('/profile/signature/discard', response=dict, auth=AUTH)
+def discard_profile_signature(request):
+    from accounts import signatures
+    u = request.user
+    if not _can_use_signature(u):
+        return _signature_forbidden(request)
+    discarded = signatures.discard_pending(u)
+    _invalidate_member_caches(u)
+    return {
+        'saved': True, 'discarded': bool(discarded),
+        'state': signatures.signature_state(u),
+    }
+
+
+@api.post('/profile/signature/remove', response=dict, auth=AUTH)
+def remove_profile_signature(request):
+    from accounts import signatures
+    u = request.user
+    if not _can_use_signature(u):
+        return _signature_forbidden(request)
+    removed = signatures.retire_active(u)
+    _invalidate_member_caches(u)
+    return {
+        'saved': True, 'removed': bool(removed),
+        'state': signatures.signature_state(u),
+    }
+
+
 @api.get('/settings', response=dict, auth=AUTH)
 def get_settings(request):
     from core.models import SiteSettings
@@ -2746,6 +2950,7 @@ def _workspace_mini(u):
     from accounts.models import OfficeAssignment
     offices = (OfficeAssignment.objects.filter(user=u, is_active=True)
                .select_related('office'))
+    sig_caps = _signature_capabilities(u)
     return {
         'id': u.id, 'email': u.email, 'full_name': u.get_full_name(),
         'kind': getattr(u, 'kind', 'student'),
@@ -2755,8 +2960,11 @@ def _workspace_mini(u):
         'can_assign_offices': _can_assign_offices(u),
         'can_manage_community': _can_manage_community(u),
         'can_manage_islam': _can_manage_islam(u),
+        'can_manage_certificates': _can_manage_certificates(u),
         'can_manage_settings': _can_manage_site_settings(u),
         'can_use_datahub': _can_use_datahub(u),
+        'can_use_memos': _can_use_memos(u),
+        **sig_caps,
         'profile_completion': u.profile_completion_percentage,
         'offices': [{'id': a.office_id, 'name': a.office.name,
                      'label': a.display_label} for a in offices],
@@ -3193,6 +3401,12 @@ def _can_manage_islam(user):
     """Islam Center modules, lessons, quizzes and learners."""
     return (_has_office_permission(user, 'islamcenter.change_islammodule')
             or _has_office_permission(user, 'islamcenter.change_islamunit'))
+
+
+def _can_manage_certificates(user):
+    """Staff/Islam managers plus current Wakeel and Secretary General."""
+    from islamcenter import certificates as certs
+    return certs.can_manage_certificates(user) or bool(certs.roles_for_user(user))
 
 
 def _can_manage_site_settings(user):
@@ -4091,47 +4305,242 @@ def admin_islam_learners(request, q: str = ''):
 
 
 @api.get('/admin/islam/certificates', response=dict, auth=AUTH)
-def admin_islam_certificates(request, status: str = ''):
-    if not _can_manage_islam(request.user):
+def admin_islam_certificates(request, status: str = '', kind: str = '',
+                             level: str = '', q: str = '', requested: str = ''):
+    from django.db.models import Prefetch, Q as DjQ
+    from islamcenter import certificates as certs
+    from islamcenter.models import Certificate, CertificateApproval
+    if not _can_manage_certificates(request.user):
         return api.create_response(request, {'detail': 'Forbidden'}, status=403)
-    from islamcenter.models import Certificate
-    qs = Certificate.objects.select_related('user', 'module', 'path')
-    if status:
+    qs = (Certificate.objects.select_related('user', 'user__department',
+                                             'module', 'path')
+          .prefetch_related(Prefetch(
+              'approvals',
+              queryset=CertificateApproval.objects.select_related('approver'))))
+    status = (status or '').strip().lower()
+    if status in dict(Certificate.STATUS_CHOICES):
         qs = qs.filter(status=status)
-    return {'results': [{
-        'id': c.pk, 'number': c.number, 'status': c.status,
-        'kind': c.kind, 'user': c.user.get_full_name() or c.user.email,
-        'email': c.user.email,
-        'module': c.module.title if c.module_id else '',
-        'path': c.path.title if c.path_id else '',
-        'score': c.score, 'issued_at': _dt(c.issued_at),
-        'created_at': _dt(c.created_at),
-    } for c in qs[:200]]}
+    kind = (kind or '').strip().lower()
+    if kind in dict(Certificate.KIND_CHOICES):
+        qs = qs.filter(kind=kind)
+    level = str(level or '').strip()
+    if level.isdigit():
+        qs = qs.filter(metadata__study_level=int(level))
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(
+            DjQ(number__icontains=q) | DjQ(user__email__icontains=q) |
+            DjQ(user__first_name__icontains=q) |
+            DjQ(user__last_name__icontains=q) |
+            DjQ(user__matric_number__icontains=q))
+    if str(requested or '').strip().lower() in ('1', 'true', 'yes'):
+        qs = qs.filter(requested_at__isnull=False)
+    rows = [certs.serialize_certificate(c, admin=True, include_signatories=True)
+            for c in qs.order_by('-created_at', '-id')[:200]]
+    return {
+        'results': rows,
+        'count': len(rows),
+        'signatory_status': certs.signatory_status(),
+        'design': certs.get_active_design(),
+        'roles': certs.roles_for_user(request.user),
+        'can_manage': certs.can_manage_certificates(request.user),
+        'can_design': certs.can_design_certificate(request.user),
+    }
+
+
+@api.get('/admin/islam/certificate/{pk}', response=dict, auth=AUTH)
+def admin_islam_certificate_detail(request, pk: int):
+    from islamcenter import certificates as certs
+    from islamcenter.models import Certificate
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    cert = (Certificate.objects.select_related('user', 'user__department',
+                                               'module', 'path')
+            .prefetch_related('approvals__approver').filter(pk=pk).first())
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return {
+        'certificate': certs.serialize_certificate(
+            cert, admin=True, include_signatories=True),
+        'signatory_status': certs.signatory_status(),
+        'roles': certs.roles_for_user(request.user),
+    }
+
+
+def _admin_certificate_pdf(request, pk, *, inline, require_ready):
+    from islamcenter import certificates as certs
+    from islamcenter.documents import render_certificate_pdf
+    from islamcenter.models import Certificate
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    cert = (Certificate.objects.select_related('user', 'user__department',
+                                               'module', 'path')
+            .prefetch_related('approvals__approver').filter(pk=pk).first())
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    ready = certs.is_download_ready(cert)
+    if require_ready and not ready:
+        return api.create_response(request, {
+            'detail': ('This certificate cannot be downloaded until both the '
+                       'Wakeel and the Secretary General have approved it.'),
+            'code': 'not_ready',
+        }, status=409)
+    try:
+        pdf = render_certificate_pdf(cert, preview=not ready)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the certificate PDF.'}, status=500)
+    filename = f'{cert.number}-certificate.pdf'
+    response = HttpResponse(pdf, content_type='application/pdf')
+    disposition = 'inline' if inline else 'attachment'
+    response['Content-Disposition'] = f'{disposition}; filename="{filename}"'
+    response['Content-Length'] = str(len(pdf))
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@api.get('/admin/islam/certificate/{pk}/preview', auth=AUTH)
+def admin_islam_certificate_preview(request, pk: int):
+    return _admin_certificate_pdf(request, pk, inline=True, require_ready=False)
+
+
+@api.get('/admin/islam/certificate/{pk}/download', auth=AUTH)
+def admin_islam_certificate_download(request, pk: int):
+    return _admin_certificate_pdf(request, pk, inline=False, require_ready=True)
 
 
 @api.post('/admin/islam/certificate/{pk}/decide', response=dict, auth=AUTH)
 def admin_islam_certificate_decide(request, pk: int):
-    if not _can_manage_islam(request.user):
+    from islamcenter import certificates as certs
+    from islamcenter.models import Certificate
+    if not _can_manage_certificates(request.user):
         return api.create_response(request, {'detail': 'Forbidden'}, status=403)
-    from django.utils import timezone as dj_timezone
-    from islamcenter.models import Certificate, CertificateReview
-    data = _json_payload(request) or {}
-    decision = str(data.get('decision') or '').strip()
-    if decision not in ('approved', 'rejected', 'revoked'):
-        return api.create_response(request, {'detail': 'Invalid decision.'}, status=400)
-    cert = Certificate.objects.filter(pk=pk).first()
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    cert = (Certificate.objects.select_related('user', 'user__department',
+                                               'module', 'path')
+            .filter(pk=pk).first())
     if cert is None:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
-    cert.status = decision
-    if decision == 'approved':
-        cert.approved_by = request.user
-        cert.approved_at = dj_timezone.now()
-        cert.issued_at = cert.issued_at or dj_timezone.now()
-    cert.save()
-    CertificateReview.objects.create(
-        certificate=cert, reviewer=request.user, decision=decision,
-        note=str(data.get('note') or ''))
-    return {'saved': True, 'status': cert.status}
+    try:
+        cert = certs.decide_certificate(
+            cert, request.user, data.get('decision'),
+            role=data.get('role') or '', note=data.get('note') or '')
+    except certs.CertificateError as exc:
+        return api.create_response(
+            request, {'detail': exc.message, 'code': exc.code}, status=exc.status)
+    cert = (Certificate.objects.select_related('user', 'user__department',
+                                               'module', 'path')
+            .prefetch_related('approvals__approver').get(pk=cert.pk))
+    return {
+        'saved': True, 'status': cert.status,
+        'certificate': certs.serialize_certificate(
+            cert, admin=True, include_signatories=True),
+        'signatory_status': certs.signatory_status(),
+    }
+
+
+# ---------------------------------------------------------------------------
+# Certificate design canvas (admin editable; issued certificates snapshot)
+# ---------------------------------------------------------------------------
+@api.get('/admin/islam/certificate-design', response=dict, auth=AUTH)
+def admin_certificate_design(request):
+    from islamcenter import certificates as certs
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    return {
+        'design': certs.get_active_design(),
+        'defaults': certs.DEFAULT_DESIGN,
+        'enums': {key: sorted(values) for key, values in certs.DESIGN_ENUMS.items()},
+        'template_fields': sorted(certs.TEMPLATE_FIELDS),
+        'signatory_status': certs.signatory_status(),
+        'signatories': certs.build_signatories_preview(),
+        'can_design': certs.can_design_certificate(request.user),
+        'can_manage': certs.can_manage_certificates(request.user),
+    }
+
+
+@api.post('/admin/islam/certificate-design/save', response=dict, auth=AUTH)
+def admin_certificate_design_save(request):
+    from islamcenter import certificates as certs
+    if not certs.can_design_certificate(request.user):
+        return api.create_response(request, {
+            'detail': 'You do not have permission to change the certificate design.'},
+            status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    raw = data.get('config', data)
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return api.create_response(
+                request, {'detail': 'Invalid design JSON.', 'errors': {}}, status=400)
+    try:
+        cleaned = certs.save_active_design(request.user, raw)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields.',
+            'errors': exc.errors,
+        }, status=400)
+    return {
+        'saved': True,
+        'design': cleaned,
+        'signatory_status': certs.signatory_status(),
+        'signatories': certs.build_signatories_preview(),
+    }
+
+
+@api.post('/admin/islam/certificate-design/reset', response=dict, auth=AUTH)
+def admin_certificate_design_reset(request):
+    from islamcenter import certificates as certs
+    if not certs.can_design_certificate(request.user):
+        return api.create_response(request, {
+            'detail': 'You do not have permission to change the certificate design.'},
+            status=403)
+    design = certs.reset_active_design(request.user)
+    return {
+        'saved': True,
+        'design': design,
+        'signatory_status': certs.signatory_status(),
+        'signatories': certs.build_signatories_preview(),
+    }
+
+
+@api.post('/admin/islam/certificate-design/preview', auth=AUTH)
+def admin_certificate_design_preview(request):
+    from islamcenter import certificates as certs
+    from islamcenter.documents import render_certificate_preview_pdf
+    if not (_can_manage_certificates(request.user)
+            or certs.can_design_certificate(request.user)):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    data = _json_payload(request)
+    if data is None:
+        data = {}
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    raw = data.get('config', data)
+    learner_name = data.get('learner_name') or data.get('sample_name') or None
+    try:
+        pdf = render_certificate_preview_pdf(
+            raw if isinstance(raw, dict) else {}, learner_name=learner_name)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields before previewing.',
+            'errors': exc.errors,
+        }, status=400)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the design preview.'}, status=500)
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = 'inline; filename="certificate-design-preview.pdf"'
+    response['Content-Length'] = str(len(pdf))
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @api.get('/admin/roles', response=dict, auth=AUTH)

@@ -15,6 +15,24 @@ const TITLES: Record<string, { eyebrow: string; title: string }> = {
   '/executives-studio': { eyebrow: 'Community', title: 'Executives & manifestos' },
   '/roles-studio': { eyebrow: 'Access', title: 'Roles & permissions' },
   '/cbt-studio': { eyebrow: 'Academics', title: 'CBT Studio' },
+  '/memos': { eyebrow: 'Memoranda', title: 'Memo desk' },
+  '/memos/new': { eyebrow: 'Memoranda', title: 'New memo' },
+}
+
+function pageTitle(pathname: string): { eyebrow: string; title: string } {
+  const clean = pathname.replace(/\/+$/, '') || '/'
+  if (TITLES[clean]) return TITLES[clean]
+  if (/^\/memos\/\d+\/edit$/.test(clean)) return { eyebrow: 'Memoranda', title: 'Edit memo' }
+  if (/^\/memos\/\d+$/.test(clean)) return { eyebrow: 'Memoranda', title: 'Memo' }
+  return { eyebrow: 'Executive workspace', title: 'Workspace' }
+}
+
+function isNavActive(pathname: string, to: string): boolean {
+  const clean = pathname.replace(/\/+$/, '') || '/'
+  const base = to.split('?')[0]
+  if (base === '/memos/new') return clean === '/memos/new'
+  if (base === '/memos') return clean === '/memos' || /^\/memos\/\d+(\/edit)?$/.test(clean)
+  return clean === base || clean.startsWith(base + '/')
 }
 
 interface NavItem { to: string; icon: string; label: string; note?: string; external?: boolean }
@@ -54,7 +72,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
     try { localStorage.setItem('namets:theme', dark ? 'dark' : 'light') } catch { /* ignore */ }
   }, [dark])
 
-  const meta = TITLES[pathname.replace(/\/$/, '')] || { eyebrow: 'Executive workspace', title: 'Workspace' }
+  const meta = pageTitle(pathname)
   const p = profile
   const canPeople = Boolean(p?.can_assign_offices)
   const canCommunity = Boolean(p?.can_manage_community || p?.is_superuser || p?.is_staff)
@@ -62,6 +80,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
   const canRoles = Boolean(p?.can_assign_offices)
   const canSettings = Boolean(p?.can_manage_settings || p?.is_superuser || p?.is_staff)
   const canData = Boolean(p?.can_use_datahub || canPeople)
+  const canMemos = Boolean(p?.can_use_memos)
   const isSuper = Boolean(p?.is_superuser)
 
   const groups: NavGroup[] = [
@@ -86,6 +105,13 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
         { to: '/islam-studio?tab=learners', icon: 'fas fa-chart-line', label: 'Learners', note: 'XP · certificates' },
       ] : [],
     },
+    ...(canMemos ? [{
+      label: 'Correspondence',
+      items: [
+        { to: '/memos', icon: 'fas fa-envelope-open-text', label: 'Memo desk', note: 'Inbox · approvals' },
+        { to: '/memos/new', icon: 'fas fa-pen-to-square', label: 'New memo', note: 'Draft · submit' },
+      ],
+    }] : []),
     {
       label: 'Operations',
       items: [
@@ -141,8 +167,7 @@ export default function ExcoShell({ children }: { children: ReactNode }) {
             <div key={group.label} className="exco-nav-group">
               <span className="exco-nav-label">{group.label}</span>
               {group.items.map((item) => {
-                const base = item.to.split('?')[0]
-                const active = !item.external && (pathname === base || pathname.startsWith(base + '/'))
+                const active = !item.external && isNavActive(pathname, item.to)
                 const cls = `exco-nav-link${active ? ' active' : ''}`
                 const inner = (
                   <>

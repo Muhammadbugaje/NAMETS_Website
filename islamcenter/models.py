@@ -1019,6 +1019,12 @@ class Certificate(models.Model):
     approved_at = models.DateTimeField(null=True, blank=True)
     pdf_url = models.URLField(max_length=600, blank=True)
     metadata = models.JSONField(default=dict, blank=True)
+    requested_at = models.DateTimeField(null=True, blank=True)
+    design_snapshot = models.JSONField(
+        default=dict, blank=True,
+        help_text='Immutable copy of the certificate design and signatory '
+                  'signatures captured when the certificate was issued.')
+    updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -1048,6 +1054,87 @@ class CertificateReview(models.Model):
 # ---------------------------------------------------------------------------
 # Permissions and audit
 # ---------------------------------------------------------------------------
+class CertificateDesign(models.Model):
+    """Admin-editable certificate template.
+
+    A single row (key='active') holds the template JSON used for new
+    certificates. Every issued certificate receives a snapshot in
+    ``Certificate.design_snapshot`` so editing the active design never alters
+    a certificate that already left the office.
+    """
+
+    KEY_ACTIVE = 'active'
+    key = models.CharField(max_length=40, unique=True, default=KEY_ACTIVE)
+    config = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='islam_certificate_designs')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['key']
+        permissions = [
+            ('manage_certificate_design',
+             'Can customise the certificate design canvas'),
+        ]
+
+    def __str__(self):
+        return f'Certificate design ({self.key})'
+
+
+class CertificateApproval(models.Model):
+    """One signatory's decision on a certificate request.
+
+    Two roles must approve before an issued certificate is downloadable:
+    the Wakeel and the Secretary General. The PNG snapshot of the signer's
+    active Exco signature is captured here at approval time, so a later
+    signature change never alters what was signed.
+    """
+
+    ROLE_WAKEEL = 'wakeel'
+    ROLE_SECRETARY_GENERAL = 'secretary_general'
+    ROLE_CHOICES = [
+        (ROLE_WAKEEL, 'Wakeel'),
+        (ROLE_SECRETARY_GENERAL, 'Secretary General'),
+    ]
+
+    DECISION_APPROVED = 'approved'
+    DECISION_REJECTED = 'rejected'
+    DECISION_REVOKED = 'revoked'
+    DECISION_CHOICES = [
+        (DECISION_APPROVED, 'Approved'),
+        (DECISION_REJECTED, 'Rejected'),
+        (DECISION_REVOKED, 'Revoked'),
+    ]
+
+    certificate = models.ForeignKey(
+        Certificate, on_delete=models.CASCADE, related_name='approvals')
+    role = models.CharField(max_length=24, choices=ROLE_CHOICES)
+    decision = models.CharField(max_length=12, choices=DECISION_CHOICES)
+    approver = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='islam_certificate_approvals')
+    approver_name = models.CharField(max_length=200, blank=True)
+    note = models.TextField(blank=True)
+    signature_data = models.TextField(
+        blank=True,
+        help_text='Base64-encoded transparent PNG captured from the signer '
+                  'at the moment of approval (never served as a media URL).')
+    signature_sha256 = models.CharField(max_length=64, blank=True)
+    decided_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['decided_at', 'id']
+        indexes = [
+            models.Index(fields=['certificate', 'role']),
+            models.Index(fields=['certificate', '-decided_at']),
+        ]
+
+    def __str__(self):
+        return f'{self.certificate_id} {self.role} {self.decision}'
+
+
 class IslamEditor(models.Model):
     ROLE_EDITOR = 'editor'
     ROLE_REVIEWER = 'reviewer'

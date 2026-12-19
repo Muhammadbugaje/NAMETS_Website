@@ -1,5 +1,10 @@
 /** Typed client for the Exco studio (community, Islam Center, roles, settings). */
-import { get, post, postForm } from './api'
+import { apiDownloadFile, apiObjectUrl, apiPostObjectUrl, get, post, postForm } from './api'
+import type {
+  CertificateApprovalState, CertificateDesign, LearnerCertificate, SignatoryStatusMap,
+} from './islam'
+
+export type { CertificateDesign } from './islam'
 
 export interface AdminYear {
   id: number
@@ -172,25 +177,120 @@ export interface IslamLearner {
 export const apiAdminIslamLearners = (q = '') =>
   get<{ results: IslamLearner[] }>(`/admin/islam/learners?q=${encodeURIComponent(q)}`, true)
 
-export interface IslamCertificate {
-  id: number
-  number: string
-  status: string
-  kind: string
+/* ---- Certificates: dual sign-off queue + admin design canvas ---- */
+export interface AdminCertificate extends LearnerCertificate {
   user: string
   email: string
-  module: string
-  path: string
-  score: number | null
-  issued_at: string | null
-  created_at: string | null
+  matric_number: string
+  approvals: CertificateApprovalState
 }
 
-export const apiAdminIslamCertificates = (status = '') =>
-  get<{ results: IslamCertificate[] }>(`/admin/islam/certificates?status=${encodeURIComponent(status)}`, true)
+export interface AdminCertificatesPayload {
+  results: AdminCertificate[]
+  count: number
+  signatory_status: SignatoryStatusMap
+  design: CertificateDesign
+  roles: string[]
+  can_manage: boolean
+  can_design: boolean
+}
 
-export const apiDecideCertificate = (id: number, decision: 'approved' | 'rejected' | 'revoked', note = '') =>
-  post<{ saved: boolean; status: string }>(`/admin/islam/certificate/${id}/decide`, { decision, note })
+export interface AdminCertificateDetailPayload {
+  certificate: AdminCertificate
+  signatory_status: SignatoryStatusMap
+  roles: string[]
+}
+
+export interface AdminCertificateFilter {
+  status?: string
+  kind?: string
+  level?: string | number
+  q?: string
+  requested?: boolean
+}
+
+export const apiAdminIslamCertificates = (filters: AdminCertificateFilter | string = {}) => {
+  const f: AdminCertificateFilter = typeof filters === 'string' ? { status: filters } : filters
+  const p = new URLSearchParams()
+  if (f.status) p.set('status', f.status)
+  if (f.kind) p.set('kind', f.kind)
+  if (f.level) p.set('level', String(f.level))
+  if (f.q) p.set('q', f.q)
+  if (f.requested) p.set('requested', '1')
+  const qs = p.toString()
+  return get<AdminCertificatesPayload>(
+    `/admin/islam/certificates${qs ? `?${qs}` : ''}`, true)
+}
+
+export const apiAdminIslamCertificate = (id: number) =>
+  get<AdminCertificateDetailPayload>(`/admin/islam/certificate/${id}`, true)
+
+export const apiDecideCertificate = (
+  id: number,
+  decision: 'approved' | 'rejected' | 'revoked',
+  note = '',
+  role = '',
+) => post<{
+  saved: boolean
+  status: string
+  certificate: AdminCertificate
+  signatory_status: SignatoryStatusMap
+}>(`/admin/islam/certificate/${id}/decide`, {
+  decision, note, ...(role ? { role } : {}),
+})
+
+export const apiAdminCertificatePreview = (id: number) =>
+  apiObjectUrl(`/admin/islam/certificate/${id}/preview`)
+
+export const apiAdminCertificateDownload = (id: number, filename: string) =>
+  apiDownloadFile(`/admin/islam/certificate/${id}/download`, filename)
+
+export interface SignatoryPreviewRole {
+  role: string
+  name: string
+  email: string
+  office: string
+  title: string
+  signature_png: string
+  signature_sha256: string
+  has_signature: boolean
+  signed_at: string | null
+}
+
+export type SignatoryPreviewMap = Record<'wakeel' | 'secretary_general', SignatoryPreviewRole>
+
+export interface CertificateDesignPayload {
+  design: CertificateDesign
+  defaults: CertificateDesign
+  enums: Record<string, string[]>
+  template_fields: string[]
+  signatory_status: SignatoryStatusMap
+  signatories: SignatoryPreviewMap
+  can_design: boolean
+  can_manage: boolean
+}
+
+export interface CertificateDesignSavePayload {
+  saved: boolean
+  design: CertificateDesign
+  signatory_status: SignatoryStatusMap
+  signatories: SignatoryPreviewMap
+}
+
+export const apiAdminCertificateDesign = () =>
+  get<CertificateDesignPayload>('/admin/islam/certificate-design', true)
+
+export const apiSaveCertificateDesign = (config: CertificateDesign) =>
+  post<CertificateDesignSavePayload>('/admin/islam/certificate-design/save', { config })
+
+export const apiResetCertificateDesign = () =>
+  post<CertificateDesignSavePayload>('/admin/islam/certificate-design/reset', {})
+
+export const apiPreviewCertificateDesign = (config: CertificateDesign, learnerName?: string) =>
+  apiPostObjectUrl('/admin/islam/certificate-design/preview', {
+    config,
+    ...(learnerName?.trim() ? { learner_name: learnerName.trim() } : {}),
+  })
 
 export interface RoleOffice {
   id: number

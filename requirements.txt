@@ -27,3 +27,9 @@ requests==2.32.5
 google-genai==3.3.0
 sentry-sdk==3.0.2
 gunicorn==25.1.0
+# Certificate & memo PDF/DOCX generation (Study Hub certificates, Exco memos)
+reportlab==4.4.10
+arabic-reshaper==3.0.0
+python-bidi==0.6.12
+qrcode==8.2
+python-docx==1.2.0

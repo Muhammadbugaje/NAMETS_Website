@@ -8,9 +8,10 @@ import { apiIslam, ContinueLesson } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
 import ListenButton from './ListenButton'
+import StudyHubCertificates from './StudyHubCertificates'
 import {
   HERO_VERSE, KNOWLEDGE_HADITH, LEVEL_META, LEVEL_MODULES, LEVEL_IMAGE,
-  LEVEL_OUTCOMES, PASS_MARK, VERSE_CAROUSEL,
+  PASS_MARK, VERSE_CAROUSEL,
 } from './studyHubContent'
 import { assetUrl } from './storyLoader'
 
@@ -560,33 +561,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
       </motion.section>
 
       {/* ---------------------------------------------------------------- certificates */}
-      {certificates.length > 0 && (
-        <section className="studyhub-certs" aria-label="Your certificates">
-          <h3><Icon name="award" size={17} /> Your certificates</h3>
-          <div className="studyhub-cert-grid">
-            {certificates.map((c) => (
-              <article key={c.id} className="studyhub-cert namets-glass">
-                <span className="sh-cert-seal" aria-hidden="true"><Icon name="graduation" size={20} /></span>
-                <div>
-                  <strong>{c.number}</strong>
-                  <small>{c.path || `Level ${(c as { metadata?: { study_level?: number } }).metadata?.study_level ?? ''}`} · course completion · {c.status}</small>
-                </div>
-                {(() => {
-                  const lvl = Number((c as { metadata?: { study_level?: number } }).metadata?.study_level || 0)
-                  const outcomes = LEVEL_OUTCOMES[lvl] ?? []
-                  return outcomes.length ? (
-                    <details className="studyhub-cert-outcomes">
-                      <summary>What this level certifies</summary>
-                      <ul>{outcomes.map((o) => <li key={o}>{o}</li>)}</ul>
-                    </details>
-                  ) : null
-                })()}
-              </article>
-            ))}
-          </div>
-          <p className="studyhub-note">Certificates confirm course completion only — they make no claim to religious authority.</p>
-        </section>
-      )}
+      <StudyHubCertificates />
 
       {/* ---------------------------------------------------------------- floating narrate */}
       {createPortal(

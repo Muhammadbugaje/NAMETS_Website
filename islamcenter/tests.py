@@ -312,3 +312,489 @@ class SeedStudyHubLevelTests(TestCase):
         for q in questions:
             self.assertLessEqual(len(q.difficulty), 8)
             self.assertIn(q.difficulty, allowed)
+
+
+# ---------------------------------------------------------------------------
+# Study Hub certificates — request, dual sign-off, PDF, design canvas
+# ---------------------------------------------------------------------------
+def make_signature_data_url():
+    import base64
+    import io
+    from PIL import Image, ImageDraw
+    img = Image.new('RGB', (260, 90), (255, 255, 255))
+    draw = ImageDraw.Draw(img)
+    draw.line((20, 62, 72, 24, 126, 64, 184, 26, 236, 54),
+              fill=(15, 50, 110), width=7, joint='curve')
+    buf = io.BytesIO()
+    img.save(buf, format='PNG')
+    return 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()
+
+
+def make_signature_png_bytes():
+    import base64
+    return base64.b64decode(make_signature_data_url().split(',', 1)[1])
+
+
+class CertificateWorkflowTests(TestCase):
+    def setUp(self):
+        from accounts.models import Office, OfficeAssignment
+        from .models import IslamModule, IslamQuestion, IslamQuiz
+        self.c = Client()
+        self.learner = User.objects.create_user(
+            email='cert-learner@example.com', password='pw123456',
+            first_name='Amina', last_name='Bello Yusuf')
+        self.other = User.objects.create_user(
+            email='cert-other@example.com', password='pw123456',
+            first_name='Other', last_name='Learner')
+        self.wakeel = User.objects.create_user(
+            email='cert-wakeel@example.com', password='pw123456',
+            first_name='Yusuf', last_name='Bello', kind='exco')
+        self.sg = User.objects.create_user(
+            email='cert-sg@example.com', password='pw123456',
+            first_name='Maryam', last_name='Sani', kind='exco')
+        self.admin = User.objects.create_user(
+            email='cert-admin@example.com', password='pw123456',
+            is_staff=True)
+        self.wakeel_office = Office.objects.create(name='Wakeel')
+        self.sg_office = Office.objects.create(name='Secretary General')
+        OfficeAssignment.objects.create(user=self.wakeel, office=self.wakeel_office)
+        OfficeAssignment.objects.create(user=self.sg, office=self.sg_office)
+        module = IslamModule.objects.create(
+            slug='study-level-1', title='Level 1: Foundations',
+            kind='learning', order=1)
+        exam = IslamQuiz.objects.create(
+            module=module, title='Level 1 Exam — Foundations', pass_mark=80,
+            is_assessed=True, is_published=True)
+        for i in range(20):
+            IslamQuestion.objects.create(
+                quiz=exam, text=f'Exam Q{i}', options=['Right', 'Wrong'],
+                correct_index=0, difficulty='easy', order=i)
+
+    def _pass_exam(self, answers=None):
+        self.c.force_login(self.learner)
+        r = self.c.post(
+            '/api/v1/islam/studyhub/level-exam/1/submit',
+            data=json.dumps({'answers': answers or [0] * 20}),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        data = r.json()
+        self.assertTrue(data['passed'])
+        return data['certificate']
+
+    def _give_signature(self, user):
+        cl = Client()
+        cl.force_login(user)
+        r = cl.post(
+            '/api/v1/profile/signature/draw',
+            data=json.dumps({'data_url': make_signature_data_url(),
+                             'ink': 'navy'}),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        r = cl.post('/api/v1/profile/signature/accept',
+                    data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+
+    def _decide(self, user, cert_id, decision, role=None, note=''):
+        cl = Client()
+        cl.force_login(user)
+        body = {'decision': decision, 'note': note}
+        if role:
+            body['role'] = role
+        return cl.post(
+            f'/api/v1/admin/islam/certificate/{cert_id}/decide',
+            data=json.dumps(body), content_type='application/json')
+
+    def test_full_request_dual_approval_and_download_flow(self):
+        from .models import Certificate
+        cert_info = self._pass_exam()
+        self.assertEqual(cert_info['status'], 'pending')
+        self.assertFalse(cert_info['requested'])
+        cert = Certificate.objects.get(pk=cert_info['id'])
+        self.assertEqual(cert.status, Certificate.STATUS_PENDING)
+        self.assertIsNone(cert.requested_at)
+        self.assertIsNone(cert.issued_at)
+        self.assertIn('NAMETS-L1-', cert.number)
+
+        # Learner eligibility panel exposes the level and can_request.
+        self.c.force_login(self.learner)
+        shelf = self.c.get('/api/v1/islam/certificates').json()
+        level1 = next(x for x in shelf['levels'] if x['level'] == 1)
+        self.assertTrue(level1['exam_passed'])
+        self.assertTrue(level1['can_request'])
+        self.assertFalse(level1['requested'])
+        self.assertEqual(level1['certificate']['id'], cert.pk)
+        self.assertIn('design', shelf)
+        progress = self.c.get('/api/v1/islam/progress').json()
+        self.assertEqual(progress['certificates'][0]['id'], cert.pk)
+
+        # No download before request and approvals.
+        r = self.c.get(f'/api/v1/islam/certificates/{cert.pk}/download')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'not_ready')
+
+        # Request is explicit and idempotent.
+        r = self.c.post('/api/v1/islam/certificates/request',
+                        data=json.dumps({'level': 1}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()['certificate']['requested'])
+        r2 = self.c.post('/api/v1/islam/certificates/request',
+                         data=json.dumps({'certificate_id': cert.pk}),
+                         content_type='application/json')
+        self.assertEqual(r2.status_code, 200, r2.content)
+        cert.refresh_from_db()
+        self.assertIsNotNone(cert.requested_at)
+        self.assertEqual(cert.status, 'pending')
+
+        # Acting before a signature is on file gives a friendly error.
+        r = self._decide(self.wakeel, cert.pk, 'approve')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json()['code'], 'signature_required')
+        self.assertIn('Profile → Signature', r.json()['detail'])
+
+        self._give_signature(self.wakeel)
+        self._give_signature(self.sg)
+
+        # Staff admin who holds neither office cannot approve.
+        r = self._decide(self.admin, cert.pk, 'approve')
+        self.assertEqual(r.status_code, 403, r.content)
+
+        # First sign-off keeps it pending.
+        r = self._decide(self.wakeel, cert.pk, 'approve', note='Well done')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'pending')
+        approval = r.json()['certificate']['approvals']
+        self.assertEqual(approval['wakeel']['decision'], 'approved')
+        self.assertTrue(approval['wakeel']['has_signature'])
+        self.assertIsNone(approval['secretary_general']['decision'])
+        r = self.c.get(f'/api/v1/islam/certificates/{cert.pk}/download')
+        self.assertEqual(r.status_code, 409)
+
+        # Second sign-off issues and freezes the snapshot.
+        r = self._decide(self.sg, cert.pk, 'approve')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'approved')
+        cert.refresh_from_db()
+        self.assertEqual(cert.status, Certificate.STATUS_APPROVED)
+        self.assertIsNotNone(cert.issued_at)
+        self.assertIsNotNone(cert.approved_at)
+        self.assertEqual(cert.approved_by_id, self.sg.pk)
+        snap = cert.design_snapshot
+        self.assertEqual(snap['learner']['name'], 'Amina Bello Yusuf')
+        self.assertEqual(snap['level'], 1)
+        for role in ('wakeel', 'secretary_general'):
+            self.assertTrue(snap['signatories'][role]['signature_png'])
+            self.assertTrue(snap['signatories'][role]['signature_sha256'])
+        self.assertEqual(
+            snap['signatories']['wakeel']['name'], 'Yusuf Bello')
+        self.assertEqual(
+            snap['signatories']['secretary_general']['name'], 'Maryam Sani')
+
+        # Learner can now preview/download; the PDF is a real PDF.
+        r = self.c.get(f'/api/v1/islam/certificates/{cert.pk}/preview')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+        self.assertIn('inline', r['Content-Disposition'])
+        r = self.c.get(f'/api/v1/islam/certificates/{cert.pk}/download')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+        self.assertGreater(len(r.content), 3000)
+        self.assertIn('attachment', r['Content-Disposition'])
+        self.assertIn(cert.number, r['Content-Disposition'])
+        self.assertEqual(r['Cache-Control'], 'private, no-store')
+
+        # Another learner cannot access it.
+        other = Client()
+        other.force_login(self.other)
+        self.assertEqual(other.get(
+            f'/api/v1/islam/certificates/{cert.pk}').status_code, 404)
+        self.assertEqual(other.get(
+            f'/api/v1/islam/certificates/{cert.pk}/download').status_code, 404)
+
+        # Admin queue exposes approvals, signatory readiness and filters.
+        admin = Client()
+        admin.force_login(self.admin)
+        listing = admin.get('/api/v1/admin/islam/certificates',
+                            {'status': 'approved', 'level': '1', 'q': 'Amina'}).json()
+        self.assertEqual(listing['count'], 1)
+        row = listing['results'][0]
+        self.assertEqual(row['owner']['email'], 'cert-learner@example.com')
+        self.assertEqual(row['approvals']['wakeel']['decision'], 'approved')
+        self.assertEqual(row['approvals']['secretary_general']['decision'], 'approved')
+        self.assertTrue(listing['signatory_status']['wakeel']['has_signature'])
+        self.assertTrue(listing['signatory_status']['secretary_general']['has_signature'])
+        self.assertTrue(listing['can_design'])
+        detail = admin.get(f'/api/v1/admin/islam/certificate/{cert.pk}').json()
+        self.assertEqual(detail['certificate']['status'], 'approved')
+        preview = admin.get(f'/api/v1/admin/islam/certificate/{cert.pk}/preview')
+        self.assertEqual(preview.status_code, 200)
+        self.assertTrue(bytes(preview.content).startswith(b'%PDF'))
+        download = admin.get(f'/api/v1/admin/islam/certificate/{cert.pk}/download')
+        self.assertEqual(download.status_code, 200)
+
+        # Editing the active design later never rewrites an issued certificate.
+        old_design = dict(cert.design_snapshot['design'])
+        r = admin.post('/api/v1/admin/islam/certificate-design/save',
+                       data=json.dumps({'config': {
+                           'title': 'A New Title',
+                           'orientation': 'portrait',
+                           'border_style': 'geometric',
+                       }}), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        cert.refresh_from_db()
+        self.assertEqual(cert.design_snapshot['design']['title'],
+                         old_design['title'])
+        self.assertEqual(cert.design_snapshot['design']['orientation'],
+                         old_design['orientation'])
+        self.assertEqual(self.c.get(
+            f'/api/v1/islam/certificates/{cert.pk}/download').status_code, 200)
+
+    def test_request_requires_passed_exam_and_approval_requires_request(self):
+        self.c.force_login(self.learner)
+        r = self.c.post('/api/v1/islam/certificates/request',
+                        data=json.dumps({'level': 2}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'not_eligible')
+        shelf = self.c.get('/api/v1/islam/certificates').json()
+        level2 = next(x for x in shelf['levels'] if x['level'] == 2)
+        self.assertFalse(level2['exam_passed'])
+        self.assertFalse(level2['can_request'])
+
+        # Passing the exam creates a pending certificate that is not in the
+        # review queue until the learner explicitly requests it.
+        cert = self._pass_exam()
+        self._give_signature(self.wakeel)
+        r = self._decide(self.wakeel, cert['id'], 'approve')
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'not_requested')
+
+    def test_reject_close_and_revoke_flow(self):
+        from django.utils import timezone
+        from .models import Certificate, CertificateReview
+        cert = self._pass_exam()
+        self.c.force_login(self.learner)
+        self.c.post('/api/v1/islam/certificates/request',
+                    data=json.dumps({'level': 1}),
+                    content_type='application/json')
+
+        admin = Client()
+        admin.force_login(self.admin)
+        r = self._decide(self.admin, cert['id'], 'reject',
+                         note='Incomplete details')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'rejected')
+        self.assertTrue(CertificateReview.objects.filter(
+            certificate_id=cert['id'], decision='rejected').exists())
+        self.assertEqual(self._decide(
+            self.admin, cert['id'], 'approve').status_code, 409)
+        r = self.c.post('/api/v1/islam/certificates/request',
+                        data=json.dumps({'level': 1}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'closed')
+
+        # A fresh pending certificate goes through both offices, then revoke.
+        cert2 = Certificate.objects.create(
+            user=self.learner, kind=Certificate.KIND_PATH,
+            number='NAMETS-L2-REVOKE01', status=Certificate.STATUS_PENDING,
+            score=88.0, requested_at=timezone.now(),
+            metadata={'study_level': 2, 'label': 'Level 2 course completion'})
+        self._give_signature(self.wakeel)
+        self._give_signature(self.sg)
+        self.assertEqual(self._decide(
+            self.wakeel, cert2.pk, 'approve').status_code, 200)
+        self.assertEqual(self._decide(
+            self.sg, cert2.pk, 'approve').status_code, 200)
+        cert2.refresh_from_db()
+        self.assertEqual(cert2.status, 'approved')
+        # Admin can revoke an issued certificate.
+        r = self._decide(self.admin, cert2.pk, 'revoke', note='Issued in error')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'revoked')
+        self.assertEqual(self.c.get(
+            f'/api/v1/islam/certificates/{cert2.pk}/download').status_code, 409)
+
+    def test_dual_office_holder_must_choose_role(self):
+        from accounts.models import OfficeAssignment
+        from django.utils import timezone
+        from .models import Certificate
+        OfficeAssignment.objects.create(user=self.wakeel, office=self.sg_office)
+        self._give_signature(self.wakeel)
+        cert = Certificate.objects.create(
+            user=self.learner, kind=Certificate.KIND_PATH,
+            number='NAMETS-L3-DUAL001', status=Certificate.STATUS_PENDING,
+            requested_at=timezone.now(), metadata={'study_level': 3})
+        r = self._decide(self.wakeel, cert.pk, 'approve')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json()['code'], 'role_required')
+        r = self._decide(self.wakeel, cert.pk, 'approve', role='wakeel')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'pending')
+        r = self._decide(self.wakeel, cert.pk, 'approve', role='secretary_general')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['status'], 'approved')
+
+    def test_design_canvas_validation_preview_and_permissions(self):
+        design_url = '/api/v1/admin/islam/certificate-design'
+        self.c.force_login(self.learner)
+        self.assertEqual(self.c.get(design_url).status_code, 403)
+
+        wc = Client()
+        wc.force_login(self.wakeel)
+        # Office holders can read the design for reviewing, not save it.
+        self.assertEqual(wc.get(design_url).status_code, 200)
+        self.assertEqual(wc.post(design_url + '/save', data=json.dumps(
+            {'config': {'title': 'Nope'}}),
+            content_type='application/json').status_code, 403)
+
+        ac = Client()
+        ac.force_login(self.admin)
+        data = ac.get(design_url).json()
+        self.assertEqual(data['design']['title'], 'Certificate of Achievement')
+        self.assertIn('orientation', data['enums'])
+        self.assertIn('name', data['template_fields'])
+
+        r = ac.post(design_url + '/save', data=json.dumps({'config': {
+            'paper_color': 'red',
+            'body_template': 'No learner placeholder here',
+            'orientation': 'sideways',
+        }}), content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        errors = r.json()['errors']
+        self.assertIn('paper_color', errors)
+        self.assertIn('body_template', errors)
+        self.assertIn('orientation', errors)
+
+        r = ac.post(design_url + '/preview', data=json.dumps({'config': {
+            'title': 'Broken', 'gold_color': 'not-a-colour',
+        }}), content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('gold_color', r.json()['errors'])
+
+        new_design = {
+            'title': 'Certificate of Excellence',
+            'orientation': 'portrait',
+            'border_style': 'geometric',
+            'paper_color': '#fffaf0',
+            'ink_color': '#102a22',
+            'muted_color': '#54645c',
+            'accent_color': '#0b4f35',
+            'gold_color': '#c19a49',
+            'signature_style': 'underline',
+            'arabic_line': 'وَقُل رَّبِّ زِدْنِي عِلْمًا',
+            'body_template': ('This certifies that {name} completed '
+                              '{level_title} on {date}.'),
+            'show_qr': False,
+            'show_logo': True,
+            'logo_position': 'top-left',
+        }
+        r = ac.post(design_url + '/save', data=json.dumps({'config': new_design}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['design']['title'], 'Certificate of Excellence')
+        self.assertEqual(r.json()['design']['orientation'], 'portrait')
+
+        got = ac.get(design_url).json()
+        self.assertEqual(got['design']['show_qr'], False)
+        self.assertEqual(got['design']['signature_style'], 'underline')
+        self.assertEqual(got['design']['accent_color'], '#0b4f35')
+
+        preview = ac.post(design_url + '/preview', data=json.dumps({
+            'config': new_design, 'learner_name': 'Sample Learner',
+        }), content_type='application/json')
+        self.assertEqual(preview.status_code, 200, preview.content[:300])
+        self.assertEqual(preview['Content-Type'], 'application/pdf')
+        self.assertTrue(bytes(preview.content).startswith(b'%PDF'))
+        self.assertGreater(len(preview.content), 3000)
+
+        r = ac.post(design_url + '/reset', data='{}',
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['design']['title'], 'Certificate of Achievement')
+        self.assertEqual(ac.get(design_url).json()['design']['paper_color'],
+                         '#fbf7ec')
+
+    def test_signature_profile_lifecycle_and_capabilities(self):
+        from accounts import signatures
+        from django.core.cache import cache
+        self.c.force_login(self.learner)
+        self.assertEqual(self.c.get('/api/v1/profile/signature').status_code, 403)
+        prof = self.c.get('/api/v1/profile').json()['profile']
+        self.assertFalse(prof['can_use_signature'])
+        self.assertFalse(prof['can_use_memos'])
+
+        wc = Client()
+        wc.force_login(self.wakeel)
+        prof = wc.get('/api/v1/profile').json()['profile']
+        self.assertTrue(prof['can_use_signature'])
+        self.assertTrue(prof['can_use_memos'])
+        self.assertEqual(prof['signature_roles'], ['wakeel'])
+        self.assertFalse(prof['has_active_signature'])
+
+        # Warm workspace cache, then change signature; cache is invalidated.
+        ws = wc.get('/api/v1/workspace/profile').json()['profile']
+        self.assertFalse(ws['has_active_signature'])
+        self.assertIn('can_use_memos', ws)
+
+        r = wc.post('/api/v1/profile/signature/upload', data=json.dumps({
+            'data': 'data:image/png;base64,' + __import__('base64').b64encode(
+                make_signature_png_bytes()).decode(),
+            'filename': 'sig.png',
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        state = r.json()['state']
+        self.assertIsNone(state['active'])
+        self.assertIsNotNone(state['pending'])
+        self.assertTrue(state['pending']['preview'].startswith(
+            'data:image/png;base64,'))
+
+        # Uploading again replaces the pending signature, never the active one.
+        r = wc.post('/api/v1/profile/signature/discard', data='{}',
+                    content_type='application/json')
+        self.assertTrue(r.json()['discarded'])
+        self.assertIsNone(signatures.pending_for(self.wakeel))
+
+        r = wc.post('/api/v1/profile/signature/upload', data=json.dumps({
+            'data_url': make_signature_data_url(),
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        pending_id = r.json()['state']['pending']['id']
+        r = wc.post('/api/v1/profile/signature/accept', data='{}',
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        active = r.json()['state']['active']
+        self.assertEqual(active['id'], pending_id)
+        self.assertIsNone(r.json()['state']['pending'])
+        ws = wc.get('/api/v1/workspace/profile').json()['profile']
+        self.assertTrue(ws['has_active_signature'])
+
+        # New upload + accept retires the old signature.
+        r = wc.post('/api/v1/profile/signature/draw', data=json.dumps({
+            'data_url': make_signature_data_url(), 'ink': 'green',
+        }), content_type='application/json')
+        new_pending = r.json()['state']['pending']['id']
+        r = wc.post('/api/v1/profile/signature/accept', data='{}',
+                    content_type='application/json')
+        self.assertEqual(r.json()['state']['active']['id'], new_pending)
+        from accounts.models import ExcoSignature
+        old = ExcoSignature.objects.get(pk=active['id'])
+        self.assertFalse(old.is_active)
+        self.assertIsNotNone(old.retired_at)
+        self.assertEqual(ExcoSignature.objects.filter(
+            user=self.wakeel, is_active=True).count(), 1)
+
+        r = wc.post('/api/v1/profile/signature/remove', data='{}',
+                    content_type='application/json')
+        self.assertTrue(r.json()['removed'])
+        self.assertIsNone(r.json()['state']['active'])
+        ws = wc.get('/api/v1/workspace/profile').json()['profile']
+        self.assertFalse(ws['has_active_signature'])
+
+        # Invalid images are rejected with a friendly message.
+        r = wc.post('/api/v1/profile/signature/draw', data=json.dumps({
+            'data_url': 'data:image/png;base64,bm90IGFuIGltYWdl',
+        }), content_type='application/json')
+        self.assertEqual(r.status_code, 400)
+        self.assertIn('detail', r.json())

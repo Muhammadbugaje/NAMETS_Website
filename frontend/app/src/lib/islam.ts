@@ -1,4 +1,4 @@
-import { get, post } from './api'
+import { apiDownloadFile, apiObjectUrl, get, post } from './api'
 
 export interface IslamModule {
   slug: string
@@ -209,11 +209,112 @@ export interface IslamProgress {
     position: ReadingPosition | Record<string, never>; updated_at: string
   }[]
   enrollments: { id: number; path: string; title: string; status: string; started_at: string }[]
-  certificates: {
-    id: number; number: string; kind: string; status: string; module: string
-    path: string; metadata?: { study_level?: number; course_completion_only?: boolean; label?: string }
-    issued_at: string | null
-  }[]
+  certificates: LearnerCertificate[]
+}
+
+/* ---- Study Hub certificates: eligibility, dual sign-off, design ---- */
+export interface CertificateApprovalRoleState {
+  role: 'wakeel' | 'secretary_general'
+  title: string
+  decision: 'approved' | 'rejected' | 'revoked' | null
+  approver_name: string
+  decided_at: string | null
+  note: string
+  has_signature: boolean
+}
+
+export type CertificateApprovalState = Record<'wakeel' | 'secretary_general', CertificateApprovalRoleState>
+
+export interface SignatoryHolder {
+  id: number
+  name: string
+  email: string
+  has_signature: boolean
+}
+
+export interface SignatoryRoleStatus {
+  role: 'wakeel' | 'secretary_general'
+  title: string
+  office: string
+  holders: SignatoryHolder[]
+  has_holder: boolean
+  has_signature: boolean
+}
+
+export type SignatoryStatusMap = Record<'wakeel' | 'secretary_general', SignatoryRoleStatus>
+
+export interface LearnerCertificate {
+  id: number
+  number: string
+  kind: string
+  status: 'pending' | 'approved' | 'rejected' | 'revoked' | string
+  score: number | null
+  level: number | null
+  level_title: string
+  kind_label: string
+  module: string
+  path: string
+  metadata: { study_level?: number; course_completion_only?: boolean; label?: string; [key: string]: unknown }
+  issued_at: string | null
+  requested_at: string | null
+  created_at: string | null
+  approved_at: string | null
+  ready_to_download: boolean
+  requested: boolean
+  owner: { id: number; name: string; email: string; matric_number: string; department: string }
+  approvals?: CertificateApprovalState
+  signatory_status?: SignatoryStatusMap
+}
+
+export interface CertificateDesign {
+  version?: number
+  orientation: 'landscape' | 'portrait' | string
+  paper_color: string
+  ink_color: string
+  muted_color: string
+  accent_color: string
+  gold_color: string
+  border_style: 'ornate' | 'double' | 'geometric' | 'minimal' | string
+  title: string
+  subtitle: string
+  certifies_label: string
+  presented_label: string
+  body_template: string
+  arabic_bismillah: string
+  arabic_line: string
+  show_logo: boolean
+  logo_position: 'top-center' | 'top-left' | 'watermark' | string
+  show_seal: boolean
+  show_qr: boolean
+  show_score: boolean
+  show_number: boolean
+  signature_style: 'line' | 'underline' | string
+  wakeel_title: string
+  secretary_general_title: string
+  footer_text: string
+  footer_note: string
+}
+
+export interface CertificateLevelState {
+  level: number
+  name: string
+  title: string
+  exam_passed: boolean
+  certificate: LearnerCertificate | null
+  can_request: boolean
+  requested: boolean
+  ready: boolean
+}
+
+export interface LearnerCertificatesPayload {
+  levels: CertificateLevelState[]
+  certificates: LearnerCertificate[]
+  design: CertificateDesign
+  signatories: {
+    wakeel: { title: string; holder: string }
+    secretary_general: { title: string; holder: string }
+  }
+  signatory_status: SignatoryStatusMap
 }
 
 export interface QuizQuestion {
@@ -358,7 +459,23 @@ export const apiIslam = {
       true
     ),
   submitQuiz: (id: number, answers: number[], questionIds?: number[]) =>
-    post<QuizResult>(`/islam/quiz/${id}/submit`, { answers, question_ids: questionIds }),
+    post<QuizResult & {
+      certificate?: {
+        id: number; number: string; status: string
+        requested: boolean; ready_to_download: boolean
+      }
+    }>(`/islam/quiz/${id}/submit`, { answers, question_ids: questionIds }),
+  certificates: () => get<LearnerCertificatesPayload>('/islam/certificates', true),
+  requestCertificate: (level: number) =>
+    post<{ saved: boolean; certificate: LearnerCertificate; studyhub: LearnerCertificatesPayload }>(
+      '/islam/certificates/request', { level }),
+  certificateDetail: (id: number) =>
+    get<{ certificate: LearnerCertificate; signatory_status: SignatoryStatusMap }>(
+      `/islam/certificates/${id}`, true),
+  previewCertificate: (id: number) =>
+    apiObjectUrl(`/islam/certificates/${id}/preview`),
+  downloadCertificate: (id: number, filename?: string) =>
+    apiDownloadFile(`/islam/certificates/${id}/download`, filename || `certificate-${id}.pdf`),
   quranPosition: () => get<{ position: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown>; updated_at: string } | null }>('/islam/quran/position', true),
   quranPositionSave: (body: { surah: number; ayah: number; reciter: string; playback: Record<string, unknown> }) =>
     post<{ saved: boolean; surah: number; ayah: number }>('/islam/quran/position', body),

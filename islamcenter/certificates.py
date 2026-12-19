@@ -1,0 +1,943 @@
+"""Study Hub certificate workflow — request, dual sign-off, design, snapshots.
+
+Lifecycle (replaces the old auto-issued certificate):
+
+1. Passing a level exam creates a **pending** ``Certificate`` row. Nothing is
+   downloadable yet.
+2. The learner requests the certificate from the Study Hub. Only requested
+   certificates enter the Exco review queue.
+3. The Wakeel and the Secretary General each approve. Sign-off requires an
+   active Exco profile signature; a base64 PNG snapshot is captured on each
+   ``CertificateApproval`` row.
+4. When both offices have approved the certificate is marked ``approved`` and
+   issued: the active design, signatory names/titles and signature PNGs are
+   frozen into ``Certificate.design_snapshot``. Only then can the owner
+   download or print the PDF.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import re
+import secrets
+from datetime import date
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from .models import (
+    Certificate, CertificateApproval, CertificateDesign, CertificateReview,
+    IslamAuditLog, IslamQuizAttempt,
+)
+
+User = get_user_model()
+
+LEVEL_NAMES = {
+    1: 'Foundations',
+    2: 'Beliefs',
+    3: 'Worship & Daily Life',
+    4: 'The Qur’an',
+    5: 'The Prophets',
+    6: 'History & Civilization',
+}
+
+ROLE_WAKEEL = 'wakeel'
+ROLE_SECRETARY_GENERAL = 'secretary_general'
+ROLE_ORDER = [ROLE_WAKEEL, ROLE_SECRETARY_GENERAL]
+ROLE_TITLES = {
+    ROLE_WAKEEL: 'Wakeel',
+    ROLE_SECRETARY_GENERAL: 'Secretary General',
+}
+ROLE_OFFICES = {
+    ROLE_WAKEEL: 'Wakeel',
+    ROLE_SECRETARY_GENERAL: 'Secretary General',
+}
+OFFICE_ROLES = {
+    'wakeel': ROLE_WAKEEL,
+    'secretary general': ROLE_SECRETARY_GENERAL,
+    'secretary_general': ROLE_SECRETARY_GENERAL,
+}
+
+# ---------------------------------------------------------------------------
+# Design schema / defaults
+# ---------------------------------------------------------------------------
+DEFAULT_DESIGN = {
+    'version': 1,
+    'orientation': 'landscape',          # landscape | portrait
+    'paper_color': '#fbf7ec',
+    'ink_color': '#17352b',
+    'muted_color': '#5d6d65',
+    'accent_color': '#0f5132',
+    'gold_color': '#b28a3f',
+    'border_style': 'ornate',            # ornate | double | geometric | minimal
+    'title': 'Certificate of Achievement',
+    'subtitle': 'NAMETS STUDY HUB',
+    'certifies_label': 'This certifies that',
+    'presented_label': 'has successfully completed',
+    'body_template': (
+        'This is to certify that {name} has successfully completed '
+        '{level_title} of the NAMETS Study Hub and is awarded this certificate '
+        'in recognition of dedication to learning.'
+    ),
+    'arabic_bismillah': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
+    'arabic_line': 'وَقُل رَّبِّ زِدْنِي عِلْمًا',
+    'show_logo': True,
+    'logo_position': 'top-center',       # top-center | top-left | watermark
+    'show_seal': True,
+    'show_qr': True,
+    'show_score': True,
+    'show_number': True,
+    'signature_style': 'line',           # line | underline
+    'wakeel_title': 'Wakeel',
+    'secretary_general_title': 'Secretary General',
+    'footer_text': ('National Association of Muslim Engineering and '
+                    'Technology Students'),
+    'footer_note': ('This certificate confirms course completion only and '
+                    'makes no claim to religious authority.'),
+}
+
+DESIGN_ENUMS = {
+    'orientation': {'landscape', 'portrait'},
+    'border_style': {'ornate', 'double', 'geometric', 'minimal'},
+    'logo_position': {'top-center', 'top-left', 'watermark'},
+    'signature_style': {'line', 'underline'},
+}
+DESIGN_COLORS = {
+    'paper_color': 'Paper colour',
+    'ink_color': 'Ink colour',
+    'muted_color': 'Muted text colour',
+    'accent_color': 'Accent colour',
+    'gold_color': 'Gold accent colour',
+}
+DESIGN_BOOLS = {
+    'show_logo', 'show_seal', 'show_qr', 'show_score', 'show_number',
+}
+DESIGN_TEXT_LIMITS = {
+    'title': 80,
+    'subtitle': 80,
+    'certifies_label': 80,
+    'presented_label': 100,
+    'body_template': 420,
+    'arabic_bismillah': 180,
+    'arabic_line': 180,
+    'wakeel_title': 60,
+    'secretary_general_title': 60,
+    'footer_text': 160,
+    'footer_note': 220,
+}
+TEMPLATE_FIELDS = {
+    'name', 'level', 'level_title', 'date', 'number', 'score', 'organisation',
+}
+_HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
+DESIGN_CACHE_KEY = 'namets:islam:certificate-design:v1'
+
+
+class CertificateError(Exception):
+    def __init__(self, message, status=400, code=''):
+        super().__init__(message)
+        self.message = message
+        self.status = status
+        self.code = code
+
+
+class DesignValidationError(Exception):
+    def __init__(self, errors):
+        super().__init__('Invalid certificate design.')
+        self.errors = errors
+
+
+# ---------------------------------------------------------------------------
+# Design
+# ---------------------------------------------------------------------------
+def _template_error(template):
+    if not template.strip():
+        return 'Body text cannot be blank.'
+    if '{name}' not in template:
+        return 'Body text must include the {name} placeholder.'
+    fields = re.findall(r'\{([^{}]*)\}', template)
+    unknown = sorted({f for f in fields if f not in TEMPLATE_FIELDS})
+    if unknown:
+        return ('Unknown placeholder(s): ' + ', '.join(unknown) +
+                '. Available: ' + ', '.join(sorted(TEMPLATE_FIELDS)) + '.')
+    # Unbalanced braces (after stripping valid placeholders)
+    leftover = re.sub(r'\{[^{}]*\}', '', template)
+    if '{' in leftover or '}' in leftover:
+        return 'Body text has unbalanced braces.'
+    return None
+
+
+def validate_design(raw):
+    """Return ``(cleaned_config, errors)``. Missing fields use defaults."""
+    errors = {}
+    if not isinstance(raw, dict):
+        return dict(DEFAULT_DESIGN), {'config': 'Design must be an object.'}
+    cleaned = dict(DEFAULT_DESIGN)
+    for key, default in DEFAULT_DESIGN.items():
+        if key not in raw:
+            continue
+        val = raw.get(key)
+        if key in DESIGN_COLORS:
+            text = str(val or '').strip()
+            if not _HEX_COLOR.match(text):
+                errors[key] = 'Use a 6-digit hex colour like #0f5132.'
+            else:
+                cleaned[key] = text.lower()
+        elif key in DESIGN_ENUMS:
+            text = str(val or '').strip()
+            if text not in DESIGN_ENUMS[key]:
+                errors[key] = 'Choose one of: ' + ', '.join(sorted(DESIGN_ENUMS[key])) + '.'
+            else:
+                cleaned[key] = text
+        elif key in DESIGN_BOOLS:
+            if not isinstance(val, bool):
+                errors[key] = 'Must be true or false.'
+            else:
+                cleaned[key] = val
+        elif key == 'version':
+            continue
+        else:
+            limit = DESIGN_TEXT_LIMITS.get(key, 200)
+            text = str(val if val is not None else '').strip()
+            if len(text) > limit:
+                errors[key] = f'Keep this under {limit} characters.'
+            elif key == 'body_template':
+                err = _template_error(text)
+                if err:
+                    errors[key] = err
+                else:
+                    cleaned[key] = text
+            elif key in ('title', 'subtitle', 'wakeel_title',
+                         'secretary_general_title') and not text:
+                errors[key] = 'This field cannot be blank.'
+            else:
+                cleaned[key] = text
+    cleaned['version'] = 1
+    return cleaned, errors
+
+
+def get_active_design():
+    cached = cache.get(DESIGN_CACHE_KEY)
+    if isinstance(cached, dict):
+        return dict(cached)
+    row = CertificateDesign.objects.filter(key=CertificateDesign.KEY_ACTIVE).first()
+    config = dict(DEFAULT_DESIGN)
+    if row and isinstance(row.config, dict):
+        cleaned, _errors = validate_design({**DEFAULT_DESIGN, **row.config})
+        config = cleaned
+    cache.set(DESIGN_CACHE_KEY, config, 60)
+    return dict(config)
+
+
+def save_active_design(user, raw):
+    cleaned, errors = validate_design(raw)
+    if errors:
+        raise DesignValidationError(errors)
+    row, _created = CertificateDesign.objects.update_or_create(
+        key=CertificateDesign.KEY_ACTIVE,
+        defaults={'config': cleaned, 'updated_by': user},
+    )
+    cache.delete(DESIGN_CACHE_KEY)
+    audit(user, 'certificate_design_save', 'CertificateDesign', row.pk,
+          after={'theme': cleaned.get('border_style'),
+                 'orientation': cleaned.get('orientation'),
+                 'title': cleaned.get('title')})
+    return cleaned
+
+
+def reset_active_design(user):
+    cleaned = dict(DEFAULT_DESIGN)
+    row, _created = CertificateDesign.objects.update_or_create(
+        key=CertificateDesign.KEY_ACTIVE,
+        defaults={'config': cleaned, 'updated_by': user},
+    )
+    cache.delete(DESIGN_CACHE_KEY)
+    audit(user, 'certificate_design_reset', 'CertificateDesign', row.pk)
+    return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Small helpers
+# ---------------------------------------------------------------------------
+def audit(user, action, model, object_id='', before=None, after=None):
+    try:
+        IslamAuditLog.objects.create(
+            user=user if getattr(user, 'pk', None) else None,
+            action=action, model=model, object_id=str(object_id or ''),
+            before=before or {}, after=after or {},
+        )
+    except Exception:
+        pass
+
+
+def _dt(value):
+    return value.isoformat() if value else None
+
+
+def learner_name(cert):
+    user = cert.user
+    return (user.get_full_name() or '').strip() or user.email
+
+
+def certificate_level(cert):
+    meta = cert.metadata or {}
+    try:
+        level = int(meta.get('study_level') or 0)
+    except (TypeError, ValueError):
+        level = 0
+    return level
+
+
+def level_title(level):
+    name = LEVEL_NAMES.get(int(level or 0), '')
+    return f'Level {level} · {name}' if name else f'Level {level}'
+
+
+def roles_for_user(user):
+    if not user or not getattr(user, 'pk', None):
+        return []
+    names = set(user.office_assignments.filter(is_active=True)
+                .values_list('office__name', flat=True))
+    roles = []
+    for raw in names:
+        role = OFFICE_ROLES.get((raw or '').strip().lower())
+        if role and role not in roles:
+            roles.append(role)
+    return [r for r in ROLE_ORDER if r in roles]
+
+
+def role_holders(role):
+    office = ROLE_OFFICES.get(role)
+    if not office:
+        return User.objects.none()
+    return (User.objects
+            .filter(is_active=True,
+                    office_assignments__is_active=True,
+                    office_assignments__office__name__iexact=office)
+            .distinct().order_by('pk'))
+
+
+def _has_perm(user, permission):
+    if not user or not getattr(user, 'pk', None):
+        return False
+    if user.is_superuser or user.is_staff:
+        return True
+    try:
+        if user.has_perm(permission):
+            return True
+    except Exception:
+        pass
+    try:
+        app_label, codename = permission.split('.', 1)
+    except ValueError:
+        return False
+    from accounts.models import OfficeAssignment
+    return OfficeAssignment.objects.filter(
+        user=user, is_active=True,
+        office__permissions__codename=codename,
+        office__permissions__content_type__app_label=app_label).exists()
+
+
+def can_manage_certificates(user):
+    return (_has_perm(user, 'islamcenter.change_islammodule') or
+            _has_perm(user, 'islamcenter.manage_certificate_design'))
+
+
+def can_design_certificate(user):
+    return (_has_perm(user, 'islamcenter.manage_certificate_design') or
+            _has_perm(user, 'islamcenter.change_islammodule'))
+
+
+def _active_signature(user):
+    from accounts import signatures
+    return signatures.active_for(user)
+
+
+def _signature_payload(user):
+    sig = _active_signature(user)
+    if not sig or not sig.image:
+        return None
+    png = bytes(sig.image)
+    return {
+        'png_base64': base64.b64encode(png).decode('ascii'),
+        'sha256': hashlib.sha256(png).hexdigest(),
+        'signature_id': sig.pk,
+    }
+
+
+def invalidate_member(user):
+    if not user or not getattr(user, 'pk', None):
+        return
+    cache.delete(f'namets:dashboard:{user.pk}')
+    cache.delete(f'namets:workspace:{user.pk}')
+
+
+# ---------------------------------------------------------------------------
+# Eligibility / requests
+# ---------------------------------------------------------------------------
+def has_passed_level(user, level):
+    return IslamQuizAttempt.objects.filter(
+        Q(quiz__title__icontains=f'Level {level} exam') |
+        Q(quiz__module__slug=f'study-level-{level}',
+          quiz__title__icontains='exam'),
+        user=user, passed=True,
+    ).exists()
+
+
+def find_level_certificate(user, level):
+    certs = Certificate.objects.filter(
+        user=user, metadata__study_level=level).order_by('-created_at', '-id')
+    # Prefer an active certificate over a rejected/revoked historical one.
+    active = certs.exclude(status__in=(Certificate.STATUS_REJECTED,
+                                       Certificate.STATUS_REVOKED)).first()
+    return active or certs.first()
+
+
+def issue_level_certificate_pending(user, level, score=None):
+    """Idempotently create the pending certificate after a passed exam.
+
+    Nothing is auto-approved: the learner must request it and both offices
+    must sign off before it can be downloaded.
+    """
+    existing = find_level_certificate(user, level)
+    if existing:
+        return existing
+    number = f'NAMETS-L{level}-' + secrets.token_hex(4).upper()
+    cert = Certificate.objects.create(
+        user=user, kind=Certificate.KIND_PATH, number=number,
+        status=Certificate.STATUS_PENDING, score=score,
+        issued_at=None,
+        metadata={
+            'study_level': level,
+            'course_completion_only': True,
+            'label': f'Level {level} course completion',
+            'level_name': LEVEL_NAMES.get(level, ''),
+            'exam_passed': True,
+        },
+    )
+    audit(user, 'certificate_passed', 'Certificate', cert.pk,
+          after={'level': level, 'number': number})
+    return cert
+
+
+def request_certificate(user, level):
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
+    if level < 1 or level > 6:
+        raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
+    cert = find_level_certificate(user, level)
+    if cert is None:
+        if not has_passed_level(user, level):
+            raise CertificateError(
+                f'Pass the Level {level} exam before requesting this certificate.',
+                400, 'not_eligible')
+        cert = issue_level_certificate_pending(user, level)
+    if cert.status == Certificate.STATUS_APPROVED:
+        return cert
+    if cert.status in (Certificate.STATUS_REJECTED, Certificate.STATUS_REVOKED):
+        raise CertificateError(
+            f'This certificate was {cert.status}. Please contact the Islam Center office.',
+            409, 'closed')
+    if cert.requested_at is not None:
+        return cert
+    cert.requested_at = timezone.now()
+    cert.status = Certificate.STATUS_PENDING
+    cert.save(update_fields=['requested_at', 'status', 'updated_at'])
+    audit(user, 'certificate_request', 'Certificate', cert.pk,
+          after={'level': level, 'number': cert.number})
+    _notify_reviewers(cert)
+    invalidate_member(user)
+    return cert
+
+
+def _notify_reviewers(cert):
+    from namets_notifications.models import Notification
+    holders = set()
+    for role in ROLE_ORDER:
+        for holder in role_holders(role):
+            holders.add(holder.pk)
+    if not holders:
+        return
+    name = learner_name(cert)
+    level = certificate_level(cert)
+    title = 'Certificate request awaiting sign-off'
+    message = (f'{name} requested their Level {level} Study Hub certificate '
+               f'({cert.number}). Approval from both the Wakeel and the '
+               'Secretary General is required before it can be issued.')
+    Notification.objects.bulk_create([
+        Notification(recipient_id=pk, notification_type='governance',
+                     title=title, message=message,
+                     admin_link='/islam-studio?tab=certificates')
+        for pk in holders
+    ])
+
+
+def _notify_learner(cert, title, message):
+    from namets_notifications.models import Notification
+    Notification.objects.create(
+        recipient=cert.user, notification_type='governance',
+        title=title, message=message,
+        admin_link='/islam/studyhub#certificates')
+
+
+# ---------------------------------------------------------------------------
+# Approvals / snapshots
+# ---------------------------------------------------------------------------
+def _latest_approvals(cert):
+    latest = {}
+    for row in cert.approvals.order_by('decided_at', 'id'):
+        latest[row.role] = row
+    return latest
+
+
+def approval_state(cert):
+    rows = _latest_approvals(cert)
+    state = {}
+    for role in ROLE_ORDER:
+        row = rows.get(role)
+        state[role] = {
+            'role': role,
+            'title': ROLE_TITLES[role],
+            'decision': row.decision if row else None,
+            'approver_name': row.approver_name if row else '',
+            'decided_at': _dt(row.decided_at) if row else None,
+            'note': row.note if row else '',
+            'has_signature': bool(row and row.signature_data) if row else False,
+        }
+    return state
+
+
+def signatory_status():
+    """Current office holders and whether each office has an active signature."""
+    out = {}
+    from accounts import signatures
+    for role in ROLE_ORDER:
+        holders = list(role_holders(role))
+        with_sig = [h for h in holders if signatures.active_for(h) is not None]
+        out[role] = {
+            'role': role,
+            'title': ROLE_TITLES[role],
+            'office': ROLE_OFFICES[role],
+            'holders': [{
+                'id': h.pk, 'name': h.get_full_name() or h.email,
+                'email': h.email,
+                'has_signature': signatures.active_for(h) is not None,
+            } for h in holders],
+            'has_holder': bool(holders),
+            'has_signature': bool(with_sig),
+        }
+    return out
+
+
+def build_signatories_preview():
+    """Signatories for previews: current office holders and signatures."""
+    from accounts import signatures
+    status = signatory_status()
+    out = {}
+    for role in ROLE_ORDER:
+        holders = list(role_holders(role))
+        signer = next((h for h in holders if signatures.active_for(h)), None)
+        if signer is None and holders:
+            signer = holders[0]
+        payload = None
+        if signer is not None:
+            sig = signatures.active_for(signer)
+            if sig and sig.image:
+                png = bytes(sig.image)
+                payload = {
+                    'png_base64': base64.b64encode(png).decode('ascii'),
+                    'sha256': hashlib.sha256(png).hexdigest(),
+                    'signature_id': sig.pk,
+                }
+        out[role] = {
+            'role': role,
+            'name': (signer.get_full_name() or signer.email) if signer else '',
+            'email': signer.email if signer else '',
+            'office': ROLE_OFFICES[role],
+            'title': (DEFAULT_DESIGN['wakeel_title'] if role == ROLE_WAKEEL
+                      else DEFAULT_DESIGN['secretary_general_title']),
+            'signature_png': payload['png_base64'] if payload else '',
+            'signature_sha256': payload['sha256'] if payload else '',
+            'has_signature': bool(payload),
+            'signed_at': None,
+        }
+    return out
+
+
+def build_design_snapshot(cert):
+    design = get_active_design()
+    approvals = _latest_approvals(cert)
+    signatories = {}
+    for role in ROLE_ORDER:
+        row = approvals.get(role)
+        signed_at = _dt(row.decided_at) if row else None
+        signatories[role] = {
+            'role': role,
+            'name': (row.approver_name if row else ''),
+            'email': (row.approver.email if row and row.approver_id else ''),
+            'approver_id': row.approver_id if row else None,
+            'office': ROLE_OFFICES[role],
+            'title': (design.get('wakeel_title') if role == ROLE_WAKEEL
+                      else design.get('secretary_general_title')) or ROLE_TITLES[role],
+            'signature_png': row.signature_data if row else '',
+            'signature_sha256': row.signature_sha256 if row else '',
+            'has_signature': bool(row and row.signature_data),
+            'signed_at': signed_at,
+        }
+    level = certificate_level(cert)
+    issued_at = cert.issued_at or timezone.now()
+    return {
+        'version': 1,
+        'design': design,
+        'number': cert.number,
+        'issued_at': issued_at.isoformat(),
+        'learner': {
+            'id': cert.user_id,
+            'name': learner_name(cert),
+            'email': cert.user.email,
+        },
+        'level': level,
+        'level_title': level_title(level),
+        'score': cert.score,
+        'signatories': signatories,
+    }
+
+
+def _resolve_approval_role(cert, user, role_param, approvals):
+    held = roles_for_user(user)
+    if not held:
+        raise CertificateError(
+            'Only the Wakeel or the Secretary General can sign off certificates.',
+            403, 'forbidden')
+    requested = None
+    if role_param:
+        raw = str(role_param).strip().lower()
+        requested = OFFICE_ROLES.get(raw) or (raw if raw in ROLE_ORDER else None)
+        if requested not in held:
+            raise CertificateError(
+                'You do not hold that office, so you cannot sign as it.', 403, 'forbidden')
+    if requested:
+        if approvals.get(requested) and approvals[requested].decision == CertificateApproval.DECISION_APPROVED:
+            raise CertificateError(
+                f'You have already approved this certificate as {ROLE_TITLES[requested]}.',
+                409, 'already_approved')
+        return requested
+    pending_roles = [r for r in held if not (
+        approvals.get(r) and approvals[r].decision == CertificateApproval.DECISION_APPROVED)]
+    if not pending_roles:
+        raise CertificateError(
+            'You have already approved this certificate.', 409, 'already_approved')
+    if len(pending_roles) > 1:
+        raise CertificateError(
+            'You hold both offices — choose which office you are signing as.',
+            400, 'role_required')
+    return pending_roles[0]
+
+
+@transaction.atomic
+def decide_certificate(cert, user, decision, role=None, note=''):
+    decision = str(decision or '').strip().lower()
+    aliases = {'approve': CertificateApproval.DECISION_APPROVED,
+               'reject': CertificateApproval.DECISION_REJECTED,
+               'revoke': CertificateApproval.DECISION_REVOKED}
+    decision = aliases.get(decision, decision)
+    if decision not in (CertificateApproval.DECISION_APPROVED,
+                        CertificateApproval.DECISION_REJECTED,
+                        CertificateApproval.DECISION_REVOKED):
+        raise CertificateError('Invalid decision.', 400, 'invalid_decision')
+    note = str(note or '').strip()[:1000]
+    cert = (Certificate.objects.select_for_update()
+            .select_related('user').get(pk=cert.pk))
+    approvals = _latest_approvals(cert)
+    now = timezone.now()
+
+    if decision == CertificateApproval.DECISION_REVOKED:
+        if not (can_manage_certificates(user) or roles_for_user(user)):
+            raise CertificateError('Forbidden.', 403, 'forbidden')
+        if cert.status != Certificate.STATUS_APPROVED:
+            raise CertificateError('Only an approved certificate can be revoked.', 409, 'not_approved')
+        cert.status = Certificate.STATUS_REVOKED
+        cert.save(update_fields=['status', 'updated_at'])
+        CertificateReview.objects.create(
+            certificate=cert, reviewer=user, decision=Certificate.STATUS_REVOKED, note=note)
+        audit(user, 'certificate_revoke', 'Certificate', cert.pk,
+              before={'status': 'approved'}, after={'status': 'revoked', 'note': note})
+        _notify_learner(cert, 'Certificate revoked',
+                        f'Your certificate {cert.number} was revoked. Contact the Islam Center office for details.')
+        invalidate_member(cert.user)
+        return cert
+
+    if decision == CertificateApproval.DECISION_REJECTED:
+        held = roles_for_user(user)
+        if not (held or can_manage_certificates(user)):
+            raise CertificateError('Forbidden.', 403, 'forbidden')
+        if cert.status not in (Certificate.STATUS_PENDING,):
+            raise CertificateError('Only a pending certificate can be rejected.', 409, 'not_pending')
+        if held:
+            reject_role = None
+            if role:
+                raw = str(role).strip().lower()
+                reject_role = OFFICE_ROLES.get(raw) or (raw if raw in ROLE_ORDER else None)
+                if reject_role not in held:
+                    raise CertificateError('You do not hold that office.', 403, 'forbidden')
+            else:
+                reject_role = held[0]
+            CertificateApproval.objects.create(
+                certificate=cert, role=reject_role,
+                decision=CertificateApproval.DECISION_REJECTED,
+                approver=user, approver_name=user.get_full_name() or user.email,
+                note=note)
+        cert.status = Certificate.STATUS_REJECTED
+        cert.save(update_fields=['status', 'updated_at'])
+        CertificateReview.objects.create(
+            certificate=cert, reviewer=user, decision=Certificate.STATUS_REJECTED, note=note)
+        audit(user, 'certificate_reject', 'Certificate', cert.pk,
+              after={'note': note})
+        _notify_learner(cert, 'Certificate request declined',
+                        f'Your certificate request {cert.number} was declined.' +
+                        (f' Reason: {note}' if note else ''))
+        invalidate_member(cert.user)
+        return cert
+
+    # ---- approve ----
+    if cert.status == Certificate.STATUS_APPROVED:
+        raise CertificateError('This certificate has already been issued.', 409, 'already_issued')
+    if cert.status != Certificate.STATUS_PENDING:
+        raise CertificateError(
+            f'This certificate is {cert.status} and cannot be approved.', 409, 'not_pending')
+    if cert.requested_at is None:
+        raise CertificateError(
+            'The learner has not requested this certificate yet.', 400, 'not_requested')
+    sign_role = _resolve_approval_role(cert, user, role, approvals)
+    from accounts import signatures
+    try:
+        sig = signatures.require_active_signature(user, 'certificate approval')
+    except Exception as exc:
+        msg = getattr(exc, 'messages', None)
+        raise CertificateError(
+            (msg[0] if msg else str(exc)),
+            400, 'signature_required')
+    png = bytes(sig.image)
+    b64 = base64.b64encode(png).decode('ascii')
+    sha = hashlib.sha256(png).hexdigest()
+    row = CertificateApproval.objects.create(
+        certificate=cert, role=sign_role,
+        decision=CertificateApproval.DECISION_APPROVED,
+        approver=user, approver_name=user.get_full_name() or user.email,
+        note=note, signature_data=b64, signature_sha256=sha)
+    approvals[sign_role] = row
+    audit(user, 'certificate_approve', 'Certificate', cert.pk,
+          after={'role': sign_role, 'signature_sha256': sha})
+
+    both = all(
+        approvals.get(r) and approvals[r].decision == CertificateApproval.DECISION_APPROVED
+        for r in ROLE_ORDER
+    )
+    if both:
+        cert.status = Certificate.STATUS_APPROVED
+        cert.approved_by = user
+        cert.approved_at = now
+        cert.issued_at = now
+        cert.design_snapshot = build_design_snapshot(cert)
+        cert.save(update_fields=['status', 'approved_by', 'approved_at',
+                                 'issued_at', 'design_snapshot', 'updated_at'])
+        CertificateReview.objects.create(
+            certificate=cert, reviewer=user, decision=Certificate.STATUS_APPROVED,
+            note=note or 'Both the Wakeel and Secretary General approved.')
+        audit(user, 'certificate_issue', 'Certificate', cert.pk,
+              after={'number': cert.number, 'level': certificate_level(cert)})
+        _notify_learner(cert, 'Certificate ready to download',
+                        f'Your Level {certificate_level(cert)} certificate {cert.number} '
+                        'has been signed by both offices and is ready to download and print.')
+    else:
+        cert.save(update_fields=['updated_at'])
+    invalidate_member(cert.user)
+    return cert
+
+
+# ---------------------------------------------------------------------------
+# Serialisation
+# ---------------------------------------------------------------------------
+def is_download_ready(cert):
+    if cert.status != Certificate.STATUS_APPROVED:
+        return False
+    latest = _latest_approvals(cert)
+    return all(
+        latest.get(role) and latest[role].decision == CertificateApproval.DECISION_APPROVED
+        and latest[role].signature_data
+        for role in ROLE_ORDER
+    )
+
+
+def serialize_certificate(cert, *, admin=False, design=False,
+                          include_approvals=True, include_signatories=False):
+    state = approval_state(cert)
+    level = certificate_level(cert)
+    data = {
+        'id': cert.pk,
+        'number': cert.number,
+        'kind': cert.kind,
+        'status': cert.status,
+        'score': cert.score,
+        'level': level,
+        'level_title': level_title(level) if level else '',
+        'kind_label': 'Study Hub Level Certificate' if level else cert.get_kind_display(),
+        'module': cert.module.title if cert.module_id else '',
+        'path': cert.path.title if cert.path_id else f'Level {level} · {LEVEL_NAMES.get(level, "")}'.strip(' ·') if level else '',
+        'metadata': cert.metadata or {},
+        'issued_at': _dt(cert.issued_at),
+        'requested_at': _dt(cert.requested_at),
+        'created_at': _dt(cert.created_at),
+        'approved_at': _dt(cert.approved_at),
+        'ready_to_download': is_download_ready(cert),
+        'requested': cert.requested_at is not None,
+        'owner': {
+            'id': cert.user_id,
+            'name': learner_name(cert),
+            'email': cert.user.email,
+            'matric_number': getattr(cert.user, 'matric_number', ''),
+            'department': (cert.user.department.name if getattr(cert.user, 'department_id', None) else ''),
+        },
+    }
+    if include_approvals:
+        data['approvals'] = state
+    if include_signatories:
+        data['signatory_status'] = signatory_status()
+    if design:
+        data['design'] = get_active_design()
+        data['signatories_preview'] = build_signatories_preview()
+    if admin:
+        data['user'] = learner_name(cert)
+        data['email'] = cert.user.email
+        data['matric_number'] = getattr(cert.user, 'matric_number', '')
+    return data
+
+
+def serialize_learner_certificates(user):
+    """Everything the Study Hub needs: eligibility per level + cert state."""
+    passed = {}
+    for level in range(1, 7):
+        passed[level] = has_passed_level(user, level)
+    certs = list(
+        Certificate.objects.filter(user=user)
+        .select_related('user', 'user__department', 'module', 'path')
+        .prefetch_related('approvals__approver')
+        .order_by('-created_at', '-id')
+    )
+    by_level = {}
+    for cert in certs:
+        lvl = certificate_level(cert)
+        if lvl and lvl not in by_level:
+            by_level[lvl] = cert
+    levels = []
+    for level in range(1, 7):
+        cert = by_level.get(level)
+        levels.append({
+            'level': level,
+            'name': LEVEL_NAMES[level],
+            'title': f'Level {level} · {LEVEL_NAMES[level]}',
+            'exam_passed': passed[level],
+            'certificate': serialize_certificate(cert) if cert else None,
+            'can_request': bool(
+                (cert is None and passed[level]) or
+                (cert and cert.requested_at is None and
+                 cert.status == Certificate.STATUS_PENDING)),
+            'requested': bool(cert and cert.requested_at is not None),
+            'ready': bool(cert and is_download_ready(cert)),
+        })
+    design = get_active_design()
+    return {
+        'levels': levels,
+        'certificates': [serialize_certificate(c) for c in certs],
+        'design': design,
+        'signatories': {
+            role: {
+                'title': ROLE_TITLES[role],
+                'holder': (role_holders(role).first().get_full_name()
+                           or role_holders(role).first().email)
+                          if role_holders(role).exists() else '',
+            }
+            for role in ROLE_ORDER
+        },
+        'signatory_status': signatory_status(),
+    }
+
+
+def certificate_context(cert_or_snapshot, *, preview=False):
+    """Normalised data used by the PDF renderer and tests.
+
+    Accepts either a ``Certificate`` (issued or preview) or an already
+    frozen ``design_snapshot`` dict. Issued certificates always render from
+    their snapshot so later design/signature changes never alter them.
+    """
+    if isinstance(cert_or_snapshot, dict):
+        snap = cert_or_snapshot
+        return snap
+    cert = cert_or_snapshot
+    snap = cert.design_snapshot if cert.design_snapshot else None
+    if snap and snap.get('design') and snap.get('signatories'):
+        return snap
+    # Preview / pending certificate — build live context.
+    if preview:
+        design = get_active_design()
+        signatories = build_signatories_preview()
+        for sig in signatories.values():
+            title = (design.get('wakeel_title') if sig['role'] == ROLE_WAKEEL
+                     else design.get('secretary_general_title')) or sig['title']
+            sig['title'] = title
+        level = certificate_level(cert)
+        issued_at = cert.issued_at or timezone.now()
+        return {
+            'version': 1,
+            'design': design,
+            'number': cert.number,
+            'issued_at': issued_at.isoformat(),
+            'learner': {
+                'id': cert.user_id,
+                'name': learner_name(cert),
+                'email': cert.user.email,
+            },
+            'level': level,
+            'level_title': level_title(level),
+            'score': cert.score,
+            'signatories': signatories,
+        }
+    # Legacy approved certificate issued before the snapshot existed.
+    design = get_active_design()
+    level = certificate_level(cert)
+    issued_at = cert.issued_at or cert.created_at or timezone.now()
+    sigs = {}
+    latest = _latest_approvals(cert)
+    for role in ROLE_ORDER:
+        row = latest.get(role)
+        sigs[role] = {
+            'role': role,
+            'name': row.approver_name if row else '',
+            'office': ROLE_OFFICES[role],
+            'title': (design.get('wakeel_title') if role == ROLE_WAKEEL
+                      else design.get('secretary_general_title')),
+            'signature_png': row.signature_data if row else '',
+            'signature_sha256': row.signature_sha256 if row else '',
+            'has_signature': bool(row and row.signature_data),
+            'signed_at': _dt(row.decided_at) if row else None,
+        }
+    return {
+        'version': 1,
+        'design': design,
+        'number': cert.number,
+        'issued_at': issued_at.isoformat(),
+        'learner': {
+            'id': cert.user_id,
+            'name': learner_name(cert),
+            'email': cert.user.email,
+        },
+        'level': level,
+        'level_title': level_title(level),
+        'score': cert.score,
+        'signatories': sigs,
+    }

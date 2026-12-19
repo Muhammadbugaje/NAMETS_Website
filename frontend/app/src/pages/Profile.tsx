@@ -3,9 +3,10 @@ import DashboardShell from '../components/DashboardShell'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
-import { apiProfile, apiSaveProfile, ProfilePayload, ProfileUpdate } from '../lib/api'
+import { apiProfile, apiSaveProfile, invalidateWorkspaceProfile, ProfilePayload, ProfileUpdate } from '../lib/api'
 import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
+import ProfileSignatureCard from '../components/ProfileSignatureCard'
 import { supabase } from '../lib/supabase'
 
 function formFrom(d: ProfilePayload): ProfileUpdate {
@@ -87,6 +88,19 @@ export default function Profile() {
     } finally {
       setSaving(false)
     }
+  }
+
+  async function refreshSignatureFlags() {
+    invalidateWorkspaceProfile()
+    try {
+      const fresh = await apiProfile()
+      setData((d) => {
+        if (!d) return d
+        const next = { ...d, profile: fresh.profile }
+        writeCache(cacheKey, next)
+        return next
+      })
+    } catch { /* signature card already reports its own errors */ }
   }
 
   async function signOut() {
@@ -227,6 +241,7 @@ export default function Profile() {
       </div>
       </div>
       <aside className="profile-side">
+      {p.can_use_signature && <ProfileSignatureCard onChanged={() => { void refreshSignatureFlags() }} />}
       {p.complete ? (
         <div className="glass-card card-reveal">
           <div className="card-body" style={{ textAlign: 'center', padding: '26px 16px' }}>

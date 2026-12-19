@@ -13,7 +13,9 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.db import connection
 from django.db.models import Count, Q
+from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
+from urllib.parse import quote
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.security import django_auth
@@ -692,9 +694,8 @@ def _award_xp(user, amount, reason, ref_type='', ref_id=''):
 
 @router.get('/progress', auth=AUTH)
 def progress(request):
-    from .models import (
-        Certificate, Enrollment, Streak, UnitProgress, UserLevel,
-    )
+    from . import certificates as certs
+    from .models import Certificate, Enrollment, Streak, UnitProgress, UserLevel
     user = request.user
     level = UserLevel.objects.filter(user=user).first()
     streak = Streak.objects.filter(user=user).first()
@@ -728,13 +729,12 @@ def progress(request):
         'id': e.pk, 'path': e.path.slug, 'title': e.path.title,
         'status': e.status, 'started_at': e.started_at.isoformat(),
     } for e in Enrollment.objects.filter(user=user).select_related('path')]
-    certificates = [{
-        'id': c.pk, 'number': c.number, 'kind': c.kind, 'status': c.status,
-        'module': c.module.title if c.module_id else '',
-        'path': c.path.title if c.path_id else '',
-        'metadata': c.metadata or {},
-        'issued_at': c.issued_at.isoformat() if c.issued_at else None,
-    } for c in Certificate.objects.filter(user=user).select_related('module', 'path')]
+    certificates = [
+        certs.serialize_certificate(c)
+        for c in Certificate.objects.filter(user=user)
+        .select_related('user', 'user__department', 'module', 'path')
+        .prefetch_related('approvals__approver')
+    ]
     return {
         'xp': getattr(level, 'xp_total', 0),
         'level': getattr(level, 'level', 1),
@@ -1265,22 +1265,33 @@ def placement_answer(request):
     }
 
 
-def _issue_level_certificate(user, level):
-    """Idempotent level certificate: 'course completion' only (guide §18)."""
-    import secrets as _secrets
-    from .models import Certificate
-    existing = Certificate.objects.filter(
-        user=user, kind=Certificate.KIND_PATH,
-        metadata__study_level=level, status__in=('pending', 'approved')).first()
-    if existing:
-        return existing
-    number = f'NAMETS-L{level}-' + _secrets.token_hex(4).upper()
-    return Certificate.objects.create(
-        user=user, kind=Certificate.KIND_PATH, number=number,
-        status=Certificate.STATUS_APPROVED, score=100.0,
-        issued_at=timezone.now(),
-        metadata={'study_level': level, 'course_completion_only': True,
-                  'label': f'Level {level} course completion'})
+def _issue_level_certificate(user, level, score=None):
+    """Idempotently create the pending level certificate after an exam pass.
+
+    Passing the exam no longer auto-issues a certificate: the learner must
+    request it from the Study Hub and both the Wakeel and the Secretary
+    General must approve before it can be downloaded or printed.
+    """
+    from . import certificates as certs
+    return certs.issue_level_certificate_pending(user, level, score=score)
+
+
+def _cert_json_error(exc):
+    return JsonResponse(
+        {'detail': exc.message, 'code': exc.code}, status=exc.status)
+
+
+def _pdf_cert_response(data, filename, *, inline=False):
+    response = HttpResponse(data, content_type='application/pdf')
+    disposition = 'inline' if inline else 'attachment'
+    ascii_name = filename.encode('ascii', 'replace').decode().replace('"', '')
+    response['Content-Disposition'] = (
+        f'{disposition}; filename="{ascii_name}"; '
+        f"filename*=UTF-8''{quote(filename)}")
+    response['Content-Length'] = str(len(data))
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @router.post('/studyhub/level-exam/{level}/submit', auth=AUTH)
@@ -1326,8 +1337,12 @@ def studyhub_level_exam_submit(request, level: int):
     certificate = None
     if passed:
         _award_xp(request.user, 50 + score * 2, 'quiz_pass', 'level-exam', f'{level}')
-        cert = _issue_level_certificate(request.user, level)
-        certificate = {'id': cert.pk, 'number': cert.number, 'status': cert.status}
+        cert = _issue_level_certificate(request.user, level, score=percentage)
+        certificate = {
+            'id': cert.pk, 'number': cert.number, 'status': cert.status,
+            'requested': cert.requested_at is not None,
+            'ready_to_download': False,
+        }
         # Mark the level's exam unit complete too.
         unit = IslamUnit.objects.filter(
             module__slug=f'study-level-{level}', slug=f'level-{level}-exam').first()
@@ -1343,6 +1358,105 @@ def studyhub_level_exam_submit(request, level: int):
         'percentage': percentage, 'passed': passed, 'pass_mark': pass_mark,
         'certificate': certificate, 'review': review,
     }
+
+
+# ---------------------------------------------------------------------------
+# Study Hub certificates — learner request, approval status and download
+# ---------------------------------------------------------------------------
+def _owned_certificate(request, cert_id):
+    from .models import Certificate
+    return (Certificate.objects.select_related('user', 'user__department',
+                                              'module', 'path')
+            .prefetch_related('approvals__approver')
+            .filter(pk=cert_id, user=request.user).first())
+
+
+@router.get('/certificates', auth=AUTH)
+def learner_certificates(request):
+    """Level eligibility, certificate states, active design and signatories."""
+    from . import certificates as certs
+    return certs.serialize_learner_certificates(request.user)
+
+
+@router.post('/certificates/request', auth=AUTH)
+def learner_certificate_request(request):
+    import json as _json
+    from . import certificates as certs
+    try:
+        payload = _json.loads(request.body or '{}')
+    except ValueError:
+        return JsonResponse(
+            {'detail': 'Invalid JSON body.', 'code': 'invalid_json'}, status=400)
+    if not isinstance(payload, dict):
+        return JsonResponse(
+            {'detail': 'Invalid JSON body.', 'code': 'invalid_json'}, status=400)
+    level = payload.get('level', payload.get('study_level'))
+    if level in (None, '') and payload.get('certificate_id'):
+        from .models import Certificate
+        cert = Certificate.objects.filter(
+            pk=payload.get('certificate_id'), user=request.user).first()
+        if cert is None:
+            return JsonResponse(
+                {'detail': 'Certificate not found.', 'code': 'not_found'}, status=404)
+        level = certs.certificate_level(cert)
+    try:
+        cert = certs.request_certificate(request.user, level)
+    except certs.CertificateError as exc:
+        return _cert_json_error(exc)
+    return {
+        'saved': True,
+        'certificate': certs.serialize_certificate(cert),
+        'studyhub': certs.serialize_learner_certificates(request.user),
+    }
+
+
+@router.get('/certificates/{int:cert_id}', auth=AUTH)
+def learner_certificate_detail(request, cert_id: int):
+    from . import certificates as certs
+    cert = _owned_certificate(request, cert_id)
+    if cert is None:
+        return JsonResponse(
+            {'detail': 'Certificate not found.', 'code': 'not_found'}, status=404)
+    return {
+        'certificate': certs.serialize_certificate(cert),
+        'signatory_status': certs.signatory_status(),
+    }
+
+
+def _learner_certificate_pdf(request, cert_id, *, inline):
+    from . import certificates as certs
+    from .documents import render_certificate_pdf
+    cert = _owned_certificate(request, cert_id)
+    if cert is None:
+        return JsonResponse(
+            {'detail': 'Certificate not found.', 'code': 'not_found'}, status=404)
+    if not certs.is_download_ready(cert):
+        return JsonResponse({
+            'detail': ('Your certificate becomes available to download and '
+                       'print after both the Wakeel and the Secretary General '
+                       'have approved it.'),
+            'code': 'not_ready',
+            'approvals': certs.approval_state(cert),
+        }, status=409)
+    try:
+        pdf = render_certificate_pdf(cert)
+    except Exception:
+        return JsonResponse({
+            'detail': 'The certificate could not be generated. Please contact the Islam Center office.',
+            'code': 'render_failed',
+        }, status=500)
+    return _pdf_cert_response(pdf, f'{cert.number}-certificate.pdf',
+                              inline=inline)
+
+
+@router.get('/certificates/{int:cert_id}/preview', auth=AUTH)
+def learner_certificate_preview(request, cert_id: int):
+    return _learner_certificate_pdf(request, cert_id, inline=True)
+
+
+@router.get('/certificates/{int:cert_id}/download', auth=AUTH)
+def learner_certificate_download(request, cert_id: int):
+    return _learner_certificate_pdf(request, cert_id, inline=False)
 
 
 # ---------------------------------------------------------------------------

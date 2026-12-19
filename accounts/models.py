@@ -10,6 +10,7 @@ from django.contrib.auth.models import (
     Permission,
 )
 from django.db import models
+from django.utils import timezone
 
 
 # ============================================================
@@ -259,3 +260,80 @@ class OfficeAssignment(models.Model):
     def __str__(self):
         label = self.display_label or self.office.name
         return f"{self.user.get_full_name()} → {label}"
+
+# ============================================================
+# EXCO PROFILE SIGNATURE
+# ============================================================
+class ExcoSignature(models.Model):
+    """A private signature image owned by one Exco member.
+
+    Bytes live in the database (never on public media storage), so a
+    signature is only ever served to its owner, to authorised reviewers in
+    the studio, or embedded server-side in issued PDFs/DOCX files.
+
+    Lifecycle:
+      pending  (is_active=False, accepted_at=None) -> uploaded/drawn, awaiting
+      active   (is_active=True,  accepted_at=now)  -> used on new sign-offs
+      retired  (is_active=False, retired_at=now)   -> kept for audit history
+    """
+
+    SOURCE_UPLOAD = 'upload'
+    SOURCE_DRAW = 'draw'
+    SOURCE_CHOICES = [
+        (SOURCE_UPLOAD, 'Uploaded image'),
+        (SOURCE_DRAW, 'Drawn on screen'),
+    ]
+
+    INK_CHOICES = [
+        ('navy', 'Navy blue'),
+        ('black', 'Black'),
+        ('green', 'NAMETS green'),
+    ]
+
+    user = models.ForeignKey(
+        User, on_delete=models.CASCADE, related_name='exco_signatures',
+    )
+    image = models.BinaryField(
+        help_text='Processed transparent PNG bytes (stored privately).',
+    )
+    source = models.BinaryField(
+        null=True, blank=True,
+        help_text='Optional original upload, kept only while pending.',
+    )
+    source_name = models.CharField(max_length=255, blank=True)
+    source_kind = models.CharField(
+        max_length=10, choices=SOURCE_CHOICES, default=SOURCE_UPLOAD,
+    )
+    ink = models.CharField(max_length=10, choices=INK_CHOICES, default='navy')
+    width = models.PositiveIntegerField(default=0)
+    height = models.PositiveIntegerField(default=0)
+    ink_ratio = models.FloatField(default=0)
+    sha256 = models.CharField(max_length=64, blank=True)
+    is_active = models.BooleanField(default=False)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    retired_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        User, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='exco_signatures_created',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user'],
+                condition=models.Q(is_active=True),
+                name='one_active_exco_signature_per_user',
+            ),
+        ]
+        indexes = [
+            models.Index(fields=['user', 'is_active']),
+            models.Index(fields=['user', 'accepted_at']),
+        ]
+
+    def __str__(self):
+        state = 'active' if self.is_active else (
+            'retired' if self.retired_at else 'pending')
+        return f'{self.user} signature ({state})'

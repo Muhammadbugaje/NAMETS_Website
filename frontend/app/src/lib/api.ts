@@ -506,6 +506,11 @@ export interface WorkspaceProfile {
   can_manage_islam: boolean
   can_manage_settings: boolean
   can_use_datahub: boolean
+  can_manage_certificates: boolean
+  can_use_memos: boolean
+  signature_roles: string[]
+  has_active_signature: boolean
+  can_use_signature: boolean
   profile_completion?: number
   offices: { id: number; name: string; label: string }[]
 }
@@ -609,7 +614,7 @@ export async function post<T>(path: string, body?: object): Promise<T> {
     const token = data?.session?.access_token
     if (token) res = await send({ Authorization: `Bearer ${token}` })
   }
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) await throwApiError(res)
   return (await res.json()) as T
 }
 
@@ -636,15 +641,50 @@ export function postKeepalive(path: string, body?: object): boolean {
   }
 }
 
-async function errorText(res: Response): Promise<string> {
-  try {
-    const body = await res.json()
-    if (body?.detail) return String(body.detail)
-    if (body?.error) return String(body.error)
-    return `API ${res.status}`
-  } catch {
-    return `API ${res.status}`
+/** Error thrown by API helpers. `errors` carries field-level validation messages
+    (certificate design canvas) and `code` the backend error code. */
+export class ApiRequestError extends Error {
+  status?: number
+  code?: string
+  errors?: Record<string, string>
+  approvals?: unknown
+  constructor(
+    message: string,
+    status?: number,
+    code?: string,
+    errors?: Record<string, string>,
+    approvals?: unknown,
+  ) {
+    super(message)
+    this.name = 'ApiRequestError'
+    this.status = status
+    this.code = code
+    this.errors = errors
+    this.approvals = approvals
   }
+}
+
+export function apiErrorMessage(err: unknown): string {
+  if (err instanceof Error) return err.message || 'Something went wrong.'
+  return String(err ?? '').replace(/^Error:\s*/, '') || 'Something went wrong.'
+}
+
+export async function throwApiError(res: Response): Promise<never> {
+  let message = `API ${res.status}`
+  let code: string | undefined
+  let errors: Record<string, string> | undefined
+  let approvals: unknown
+  try {
+    const body = await res.clone().json()
+    if (body?.detail) message = String(body.detail)
+    else if (body?.error) message = String(body.error)
+    if (typeof body?.code === 'string') code = body.code
+    if (body?.errors && typeof body.errors === 'object') {
+      errors = body.errors as Record<string, string>
+    }
+    if (body?.approvals && typeof body.approvals === 'object') approvals = body.approvals
+  } catch { /* non-JSON response */ }
+  throw new ApiRequestError(message, res.status, code, errors, approvals)
 }
 
 export async function postForm<T>(path: string, form: FormData): Promise<T> {
@@ -660,8 +700,64 @@ export async function postForm<T>(path: string, form: FormData): Promise<T> {
     const token = data?.session?.access_token
     if (token) res = await send({ Authorization: `Bearer ${token}` })
   }
-  if (!res.ok) throw new Error(await errorText(res))
+  if (!res.ok) await throwApiError(res)
   return (await res.json()) as T
+}
+
+/* ---- Authenticated binary helpers (PDF previews, downloads, attachments) ---- */
+async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
+    credentials: 'same-origin',
+    ...init,
+    headers: { ...(init.headers as Record<string, string> | undefined), ...auth },
+  })
+  let res = await send(await authHeaders())
+  if (res.status === 401) {
+    const { data } = (await supabase?.auth.refreshSession()) ?? { data: {} as any }
+    const token = data?.session?.access_token
+    if (token) res = await send({ Authorization: `Bearer ${token}` })
+  }
+  return res
+}
+
+export async function apiBlob(path: string, init: RequestInit = {}): Promise<Blob> {
+  const res = await authedFetch(path, {
+    ...init,
+    headers: { Accept: '*/*', ...(init.headers as Record<string, string> | undefined) },
+  })
+  if (!res.ok) await throwApiError(res)
+  return res.blob()
+}
+
+export function apiPostBlob(path: string, body?: object): Promise<Blob> {
+  return apiBlob(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+}
+
+export async function apiObjectUrl(path: string, init?: RequestInit): Promise<string> {
+  return URL.createObjectURL(await apiBlob(path, init))
+}
+
+export async function apiPostObjectUrl(path: string, body?: object): Promise<string> {
+  return URL.createObjectURL(await apiPostBlob(path, body))
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+export async function apiDownloadFile(path: string, filename: string): Promise<void> {
+  downloadBlob(await apiBlob(path), filename)
 }
 
 export interface SettingsPayload {
@@ -693,6 +789,10 @@ export interface ProfilePayload {
     department: { id: number; name: string; code: string } | null
     kind: string; is_exco: boolean; is_alumni: boolean
     profile_completion: number; missing: string[]; complete: boolean
+    can_use_memos: boolean
+    signature_roles: string[]
+    has_active_signature: boolean
+    can_use_signature: boolean
   }
   departments: { id: number; name: string; code: string }[]
   levels: string[]
@@ -823,14 +923,6 @@ export async function apiDownloadExport(jobId: number, filename: string) {
       })
     }
   }
-  if (!res.ok) throw new Error(await errorText(res))
-  const blob = await res.blob()
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename || `namets-export-${jobId}.xlsx`
-  document.body.appendChild(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  if (!res.ok) await throwApiError(res)
+  downloadBlob(await res.blob(), filename || `namets-export-${jobId}.xlsx`)
 }
