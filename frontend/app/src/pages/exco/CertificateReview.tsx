@@ -1,10 +1,11 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import PdfPreviewModal from '../../components/PdfPreviewModal'
 import { apiErrorMessage } from '../../lib/api'
 import {
-  AdminCertificate, AdminCertificatesPayload, apiAdminCertificateDownload,
-  apiAdminCertificatePreview, apiAdminIslamCertificate, apiAdminIslamCertificates,
-  apiDecideCertificate,
+  AdminCertificate, AdminCertificatesPayload, CertificateAwardLearner,
+  apiAdminCertificateDownload, apiAdminCertificatePreview,
+  apiAdminIslamCertificate, apiAdminIslamCertificates, apiAwardCertificate,
+  apiCertificateAwardLearners, apiDecideCertificate,
 } from '../../lib/exco'
 import type { CertificateApprovalRoleState, SignatoryStatusMap } from '../../lib/islam'
 import { formatDate, formatDateTime } from '../../lib/files'
@@ -327,6 +328,333 @@ function CertificateReviewModal({
   )
 }
 
+const LEVEL_OPTIONS = [
+  'Foundations', 'Beliefs', 'Worship & Daily Life',
+  'The Qur’an', 'The Prophets', 'History & Civilization',
+].map((name, index) => ({ level: index + 1, name }))
+
+function learnerInitials(name: string): string {
+  return name.split(/\s+/).filter(Boolean).slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || '').join('') || '?'
+}
+
+function AwardCertificateModal({ onClose, onAwarded }: {
+  onClose: () => void
+  onAwarded: (cert: AdminCertificate, message: string) => void
+}) {
+  const [query, setQuery] = useState('')
+  const [results, setResults] = useState<CertificateAwardLearner[]>([])
+  const [searching, setSearching] = useState(false)
+  const [searched, setSearched] = useState(false)
+  const [searchError, setSearchError] = useState('')
+  const [selected, setSelected] = useState<CertificateAwardLearner | null>(null)
+  const [level, setLevel] = useState(1)
+  const [note, setNote] = useState('')
+  const [confirmOverride, setConfirmOverride] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const searchRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    searchRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !busy) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
+
+  // Debounced learner lookup.
+  useEffect(() => {
+    const q = query.trim()
+    if (q.length < 2) {
+      setResults([])
+      setSearching(false)
+      setSearched(false)
+      setSearchError('')
+      return
+    }
+    let alive = true
+    setSearching(true)
+    const timer = window.setTimeout(() => {
+      apiCertificateAwardLearners(q)
+        .then((res) => {
+          if (!alive) return
+          setResults(res.results)
+          setSearchError('')
+        })
+        .catch((e) => {
+          if (!alive) return
+          setResults([])
+          setSearchError(apiErrorMessage(e))
+        })
+        .finally(() => {
+          if (!alive) return
+          setSearching(false)
+          setSearched(true)
+        })
+    }, 300)
+    return () => { alive = false; window.clearTimeout(timer) }
+  }, [query])
+
+  function pickLearner(learner: CertificateAwardLearner) {
+    setSelected(learner)
+    setLevel(1)
+    setNote('')
+    setConfirmOverride(false)
+    setError('')
+  }
+
+  const levelCerts = selected
+    ? selected.certificates.filter((c) => c.level === level)
+    : []
+  const activeCert = levelCerts.find((c) => c.status === 'pending' || c.status === 'approved') || null
+  const closedCert = levelCerts.find((c) => c.status === 'rejected' || c.status === 'revoked') || null
+  const blocked = activeCert
+    ? (activeCert.status === 'approved' ? 'approved' : activeCert.requested ? 'pending' : null)
+    : null
+  const willQueueExisting = Boolean(activeCert && activeCert.status === 'pending' && !activeCert.requested)
+  const passed = Boolean(selected && selected.passed_levels.includes(level))
+  const needsOverride = Boolean(selected && !passed)
+  const canSubmit = Boolean(selected) && !blocked && !busy && (
+    !needsOverride || (confirmOverride && note.trim().length > 0)
+  )
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!selected) {
+      setError('Search for and choose a learner first.')
+      return
+    }
+    if (blocked) return
+    if (needsOverride && !confirmOverride) {
+      setError('Confirm the manual award override to continue.')
+      return
+    }
+    if (needsOverride && !note.trim()) {
+      setError('Enter a reason for awarding a certificate without a passed exam.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      const res = await apiAwardCertificate({
+        user_id: selected.id,
+        level,
+        note: note.trim(),
+        confirm_override: needsOverride ? confirmOverride : false,
+      })
+      const cert = res.certificate
+      const name = cert.owner?.name || cert.user || selected.name
+      const message = `${willQueueExisting ? 'Existing pending certificate' : 'Certificate'} `
+        + `${cert.number} for ${name} (Level ${level}) is in the sign-off queue. `
+        + 'Both the Wakeel and Secretary General must approve before it can be downloaded.'
+      onAwarded(cert, message)
+    } catch (err) {
+      setError(apiErrorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="exco-modal-backdrop" role="presentation"
+         onMouseDown={(e) => {
+           if (e.target === e.currentTarget && !busy) onClose()
+         }}>
+      <div className="exco-modal cert-award-modal" role="dialog" aria-modal="true"
+           aria-label="Award certificate">
+        <header className="exco-modal-head">
+          <div className="exco-modal-title">
+            <h3>Award certificate</h3>
+            <small>Add a Study Hub certificate to the dual sign-off queue on a learner&apos;s behalf.</small>
+          </div>
+          <button type="button" className="exco-icon-btn" aria-label="Close award dialog"
+                  disabled={busy} onClick={onClose}>×</button>
+        </header>
+
+        <form className="exco-modal-body cert-award-body" onSubmit={submit}>
+          <div className="cert-award-step">
+            <div className="cert-award-step-head">
+              <span className="cert-award-step-num" aria-hidden="true">1</span>
+              <div>
+                <strong>Find the learner</strong>
+                <small>Search by name, email or matric number.</small>
+              </div>
+            </div>
+            <label className="exco-search cert-award-search">
+              <i className="fas fa-magnifying-glass" aria-hidden="true" />
+              <input ref={searchRef} value={query}
+                     onChange={(e) => setQuery(e.target.value)}
+                     placeholder="e.g. Amina Bello or NAM/2026/001"
+                     autoComplete="off" aria-label="Search learners" />
+            </label>
+            {query.trim().length > 0 && query.trim().length < 2 && (
+              <p className="cert-award-hint">Type at least 2 characters to search.</p>
+            )}
+            {searching && <p className="cert-award-hint">Searching learners…</p>}
+            {searchError && <p className="exco-alert" role="alert">{searchError}</p>}
+            {!searching && searched && !results.length && !searchError && (
+              <p className="cert-award-empty">No learners match “{query.trim()}”.</p>
+            )}
+            {results.length > 0 && (
+              <ul className="cert-award-results" aria-label="Learner matches">
+                {results.map((u) => {
+                  const isSelected = selected?.id === u.id
+                  return (
+                    <li key={u.id}>
+                      <button type="button"
+                              className={`cert-award-result${isSelected ? ' is-selected' : ''}`}
+                              aria-pressed={isSelected}
+                              onClick={() => pickLearner(u)}>
+                        <span className="cert-award-avatar" aria-hidden="true">{learnerInitials(u.name)}</span>
+                        <span className="cert-award-who">
+                          <strong>{u.name}</strong>
+                          <small>{u.email}</small>
+                          <small>{[u.matric_number, u.department].filter(Boolean).join(' · ') || 'No matric / department on file'}</small>
+                        </span>
+                        <span className="cert-award-badges">
+                          {u.passed_levels.length
+                            ? u.passed_levels.map((lvl) => (
+                              <span key={lvl} className="cert-level-badge is-passed">L{lvl} ✓</span>
+                            ))
+                            : <span className="cert-level-badge">No passed levels</span>}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+
+          {selected && (
+            <div className="cert-award-step">
+              <div className="cert-award-step-head">
+                <span className="cert-award-step-num" aria-hidden="true">2</span>
+                <div>
+                  <strong>Choose level &amp; award</strong>
+                  <small>
+                    {selected.name}
+                    {selected.matric_number ? ` · ${selected.matric_number}` : ''}
+                    {selected.department ? ` · ${selected.department}` : ''}
+                  </small>
+                </div>
+              </div>
+
+              <label className="cert-note-field">
+                Study Hub level
+                <select value={level}
+                        onChange={(e) => {
+                          setLevel(Number(e.target.value))
+                          setConfirmOverride(false)
+                          setNote('')
+                          setError('')
+                        }}>
+                  {LEVEL_OPTIONS.map((opt) => (
+                    <option key={opt.level} value={opt.level}>
+                      Level {opt.level} · {opt.name} — {selected.passed_levels.includes(opt.level) ? 'exam passed' : 'exam not passed'}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {blocked === 'approved' && activeCert && (
+                <p className="cert-award-blocked" role="status">
+                  <i className="fas fa-circle-check" aria-hidden="true" />
+                  <span>
+                    <strong>Already awarded.</strong> {selected.name} holds approved certificate{' '}
+                    {activeCert.number} for Level {level}. Revoke it in the review queue before awarding a new one.
+                  </span>
+                </p>
+              )}
+              {blocked === 'pending' && activeCert && (
+                <p className="cert-award-blocked" role="status">
+                  <i className="fas fa-hourglass-half" aria-hidden="true" />
+                  <span>
+                    <strong>Already awaiting sign-off.</strong> Certificate {activeCert.number} is in the review
+                    queue for Level {level}. Both offices still need to approve it there.
+                  </span>
+                </p>
+              )}
+              {!blocked && willQueueExisting && activeCert && (
+                <p className="cert-award-info" role="status">
+                  <i className="fas fa-list-check" aria-hidden="true" />
+                  <span>
+                    Pending certificate <strong>{activeCert.number}</strong> already exists for this level but the
+                    learner has not requested it. Awarding now adds it to the sign-off queue.
+                  </span>
+                </p>
+              )}
+              {!blocked && !activeCert && closedCert && (
+                <p className="cert-award-info" role="status">
+                  <i className="fas fa-rotate-right" aria-hidden="true" />
+                  <span>
+                    Previous certificate <strong>{closedCert.number}</strong> was {closedCert.status}. A new pending
+                    certificate will be created for sign-off.
+                  </span>
+                </p>
+              )}
+
+              {needsOverride && !blocked && (
+                <div className="cert-award-warning" role="note">
+                  <i className="fas fa-triangle-exclamation" aria-hidden="true" />
+                  <div>
+                    <strong>{selected.name} has not passed the Level {level} exam.</strong>
+                    <p>
+                      You can still award this certificate manually, but you must confirm the override and record a
+                      reason. Both offices will still need to sign off before it can be downloaded.
+                    </p>
+                    <label className="cert-award-check">
+                      <input type="checkbox" checked={confirmOverride}
+                             onChange={(e) => setConfirmOverride(e.target.checked)} />
+                      <span>I confirm this manual award overrides the exam requirement.</span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {!blocked && (
+                <label className="cert-note-field">
+                  {needsOverride
+                    ? 'Reason for manual award (required)'
+                    : 'Note for the audit log and signatories (optional)'}
+                  <textarea rows={3} value={note} maxLength={1000}
+                            placeholder={needsOverride
+                              ? 'e.g. Transfer credit verified by the Islam Center'
+                              : 'Optional context for the approvers…'}
+                            onChange={(e) => setNote(e.target.value)} />
+                </label>
+              )}
+
+              {error && <p className="exco-alert" role="alert">{error}</p>}
+
+              {!blocked && (
+                <div className="cert-award-actions">
+                  <button type="button" className="exco-btn ghost" disabled={busy}
+                          onClick={onClose}>Cancel</button>
+                  <button type="submit" className="exco-btn primary" disabled={!canSubmit}>
+                    <i className={`fas ${busy ? 'fa-spinner fa-spin' : 'fa-award'}`} aria-hidden="true" />
+                    {busy
+                      ? 'Awarding…'
+                      : willQueueExisting
+                        ? 'Add to sign-off queue'
+                        : needsOverride
+                          ? 'Override & award certificate'
+                          : 'Award certificate'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {!selected && error && <p className="exco-alert" role="alert">{error}</p>}
+        </form>
+      </div>
+    </div>
+  )
+}
+
 export default function CertificateReview() {
   const profile = useExcoProfile()
   const [filters, setFilters] = useState<Filters>({ status: '', kind: '', level: '', q: '', requested: false })
@@ -338,6 +666,7 @@ export default function CertificateReview() {
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reviewId, setReviewId] = useState<number | null>(null)
+  const [awardOpen, setAwardOpen] = useState(false)
   const [preview, setPreview] = useState<{ url: string; cert: AdminCertificate } | null>(null)
   const [busyId, setBusyId] = useState(0)
 
@@ -431,6 +760,12 @@ export default function CertificateReview() {
     void load(true)
   }
 
+  function handleAwarded(_cert: AdminCertificate, message: string) {
+    setAwardOpen(false)
+    setNotice(message)
+    void load(true)
+  }
+
   return (
     <>
       <div className="exco-section-head">
@@ -442,6 +777,12 @@ export default function CertificateReview() {
           </p>
         </div>
         <div className="exco-head-actions">
+          {meta?.can_manage && (
+            <button type="button" className="exco-btn primary"
+                    onClick={() => setAwardOpen(true)}>
+              <i className="fas fa-award" aria-hidden="true" /> Award certificate
+            </button>
+          )}
           <button type="button" className="exco-btn ghost" disabled={refreshing}
                   onClick={() => void load(true)}>
             <i className={`fas fa-rotate${refreshing ? ' fa-spin' : ''}`} aria-hidden="true" /> Refresh
@@ -585,6 +926,13 @@ export default function CertificateReview() {
           onPreview={(c) => { void openPreview(c) }}
           onDownload={(c) => { void download(c) }}
           downloadingId={busyId}
+        />
+      )}
+
+      {awardOpen && meta?.can_manage && (
+        <AwardCertificateModal
+          onClose={() => setAwardOpen(false)}
+          onAwarded={handleAwarded}
         />
       )}
 

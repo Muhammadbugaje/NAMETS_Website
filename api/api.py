@@ -4348,6 +4348,129 @@ def admin_islam_certificates(request, status: str = '', kind: str = '',
     }
 
 
+@api.get('/admin/islam/certificate-learners', response=dict, auth=AUTH)
+def admin_islam_certificate_learners(request, q: str = ''):
+    """Learner lookup for the admin 'Award certificate' flow."""
+    from django.contrib.auth import get_user_model
+    from django.db.models import Q as DjQ
+    from islamcenter import certificates as certs
+    from islamcenter.models import Certificate, IslamQuizAttempt
+    if not certs.can_manage_certificates(request.user):
+        return api.create_response(
+            request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    q = (q or '').strip()
+    if not q:
+        return {'results': []}
+    User = get_user_model()
+    qs = (User.objects.filter(is_active=True)
+          .exclude(DjQ(is_staff=True) | DjQ(is_superuser=True))
+          .select_related('department').order_by('first_name', 'last_name', 'email'))
+    for token in q.split()[:5]:
+        qs = qs.filter(
+            DjQ(first_name__icontains=token) |
+            DjQ(middle_name__icontains=token) |
+            DjQ(last_name__icontains=token) |
+            DjQ(email__icontains=token) |
+            DjQ(matric_number__icontains=token))
+    users = list(qs[:25])
+    if not users:
+        return {'results': []}
+    ids = [u.pk for u in users]
+
+    passed_map = {pk: set() for pk in ids}
+    attempts = (IslamQuizAttempt.objects.filter(user_id__in=ids, passed=True)
+                .select_related('quiz', 'quiz__module'))
+    for attempt in attempts:
+        quiz = attempt.quiz
+        if not quiz:
+            continue
+        title = (quiz.title or '').lower()
+        slug = ((quiz.module.slug if quiz.module_id else '') or '').lower()
+        for lvl in range(1, 7):
+            if (f'level {lvl} exam' in title or
+                    (slug == f'study-level-{lvl}' and 'exam' in title)):
+                passed_map[attempt.user_id].add(lvl)
+
+    cert_map = {pk: [] for pk in ids}
+    cert_rows = (Certificate.objects.filter(user_id__in=ids)
+                 .select_related('user', 'user__department', 'module', 'path')
+                 .order_by('-created_at', '-id'))
+    for cert in cert_rows:
+        lvl = certs.certificate_level(cert)
+        if not lvl:
+            continue
+        cert_map[cert.user_id].append({
+            'id': cert.pk,
+            'number': cert.number,
+            'status': cert.status,
+            'level': lvl,
+            'level_title': certs.level_title(lvl),
+            'requested': cert.requested_at is not None,
+            'requested_at': cert.requested_at.isoformat() if cert.requested_at else None,
+            'ready_to_download': certs.is_download_ready(cert),
+            'created_at': cert.created_at.isoformat() if cert.created_at else None,
+        })
+
+    rows = []
+    for u in users:
+        rows.append({
+            'id': u.pk,
+            'name': (u.get_full_name() or '').strip() or u.email,
+            'email': u.email,
+            'matric_number': getattr(u, 'matric_number', '') or '',
+            'department': u.department.name if u.department_id else '',
+            'kind': getattr(u, 'kind', ''),
+            'passed_levels': sorted(passed_map.get(u.pk, set())),
+            'certificates': cert_map.get(u.pk, []),
+        })
+    return {'results': rows}
+
+
+@api.post('/admin/islam/certificates/award', response=dict, auth=AUTH)
+def admin_islam_certificate_award(request):
+    """Manually award a Study Hub certificate; still requires dual sign-off."""
+    from django.contrib.auth import get_user_model
+    from islamcenter import certificates as certs
+    if not certs.can_manage_certificates(request.user):
+        return api.create_response(
+            request, {'detail': 'You do not have permission to award certificates.',
+                      'code': 'forbidden'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(
+            request, {'detail': 'Invalid JSON body.'}, status=400)
+    try:
+        user_id = int(data.get('user_id') or 0)
+    except (TypeError, ValueError):
+        user_id = 0
+    if user_id <= 0:
+        return api.create_response(
+            request, {'detail': 'Choose a learner to award.', 'code': 'invalid_user'},
+            status=400)
+    User = get_user_model()
+    learner = User.objects.filter(pk=user_id).first()
+    if learner is None:
+        return api.create_response(
+            request, {'detail': 'Learner not found.', 'code': 'learner_not_found'},
+            status=404)
+    confirm = data.get('confirm_override')
+    if isinstance(confirm, str):
+        confirm = confirm.strip().lower() in ('1', 'true', 'yes', 'on')
+    try:
+        cert = certs.award_level_certificate(
+            request.user, learner, data.get('level'),
+            note=data.get('note') or '', confirm_override=bool(confirm))
+    except certs.CertificateError as exc:
+        return api.create_response(
+            request, {'detail': exc.message, 'code': exc.code}, status=exc.status)
+    return {
+        'saved': True,
+        'certificate': certs.serialize_certificate(
+            cert, admin=True, include_signatories=True),
+        'signatory_status': certs.signatory_status(),
+    }
+
+
 @api.get('/admin/islam/certificate/{pk}', response=dict, auth=AUTH)
 def admin_islam_certificate_detail(request, pk: int):
     from islamcenter import certificates as certs

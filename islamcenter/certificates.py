@@ -477,6 +477,140 @@ def _notify_reviewers(cert):
     ])
 
 
+def _notify_reviewers_awarded(cert, actor):
+    """Alert the dual sign-off offices that a certificate was added manually."""
+    from namets_notifications.models import Notification
+    holders = set()
+    for role in ROLE_ORDER:
+        for holder in role_holders(role):
+            holders.add(holder.pk)
+    if not holders:
+        return
+    name = learner_name(cert)
+    level = certificate_level(cert)
+    by = (actor.get_full_name() or actor.email) if actor else 'the Islam Center office'
+    title = 'Certificate awaiting sign-off'
+    message = (f'{by} added the Level {level} Study Hub certificate for {name} '
+               f'({cert.number}) to the sign-off queue. Approval from both the '
+               'Wakeel and the Secretary General is required before it can be issued.')
+    Notification.objects.bulk_create([
+        Notification(recipient_id=pk, notification_type='governance',
+                     title=title, message=message,
+                     admin_link='/islam-studio?tab=certificates')
+        for pk in holders
+    ])
+
+
+def award_level_certificate(actor, learner, level, note='', confirm_override=False):
+    """Manually award a Study Hub certificate to a learner (admin action).
+
+    Creates (or queues) a **pending** certificate and records an audit trail.
+    It never skips sign-off: the Wakeel and the Secretary General must still
+    approve it before the learner can download or print the PDF.
+
+    If the learner has not passed the level exam the caller must explicitly
+    confirm the override **and** supply a reason.
+    """
+    if not can_manage_certificates(actor):
+        raise CertificateError(
+            'You do not have permission to award certificates.', 403, 'forbidden')
+    if not learner or not getattr(learner, 'pk', None):
+        raise CertificateError('Choose a learner to award.', 400, 'invalid_user')
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
+    if level < 1 or level > 6:
+        raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
+
+    note = str(note or '').strip()[:1000]
+    passed = has_passed_level(learner, level)
+    name = (learner.get_full_name() or '').strip() or learner.email
+
+    if not passed:
+        if not confirm_override:
+            raise CertificateError(
+                f'{name} has not passed the Level {level} exam. Confirm the '
+                'manual award override and give a reason to continue.',
+                409, 'override_required')
+        if not note:
+            raise CertificateError(
+                'A reason is required when awarding a certificate to a learner '
+                'who has not passed the level exam.',
+                400, 'override_reason_required')
+
+    now = timezone.now()
+    by_name = (actor.get_full_name() or '').strip() or actor.email
+    with transaction.atomic():
+        active = (Certificate.objects.select_for_update()
+                  .filter(user=learner, metadata__study_level=level)
+                  .exclude(status__in=(Certificate.STATUS_REJECTED,
+                                       Certificate.STATUS_REVOKED))
+                  .order_by('-created_at', '-id').first())
+        award_meta = {
+            'manually_awarded': True,
+            'awarded_by': actor.pk,
+            'awarded_by_name': by_name,
+            'award_note': note,
+            'exam_override': not passed,
+        }
+        if not passed:
+            award_meta['override_reason'] = note
+
+        if active and active.status == Certificate.STATUS_APPROVED:
+            raise CertificateError(
+                f'{name} already has an approved Level {level} certificate '
+                f'({active.number}).',
+                409, 'already_issued')
+        if active and active.requested_at is not None:
+            raise CertificateError(
+                f'{name} already has a Level {level} certificate awaiting '
+                f'sign-off ({active.number}).',
+                409, 'already_pending')
+
+        if active:
+            cert = active
+            meta = dict(cert.metadata or {})
+            meta.update(award_meta)
+            cert.metadata = meta
+            cert.requested_at = now
+            cert.status = Certificate.STATUS_PENDING
+            cert.save(update_fields=['metadata', 'requested_at', 'status',
+                                     'updated_at'])
+            audit(actor, 'certificate_award', 'Certificate', cert.pk,
+                  after={'level': level, 'number': cert.number,
+                         'learner_id': learner.pk, 'queued_existing': True,
+                         'exam_override': not passed, 'note': note})
+        else:
+            number = f'NAMETS-L{level}-' + secrets.token_hex(4).upper()
+            meta = {
+                'study_level': level,
+                'course_completion_only': True,
+                'label': f'Level {level} course completion',
+                'level_name': LEVEL_NAMES.get(level, ''),
+                'exam_passed': passed,
+                **award_meta,
+            }
+            cert = Certificate.objects.create(
+                user=learner, kind=Certificate.KIND_PATH, number=number,
+                status=Certificate.STATUS_PENDING, score=None,
+                requested_at=now, issued_at=None, metadata=meta,
+            )
+            audit(actor, 'certificate_award', 'Certificate', cert.pk,
+                  after={'level': level, 'number': number,
+                         'learner_id': learner.pk, 'queued_existing': False,
+                         'exam_override': not passed, 'note': note})
+
+    _notify_reviewers_awarded(cert, actor)
+    _notify_learner(
+        cert, 'Certificate added for sign-off',
+        f'Your Level {level} Study Hub certificate ({cert.number}) was added '
+        'to the sign-off queue. You can download it once both the Wakeel and '
+        'the Secretary General approve.')
+    invalidate_member(learner)
+    return cert
+
+
 def _notify_learner(cert, title, message):
     from namets_notifications.models import Notification
     Notification.objects.create(

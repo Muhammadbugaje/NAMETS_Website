@@ -225,6 +225,54 @@ export const apiAdminIslamCertificates = (filters: AdminCertificateFilter | stri
 export const apiAdminIslamCertificate = (id: number) =>
   get<AdminCertificateDetailPayload>(`/admin/islam/certificate/${id}`, true)
 
+/* ---- Manual certificate award (admin lookup + award) ---- */
+export interface CertificateAwardRecord {
+  id: number
+  number: string
+  status: string
+  level: number
+  level_title: string
+  requested: boolean
+  requested_at: string | null
+  ready_to_download: boolean
+  created_at: string | null
+}
+
+export interface CertificateAwardLearner {
+  id: number
+  name: string
+  email: string
+  matric_number: string
+  department: string
+  kind: string
+  passed_levels: number[]
+  certificates: CertificateAwardRecord[]
+}
+
+export interface CertificateAwardResult {
+  saved: boolean
+  certificate: AdminCertificate
+  signatory_status: SignatoryStatusMap
+}
+
+export const apiCertificateAwardLearners = (q: string) => {
+  const query = q.trim()
+  return get<{ results: CertificateAwardLearner[] }>(
+    `/admin/islam/certificate-learners${query ? `?q=${encodeURIComponent(query)}` : ''}`, true)
+}
+
+export const apiAwardCertificate = (payload: {
+  user_id: number
+  level: number
+  note?: string
+  confirm_override?: boolean
+}) => post<CertificateAwardResult>('/admin/islam/certificates/award', {
+  user_id: payload.user_id,
+  level: payload.level,
+  note: payload.note || '',
+  confirm_override: Boolean(payload.confirm_override),
+})
+
 export const apiDecideCertificate = (
   id: number,
   decision: 'approved' | 'rejected' | 'revoked',

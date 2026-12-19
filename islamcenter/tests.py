@@ -716,6 +716,105 @@ class CertificateWorkflowTests(TestCase):
         self.assertEqual(ac.get(design_url).json()['design']['paper_color'],
                          '#fbf7ec')
 
+    def test_admin_award_certificate_search_override_and_guards(self):
+        from .models import Certificate, IslamAuditLog
+        ac = Client()
+        ac.force_login(self.admin)
+
+        def award(body):
+            return ac.post('/api/v1/admin/islam/certificates/award',
+                           data=json.dumps(body),
+                           content_type='application/json')
+
+        # Learners cannot use the award lookup or award endpoint.
+        self.c.force_login(self.learner)
+        self.assertEqual(self.c.get(
+            '/api/v1/admin/islam/certificate-learners?q=Amina').status_code, 403)
+        self.assertEqual(self.c.post(
+            '/api/v1/admin/islam/certificates/award',
+            data=json.dumps({'user_id': self.other.pk, 'level': 1}),
+            content_type='application/json').status_code, 403)
+
+        # Search by name/email and later matric returns eligibility + certs.
+        r = ac.get('/api/v1/admin/islam/certificate-learners?q=Amina')
+        self.assertEqual(r.status_code, 200, r.content)
+        rows = r.json()['results']
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row['id'], self.learner.pk)
+        self.assertEqual(row['passed_levels'], [])
+        self.assertEqual(row['certificates'], [])
+        self.learner.matric_number = 'NAM/2026/001'
+        self.learner.save(update_fields=['matric_number'])
+        r = ac.get('/api/v1/admin/islam/certificate-learners?q=NAM')
+        self.assertEqual([x['id'] for x in r.json()['results']],
+                         [self.learner.pk])
+
+        # Override is required when the level exam has not been passed.
+        r = award({'user_id': self.other.pk, 'level': 2, 'note': ''})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'override_required')
+        r = award({'user_id': self.other.pk, 'level': 2, 'note': '',
+                   'confirm_override': True})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.json()['code'], 'override_reason_required')
+        r = award({'user_id': self.other.pk, 'level': 2,
+                   'note': 'Transfer credit verified',
+                   'confirm_override': True})
+        self.assertEqual(r.status_code, 200, r.content)
+        cert = r.json()['certificate']
+        self.assertEqual(cert['status'], 'pending')
+        self.assertTrue(cert['requested'])
+        self.assertFalse(cert['ready_to_download'])
+        self.assertIsNone(cert['approvals']['wakeel']['decision'])
+        self.assertIsNone(cert['approvals']['secretary_general']['decision'])
+        self.assertTrue(cert['metadata']['exam_override'])
+        self.assertEqual(cert['metadata']['override_reason'],
+                         'Transfer credit verified')
+        self.assertTrue(cert['metadata']['manually_awarded'])
+        self.assertTrue(IslamAuditLog.objects.filter(
+            action='certificate_award', object_id=str(cert['id']),
+            user=self.admin).exists())
+
+        # It enters the requested review queue, still needing both sign-offs.
+        listing = ac.get(
+            '/api/v1/admin/islam/certificates?requested=1&level=2').json()
+        self.assertTrue(any(x['id'] == cert['id'] for x in listing['results']))
+        r = award({'user_id': self.other.pk, 'level': 2, 'note': 'again',
+                   'confirm_override': True})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'already_pending')
+
+        # Passed learner: the exam-created pending certificate is queued.
+        cert_passed = self._pass_exam()
+        self.assertFalse(cert_passed['requested'])
+        r = ac.get('/api/v1/admin/islam/certificate-learners?q=cert-learner')
+        row = r.json()['results'][0]
+        self.assertIn(1, row['passed_levels'])
+        self.assertEqual(row['certificates'][0]['id'], cert_passed['id'])
+        r = award({'user_id': self.learner.pk, 'level': 1,
+                   'note': 'Queued by admin'})
+        self.assertEqual(r.status_code, 200, r.content)
+        queued = r.json()['certificate']
+        self.assertEqual(queued['id'], cert_passed['id'])
+        self.assertTrue(queued['requested'])
+        self.assertEqual(queued['status'], 'pending')
+        self.assertFalse(queued['metadata'].get('exam_override'))
+        self.assertEqual(Certificate.objects.filter(
+            user=self.learner, metadata__study_level=1).count(), 1)
+
+        # Approved certificates cannot be awarded again.
+        c = Certificate.objects.get(pk=cert_passed['id'])
+        c.status = Certificate.STATUS_APPROVED
+        c.save(update_fields=['status'])
+        r = award({'user_id': self.learner.pk, 'level': 1, 'note': 'again'})
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'already_issued')
+
+        # Bad inputs.
+        self.assertEqual(award({'user_id': self.other.pk, 'level': 9}).status_code, 400)
+        self.assertEqual(award({'user_id': 999999, 'level': 1}).status_code, 404)
+
     def test_signature_profile_lifecycle_and_capabilities(self):
         from accounts import signatures
         from django.core.cache import cache

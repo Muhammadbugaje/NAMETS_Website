@@ -13516,6 +13516,91 @@ html[data-theme=dark] .memo-sig-warning { color: #ff9d95; }
 }
 .memo-refresh-btn { align-self: flex-start; }
 
+/* --- award certificate modal --------------------------------- */
+.cert-award-modal { width: min(680px, 100%); }
+.cert-award-body { display: flex; flex-direction: column; gap: 14px; }
+.cert-award-step {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px; border-radius: 18px;
+  border: 1px solid var(--x-line); background: rgba(118, 118, 128, .04);
+}
+.cert-award-step-head { display: flex; align-items: flex-start; gap: 10px; }
+.cert-award-step-head > div { min-width: 0; }
+.cert-award-step-head strong { display: block; font-size: 12.6px; font-weight: 700; color: var(--x-ink); }
+.cert-award-step-head small {
+  display: block; margin-top: 2px; font-size: 10.8px; line-height: 1.45;
+  color: var(--x-muted); overflow-wrap: anywhere;
+}
+.cert-award-step-num {
+  width: 24px; height: 24px; flex: 0 0 24px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: var(--x-green-soft); color: var(--x-green);
+  font-size: 11px; font-weight: 750;
+}
+html[data-theme=dark] .cert-award-step-num { color: #8fd6ae; }
+.cert-award-search { width: 100%; max-width: none; }
+.cert-award-hint, .cert-award-empty {
+  margin: 0; font-size: 11.2px; line-height: 1.45; color: var(--x-muted);
+}
+.cert-award-results {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: 250px; overflow-y: auto;
+}
+.cert-award-result {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 9px 10px; border-radius: 14px; text-align: left;
+  border: 1px solid var(--x-line); background: var(--x-card); color: var(--x-ink);
+  font: inherit; cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.cert-award-result:hover { border-color: var(--x-line-strong); background: rgba(118, 118, 128, .06); }
+.cert-award-result.is-selected { border-color: rgba(15, 61, 46, .42); background: var(--x-green-soft); }
+html[data-theme=dark] .cert-award-result.is-selected { border-color: rgba(143, 214, 174, .42); }
+.cert-award-avatar {
+  width: 34px; height: 34px; flex: 0 0 34px; border-radius: 999px;
+  display: grid; place-items: center;
+  background: rgba(15, 61, 46, .12); color: var(--x-green);
+  font-size: 11px; font-weight: 750; letter-spacing: .02em;
+}
+html[data-theme=dark] .cert-award-avatar { color: #8fd6ae; background: rgba(143, 214, 174, .14); }
+.cert-award-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.cert-award-who strong { font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.cert-award-who small { font-size: 10.4px; line-height: 1.4; color: var(--x-muted); overflow-wrap: anywhere; }
+.cert-award-badges {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end;
+  gap: 4px; flex-shrink: 0; max-width: 124px;
+}
+.cert-level-badge {
+  display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px;
+  font-size: 9.2px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+  background: rgba(118, 118, 128, .12); color: var(--x-muted);
+}
+.cert-level-badge.is-passed { background: var(--x-green-soft); color: var(--x-green); }
+html[data-theme=dark] .cert-level-badge.is-passed { color: #8fd6ae; }
+.cert-award-modal .cert-note-field select { width: 100%; }
+.cert-award-blocked, .cert-award-info, .cert-award-warning {
+  margin: 0; display: flex; align-items: flex-start; gap: 8px;
+  padding: 10px 11px; border-radius: 13px;
+  font-size: 11.2px; line-height: 1.5;
+}
+.cert-award-blocked { background: var(--x-red-soft); color: var(--x-red); }
+html[data-theme=dark] .cert-award-blocked { color: #ff9d95; }
+.cert-award-info { background: var(--x-green-soft); color: var(--x-green); }
+html[data-theme=dark] .cert-award-info { color: #9fe0b7; }
+.cert-award-blocked i, .cert-award-info i, .cert-award-warning > i { margin-top: 2px; flex-shrink: 0; }
+.cert-award-warning { background: var(--x-gold-soft); color: #6f591f; }
+html[data-theme=dark] .cert-award-warning { color: #e3c57e; }
+.cert-award-warning > div { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.cert-award-warning strong { font-weight: 700; }
+.cert-award-warning p { margin: 0; }
+.cert-award-check {
+  display: flex; align-items: flex-start; gap: 7px; cursor: pointer;
+  font-size: 11px; font-weight: 600; line-height: 1.45; color: var(--x-ink);
+}
+.cert-award-check input { width: 15px; height: 15px; margin: 1px 0 0; flex: 0 0 15px; accent-color: var(--x-green); }
+.cert-award-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
 /* --- responsive refinements for the new surfaces ------------ */
 @media (max-width: 1080px) {
   .cert-design-layout, .memo-detail-layout { grid-template-columns: 1fr; }
@@ -13544,6 +13629,10 @@ html[data-theme=dark] .memo-sig-warning { color: #ff9d95; }
   .cert-design-spacer { display: none; }
   .cert-decision-fields { grid-template-columns: 1fr; }
   .cert-review-buttons .exco-btn, .cert-decision-buttons .exco-btn { flex: 1 1 auto; justify-content: center; }
+  .cert-award-step { padding: 12px; }
+  .cert-award-result { flex-wrap: wrap; }
+  .cert-award-badges { justify-content: flex-start; max-width: none; margin-left: 44px; }
+  .cert-award-actions .exco-btn { flex: 1 1 auto; justify-content: center; }
   .cert-view-switch { display: flex; }
   .cert-view-tab { flex: 1; justify-content: center; }
   .exco-shell .memo-ext-grid.exco-form-grid { grid-template-columns: 1fr; }
