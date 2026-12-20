@@ -113,15 +113,18 @@ def memo_meta(request):
         return {
             'counts': services.memo_counts(request.user),
             'signatories': _signatory_readiness(),
+            'permissions': services.memo_sender_permissions(request.user),
         }
     except services.MemoError as exc:
         return _err(request, exc.message, exc.status, exc.code)
 
 
 @router.get('/recipients', auth=AUTH)
-def memo_recipient_options(request, q: str = ''):
+def memo_recipient_options(request, q: str = '', kind: str = 'internal'):
     try:
         _require_user(request)
+        if (kind or 'internal').strip().lower() == 'external':
+            return {'results': []}
         qs = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
         text = (q or '').strip()
         if text:
@@ -129,8 +132,9 @@ def memo_recipient_options(request, q: str = ''):
             qs = qs.filter(
                 Q(first_name__icontains=text) | Q(last_name__icontains=text) |
                 Q(email__icontains=text) | Q(matric_number__icontains=text))
-        qs = qs.order_by('-kind', 'first_name', 'last_name', 'email')[:60]
-        return {'results': [services._user_brief(u) for u in qs]}
+        qs = qs.order_by('-kind', 'first_name', 'last_name', 'email')[:120]
+        allowed = services.filter_allowed_internal_recipients(request.user, qs)[:60]
+        return {'results': [services._user_brief(u) for u in allowed]}
     except services.MemoError as exc:
         return _err(request, exc.message, exc.status, exc.code)
 

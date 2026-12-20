@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import { ExcoProfileProvider } from './lib/excoProfile'
 import Dashboard from './pages/Dashboard'
 import Notifications from './pages/Notifications'
 import Settings from './pages/Settings'
@@ -75,6 +76,10 @@ const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
 const MemoListPage = lazy(() => import('./pages/memos/MemoListPage'))
 const MemoFormPage = lazy(() => import('./pages/memos/MemoFormPage'))
 const MemoDetailPage = lazy(() => import('./pages/memos/MemoDetailPage'))
+const ExcoHome = lazy(() => import('./pages/ExcoHome'))
+const MessagesPage = lazy(() => import('./pages/MessagesPage'))
+const TasksPage = lazy(() => import('./pages/TasksPage'))
+const StudyHubStudio = lazy(() => import('./pages/StudyHubStudio'))
 export default function App() {
   useEffect(() => {
     // Offline recitation cache + in-page prayer/reminder notifications.
@@ -86,6 +91,7 @@ export default function App() {
     <ErrorBoundary>
     <AuthModalProvider>
     <Layout>
+      <ExcoProfileProvider>
       <Suspense fallback={<PageLoading label="Opening…" />}>
       <Routes>
         <Route path="/" element={<Home />} />
@@ -119,7 +125,11 @@ export default function App() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings />} />
+        <Route path="/exco" element={<ExcoHome />} />
+        <Route path="/messages" element={<MessagesPage />} />
+        <Route path="/tasks" element={<TasksPage />} />
         <Route path="/islam-studio" element={<ExcoIslam />} />
+        <Route path="/islam-studio/studyhub" element={<StudyHubStudio />} />
         <Route path="/settings-studio" element={<ExcoSettings />} />
         <Route path="/executives-studio" element={<ExcoExecutives />} />
         <Route path="/roles-studio" element={<ExcoRoles />} />
@@ -185,6 +195,7 @@ export default function App() {
         </Route>
       </Routes>
       </Suspense>
+      </ExcoProfileProvider>
     </Layout>
     </AuthModalProvider>
     </ErrorBoundary>

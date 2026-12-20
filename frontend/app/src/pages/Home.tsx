@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HomePayload, apiHome } from '../lib/api'
+import { HomePayload, MosqueBrief, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
@@ -209,6 +209,117 @@ function HeroButton({ url, className, children }: {
   return null
 }
 
+function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
+  const slides = (() => {
+    const list: { id: string; url: string; caption: string }[] = []
+    const seen = new Set<string>()
+    const push = (id: string, url: string, caption: string) => {
+      if (!url || seen.has(url)) return
+      seen.add(url)
+      list.push({ id, url, caption: caption || '' })
+    }
+    const cover = mosque.cover_url || mosque.photo
+    if (cover) push('cover', cover, '')
+    ;(mosque.slideshow?.length ? mosque.slideshow : mosque.photos || []).forEach((photo, index) => {
+      push(`slide-${photo.id ?? index}`, photo.url, photo.caption)
+    })
+    return list
+  })()
+  const [idx, setIdx] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    if (slides.length < 2 || paused) return
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setIdx((i) => (i + 1) % slides.length), 6000)
+    return () => window.clearInterval(timer)
+  }, [slides.length, paused])
+
+  if (!slides.length || !mosque) return null
+  const current = slides[Math.min(idx, slides.length - 1)]
+  const href = mosque.url || '/mosque'
+  const excerpt = (mosque.description || '').trim()
+  const shortExcerpt = excerpt.length > 230 ? `${excerpt.slice(0, 227).trimEnd()}…` : excerpt
+
+  return (
+    <section className="home-mosque-showcase" aria-labelledby="home-mosque-title">
+      <div className="home-mosque-copy">
+        <span className="home-mosque-eyebrow"><i className="fas fa-mosque" aria-hidden="true" /> Engineering Mosque</span>
+        <h2 id="home-mosque-title">A place of worship, learning and community</h2>
+        <p>
+          {shortExcerpt || 'The NAMETS Engineering Mosque hosts daily prayers, Jumu‘ah, Ramadan and community programmes for students and staff.'}
+        </p>
+        <div className="home-mosque-facts">
+          {mosque.location && (
+            <span><i className="fas fa-location-dot" aria-hidden="true" /> {mosque.location}</span>
+          )}
+          {mosque.imam_name && (
+            <span><i className="fas fa-user-tie" aria-hidden="true" /> Imam: {mosque.imam_name}</span>
+          )}
+        </div>
+        <Link to={href} className="home-mosque-cta">
+          Visit the mosque page <i className="fas fa-arrow-right" aria-hidden="true" />
+        </Link>
+      </div>
+
+      <article
+        className="home-mosque-card"
+        onMouseEnter={() => setPaused(true)}
+        onMouseLeave={() => setPaused(false)}
+      >
+        <div className="home-mosque-media">
+          <Link to={href} className="home-mosque-media-link" aria-label="Open the Engineering Mosque page">
+            {slides.map((slide, i) => (
+              <img
+                key={slide.id}
+                src={slide.url}
+                alt={slide.caption || 'The NAMETS Engineering Mosque'}
+                loading={i === 0 ? 'eager' : 'lazy'}
+                decoding="async"
+                className={i === idx ? 'active' : ''}
+                onError={(ev) => { ev.currentTarget.style.display = 'none' }}
+              />
+            ))}
+            <span className="home-mosque-shade" aria-hidden="true" />
+            <span className="home-mosque-tag"><i className="fas fa-mosque" aria-hidden="true" /> Mosque</span>
+            {current?.caption && <span className="home-mosque-caption">{current.caption}</span>}
+          </Link>
+          {slides.length > 1 && (
+            <>
+              <button type="button" className="home-mosque-arrow prev" aria-label="Previous mosque photo"
+                      onClick={() => setIdx((i) => (i - 1 + slides.length) % slides.length)}>
+                <i className="fas fa-chevron-left" aria-hidden="true" />
+              </button>
+              <button type="button" className="home-mosque-arrow next" aria-label="Next mosque photo"
+                      onClick={() => setIdx((i) => (i + 1) % slides.length)}>
+                <i className="fas fa-chevron-right" aria-hidden="true" />
+              </button>
+              <div className="home-mosque-dots" role="tablist" aria-label="Choose a mosque photo">
+                {slides.map((slide, i) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={i === idx}
+                    aria-label={`Photo ${i + 1} of ${slides.length}`}
+                    className={i === idx ? 'active' : ''}
+                    onClick={() => setIdx(i)}
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+        <Link to={href} className="home-mosque-body">
+          <strong>Engineering Mosque</strong>
+          <span>{mosque.location || 'Ahmadu Bello University, Zaria'}</span>
+          <em>View mosque details <i className="fas fa-arrow-right" aria-hidden="true" /></em>
+        </Link>
+      </article>
+    </section>
+  )
+}
+
 export default function Home() {
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
@@ -281,21 +392,26 @@ export default function Home() {
           </div>
         </section>
       ) : (
-        <section className="hero-section">
-          <div className="hero-geo" aria-hidden="true"></div>
-          <div className="hero-geo-2" aria-hidden="true"></div>
-          <h1 className="hero-title">Welcome to <span className="text-accent">NAMETS</span></h1>
-          <p className="hero-subtitle text-muted">
-            National Association of Muslim Engineering and Technology Students.
-            The university-based Islamic student association fostering community,
-            knowledge, and faith on the campus of Ahmadu Bello University.
-          </p>
-          <div className="hero-actions">
-            <Link to="/events" className="btn btn-primary btn-lg" style={{ borderRadius: 13 }}>View Events</Link>
-            <Link to="/about" className="btn btn-secondary btn-lg" style={{ borderRadius: 13 }}>About Us</Link>
+        <section className="hero-static">
+          <div className="hero-static-inner">
+            <div className="hero-static-content">
+              <span className="hero-static-eyebrow">Ahmadu Bello University · Zaria</span>
+              <h1 className="hero-static-title">Welcome to <span>NAMETS</span></h1>
+              <p className="hero-static-desc">
+                National Association of Muslim Engineering and Technology Students.
+                The university-based Islamic student association fostering community,
+                knowledge, and faith on the campus of Ahmadu Bello University.
+              </p>
+              <div className="hero-static-actions">
+                <Link to="/events" className="hero-static-btn primary">View Events</Link>
+                <Link to="/about" className="hero-static-btn ghost">About Us</Link>
+              </div>
+            </div>
           </div>
         </section>
       )}
+
+      {data?.mosque && <HomeMosque mosque={data.mosque} />}
 
       {loading && <PageLoading label="Loading the latest from NAMETS…" />}
 

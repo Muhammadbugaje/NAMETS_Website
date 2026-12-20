@@ -32,7 +32,9 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
 
-from .models import Memo, MemoApproval, MemoAttachment, MemoRecipient
+from .models import (
+    Memo, MemoApproval, MemoAttachment, MemoPolicy, MemoRecipient, MemoRouteRule,
+)
 
 User = get_user_model()
 
@@ -532,6 +534,8 @@ def _next_reference(year=None):
 def create_memo(user, data):
     fields = _clean_memo_fields(data)
     targets = fields.pop('target_users')
+    assert_can_send(user, fields['kind'])
+    assert_targets_allowed(user, fields['kind'], targets)
     memo = None
     last_err = None
     for _attempt in range(8):
@@ -559,6 +563,8 @@ def update_memo(user, memo, data):
         raise MemoError('Only draft or returned memos can be edited.', 409, 'not_editable')
     fields = _clean_memo_fields(data, memo=memo)
     targets = fields.pop('target_users')
+    assert_can_send(user, fields['kind'])
+    assert_targets_allowed(user, fields['kind'], targets)
     for key, value in fields.items():
         setattr(memo, key, value)
     memo.save()
@@ -630,6 +636,16 @@ def submit_memo(user, memo):
     if memo.status not in (Memo.STATUS_DRAFT, Memo.STATUS_RETURNED):
         raise MemoError('This memo has already been submitted.', 409, 'not_editable')
     _validate_for_submit(memo)
+    assert_can_send(user, memo.kind)
+    if memo.kind == Memo.KIND_INTERNAL:
+        if memo.visibility == Memo.VISIBILITY_SELECTED:
+            targets = list(memo.target_users.all())
+            assert_targets_allowed(user, memo.kind, targets)
+            if not targets:
+                raise MemoError('Choose at least one Exco recipient.', 400, 'validation')
+        elif not _recipient_users_for(memo):
+            raise MemoError('No Exco recipients match the current memo routing rules.',
+                            400, 'validation')
     now = timezone.now()
     was_returned = memo.status == Memo.STATUS_RETURNED
     if was_returned:
@@ -764,11 +780,214 @@ def decide_memo(user, memo, decision, role=None, note=''):
     return memo
 
 
+# ---------------------------------------------------------------------------
+# Memo routing policy (rank / office rules + external send permission)
+# ---------------------------------------------------------------------------
+def _active_office_map(user):
+    if not user or not getattr(user, 'pk', None):
+        return {}
+    return {
+        a.office_id: int(a.office.rank or 0)
+        for a in user.office_assignments.filter(is_active=True).select_related('office')
+    }
+
+
+def _office_rank(office_map):
+    return max(office_map.values()) if office_map else 0
+
+
+def _sender_rules(user, kind):
+    office_map = _active_office_map(user)
+    rank = _office_rank(office_map)
+    rules = (MemoRouteRule.objects.filter(is_active=True)
+             .select_related('sender_office', 'recipient_office')
+             .order_by('priority', 'id'))
+    matched = []
+    for rule in rules:
+        if rule.kind not in (kind, MemoRouteRule.KIND_BOTH):
+            continue
+        if rule.sender_min_rank and rank < rule.sender_min_rank:
+            continue
+        if rule.sender_office_id and rule.sender_office_id not in office_map:
+            continue
+        matched.append(rule)
+    return office_map, rank, matched
+
+
+def _default_send_allowed(user, kind, policy):
+    is_exco = getattr(user, 'kind', '') == 'exco'
+    has_office = bool(_active_office_map(user))
+    if kind == Memo.KIND_EXTERNAL:
+        return bool((is_exco and policy.allow_exco_external) or
+                    (has_office and policy.allow_office_external))
+    return bool((is_exco and policy.allow_exco_internal) or
+                (has_office and policy.allow_office_internal))
+
+
+def _send_context(user, kind):
+    """Evaluate the active policy and matching route rules for one sender."""
+    policy = MemoPolicy.current()
+    office_map, rank, rules = _sender_rules(user, kind)
+    default_allowed = _default_send_allowed(user, kind, policy)
+    blanket = next((r for r in rules if r.is_blanket), None)
+    allow_scopes = [r for r in rules if r.allow and not r.is_blanket]
+    deny_scopes = [r for r in rules if not r.allow and not r.is_blanket]
+    if blanket is not None:
+        allowed = bool(blanket.allow)
+        reason = '' if allowed else f'Blocked by routing rule “{blanket.label}”.'
+        restricted = allowed and bool(deny_scopes)
+        mode = 'blanket_allow' if allowed else 'blanket_deny'
+    elif allow_scopes:
+        allowed = True
+        reason = ''
+        restricted = True
+        mode = 'scoped_allow'
+    else:
+        allowed = default_allowed
+        reason = ('' if allowed else
+                  'Your role is not permitted to send this kind of memo.')
+        restricted = allowed and bool(deny_scopes)
+        mode = 'default'
+    return {
+        'allowed': allowed,
+        'reason': reason,
+        'mode': mode,
+        'default_allowed': default_allowed,
+        'restricted': restricted,
+        'blanket': blanket,
+        'allow_scopes': allow_scopes,
+        'deny_scopes': deny_scopes,
+        'office_map': office_map,
+        'rank': rank,
+        'policy': policy,
+    }
+
+
+def _recipient_matches_rule(rule, target_offices, target_rank):
+    if rule.recipient_office_id and rule.recipient_office_id not in target_offices:
+        return False
+    if rule.recipient_min_rank and target_rank < rule.recipient_min_rank:
+        return False
+    return True
+
+
+def _target_allowed(ctx, kind, target):
+    if kind != Memo.KIND_INTERNAL or not ctx['restricted']:
+        return True
+    if not target or not getattr(target, 'pk', None):
+        return False
+    target_map = _active_office_map(target)
+    target_rank = _office_rank(target_map)
+    denied = any(
+        _recipient_matches_rule(r, target_map, target_rank)
+        for r in ctx['deny_scopes'])
+    if denied:
+        return False
+    if ctx['mode'] == 'scoped_allow':
+        return any(
+            _recipient_matches_rule(r, target_map, target_rank)
+            for r in ctx['allow_scopes'])
+    return True
+
+
+def assess_send_permission(user, kind):
+    """Public dict with whether ``user`` may send ``kind`` and why."""
+    if not user or not getattr(user, 'pk', None):
+        return {'allowed': False, 'reason': 'Sign in to send memos.',
+                'restricted': False, 'is_admin': False}
+    if _is_admin(user):
+        return {'allowed': True, 'reason': '', 'restricted': False,
+                'is_admin': True, 'mode': 'admin'}
+    if not can_use_memos(user):
+        return {'allowed': False,
+                'reason': 'The memo workspace is available to Exco members and office holders.',
+                'restricted': False, 'is_admin': False, 'mode': 'none'}
+    ctx = _send_context(user, kind)
+    return {
+        'allowed': ctx['allowed'],
+        'reason': ctx['reason'],
+        'restricted': ctx['restricted'],
+        'is_admin': False,
+        'mode': ctx['mode'],
+        'default_allowed': ctx['default_allowed'],
+        'matched_rules': len(ctx['allow_scopes']) + len(ctx['deny_scopes']) +
+        (1 if ctx['blanket'] else 0),
+    }
+
+
+def can_send_kind(user, kind):
+    return bool(assess_send_permission(user, kind)['allowed'])
+
+
+def assert_can_send(user, kind):
+    info = assess_send_permission(user, kind)
+    if not info['allowed']:
+        raise MemoError(info['reason'] or 'You are not permitted to send this kind of memo.',
+                        403, 'kind_forbidden')
+
+
+def memo_sender_permissions(user):
+    """Permission summary for the memo form and settings screens."""
+    policy = MemoPolicy.current()
+    internal = assess_send_permission(user, Memo.KIND_INTERNAL)
+    external = assess_send_permission(user, Memo.KIND_EXTERNAL)
+    return {
+        'can_send_internal': internal['allowed'],
+        'internal_reason': internal.get('reason', ''),
+        'internal_restricted': bool(internal.get('restricted')),
+        'can_send_external': external['allowed'],
+        'external_reason': external.get('reason', ''),
+        'is_admin': bool(_is_admin(user)),
+        'policy': {
+            'allow_exco_internal': policy.allow_exco_internal,
+            'allow_exco_external': policy.allow_exco_external,
+            'allow_office_internal': policy.allow_office_internal,
+            'allow_office_external': policy.allow_office_external,
+        },
+    }
+
+
+def assert_targets_allowed(sender, kind, targets):
+    if kind != Memo.KIND_INTERNAL or _is_admin(sender):
+        return
+    if not can_use_memos(sender):
+        raise MemoError('The memo workspace is available to Exco members and office holders.',
+                        403, 'forbidden')
+    ctx = _send_context(sender, kind)
+    if not ctx['allowed']:
+        raise MemoError(ctx['reason'] or 'You are not permitted to send this kind of memo.',
+                        403, 'kind_forbidden')
+    if not ctx['restricted']:
+        return
+    for target in targets:
+        if not _target_allowed(ctx, kind, target):
+            name = ((target.get_full_name() or '').strip() or target.email)
+            raise MemoError(
+                f'Routing rules do not allow you to send this memo to {name}.',
+                403, 'recipient_forbidden')
+
+
+def filter_allowed_internal_recipients(sender, users):
+    users = list(users)
+    if _is_admin(sender):
+        return users
+    if not can_use_memos(sender):
+        return []
+    ctx = _send_context(sender, Memo.KIND_INTERNAL)
+    if not ctx['allowed']:
+        return []
+    if not ctx['restricted']:
+        return users
+    return [u for u in users if _target_allowed(ctx, Memo.KIND_INTERNAL, u)]
+
+
 def _recipient_users_for(memo):
     if memo.kind == Memo.KIND_EXTERNAL:
         return []
     if memo.visibility == Memo.VISIBILITY_ALL_EXCO:
         qs = User.objects.filter(is_active=True, kind='exco')
+        qs = list(qs.exclude(pk=memo.sender_id).distinct().order_by('pk'))
+        return filter_allowed_internal_recipients(memo.sender, qs)
     else:
         qs = memo.target_users.filter(is_active=True)
     return list(qs.exclude(pk=memo.sender_id).distinct().order_by('pk'))

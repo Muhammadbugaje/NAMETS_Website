@@ -77,6 +77,7 @@ INSTALLED_APPS = [
     'academics',
     'islamcenter',
     'memos',
+    'messaging',
     'accounts',
     'lostfound',
     'community',

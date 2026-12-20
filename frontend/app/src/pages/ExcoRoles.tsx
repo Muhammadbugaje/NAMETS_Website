@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DashboardShell from '../components/DashboardShell'
 import PageLoading from '../components/PageSkeleton'
+import { useAuth } from '../lib/auth'
+import { useCachedData, userCacheKey } from '../lib/cache'
 import { apiAdminRoles, RoleOffice, RolesPayload } from '../lib/exco'
 
 function prettyPermission(name: string) {
@@ -14,17 +16,15 @@ function appOf(name: string) {
 }
 
 export default function ExcoRoles() {
-  const [data, setData] = useState<RolesPayload | null>(null)
-  const [error, setError] = useState('')
+  const { user } = useAuth()
+  const cacheKey = userCacheKey(user?.email, 'admin-roles')
+  const { data, error: rawError, loading, refetch } = useCachedData<RolesPayload>(
+    cacheKey, apiAdminRoles)
+  const error = rawError
+    ? (rawError.includes('403') ? 'You do not have permission to review roles.' : rawError)
+    : ''
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState<number | null>(null)
-
-  useEffect(() => {
-    let alive = true
-    apiAdminRoles().then((payload) => { if (alive) setData(payload) })
-      .catch((e) => { if (alive) setError(String(e).includes('403') ? 'You do not have permission to review roles.' : String(e)) })
-    return () => { alive = false }
-  }, [])
 
   const offices = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -35,7 +35,7 @@ export default function ExcoRoles() {
         .toLowerCase().includes(q))
   }, [data, query])
 
-  if (!data && !error) {
+  if (loading && !data && !error) {
     return <DashboardShell title="Roles & permissions"><PageLoading label="Reading the permission map…" /></DashboardShell>
   }
 
@@ -47,17 +47,33 @@ export default function ExcoRoles() {
           <h1>Roles &amp; permissions</h1>
           <p>
             A role is an office. An office carries Django permissions, so access follows the
-            office a member holds — not a hard-coded dashboard. Grant offices from Members.
+            office a member holds — not a hard-coded dashboard. Grant offices from the
+            office directory, or adjust seniority ranks and memo routing in Settings.
           </p>
         </div>
         <div className="exco-head-actions">
-          <Link to="/exco/members" className="exco-btn primary">
-            <i className="fas fa-user-shield" aria-hidden="true" /> Assign offices
+          <Link to="/settings-studio?tab=roles" className="exco-btn ghost small">
+            <i className="fas fa-ranking-star" aria-hidden="true" /> Ranks &amp; access
           </Link>
+          <Link to="/settings-studio?tab=memo" className="exco-btn ghost small">
+            <i className="fas fa-shield-halved" aria-hidden="true" /> Memo routing
+          </Link>
+          <a href="/dashboard/offices/" className="exco-btn primary">
+            <i className="fas fa-user-shield" aria-hidden="true" /> Assign offices
+          </a>
         </div>
       </div>
 
-      {error && <p className="exco-alert" role="alert">{error}</p>}
+      {error && (
+        <p className="exco-alert" role="alert">
+          {error}{' '}
+          {data && (
+            <button type="button" className="exco-inline-link" onClick={() => refetch()}>
+              Try again
+            </button>
+          )}
+        </p>
+      )}
       {data && (
         <>
           <div className="exco-stat-row">
@@ -150,6 +166,9 @@ function RoleCard({ office, open, onToggle }: { office: RoleOffice; open: boolea
       </div>
 
       <div className="exco-role-foot">
+        <span className="exco-rank-chip" title="Seniority rank — higher ranks are more senior for memo routing">
+          <i className="fas fa-ranking-star" aria-hidden="true" /> Rank {office.rank ?? 0}
+        </span>
         <span>{office.permissions.length} permission{office.permissions.length === 1 ? '' : 's'}</span>
         <button type="button" className="exco-chip-btn" aria-expanded={open} onClick={onToggle}>
           {open ? 'Hide rights' : 'Show rights'}

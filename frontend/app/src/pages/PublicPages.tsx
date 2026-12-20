@@ -905,6 +905,92 @@ export function LostFound() {
   </>)
 }
 
+function MosqueSlideshow({ mosque }: { mosque: MosqueInfo }) {
+  const slides = (() => {
+    const list: { id: string; url: string; caption: string }[] = []
+    const seen = new Set<string>()
+    const push = (id: string, url: string, caption: string) => {
+      if (!url || seen.has(url)) return
+      seen.add(url)
+      list.push({ id, url, caption: caption || '' })
+    }
+    const cover = mosque.cover_url || mosque.photo
+    if (cover) push('cover', cover, '')
+    ;(mosque.slideshow?.length ? mosque.slideshow : mosque.photos || []).forEach((photo, index) => {
+      push(`slide-${photo.id ?? index}`, photo.url, photo.caption)
+    })
+    return list
+  })()
+  const [idx, setIdx] = useState(0)
+  const [paused, setPaused] = useState(false)
+
+  useEffect(() => {
+    if (slides.length < 2 || paused) return
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setIdx((i) => (i + 1) % slides.length), 5500)
+    return () => window.clearInterval(timer)
+  }, [slides.length, paused])
+
+  if (!slides.length) return null
+  const current = slides[Math.min(idx, slides.length - 1)]
+  const prev = () => setIdx((i) => (i - 1 + slides.length) % slides.length)
+  const next = () => setIdx((i) => (i + 1) % slides.length)
+
+  return (
+    <section
+      className={`mosque-slideshow${slides.length > 1 ? ' has-many' : ''}`}
+      aria-roledescription="carousel"
+      aria-label="Engineering Mosque photos"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <div className="mosque-slideshow-track">
+        {slides.map((slide, i) => (
+          <img
+            key={slide.id}
+            src={slide.url}
+            alt={slide.caption || 'The NAMETS Engineering Mosque'}
+            loading={i === 0 ? 'eager' : 'lazy'}
+            decoding="async"
+            className={`mosque-slide-img${i === idx ? ' active' : ''}`}
+            onError={(e) => { e.currentTarget.style.display = 'none' }}
+          />
+        ))}
+        <span className="mosque-slideshow-shade" aria-hidden="true" />
+        {current?.caption && <span className="mosque-slideshow-caption">{current.caption}</span>}
+        {slides.length > 1 && (
+          <>
+            <button type="button" className="mosque-slide-arrow prev" aria-label="Previous photo" onClick={prev}>
+              <i className="fas fa-chevron-left" aria-hidden="true" />
+            </button>
+            <button type="button" className="mosque-slide-arrow next" aria-label="Next photo" onClick={next}>
+              <i className="fas fa-chevron-right" aria-hidden="true" />
+            </button>
+            <span className="mosque-slideshow-count" aria-live="polite">
+              {Math.min(idx, slides.length - 1) + 1} / {slides.length}
+            </span>
+            <div className="mosque-slide-dots" role="tablist" aria-label="Choose a mosque photo">
+              {slides.map((slide, i) => (
+                <button
+                  key={slide.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={i === idx}
+                  aria-label={`Show photo ${i + 1} of ${slides.length}`}
+                  className={i === idx ? 'active' : ''}
+                  onClick={() => setIdx(i)}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  )
+}
+
 export function Mosque() {
   const { data, error } = useData('mosque', apiMosque)
   const m = data as MosqueInfo | null
@@ -913,10 +999,7 @@ export function Mosque() {
   return (<>
     <div className="mosque-page">
       <ErrorLine error={error} />
-      {m?.photo && (
-        <img className="mosque-banner" src={m.photo} alt="The NAMETS mosque"
-             loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-      )}
+      {m && <MosqueSlideshow mosque={m} />}
       <div className="info-card card-reveal">
         <h1>🕌 Engineering Mosque</h1>
         {!m ? <Loading /> : hasInfo ? (

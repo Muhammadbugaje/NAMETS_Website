@@ -31,11 +31,26 @@ class SiteSettings(models.Model):
     THEME_CHOICES = [('auto', 'Follow the device'), ('light', 'Light'),
                      ('dark', 'Dark')]
     ACCENT_CHOICES = [('emerald', 'Emerald'), ('gold', 'Gold'),
-                      ('sapphire', 'Sapphire')]
+                      ('sapphire', 'Sapphire'), ('teal', 'Teal'),
+                      ('violet', 'Violet'), ('rose', 'Rose')]
+    DENSITY_CHOICES = [('comfortable', 'Comfortable'), ('compact', 'Compact'),
+                       ('roomy', 'Roomy')]
+    MOTION_CHOICES = [('on', 'On'), ('off', 'Off')]
+    LAYOUT_CHOICES = [('rail', 'Rail'), ('wide', 'Wide'), ('compact', 'Compact')]
     default_theme = models.CharField(max_length=6, choices=THEME_CHOICES,
                                     default='auto')
     default_accent = models.CharField(max_length=10, choices=ACCENT_CHOICES,
                                       default='emerald')
+    default_density = models.CharField(
+        max_length=12, choices=DENSITY_CHOICES, default='comfortable')
+    default_motion = models.CharField(
+        max_length=4, choices=MOTION_CHOICES, default='on')
+    default_layout = models.CharField(
+        max_length=10, choices=LAYOUT_CHOICES, default='rail')
+    site_name = models.CharField(max_length=80, default='NAMETS')
+    site_tagline = models.CharField(
+        max_length=160, blank=True, default='Technology for Creative Islamic Life')
+    support_email = models.EmailField(blank=True, default='nametsabu@gmail.com')
     islamic_pattern = models.BooleanField(
         default=True,
         help_text='Show the geometric Islamic pattern in page backgrounds '

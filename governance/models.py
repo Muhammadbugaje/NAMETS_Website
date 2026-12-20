@@ -135,6 +135,17 @@ class Task(models.Model):
         ('urgent', 'Urgent'),
     ]
 
+    CATEGORY_CHOICES = [
+        ('general', 'General'),
+        ('meeting', 'Meeting / Shura'),
+        ('content', 'Content & Media'),
+        ('academic', 'Academics'),
+        ('finance', 'Finance'),
+        ('logistics', 'Logistics'),
+        ('welfare', 'Welfare'),
+        ('other', 'Other'),
+    ]
+
     title = models.CharField(max_length=200)
     description = models.TextField(blank=True)
 
@@ -162,6 +173,10 @@ class Task(models.Model):
 
     # Progress
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
+    category = models.CharField(
+        max_length=20, choices=CATEGORY_CHOICES, default='general')
+    progress = models.PositiveSmallIntegerField(
+        default=0, help_text='Completion percentage (0-100).')
     completion_proof = models.FileField(
         upload_to='task_proofs/', blank=True, null=True,
         help_text="Optional photo or document showing the task was done."

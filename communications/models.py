@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from django.utils import timezone
 from django.contrib.auth import get_user_model
@@ -188,6 +189,40 @@ class MosqueInfo(models.Model):
 
     def __str__(self):
         return "Engineering Mosque Information"
+
+
+class MosquePhoto(models.Model):
+    """Admin-uploaded mosque cover or slideshow picture.
+
+    Bytes live in the database and are served through the public mosque API
+    so uploads work in every environment without external media storage.
+    """
+    KIND_COVER = 'cover'
+    KIND_SLIDE = 'slide'
+    KIND_CHOICES = [(KIND_COVER, 'Cover photo'), (KIND_SLIDE, 'Slideshow photo')]
+
+    image = models.BinaryField()
+    filename = models.CharField(max_length=255, blank=True, default='mosque.jpg')
+    content_type = models.CharField(max_length=80, blank=True, default='image/jpeg')
+    size = models.PositiveIntegerField(default=0)
+    caption = models.CharField(max_length=200, blank=True, default='')
+    kind = models.CharField(max_length=8, choices=KIND_CHOICES, default=KIND_SLIDE)
+    order = models.PositiveSmallIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='mosque_photos')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', '-created_at', '-pk']
+
+    def __str__(self):
+        return f'Mosque {self.kind} photo {self.pk}'
+
+    @property
+    def url(self):
+        return f'/api/v1/mosque/photos/{self.pk}'
 
 
 class MosqueRule(models.Model):

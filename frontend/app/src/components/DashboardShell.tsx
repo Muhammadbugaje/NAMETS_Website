@@ -30,7 +30,10 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
   },
 ]
 
-const STUDIO_PREFIXES = ['/exco', '/islam-studio', '/settings-studio', '/executives-studio', '/roles-studio', '/cbt-studio', '/memos']
+const STUDIO_PREFIXES = [
+  '/exco', '/islam-studio', '/settings-studio', '/executives-studio',
+  '/roles-studio', '/cbt-studio', '/memos', '/notifications', '/messages', '/tasks',
+]
 
 /**
  * NBTE-style dashboard frame: green grouped sidebar, top bar, and a light

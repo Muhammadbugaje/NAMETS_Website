@@ -10,7 +10,7 @@ import {
 import type { CertificateApprovalRoleState, SignatoryStatusMap } from '../../lib/islam'
 import { formatDate, formatDateTime } from '../../lib/files'
 import { Link } from 'react-router-dom'
-import { useExcoProfile } from '../../components/ExcoShell'
+import { useExcoProfile } from '../../lib/excoProfile'
 import {
   MiniApproval, SignatoryStrip, STATUS_CLASS, defaultRole, roleTitle,
 } from './CertificateShared'

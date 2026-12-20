@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import PdfPreviewModal from '../../components/PdfPreviewModal'
 import { ApiRequestError, apiErrorMessage } from '../../lib/api'
 import {
-  CertificateDesign, CertificateDesignPayload, apiAdminCertificateDesign,
+  CertificateDesign, CertificateDesignPayload, CertificateTemplatePreset,
+  apiAdminCertificateDesign,
   apiPreviewCertificateDesign, apiResetCertificateDesign, apiSaveCertificateDesign,
 } from '../../lib/exco'
+import { LEVEL_META } from '../islam/studyHubContent'
 import { SignatoryStrip } from './CertificateShared'
 
 const ORIENTATION_LABELS: Record<string, string> = {
@@ -62,6 +64,23 @@ function cleanEnum(values: string[] | undefined, labels: Record<string, string>,
   return list.map((value) => ({ value, label: labels[value] || value }))
 }
 
+function previewDate(): string {
+  return new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+}
+
+function fillBody(template: string, name: string, footerText: string): string {
+  const values: Record<string, string> = {
+    name,
+    level: '3',
+    level_title: `Level 3 — ${LEVEL_META[3]?.name || 'Worship & Daily Life'}`,
+    date: previewDate(),
+    number: 'NAMETS-SH-L3-2026-0042',
+    score: '92%',
+    organisation: footerText || 'NAMETS',
+  }
+  return String(template || '').replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
+}
+
 export default function CertificateDesignStudio() {
   const [data, setData] = useState<CertificateDesignPayload | null>(null)
   const [form, setForm] = useState<CertificateDesign | null>(null)
@@ -75,6 +94,7 @@ export default function CertificateDesignStudio() {
   const [previewOpen, setPreviewOpen] = useState(false)
   const previewUrlRef = useRef<string | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement | null>(null)
+  const sampleInputRef = useRef<HTMLInputElement | null>(null)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -198,6 +218,14 @@ export default function CertificateDesignStudio() {
     setNotice('Unsaved design changes discarded.')
   }
 
+  function applyTemplate(template: CertificateTemplatePreset) {
+    if (!form || locked) return
+    setForm((cur) => (cur ? { ...cur, ...template.design, template: template.id } : cur))
+    setFieldErrors({})
+    setError('')
+    setNotice(`Template “${template.name}” applied — review the live preview, then save to publish it.`)
+  }
+
   async function preview() {
     if (!form) return
     setBusy('preview')
@@ -257,6 +285,10 @@ export default function CertificateDesignStudio() {
   const signatureStyles = cleanEnum(enums.signature_style, SIGNATURE_STYLE_LABELS, ['line', 'underline'])
   const templateFields = data.template_fields?.length ? data.template_fields : TEMPLATE_FALLBACK
   const errorFields = Object.entries(fieldErrors)
+  const templates = data.templates || []
+  const previewName = sampleName.trim() || 'Aisha Bello'
+  const isPortrait = form.orientation === 'portrait'
+  const previewBody = fillBody(form.body_template, previewName, form.footer_text)
 
   const text = (key: keyof CertificateDesign, label: string, opts: {
     maxLength?: number; placeholder?: string; hint?: string; rtl?: boolean; multiline?: boolean
@@ -384,6 +416,71 @@ export default function CertificateDesignStudio() {
       {notice && <p className="exco-notice" role="status">{notice}</p>}
 
       <SignatoryStrip status={data.signatory_status} />
+
+      {templates.length > 0 && (
+        <section className="exco-panel cert-template-gallery" aria-labelledby="cert-templates-title">
+          <div className="exco-panel-head">
+            <div>
+              <h2 id="cert-templates-title">Template gallery</h2>
+              <p>
+                Start from one of {templates.length} ready-made certificate designs. Applying a
+                template fills the fields below — every colour, border and line stays editable.
+              </p>
+            </div>
+            {form.template && (
+              <span className="exco-chip accent">
+                <i className="fas fa-swatchbook" aria-hidden="true" />
+                {' '}{templates.find((t) => t.id === form.template)?.name || form.template}
+              </span>
+            )}
+          </div>
+          <div className="cert-template-grid" role="list">
+            {templates.map((tpl) => {
+              const selected = form.template === tpl.id
+              const swatch = tpl.swatch || {
+                paper: tpl.design.paper_color, accent: tpl.design.accent_color,
+                gold: tpl.design.gold_color, ink: tpl.design.ink_color,
+              }
+              return (
+                <button
+                  key={tpl.id}
+                  type="button"
+                  role="listitem"
+                  className={`cert-template-card${selected ? ' selected' : ''}`}
+                  disabled={locked || !canDesign}
+                  aria-pressed={selected}
+                  title={canDesign ? `Apply ${tpl.name}` : 'You do not have permission to change templates'}
+                  onClick={() => applyTemplate(tpl)}
+                >
+                  <span className="cert-template-swatch" style={{ background: swatch.paper }} aria-hidden="true">
+                    <span className="cert-template-swatch-frame" style={{ borderColor: swatch.gold }}>
+                      <span className="cert-template-swatch-band" style={{ background: swatch.accent }} />
+                      <span className="cert-template-swatch-line" style={{ background: swatch.ink }} />
+                      <span className="cert-template-swatch-line short" style={{ background: swatch.ink }} />
+                      <span className="cert-template-swatch-dot" style={{ background: swatch.gold }} />
+                    </span>
+                  </span>
+                  <span className="cert-template-info">
+                    <strong>{tpl.name}</strong>
+                    <small>{tpl.description}</small>
+                  </span>
+                  <span className="cert-template-dots" aria-hidden="true">
+                    <i style={{ background: swatch.paper }} />
+                    <i style={{ background: swatch.accent }} />
+                    <i style={{ background: swatch.gold }} />
+                    <i style={{ background: swatch.ink }} />
+                  </span>
+                  {selected && (
+                    <span className="cert-template-check" aria-hidden="true">
+                      <i className="fas fa-check" />
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="cert-design-layout">
         <fieldset className="cert-design-fields" disabled={locked}>
@@ -560,23 +657,110 @@ export default function CertificateDesignStudio() {
               </div>
             </div>
 
-            <div className="cert-preview-sheet" style={{
-              background: form.paper_color,
-              color: form.ink_color,
-              borderColor: form.gold_color,
-            }}>
-              <span className="cert-preview-frame" style={{ borderColor: form.gold_color }} aria-hidden="true" />
-              <small style={{ color: form.muted_color }}>{form.subtitle}</small>
-              <strong>{form.title}</strong>
-              <span className="cert-preview-ar" dir="rtl" lang="ar" style={{ color: form.accent_color }}>
-                {form.arabic_bismillah || form.arabic_line || 'بِسْمِ اللَّهِ'}
-              </span>
-              <em style={{ color: form.muted_color }}>{form.certifies_label}</em>
-              <b>{sampleName.trim() || 'Aisha Bello'}</b>
-              <p style={{ color: form.muted_color }}>{form.presented_label} · Level 3</p>
-              <div className="cert-preview-signs">
-                <span style={{ borderColor: form.ink_color }}>{form.wakeel_title || 'Wakeel'}</span>
-                <span style={{ borderColor: form.ink_color }}>{form.secretary_general_title || 'Secretary General'}</span>
+            <div
+              className={`cert-preview-sheet border-${form.border_style} logo-${form.show_logo ? form.logo_position : 'none'} sig-${form.signature_style}${isPortrait ? ' portrait' : ' landscape'}`}
+              style={{
+                background: form.paper_color,
+                color: form.ink_color,
+                borderColor: form.gold_color,
+                ['--cert-accent' as string]: form.accent_color,
+                ['--cert-gold' as string]: form.gold_color,
+                ['--cert-muted' as string]: form.muted_color,
+                ['--cert-ink' as string]: form.ink_color,
+                aspectRatio: isPortrait ? '210 / 297' : '297 / 210',
+              }}
+            >
+              <span className={`cert-preview-frame frame-${form.border_style}`} style={{ borderColor: form.gold_color }} aria-hidden="true" />
+
+              {form.show_logo && form.logo_position === 'watermark' && (
+                <span className="cert-preview-watermark" style={{ color: form.gold_color }} aria-hidden="true">
+                  NAMETS
+                </span>
+              )}
+              {form.show_logo && form.logo_position !== 'watermark' && (
+                <span className={`cert-preview-logo pos-${form.logo_position}`} style={{ borderColor: form.gold_color, color: form.accent_color }}>
+                  <i className="fas fa-mosque" aria-hidden="true" />
+                  <b>NAMETS</b>
+                </span>
+              )}
+
+              <div className="cert-preview-content">
+                {form.subtitle && (
+                  <small className="cert-preview-subtitle" style={{ color: form.muted_color }}>{form.subtitle}</small>
+                )}
+                <strong className="cert-preview-title">{form.title}</strong>
+                {form.arabic_bismillah && (
+                  <span className="cert-preview-ar ar-bismillah" dir="rtl" lang="ar" style={{ color: form.accent_color }}>
+                    {form.arabic_bismillah}
+                  </span>
+                )}
+                {form.arabic_line && (
+                  <span className="cert-preview-ar ar-line" dir="rtl" lang="ar" style={{ color: form.gold_color }}>
+                    {form.arabic_line}
+                  </span>
+                )}
+                {form.certifies_label && (
+                  <em className="cert-preview-certifies" style={{ color: form.muted_color }}>{form.certifies_label}</em>
+                )}
+                <b
+                  className="cert-preview-name"
+                  title="Click to edit the sample learner name"
+                  onClick={() => {
+                    sampleInputRef.current?.focus()
+                    sampleInputRef.current?.select()
+                  }}
+                >
+                  {previewName}
+                </b>
+                <p className="cert-preview-presented" style={{ color: form.muted_color }}>
+                  {form.presented_label} · Level 3 — {LEVEL_META[3]?.name || 'Worship & Daily Life'}
+                </p>
+                <p className="cert-preview-body" style={{ color: form.muted_color }}>{previewBody}</p>
+
+                {(form.show_seal || form.show_qr || form.show_score || form.show_number) && (
+                  <div className="cert-preview-marks">
+                    {form.show_seal && (
+                      <span className="cert-preview-seal" style={{ borderColor: form.gold_color, color: form.gold_color }}>
+                        <i className="fas fa-star" aria-hidden="true" />
+                        <small>OFFICIAL</small>
+                      </span>
+                    )}
+                    <span className="cert-preview-mark-spacer" />
+                    {form.show_score && (
+                      <span className="cert-preview-chip" style={{ borderColor: form.gold_color, color: form.ink_color }}>
+                        Score <b>92%</b>
+                      </span>
+                    )}
+                    {form.show_number && (
+                      <span className="cert-preview-chip" style={{ borderColor: `${form.gold_color}88`, color: form.muted_color }}>
+                        No. NAMETS-SH-L3-2026-0042
+                      </span>
+                    )}
+                    {form.show_qr && (
+                      <span className="cert-preview-qr" style={{ borderColor: form.ink_color, color: form.ink_color }} aria-hidden="true">
+                        <i className="fas fa-qrcode" />
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="cert-preview-signs">
+                  <span style={{ borderColor: form.ink_color, borderTopStyle: form.signature_style === 'underline' ? 'solid' : 'solid' }}>
+                    <b>{form.wakeel_title || 'Wakeel'}</b>
+                    <small>Signature</small>
+                  </span>
+                  <span style={{ borderColor: form.ink_color }}>
+                    <b>{form.secretary_general_title || 'Secretary General'}</b>
+                    <small>Signature</small>
+                  </span>
+                </div>
+
+                {form.footer_text && (
+                  <span className="cert-preview-footer">{form.footer_text}</span>
+                )}
+                {form.footer_note && (
+                  <span className="cert-preview-note" style={{ color: form.muted_color }}>{form.footer_note}</span>
+                )}
               </div>
             </div>
 
@@ -584,6 +768,7 @@ export default function CertificateDesignStudio() {
               <label htmlFor="cert-sample-name">Preview learner name (optional)</label>
               <input
                 id="cert-sample-name"
+                ref={sampleInputRef}
                 type="text"
                 value={sampleName}
                 maxLength={80}
@@ -607,6 +792,7 @@ export default function CertificateDesignStudio() {
             </div>
 
             <dl className="cert-preview-meta">
+              <div><dt>Template</dt><dd>{templates.find((t) => t.id === form.template)?.name || form.template || 'Classic'}</dd></div>
               <div><dt>Orientation</dt><dd>{ORIENTATION_LABELS[form.orientation] || form.orientation}</dd></div>
               <div><dt>Border</dt><dd>{BORDER_LABELS[form.border_style] || form.border_style}</dd></div>
               <div><dt>Logo</dt><dd>{form.show_logo ? (LOGO_POSITION_LABELS[form.logo_position] || form.logo_position) : 'Hidden'}</dd></div>

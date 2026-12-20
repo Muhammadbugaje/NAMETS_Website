@@ -42,6 +42,14 @@ api.add_router('/islam', islam_router)
 from memos.api import router as memos_router  # noqa: E402
 api.add_router('/memos', memos_router)
 
+# Executive messaging threads, attachments and read state.
+from messaging.api import router as messaging_router  # noqa: E402
+api.add_router('/messages', messaging_router)
+
+# Work Desk tasks, assignments, progress and CSV import/export.
+from governance.api import router as tasks_router  # noqa: E402
+api.add_router('/tasks', tasks_router)
+
 
 def _page(qs, request, limit: int = 50, offset: int = 0):
     limit = max(1, min(limit, 100))
@@ -192,6 +200,7 @@ def home(request):
         'recent_gallery_images': [
             {'id': g.pk, 'image': _media(g.image), 'caption': g.caption or '',
              'gallery': g.gallery.title, 'gallery_id': g.gallery_id} for g in gallery_images],
+        'mosque': _mosque_public_brief(),
     }
 
 
@@ -477,25 +486,60 @@ def lostfound(request):
          'reported_at': x.reported_at} for x in qs]}
 
 
-@api.get('/mosque', response=dict, auth=None)
-def mosque(request):
-    from communications.models import MosqueInfo, MosqueRule
+def _mosque_public_brief():
+    """Cover + active slideshow photos for the homepage mosque showcase."""
+    from communications.models import MosqueInfo, MosquePhoto
     from core.models import HeroSlide
     m = MosqueInfo.objects.first()
+    cover = (MosquePhoto.objects.filter(kind=MosquePhoto.KIND_COVER, is_active=True)
+             .order_by('order', '-created_at', '-pk').first())
+    slides = list(MosquePhoto.objects.filter(kind=MosquePhoto.KIND_SLIDE, is_active=True)
+                  .order_by('order', '-created_at', '-pk'))
     hero = HeroSlide.active().first()
-    payload = {
+    cloud_photo = _media(m.photo) if m and getattr(m, 'photo', None) else ''
+    cover_url = cover.url if cover else (cloud_photo or (hero.desktop_url if hero else ''))
+    photos = [{
+        'id': s.pk, 'url': s.url, 'caption': s.caption or '',
+    } for s in slides]
+    if not photos and cover_url:
+        photos = [{'id': cover.pk if cover else 0, 'url': cover_url, 'caption': ''}]
+    return {
         'location': m.location if m else '',
         'description': m.description if m else '',
         'imam_name': m.imam_name if m else '',
         'contact_email': m.contact_email if m else '',
         'contact_phone': m.contact_phone if m else '',
-        'photo': _media(m.photo) if m and getattr(m, 'photo', None) else (hero.desktop_url if hero else ''),
-        'rules': [
-            {'id': r.pk, 'title': r.title, 'content': r.content}
-            for r in MosqueRule.objects.filter(is_active=True)
-        ],
+        'photo': cover_url,
+        'cover_url': cover_url,
+        'has_custom_cover': bool(cover),
+        'photos': photos,
+        'slideshow': photos,
+        'url': '/mosque',
     }
-    return payload
+
+
+@api.get('/mosque', response=dict, auth=None)
+def mosque(request):
+    from communications.models import MosqueRule
+    brief = _mosque_public_brief()
+    brief['rules'] = [
+        {'id': r.pk, 'title': r.title, 'content': r.content}
+        for r in MosqueRule.objects.filter(is_active=True)
+    ]
+    return brief
+
+
+@api.get('/mosque/photos/{int:photo_id}', auth=None)
+def mosque_photo(request, photo_id: int):
+    from communications.models import MosquePhoto
+    photo = MosquePhoto.objects.filter(pk=photo_id).first()
+    if photo is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    response = HttpResponse(bytes(photo.image), content_type=photo.content_type or 'image/jpeg')
+    response['Cache-Control'] = 'public, max-age=300'
+    response['Content-Length'] = str(photo.size or len(photo.image))
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
 
 
 @api.get('/contact', response=dict, auth=None)
@@ -2578,6 +2622,15 @@ def _ui_prefs(u):
     if st is not None:
         ui['theme'] = getattr(st, 'default_theme', 'auto') or 'auto'
         ui['accent'] = getattr(st, 'default_accent', 'emerald') or 'emerald'
+        density = getattr(st, 'default_density', 'comfortable') or 'comfortable'
+        if density in UI_CHOICES['density']:
+            ui['density'] = density
+        motion = getattr(st, 'default_motion', 'on') or 'on'
+        if motion in UI_CHOICES['motion']:
+            ui['motion'] = motion
+        layout = getattr(st, 'default_layout', 'rail') or 'rail'
+        if layout in UI_CHOICES['layout']:
+            ui['layout'] = layout
     saved = (getattr(u, 'prefs', None) or {}).get('ui') or {}
     for key, value in saved.items():
         if key in UI_CHOICES and value in UI_CHOICES[key]:
@@ -2962,6 +3015,9 @@ def _workspace_mini(u):
         'can_manage_islam': _can_manage_islam(u),
         'can_manage_certificates': _can_manage_certificates(u),
         'can_manage_settings': _can_manage_site_settings(u),
+        'can_manage_memo_policy': _can_manage_memo_policy(u),
+        'can_manage_mosque': _can_manage_mosque(u),
+        'can_manage_tasks': _can_manage_tasks(u),
         'can_use_datahub': _can_use_datahub(u),
         'can_use_memos': _can_use_memos(u),
         **sig_caps,
@@ -3411,6 +3467,28 @@ def _can_manage_certificates(user):
 
 def _can_manage_site_settings(user):
     return _has_office_permission(user, 'core.change_sitesettings')
+
+
+def _can_manage_memo_policy(user):
+    """Memo routing rules sit with settings managers and office assigners."""
+    return (_can_manage_site_settings(user)
+            or _can_assign_offices(user)
+            or _has_office_permission(user, 'memos.change_memopolicy')
+            or _has_office_permission(user, 'memos.add_memopolicy'))
+
+
+def _can_manage_mosque(user):
+    return (_has_office_permission(user, 'communications.change_mosqueinfo')
+            or _can_manage_site_settings(user))
+
+
+def _can_manage_tasks(user):
+    """Exco members, office holders and staff run the Work Desk."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if user.is_superuser or user.is_staff or getattr(user, 'kind', '') == 'exco':
+        return True
+    return user.office_assignments.filter(is_active=True).exists()
 
 
 def _member_card(u):
@@ -4578,6 +4656,7 @@ def admin_certificate_design(request):
         'defaults': certs.DEFAULT_DESIGN,
         'enums': {key: sorted(values) for key, values in certs.DESIGN_ENUMS.items()},
         'template_fields': sorted(certs.TEMPLATE_FIELDS),
+        'templates': certs.template_catalog(),
         'signatory_status': certs.signatory_status(),
         'signatories': certs.build_signatories_preview(),
         'can_design': certs.can_design_certificate(request.user),
@@ -4706,6 +4785,7 @@ def admin_roles(request):
             'is_protected': office.is_protected,
             'is_custom_dashboard': office.is_custom_dashboard,
             'can_manage_all_offices': office.can_manage_all_offices,
+            'rank': int(office.rank or 0),
             # app.codename (not the human-readable name) so the studio can
             # group rights by app and derive which sections an office unlocks.
             'permissions': sorted(effective),
@@ -4731,7 +4811,9 @@ def admin_roles(request):
 
 # ---- organization settings ------------------------------------------------
 SITE_SETTING_FIELDS = (
-    'default_theme', 'default_accent', 'islamic_pattern', 'show_bismillah',
+    'default_theme', 'default_accent', 'default_density', 'default_motion',
+    'default_layout', 'site_name', 'site_tagline', 'support_email',
+    'islamic_pattern', 'show_bismillah',
     'tutor_applications_open', 'membership_applications_open',
     'islamiyya_registration_open', 'tutor_evaluations_open',
     'watermark_enabled', 'browser_notifications_enabled',
@@ -4781,8 +4863,15 @@ def admin_site_settings_save(request):
                 pass
         elif field == 'default_theme' and value in ('auto', 'light', 'dark'):
             st.default_theme = value
-        elif field == 'default_accent' and value in ('emerald', 'gold', 'sapphire'):
+        elif field == 'default_accent' and value in (
+                'emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose'):
             st.default_accent = value
+        elif field == 'default_density' and value in ('comfortable', 'compact', 'roomy'):
+            st.default_density = value
+        elif field == 'default_motion' and value in ('on', 'off'):
+            st.default_motion = value
+        elif field == 'default_layout' and value in ('rail', 'wide', 'compact'):
+            st.default_layout = value
         elif field == 'hero_style' and value in ('slides', 'glass'):
             st.hero_style = value
         elif isinstance(value, str):
@@ -4793,7 +4882,20 @@ def admin_site_settings_save(request):
         st.save()
     from core.supabase_cache import queue_refresh
     queue_refresh(['home', 'about', 'contact', 'mosque'])
-    return {'saved': True}
+    # Appearance defaults changed: drop cached workspace/dashboard snapshots
+    # so open studios pick up the new defaults on the next load.
+    try:
+        from django.contrib.auth import get_user_model
+        from core.models import SiteSettings  # noqa: F401
+        from django.core.cache import cache
+        for uid in get_user_model().objects.filter(is_active=True).values_list('id', flat=True)[:5000]:
+            cache.delete(f'namets:workspace:{uid}')
+            cache.delete(f'namets:dashboard:{uid}')
+    except Exception:
+        pass
+    return {'saved': True, 'settings': {
+        field: getattr(st, field) for field in SITE_SETTING_FIELDS
+    }}
 
 
 @api.post('/admin/islam/path/save', response=dict, auth=AUTH)
@@ -4836,3 +4938,409 @@ def admin_islam_path_save(request):
         'est_weeks': path.est_weeks, 'is_published': path.is_published,
         'order': path.order, 'module_count': path.modules.count(),
     }}
+
+
+# ---------------------------------------------------------------------------
+# Memo routing policy & rank rules (Settings hub → Memo routing)
+# ---------------------------------------------------------------------------
+def _office_brief_rows():
+    from accounts.models import Office
+    return [
+        {'id': o.pk, 'name': o.name, 'rank': int(o.rank or 0),
+         'icon': o.icon, 'is_protected': o.is_protected}
+        for o in Office.objects.order_by('-rank', 'name')
+    ]
+
+
+def _audit_admin(user, action, model, target_id, label, changes=None):
+    try:
+        from governance.models import AuditLog
+        AuditLog.objects.create(
+            user=user if getattr(user, 'pk', None) else None,
+            action=action, target_model=model, target_id=target_id,
+            object_repr=(label or '')[:300], changes=changes or {})
+    except Exception:
+        pass
+
+
+def _memo_policy_payload():
+    from memos.models import MemoPolicy, MemoRouteRule
+    policy = MemoPolicy.current()
+    rules = [r.as_dict() for r in
+             MemoRouteRule.objects.select_related('sender_office', 'recipient_office')
+             .order_by('priority', 'id')]
+    return {
+        'policy': policy.as_dict(),
+        'rules': rules,
+        'offices': _office_brief_rows(),
+        'kinds': [
+            {'value': 'internal', 'label': 'Internal memos'},
+            {'value': 'external', 'label': 'External memos'},
+            {'value': 'both', 'label': 'Both kinds'},
+        ],
+        'can_manage': True,
+    }
+
+
+@api.get('/admin/memo-policy', response=dict, auth=AUTH)
+def admin_memo_policy_get(request):
+    if not _can_manage_memo_policy(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    return _memo_policy_payload()
+
+
+@api.post('/admin/memo-policy', response=dict, auth=AUTH)
+def admin_memo_policy_save(request):
+    if not _can_manage_memo_policy(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from memos.models import MemoPolicy
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    policy = MemoPolicy.current()
+    fields = ('allow_exco_internal', 'allow_exco_external',
+              'allow_office_internal', 'allow_office_external')
+    before = {f: getattr(policy, f) for f in fields}
+    for field in fields:
+        if field in data:
+            setattr(policy, field, bool(data.get(field)))
+    policy.updated_by = request.user
+    policy.save()
+    _audit_admin(request.user, 'update', 'MemoPolicy', policy.pk,
+                 'Memo sending policy', {
+                     'before': before,
+                     'after': {f: getattr(policy, f) for f in fields},
+                 })
+    # Sender permissions travel inside /memos/meta (uncached) and the studio
+    # profile cache; clear stale workspace profile entries.
+    try:
+        from django.core.cache import cache
+        from django.contrib.auth import get_user_model
+        for uid in get_user_model().objects.filter(is_active=True).values_list('id', flat=True)[:5000]:
+            cache.delete(f'namets:workspace:{uid}')
+    except Exception:
+        pass
+    return {'saved': True, **_memo_policy_payload()}
+
+
+@api.post('/admin/memo-rules', response=dict, auth=AUTH)
+def admin_memo_rule_save(request):
+    if not _can_manage_memo_policy(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from memos.models import MemoRouteRule
+    from accounts.models import Office
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    rule_id = str(data.get('id') or '').strip()
+    rule = MemoRouteRule.objects.filter(pk=int(rule_id)).first() if rule_id.isdigit() else None
+    created = rule is None
+    if rule is None:
+        rule = MemoRouteRule()
+    label = str(data.get('label', rule.label if not created else '') or '').strip()
+    if not label:
+        return api.create_response(request, {'detail': 'Give the rule a short label.'}, status=400)
+    kind = str(data.get('kind', rule.kind if not created else 'internal') or 'internal').strip().lower()
+    if kind not in dict(MemoRouteRule.KIND_CHOICES):
+        return api.create_response(request, {'detail': 'Choose internal, external or both kinds.'}, status=400)
+
+    def _office_from(raw, current):
+        if raw in (None, ''):
+            return None
+        try:
+            oid = int(raw)
+        except (TypeError, ValueError):
+            raise ValueError('Choose a valid office.')
+        if oid == 0:
+            return None
+        office = Office.objects.filter(pk=oid).first()
+        if office is None:
+            raise ValueError('The selected office no longer exists.')
+        return office
+
+    try:
+        sender_office = _office_from(
+            data.get('sender_office', rule.sender_office_id if not created else None),
+            rule.sender_office)
+        recipient_office = _office_from(
+            data.get('recipient_office', rule.recipient_office_id if not created else None),
+            rule.recipient_office)
+    except ValueError as exc:
+        return api.create_response(request, {'detail': str(exc)}, status=400)
+    if sender_office and recipient_office and sender_office.pk == recipient_office.pk:
+        return api.create_response(
+            request, {'detail': 'Sender and recipient offices must be different for a scoped rule.'},
+            status=400)
+
+    def _int_field(key, default, lo=0, hi=999):
+        raw = data.get(key, default if not created else default)
+        try:
+            return max(lo, min(hi, int(raw if raw not in (None, '') else default)))
+        except (TypeError, ValueError):
+            return default
+
+    rule.label = label[:140]
+    rule.kind = kind
+    rule.sender_office = sender_office
+    rule.sender_min_rank = _int_field('sender_min_rank', 0)
+    rule.recipient_office = recipient_office
+    rule.recipient_min_rank = _int_field('recipient_min_rank', 0)
+    rule.allow = bool(data.get('allow', True if created else rule.allow))
+    rule.is_active = bool(data.get('is_active', True if created else rule.is_active))
+    rule.priority = _int_field('priority', 10)
+    if created:
+        rule.created_by = request.user
+    rule.save()
+    _audit_admin(request.user, 'create' if created else 'update',
+                 'MemoRouteRule', rule.pk, rule.label, {
+                     'kind': rule.kind, 'sender_office': rule.sender_office_id,
+                     'sender_min_rank': rule.sender_min_rank,
+                     'recipient_office': rule.recipient_office_id,
+                     'recipient_min_rank': rule.recipient_min_rank,
+                     'allow': rule.allow, 'is_active': rule.is_active,
+                     'priority': rule.priority,
+                 })
+    from memos.services import invalidate_memo_caches
+    try:
+        from django.contrib.auth import get_user_model
+        invalidate_memo_caches(list(get_user_model().objects.filter(
+            is_active=True, kind='exco')[:500]))
+    except Exception:
+        pass
+    return {'saved': True, 'created': created, 'rule': rule.as_dict(),
+            **_memo_policy_payload()}
+
+
+@api.post('/admin/memo-rules/{int:rule_id}/delete', response=dict, auth=AUTH)
+def admin_memo_rule_delete(request, rule_id: int):
+    if not _can_manage_memo_policy(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from memos.models import MemoRouteRule
+    rule = MemoRouteRule.objects.filter(pk=rule_id).first()
+    if rule is None:
+        return api.create_response(request, {'detail': 'Rule not found.'}, status=404)
+    label = rule.label
+    rule.delete()
+    _audit_admin(request.user, 'delete', 'MemoRouteRule', rule_id, label)
+    return {'deleted': True, **_memo_policy_payload()}
+
+
+@api.post('/admin/roles/rank', response=dict, auth=AUTH)
+def admin_office_rank_save(request):
+    if not _can_assign_offices(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from accounts.models import Office
+    from django.core.cache import cache
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    office_id = str(data.get('office_id') or data.get('id') or '').strip()
+    office = Office.objects.filter(pk=int(office_id)).first() if office_id.isdigit() else None
+    if office is None:
+        return api.create_response(request, {'detail': 'Office not found.'}, status=404)
+    try:
+        rank = max(0, min(99, int(data.get('rank') or 0)))
+    except (TypeError, ValueError):
+        return api.create_response(request, {'detail': 'Rank must be a number from 0 to 99.'}, status=400)
+    before = int(office.rank or 0)
+    office.rank = rank
+    office.save(update_fields=['rank'])
+    cache.delete('namets:admin:roles')
+    _audit_admin(request.user, 'update', 'Office', office.pk, office.name, {
+        'rank': {'from': before, 'to': rank}})
+    return {'saved': True, 'office': {
+        'id': office.pk, 'name': office.name, 'rank': rank}}
+
+
+# ---------------------------------------------------------------------------
+# Mosque showcase: info, cover photo & slideshow photos (DB-backed)
+# ---------------------------------------------------------------------------
+def _mosque_photo_dict(photo):
+    return {
+        'id': photo.pk,
+        'kind': photo.kind,
+        'kind_label': photo.get_kind_display(),
+        'caption': photo.caption or '',
+        'order': photo.order,
+        'is_active': photo.is_active,
+        'url': photo.url,
+        'filename': photo.filename or '',
+        'content_type': photo.content_type or '',
+        'size': photo.size,
+        'created_at': photo.created_at.isoformat() if photo.created_at else None,
+        'uploaded_by': (
+            (photo.uploaded_by.get_full_name() or '').strip() or photo.uploaded_by.email
+        ) if photo.uploaded_by_id else '',
+    }
+
+
+def _mosque_admin_payload():
+    from communications.models import MosqueInfo, MosquePhoto, MosqueRule
+    m = MosqueInfo.objects.first()
+    photos = [_mosque_photo_dict(p) for p in
+              MosquePhoto.objects.select_related('uploaded_by')
+              .order_by('kind', 'order', '-created_at', '-pk')]
+    brief = _mosque_public_brief()
+    return {
+        'info': {
+            'location': m.location if m else '',
+            'description': m.description if m else '',
+            'imam_name': m.imam_name if m else '',
+            'contact_email': m.contact_email if m else '',
+            'contact_phone': m.contact_phone if m else '',
+        },
+        'photos': photos,
+        'cover': next((p for p in photos if p['kind'] == 'cover' and p['is_active']), None),
+        'slides': [p for p in photos if p['kind'] == 'slide'],
+        'public': brief,
+        'rules': [
+            {'id': r.pk, 'title': r.title, 'content': r.content, 'is_active': r.is_active}
+            for r in MosqueRule.objects.order_by('id')
+        ],
+    }
+
+
+def _sniff_image(data, fallback=''):
+    if data[:3] == b'\xff\xd8\xff':
+        return 'image/jpeg'
+    if data[:8] == b'\x89PNG\r\n\x1a\n':
+        return 'image/png'
+    if data[:6] in (b'GIF87a', b'GIF89a'):
+        return 'image/gif'
+    if len(data) >= 12 and data[:4] == b'RIFF' and data[8:12] == b'WEBP':
+        return 'image/webp'
+    return ''
+
+
+@api.get('/admin/mosque', response=dict, auth=AUTH)
+def admin_mosque_get(request):
+    if not _can_manage_mosque(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    return {'can_manage': True, **_mosque_admin_payload()}
+
+
+@api.post('/admin/mosque/info', response=dict, auth=AUTH)
+def admin_mosque_info_save(request):
+    if not _can_manage_mosque(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from communications.models import MosqueInfo
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    info = MosqueInfo.objects.first() or MosqueInfo()
+    before = {f: getattr(info, f, '') for f in (
+        'location', 'description', 'imam_name', 'contact_email', 'contact_phone')}
+    for field, limit in (
+        ('location', 200), ('description', 3000), ('imam_name', 160),
+        ('contact_email', 254), ('contact_phone', 80),
+    ):
+        if field in data:
+            setattr(info, field, str(data.get(field) or '').strip()[:limit])
+    info.save()
+    _audit_admin(request.user, 'update', 'MosqueInfo', info.pk, 'Mosque information', {
+        'before': before,
+        'after': {f: getattr(info, f, '') for f in before},
+    })
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['home', 'about', 'contact', 'mosque'])
+    return {'saved': True, **_mosque_admin_payload()}
+
+
+@api.post('/admin/mosque/photos', response=dict, auth=AUTH)
+def admin_mosque_photo_upload(request):
+    if not _can_manage_mosque(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from communications.models import MosquePhoto
+    upload = request.FILES.get('image') or request.FILES.get('photo') or request.FILES.get('file')
+    if upload is None:
+        return api.create_response(request, {'detail': 'Choose an image to upload.'}, status=400)
+    if upload.size > 12 * 1024 * 1024:
+        return api.create_response(request, {'detail': 'Images must be 12 MB or smaller.'}, status=400)
+    data = upload.read()
+    if not data:
+        return api.create_response(request, {'detail': 'That image file is empty.'}, status=400)
+    ctype = _sniff_image(data)
+    if not ctype:
+        return api.create_response(
+            request, {'detail': 'Upload a JPG, PNG, GIF or WebP image.'}, status=400)
+    kind = str(request.POST.get('kind') or MosquePhoto.KIND_SLIDE).strip().lower()
+    if kind not in (MosquePhoto.KIND_COVER, MosquePhoto.KIND_SLIDE):
+        kind = MosquePhoto.KIND_SLIDE
+    caption = str(request.POST.get('caption') or '').strip()[:200]
+    try:
+        order = max(0, min(999, int(request.POST.get('order') or 0)))
+    except (TypeError, ValueError):
+        order = 0
+    is_active = str(request.POST.get('is_active') or '1').strip().lower() not in (
+        '0', 'false', 'no', 'off')
+    if kind == MosquePhoto.KIND_COVER and is_active:
+        MosquePhoto.objects.filter(kind=MosquePhoto.KIND_COVER, is_active=True).update(is_active=False)
+    photo = MosquePhoto.objects.create(
+        image=data, filename=(upload.name or 'mosque.jpg')[:255],
+        content_type=ctype, size=len(data), caption=caption, kind=kind,
+        order=order, is_active=is_active, uploaded_by=request.user)
+    _audit_admin(request.user, 'create', 'MosquePhoto', photo.pk,
+                 f'Mosque {kind} photo', {
+                     'kind': kind, 'filename': photo.filename,
+                     'size': photo.size, 'caption': caption})
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['home', 'mosque'])
+    return {'saved': True, 'photo': _mosque_photo_dict(photo),
+            **_mosque_admin_payload()}
+
+
+@api.post('/admin/mosque/photos/{int:photo_id}', response=dict, auth=AUTH)
+def admin_mosque_photo_update(request, photo_id: int):
+    if not _can_manage_mosque(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from communications.models import MosquePhoto
+    photo = MosquePhoto.objects.filter(pk=photo_id).first()
+    if photo is None:
+        return api.create_response(request, {'detail': 'Photo not found.'}, status=404)
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    changes = {}
+    if 'caption' in data:
+        photo.caption = str(data.get('caption') or '').strip()[:200]
+        changes['caption'] = photo.caption
+    if 'order' in data:
+        try:
+            photo.order = max(0, min(999, int(data.get('order') or 0)))
+        except (TypeError, ValueError):
+            pass
+        changes['order'] = photo.order
+    if 'is_active' in data:
+        photo.is_active = bool(data.get('is_active'))
+        changes['is_active'] = photo.is_active
+    if 'kind' in data and data.get('kind') in (MosquePhoto.KIND_COVER, MosquePhoto.KIND_SLIDE):
+        new_kind = data.get('kind')
+        if new_kind == MosquePhoto.KIND_COVER and photo.is_active:
+            MosquePhoto.objects.filter(
+                kind=MosquePhoto.KIND_COVER, is_active=True
+            ).exclude(pk=photo.pk).update(is_active=False)
+        photo.kind = new_kind
+        changes['kind'] = new_kind
+    photo.save()
+    _audit_admin(request.user, 'update', 'MosquePhoto', photo.pk,
+                 f'Mosque {photo.kind} photo', changes)
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['home', 'mosque'])
+    return {'saved': True, 'photo': _mosque_photo_dict(photo),
+            **_mosque_admin_payload()}
+
+
+@api.post('/admin/mosque/photos/{int:photo_id}/delete', response=dict, auth=AUTH)
+def admin_mosque_photo_delete(request, photo_id: int):
+    if not _can_manage_mosque(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from communications.models import MosquePhoto
+    photo = MosquePhoto.objects.filter(pk=photo_id).first()
+    if photo is None:
+        return api.create_response(request, {'detail': 'Photo not found.'}, status=404)
+    label = f'Mosque {photo.kind} photo'
+    photo.delete()
+    _audit_admin(request.user, 'delete', 'MosquePhoto', photo_id, label)
+    from core.supabase_cache import queue_refresh
+    queue_refresh(['home', 'mosque'])
+    return {'deleted': True, **_mosque_admin_payload()}

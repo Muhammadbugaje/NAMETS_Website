@@ -268,6 +268,7 @@ export interface LearnerCertificate {
 
 export interface CertificateDesign {
   version?: number
+  template?: string
   orientation: 'landscape' | 'portrait' | string
   paper_color: string
   ink_color: string

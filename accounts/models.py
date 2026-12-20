@@ -204,6 +204,9 @@ class Office(models.Model):
     icon = models.CharField(max_length=50, blank=True, default='📋')
     is_custom_dashboard = models.BooleanField(default=False)
     dashboard_template = models.CharField(max_length=100, blank=True)
+    rank = models.PositiveSmallIntegerField(
+        default=0,
+        help_text='Seniority used by memo routing rules (higher = more senior).')
 
     # Extended permissions
     committee = models.ForeignKey(

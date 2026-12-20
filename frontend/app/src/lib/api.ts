@@ -300,8 +300,19 @@ export interface HeroSlide {
   secondary_url: string
 }
 
+export interface MosquePhotoItem {
+  id: number; url: string; caption: string; kind?: string; order?: number
+}
+export interface MosqueBrief {
+  location: string; description: string; imam_name: string
+  contact_email: string; contact_phone: string
+  photo: string; cover_url: string; has_custom_cover: boolean
+  photos: MosquePhotoItem[]; slideshow: MosquePhotoItem[]; url: string
+}
+
 export interface HomePayload {
   hero_slides: HeroSlide[]
+  mosque?: MosqueBrief
   prayer: Record<string, string> | null
   pinned_announcements: { id: number; title: string; slug: string; content: string; category?: string; image?: string }[]
   featured_event: EventItem | null
@@ -375,7 +386,7 @@ export interface ContactPayload {
 export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; images: { id: number; image: string; caption: string }[] }
 export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
 export interface MosqueRuleItem { id: number; title: string; content: string }
-export interface MosqueInfo { location: string; description: string; imam_name: string; contact_email: string; contact_phone: string; photo?: string; rules?: MosqueRuleItem[] }
+export interface MosqueInfo extends MosqueBrief { rules?: MosqueRuleItem[] }
 export interface PrayerDay { date: string; Fajr: { adhan: string; iqama: string }; Dhuhr: { adhan: string; iqama: string }; Asr: { adhan: string; iqama: string }; Maghrib: { adhan: string; iqama: string }; Isha: { adhan: string; iqama: string } }
 export interface QuestionItem { id: number; name: string; question_text: string; category: string; submitted_at: string; answer?: string; answered_at?: string | null }
 export interface ArticleItem { id: number; title: string; slug: string; category: string; author: string; content: string; image: string; published_at: string }
@@ -507,6 +518,9 @@ export interface WorkspaceProfile {
   can_manage_settings: boolean
   can_use_datahub: boolean
   can_manage_certificates: boolean
+  can_manage_memo_policy?: boolean
+  can_manage_mosque?: boolean
+  can_manage_tasks?: boolean
   can_use_memos: boolean
   signature_roles: string[]
   has_active_signature: boolean
@@ -768,6 +782,7 @@ export interface SettingsPayload {
   dashboard_sections: Record<string, boolean>
   sections: string[]
   notifications_enabled?: boolean
+  notifications?: Record<string, boolean>
 }
 
 export const apiSettings = () => get<SettingsPayload>('/settings', true)

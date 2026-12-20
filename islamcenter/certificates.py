@@ -67,6 +67,7 @@ OFFICE_ROLES = {
 # ---------------------------------------------------------------------------
 DEFAULT_DESIGN = {
     'version': 1,
+    'template': 'classic',               # preset id from CERTIFICATE_TEMPLATES
     'orientation': 'landscape',          # landscape | portrait
     'paper_color': '#fbf7ec',
     'ink_color': '#17352b',
@@ -101,6 +102,11 @@ DEFAULT_DESIGN = {
 }
 
 DESIGN_ENUMS = {
+    'template': {
+        'classic', 'royal_navy', 'desert_gold', 'midnight_gold', 'sage_minimal',
+        'maroon_gold', 'sapphire_modern', 'rose_ivory', 'amber_geometric',
+        'portrait_honours',
+    },
     'orientation': {'landscape', 'portrait'},
     'border_style': {'ornate', 'double', 'geometric', 'minimal'},
     'logo_position': {'top-center', 'top-left', 'watermark'},
@@ -134,6 +140,179 @@ TEMPLATE_FIELDS = {
 }
 _HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 DESIGN_CACHE_KEY = 'namets:islam:certificate-design:v1'
+
+# ---------------------------------------------------------------------------
+# Ten ready-made certificate templates (all fields stay editable afterwards)
+# ---------------------------------------------------------------------------
+CERTIFICATE_TEMPLATES = [
+    {
+        'id': 'classic',
+        'name': 'Classic Emerald',
+        'description': 'The original NAMETS cream certificate with an ornate emerald frame.',
+        'design': {},
+    },
+    {
+        'id': 'royal_navy',
+        'name': 'Royal Navy',
+        'description': 'Double navy frame, top-left crest and formal excellence wording.',
+        'design': {
+            'paper_color': '#f4f2ec', 'ink_color': '#10233f', 'muted_color': '#4f5c70',
+            'accent_color': '#1e3a5f', 'gold_color': '#b9975b', 'border_style': 'double',
+            'logo_position': 'top-left', 'title': 'Certificate of Excellence',
+            'subtitle': 'NAMETS STUDY HUB · EXCELLENCE',
+            'certifies_label': 'This certificate is proudly presented to',
+            'presented_label': 'for outstanding completion of',
+            'body_template': ('{name} has demonstrated exceptional diligence in '
+                              'completing {level_title} of the NAMETS Study Hub, '
+                              'awarded on {date}.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'desert_gold',
+        'name': 'Desert Gold',
+        'description': 'Warm sand paper, geometric gold border and centred crest.',
+        'design': {
+            'paper_color': '#fbf4e2', 'ink_color': '#3b2f1c', 'muted_color': '#6b5b3e',
+            'accent_color': '#8a6a1f', 'gold_color': '#c9a227', 'border_style': 'geometric',
+            'logo_position': 'top-center', 'title': 'Certificate of Achievement',
+            'subtitle': 'NAMETS STUDY HUB · GOLD STANDARD',
+            'body_template': ('This certifies that {name} has completed {level_title} '
+                              'at the NAMETS Study Hub with a recorded result of {score} '
+                              'on {date}.'),
+        },
+    },
+    {
+        'id': 'midnight_gold',
+        'name': 'Midnight & Gold',
+        'description': 'Deep night background with gold ink and a watermark crest.',
+        'design': {
+            'paper_color': '#122033', 'ink_color': '#f5ead0', 'muted_color': '#c8bfa6',
+            'accent_color': '#d4af37', 'gold_color': '#f0d98a', 'border_style': 'ornate',
+            'logo_position': 'watermark', 'title': 'Certificate of Achievement',
+            'subtitle': 'NAMETS STUDY HUB · NIGHT EDITION',
+            'certifies_label': 'Be it known that',
+            'signature_style': 'underline',
+            'body_template': ('{name} has successfully completed {level_title} of the '
+                              'NAMETS Study Hub and is awarded this certificate on {date} '
+                              'in recognition of dedicated study.'),
+        },
+    },
+    {
+        'id': 'sage_minimal',
+        'name': 'Sage Minimal',
+        'description': 'Clean minimal border, top-left crest and calm sage palette.',
+        'design': {
+            'paper_color': '#f7f8f3', 'ink_color': '#26332b', 'muted_color': '#5f6f64',
+            'accent_color': '#3f6b52', 'gold_color': '#7d9b86', 'border_style': 'minimal',
+            'logo_position': 'top-left', 'title': 'Certificate of Completion',
+            'subtitle': 'NAMETS STUDY HUB',
+            'certifies_label': 'Awarded to',
+            'presented_label': 'upon successful completion of',
+            'body_template': ('{name} completed all requirements of {level_title} in the '
+                              'NAMETS Study Hub on {date}.'),
+        },
+    },
+    {
+        'id': 'maroon_gold',
+        'name': 'Maroon & Gold',
+        'description': 'Academic maroon double border with gold accents and honour wording.',
+        'design': {
+            'paper_color': '#fdf6ee', 'ink_color': '#3a1f1f', 'muted_color': '#6d5555',
+            'accent_color': '#7b1e2b', 'gold_color': '#b98a3c', 'border_style': 'double',
+            'logo_position': 'top-center', 'title': 'Certificate of Honour',
+            'subtitle': 'NAMETS STUDY HUB · HONOURS',
+            'certifies_label': 'Presented in recognition to',
+            'presented_label': 'for distinguished completion of',
+            'body_template': ('{name} is awarded this certificate of honour for completing '
+                              '{level_title} of the NAMETS Study Hub on {date} with '
+                              'commitment and excellence.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'sapphire_modern',
+        'name': 'Sapphire Modern',
+        'description': 'Crisp blue geometric border, left crest and modern proficiency copy.',
+        'design': {
+            'paper_color': '#f4f8fc', 'ink_color': '#142a42', 'muted_color': '#50657d',
+            'accent_color': '#1f5f99', 'gold_color': '#5d8fc0', 'border_style': 'geometric',
+            'logo_position': 'top-left', 'title': 'Certificate of Proficiency',
+            'subtitle': 'NAMETS STUDY HUB · PROFICIENCY',
+            'certifies_label': 'This is to certify that',
+            'presented_label': 'has attained proficiency in',
+            'body_template': ('{name} has completed {level_title} of the NAMETS Study Hub '
+                              'with a result of {score}, issued under certificate {number} '
+                              'on {date}.'),
+        },
+    },
+    {
+        'id': 'rose_ivory',
+        'name': 'Rose Ivory',
+        'description': 'Soft ivory paper with a rose accent and ornate frame.',
+        'design': {
+            'paper_color': '#fdf5f5', 'ink_color': '#3f2730', 'muted_color': '#715a63',
+            'accent_color': '#8f3b55', 'gold_color': '#c48a9c', 'border_style': 'ornate',
+            'logo_position': 'top-center', 'title': 'Certificate of Achievement',
+            'subtitle': 'NAMETS STUDY HUB · ROSE EDITION',
+            'body_template': ('This certificate is awarded to {name} for successfully '
+                              'completing {level_title} of the NAMETS Study Hub on {date}.'),
+        },
+    },
+    {
+        'id': 'amber_geometric',
+        'name': 'Amber Geometric',
+        'description': 'Amber accent, geometric frame and mastery wording.',
+        'design': {
+            'paper_color': '#fff8ed', 'ink_color': '#3a2a18', 'muted_color': '#6f5a42',
+            'accent_color': '#a35a16', 'gold_color': '#d99a3e', 'border_style': 'geometric',
+            'logo_position': 'top-center', 'title': 'Certificate of Mastery',
+            'subtitle': 'NAMETS STUDY HUB · MASTERY',
+            'certifies_label': 'This certifies that',
+            'presented_label': 'has mastered the curriculum of',
+            'body_template': ('{name} has demonstrated mastery of {level_title} at the '
+                              'NAMETS Study Hub, achieving {score} on {date}.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'portrait_honours',
+        'name': 'Portrait Honours',
+        'description': 'Portrait-format certificate with double border for framing.',
+        'design': {
+            'orientation': 'portrait', 'paper_color': '#f7f0e4',
+            'ink_color': '#2b2a24', 'muted_color': '#66604e',
+            'accent_color': '#0f5132', 'gold_color': '#b28a3f', 'border_style': 'double',
+            'logo_position': 'top-center', 'title': 'Certificate of Honour',
+            'subtitle': 'NAMETS STUDY HUB · PORTRAIT EDITION',
+            'certifies_label': 'This certificate is presented to',
+            'presented_label': 'having completed',
+            'body_template': ('{name} has successfully completed {level_title} of the '
+                              'NAMETS Study Hub and is awarded this certificate on {date} '
+                              'in recognition of sincere effort and achievement.'),
+        },
+    },
+]
+
+
+def template_catalog():
+    """Full designs for every preset so the studio can apply them instantly."""
+    out = []
+    for preset in CERTIFICATE_TEMPLATES:
+        design = {**DEFAULT_DESIGN, **preset['design'], 'template': preset['id']}
+        out.append({
+            'id': preset['id'],
+            'name': preset['name'],
+            'description': preset['description'],
+            'swatch': {
+                'paper': design['paper_color'],
+                'accent': design['accent_color'],
+                'gold': design['gold_color'],
+                'ink': design['ink_color'],
+            },
+            'design': design,
+        })
+    return out
 
 
 class CertificateError(Exception):

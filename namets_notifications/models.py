@@ -17,6 +17,7 @@ class Notification(models.Model):
         QA           = "qa",           "❓ Q&A Question"
         GALLERY      = "gallery",      "🖼 Gallery"
         GENERAL      = "general",      "ℹ General"
+        MESSAGE      = "message",      "💬 Message"
 
         # --- Governance ---
         TASK         = "task",         "✅ Task"
@@ -76,6 +77,7 @@ class Notification(models.Model):
             "qa":           "quiz",
             "gallery":      "photo_library",
             "general":      "info",
+            "message":      "chat",
             # Governance
             "task":         "check_circle",
             "proposal":     "how_to_vote",
@@ -108,6 +110,7 @@ class Notification(models.Model):
             "qa":           "teal",
             "gallery":      "pink",
             "general":      "gray",
+            "message":      "blue",
             # Governance
             "task":         "gold",
             "proposal":     "blue",

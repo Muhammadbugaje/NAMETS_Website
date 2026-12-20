@@ -5,8 +5,8 @@ import MemoAttachments from '../../components/MemoAttachments'
 import { apiErrorMessage } from '../../lib/api'
 import { formatDateTime } from '../../lib/files'
 import {
-  ExternalRecipient, Memo, MemoPayload, MemoPriority, MemoUserBrief,
-  apiMemoAction, apiMemoCreate, apiMemoGet, apiMemoRecipients, apiMemoUpdate,
+  ExternalRecipient, Memo, MemoPayload, MemoPermissionInfo, MemoPriority, MemoUserBrief,
+  apiMemoAction, apiMemoCreate, apiMemoGet, apiMemoMeta, apiMemoRecipients, apiMemoUpdate,
 } from '../../lib/memos'
 import { MemoStatus, latestApproval, roleLabel } from './memoUi'
 
@@ -81,11 +81,34 @@ export default function MemoFormPage() {
     () => ((location.state as { notice?: string } | null)?.notice) || '',
   )
   const [busy, setBusy] = useState<'' | 'save' | 'submit'>('')
+  const [perms, setPerms] = useState<MemoPermissionInfo | null>(null)
 
   const [peopleQuery, setPeopleQuery] = useState('')
   const [people, setPeople] = useState<MemoUserBrief[]>([])
   const [peopleLoading, setPeopleLoading] = useState(false)
   const [known, setKnown] = useState<Record<number, MemoUserBrief>>({})
+
+  // Sending permissions come from the routing policy in the workspace settings.
+  useEffect(() => {
+    let alive = true
+    apiMemoMeta()
+      .then((meta) => {
+        if (!alive || !meta.permissions) return
+        setPerms(meta.permissions)
+        setForm((cur) => {
+          if (cur.kind === 'external' && !meta.permissions!.can_send_external) {
+            return { ...cur, kind: 'internal' as const }
+          }
+          if (cur.kind === 'internal' && !meta.permissions!.can_send_internal
+              && meta.permissions!.can_send_external) {
+            return { ...cur, kind: 'external' as const }
+          }
+          return cur
+        })
+      })
+      .catch(() => { if (alive) setPerms(null) })
+    return () => { alive = false }
+  }, [])
 
   // Load memo when editing; reset for /memos/new.
   useEffect(() => {
@@ -178,6 +201,15 @@ export default function MemoFormPage() {
   }
 
   function chooseKind(kind: 'internal' | 'external') {
+    if (kind === 'external' && perms && !perms.can_send_external) {
+      setError(perms.external_reason || 'Sending external memos is not permitted for your role.')
+      return
+    }
+    if (kind === 'internal' && perms && !perms.can_send_internal) {
+      setError(perms.internal_reason || 'Sending internal memos is not permitted for your role.')
+      return
+    }
+    setError('')
     setForm((cur) => {
       if (cur.kind === kind) return cur
       return {
@@ -414,12 +446,29 @@ export default function MemoFormPage() {
             </div>
           </div>
 
+          {perms && (!perms.can_send_internal || !perms.can_send_external) && (
+            <div className="memo-policy-banner" role="status">
+              <i className="fas fa-shield-halved" aria-hidden="true" />
+              <div>
+                <strong>Memo routing policy</strong>
+                {!perms.can_send_internal && (
+                  <p>Internal memos: {perms.internal_reason || 'not permitted for your role.'}</p>
+                )}
+                {!perms.can_send_external && (
+                  <p>External memos: {perms.external_reason || 'not permitted for your role.'}</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="memo-kind-picker" role="radiogroup" aria-label="Memo type">
             <button
               type="button"
               role="radio"
               aria-checked={form.kind === 'internal'}
-              className={`memo-kind-option${form.kind === 'internal' ? ' active' : ''}`}
+              disabled={Boolean(perms && !perms.can_send_internal && perms.can_send_external)}
+              className={`memo-kind-option${form.kind === 'internal' ? ' active' : ''}${
+                perms && !perms.can_send_internal ? ' is-locked' : ''}`}
               onClick={() => chooseKind('internal')}
             >
               <span className="memo-kind-icon"><i className="fas fa-building-columns" aria-hidden="true" /></span>
@@ -432,7 +481,9 @@ export default function MemoFormPage() {
               type="button"
               role="radio"
               aria-checked={form.kind === 'external'}
-              className={`memo-kind-option${form.kind === 'external' ? ' active' : ''}`}
+              disabled={Boolean(perms && !perms.can_send_external && perms.can_send_internal)}
+              className={`memo-kind-option${form.kind === 'external' ? ' active' : ''}${
+                perms && !perms.can_send_external ? ' is-locked' : ''}`}
               onClick={() => chooseKind('external')}
             >
               <span className="memo-kind-icon"><i className="fas fa-globe" aria-hidden="true" /></span>

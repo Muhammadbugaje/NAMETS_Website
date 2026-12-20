@@ -22,6 +22,8 @@ from django.conf import settings
 from django.db import models
 from django.utils import timezone
 
+from accounts.models import Office
+
 
 class Memo(models.Model):
     KIND_INTERNAL = 'internal'
@@ -256,3 +258,123 @@ class MemoAttachment(models.Model):
 
     def __str__(self):
         return f'{self.filename} ({self.memo.reference})'
+
+
+class MemoPolicy(models.Model):
+    """Workspace-wide memo sending policy (singleton).
+
+    Capability defaults decide who may open internal and external memos when
+    no route rule matches. Additional per-office route rules (below) can
+    override these defaults, restrict recipients by office/rank, or deny a
+    sender group outright.
+    """
+
+    allow_exco_internal = models.BooleanField(
+        default=True, help_text='Let Exco members send internal memos.')
+    allow_exco_external = models.BooleanField(
+        default=True, help_text='Let Exco members (without an office) send external memos.')
+    allow_office_internal = models.BooleanField(
+        default=True, help_text='Let office holders send internal memos.')
+    allow_office_external = models.BooleanField(
+        default=True, help_text='Let office holders send external memos.')
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Memo policy'
+        verbose_name_plural = 'Memo policies'
+
+    def __str__(self):
+        return 'Memo sending policy'
+
+    @classmethod
+    def current(cls):
+        obj = cls.objects.order_by('pk').first()
+        if obj is None:
+            obj = cls.objects.create()
+        return obj
+
+    def as_dict(self):
+        return {
+            'allow_exco_internal': self.allow_exco_internal,
+            'allow_exco_external': self.allow_exco_external,
+            'allow_office_internal': self.allow_office_internal,
+            'allow_office_external': self.allow_office_external,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+
+
+class MemoRouteRule(models.Model):
+    """Rank / role routing rule evaluated before the default policy.
+
+    A rule matches a sender when the sender holds ``sender_office`` (blank =
+    any office holder or Exco member) and their highest office rank is at
+    least ``sender_min_rank`` (0 = no rank requirement).
+
+    A *blanket* rule (no recipient office and rank 0) allows or denies the
+    whole memo kind for that sender group. A *scoped* rule limits or excludes
+    recipients matching ``recipient_office`` and/or ``recipient_min_rank``.
+    Lower ``priority`` numbers are evaluated first.
+    """
+
+    KIND_INTERNAL = 'internal'
+    KIND_EXTERNAL = 'external'
+    KIND_BOTH = 'both'
+    KIND_CHOICES = [
+        (KIND_INTERNAL, 'Internal memos'),
+        (KIND_EXTERNAL, 'External memos'),
+        (KIND_BOTH, 'Both kinds'),
+    ]
+
+    label = models.CharField(max_length=140)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES, default=KIND_INTERNAL)
+    sender_office = models.ForeignKey(
+        Office, null=True, blank=True, on_delete=models.CASCADE,
+        related_name='memo_rules_sent')
+    sender_min_rank = models.PositiveSmallIntegerField(default=0)
+    recipient_office = models.ForeignKey(
+        Office, null=True, blank=True, on_delete=models.CASCADE,
+        related_name='memo_rules_received')
+    recipient_min_rank = models.PositiveSmallIntegerField(default=0)
+    allow = models.BooleanField(default=True)
+    is_active = models.BooleanField(default=True)
+    priority = models.PositiveSmallIntegerField(default=10)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL, related_name='memo_rules_created')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['priority', 'id']
+        indexes = [
+            models.Index(fields=['is_active', 'kind', 'priority']),
+        ]
+
+    def __str__(self):
+        return self.label
+
+    @property
+    def is_blanket(self):
+        return self.recipient_office_id is None and self.recipient_min_rank == 0
+
+    def as_dict(self):
+        return {
+            'id': self.pk,
+            'label': self.label,
+            'kind': self.kind,
+            'kind_label': self.get_kind_display(),
+            'sender_office': self.sender_office_id,
+            'sender_office_name': self.sender_office.name if self.sender_office_id else '',
+            'sender_min_rank': self.sender_min_rank,
+            'recipient_office': self.recipient_office_id,
+            'recipient_office_name': self.recipient_office.name if self.recipient_office_id else '',
+            'recipient_min_rank': self.recipient_min_rank,
+            'allow': self.allow,
+            'is_active': self.is_active,
+            'priority': self.priority,
+            'is_blanket': self.is_blanket,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }

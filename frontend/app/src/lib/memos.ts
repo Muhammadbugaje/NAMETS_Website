@@ -142,9 +142,25 @@ export interface MemoListPayload {
   counts: MemoCounts
 }
 
+export interface MemoPermissionInfo {
+  can_send_internal: boolean
+  internal_reason: string
+  internal_restricted: boolean
+  can_send_external: boolean
+  external_reason: string
+  is_admin: boolean
+  policy: {
+    allow_exco_internal: boolean
+    allow_exco_external: boolean
+    allow_office_internal: boolean
+    allow_office_external: boolean
+  }
+}
+
 export interface MemoMetaPayload {
   counts: MemoCounts
   signatories: MemoSignatories
+  permissions?: MemoPermissionInfo
 }
 
 export interface MemoPayload {

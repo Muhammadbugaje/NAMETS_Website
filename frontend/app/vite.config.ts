@@ -62,10 +62,13 @@ export default defineConfig({
             if (/(^|\/)(react|react-dom|react-router|react-router-dom|scheduler|framer-motion|gsap)(\/|$)/.test(id)) return 'vendor'
             return undefined
           }
-          // Shared client helpers (api, cache, islam, auth, prefs) also live in
-          // the stable chunk, so lazy chunks never import from the versioned
-          // entry file.
-          if (id.includes('/src/lib/')) return 'vendor'
+          // Shared client helpers (api, cache, islam, auth, prefs) and the
+          // app chrome (DashboardShell, ExcoShell, PageLoading, EmptyState)
+          // also live in the stable chunk, so lazy chunks never import from
+          // the versioned entry file. Importing `./app.js` from a lazy chunk
+          // would load the entry a second time without its `?v=` query tag
+          // and evaluate a second copy of the app (breaking context/props).
+          if (id.includes('/src/lib/') || id.includes('/src/components/')) return 'vendor'
           return undefined
         },
       },
