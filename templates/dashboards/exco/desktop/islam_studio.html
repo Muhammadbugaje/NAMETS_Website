@@ -1,0 +1,8 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% block title %}Study Hub Studio · NAMETS EXCO{% endblock %}
+{% block topbar_title %}Study Hub Studio{% endblock %}
+{% block dash_content %}
+<div class="xw-variant xw-variant-desktop" data-variant="desktop">
+  {% include "dashboards/exco/_islam_studio.html" with variant="desktop" %}
+</div>
+{% endblock %}

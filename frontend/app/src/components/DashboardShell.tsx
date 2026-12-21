@@ -1,7 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import ExcoShell from './ExcoShell'
 import { apiDashboard, DashboardPayload } from '../lib/api'
 import { useCachedData, userCacheKey } from '../lib/cache'
 
@@ -30,11 +29,6 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
   },
 ]
 
-const STUDIO_PREFIXES = [
-  '/exco', '/islam-studio', '/settings-studio', '/executives-studio',
-  '/roles-studio', '/cbt-studio', '/memos', '/notifications', '/messages', '/tasks',
-]
-
 /**
  * NBTE-style dashboard frame: green grouped sidebar, top bar, and a light
  * content area. Wraps every signed-in page (Dashboard, Profile, Settings,
@@ -51,7 +45,6 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const navigate = useNavigate()
   const sideNavRef = useRef<HTMLElement | null>(null)
   const sideScrollRaf = useRef(0)
-  const inStudio = STUDIO_PREFIXES.some((p) => pathname.startsWith(p))
 
   // Sidebar scroll memory: stay where you were in the menu after navigating.
   useEffect(() => {
@@ -88,7 +81,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
     cacheKey,
     () => (user ? apiDashboard() : Promise.reject(new Error('signed out'))),
   )
-  const profile: Mini | null = inStudio || !user ? null : (data?.profile ?? null)
+  const profile: Mini | null = !user ? null : (data?.profile ?? null)
 
   const name = profile?.full_name || user?.email || ''
   const initials = (name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase()
@@ -100,12 +93,6 @@ export default function DashboardShell({ title, children }: { title: string; chi
   async function handleSignOut() {
     await signOut()
     navigate('/login')
-  }
-
-  // Every /exco route gets the executive studio frame; the member portal keeps
-  // its original NBTE-style dashboard.
-  if (inStudio) {
-    return <ExcoShell>{children}</ExcoShell>
   }
 
   return (

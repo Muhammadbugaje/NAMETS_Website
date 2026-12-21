@@ -1,0 +1,135 @@
+<div class="xw-page" data-exco-page="memo-form" data-memo-id="{{ memo_id }}" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow"><a href="/dashboard/memos/" style="color:inherit;text-decoration:none"><i class="fas fa-arrow-left"></i> Memos</a></span>
+      <h1 data-memo-form-title>{% if memo_id %}Edit memo{% else %}New memo{% endif %}</h1>
+      <p>{% if variant == 'mobile' %}Complete the fields and save a draft or submit for approval.{% else %}Draft the memo, choose internal or external routing, then save a draft or submit it for sign-off.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <a class="xw-btn ghost" href="/dashboard/memos/"><i class="fas fa-times"></i> Cancel</a>
+    </div>
+  </div>
+
+  <form class="xw-grid wide-left" data-memo-form autocomplete="off" onsubmit="return false">
+    <div class="xw-stack">
+      <div class="xw-alert" data-memo-form-error hidden><i class="fas fa-triangle-exclamation"></i><span></span></div>
+      <div class="xw-alert warn" data-memo-signatory-warning hidden><i class="fas fa-signature"></i><span></span></div>
+
+      <section class="xw-card">
+        <h2 class="xw-panel-title"><i class="fas fa-envelope-open-text"></i> Memo details</h2>
+        <div class="xw-stack">
+          <div class="xw-field">
+            <label>Memo kind</label>
+            <div class="xw-choice-grid">
+              <button type="button" class="xw-choice active" data-kind-choice="internal">
+                <input type="radio" name="kind" value="internal" checked>
+                <strong><i class="fas fa-building-columns"></i> Internal</strong>
+                <span>To NAMETS members or all Exco.</span>
+                <small class="xw-muted small" data-kind-reason></small>
+              </button>
+              <button type="button" class="xw-choice" data-kind-choice="external">
+                <input type="radio" name="kind" value="external">
+                <strong><i class="fas fa-globe"></i> External</strong>
+                <span>To organisations, institutions or partners.</span>
+                <small class="xw-muted small" data-kind-reason></small>
+              </button>
+            </div>
+          </div>
+          <div class="xw-field">
+            <label for="memoSubject">Subject</label>
+            <input id="memoSubject" class="xw-input" name="subject" maxlength="200" placeholder="e.g. Request for approval of 2026 orientation budget" required>
+          </div>
+          <div class="xw-field">
+            <label for="memoBody">Body</label>
+            <textarea id="memoBody" class="xw-textarea" name="body" rows="12" placeholder="Write the memo clearly. Paragraphs are preserved in the PDF." required></textarea>
+          </div>
+          <div class="xw-form-grid">
+            <div class="xw-field">
+              <label for="memoPriority">Priority</label>
+              <select id="memoPriority" class="xw-select" name="priority">
+                <option value="normal">Normal</option>
+                <option value="high">High</option>
+                <option value="urgent">Urgent</option>
+              </select>
+            </div>
+            <div class="xw-field">
+              <label>Acknowledgment</label>
+              <label class="xw-switch-row compact" style="min-height:40px">
+                <span><strong>Require receipt</strong><small>Recipients confirm they have read it.</small></span>
+                <input type="checkbox" name="requires_acknowledgment">
+                <span class="xw-switch" aria-hidden="true"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="xw-card" data-kind-internal>
+        <h2 class="xw-panel-title"><i class="fas fa-users"></i> Internal recipients</h2>
+        <div class="xw-choice-grid" style="margin-bottom:12px">
+          <button type="button" class="xw-choice active" data-visibility-choice="selected">
+            <input type="radio" name="visibility" value="selected" checked>
+            <strong>Selected members</strong><span>Pick specific people.</span>
+          </button>
+          <button type="button" class="xw-choice" data-visibility-choice="all_exco">
+            <input type="radio" name="visibility" value="all_exco">
+            <strong>All Exco</strong><span>Everyone holding an Exco office.</span>
+          </button>
+        </div>
+        <div data-visibility-all hidden class="xw-notice"><i class="fas fa-circle-info"></i> This memo will be delivered to every Exco member.</div>
+        <div data-visibility-selected>
+          <div class="xw-field">
+            <label>Chosen recipients</label>
+            <div class="xw-picked-chips" data-memo-picked><span class="xw-muted small">No recipients chosen yet.</span></div>
+          </div>
+          <div class="xw-field">
+            <label>Add recipients</label>
+            <div class="xw-search"><i class="fas fa-magnifying-glass"></i>
+              <input class="xw-input" data-recipient-search placeholder="Search members by name or email" autocomplete="off">
+            </div>
+            <div class="xw-contact-list" data-memo-recipients></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="xw-card" data-kind-external hidden>
+        <div class="xw-card-head">
+          <div><h2 class="xw-panel-title"><i class="fas fa-globe"></i> External recipients</h2>
+            <p class="xw-muted">Organisation is required. Contact details are optional.</p></div>
+          <button type="button" class="xw-btn subtle small" data-external-add><i class="fas fa-plus"></i> Add recipient</button>
+        </div>
+        <div data-external-list><p class="xw-muted small">No external recipients added yet.</p></div>
+      </section>
+
+      <section class="xw-card">
+        <h2 class="xw-panel-title"><i class="fas fa-paperclip"></i> Attachments</h2>
+        <label class="xw-dropzone">
+          <i class="fas fa-file-arrow-up"></i>
+          Choose PDF, Word, Excel or image files to attach
+          <input type="file" multiple data-memo-files>
+        </label>
+        <div class="xw-row" style="margin-top:10px" data-memo-files-list></div>
+      </section>
+    </div>
+
+    <aside class="xw-stack" style="position:sticky;top:16px">
+      <section class="xw-card">
+        <h2 class="xw-panel-title"><i class="fas fa-paper-plane"></i> Publish flow</h2>
+        <p class="xw-muted small" style="line-height:1.55;margin:0 0 12px">
+          Drafts are private to you. Submitting sends the memo to the signatories required by the routing policy
+          (Wakeel and Secretary General). Once both approve, the memo is issued to recipients and archived with a reference number.
+        </p>
+        <div class="xw-stack">
+          <button type="button" class="xw-btn ghost" data-memo-save><i class="fas fa-floppy-disk"></i> Save draft</button>
+          <button type="button" class="xw-btn primary" data-memo-save-submit><i class="fas fa-paper-plane"></i> Save &amp; submit for approval</button>
+        </div>
+      </section>
+      {% if variant == 'mobile' %}
+      <div class="xw-memo-actions-sticky">
+        <button type="button" class="xw-btn ghost" onclick="document.querySelector('[data-memo-save]').click()">Save draft</button>
+        <button type="button" class="xw-btn primary" onclick="document.querySelector('[data-memo-save-submit]').click()">Submit</button>
+      </div>
+      {% endif %}
+    </aside>
+  </form>
+</div>

@@ -1,4 +1,5 @@
 import json
+import re
 """Phase 3 — NAMETS API v1 (Django Ninja). Django stays the brain (C1/D2).
 
 Conventions:
@@ -1180,13 +1181,47 @@ _NOTIF_LINK_MAP = {
 
 
 def _notification_link(n):
-    """Where a notification should take the user (SPA route)."""
+    """Where a notification should take the user (Django dashboard / SPA)."""
     raw = (getattr(n, 'admin_link', '') or '').strip()
     if raw:
-        for prefix, target in (('/dashboard', '/dashboard'),
-                               ('/accounts/namets-exco', '/accounts/namets-exco/')):
-            if raw.startswith(prefix):
-                return target
+        path, _, query = raw.partition('?')
+        suffix = ('?' + query) if query else ''
+        base = path.rstrip('/')
+        if base.startswith('/dashboard'):
+            routes = {
+                '/dashboard/messages': '/dashboard/messages/',
+                '/dashboard/tasks': '/dashboard/tasks/',
+                '/dashboard/memos': '/dashboard/memos/',
+                '/dashboard/notifications': '/dashboard/notifications/',
+                '/dashboard/islam-studio': '/dashboard/islam-studio/',
+                '/dashboard/cbt-studio': '/dashboard/cbt-studio/',
+                '/dashboard/settings': '/dashboard/settings/',
+                '/dashboard/roles': '/dashboard/roles/',
+                '/dashboard/executives': '/dashboard/executives/',
+                '/dashboard/datahub': '/dashboard/datahub/',
+            }
+            if base == '/dashboard/inbox':
+                return '/dashboard'
+            if base in routes:
+                return routes[base] + suffix
+            if base.startswith('/dashboard/memos/'):
+                return base + '/' + suffix
+            return (base if base else '/dashboard') + ('/' if base else '') + suffix
+        if raw.startswith('/accounts/namets-exco'):
+            return '/accounts/namets-exco/'
+        for prefix, target in (
+            ('/messages', '/dashboard/messages/'),
+            ('/tasks', '/dashboard/tasks/'),
+            ('/islam-studio', '/dashboard/islam-studio/'),
+            ('/cbt-studio', '/dashboard/cbt-studio/'),
+            ('/notifications', '/dashboard/notifications/'),
+        ):
+            if base == prefix or base.startswith(prefix + '/'):
+                rest = base[len(prefix):].lstrip('/')
+                return target + rest + ('/' if rest else '') + suffix
+        if base == '/memos' or base.startswith('/memos/'):
+            rest = base[len('/memos'):].strip('/')
+            return '/dashboard/memos/' + (rest + '/' if rest else '') + suffix
         if raw.startswith('/'):
             return raw
     return _NOTIF_LINK_MAP.get(n.notification_type, '/notifications')
@@ -1228,6 +1263,210 @@ def notifications_read_all(request):
         is_read=True, read_at=timezone.now())
     _invalidate_member_caches(request.user)
     return {'ok': True, 'unread': 0}
+
+
+@api.get('/search', response=dict, auth=AUTH)
+def global_search(request, q: str = '', limit: int = 5):
+    """Permission-aware global search used by the dashboard top bar.
+
+    Every provider re-uses the same scoping rules as the page it links to, so
+    a result can never reveal a task, memo, thread, notification or office
+    the signed-in user is not allowed to see.
+    """
+    user = request.user
+    raw = (q or '').strip()
+    if len(raw) < 2:
+        return {'query': raw, 'groups': [], 'total': 0, 'min_query': 2}
+    try:
+        lim = max(1, min(int(limit or 5), 10))
+    except (TypeError, ValueError):
+        lim = 5
+    needle = raw.lower()
+    groups = []
+
+    def add_group(key, label, icon, items):
+        items = [i for i in items if i][:lim]
+        if items:
+            groups.append({'key': key, 'label': label, 'icon': icon, 'items': items})
+
+    def row(title, subtitle, url, icon, meta=''):
+        return {'title': (title or '')[:160], 'subtitle': (subtitle or '')[:220],
+                'url': url, 'icon': icon, 'meta': meta}
+
+    def clip(text, size=110):
+        text = re.sub(r'\s+', ' ', str(text or '')).strip()
+        return text if len(text) <= size else text[:size - 1].rstrip() + '…'
+
+    from django.urls import reverse
+
+    def safe_url(name):
+        try:
+            return reverse(name)
+        except Exception:
+            return ''
+
+    # ---- Pages (only the destinations this user can actually open) ----
+    try:
+        from accounts.models import OfficeAssignment
+        office_holder = OfficeAssignment.objects.filter(user=user, is_active=True).exists()
+    except Exception:
+        office_holder = False
+    pages = [
+        ('Dashboard', 'Workspace overview and quick actions', '/dashboard/', 'fa-house', True),
+        ('Notifications', 'Alerts, approvals and updates', '/dashboard/notifications/', 'fa-bell', True),
+        ('Messages', 'Direct and group conversations', '/dashboard/messages/', 'fa-comment-dots', True),
+        ('Settings', 'Appearance, rules and data tools', '/dashboard/settings/', 'fa-sliders', True),
+        ('Tasks', 'Work Desk board and assignments', '/dashboard/tasks/', 'fa-list-check',
+         _can_manage_tasks(user) or office_holder),
+        ('Memos', 'Internal and external correspondence', '/dashboard/memos/', 'fa-file-signature',
+         _can_use_memos(user)),
+        ('Roles & offices', 'Offices, holders and permissions', '/dashboard/roles/', 'fa-user-shield',
+         _can_assign_offices(user)),
+        ('Executives', 'Executive gallery by session', '/dashboard/executives/', 'fa-user-tie',
+         _can_manage_community(user)),
+        ('Study Hub Studio', 'Modules, learners and certificates', '/dashboard/islam-studio/',
+         'fa-book-quran', _can_manage_islam(user)),
+        ('CBT Studio', 'Question bank and timed tests', '/dashboard/cbt-studio/', 'fa-brain',
+         bool(user.is_superuser or _has_office_permission(user, 'academics.view_questionbank'))),
+        ('DataHub', 'Import, export and backups', '/dashboard/datahub/', 'fa-database',
+         _can_use_datahub(user)),
+    ]
+    page_items = []
+    for title, subtitle, url, icon, allowed in pages:
+        if not allowed:
+            continue
+        if needle in title.lower() or needle in subtitle.lower():
+            page_items.append(row(title, subtitle, url, icon, 'Page'))
+    add_group('pages', 'Pages', 'fa-compass', page_items)
+
+    # ---- Tasks (same visibility rule as /api/v1/tasks) ----
+    try:
+        from governance.api import _visible_base as _task_visible_base
+        from governance.models import Task  # noqa: F401
+        task_qs = (_task_visible_base(user)
+                   .filter(Q(title__icontains=raw) | Q(description__icontains=raw))
+                   .select_related('assigned_to', 'assigned_office', 'assigned_by')
+                   .order_by('-updated_at', '-id')[:lim])
+        task_items = []
+        for t in task_qs:
+            who = ((t.assigned_to.get_full_name() or '').strip() or t.assigned_to.email
+                   if t.assigned_to_id else (t.assigned_office.name if t.assigned_office_id else 'Unassigned'))
+            task_items.append(row(
+                t.title, f"{t.get_status_display()} · {t.get_priority_display()} · {who}",
+                f'/dashboard/tasks/?task={t.pk}', 'fa-list-check', 'Task'))
+        add_group('tasks', 'Tasks', 'fa-list-check', task_items)
+    except Exception:
+        pass
+
+    # ---- Memos (visibility mirrors can_view_memo) ----
+    if _can_use_memos(user):
+        try:
+            from memos.models import Memo
+            from memos.services import can_view_memo
+            memo_qs = (Memo.objects
+                       .filter(Q(subject__icontains=raw) | Q(reference__icontains=raw) |
+                               Q(body__icontains=raw))
+                       .order_by('-created_at', '-id')[:80])
+            memo_items = []
+            for m in memo_qs:
+                if len(memo_items) >= lim:
+                    break
+                if not can_view_memo(user, m):
+                    continue
+                meta = [m.reference or '', m.get_status_display()]
+                memo_items.append(row(
+                    m.subject or 'Untitled memo', ' · '.join(x for x in meta if x),
+                    f'/dashboard/memos/{m.pk}/', 'fa-file-signature', 'Memo'))
+            add_group('memos', 'Memos', 'fa-file-signature', memo_items)
+        except Exception:
+            pass
+
+    # ---- Messages (only threads this user participates in) ----
+    try:
+        from messaging.models import Message
+        msg_qs = (Message.objects
+                  .filter(conversation__participants__user=user, body__icontains=raw)
+                  .exclude(body='')
+                  .select_related('conversation', 'sender')
+                  .distinct()
+                  .order_by('-created_at', '-id')[:lim])
+        msg_items = []
+        for m in msg_qs:
+            sender = (m.sender.get_full_name() or m.sender.email) if m.sender_id else 'Someone'
+            subject = (m.conversation.subject or '').strip()
+            sub = f'{sender}' + (f' · {subject}' if subject else '')
+            msg_items.append(row(clip(m.body, 80), sub,
+                                 f'/dashboard/messages/?thread={m.conversation_id}',
+                                 'fa-comment-dots', 'Message'))
+        add_group('messages', 'Messages', 'fa-comment-dots', msg_items)
+    except Exception:
+        pass
+
+    # ---- Notifications (recipient only) ----
+    try:
+        notif_qs = (Notification.objects
+                    .filter(recipient=user)
+                    .filter(Q(title__icontains=raw) | Q(message__icontains=raw))
+                    .order_by('-created_at')[:lim])
+        notif_items = []
+        for n in notif_qs:
+            url = _notification_link(n) or '/dashboard/notifications/'
+            if not url.startswith('/dashboard'):
+                url = '/dashboard/notifications/'
+            notif_items.append(row(n.title, clip(n.message, 100), url, 'fa-bell', 'Notification'))
+        add_group('notifications', 'Notifications', 'fa-bell', notif_items)
+    except Exception:
+        pass
+
+    # ---- Study Hub modules (Islam managers only) ----
+    if _can_manage_islam(user):
+        try:
+            from islamcenter.models import IslamModule
+            mod_qs = (IslamModule.objects
+                      .filter(Q(title__icontains=raw) | Q(subtitle__icontains=raw) |
+                              Q(slug__icontains=raw))
+                      .order_by('order', 'title')[:lim])
+            mod_items = [row(
+                m.title, clip(m.subtitle or m.get_kind_display() or '', 90),
+                '/dashboard/islam-studio/?tab=content', 'fa-book-quran', 'Study Hub')
+                for m in mod_qs]
+            add_group('islam', 'Study Hub', 'fa-book-quran', mod_items)
+        except Exception:
+            pass
+
+    # ---- Offices (office assigners only) ----
+    if _can_assign_offices(user):
+        try:
+            from accounts.models import Office, office_icon_fa
+            off_qs = (Office.objects
+                      .filter(Q(name__icontains=raw) | Q(description__icontains=raw))
+                      .order_by('-is_protected', 'name')[:lim])
+            off_items = [row(
+                o.name, clip(o.description or 'Office', 100),
+                '/dashboard/roles/', office_icon_fa(o.icon), 'Office')
+                for o in off_qs]
+            add_group('offices', 'Offices', 'fa-building-columns', off_items)
+        except Exception:
+            pass
+
+    # ---- Executives (community managers only) ----
+    if _can_manage_community(user):
+        try:
+            from community.models import Executive
+            ex_qs = (Executive.objects
+                     .filter(Q(name__icontains=raw) | Q(role__icontains=raw) |
+                             Q(bio__icontains=raw))
+                     .select_related('year').order_by('display_order', 'name')[:lim])
+            ex_items = [row(
+                e.name, f'{e.role} · {e.year.year_label if e.year_id else ""}'.strip(' ·'),
+                '/dashboard/executives/', 'fa-user-tie', 'Executive')
+                for e in ex_qs]
+            add_group('executives', 'Executives', 'fa-user-tie', ex_items)
+        except Exception:
+            pass
+
+    total = sum(len(g['items']) for g in groups)
+    return {'query': raw, 'groups': groups, 'total': total}
 
 
 @api.get('/admin/tutorial-enrollments', response=dict, auth=AUTH)
@@ -2604,15 +2843,27 @@ def _dashboard_prefs(u):
 
 
 LEVELS = ('100', '200', '300', '400', '500', '600', '700')
-UI_DEFAULTS = {'theme': 'auto', 'accent': 'emerald', 'density': 'comfortable',
-               'motion': 'on', 'layout': 'rail'}
+ACCENT_PRESETS = ('emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose', 'custom')
+GOLD_PRESETS = ('gold', 'bronze', 'champagne', 'emerald', 'sapphire', 'rose', 'custom')
+UI_DEFAULTS = {'theme': 'auto', 'accent': 'emerald', 'accent_custom': '',
+               'gold': 'gold', 'gold_custom': '',
+               'density': 'comfortable', 'motion': 'on', 'layout': 'rail'}
 UI_CHOICES = {
     'theme': ('auto', 'light', 'dark'),
-    'accent': ('emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose'),
+    'accent': ACCENT_PRESETS,
+    'gold': GOLD_PRESETS,
     'density': ('comfortable', 'compact', 'roomy'),
     'motion': ('on', 'off'),
     'layout': ('rail', 'wide', 'compact'),
 }
+HEX_RE = re.compile(r'^#[0-9a-fA-F]{6}$')
+
+
+def _clean_hex(value):
+    raw = str(value or '').strip()
+    if raw and not raw.startswith('#'):
+        raw = '#' + raw
+    return raw.upper() if HEX_RE.match(raw) else ''
 
 
 def _ui_prefs(u):
@@ -2622,6 +2873,13 @@ def _ui_prefs(u):
     if st is not None:
         ui['theme'] = getattr(st, 'default_theme', 'auto') or 'auto'
         ui['accent'] = getattr(st, 'default_accent', 'emerald') or 'emerald'
+        if ui['accent'] not in ACCENT_PRESETS:
+            ui['accent'] = 'emerald'
+        ui['accent_custom'] = _clean_hex(getattr(st, 'default_accent_custom', ''))
+        ui['gold'] = getattr(st, 'default_gold', 'gold') or 'gold'
+        if ui['gold'] not in GOLD_PRESETS:
+            ui['gold'] = 'gold'
+        ui['gold_custom'] = _clean_hex(getattr(st, 'default_gold_custom', ''))
         density = getattr(st, 'default_density', 'comfortable') or 'comfortable'
         if density in UI_CHOICES['density']:
             ui['density'] = density
@@ -2635,6 +2893,16 @@ def _ui_prefs(u):
     for key, value in saved.items():
         if key in UI_CHOICES and value in UI_CHOICES[key]:
             ui[key] = value
+        elif key in ('accent_custom', 'gold_custom'):
+            cleaned = _clean_hex(value)
+            if cleaned:
+                ui[key] = cleaned
+    # Custom presets always fall back to a usable default hex so the UI never
+    # renders an empty custom palette.
+    if ui['accent'] == 'custom' and not ui.get('accent_custom'):
+        ui['accent_custom'] = '#166E4E'
+    if ui['gold'] == 'custom' and not ui.get('gold_custom'):
+        ui['gold_custom'] = '#C8A951'
     return ui
 PROFILE_REQUIRED = (
     ('department', 'Department'), ('level', 'Level'), ('gender', 'Gender'),
@@ -2987,11 +3255,24 @@ def save_settings(request):
                 value = str(payload['ui'][key])
                 if value in UI_CHOICES[key]:
                     ui[key] = value
+        for key in ('accent_custom', 'gold_custom'):
+            if key in payload['ui']:
+                cleaned = _clean_hex(payload['ui'][key])
+                if cleaned:
+                    ui[key] = cleaned
+                else:
+                    ui.pop(key, None)
+        # Never store a custom preset without a colour; fall back to presets.
+        if ui.get('accent') == 'custom' and not ui.get('accent_custom'):
+            ui['accent'] = 'emerald'
+        if ui.get('gold') == 'custom' and not ui.get('gold_custom'):
+            ui['gold'] = 'gold'
         prefs['ui'] = ui
     u.prefs = prefs
     u.save(update_fields=['prefs'])
     _invalidate_member_caches(request.user)
     return {'saved': True, 'prefs': prefs, 'ui': _ui_prefs(u),
+            'ui_options': UI_CHOICES,
             'dashboard_sections': _dashboard_prefs(u),
             'notifications': prefs.get('notifications', {})}
 def _dt(v):
@@ -4780,7 +5061,7 @@ def admin_roles(request):
             effective |= {f'{p.content_type.app_label}.{p.codename}'
                           for p in office.linked_group.permissions.all()}
         offices.append({
-            'id': office.pk, 'name': office.name, 'icon': office.icon,
+            'id': office.pk, 'name': office.name, 'icon': office.icon_fa,
             'description': office.description, 'duties': office.duties,
             'is_protected': office.is_protected,
             'is_custom_dashboard': office.is_custom_dashboard,
@@ -4811,7 +5092,9 @@ def admin_roles(request):
 
 # ---- organization settings ------------------------------------------------
 SITE_SETTING_FIELDS = (
-    'default_theme', 'default_accent', 'default_density', 'default_motion',
+    'default_theme', 'default_accent', 'default_accent_custom',
+    'default_gold', 'default_gold_custom',
+    'default_density', 'default_motion',
     'default_layout', 'site_name', 'site_tagline', 'support_email',
     'islamic_pattern', 'show_bismillah',
     'tutor_applications_open', 'membership_applications_open',
@@ -4863,9 +5146,14 @@ def admin_site_settings_save(request):
                 pass
         elif field == 'default_theme' and value in ('auto', 'light', 'dark'):
             st.default_theme = value
-        elif field == 'default_accent' and value in (
-                'emerald', 'gold', 'sapphire', 'teal', 'violet', 'rose'):
+        elif field == 'default_accent' and value in ACCENT_PRESETS:
             st.default_accent = value
+        elif field == 'default_accent_custom':
+            st.default_accent_custom = _clean_hex(value)
+        elif field == 'default_gold' and value in GOLD_PRESETS:
+            st.default_gold = value
+        elif field == 'default_gold_custom':
+            st.default_gold_custom = _clean_hex(value)
         elif field == 'default_density' and value in ('comfortable', 'compact', 'roomy'):
             st.default_density = value
         elif field == 'default_motion' and value in ('on', 'off'):
@@ -4947,7 +5235,7 @@ def _office_brief_rows():
     from accounts.models import Office
     return [
         {'id': o.pk, 'name': o.name, 'rank': int(o.rank or 0),
-         'icon': o.icon, 'is_protected': o.is_protected}
+         'icon': o.icon_fa, 'is_protected': o.is_protected}
         for o in Office.objects.order_by('-rank', 'name')
     ]
 

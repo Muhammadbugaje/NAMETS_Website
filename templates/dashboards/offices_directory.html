@@ -12,7 +12,7 @@
         {% for office in offices %}
         <div class="office-card-directory">
             <div class="office-card-header">
-                <span class="office-icon">{{ office.icon }}</span>
+                <span class="office-icon"><i class="fas {{ office.icon_fa }}" aria-hidden="true"></i></span>
                 <h3>{{ office.name }}</h3>
                 {% if office.is_protected %}
                     <span class="protected-badge">Protected</span>

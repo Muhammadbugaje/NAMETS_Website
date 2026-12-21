@@ -1,0 +1,48 @@
+<div class="xw-page" data-exco-page="datahub" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Super administration</span>
+      <h1>DataHub</h1>
+      <p>{% if variant == 'mobile' %}Export ZIP archives and move core tables with spreadsheet jobs.{% else %}Export whole categories as one ZIP archive or preview an archive import row by row. Dataset tools add per-table CSV export and previewed imports for every core table.{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="xw-grid cols-2">
+    <form method="post" action="{% url 'dashboards:datahub_export' %}">
+      {% csrf_token %}
+      <section class="xw-card" style="height:100%">
+        <h2 class="xw-panel-title"><i class="fas fa-file-export"></i> Export ZIP archive</h2>
+        <p class="xw-muted" style="font-size:.84rem;line-height:1.55">Tick the categories to include, then download one ZIP (manifest + JSON tables). Passwords are never exported. Images and documents are included under <b>media/</b> and restored on import (up to 25 MB).</p>
+        <div class="xw-datahub-grid" style="margin:12px 0">
+          {% for key, label, icon, total in categories %}
+          <label class="xw-dataset-card">
+            <input type="checkbox" name="category" value="{{ key }}">
+            <span><strong><i class="{{ icon }}"></i> {{ label }}</strong><span>{{ total }} rows</span></span>
+          </label>
+          {% endfor %}
+        </div>
+        <button type="submit" class="xw-btn primary"><i class="fas fa-download"></i> Download ZIP archive</button>
+        <p class="xw-muted small" style="margin-top:10px">Tip: export related categories together (e.g. Courses &amp; exams + Exam results) so imports link up cleanly.</p>
+      </section>
+    </form>
+
+    <form method="post" action="{% url 'dashboards:datahub_import_preview' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      <section class="xw-card" style="height:100%">
+        <h2 class="xw-panel-title"><i class="fas fa-file-import"></i> Import ZIP archive</h2>
+        <p class="xw-muted" style="font-size:.84rem;line-height:1.55">Upload a NAMETS DataHub ZIP. You will see a preview first — every row is classified as <b>new</b>, <b>update</b>, <b>unchanged</b> or <b>conflict</b>. Nothing is written until you confirm.</p>
+        <label class="xw-dropzone" style="margin:12px 0">
+          <i class="fas fa-file-zipper"></i>
+          Choose a .zip archive (max 50 MB)
+          <input type="file" name="archive" accept=".zip" required>
+        </label>
+        <button type="submit" class="xw-btn gold"><i class="fas fa-eye"></i> Preview import</button>
+        <p class="xw-muted small" style="margin-top:10px">Conflicts (same identity, different record) are always skipped — never overwritten silently.</p>
+      </section>
+    </form>
+  </div>
+
+  <div style="margin-top:18px" data-dataset-tools>
+    <div class="xw-skeleton" style="height:220px"></div>
+  </div>
+</div>

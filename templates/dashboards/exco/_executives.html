@@ -1,0 +1,28 @@
+<div class="xw-page" data-exco-page="executives" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Community</span>
+      <h1>Executives</h1>
+      <p>{% if variant == 'mobile' %}Manage the public executive gallery by session.{% else %}Manage the executive gallery shown on the public site: portraits, bios, manifestos and contributions grouped by session year.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <button type="button" class="xw-btn primary" data-exec-new><i class="fas fa-plus"></i> New executive</button>
+    </div>
+  </div>
+  <div class="xw-toolbar">
+    <button type="button" class="xw-picker-trigger" data-exec-year-picker aria-haspopup="dialog" aria-label="Choose session year">
+      <span class="ico"><i class="fas fa-calendar-days"></i></span>
+      <span class="txt"><small>Session</small><strong data-exec-year-label>All years</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="xw-search" style="max-width:280px;margin-left:auto"><i class="fas fa-magnifying-glass"></i>
+      <input class="xw-input" data-exec-search placeholder="Search executives" autocomplete="off">
+    </div>
+  </div>
+  <div class="xw-row" style="margin-bottom:10px"><span class="xw-badge muted" data-exec-count>Executives</span></div>
+  <div class="xw-exec-grid" data-exec-grid>
+    <div class="xw-skeleton" style="height:190px"></div>
+    <div class="xw-skeleton" style="height:190px"></div>
+    <div class="xw-skeleton" style="height:190px"></div>
+  </div>
+</div>

@@ -1,11 +1,8 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ExcoProfileProvider } from './lib/excoProfile'
 import Dashboard from './pages/Dashboard'
-import Notifications from './pages/Notifications'
-import Settings from './pages/Settings'
-import ExcoExecutives from './pages/ExcoExecutives'
 import Guide from './pages/Guide'
 import { AuthProvider } from './lib/auth'
 import { registerOfflineWorker } from './lib/offline'
@@ -68,18 +65,45 @@ const MemorizePage = lazy(() => import('./pages/islam/Memorize'))
 const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.ModulePage })))
 const UnitPage = lazy(() => import('./pages/islam/UnitPage').then((m) => ({ default: m.UnitPage })))
 const Sources = lazy(() => import('./pages/islam/Sources'))
-const ExcoIslam = lazy(() => import('./pages/ExcoIslam'))
-const CbtStudio = lazy(() => import('./pages/CbtStudio'))
 const TutorCbt = lazy(() => import('./pages/TutorCbt'))
-const ExcoRoles = lazy(() => import('./pages/ExcoRoles'))
-const ExcoSettings = lazy(() => import('./pages/ExcoSettings'))
-const MemoListPage = lazy(() => import('./pages/memos/MemoListPage'))
-const MemoFormPage = lazy(() => import('./pages/memos/MemoFormPage'))
-const MemoDetailPage = lazy(() => import('./pages/memos/MemoDetailPage'))
-const ExcoHome = lazy(() => import('./pages/ExcoHome'))
-const MessagesPage = lazy(() => import('./pages/MessagesPage'))
-const TasksPage = lazy(() => import('./pages/TasksPage'))
-const StudyHubStudio = lazy(() => import('./pages/StudyHubStudio'))
+/**
+ * Former React studio routes now live inside the single legacy Django Exco
+ * workspace at /dashboard/. Any stale SPA link or bookmark does a full-page
+ * hand-off so there is exactly one executive dashboard.
+ */
+function studioTarget(pathname: string): string {
+  const base = pathname.replace(/\/+$/, '') || '/'
+  if (base === '/exco') return '/dashboard/'
+  if (base === '/notifications') return '/dashboard/notifications/'
+  if (base === '/messages') return '/dashboard/messages/'
+  if (base === '/tasks') return '/dashboard/tasks/'
+  if (base === '/settings' || base === '/settings-studio') return '/dashboard/settings/'
+  if (base === '/islam-studio') return '/dashboard/islam-studio/'
+  if (base === '/islam-studio/studyhub') return '/dashboard/islam-studio/?tab=studyhub'
+  if (base.startsWith('/islam-studio/')) return '/dashboard/islam-studio/'
+  if (base === '/executives-studio') return '/dashboard/executives/'
+  if (base === '/roles-studio') return '/dashboard/roles/'
+  if (base === '/cbt-studio') return '/dashboard/cbt-studio/'
+  if (base === '/memos') return '/dashboard/memos/'
+  if (base === '/memos/new') return '/dashboard/memos/new/'
+  const memo = base.match(/^\/memos\/([^/]+)(\/edit)?$/)
+  if (memo) return `/dashboard/memos/${memo[1]}${memo[2] || ''}/`
+  return '/dashboard/'
+}
+
+function StudioRedirect() {
+  const { pathname, search, hash } = useLocation()
+  useEffect(() => {
+    const target = studioTarget(pathname)
+    let url = target
+    if (search) {
+      url += (url.includes('?') ? '&' : '?') + search.replace(/^\?/, '')
+    }
+    window.location.replace(url + hash)
+  }, [pathname, search, hash])
+  return <PageLoading label="Opening the NAMETS dashboard…" />
+}
+
 export default function App() {
   useEffect(() => {
     // Offline recitation cache + in-page prayer/reminder notifications.
@@ -117,23 +141,29 @@ export default function App() {
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
         <Route path="/profile" element={<Profile />} />
-        <Route path="/memos" element={<MemoListPage />} />
-        <Route path="/memos/new" element={<MemoFormPage />} />
-        <Route path="/memos/:id" element={<MemoDetailPage />} />
-        <Route path="/memos/:id/edit" element={<MemoFormPage />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
-        <Route path="/notifications" element={<Notifications />} />
-        <Route path="/settings" element={<Settings />} />
-        <Route path="/exco" element={<ExcoHome />} />
-        <Route path="/messages" element={<MessagesPage />} />
-        <Route path="/tasks" element={<TasksPage />} />
-        <Route path="/islam-studio" element={<ExcoIslam />} />
-        <Route path="/islam-studio/studyhub" element={<StudyHubStudio />} />
-        <Route path="/settings-studio" element={<ExcoSettings />} />
-        <Route path="/executives-studio" element={<ExcoExecutives />} />
-        <Route path="/roles-studio" element={<ExcoRoles />} />
-        <Route path="/cbt-studio" element={<CbtStudio />} />
+        {/* Exco workspace lives only inside the Django /dashboard/ shell. */}
+        <Route path="/memos" element={<StudioRedirect />} />
+        <Route path="/memos/*" element={<StudioRedirect />} />
+        <Route path="/notifications" element={<StudioRedirect />} />
+        <Route path="/settings" element={<StudioRedirect />} />
+        <Route path="/exco" element={<StudioRedirect />} />
+        <Route path="/exco/*" element={<StudioRedirect />} />
+        <Route path="/messages" element={<StudioRedirect />} />
+        <Route path="/messages/*" element={<StudioRedirect />} />
+        <Route path="/tasks" element={<StudioRedirect />} />
+        <Route path="/tasks/*" element={<StudioRedirect />} />
+        <Route path="/islam-studio" element={<StudioRedirect />} />
+        <Route path="/islam-studio/*" element={<StudioRedirect />} />
+        <Route path="/settings-studio" element={<StudioRedirect />} />
+        <Route path="/settings-studio/*" element={<StudioRedirect />} />
+        <Route path="/executives-studio" element={<StudioRedirect />} />
+        <Route path="/executives-studio/*" element={<StudioRedirect />} />
+        <Route path="/roles-studio" element={<StudioRedirect />} />
+        <Route path="/roles-studio/*" element={<StudioRedirect />} />
+        <Route path="/cbt-studio" element={<StudioRedirect />} />
+        <Route path="/cbt-studio/*" element={<StudioRedirect />} />
         <Route path="/tutor/cbt" element={<TutorCbt />} />
         <Route path="/guide" element={<Guide />} />
         <Route path="/about" element={<About />} />

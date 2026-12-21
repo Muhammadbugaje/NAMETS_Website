@@ -1,0 +1,33 @@
+<div class="xw-page" data-exco-page="notifications" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Inbox</span>
+      <h1>Notifications</h1>
+      <p>{% if variant == 'mobile' %}Tap a notification to open it. Unread items are highlighted.{% else %}Announcements, events, approvals and messages that need your attention.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <button type="button" class="xw-btn subtle" data-notif-mark-all><i class="fas fa-check-double"></i> Mark all read</button>
+    </div>
+  </div>
+  <div class="xw-stat-grid" data-notif-stats></div>
+  <div class="xw-toolbar">
+    <button type="button" class="xw-picker-trigger" data-notif-picker aria-haspopup="dialog" aria-label="Filter notifications by read state">
+      <span class="ico"><i class="fas fa-inbox" data-notif-trigger-icon></i></span>
+      <span class="txt"><small>Show</small><strong data-notif-trigger-label>All notifications</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <button type="button" class="xw-picker-trigger" data-notif-type-picker aria-haspopup="dialog" aria-label="Filter notifications by type" style="margin-left:auto">
+      <span class="ico"><i class="fas fa-filter" data-notif-type-trigger-icon></i></span>
+      <span class="txt"><small>Type</small><strong data-notif-type-trigger-label>All types</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+  </div>
+  <div class="xw-notif-list" data-notif-list>
+    <div class="xw-skeleton" style="height:74px"></div>
+    <div class="xw-skeleton" style="height:74px"></div>
+    <div class="xw-skeleton" style="height:74px"></div>
+  </div>
+  <div class="xw-row" style="justify-content:center;margin-top:14px">
+    <button type="button" class="xw-btn ghost" data-notif-more hidden>Load more</button>
+  </div>
+</div>

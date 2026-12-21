@@ -1,0 +1,23 @@
+<div class="xw-page" data-exco-page="memo-detail" data-memo-id="{{ memo_id }}" data-variant="{{ variant }}">
+  <div class="xw-head" data-memo-head>
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Memo</span>
+      <h1>Loading memo…</h1>
+    </div>
+  </div>
+  <div class="xw-alert" data-memo-feedback hidden><i class="fas fa-circle-info"></i><span></span></div>
+  <div class="xw-grid wide-left" data-memo-detail>
+    <div class="xw-stack">
+      <div class="xw-skeleton" style="height:220px" data-memo-loading></div>
+      <div data-memo-body></div>
+    </div>
+    <aside class="xw-stack">
+      <div data-memo-actions class="xw-memo-actions"></div>
+      <section class="xw-card">
+        <h2 class="xw-panel-title"><i class="fas fa-circle-info"></i> Details</h2>
+        <div data-memo-meta></div>
+      </section>
+      <div data-memo-approvals></div>
+    </aside>
+  </div>
+</div>

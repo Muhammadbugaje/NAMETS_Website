@@ -1,0 +1,19 @@
+<div class="xw-page" data-exco-page="roles" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Governance</span>
+      <h1>Roles &amp; offices</h1>
+      <p>{% if variant == 'mobile' %}{% else %}Every office, its rank, linked permissions and current holders. Ranks drive memo routing rules.{% endif %}</p>
+    </div>
+  </div>
+  <div class="xw-stat-grid" data-role-stats></div>
+  <div class="xw-toolbar">
+    <div class="xw-search"><i class="fas fa-magnifying-glass"></i>
+      <input class="xw-input" data-role-search placeholder="Search offices, descriptions or holders" autocomplete="off">
+    </div>
+  </div>
+  <div class="xw-grid cols-2" data-roles-wrap>
+    <div class="xw-skeleton" style="height:180px"></div>
+    <div class="xw-skeleton" style="height:180px"></div>
+  </div>
+</div>

@@ -118,7 +118,7 @@ function UserMenu({ profile, email, onSignOut }: {
             {isAdmin && <Link to="/admin/members" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>Manage Members</span></Link>}
             {isAdmin && <Link to="/admin/tutorials" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="book" /></span><span>Tutorial Rosters</span></Link>}
             {isAdmin && <Link to="/admin/data" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="data" /></span><span>Data Centre</span></Link>}
-            {isExco && <a href="/accounts/namets-exco/" className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="building" /></span><span>NAMETS Exco Panel</span></a>}
+            {isExco && <a href="/dashboard/" className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="building" /></span><span>NAMETS Exco Dashboard</span></a>}
           </nav>
           <div className="user-pop-footer">
             <button type="button" className="user-pop-signout" onClick={() => { close(); onSignOut() }}>
@@ -298,16 +298,9 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
 
-  // The Exco studio is an app surface: it does not need the marketing header,
-  // footer or catalogue prefetch. Keep its first paint focused on the studio.
-  const inStudio = [
-    '/exco', '/islam-studio', '/settings-studio', '/executives-studio',
-    '/roles-studio', '/cbt-studio', '/memos', '/notifications', '/messages', '/tasks',
-  ].some((p) => pathname.startsWith(p))
-
   // Lightweight identity for the avatar menu (name, completeness, admin flags).
   useEffect(() => {
-    if (!user || inStudio) { setProfileMini(null); return }
+    if (!user) { setProfileMini(null); return }
     let alive = true
     apiWorkspaceProfile()
       .then((d) => {
@@ -317,14 +310,13 @@ export default function Layout({ children }: { children: ReactNode }) {
       })
       .catch(() => {})
     return () => { alive = false }
-  }, [user, inStudio])
+  }, [user])
 
   // After first paint, warm every main page so navigation is instant.
   useEffect(() => {
-    if (inStudio) return
     prefetchWhenIdle(Object.values(PREFETCH).map(
       (t) => () => prefetch(t.key, t.load)))
-  }, [inStudio])
+  }, [])
 
   // Remember where the reader was on every URL; browser Back/Forward
   // (POP) returns to that exact spot, fresh navigations land at the top,
@@ -431,17 +423,10 @@ export default function Layout({ children }: { children: ReactNode }) {
     }
   }, [drawer])
 
-  // The Exco studio is an app surface: hide the marketing header/footer and
-  // let the shell own the full viewport.
-  useEffect(() => {
-    document.body.classList.toggle('in-studio', inStudio)
-    return () => { document.body.classList.remove('in-studio') }
-  }, [inStudio])
-
   // Signed-in appearance follows the account; guests keep their local choice.
   // Uses the shared user settings cache: paint at once, refetch only when old.
   useEffect(() => {
-    if (!ready || !user || inStudio) return
+    if (!ready || !user) return
     const key = userCacheKey(user.email, 'settings')
     const cached = readCache<SettingsPayload>(key)
     if (cached?.ui) applyUiPrefs(cached.ui)
@@ -451,20 +436,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       writeCache(key, s)
       applyUiPrefs(s.ui)
     }).catch(() => {})
-  }, [ready, user, inStudio])
-
-  // Studio routes are a self-contained app: skip the marketing chrome (and its
-  // notification/settings requests) so the workspace paints immediately.
-  if (inStudio) {
-    return (
-      <>
-        <TopLoader />
-        <main className="main-content">
-          <div className="container container-wide"><RouteFade pathname={pathname}>{children}</RouteFade></div>
-        </main>
-      </>
-    )
-  }
+  }, [ready, user])
 
   return (
     <>

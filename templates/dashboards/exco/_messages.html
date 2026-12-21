@@ -1,0 +1,44 @@
+<div class="xw-page" data-exco-page="messages" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Communications</span>
+      <h1>Messages</h1>
+      <p>{% if variant == 'mobile' %}Tap a conversation to reply. Attach files straight from your phone.{% else %}Direct messages and group threads for Exco and office holders. Messages sync instantly across devices.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <button type="button" class="xw-btn primary" data-new-thread><i class="fas fa-pen"></i> New conversation</button>
+    </div>
+  </div>
+  <div class="xw-msg-shell">
+    <aside class="xw-thread-pane">
+      <div class="xw-thread-pane-head">
+        <div><strong>Conversations</strong><small>Exco, offices and members</small></div>
+      </div>
+      <div class="xw-thread-search">
+        <div class="xw-search"><i class="fas fa-magnifying-glass"></i>
+          <input class="xw-input" data-thread-search placeholder="Search conversations" autocomplete="off">
+        </div>
+      </div>
+      <div class="xw-thread-list" data-thread-list>
+        <div class="xw-skeleton" style="height:64px;margin:6px 8px"></div>
+        <div class="xw-skeleton" style="height:64px;margin:6px 8px"></div>
+        <div class="xw-skeleton" style="height:64px;margin:6px 8px"></div>
+      </div>
+    </aside>
+    <section class="xw-conv-pane" data-conversation>
+      <header class="xw-conv-head" data-conv-head></header>
+      <div class="xw-msg-scroll" data-msg-scroll></div>
+      <form class="xw-composer" data-composer autocomplete="off">
+        <div class="xw-composer-files" data-msg-file-strip></div>
+        <div class="xw-composer-row">
+          <label class="xw-icon-btn" title="Attach files">
+            <i class="fas fa-paperclip"></i>
+            <input type="file" multiple data-msg-files hidden>
+          </label>
+          <textarea data-msg-input rows="1" placeholder="Write a message…" aria-label="Message"></textarea>
+          <button class="xw-send-btn" type="submit" data-msg-send aria-label="Send message"><i class="fas fa-paper-plane"></i></button>
+        </div>
+      </form>
+    </section>
+  </div>
+</div>

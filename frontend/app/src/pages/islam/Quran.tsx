@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { readCache, useCachedData, writeCache } from '../../lib/cache'
-import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition, type SurahDetail } from '../../lib/islam'
+import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition, type Surah, type SurahDetail } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import { cachedAudioCount, downloadAyahsAudio, uncachedAudioUrls } from '../../lib/offline'
 import Icon from './Icon'
@@ -414,7 +414,6 @@ export function QuranReader() {
   }, [prefs.theme])
 
   /* ----- translation / tafsir state ----- */
-  const [railQuery, setRailQuery] = useState('')
   const [highlight, setHighlight] = useState<number | null>(null)
   const TRANSLATION_KEY = 'islam:translation'
   const TAFSIR_KEY = 'islam:tafsir'
@@ -657,8 +656,40 @@ export function QuranReader() {
   // Double-page spreads only make sense on wide screens; phones always
   // show a single page.
   const effectiveSpread = bookSpread && isWide
-  const [railOpen, setRailOpen] = useState(false)
-  const [railScrollPct, setRailScrollPct] = useState(0)
+  /* Glassy modal surah picker (replaces the old horizontal rail/ribbon) */
+  const [surahPickerOpen, setSurahPickerOpen] = useState(false)
+  const [surahQuery, setSurahQuery] = useState('')
+  const [surahCursor, setSurahCursor] = useState(0)
+  const surahPickerInputRef = useRef<HTMLInputElement | null>(null)
+  const surahPickerListRef = useRef<HTMLDivElement | null>(null)
+  const surahPickerReturnFocus = useRef<HTMLElement | null>(null)
+  const surahList = useMemo(() => (surahs.data?.results ?? []) as Surah[], [surahs.data])
+  const filteredSurahs = useMemo(() => {
+    const q = surahQuery.trim().toLowerCase()
+    if (!q) return surahList
+    return surahList.filter((s) => (
+      String(s.number) === q ||
+      s.name_en.toLowerCase().includes(q) ||
+      s.name_translit.toLowerCase().includes(q) ||
+      s.name_ar.includes(surahQuery.trim())
+    ))
+  }, [surahList, surahQuery])
+  const openSurahPicker = useCallback(() => {
+    surahPickerReturnFocus.current = (document.activeElement as HTMLElement) || null
+    setSurahQuery('')
+    const idx = surahList.findIndex((s) => s.number === number)
+    setSurahCursor(idx < 0 ? 0 : idx)
+    setSurahPickerOpen(true)
+  }, [surahList, number])
+  const closeSurahPicker = useCallback(() => {
+    setSurahPickerOpen(false)
+    const prev = surahPickerReturnFocus.current
+    if (prev && prev.focus) { try { prev.focus() } catch { /* ignore */ } }
+  }, [])
+  const goToSurah = useCallback((n: number) => {
+    setSurahPickerOpen(false)
+    if (n !== number) navigate(`/islam/quran/${n}`)
+  }, [navigate, number])
   const bookInitSurah = useRef(0)
   useEffect(() => {
     try { localStorage.setItem('namets:quran-book-spread', bookSpread ? '1' : '0') } catch { /* ignore */ }
@@ -1248,49 +1279,54 @@ export function QuranReader() {
     document.querySelector(`[data-ayah="${nowPlaying}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [nowPlaying, paused])
 
-  const railListRef = useRef<HTMLDivElement | null>(null)
-
-  // Surah rail memory: the current surah is always scrolled into view
-  // (when you switch surah or reopen the dock); otherwise the saved
-  // list position is restored.
-  const prevSurahRef = useRef(number)
-  const centreRailActive = useCallback((smooth = false) => {
-    const el = railListRef.current
-    if (!el) return
-    const active = el.querySelector<HTMLElement>('.quran-rail-item.is-active')
-    if (!active) return
-    const horizontal = el.scrollWidth > el.clientWidth + 4
-    if (horizontal) {
-      const target = active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2
-      el.scrollTo({ left: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' })
-      const max = el.scrollWidth - el.clientWidth
-      if (max > 4) setRailScrollPct(Math.round((Math.max(0, target) / max) * 100))
-    } else {
-      const target = active.offsetTop - (el.clientHeight - active.offsetHeight) / 2
-      el.scrollTo({ top: Math.max(0, target), behavior: smooth ? 'smooth' : 'auto' })
-    }
-  }, [])
-
+  /* Surah picker: focus + scroll-lock + Esc */
   useEffect(() => {
-    const el = railListRef.current
-    if (!el) return
-    const surahChanged = prevSurahRef.current !== number
-    prevSurahRef.current = number
-    if (surahChanged || railOpen) { centreRailActive(railOpen); return }
-    try {
-      const saved = parseInt(localStorage.getItem('namets:quran-rail-scroll') || '', 10)
-      if (!Number.isNaN(saved) && saved > 0) { el.scrollTop = saved; return }
-    } catch { /* ignore */ }
-    centreRailActive()
-  }, [surahs.data, number, railOpen, centreRailActive])
+    if (!surahPickerOpen) return
+    const t = window.setTimeout(() => {
+      surahPickerInputRef.current?.focus()
+      surahPickerListRef.current
+        ?.querySelector<HTMLElement>('.quran-picker-opt.is-active')
+        ?.scrollIntoView({ block: 'center' })
+    }, 90)
+    const prevOverflow = document.documentElement.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSurahPicker() }
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      window.clearTimeout(t)
+      document.removeEventListener('keydown', onKey, true)
+      document.documentElement.style.overflow = prevOverflow
+    }
+  }, [surahPickerOpen, closeSurahPicker])
 
-  function rememberRailScroll() {
-    const el = railListRef.current
-    if (!el) return
-    try { localStorage.setItem('namets:quran-rail-scroll', String(el.scrollTop)) } catch { /* ignore */ }
-    const max = el.scrollWidth - el.clientWidth
-    if (max > 4) setRailScrollPct(Math.round((el.scrollLeft / max) * 100))
-  }
+  /* Surah picker: arrow / enter navigation */
+  useEffect(() => {
+    if (!surahPickerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!filteredSurahs.length) return
+      const target = e.target as HTMLElement | null
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault()
+        setSurahCursor((c) => {
+          const next = e.key === 'ArrowDown'
+            ? (c + 1) % filteredSurahs.length
+            : (c - 1 + filteredSurahs.length) % filteredSurahs.length
+          requestAnimationFrame(() => {
+            surahPickerListRef.current?.querySelectorAll<HTMLElement>('.quran-picker-opt')[next]
+              ?.scrollIntoView({ block: 'nearest' })
+          })
+          return next
+        })
+      } else if (e.key === 'Enter' && target && target.tagName === 'INPUT') {
+        const pick = filteredSurahs[Math.min(surahCursor, filteredSurahs.length - 1)] || filteredSurahs[0]
+        if (pick) { e.preventDefault(); goToSurah(pick.number) }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [surahPickerOpen, filteredSurahs, surahCursor, goToSurah])
 
   const [isFs, setIsFs] = useState(false)
   const [immersiveFallback, setImmersiveFallback] = useState(false)
@@ -1658,53 +1694,69 @@ export function QuranReader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nowPlaying, resumePos, number, playback.fromAyah, playback.toAyah, ayahList.length])
 
-  const railAside = (
-<aside className={`quran-rail${prefs.style === 'book' && effectiveSpread ? ' quran-rail-dock' : ''}${railOpen ? ' is-open' : ''}`} aria-label="Surah list">
-        <button type="button" className="quran-rail-slim-toggle" onClick={() => setRailOpen(true)}
-                aria-label="Open the surah list" title="Surahs">
-          <span className="quran-rail-slim-lines" aria-hidden="true">☰</span>
-          <span className="quran-rail-slim-num">{number}</span>
-          <span className="quran-rail-slim-name">{detail.data?.name_translit || `Surah ${number}`}</span>
-        </button>
-        <div className="quran-rail-title">
-          <strong>Surahs</strong>
-          <span className="quran-rail-count">{(surahs.data?.results ?? []).filter((s: any) => !railQuery || (s.name_translit || '').toLowerCase().includes(railQuery.toLowerCase()) || (s.name_en || '').toLowerCase().includes(railQuery.toLowerCase())).length} of 114</span>
-          <button type="button" className="quran-rail-close" onClick={() => setRailOpen(false)} aria-label="Close surah list">
+  const surahPicker = surahPickerOpen ? createPortal(
+    <div className="quran-picker-overlay" role="presentation"
+         onClick={(e) => { if (e.target === e.currentTarget) closeSurahPicker() }}>
+      <div className="quran-picker" role="dialog" aria-modal="true" aria-label="Choose a surah">
+        <div className="quran-picker-head">
+          <div className="quran-picker-head-txt">
+            <span className="quran-picker-ico"><Icon name="book-open" size={18} /></span>
+            <div>
+              <span className="quran-picker-eyebrow">Al-Qur'an · 114 surahs</span>
+              <h3>Choose a surah</h3>
+            </div>
+          </div>
+          <button type="button" className="quran-picker-close" onClick={closeSurahPicker} aria-label="Close surah picker">
             <Icon name="close" size={16} />
           </button>
         </div>
-        <div className="quran-rail-head">
-          <label className="islam-input" style={{ height: 38 }}>
-            <Icon name="search" size={15} />
-            <input
-              value={railQuery || ''} onChange={(e) => setRailQuery(e.target.value)}
-              placeholder="Find a surah…" aria-label="Find a surah" />
-          </label>
+        <div className="quran-picker-search">
+          <Icon name="search" size={15} />
+          <input ref={surahPickerInputRef} type="search" value={surahQuery}
+                 onChange={(e) => { setSurahQuery(e.target.value); setSurahCursor(0) }}
+                 placeholder="Search by name, translation or number…"
+                 aria-label="Search surahs" autoComplete="off" spellCheck={false} />
+          {surahQuery && (
+            <button type="button" className="quran-picker-clear"
+                    onClick={() => { setSurahQuery(''); setSurahCursor(0); surahPickerInputRef.current?.focus() }}
+                    aria-label="Clear search">
+              <Icon name="close" size={13} />
+            </button>
+          )}
         </div>
-        <div className="quran-rail-list" ref={railListRef} onScroll={rememberRailScroll}>
-          {(surahs.data?.results ?? []).filter((s: any) => !railQuery || (s.name_translit || '').toLowerCase().includes(railQuery.toLowerCase()) || (s.name_en || '').toLowerCase().includes(railQuery.toLowerCase())).map((s) => (
-            <Link
-              key={s.number}
-              to={`/islam/quran/${s.number}`}
-              className={`quran-rail-item${s.number === number ? ' is-active' : ''}`}
-              onClick={() => setRailOpen(false)}
-            >
-              <span className="quran-rail-num">{s.number}</span>
-              <span className="quran-rail-text">
+        <div className="quran-picker-list" ref={surahPickerListRef} role="listbox" aria-label="Surahs">
+          {surahs.loading && !surahList.length ? (
+            <div className="quran-picker-empty">Loading surahs…</div>
+          ) : filteredSurahs.length === 0 ? (
+            <div className="quran-picker-empty">
+              <Icon name="search" size={18} />
+              <span>No surah matches “{surahQuery}”.</span>
+            </div>
+          ) : filteredSurahs.map((s, idx) => (
+            <button key={s.number} type="button" role="option"
+                    aria-selected={s.number === number}
+                    className={`quran-picker-opt${s.number === number ? ' is-active' : ''}${idx === surahCursor ? ' is-cursor' : ''}`}
+                    onMouseEnter={() => setSurahCursor(idx)}
+                    onClick={() => goToSurah(s.number)}>
+              <span className="quran-picker-num">{s.number}</span>
+              <span className="quran-picker-txt">
                 <strong>{s.name_translit || s.name_en}</strong>
-                {s.name_ar && <span className="quran-rail-arabic" dir="rtl">{s.name_ar}</span>}
+                <small>{s.name_en} · {s.verses_count} ayahs · {s.revelation_place}</small>
               </span>
-            </Link>
+              {s.name_ar && <span className="quran-picker-ar" dir="rtl">{s.name_ar}</span>}
+              <span className="quran-picker-check" aria-hidden="true"><Icon name="check" size={13} /></span>
+            </button>
           ))}
         </div>
-        <div className="quran-rail-progress" aria-hidden="true">
-          <span style={{ width: `${railScrollPct}%` }} />
+        <div className="quran-picker-foot">
+          <span>Showing {filteredSurahs.length} of {surahList.length || 114}</span>
+          <button type="button" className="quran-picker-all"
+                  onClick={() => { setSurahPickerOpen(false); navigate('/islam/quran') }}>
+            All surahs <Icon name="arrow-right" size={13} />
+          </button>
         </div>
-        <div className="quran-rail-hint" aria-hidden="true">Swipe to browse all 114 surahs →</div>
-      </aside>
-  )
-
-  const railPortaled = (prefs.style === 'book' && effectiveSpread) || railOpen
+      </div>
+    </div>, document.body) : null
 
   const playbackPanel = (
             <section className="quran-playback-panel" aria-label="Playback settings">
@@ -1785,18 +1837,23 @@ export function QuranReader() {
 
   /* ----- UI ----- */
   return (
-    <div className={`quran-layout islam-fade${prefs.style === 'book' ? ` quran-layout-bookfull ${effectiveSpread ? 'book-double' : 'book-single'}` : ''}${railOpen ? ' rail-open' : ''}${immersiveActive ? ' is-immersive' : ''}`}>
-      {railOpen && (prefs.style === 'book' ? effectiveSpread : !isWide || immersiveActive) && (
-        createPortal(<button type="button" className="quran-rail-scrim" aria-label="Close surah list" onClick={() => setRailOpen(false)} />, document.body)
-      )}
-      {railPortaled ? createPortal(railAside, document.body) : railAside}
-
+    <div className={`quran-layout islam-fade${prefs.style === 'book' ? ` quran-layout-bookfull ${effectiveSpread ? 'book-double' : 'book-single'}` : ''}${immersiveActive ? ' is-immersive' : ''}`}>
       <main ref={readerMainRef} className={`${viewClassMap[prefs.viewMode]} qstyle-${prefs.style}`} aria-label="Quran text"
             onPointerDownCapture={() => { if (immersiveActive) bumpChrome() }}>
         <header className="quran-header">
-          <Link to="/islam/quran" className="islam-btn ghost quran-back" style={{ marginBottom: 12 }}>
-            ← Back to Quran
-          </Link>
+          <div className="quran-topline">
+            <Link to="/islam/quran" className="islam-btn ghost quran-back">
+              <Icon name="arrow-left" size={14} /> Back to Quran
+            </Link>
+            <button type="button" className="quran-surah-trigger" onClick={openSurahPicker} aria-haspopup="dialog">
+              <span className="quran-surah-trigger-ico"><Icon name="book-open" size={16} /></span>
+              <span className="quran-surah-trigger-txt">
+                <small>Surah {number} of {surahList.length || 114}</small>
+                <strong>{detail.data?.name_translit || `Surah ${number}`}</strong>
+              </span>
+              <span className="quran-surah-trigger-chev" aria-hidden="true"><Icon name="chevron-down" size={15} /></span>
+            </button>
+          </div>
           <div className="quran-header-top">
             <h2>{detail.data?.name_en || `Surah ${number}`}</h2>
             <div className="quran-header-meta">
@@ -2066,7 +2123,14 @@ export function QuranReader() {
               </div>
             )}
 
-            {detail.data && (
+            {detail.data && !Array.isArray(detail.data.ayahs) && (
+              <div className="islam-empty">
+                <strong>Surah not available yet</strong>
+                <p>This surah has not been loaded into the library. Try another surah from the picker.</p>
+              </div>
+            )}
+
+            {detail.data && Array.isArray(detail.data.ayahs) && (
               <>
                 <div className={`quran-surah-head${prefs.viewMode === 'page' ? ' quran-cover' : ''}`}>
                   {number !== 1 && number !== 9 && (
@@ -2081,7 +2145,7 @@ export function QuranReader() {
                       <div className="quran-surah-meta">
                         <span className="islam-chip">{detail.data.verses_count} ayahs</span>
                         <span className="islam-chip">{detail.data.revelation_place}</span>
-                        <span className="islam-chip">Translation: {editions.data?.results.find((e) => e.slug === translation)?.name || 'Saheeh International'}</span>
+                        <span className="islam-chip">Translation: {(editions.data?.results ?? []).find((e) => e.slug === translation)?.name || 'Saheeh International'}</span>
                       </div>
                     </div>
                     <div className="arabic-title">{detail.data.name_ar}</div>
@@ -2227,7 +2291,7 @@ export function QuranReader() {
             {stripOpen && (
               <div className="quran-strip-panel">
                 <div className="quran-strip-row">
-                  <button type="button" onClick={() => { bumpChrome(); setRailOpen(true) }}>
+                  <button type="button" onClick={() => { bumpChrome(); openSurahPicker() }}>
                     <span aria-hidden="true">☰</span> Surahs
                   </button>
                   <button type="button" aria-label={nowPlaying != null && !paused ? 'Pause recitation' : 'Play recitation'}
@@ -2288,7 +2352,7 @@ export function QuranReader() {
               <motion.div key="mini" className="qc-collapsed"
                           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}>
-                <button type="button" className="qc-mini-title" onClick={() => setRailOpen(true)}
+                <button type="button" className="qc-mini-title" onClick={() => openSurahPicker()}
                         aria-label="Open the surah list">
                   <strong>{detail.data?.name_translit || `Surah ${number}`}</strong>
                   <small>
@@ -2326,7 +2390,7 @@ export function QuranReader() {
                                 initial={{ opacity: 0, x: -14 }} animate={{ opacity: 1, x: 0 }}
                                 exit={{ opacity: 0, x: -14 }} transition={{ duration: .18 }}>
                       <div className="qc-head">
-                        <button type="button" className="qc-title" onClick={() => setRailOpen(true)}
+                        <button type="button" className="qc-title" onClick={() => openSurahPicker()}
                                 aria-label="Open the surah list">
                           <strong>{detail.data?.name_translit || `Surah ${number}`}</strong>
                           <small>
@@ -2548,6 +2612,7 @@ export function QuranReader() {
         </>
         ), document.body)}
       </main>
+      {surahPicker}
     </div>
   )
 }

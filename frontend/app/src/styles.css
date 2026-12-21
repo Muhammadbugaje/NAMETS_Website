@@ -15402,3 +15402,246 @@ html[data-theme=dark] .mosque-slideshow { border-color: rgba(255, 255, 255, .10)
 
 /* Hidden attribute must always win over the legacy broad input display rules. */
 [hidden] { display: none !important; }
+
+/* ======================================================================
+   Quran surah picker — glass trigger + searchable modal (replaces rail)
+   ====================================================================== */
+.quran-layout.islam-fade { grid-template-columns: minmax(0, 1fr) !important; }
+.quran-layout.quran-layout-bookfull.book-single { grid-template-columns: minmax(0, 1fr) !important; }
+.quran-layout.islam-fade > .quran-main { grid-column: 1 / -1; min-width: 0; }
+
+.quran-topline {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 10px; flex-wrap: wrap; margin-bottom: 12px;
+}
+.quran-topline .quran-back {
+  margin-bottom: 0 !important; display: inline-flex; align-items: center; gap: 7px;
+}
+.quran-surah-trigger {
+  display: inline-flex; align-items: center; gap: 10px;
+  min-height: 46px; max-width: min(100%, 360px); padding: 4px 12px 4px 6px;
+  border-radius: 999px; cursor: pointer; font: inherit; text-align: left;
+  border: 1px solid var(--is-border-strong, rgba(15,61,46,.26));
+  background: color-mix(in srgb, var(--is-surface, #fff) 78%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  color: var(--is-ink, #14231c);
+  box-shadow: 0 8px 24px -12px rgba(6, 24, 16, .35), inset 0 1px 0 rgba(255,255,255,.45);
+  transition: transform .16s cubic-bezier(.32,.72,0,1), box-shadow .16s ease, border-color .16s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.quran-surah-trigger:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--is-emerald, #166e4e) 45%, var(--is-border-strong, rgba(15,61,46,.26)));
+  box-shadow: 0 12px 28px -12px rgba(6, 24, 16, .4), inset 0 1px 0 rgba(255,255,255,.5);
+}
+.quran-surah-trigger:active { transform: scale(.985); }
+.quran-surah-trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--is-emerald, #166e4e) 18%, transparent);
+}
+.quran-surah-trigger-ico {
+  width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--is-gold, #a9853a) 18%, var(--is-surface, #fff));
+  color: var(--is-gold, #a9853a);
+  border: 1px solid color-mix(in srgb, var(--is-gold, #a9853a) 28%, transparent);
+}
+.quran-surah-trigger-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.quran-surah-trigger-txt small {
+  font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--is-muted, #5b6b62); line-height: 1.15;
+}
+.quran-surah-trigger-txt strong {
+  font-size: 14px; font-weight: 800; letter-spacing: -.01em; line-height: 1.2;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw;
+}
+.quran-surah-trigger-chev { color: var(--is-muted, #5b6b62); display: inline-flex; margin-left: 2px; }
+
+/* Overlay + glass panel (portaled to <body>, so it owns its palette vars) */
+.quran-picker-overlay {
+  --qp-emerald: #0f3d2e; --qp-emerald-2: #166e4e; --qp-gold: #a9853a;
+  --qp-ink: #14231c; --qp-muted: #5b6b62; --qp-faint: #8a9790;
+  --qp-surface: #ffffff; --qp-surface-2: #f1f5f1; --qp-surface-3: #eaf0ea;
+  --qp-border: rgba(15,61,46,.12); --qp-border-strong: rgba(15,61,46,.26);
+  position: fixed; inset: 0; z-index: 10020;
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: rgba(4, 16, 10, .42);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
+  backdrop-filter: blur(10px) saturate(1.2);
+  animation: qpOverlayIn .22s ease both;
+}
+html[data-theme='dark'] .quran-picker-overlay {
+  --qp-emerald: #1f8a62; --qp-emerald-2: #2aa878; --qp-gold: #d8bc74;
+  --qp-ink: #e9f0ea; --qp-muted: #a9b8af; --qp-faint: #7f9087;
+  --qp-surface: #10201a; --qp-surface-2: #162922; --qp-surface-3: #1b3028;
+  --qp-border: rgba(200,220,208,.14); --qp-border-strong: rgba(200,220,208,.3);
+}
+@keyframes qpOverlayIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes qpPanelIn { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes qpPanelUp { from { opacity: 0; transform: translateY(48px); } to { opacity: 1; transform: none; } }
+.quran-picker {
+  position: relative; width: min(520px, 100%); max-height: min(84dvh, 720px);
+  display: flex; flex-direction: column; overflow: hidden;
+  border-radius: 28px; color: var(--qp-ink);
+  background:
+    radial-gradient(120% 100% at 14% 0%, rgba(255,255,255,.55), transparent 60%),
+    color-mix(in srgb, var(--qp-surface) 78%, transparent);
+  -webkit-backdrop-filter: blur(36px) saturate(1.85);
+  backdrop-filter: blur(36px) saturate(1.85);
+  border: 1px solid rgba(255,255,255,.62);
+  box-shadow: 0 36px 96px -20px rgba(3, 18, 11, .6), inset 0 1px 0 rgba(255,255,255,.65);
+  animation: qpPanelIn .3s cubic-bezier(.2,.8,.2,1) both;
+  font-family: 'Inter', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+html[data-theme='dark'] .quran-picker {
+  background:
+    radial-gradient(120% 100% at 14% 0%, rgba(255,255,255,.09), transparent 60%),
+    color-mix(in srgb, #10201a 84%, transparent);
+  border-color: rgba(220,235,224,.16);
+  box-shadow: 0 36px 96px rgba(0,0,0,.65), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.quran-picker-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 18px 18px 12px; flex-shrink: 0;
+}
+.quran-picker-head-txt { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.quran-picker-ico {
+  width: 42px; height: 42px; border-radius: 14px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: color-mix(in srgb, var(--qp-gold) 18%, var(--qp-surface));
+  color: var(--qp-gold);
+  border: 1px solid color-mix(in srgb, var(--qp-gold) 28%, transparent);
+}
+.quran-picker-eyebrow {
+  display: block; font-size: 9.5px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--qp-gold); margin-bottom: 3px;
+}
+.quran-picker-head h3 {
+  margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -.02em;
+  color: var(--qp-ink); line-height: 1.2;
+}
+.quran-picker-close {
+  width: 34px; height: 34px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; flex-shrink: 0;
+  background: color-mix(in srgb, var(--qp-surface-3) 80%, transparent);
+  color: var(--qp-muted); transition: background .15s ease, color .15s ease;
+}
+.quran-picker-close:hover { background: rgba(185, 58, 48, .14); color: #c0392b; }
+.quran-picker-search { position: relative; margin: 0 14px 8px; flex-shrink: 0; }
+.quran-picker-search > svg {
+  position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  color: var(--qp-muted); pointer-events: none;
+}
+.quran-picker-search input {
+  width: 100%; height: 44px; padding: 0 40px 0 38px; border-radius: 14px;
+  border: 1px solid var(--qp-border); outline: none;
+  background: color-mix(in srgb, var(--qp-surface-2) 85%, transparent);
+  color: var(--qp-ink); font: 550 14px/1 inherit;
+}
+.quran-picker-search input::placeholder { color: var(--qp-faint); }
+.quran-picker-search input:focus {
+  border-color: color-mix(in srgb, var(--qp-emerald-2) 55%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--qp-emerald-2) 14%, transparent);
+  background: var(--qp-surface);
+}
+.quran-picker-search input::-webkit-search-cancel-button { display: none; }
+.quran-picker-clear {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; border: 0; border-radius: 50%; cursor: pointer;
+  background: transparent; color: var(--qp-muted); display: grid; place-items: center;
+}
+.quran-picker-list {
+  padding: 2px 8px 10px; overflow-y: auto; flex: 1 1 auto; min-height: 0;
+  display: grid; gap: 2px; align-content: start; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: rgba(15,61,46,.28) transparent;
+}
+.quran-picker-opt {
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 10px 11px;
+  border: 0; border-radius: 15px; background: transparent; color: var(--qp-ink);
+  font-family: inherit; text-align: left; cursor: pointer;
+  transition: background .13s ease;
+}
+.quran-picker-opt:hover, .quran-picker-opt.is-cursor {
+  background: color-mix(in srgb, var(--qp-emerald-2) 9%, transparent);
+}
+.quran-picker-opt.is-active {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--qp-emerald) 92%, #000 5%), var(--qp-emerald-2));
+  color: #fff; box-shadow: 0 10px 24px color-mix(in srgb, var(--qp-emerald) 26%, transparent);
+}
+.quran-picker-num {
+  width: 36px; height: 36px; border-radius: 13px; flex-shrink: 0;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: var(--qp-surface-2); border: 1px solid var(--qp-border);
+  color: var(--qp-emerald-2);
+}
+.quran-picker-opt.is-active .quran-picker-num {
+  background: rgba(255,255,255,.15); border-color: rgba(255,255,255,.2); color: #fff;
+}
+.quran-picker-txt { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.quran-picker-txt strong {
+  font-size: 14px; font-weight: 750; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.quran-picker-txt small {
+  font-size: 11.5px; color: var(--qp-muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.quran-picker-opt.is-active .quran-picker-txt small { color: rgba(255,255,255,.75); }
+.quran-picker-ar {
+  flex-shrink: 0; font-family: 'Amiri', 'Amiri Quran', serif; font-size: 19px;
+  color: var(--qp-gold); line-height: 1.3;
+}
+.quran-picker-opt.is-active .quran-picker-ar { color: #f3e2b6; }
+.quran-picker-check {
+  width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
+  display: grid; place-items: center; opacity: 0; transform: scale(.7);
+  background: rgba(255,255,255,.2); color: #fff;
+  transition: opacity .15s ease, transform .18s cubic-bezier(.32,.72,0,1);
+}
+.quran-picker-opt.is-active .quran-picker-check { opacity: 1; transform: none; }
+.quran-picker-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 28px 14px; text-align: center; color: var(--qp-muted); font-size: 13px;
+}
+.quran-picker-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px 14px; border-top: 1px solid var(--qp-border);
+  background: color-mix(in srgb, var(--qp-surface-2) 55%, transparent);
+  font-size: 11px; font-weight: 700; color: var(--qp-muted);
+  flex-shrink: 0;
+}
+.quran-picker-foot > span { padding-left: 2px; letter-spacing: .02em; }
+.quran-picker-all {
+  display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  border: 1px solid var(--qp-border-strong); border-radius: 999px;
+  background: var(--qp-surface); color: var(--qp-ink);
+  padding: 7px 12px; font: inherit; font-size: 11.5px; font-weight: 750;
+  transition: background .15s ease, border-color .15s ease;
+}
+.quran-picker-all:hover {
+  background: var(--qp-surface-2);
+  border-color: color-mix(in srgb, var(--qp-emerald-2) 45%, var(--qp-border-strong));
+}
+@media (max-width: 640px) {
+  .quran-picker-overlay { align-items: flex-end; padding: 0; }
+  .quran-picker {
+    width: 100%; max-width: 100%; max-height: 88dvh;
+    border-radius: 26px 26px 0 0; border-left: 0; border-right: 0; border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation-name: qpPanelUp;
+  }
+  .quran-picker::before {
+    content: ''; display: block; width: 38px; height: 4px; border-radius: 99px;
+    background: var(--qp-border-strong); margin: 8px auto 0; flex-shrink: 0; opacity: .8;
+  }
+  .quran-picker-head { padding-top: 10px; }
+  .quran-picker-search input { font-size: 16px; min-height: 46px; }
+  .quran-picker-opt { padding: 12px 11px; min-height: 58px; }
+  .quran-picker-txt strong { font-size: 14.5px; }
+  .quran-picker-foot { padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
+  .quran-surah-trigger-txt strong { max-width: 50vw; }
+  .quran-topline { margin-bottom: 10px; gap: 8px; }
+  .quran-header .quran-back { margin-bottom: 0 !important; }
+}

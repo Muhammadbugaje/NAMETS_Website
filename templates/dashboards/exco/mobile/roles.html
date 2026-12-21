@@ -1,0 +1,8 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% block title %}Roles & Offices · NAMETS EXCO{% endblock %}
+{% block topbar_title %}Roles & Offices{% endblock %}
+{% block dash_content %}
+<div class="xw-variant xw-variant-mobile" data-variant="mobile">
+  {% include "dashboards/exco/_roles.html" with variant="mobile" %}
+</div>
+{% endblock %}

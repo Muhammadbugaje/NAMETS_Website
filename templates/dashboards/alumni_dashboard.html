@@ -684,7 +684,7 @@
     <a class="nd-tile" href="/app/announcements/"><i class="fas fa-bullhorn"></i><strong>Announcements</strong><span>Association notices and updates</span></a>
     <a class="nd-tile" href="/app/prayer-times/"><i class="fas fa-clock"></i><strong>Mosque &amp; Prayer</strong><span>Prayer times and mosque notices</span></a>
     <a class="nd-tile" href="/app/business/"><i class="fas fa-store"></i><strong>Shop &amp; Business</strong><span>Items, bookings and forms</span></a>
-    <a class="nd-tile" href="{% url 'dashboards:inbox' %}"><i class="fas fa-bell"></i><strong>Your Inbox</strong><span>Notifications across NAMETS</span></a>
+    <a class="nd-tile" href="{% url 'dashboards:notifications' %}"><i class="fas fa-bell"></i><strong>Your Inbox</strong><span>Notifications across NAMETS</span></a>
     <a class="nd-tile" href="{% url 'dashboards:messages' %}"><i class="fas fa-envelope"></i><strong>Messages</strong><span>Direct messages from members &amp; offices</span></a>
     {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
     <a class="nd-tile" href="/app/exco/islam/"><i class="fas fa-mosque"></i><strong>Islam Center Studio</strong><span>Modules, lessons, quizzes, learners, certificates</span></a>

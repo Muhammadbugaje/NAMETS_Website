@@ -1,0 +1,28 @@
+<div class="xw-page" data-exco-page="memos" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Correspondence</span>
+      <h1>Memos</h1>
+      <p>{% if variant == 'mobile' %}Read, acknowledge and approve memos from your phone.{% else %}Draft, route and sign off official NAMETS memos. Internal memos go to selected members or all Exco; external memos are issued to organisations.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <a class="xw-btn primary" href="/dashboard/memos/new/"><i class="fas fa-plus"></i> New memo</a>
+    </div>
+  </div>
+  <div class="xw-toolbar" style="justify-content:space-between">
+    <button type="button" class="xw-picker-trigger" data-memo-picker aria-haspopup="dialog" aria-label="Choose memo box">
+      <span class="ico"><i class="fas fa-inbox" data-memo-trigger-icon></i></span>
+      <span class="txt"><small>Memo box</small><strong data-memo-trigger-label>Inbox</strong></span>
+      <span class="count" data-memo-trigger-count hidden></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="xw-search" style="max-width:320px"><i class="fas fa-magnifying-glass"></i>
+      <input class="xw-input" data-memo-search placeholder="Search subject, reference or body" autocomplete="off">
+    </div>
+  </div>
+  <div class="xw-memo-list" data-memo-list>
+    <div class="xw-skeleton" style="height:86px"></div>
+    <div class="xw-skeleton" style="height:86px"></div>
+    <div class="xw-skeleton" style="height:86px"></div>
+  </div>
+</div>

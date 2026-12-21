@@ -1,0 +1,45 @@
+<div class="xw-page" data-exco-page="tasks" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Work Desk</span>
+      <h1>Tasks</h1>
+      <p>{% if variant == 'mobile' %}Tap a card to update it, or use the column picker to focus on one status at a time.{% else %}Assign work to people or offices, track progress and attach completion proof. Drag cards between columns to update status.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions">
+      <button type="button" class="xw-btn ghost small xw-mobile-hide" data-task-template><i class="fas fa-file-csv"></i> Template</button>
+      <button type="button" class="xw-btn ghost small xw-mobile-hide" data-task-export><i class="fas fa-download"></i> Export</button>
+      <button type="button" class="xw-btn subtle small" data-task-import><i class="fas fa-file-import"></i> Import</button>
+      <button type="button" class="xw-btn primary" data-task-new><i class="fas fa-plus"></i> New task</button>
+    </div>
+  </div>
+  <div class="xw-stat-grid" data-task-stats></div>
+  <div class="xw-task-toolbar">
+    <button type="button" class="xw-picker-trigger xw-task-col-pick" data-task-col-picker aria-haspopup="dialog" aria-label="Choose task column">
+      <span class="ico"><i class="fas fa-table-columns" data-task-col-trigger-icon></i></span>
+      <span class="txt"><small>Column</small><strong data-task-col-trigger-label>All columns</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <div class="xw-search"><i class="fas fa-magnifying-glass"></i>
+      <input class="xw-input" data-task-search placeholder="Search tasks, people or categories" autocomplete="off">
+    </div>
+    <select class="xw-select sm" data-task-priority aria-label="Filter by priority">
+      <option value="">All priorities</option>
+      <option value="urgent">Urgent</option>
+      <option value="high">High</option>
+      <option value="medium">Medium</option>
+      <option value="low">Low</option>
+    </select>
+    <select class="xw-select sm" data-task-scope aria-label="Filter by scope">
+      <option value="">Everyone</option>
+      <option value="mine">Assigned to a person</option>
+      <option value="office">Assigned to an office</option>
+      <option value="overdue">Overdue</option>
+    </select>
+  </div>
+  <div class="xw-task-board" data-task-board>
+    <div class="xw-skeleton" style="height:220px"></div>
+    <div class="xw-skeleton" style="height:220px"></div>
+    <div class="xw-skeleton" style="height:220px"></div>
+    <div class="xw-skeleton" style="height:220px"></div>
+  </div>
+</div>

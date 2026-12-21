@@ -1,0 +1,19 @@
+<div class="xw-page" data-exco-page="islam-studio" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Islam Center</span>
+      <h1>Study Hub Studio</h1>
+      <p>{% if variant == 'mobile' %}Manage modules, learners, certificates and design from your phone.{% else %}Author Study Hub modules and units, follow learners, award and approve certificates, and design the certificate template with a live PDF preview.{% endif %}</p>
+    </div>
+  </div>
+  <div class="xw-toolbar">
+    <button type="button" class="xw-picker-trigger" data-islam-picker aria-haspopup="dialog" aria-label="Choose studio section">
+      <span class="ico"><i class="fas fa-chart-pie" data-islam-trigger-icon></i></span>
+      <span class="txt"><small>Studio section</small><strong data-islam-trigger-label>Overview</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+  </div>
+  <div data-islam-panel>
+    <div class="xw-skeleton" style="height:240px"></div>
+  </div>
+</div>

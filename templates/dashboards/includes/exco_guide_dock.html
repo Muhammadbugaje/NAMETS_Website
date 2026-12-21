@@ -1,35 +1,20 @@
 {% load static %}
 <style>
-  .exco-guide-dock { position: fixed; right: 18px; bottom: 18px; z-index: 1200; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; font-family: inherit; }
-  .exco-guide-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 52px; height: 52px; min-height: 52px; padding: 0;
-    border-radius: 50%; border: 0; cursor: pointer; background: linear-gradient(135deg,#166e4e,#0F3D2E);
-    color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 14px 34px rgba(6,21,15,.35);
-    transition: transform .35s cubic-bezier(.25,1,.5,1), opacity .3s ease;
-  }
-  .exco-guide-btn:hover { transform: translateY(-2px); }
-  .exco-guide-dock.ducked .exco-guide-btn { transform: translateY(34%) scale(.96); opacity: .92; }
-  .exco-guide-panel {
-    width: min(392px, calc(100vw - 32px)); max-height: min(80vh, 640px); height: fit-content; overflow-y: auto;
-    background: #fff; border: 1px solid rgba(15,61,46,.12); border-radius: 22px; padding: 0;
-    box-shadow: 0 30px 80px rgba(6,21,15,.28);
-  }
-  .exco-guide-head {
-    position: sticky; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
-    padding: 16px 18px 12px; background: rgba(255,255,255,.95); backdrop-filter: blur(10px);
-    border-bottom: 1px solid rgba(15,61,46,.08); z-index: 2;
-  }
+  .exco-guide-dock { position: fixed; right: 18px; bottom: 18px; z-index: 1200; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; font-family: var(--xw-font, inherit); }
+  .exco-guide-btn { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; min-height: 52px; padding: 0; border-radius: 50%; border: 0; cursor: pointer; color: #fff; }
+  .exco-guide-panel { width: min(392px, calc(100vw - 32px)); max-height: min(80vh, 640px); height: fit-content; overflow-y: auto; border-radius: 22px; padding: 0; }
+  .exco-guide-panel[hidden] { display: none; }
+  .exco-guide-head { position: sticky; top: 0; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; z-index: 2; border-bottom: 1px solid transparent; }
   .exco-guide-head strong { display: block; font-size: 16px; }
-  .exco-guide-head span { font-size: 12.5px; color: #718076; }
-  .exco-guide-close { width: 32px; height: 32px; border-radius: 50%; border: 0; background: rgba(15,61,46,.08); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .exco-guide-sec { border-bottom: 1px solid rgba(15,61,46,.08); padding: 13px 18px; }
-  .exco-guide-sec summary { cursor: pointer; font-weight: 700; font-size: 14.5px; list-style: none; }
+  .exco-guide-head span { font-size: 12.5px; }
+  .exco-guide-close { width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .exco-guide-sec { border-bottom: 1px solid transparent; padding: 13px 18px; }
+  .exco-guide-sec summary { cursor: pointer; font-weight: 700; font-size: 14.5px; list-style: none; display: flex; align-items: center; gap: 8px; }
   .exco-guide-sec summary::-webkit-details-marker { display: none; }
   .exco-guide-sec ol { margin: 10px 0 12px; padding-left: 22px; display: flex; flex-direction: column; gap: 7px; }
-  .exco-guide-sec li { font-size: 13.5px; line-height: 1.55; color: #3d4a43; }
-  .exco-guide-link { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; border-radius: 999px; background: linear-gradient(135deg,#166e4e,#0F3D2E); color: #fff; font-weight: 700; font-size: 13px; text-decoration: none; }
-  .exco-guide-empty { padding: 18px; font-size: 13.5px; color: #718076; }
-  @media (max-width: 640px) { .exco-guide-dock { right: 12px; bottom: 12px; } .exco-guide-panel { width: calc(100vw - 24px); } }
+  .exco-guide-sec li { font-size: 13.5px; line-height: 1.55; }
+  .exco-guide-link { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 16px; border-radius: 999px; font-weight: 700; font-size: 13px; text-decoration: none; color: #fff; }
+  .exco-guide-empty { padding: 18px; font-size: 13.5px; }
 </style>
 
 <div class="exco-guide-dock" id="excoGuideDock">
@@ -46,115 +31,115 @@
 
     {% if perms.communications.add_announcement or perms.communications.change_announcement or perms.communications.add_article %}
     <details class="exco-guide-sec" open>
-      <summary>📢 Announcements &amp; Articles</summary>
+      <summary><i class="fas fa-bullhorn" aria-hidden="true"></i> Announcements &amp; Articles</summary>
       <ol>
         <li>Open <b>Announcements</b> in the sidebar and choose Add.</li>
         <li>Write the title, pick a category, add an image if you have one, then publish.</li>
         <li>Pin the important ones so they show first on the homepage.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'communications:announcement_admin_list' %}">Manage announcements →</a>
+      <a class="exco-guide-link" href="{% url 'communications:announcement_admin_list' %}">Manage announcements <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.events.add_event or perms.events.change_event %}
     <details class="exco-guide-sec">
-      <summary>📅 Events</summary>
+      <summary><i class="fas fa-calendar-days" aria-hidden="true"></i> Events</summary>
       <ol>
         <li>Open <b>Events</b> and create the event with date, venue and image.</li>
         <li>Feature it to pin it on the homepage highlights.</li>
         <li>Students can pin events to their dashboards from the Events page.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'events:event_admin_list' %}">Manage events →</a>
+      <a class="exco-guide-link" href="{% url 'events:event_admin_list' %}">Manage events <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.gallery.add_gallery or perms.gallery.add_galleryimage %}
     <details class="exco-guide-sec">
-      <summary>🖼️ Gallery</summary>
+      <summary><i class="fas fa-images" aria-hidden="true"></i> Gallery</summary>
       <ol>
         <li>Create a gallery album for the event first.</li>
         <li>Add its photos with captions — the homepage shows one cover photo per album automatically.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'gallery:admin_gallery_list' %}">Manage gallery →</a>
+      <a class="exco-guide-link" href="{% url 'gallery:admin_gallery_list' %}">Manage gallery <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.communications.add_prayerschedule or perms.communications.change_prayerschedule or perms.communications.add_mosqueinfo %}
     <details class="exco-guide-sec">
-      <summary>🕌 Mosque &amp; Prayer Times</summary>
+      <summary><i class="fas fa-mosque" aria-hidden="true"></i> Mosque &amp; Prayer Times</summary>
       <ol>
         <li>Update today’s Prayer Schedule — adhan and iqama times feed the countdown bar on the homepage.</li>
         <li>Keep Mosque Info (address, imam, guidelines) current for visitors.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'communications:admin_prayer_list' %}">Prayer schedule →</a>
+      <a class="exco-guide-link" href="{% url 'communications:admin_prayer_list' %}">Prayer schedule <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.academics.add_question or perms.academics.add_questionbank or perms.academics.add_course %}
     <details class="exco-guide-sec">
-      <summary>🧠 Academics &amp; CBT</summary>
+      <summary><i class="fas fa-brain" aria-hidden="true"></i> Academics &amp; CBT</summary>
       <ol>
         <li>Build the question bank first (import Excel/CSV for bulk), then create CBT courses.</li>
         <li>Students pick difficulty + count on the setup page; attempts save to their dashboards.</li>
         <li>Use the CBT dashboard to monitor courses and question stats.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'academics:admin_cbt_dashboard' %}">CBT dashboard →</a>
+      <a class="exco-guide-link" href="{% url 'academics:admin_cbt_dashboard' %}">CBT dashboard <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.academics.add_islamiyyaregistration or perms.academics.change_islamiyyaregistration %}
     <details class="exco-guide-sec">
-      <summary>📖 Islamiyya</summary>
+      <summary><i class="fas fa-book-open" aria-hidden="true"></i> Islamiyya</summary>
       <ol>
         <li>Open/close the session in Islamiyya Settings.</li>
         <li>Verify registrations and mark payments in the verification queue.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'academics:admin_islamiyya_registration_list' %}">Registrations →</a>
+      <a class="exco-guide-link" href="{% url 'academics:admin_islamiyya_registration_list' %}">Registrations <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.business.add_shopitem or perms.business.change_shoporder or perms.business.add_bookinglisting %}
     <details class="exco-guide-sec">
-      <summary>🛍️ Shop, Bookings &amp; Forms</summary>
+      <summary><i class="fas fa-bag-shopping" aria-hidden="true"></i> Shop, Bookings &amp; Forms</summary>
       <ol>
         <li>Add shop items with price Erasmus and stock; free items become one-tap claims.</li>
         <li>Paid orders go through Paystack checkout automatically.</li>
         <li>Track orders, bookings and form purchases from their lists.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'business:admin_shop_list' %}">Shop admin →</a>
+      <a class="exco-guide-link" href="{% url 'business:admin_shop_list' %}">Shop admin <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.community.add_patron or perms.community.add_executive or perms.community.add_nametsdocument %}
     <details class="exco-guide-sec">
-      <summary>👥 Community Pages</summary>
+      <summary><i class="fas fa-users" aria-hidden="true"></i> Community Pages</summary>
       <ol>
         <li>Executives, Patrons, Developers and Documents are managed from Community.</li>
         <li>Documents you upload appear on the About page for download.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'community:admin_document_list' %}">Documents →</a>
+      <a class="exco-guide-link" href="{% url 'community:admin_document_list' %}">Documents <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if perms.accounts.change_user or user.is_superuser %}
     <details class="exco-guide-sec">
-      <summary>🏛️ Members &amp; Offices</summary>
+      <summary><i class="fas fa-landmark" aria-hidden="true"></i> Members &amp; Offices</summary>
       <ol>
         <li>Search an existing registered member — never create a duplicate account.</li>
         <li>Grant or detach offices; the member sees their new role on their dashboard.</li>
       </ol>
-      <a class="exco-guide-link" href="/app/admin/members">Manage members →</a>
+      <a class="exco-guide-link" href="/app/admin/members">Manage members <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
     {% if user.is_superuser %}
     <details class="exco-guide-sec">
-      <summary>🗄️ DataHub (superadmin)</summary>
+      <summary><i class="fas fa-database" aria-hidden="true"></i> DataHub (superadmin)</summary>
       <ol>
         <li>Export whole categories as one ZIP archive (members, results, orders…).</li>
         <li>Import previews every row as new/update/unchanged/conflict before writing.</li>
       </ol>
-      <a class="exco-guide-link" href="{% url 'dashboards:datahub' %}">Open DataHub →</a>
+      <a class="exco-guide-link" href="{% url 'dashboards:datahub' %}">Open DataHub <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
     </details>
     {% endif %}
 
@@ -179,7 +164,7 @@
   function wake() {
     dock.classList.remove('ducked');
     if (timer) clearTimeout(timer);
-    timer = setTimeout(function () { if (panel.hidden) dock.classList.add('ducked'); }, 8000);
+    timer = setTimeout(function () { if (panel.hidden) dock.classList.add('ducked'); }, 3800);
   }
   function setOpen(open) {
     panel.hidden = !open;
@@ -197,7 +182,7 @@
       e.preventDefault(); setOpen(panel.hidden);
     }
   });
-  ['mousemove', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, wake, { passive: true }); });
+  ['mousemove', 'touchstart', 'scroll'].forEach(function (ev) { document.addEventListener(ev, wake, { passive: true }); });
   wake();
 })();
 </script>

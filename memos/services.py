@@ -623,7 +623,7 @@ def _notify_approvers(memo, exclude_user=None):
                 f'Memo awaiting your sign-off — {memo.reference}',
                 f'{sender_name} submitted “{memo.subject}”. '
                 f'It needs {ROLE_TITLES[role]} approval before it can be issued.',
-                f'/memos/{memo.pk}',
+                f'/dashboard/memos/{memo.pk}/',
             )
 
 
@@ -762,7 +762,7 @@ def decide_memo(user, memo, decision, role=None, note=''):
             f'Memo returned for revision — {memo.reference}',
             f'{ROLE_TITLES[sign_role]} returned “{memo.subject}” for revision.' +
             (f' Note: {note}' if note else ''),
-            f'/memos/{memo.pk}',
+            f'/dashboard/memos/{memo.pk}/',
         )
     else:
         memo.status = Memo.STATUS_REJECTED
@@ -774,7 +774,7 @@ def decide_memo(user, memo, decision, role=None, note=''):
             f'Memo rejected — {memo.reference}',
             f'{ROLE_TITLES[sign_role]} rejected “{memo.subject}”.' +
             (f' Note: {note}' if note else ''),
-            f'/memos/{memo.pk}',
+            f'/dashboard/memos/{memo.pk}/',
         )
     invalidate_memo_caches([user, memo.sender_id])
     return memo
@@ -1034,13 +1034,13 @@ def _publish_locked(user, memo):
             recipient,
             f'{kind_label}: {memo.subject}',
             f'{memo.reference} from {memo.sender.get_full_name() or memo.sender.email}: {preview}',
-            f'/memos/{memo.pk}',
+            f'/dashboard/memos/{memo.pk}/',
         )
     _notify(
         memo.sender,
         f'Memo published — {memo.reference}',
         f'“{memo.subject}” has been approved and published.',
-        f'/memos/{memo.pk}',
+        f'/dashboard/memos/{memo.pk}/',
     )
     _audit(user, 'publish', memo, recipients=len(recipients),
            external=len(memo.external_recipients or []) if memo.is_external else 0,

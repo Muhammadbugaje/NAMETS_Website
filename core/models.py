@@ -32,15 +32,28 @@ class SiteSettings(models.Model):
                      ('dark', 'Dark')]
     ACCENT_CHOICES = [('emerald', 'Emerald'), ('gold', 'Gold'),
                       ('sapphire', 'Sapphire'), ('teal', 'Teal'),
-                      ('violet', 'Violet'), ('rose', 'Rose')]
+                      ('violet', 'Violet'), ('rose', 'Rose'),
+                      ('custom', 'Custom colour')]
+    GOLD_CHOICES = [('gold', 'Classic gold'), ('bronze', 'Warm bronze'),
+                    ('champagne', 'Champagne'), ('emerald', 'Emerald'),
+                    ('sapphire', 'Sapphire'), ('rose', 'Rose'),
+                    ('custom', 'Custom colour')]
     DENSITY_CHOICES = [('comfortable', 'Comfortable'), ('compact', 'Compact'),
                        ('roomy', 'Roomy')]
     MOTION_CHOICES = [('on', 'On'), ('off', 'Off')]
     LAYOUT_CHOICES = [('rail', 'Rail'), ('wide', 'Wide'), ('compact', 'Compact')]
     default_theme = models.CharField(max_length=6, choices=THEME_CHOICES,
                                     default='auto')
-    default_accent = models.CharField(max_length=10, choices=ACCENT_CHOICES,
+    default_accent = models.CharField(max_length=16, choices=ACCENT_CHOICES,
                                       default='emerald')
+    default_accent_custom = models.CharField(
+        max_length=7, blank=True, default='',
+        help_text='Hex colour such as #166E4E used when the default accent is custom.')
+    default_gold = models.CharField(max_length=16, choices=GOLD_CHOICES,
+                                    default='gold')
+    default_gold_custom = models.CharField(
+        max_length=7, blank=True, default='',
+        help_text='Hex colour for sidebar/menu icons when the default gold is custom.')
     default_density = models.CharField(
         max_length=12, choices=DENSITY_CHOICES, default='comfortable')
     default_motion = models.CharField(

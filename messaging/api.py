@@ -211,7 +211,7 @@ def _notify_message(thread, message, sender):
     preview = ' '.join((message.body or '').split())[:160]
     if not preview:
         preview = '📎 Attachment'
-    link = f'/messages?thread={thread.pk}'
+    link = f'/dashboard/messages/?thread={thread.pk}'
     title = thread.subject or 'New message'
     recipient_ids = ConversationParticipant.objects.filter(conversation=thread) \
         .exclude(user_id=sender.pk).exclude(is_muted=True).values_list('user_id', flat=True)

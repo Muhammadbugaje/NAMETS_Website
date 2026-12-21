@@ -1,15 +1,52 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-device="{{ device_variant|default:'' }}">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="csrf-token" content="{{ csrf_token }}">
   <meta name="theme-color" content="#0F3D2E">
   <script>
-    (function(){try{var t=localStorage.getItem('namets:theme');if(!t){var p=JSON.parse(localStorage.getItem('noor.prefs')||'{}');t=p.theme||'';}if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t.toLowerCase()==='auto'){t='light';}document.documentElement.dataset.theme=t;}catch(e){}})();
+    (function(){
+      try{var t=localStorage.getItem('namets:theme');if(!t){var p=JSON.parse(localStorage.getItem('noor.prefs')||'{}');t=p.theme||'';}if(t!=='dark'&&t!=='light'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';}if(t.toLowerCase()==='auto'){t='light';}document.documentElement.dataset.theme=t;}catch(e){}
+    })();
+    /* Device variant: <= 860px uses the mobile templates, wider uses desktop.
+       The cookie lets Django render the matching server template on the next
+       request; a single guarded reload fixes a mismatched first paint. */
+    (function(){
+      try {
+        var want = window.matchMedia('(max-width: 860px)').matches ? 'mobile' : 'desktop';
+        document.documentElement.dataset.device = want;
+        var m = document.cookie.match(/(?:^|; )namets_device=([^;]+)/);
+        var prev = m ? decodeURIComponent(m[1]) : '';
+        if (prev !== want) {
+          document.cookie = 'namets_device=' + want + '; path=/; max-age=31536000; SameSite=Lax';
+        }
+        var srv = '{{ device_variant|default:""|escapejs }}';
+        var key = 'namets:device-reload';
+        if (srv && srv !== want && !sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1');
+          location.reload();
+        } else if (srv === want) {
+          sessionStorage.removeItem(key);
+        }
+        /* Keep CSS device hooks accurate when rotating or resizing across the breakpoint */
+        var mq = window.matchMedia('(max-width: 860px)');
+        var onChange = function () {
+          var next = mq.matches ? 'mobile' : 'desktop';
+          if (document.documentElement.dataset.device !== next) {
+            document.documentElement.dataset.device = next;
+            document.cookie = 'namets_device=' + next + '; path=/; max-age=31536000; SameSite=Lax';
+          }
+        };
+        if (mq.addEventListener) mq.addEventListener('change', onChange);
+        else if (mq.addListener) mq.addListener(onChange);
+      } catch (e) {}
+    })();
   </script>
   <title>{% block title %}NAMETS · EXCO Dashboard{% endblock %}</title>
 
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F3D2E'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='34' font-weight='700' text-anchor='middle' fill='%23C8A951'%3EN%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Amiri:wght@400;700&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
@@ -301,10 +338,13 @@
       overflow: hidden;
     }
     .duties-section::after {
-      content: "📋";
+      content: "\f46d";
+      font-family: "Font Awesome 6 Free";
+      font-weight: 900;
       position: absolute; right: 1.5rem; top: 50%;
       transform: translateY(-50%);
       font-size: 3rem; opacity: 0.08;
+      color: var(--primary);
     }
     .duties-section h4 {
       margin: 0 0 0.4rem; color: var(--text-primary);
@@ -595,6 +635,16 @@
       .namets-alert { padding: 0.65rem 0.85rem; font-size: 0.83rem; gap: 0.6rem; }
       .namets-alert-icon { width: 24px; height: 24px; font-size: 0.85rem; }
     }
+    @media (min-width: 769px) and (max-width: 860px) {
+      .dash-sidebar {
+        position: fixed; left: -300px; top: 0; bottom: 0; width: 280px;
+        border-radius: 0; box-shadow: var(--shadow-lg);
+        transition: left .3s ease, opacity .25s ease, visibility 0s .3s;
+        z-index: -1; opacity: 0; visibility: hidden; pointer-events: none;
+      }
+      .dash-sidebar.open { left: 0; z-index: 1200; opacity: 1; visibility: visible; pointer-events: auto; }
+      .dash-toggle { display: block; }
+    }
     @media (max-width: 480px) {
       .namets-modal { padding: 1.5rem 1.25rem 1.25rem; }
       .namets-modal-actions { flex-direction: column; }
@@ -750,6 +800,10 @@
     }
   </style>
 
+  <link rel="stylesheet" href="{% static 'css/exco-workspace.css' %}">
+  <script src="{% static 'js/exco-core.js' %}" defer></script>
+  <script src="{% static 'js/exco-search.js' %}" defer></script>
+  <script src="{% static 'js/exco-workspace.js' %}" defer></script>
   {% block extra_css %}{% endblock %}
 </head>
 <body>
@@ -768,20 +822,26 @@
     </div>
 
 {% url 'dashboards:dashboard' as dashboard_url %}
-{% url 'dashboards:inbox' as inbox_url %}
+{% url 'dashboards:notifications' as notifications_url %}
 {% url 'dashboards:messages' as messages_url %}
+{% url 'dashboards:tasks' as tasks_url %}
+{% url 'dashboards:memos' as memos_url %}
+{% url 'dashboards:roles' as roles_url %}
+{% url 'dashboards:executives' as executives_url %}
+{% url 'dashboards:settings' as settings_url %}
+{% url 'dashboards:islam_studio' as islam_studio_url %}
 
 <nav class="sidebar-nav">
   <ul>
-    <!-- === DASHBOARD === -->
-    <li class="nav-header">Dashboard</li>
+    <!-- === WORKSPACE === -->
+    <li class="nav-header">Workspace</li>
     <li>
       <a href="{{ dashboard_url }}" class="{% if request.path == dashboard_url %}active{% endif %}">
         <i class="fas fa-th-large"></i> Home
       </a>
     </li>
     <li>
-      <a href="{{ inbox_url }}" class="{% if request.path == inbox_url %}active{% endif %}">
+      <a href="{{ notifications_url }}" class="{% if '/notifications/' in request.path %}active{% endif %}">
         <i class="fas fa-bell"></i> Notifications
       </a>
     </li>
@@ -790,11 +850,36 @@
         <i class="fas fa-envelope"></i> Messages
       </a>
     </li>
+    <li>
+      <a href="{{ tasks_url }}" class="{% if '/tasks/' in request.path %}active{% endif %}">
+        <i class="fas fa-list-check"></i> Tasks
+      </a>
+    </li>
+    <li>
+      <a href="{{ memos_url }}" class="{% if '/memos/' in request.path %}active{% endif %}">
+        <i class="fas fa-file-signature"></i> Memos
+      </a>
+    </li>
 
         {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
         <li>
-          <a href="/dashboard/islam-studio/" class="{% if '/exco/islam' in request.path %}active{% endif %}">
+          <a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}">
             <i class="fas fa-mosque"></i> Islam Center Studio
+          </a>
+        </li>
+        {% endif %}
+
+        {% if user.is_superuser or perms.accounts.change_office or perms.accounts.change_officeassignment %}
+        <li>
+          <a href="{{ roles_url }}" class="{% if '/roles/' in request.path %}active{% endif %}">
+            <i class="fas fa-user-shield"></i> Roles &amp; Offices
+          </a>
+        </li>
+        {% endif %}
+        {% if user.is_superuser or perms.community.view_executive or perms.community.change_executive %}
+        <li>
+          <a href="{{ executives_url }}" class="{% if '/executives/' in request.path %}active{% endif %}">
+            <i class="fas fa-user-tie"></i> Executives
           </a>
         </li>
         {% endif %}
@@ -993,7 +1078,7 @@
             {% endif %}
 
             {% if perms.academics.view_islamiyyaregistration or perms.academics.view_islamiyyasettings or perms.academics.view_islamiyyacourse %}
-            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;">🕌 Islamiyya</li>
+            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;"><i class="fas fa-mosque" style="margin-right:4px"></i>Islamiyya</li>
             {% endif %}
 
             {% if perms.academics.view_islamiyyaregistration %}
@@ -1031,10 +1116,10 @@
             {% endif %}
 
             {% if perms.academics.view_cbtcourse or perms.academics.view_questionbank %}
-            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;">🧠 CBT</li>
+            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;"><i class="fas fa-brain" style="margin-right:4px"></i>CBT</li>
             <li><a href="{% url 'academics:admin_cbt_dashboard' %}" class="{% if request.path == '/academics/admin/cbt/' %}active{% endif %}"><i class="fas fa-brain"></i> CBT Dashboard</a></li>
             {% if perms.academics.view_questionbank or user.is_superuser %}
-            <li><a href="/dashboard/cbt-studio/"><i class="fas fa-brain"></i> CBT Studio (TS)</a></li>
+            <li><a href="{% url 'dashboards:cbt_studio' %}" class="{% if '/cbt-studio/' in request.path %}active{% endif %}"><i class="fas fa-brain"></i> CBT Studio (TS)</a></li>
             {% endif %}
             {% if perms.academics.view_cbtcourse %}
             <li><a href="{% url 'academics:admin_cbt_course_list' %}" class="{% if '/academics/admin/cbt/courses/' in request.path %}active{% endif %}"><i class="fas fa-book-open"></i> CBT Courses</a></li>
@@ -1146,7 +1231,7 @@
             {% endif %}
 
             {% if perms.governance.view_nominationintake or perms.governance.view_selectionrecord or perms.governance.view_oathacknowledgment %}
-            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;">🕌 Shura</li>
+            <li style="font-size:0.6rem;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-muted);padding:0.6rem 1.5rem 0.25rem;font-weight:700;opacity:0.6;"><i class="fas fa-landmark" style="margin-right:4px"></i>Shura</li>
             {% endif %}
 
             {% if perms.governance.view_nominationintake %}
@@ -1291,13 +1376,14 @@
             <li><a href="{% url 'admin:index' %}" class="{% if request.path|slice:':7' == '/admin/' %}active{% endif %}"><i class="fas fa-cogs"></i> Django Admin</a></li>
             {% endif %}
             {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
-            <li><a href="/dashboard/islam-studio/"><i class="fas fa-mosque"></i> Islamic Center Modules</a></li>
+            <li><a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}"><i class="fas fa-mosque"></i> Islamic Center Modules</a></li>
             {% endif %}
           </ul>
         </li>
         {% endif %}
 
         <li class="nav-divider"></li>
+        <li><a href="{{ settings_url }}" class="{% if '/settings/' in request.path and 'settings-studio' not in request.path %}active{% endif %}"><i class="fas fa-sliders-h"></i> Settings</a></li>
         <li><a href="{% url 'accounts:profile_update' %}" class="{% if request.path == '/accounts/profile/' %}active{% endif %}"><i class="fas fa-user-circle"></i> Profile</a></li>
         <li><a href="{% url 'accounts:logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
       </ul>
@@ -1306,14 +1392,14 @@
     <div class="sidebar-footer">
       <div class="sidebar-clock" id="sidebarClock"></div>
       <div class="sidebar-date" id="sidebarDate"></div>
-      <div class="sidebar-dua">🤲 May Allah bless our efforts.</div>
+      <div class="sidebar-dua"><i class="fas fa-hands-praying" aria-hidden="true"></i> May Allah bless our efforts.</div>
     </div>
   </aside>
 
   <!-- ====== MAIN CONTENT ====== -->
   <main class="dash-main">
 
-    <header class="dash-topbar">
+    <header class="dash-topbar" id="dashTopbar">
       <button class="dash-toggle" id="dashToggle" aria-label="Toggle sidebar" aria-expanded="false" aria-controls="dashSidebar">
         <i class="fas fa-bars"></i>
       </button>
@@ -1321,24 +1407,39 @@
         <small>Exco Portal</small>
         <strong>{% block topbar_title %}Dashboard{% endblock %}</strong>
       </div>
+
+      {# ---- Fixed top bar search (permission-aware) ---- #}
+      <form class="xw-topsearch" id="xwTopSearch" role="search" autocomplete="off" novalidate>
+        <button type="button" class="xw-topsearch-open" id="xwSearchOpen" aria-label="Search workspace">
+          <i class="fas fa-magnifying-glass"></i>
+        </button>
+        <i class="fas fa-magnifying-glass xw-topsearch-lead" aria-hidden="true"></i>
+        <input type="search" id="xwSearchInput" placeholder="Search workspace…" aria-label="Search workspace"
+               aria-controls="xwSearchPanel" aria-expanded="false" autocomplete="off" spellcheck="false" enterkeyhint="search">
+        <button type="button" class="xw-topsearch-clear" id="xwSearchClear" aria-label="Clear search" hidden><i class="fas fa-circle-xmark"></i></button>
+        <kbd class="xw-topsearch-key" aria-hidden="true">/</kbd>
+        <button type="button" class="xw-topsearch-cancel" id="xwSearchCancel">Cancel</button>
+        <div class="xw-search-panel" id="xwSearchPanel" role="region" aria-label="Search results" hidden></div>
+      </form>
+
       <div class="dash-topbar-right">
         <span class="dash-topbar-clock" id="topbarClock">--:--:--</span>
 
         <button type="button" class="dash-bell" id="dashThemeToggle" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="fas fa-moon"></i></button>
 
         {# ---- Notifications bell ---- #}
-        <a href="{% url 'dashboards:inbox' %}" class="dash-bell" id="dashBell" title="Notifications">
+        <a href="{{ notifications_url }}" class="dash-bell" id="dashBell" title="Notifications" aria-label="Notifications">
           <i class="fas fa-bell"></i>
           <span class="dash-bell-badge" id="bellBadge" style="display:none;">0</span>
         </a>
 
         {# ---- Messages envelope ---- #}
-        <a href="{% url 'dashboards:messages' %}" class="dash-bell" id="dashMsgBell" title="Messages">
+        <a href="{{ messages_url }}" class="dash-bell" id="dashMsgBell" title="Messages" aria-label="Messages">
           <i class="fas fa-envelope"></i>
           <span class="dash-bell-badge" id="msgBadge" style="display:none;">0</span>
         </a>
 
-        <div class="dash-user">
+        <div class="dash-user" title="{{ request.user.get_full_name|default:request.user.username }}">
           <span class="dash-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
           <span class="dash-user-role">
             {% if assignment %}
@@ -1390,6 +1491,25 @@
     </footer>
   </main>
 </div>
+
+<!-- ====== MOBILE BOTTOM NAV (phone-native quick navigation) ====== -->
+<nav class="xw-mobile-nav" id="xwMobileNav" aria-label="Quick navigation">
+  <a href="{{ dashboard_url }}" class="{% if request.path == dashboard_url %}active{% endif %}" aria-label="Home">
+    <span class="xw-mob-ico"><i class="fas fa-house"></i></span><span class="xw-mob-txt">Home</span>
+  </a>
+  <a href="{{ messages_url }}" class="" aria-label="Messages">
+    <span class="xw-mob-ico"><i class="fas fa-comment-dots"></i><span class="xw-mob-badge" id="xwMobMsgBadge"></span></span><span class="xw-mob-txt">Messages</span>
+  </a>
+  <a href="{{ tasks_url }}" class="" aria-label="Tasks">
+    <span class="xw-mob-ico"><i class="fas fa-list-check"></i></span><span class="xw-mob-txt">Tasks</span>
+  </a>
+  <a href="{{ memos_url }}" class="" aria-label="Memos">
+    <span class="xw-mob-ico"><i class="fas fa-file-signature"></i></span><span class="xw-mob-txt">Memos</span>
+  </a>
+  <a href="{{ notifications_url }}" class="" aria-label="Alerts">
+    <span class="xw-mob-ico"><i class="fas fa-bell"></i><span class="xw-mob-badge" id="xwMobBellBadge"></span></span><span class="xw-mob-txt">Alerts</span>
+  </a>
+</nav>
 
 
 <!-- ============ CONFIRM MODAL ============ -->
@@ -1644,11 +1764,12 @@
     if (document.visibilityState !== 'visible') return;
     const badge = document.getElementById('bellBadge');
     if (!badge) return;
-    fetch("{% url 'dashboards:unread_count_api' %}")
+    fetch('/api/v1/notifications?limit=1', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(r => r.json())
       .then(data => {
-        if (data.count > 0) {
-          badge.textContent = data.count;
+        const count = Number((data && (data.unread_count != null ? data.unread_count : 0)) || 0);
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : count;
           badge.style.display = 'block';
         } else {
           badge.style.display = 'none';
@@ -1661,11 +1782,12 @@
     if (document.visibilityState !== 'visible') return;
     const badge = document.getElementById('msgBadge');
     if (!badge) return;
-    fetch("{% url 'dashboards:messages_unread_api' %}")
+    fetch('/api/v1/messages/unread-count', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(r => r.json())
       .then(data => {
-        if (data.count > 0) {
-          badge.textContent = data.count;
+        const count = Number((data && (data.unread != null ? data.unread : data.count)) || 0);
+        if (count > 0) {
+          badge.textContent = count > 99 ? '99+' : count;
           badge.style.display = 'block';
         } else {
           badge.style.display = 'none';
@@ -1737,7 +1859,11 @@
       themeBtn.addEventListener('click', function () {
         var dark = document.documentElement.dataset.theme === 'dark';
         var next = dark ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
+        var ui = {};
+        try { ui = JSON.parse(localStorage.getItem('namets.ui') || '{}') || {}; } catch (e) {}
+        ui.theme = next;
+        if (window.XW && XW.rememberUiPrefs) { XW.rememberUiPrefs(ui); }
+        else { document.documentElement.dataset.theme = next; }
         try {
           localStorage.setItem('namets:theme', next);
           var prefs = {};
@@ -1745,6 +1871,9 @@
           prefs.theme = next;
           localStorage.setItem('noor.prefs', JSON.stringify(prefs));
         } catch (e) {}
+        if (window.XW && XW.api) {
+          XW.api('/settings', { method: 'POST', body: { ui: ui } }).catch(function () {});
+        }
         paintThemeIcon();
       });
     }
@@ -1820,10 +1949,19 @@
         else if (nextAlerts) content.before(nextAlerts);
         content.innerHTML = next.innerHTML;
         if (doc.title) document.title = doc.title;
+        var nextTitle = doc.querySelector('.dash-topbar-title strong');
+        var curTitle = document.querySelector('.dash-topbar-title strong');
+        if (nextTitle && curTitle) curTitle.textContent = nextTitle.textContent;
+        var tok = document.querySelector('meta[name="csrf-token"]');
+        if (tok) content.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(function (i) { i.value = tok.content; });
         runScripts(doc.body);
-        document.querySelectorAll('.sidebar-nav a').forEach(function (a) {
-          try { a.classList.toggle('active', new URL(a.href).pathname === new URL(path, location.href).pathname); } catch (e) {}
-        });
+        if (window.XW && typeof window.XW.syncNav === 'function') window.XW.syncNav(path);
+        else {
+          document.querySelectorAll('.sidebar-nav a').forEach(function (a) {
+            try { a.classList.toggle('active', new URL(a.href).pathname === new URL(path, location.href).pathname); } catch (e) {}
+          });
+        }
+        try { window.dispatchEvent(new CustomEvent('namets:content', { detail: { path: path } })); } catch (e) {}
         currentPath = path;
         if (push) history.pushState({ path: path }, '', path);
         if (restoreScroll) {
@@ -1847,6 +1985,7 @@
       if (url.origin !== location.origin) return null;
       if (url.pathname !== '/dashboard/' && url.pathname.indexOf('/dashboard/') !== 0) return null;
       if (a.target && a.target !== '_self') return null;
+      if (a.hasAttribute('download')) return null;
       return url.pathname + url.search;
     }
     document.addEventListener('click', function (e) {

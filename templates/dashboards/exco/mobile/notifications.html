@@ -1,0 +1,8 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% block title %}Notifications · NAMETS EXCO{% endblock %}
+{% block topbar_title %}Notifications{% endblock %}
+{% block dash_content %}
+<div class="xw-variant xw-variant-mobile" data-variant="mobile">
+  {% include "dashboards/exco/_notifications.html" with variant="mobile" %}
+</div>
+{% endblock %}

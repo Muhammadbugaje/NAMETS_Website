@@ -466,14 +466,14 @@
 <!-- ====== HERO ====== -->
 <div class="dash-hero">
   <div class="dash-hero-left">
-    <h1>Assalamu Alaikum, {{ request.user.first_name|default:request.user.username }} 👋</h1>
+    <h1>Assalamu Alaikum, {{ request.user.first_name|default:request.user.username }}</h1>
     <p>Here's what's happening across NAMETS today.</p>
     {% if assignment and assignment.office.name %}
     <span class="office-badge">{{ assignment.display_label|default:assignment.office.name }}</span>
     {% endif %}
   </div>
   <div class="dash-clock">
-    <div class="lbl">🕐 Current Time</div>
+    <div class="lbl"><i class="fas fa-clock" aria-hidden="true"></i> Current Time</div>
     <div class="val" id="heroClock">--:--:--</div>
     <div class="sub" id="heroDate">Loading…</div>
   </div>
@@ -498,7 +498,7 @@
     <a class="nd-tile" href="/app/announcements/"><i class="fas fa-bullhorn"></i><strong>Announcements</strong><span>Association notices and updates</span></a>
     <a class="nd-tile" href="/app/prayer-times/"><i class="fas fa-clock"></i><strong>Mosque &amp; Prayer</strong><span>Prayer times and mosque notices</span></a>
     <a class="nd-tile" href="/app/business/"><i class="fas fa-store"></i><strong>Shop &amp; Business</strong><span>Items, bookings and forms</span></a>
-    <a class="nd-tile" href="{% url 'dashboards:inbox' %}"><i class="fas fa-bell"></i><strong>Your Inbox</strong><span>Notifications across NAMETS</span></a>
+    <a class="nd-tile" href="{% url 'dashboards:notifications' %}"><i class="fas fa-bell"></i><strong>Your Inbox</strong><span>Notifications across NAMETS</span></a>
     <a class="nd-tile" href="{% url 'dashboards:messages' %}"><i class="fas fa-envelope"></i><strong>Messages</strong><span>Direct messages from members &amp; offices</span></a>
     {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
     <a class="nd-tile" href="/app/exco/islam/"><i class="fas fa-mosque"></i><strong>Islam Center Studio</strong><span>Modules, lessons, quizzes, learners, certificates</span></a>
@@ -585,7 +585,7 @@
   <div class="office-header-block">
     <div style="display:flex; align-items:center; gap:0.75rem;">
       {% if office.icon %}
-      <span class="office-header-icon">{{ office.icon }}</span>
+      <span class="office-header-icon"><i class="fas {{ office.icon_fa }}" aria-hidden="true"></i></span>
       {% endif %}
       <div>
         <h2 class="office-header-title">{{ greeting_title|default:"Dashboard" }}</h2>
@@ -699,7 +699,7 @@
 {% else %}
   <!-- No office -->
   <div class="no-office-card">
-    <span class="icon">🏷️</span>
+    <span class="icon"><i class="fas fa-tag" aria-hidden="true"></i></span>
     <h3>No Office Assigned Yet</h3>
     <p>You haven't been assigned to an office yet. Once an EXCO office assigns you a role, your duties, tools, and stats will appear here.</p>
   </div>
@@ -753,8 +753,8 @@
 
   <div class="kpi-category-block" data-kpi-category="overview">
     <div class="kpi-grid">
-      <a href="{% url 'dashboards:inbox' %}" class="kpi" data-kpi-label="unread notifications">
-        <div class="kpi-ic gold">🔔</div>
+      <a href="{% url 'dashboards:notifications' %}" class="kpi" data-kpi-label="unread notifications">
+        <div class="kpi-ic gold"><i class="fas fa-bell" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.unread_notifications|default:0 }}</div><div class="kpi-lbl">Unread Notifications</div></div>
       </a>
     </div>
@@ -766,31 +766,31 @@
     <div class="kpi-grid">
       {% if perms.communications.view_announcement %}
       <a href="{% url 'communications:announcement_admin_list' %}" class="kpi" data-kpi-label="announcements">
-        <div class="kpi-ic green">📢</div>
+        <div class="kpi-ic green"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.announcements_count|default:0 }}</div><div class="kpi-lbl">Announcements</div></div>
       </a>
       {% endif %}
       {% if perms.events.view_event %}
       <a href="{% url 'events:event_admin_list' %}" class="kpi" data-kpi-label="events">
-        <div class="kpi-ic blue">📅</div>
+        <div class="kpi-ic blue"><i class="fas fa-calendar-days" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.events_count|default:0 }}</div><div class="kpi-lbl">Events</div></div>
       </a>
       {% endif %}
       {% if perms.gallery.view_gallery %}
       <a href="{% url 'gallery:admin_gallery_list' %}" class="kpi" data-kpi-label="galleries">
-        <div class="kpi-ic teal">🖼</div>
+        <div class="kpi-ic teal"><i class="fas fa-images" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.gallery_count|default:0 }}</div><div class="kpi-lbl">Galleries</div></div>
       </a>
       {% endif %}
       {% if perms.communications.view_magazineissue %}
       <a href="{% url 'communications:admin_magazine_list' %}" class="kpi" data-kpi-label="magazine issues">
-        <div class="kpi-ic teal">📚</div>
+        <div class="kpi-ic teal"><i class="fas fa-book-open" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.magazines_count|default:0 }}</div><div class="kpi-lbl">Magazine Issues</div></div>
       </a>
       {% endif %}
       {% if perms.communications.view_article %}
       <a href="{% url 'communications:admin_article_list' %}" class="kpi" data-kpi-label="articles">
-        <div class="kpi-ic purple">📝</div>
+        <div class="kpi-ic purple"><i class="fas fa-pen-to-square" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.articles_count|default:0 }}</div><div class="kpi-lbl">Articles</div></div>
       </a>
       {% endif %}
@@ -804,37 +804,37 @@
     <div class="kpi-grid">
       {% if perms.community.view_patron %}
       <a href="{% url 'community:admin_patron_list' %}" class="kpi" data-kpi-label="patrons">
-        <div class="kpi-ic purple">👤</div>
+        <div class="kpi-ic purple"><i class="fas fa-user" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.patrons_count|default:0 }}</div><div class="kpi-lbl">Patrons</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_executive %}
       <a href="{% url 'community:admin_executive_list' %}" class="kpi" data-kpi-label="executives">
-        <div class="kpi-ic orange">🏛️</div>
+        <div class="kpi-ic orange"><i class="fas fa-landmark" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.executives_count|default:0 }}</div><div class="kpi-lbl">Executives</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_developer %}
       <a href="{% url 'community:admin_developer_list' %}" class="kpi" data-kpi-label="developers">
-        <div class="kpi-ic pink">💻</div>
+        <div class="kpi-ic pink"><i class="fas fa-laptop-code" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.developers_count|default:0 }}</div><div class="kpi-lbl">Developers</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_question %}
       <a href="{% url 'community:admin_question_list' %}?status=pending" class="kpi" data-kpi-label="pending questions">
-        <div class="kpi-ic orange">❓</div>
+        <div class="kpi-ic orange"><i class="fas fa-circle-question" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.questions_pending|default:0 }}</div><div class="kpi-lbl">Questions (Pending)</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_tutorapplication %}
       <a href="{% url 'community:admin_tutor_application_list' %}?status=pending" class="kpi" data-kpi-label="pending tutor applications">
-        <div class="kpi-ic purple">👨‍🏫</div>
+        <div class="kpi-ic purple"><i class="fas fa-chalkboard-user" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.tutor_applications_pending|default:0 }}</div><div class="kpi-lbl">Tutor Apps (Pending)</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_membershipapplication %}
       <a href="{% url 'community:admin_membership_application_list' %}?status=pending" class="kpi" data-kpi-label="pending membership applications">
-        <div class="kpi-ic pink">🙋</div>
+        <div class="kpi-ic pink"><i class="fas fa-user-check" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.membership_applications_pending|default:0 }}</div><div class="kpi-lbl">Membership Apps (Pending)</div></div>
       </a>
       {% endif %}
@@ -848,19 +848,19 @@
     <div class="kpi-grid">
       {% if perms.communications.view_subscriber %}
       <a href="{% url 'communications:admin_subscriber_list' %}" class="kpi" data-kpi-label="subscribers">
-        <div class="kpi-ic green">📧</div>
+        <div class="kpi-ic green"><i class="fas fa-envelope" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.subscribers_count|default:0 }}</div><div class="kpi-lbl">Subscribers</div></div>
       </a>
       {% endif %}
       {% if perms.communications.view_prayerschedule %}
       <a href="{% url 'communications:admin_prayer_list' %}" class="kpi" data-kpi-label="prayer schedules">
-        <div class="kpi-ic blue">🕌</div>
+        <div class="kpi-ic blue"><i class="fas fa-mosque" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.prayer_schedules_count|default:0 }}</div><div class="kpi-lbl">Prayer Schedules</div></div>
       </a>
       {% endif %}
       {% if perms.communications.view_donationcampaign %}
       <a href="{% url 'communications:admin_donation_list' %}" class="kpi" data-kpi-label="donation campaigns">
-        <div class="kpi-ic gold">🤲</div>
+        <div class="kpi-ic gold"><i class="fas fa-hands-praying" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.donation_campaigns_count|default:0 }}</div><div class="kpi-lbl">Donation Campaigns</div></div>
       </a>
       {% endif %}
@@ -874,19 +874,19 @@
     <div class="kpi-grid">
       {% if perms.community.view_socialmedialink %}
       <a href="{% url 'community:admin_social_link_list' %}" class="kpi" data-kpi-label="social links">
-        <div class="kpi-ic blue">🌐</div>
+        <div class="kpi-ic blue"><i class="fas fa-globe" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.social_links_count|default:0 }}</div><div class="kpi-lbl">Social Links</div></div>
       </a>
       {% endif %}
       {% if perms.community.view_nametsdocument %}
       <a href="{% url 'community:admin_document_list' %}" class="kpi" data-kpi-label="documents">
-        <div class="kpi-ic red">📄</div>
+        <div class="kpi-ic red"><i class="fas fa-file-lines" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.documents_count|default:0 }}</div><div class="kpi-lbl">Documents</div></div>
       </a>
       {% endif %}
       {% if perms.accounts.view_user or perms.ict.view_user %}
       <a href="{% url 'ict:user_list' %}" class="kpi" data-kpi-label="users">
-        <div class="kpi-ic purple">👥</div>
+        <div class="kpi-ic purple"><i class="fas fa-users" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.users_count|default:0 }}</div><div class="kpi-lbl">Users</div></div>
       </a>
       {% endif %}
@@ -900,31 +900,31 @@
     <div class="kpi-grid">
       {% if perms.business.view_transaction %}
       <a href="{% url 'business:admin_transaction_list' %}" class="kpi" data-kpi-label="transactions">
-        <div class="kpi-ic green">💰</div>
+        <div class="kpi-ic green"><i class="fas fa-coins" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.transactions_count|default:0 }}</div><div class="kpi-lbl">Transactions</div></div>
       </a>
       {% endif %}
       {% if perms.business.view_shoporder %}
       <a href="{% url 'business:admin_shop_order_list' %}?status=pending" class="kpi" data-kpi-label="pending shop orders">
-        <div class="kpi-ic orange">🛒</div>
+        <div class="kpi-ic orange"><i class="fas fa-cart-shopping" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.pending_shop_orders|default:0 }}</div><div class="kpi-lbl">Pending Orders</div></div>
       </a>
       {% endif %}
       {% if perms.business.view_equipmentborrow %}
       <a href="{% url 'business:admin_equipment_borrow_list' %}?status=overdue" class="kpi" data-kpi-label="overdue equipment">
-        <div class="kpi-ic red">⏰</div>
+        <div class="kpi-ic red"><i class="fas fa-clock" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.overdue_borrows|default:0 }}</div><div class="kpi-lbl">Overdue Equipment</div></div>
       </a>
       {% endif %}
       {% if perms.business.view_booking %}
       <a href="{% url 'business:admin_booking_list' %}?status=pending" class="kpi" data-kpi-label="pending bookings">
-        <div class="kpi-ic purple">🎟️</div>
+        <div class="kpi-ic purple"><i class="fas fa-ticket" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.pending_bookings|default:0 }}</div><div class="kpi-lbl">Pending Bookings</div></div>
       </a>
       {% endif %}
       {% if perms.business.view_freeclaim %}
       <a href="{% url 'business:admin_free_claim_list' %}?status=pending" class="kpi" data-kpi-label="pending free claims">
-        <div class="kpi-ic teal">🎁</div>
+        <div class="kpi-ic teal"><i class="fas fa-gift" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.pending_free_claims|default:0 }}</div><div class="kpi-lbl">Pending Claims</div></div>
       </a>
       {% endif %}
@@ -939,47 +939,47 @@
     <div class="kpi-grid">
       {% if perms.academics.view_course %}
       <a href="{% url 'academics:admin_course_list' %}" class="kpi" data-kpi-label="courses">
-        <div class="kpi-ic green">📖</div>
+        <div class="kpi-ic green"><i class="fas fa-book-quran" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.courses_count|default:0 }}</div><div class="kpi-lbl">Courses</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_tutor %}
       <a href="{% url 'academics:admin_tutor_list' %}" class="kpi" data-kpi-label="tutors">
-        <div class="kpi-ic purple">👨‍🏫</div>
+        <div class="kpi-ic purple"><i class="fas fa-chalkboard-user" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.tutors_count|default:0 }}</div><div class="kpi-lbl">Tutors</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_session %}
       <a href="{% url 'academics:admin_session_list' %}" class="kpi" data-kpi-label="upcoming sessions">
-        <div class="kpi-ic blue">📅</div>
+        <div class="kpi-ic blue"><i class="fas fa-calendar-days" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.upcoming_sessions_count|default:0 }}</div><div class="kpi-lbl">Upcoming Sessions</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_islamiyyaregistration %}
       <a href="{% url 'academics:admin_islamiyya_verification_queue' %}" class="kpi" data-kpi-label="islamiyya pending">
-        <div class="kpi-ic orange">⏳</div>
+        <div class="kpi-ic orange"><i class="fas fa-hourglass-half" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.islamiyya_pending|default:0 }}</div><div class="kpi-lbl">Islamiyya Pending</div></div>
       </a>
       <a href="{% url 'academics:admin_islamiyya_registration_list' %}?status=paid" class="kpi" data-kpi-label="islamiyya paid">
-        <div class="kpi-ic teal">🕌</div>
+        <div class="kpi-ic teal"><i class="fas fa-mosque" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.islamiyya_paid|default:0 }}</div><div class="kpi-lbl">Islamiyya Paid</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_userresourcesubmission %}
       <a href="{% url 'academics:admin_resource_list' %}?status=pending" class="kpi" data-kpi-label="pending resources">
-        <div class="kpi-ic red">📥</div>
+        <div class="kpi-ic red"><i class="fas fa-inbox" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.pending_resources_count|default:0 }}</div><div class="kpi-lbl">Pending Resources</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_tutorevaluation %}
       <a href="{% url 'academics:admin_tutor_evaluation_list' %}" class="kpi" data-kpi-label="tutor evaluations">
-        <div class="kpi-ic gold">⭐</div>
+        <div class="kpi-ic gold"><i class="fas fa-star" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.tutor_evaluations_count|default:0 }}</div><div class="kpi-lbl">Tutor Evaluations</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_competitionresult %}
       <a href="{% url 'academics:admin_competition_list' %}" class="kpi" data-kpi-label="competition results">
-        <div class="kpi-ic pink">🏆</div>
+        <div class="kpi-ic pink"><i class="fas fa-trophy" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.competition_results_count|default:0 }}</div><div class="kpi-lbl">Competition Results</div></div>
       </a>
       {% endif %}
@@ -987,21 +987,21 @@
       {# ===== CBT KPIs ===== #}
       {% if perms.academics.view_cbtcourse %}
       <a href="{% url 'academics:admin_cbt_course_list' %}" class="kpi" data-kpi-label="cbt courses">
-        <div class="kpi-ic teal">📘</div>
+        <div class="kpi-ic teal"><i class="fas fa-book" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.cbt_courses_count|default:0 }}</div><div class="kpi-lbl">CBT Courses</div></div>
       </a>
       {% endif %}
       {% if perms.academics.view_questionbank %}
       <a href="{% url 'academics:admin_question_list' %}" class="kpi" data-kpi-label="cbt questions">
-        <div class="kpi-ic blue">❓</div>
+        <div class="kpi-ic blue"><i class="fas fa-circle-question" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.cbt_questions_count|default:0 }}</div><div class="kpi-lbl">CBT Questions</div></div>
       </a>
       <a href="{% url 'academics:admin_question_list' %}?quality=low" class="kpi" data-kpi-label="cbt questions needing review">
-        <div class="kpi-ic red">🔍</div>
+        <div class="kpi-ic red"><i class="fas fa-magnifying-glass-chart" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.cbt_questions_low_quality|default:0 }}</div><div class="kpi-lbl">CBT Qs — Needs Review</div></div>
       </a>
       <a href="{% url 'academics:admin_cbt_dashboard' %}" class="kpi" data-kpi-label="cbt dashboard">
-        <div class="kpi-ic purple">🧠</div>
+        <div class="kpi-ic purple"><i class="fas fa-brain" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.cbt_attempts_total|default:0 }}</div><div class="kpi-lbl">CBT Total Attempts</div></div>
       </a>
       {% endif %}
@@ -1016,35 +1016,35 @@
     <div class="kpi-grid">
       {% if perms.governance.view_task %}
       <a href="{% url 'governance:task_list' %}?assignee=me" class="kpi" data-kpi-label="my open tasks">
-        <div class="kpi-ic blue">✅</div>
+        <div class="kpi-ic blue"><i class="fas fa-circle-check" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.governance_my_open_tasks|default:0 }}</div><div class="kpi-lbl">My Open Tasks</div></div>
       </a>
       <a href="{% url 'governance:task_list' %}?overdue=1" class="kpi" data-kpi-label="my overdue tasks">
-        <div class="kpi-ic red">⏰</div>
+        <div class="kpi-ic red"><i class="fas fa-clock" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.governance_my_overdue_tasks|default:0 }}</div><div class="kpi-lbl">My Overdue Tasks</div></div>
       </a>
       {% endif %}
 
       {% if perms.governance.view_proposal %}
       <a href="{% url 'governance:proposal_list' %}?status=voting" class="kpi" data-kpi-label="active proposals">
-        <div class="kpi-ic green">🗳️</div>
+        <div class="kpi-ic green"><i class="fas fa-square-poll-vertical" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.governance_active_proposals|default:0 }}</div><div class="kpi-lbl">Active Proposals</div></div>
       </a>
       <a href="{% url 'governance:proposal_list' %}?pending_vote=1" class="kpi" data-kpi-label="awaiting my vote">
-        <div class="kpi-ic gold">⏳</div>
+        <div class="kpi-ic gold"><i class="fas fa-hourglass-half" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.governance_pending_votes|default:0 }}</div><div class="kpi-lbl">Awaiting My Vote</div></div>
       </a>
       {% endif %}
 
       {% if perms.governance.view_nominationintake %}
       <a href="{% url 'governance:nomination_list' %}?status=pending" class="kpi" data-kpi-label="pending nominations">
-        <div class="kpi-ic orange">🙋</div>
+        <div class="kpi-ic orange"><i class="fas fa-user-check" aria-hidden="true"></i></div>
         <div><div class="kpi-num">{{ kpi_stats.governance_pending_nominations|default:0 }}</div><div class="kpi-lbl">Pending Nominations</div></div>
       </a>
       {% endif %}
 
       <a href="{% url 'governance:dashboard' %}" class="kpi" data-kpi-label="governance overview">
-        <div class="kpi-ic purple">🏛️</div>
+        <div class="kpi-ic purple"><i class="fas fa-landmark" aria-hidden="true"></i></div>
         <div><div class="kpi-num">→</div><div class="kpi-lbl">Governance Hub</div></div>
       </a>
     </div>
@@ -1115,7 +1115,7 @@
 </div>
 {% else %}
 <div class="empty-state">
-    <div class="empty-icon">📭</div>
+    <div class="empty-icon"><i class="fas fa-inbox" aria-hidden="true"></i></div>
     <h3>Nothing to show yet</h3>
     <p>You haven't been given access to any modules here. Contact your office head or the ICT Head.</p>
 </div>

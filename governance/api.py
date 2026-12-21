@@ -290,7 +290,7 @@ def _notify(user, title, message, link):
 def _notify_assignees(task, actor, title, message):
     if task.assigned_to_id:
         if task.assigned_to_id != getattr(actor, 'pk', None):
-            _notify(task.assigned_to, title, message, f'/tasks?task={task.pk}')
+            _notify(task.assigned_to, title, message, f'/dashboard/tasks/?task={task.pk}')
         return
     if task.assigned_office_id:
         uids = (User.objects.filter(
@@ -299,7 +299,7 @@ def _notify_assignees(task, actor, title, message):
             .exclude(pk=getattr(actor, 'pk', None)).distinct()
             .values_list('pk', flat=True)[:60])
         for uid in uids:
-            _notify(User(pk=uid), title, message, f'/tasks?task={task.pk}')
+            _notify(User(pk=uid), title, message, f'/dashboard/tasks/?task={task.pk}')
 
 
 def _audit(user, action, task, changes=None):
@@ -584,12 +584,12 @@ def task_status(request, task_id: int):
         if task.assigned_by_id and task.assigned_by_id != request.user.pk:
             _notify(
                 task.assigned_by, f'Task completed — {task.title}',
-                f'{actor_name} marked this task completed.', f'/tasks?task={task.pk}')
+                f'{actor_name} marked this task completed.', f'/dashboard/tasks/?task={task.pk}')
     elif task.assigned_to_id and task.assigned_to_id != request.user.pk and 'status' in changes:
         _notify(
             task.assigned_to, f'Task updated — {task.title}',
             f'{actor_name} changed the status to {task.get_status_display()}.',
-            f'/tasks?task={task.pk}')
+            f'/dashboard/tasks/?task={task.pk}')
     elif task.assigned_office_id and 'status' in changes:
         _notify_assignees(
             task, request.user, f'Task updated — {task.title}',

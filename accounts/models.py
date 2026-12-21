@@ -190,6 +190,32 @@ class Committee(models.Model):
 # ============================================================
 # OFFICE
 # ============================================================
+# Legacy Office rows stored emoji glyphs. Map every one of them to a proper
+# Font Awesome icon so the dashboard never shows random pictographs.
+OFFICE_ICON_EMOJI = {
+    '📋': 'fa-clipboard-list', '🖥️': 'fa-desktop', '🖥': 'fa-desktop',
+    '👑': 'fa-crown', '🤝': 'fa-handshake', '📝': 'fa-pen-to-square',
+    '💰': 'fa-sack-dollar', '📢': 'fa-bullhorn', '🕌': 'fa-mosque',
+    '📚': 'fa-book-open', '📖': 'fa-book-quran', '🎓': 'fa-graduation-cap',
+    '🏛️': 'fa-landmark', '🏛': 'fa-landmark', '⚖️': 'fa-scale-balanced',
+    '💼': 'fa-briefcase', '🛠️': 'fa-screwdriver-wrench', '🩺': 'fa-stethoscope',
+    '📊': 'fa-chart-column', '🗂️': 'fa-folder-tree', '✍️': 'fa-feather-pointed',
+    '🤲': 'fa-hands-praying', '🌙': 'fa-moon', '🏢': 'fa-building-columns',
+}
+
+
+def office_icon_fa(value):
+    """Return a Font Awesome class for any stored office icon value."""
+    raw = str(value or '').strip()
+    if raw in OFFICE_ICON_EMOJI:
+        return OFFICE_ICON_EMOJI[raw]
+    if raw.startswith(('fa-solid ', 'fa-regular ', 'fa-brands ', 'fas ', 'far ', 'fab ')):
+        return raw
+    if raw.startswith('fa-') and ' ' not in raw:
+        return raw
+    return 'fa-building-columns'
+
+
 class Office(models.Model):
     """Single Office definition — no duplicates."""
 
@@ -201,7 +227,7 @@ class Office(models.Model):
     )
     description = models.TextField(blank=True)
     duties = models.TextField(blank=True)
-    icon = models.CharField(max_length=50, blank=True, default='📋')
+    icon = models.CharField(max_length=50, blank=True, default='fa-clipboard-list')
     is_custom_dashboard = models.BooleanField(default=False)
     dashboard_template = models.CharField(max_length=100, blank=True)
     rank = models.PositiveSmallIntegerField(
@@ -228,6 +254,10 @@ class Office(models.Model):
         ):
             return True
         return False
+
+    @property
+    def icon_fa(self):
+        return office_icon_fa(self.icon)
 
     def __str__(self):
         return self.name

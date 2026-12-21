@@ -651,7 +651,7 @@ def _notify_reviewers(cert):
     Notification.objects.bulk_create([
         Notification(recipient_id=pk, notification_type='governance',
                      title=title, message=message,
-                     admin_link='/islam-studio?tab=certificates')
+                     admin_link='/dashboard/islam-studio/?tab=certificates')
         for pk in holders
     ])
 
@@ -675,7 +675,7 @@ def _notify_reviewers_awarded(cert, actor):
     Notification.objects.bulk_create([
         Notification(recipient_id=pk, notification_type='governance',
                      title=title, message=message,
-                     admin_link='/islam-studio?tab=certificates')
+                     admin_link='/dashboard/islam-studio/?tab=certificates')
         for pk in holders
     ])
 

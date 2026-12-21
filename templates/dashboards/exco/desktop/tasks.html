@@ -1,0 +1,8 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% block title %}Tasks · NAMETS EXCO{% endblock %}
+{% block topbar_title %}Tasks{% endblock %}
+{% block dash_content %}
+<div class="xw-variant xw-variant-desktop" data-variant="desktop">
+  {% include "dashboards/exco/_tasks.html" with variant="desktop" %}
+</div>
+{% endblock %}
