@@ -830,6 +830,7 @@
 {% url 'dashboards:executives' as executives_url %}
 {% url 'dashboards:settings' as settings_url %}
 {% url 'dashboards:islam_studio' as islam_studio_url %}
+{% url 'dashboards:certificate_studio' as certificate_studio_url %}
 
 <nav class="sidebar-nav">
   <ul>
@@ -865,6 +866,13 @@
         <li>
           <a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}">
             <i class="fas fa-mosque"></i> Islam Center Studio
+          </a>
+        </li>
+        {% endif %}
+        {% if exco_access.certificate_studio or perms.islamcenter.change_islammodule or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
+        <li>
+          <a href="{{ certificate_studio_url }}" class="{% if '/certificate-studio/' in request.path %}active{% endif %}">
+            <i class="fas fa-award"></i> Certificate Studio
           </a>
         </li>
         {% endif %}
@@ -1377,6 +1385,9 @@
             {% endif %}
             {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
             <li><a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}"><i class="fas fa-mosque"></i> Islamic Center Modules</a></li>
+            {% endif %}
+            {% if exco_access.certificate_studio or perms.islamcenter.change_islammodule or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
+            <li><a href="{{ certificate_studio_url }}" class="{% if '/certificate-studio/' in request.path %}active{% endif %}"><i class="fas fa-award"></i> Certificate Studio</a></li>
             {% endif %}
           </ul>
         </li>

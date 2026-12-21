@@ -897,3 +897,551 @@ class CertificateWorkflowTests(TestCase):
         }), content_type='application/json')
         self.assertEqual(r.status_code, 400)
         self.assertIn('detail', r.json())
+
+
+# ---------------------------------------------------------------------------
+# Expanded certificate studio — named canvases, profile groups, publish
+# ---------------------------------------------------------------------------
+class CertificateAwardsStudioTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+        from accounts.models import Office, OfficeAssignment
+        from academics.models import (Course, IslamiyyaRegistration, Tutor,
+                                      TutorialEnrollment)
+        from .models import CertificateCanvasDesign, CertificateDesign
+        self.c = Client()
+
+        self.department = __import__('accounts.models', fromlist=['Department']).Department.objects.create(
+            name='Islamic Studies', code='ISL')
+        self.learner = User.objects.create_user(
+            email='aw-learner@example.com', password='pw123456',
+            first_name='Amina', last_name='Bello', matric_number='IS/001',
+            level='300', kind='student')
+        self.learner.department = self.department
+        self.learner.save(update_fields=['department'])
+        self.exec_user = User.objects.create_user(
+            email='aw-exec@example.com', password='pw123456',
+            first_name='Bello', last_name='Sani', kind='exco')
+        self.tutor_user = User.objects.create_user(
+            email='aw-tutor@example.com', password='pw123456',
+            first_name='Kabir', last_name='Musa', kind='tutor')
+        self.volunteer = User.objects.create_user(
+            email='aw-volunteer@example.com', password='pw123456',
+            first_name='Zainab', last_name='Ali', kind='student')
+        self.alumni = User.objects.create_user(
+            email='aw-alumni@example.com', password='pw123456',
+            first_name='Sadiq', last_name='Umar', kind='alumni', is_alumni=True)
+
+        self.manager = User.objects.create_user(
+            email='aw-manager@example.com', password='pw123456')
+        manage_perm = Permission.objects.get(
+            content_type__app_label='islamcenter', codename='change_islammodule')
+        self.manager.user_permissions.add(manage_perm)
+        self.plain = User.objects.create_user(
+            email='aw-plain@example.com', password='pw123456')
+
+        self.ict_office = Office.objects.create(name='ICT Head')
+        self.ict_user = User.objects.create_user(
+            email='aw-ict@example.com', password='pw123456')
+        OfficeAssignment.objects.create(user=self.ict_user, office=self.ict_office)
+        self.pub_perm_user = User.objects.create_user(
+            email='aw-pubperm@example.com', password='pw123456')
+        pub_perm = Permission.objects.get(
+            content_type__app_label='islamcenter', codename='publish_certificate')
+        self.pub_perm_user.user_permissions.add(pub_perm)
+
+        # Recipient wiring from live profile/programme data.
+        self.wakeel_office = Office.objects.create(name='Wakeel')
+        OfficeAssignment.objects.create(user=self.exec_user, office=self.wakeel_office)
+        self.tutorial_tutor = Tutor.objects.create(
+            name='Kabir Musa', email=self.tutor_user.email)
+        self.tut_course = Course.objects.create(
+            name='Tajweed Basics', slug='tajweed-basics',
+            description='Tajweed', course_type='tutorial')
+        self.tut_course.tutors.add(self.tutorial_tutor)
+        TutorialEnrollment.objects.create(user=self.learner, course=self.tut_course)
+        self.islam_tutor = Tutor.objects.create(
+            name='Zainab Ali', email=self.volunteer.email)
+        self.islam_course = Course.objects.create(
+            name='Islamiyya Beginners', slug='islamiyya-beginners',
+            description='Islamiyya', course_type='islamiyya')
+        self.islam_course.tutors.add(self.islam_tutor)
+        IslamiyyaRegistration.objects.create(
+            name='Zainab Ali', registration_number='ISL-1',
+            email=self.volunteer.email, phone='08000000000')
+
+        self.learner.signature = None
+        self.assertEqual(CertificateCanvasDesign.objects.count(), 0)
+        self.assertEqual(CertificateDesign.objects.count(), 0)
+
+    # ---- helpers -------------------------------------------------------
+    def _client_for(self, user):
+        cl = Client()
+        cl.force_login(user)
+        self.assertTrue(cl.login(email=user.email, password='pw123456')
+                        or cl.session.get('_auth_user_id'))
+        return cl
+
+    def _canvas_config(self, title='Certificate of Appreciation'):
+        from . import canvas as canvas_lib
+        from . import certificates as certs
+        base = {**certs.DEFAULT_DESIGN,
+                'title': title,
+                'subtitle': 'NAMETS Executive Council',
+                'paper_color': '#fbf7ec',
+                'accent_color': '#0f5132',
+                'gold_color': '#b28a3f',
+                'ink_color': '#17352b'}
+        base['canvas'] = canvas_lib.synthesize_layers(base, award=True)
+        base['version'] = 2
+        return base
+
+    def _create_design(self, client, name, config=None, description=''):
+        return client.post(
+            '/api/v1/admin/islam/certificate-designs',
+            data=json.dumps({'name': name, 'description': description,
+                             'config': config or self._canvas_config()}),
+            content_type='application/json')
+
+    # ---- named design canvas immutability -------------------------------
+    def test_named_canvas_designs_save_as_new_never_overwrite_original(self):
+        from .models import CertificateCanvasDesign
+        cl = self._client_for(self.manager)
+
+        # Built-in presets are seeded only on first studio access.
+        boot = cl.get('/api/v1/admin/islam/certificate-studio')
+        self.assertEqual(boot.status_code, 200, boot.content)
+        boot_data = boot.json()
+        self.assertGreaterEqual(len(boot_data['designs']), 1)
+        self.assertTrue(boot_data['can_design'])
+        self.assertTrue(boot_data['can_manage'])
+        self.assertIn('name', boot_data['tokens'])
+        self.assertIn('groups', boot_data)
+
+        r = self._create_design(cl, 'Exco Gold V1', self._canvas_config('Exco Gold'))
+        self.assertEqual(r.status_code, 200, r.content)
+        created = r.json()['design']
+        self.assertEqual(created['name'], 'Exco Gold V1')
+        layers = created['config']['canvas']['layers']
+        self.assertTrue(layers)
+        original_layers = json.dumps(layers)
+        text_idx = next(i for i, ln in enumerate(layers)
+                        if ln.get('type') in ('text', 'token'))
+
+        # Duplicate as a new named design with an edited title layer.
+        edited = self._canvas_config('Exco Gold — Edited')
+        edited['canvas']['layers'][text_idx]['text'] = 'Edited headline layer'
+        r = cl.post(
+            f"/api/v1/admin/islam/certificate-designs/{created['id']}/duplicate",
+            data=json.dumps({'name': 'Exco Platinum V2', 'config': edited}),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        dup = r.json()['design']
+        self.assertNotEqual(dup['id'], created['id'])
+        self.assertEqual(dup['name'], 'Exco Platinum V2')
+        self.assertEqual(dup['config']['canvas']['layers'][text_idx]['text'],
+                         'Edited headline layer')
+
+        # The original row is untouched.
+        orig = CertificateCanvasDesign.objects.get(pk=created['id'])
+        self.assertEqual(orig.name, 'Exco Gold V1')
+        self.assertEqual(json.dumps(orig.config['canvas']['layers']), original_layers)
+
+        # Duplicate names are rejected instead of overwriting.
+        r = self._create_design(cl, 'Exco Gold V1')
+        self.assertEqual(r.status_code, 409)
+        self.assertEqual(r.json()['code'], 'name_taken')
+        self.assertEqual(CertificateCanvasDesign.objects.filter(
+            name__iexact='Exco Gold V1').count(), 1)
+
+        # Editing a chosen design updates only that row.
+        r = cl.post(
+            f"/api/v1/admin/islam/certificate-designs/{dup['id']}",
+            data=json.dumps({'name': 'Exco Platinum V2',
+                             'config': {**edited, 'title': 'Updated Platinum'}}),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(CertificateCanvasDesign.objects.get(
+            pk=dup['id']).config['title'], 'Updated Platinum')
+        self.assertEqual(CertificateCanvasDesign.objects.get(
+            pk=created['id']).config['title'], 'Exco Gold')
+
+        # Built-in presets are protected from deletion; custom ones can go.
+        preset = CertificateCanvasDesign.objects.filter(is_default=True).first()
+        self.assertIsNotNone(preset)
+        r = cl.post(f'/api/v1/admin/islam/certificate-designs/{preset.pk}/delete',
+                    data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 409)
+        r = cl.post(f"/api/v1/admin/islam/certificate-designs/{dup['id']}/delete",
+                    data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertFalse(CertificateCanvasDesign.objects.filter(pk=dup['id']).exists())
+
+        # Invalid layers are rejected.
+        bad = self._canvas_config()
+        bad['canvas']['layers'][0]['type'] = 'hologram'
+        r = self._create_design(cl, 'Broken Design', bad)
+        self.assertEqual(r.status_code, 400)
+
+        # Non-managers cannot create, edit, delete or open the studio.
+        lc = self._client_for(self.learner)
+        self.assertEqual(lc.get('/api/v1/admin/islam/certificate-studio').status_code, 403)
+        self.assertEqual(self._create_design(lc, 'Nope').status_code, 403)
+        self.assertEqual(lc.post(
+            f"/api/v1/admin/islam/certificate-designs/{created['id']}/delete",
+            data='{}', content_type='application/json').status_code, 403)
+
+    def test_canvas_design_preview_pdf_and_recipient_preview(self):
+        cl = self._client_for(self.manager)
+        boot = cl.get('/api/v1/admin/islam/certificate-studio').json()
+        design_id = boot['design_id']
+        r = cl.post('/api/v1/admin/islam/certificate-designs/preview',
+                    data=json.dumps({'config': boot['design'], 'download': True}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+        self.assertIn('attachment', r['Content-Disposition'])
+
+        r = cl.post('/api/v1/admin/islam/certificate-designs/preview',
+                    data=json.dumps({'config': self._canvas_config(),
+                                     'recipient_id': self.learner.pk}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+
+    # ---- recipient groups and batch generation --------------------------
+    def test_profile_groups_catalog_and_recipient_lookup(self):
+        cl = self._client_for(self.manager)
+        groups = cl.get('/api/v1/admin/islam/certificate-recipients/groups')
+        self.assertEqual(groups.status_code, 200, groups.content)
+        by_key = {g['key']: g for g in groups.json()['groups']}
+        for key in ('executives', 'office_holders', 'tutors', 'islam_volunteers',
+                    'members', 'tutorial_students', 'islamiyya_students', 'alumni'):
+            self.assertIn(key, by_key)
+        self.assertGreaterEqual(by_key['tutors']['count'], 2)
+        self.assertGreaterEqual(by_key['islam_volunteers']['count'], 1)
+        self.assertEqual(by_key['tutorial_students']['count'], 1)
+        self.assertEqual(by_key['islamiyya_students']['count'], 1)
+        self.assertEqual(by_key['alumni']['count'], 1)
+        self.assertGreaterEqual(by_key['members']['count'], 4)
+        self.assertGreaterEqual(by_key['executives']['count'], 1)
+
+        r = cl.get('/api/v1/admin/islam/certificate-recipients?group=tutors')
+        self.assertEqual(r.status_code, 200, r.content)
+        rows = r.json()['results']
+        self.assertGreaterEqual(len(rows), 2)
+        kabir = next(x for x in rows if x['email'] == self.tutor_user.email)
+        self.assertEqual(kabir['name'], 'Kabir Musa')
+        self.assertEqual(kabir['tokens']['kind'], 'Tutor')
+
+        r = cl.get('/api/v1/admin/islam/certificate-recipients?group=members&q=Amina')
+        self.assertEqual([x['name'] for x in r.json()['results']], ['Amina Bello'])
+
+        self.assertEqual(
+            self._client_for(self.learner).get(
+                '/api/v1/admin/islam/certificate-recipients/groups').status_code, 403)
+
+    def test_batch_generate_verify_and_recipient_profile_certificates(self):
+        from .models import Certificate
+        cl = self._client_for(self.manager)
+        boot = cl.get('/api/v1/admin/islam/certificate-studio').json()
+        r = self._create_design(cl, 'Executives Appreciation', self._canvas_config())
+        design = r.json()['design']
+
+        # Generate for every executive profile from stored design.
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({
+                        'group': 'executives', 'design_id': design['id'],
+                        'category': 'appreciation',
+                        'title': 'Certificate of Appreciation',
+                        'reason': 'For exemplary service to NAMETS executives.',
+                    }),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        data = r.json()
+        self.assertEqual(data['created'], 2)
+        self.assertEqual(data['group'], 'executives')
+        self.assertEqual(data['design_name'], 'Executives Appreciation')
+        cert_row = next(x for x in data['certificates']
+                        if x['owner']['email'] == self.exec_user.email)
+        self.assertEqual(cert_row['kind'], 'award')
+        self.assertEqual(cert_row['status'], 'pending')
+        self.assertTrue(cert_row['is_award'])
+        cert = Certificate.objects.get(pk=cert_row['id'])
+        self.assertEqual(cert.metadata['award_title'], 'Certificate of Appreciation')
+        self.assertEqual(cert.metadata['recipient']['name'], 'Bello Sani')
+        self.assertEqual(cert.metadata['design_config']['canvas'],
+                         design['config']['canvas'])
+
+        # Re-running the same batch skips existing recipients.
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({'group': 'executives', 'design_id': design['id'],
+                                     'category': 'appreciation',
+                                     'title': 'Certificate of Appreciation'}),
+                    content_type='application/json')
+        self.assertEqual(r.json()['created'], 0)
+        self.assertEqual(r.json()['skipped'], 2)
+
+        # Generate via live unsaved canvas config + custom IDs for members.
+        live = self._canvas_config('Volunteer Spotlight')
+        live_text_idx = next(i for i, ln in enumerate(live['canvas']['layers'])
+                             if ln.get('type') in ('text', 'token'))
+        live['canvas']['layers'][live_text_idx]['text'] = 'Live unsaved canvas'
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({
+                        'group': 'custom',
+                        'user_ids': [self.learner.pk, self.volunteer.pk],
+                        'config': live, 'design_name': 'Live Canvas Draft',
+                        'category': 'volunteer',
+                        'title': 'Certificate of Volunteer Service',
+                        'reason': 'Outstanding Islam Center volunteering.',
+                    }),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        batch = r.json()
+        self.assertEqual(batch['created'], 2)
+        self.assertEqual(batch['group_label'], 'Selected recipients')
+        live_ids = [c['id'] for c in batch['certificates']]
+
+        # Pending certificate shows on the owner's profile, cannot download yet.
+        lc = self._client_for(self.learner)
+        profile = lc.get('/api/v1/profile').json()
+        certs_info = profile['certificates']
+        self.assertIn('count', certs_info)
+        pending_item = next(x for x in certs_info['items']
+                            if x['id'] in live_ids)
+        self.assertEqual(pending_item['status'], 'pending')
+        self.assertFalse(pending_item['ready_to_download'])
+        self.assertEqual(lc.get(
+            f"/api/v1/certificates/{pending_item['id']}/download").status_code, 409)
+        preview = lc.get(f"/api/v1/certificates/{pending_item['id']}/preview")
+        self.assertEqual(preview.status_code, 200)
+        self.assertTrue(bytes(preview.content).startswith(b'%PDF'))
+
+        # Owner cannot view someone else's certificate.
+        other_cl = self._client_for(self.exec_user)
+        self.assertEqual(other_cl.get(
+            f"/api/v1/certificates/{pending_item['id']}/preview").status_code, 404)
+
+        # Verify / approve the batch as manager.
+        r = cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                    data=json.dumps({'ids': live_ids, 'decision': 'approve',
+                                     'note': 'Verified against profile records.'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 2)
+        cert = Certificate.objects.get(pk=pending_item['id'])
+        self.assertEqual(cert.status, Certificate.STATUS_APPROVED)
+        self.assertIsNotNone(cert.issued_at)
+        snap = cert.design_snapshot
+        self.assertEqual(snap['learner']['name'], 'Amina Bello')
+        self.assertEqual(snap['award']['title'], 'Certificate of Volunteer Service')
+        self.assertEqual(snap['design']['title'], 'Volunteer Spotlight')
+        self.assertEqual(snap['design']['canvas']['layers'][live_text_idx]['text'],
+                         'Live unsaved canvas')
+        self.assertTrue(snap['verify_url'])
+
+        # Profile now counts the certificate as approved & downloadable.
+        profile = lc.get('/api/v1/profile').json()
+        self.assertGreaterEqual(profile['certificates']['count'], 1)
+        ready_item = next(x for x in profile['certificates']['items']
+                          if x['id'] == pending_item['id'])
+        self.assertTrue(ready_item['ready_to_download'])
+        self.assertTrue(ready_item['download_url'])
+
+        # Unlimited downloads and previews once issued.
+        for _ in range(3):
+            dl = lc.get(ready_item['download_url'])
+            self.assertEqual(dl.status_code, 200)
+            self.assertEqual(dl['Content-Type'], 'application/pdf')
+            self.assertIn('attachment', dl['Content-Disposition'])
+            self.assertTrue(bytes(dl.content).startswith(b'%PDF'))
+        r = lc.get('/api/v1/certificates/mine')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()['count'], 1)
+
+        # Reject and revoke transitions on separate generated awards.
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({'user_ids': [self.alumni.pk],
+                                     'group': 'custom', 'design_id': design['id'],
+                                     'category': 'appreciation',
+                                     'title': 'Certificate of Appreciation'}),
+                    content_type='application/json')
+        reject_id = r.json()['certificates'][0]['id']
+        r = cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                    data=json.dumps({'ids': [reject_id], 'decision': 'reject',
+                                     'note': 'Duplicate request'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(Certificate.objects.get(pk=reject_id).status,
+                         Certificate.STATUS_REJECTED)
+        r = cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                    data=json.dumps({'ids': [pending_item['id']], 'decision': 'revoke',
+                                     'note': 'Policy update'}),
+                    content_type='application/json')
+        self.assertEqual(Certificate.objects.get(pk=pending_item['id']).status,
+                         Certificate.STATUS_REVOKED)
+        self.assertFalse(Certificate.objects.get(
+            pk=pending_item['id']).is_published)
+
+        # Plain member cannot generate or verify.
+        plain = self._client_for(self.plain)
+        self.assertEqual(plain.post('/api/v1/admin/islam/certificate-awards/generate',
+                                    data=json.dumps({'group': 'members'}),
+                                    content_type='application/json').status_code, 403)
+        self.assertEqual(plain.post('/api/v1/admin/islam/certificate-awards/verify',
+                                    data=json.dumps({'ids': [reject_id],
+                                                     'decision': 'approve'}),
+                                    content_type='application/json').status_code, 403)
+
+    # ---- publish flow / public surfaces ----------------------------------
+    def test_publish_permission_public_home_and_profile_visibility(self):
+        from .models import Certificate
+        cl = self._client_for(self.manager)
+        boot = cl.get('/api/v1/admin/islam/certificate-studio').json()
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({'user_ids': [self.learner.pk],
+                                     'group': 'custom',
+                                     'design_id': boot['design_id'],
+                                     'category': 'service',
+                                     'title': 'Certificate of Service',
+                                     'reason': 'Supporting the ICT team.'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        cert_id = r.json()['certificates'][0]['id']
+        cert = Certificate.objects.get(pk=cert_id)
+
+        # Pending/unapproved cannot be published, even by ICT.
+        ict_cl = self._client_for(self.ict_user)
+        r = ict_cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                        data=json.dumps({'ids': [cert_id], 'published': True}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 0)
+        self.assertEqual(r.json()['skipped'], 1)
+        self.assertEqual(r.json()['skipped_rows'][0]['id'], cert_id)
+        cert.refresh_from_db()
+        self.assertFalse(cert.is_published)
+
+        # Approve, then manager (without publish permission) is refused.
+        cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                data=json.dumps({'ids': [cert_id], 'decision': 'approve',
+                                 'note': 'OK'}), content_type='application/json')
+        r = cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                    data=json.dumps({'ids': [cert_id], 'published': True}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(r.json()['code'], 'forbidden')
+        cert.refresh_from_db()
+        self.assertFalse(cert.is_published)
+
+        # Not in public lists before publishing.
+        pub = self.c.get('/api/v1/certificates/published').json()
+        self.assertNotIn(cert.number, [x['number'] for x in pub['results']])
+        home = self.c.get('/api/v1/home').json()
+        self.assertNotIn(cert.number, [x['number'] for x in home['published_certificates']])
+        self.assertEqual(self.c.get(
+            f'/api/v1/certificates/published/{cert.number}/preview').status_code, 404)
+
+        # Authorised publisher via explicit permission can publish.
+        pub_cl = self._client_for(self.pub_perm_user)
+        r = pub_cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                        data=json.dumps({'ids': [cert_id], 'published': True}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 1)
+        cert.refresh_from_db()
+        self.assertTrue(cert.is_published)
+        self.assertEqual(cert.published_by_id, self.pub_perm_user.pk)
+        self.assertIsNotNone(cert.published_at)
+
+        # ICT Head office holder can edit the publish state too.
+        r = ict_cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                        data=json.dumps({'ids': [cert_id], 'published': True}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 1)
+
+        # Now visible on public lists and homepage with preview + download.
+        pub = self.c.get('/api/v1/certificates/published').json()
+        row = next(x for x in pub['results'] if x['number'] == cert.number)
+        self.assertEqual(row['name'], 'Amina Bello')
+        self.assertEqual(row['title'], 'Certificate of Service')
+        self.assertTrue(row['preview_url'].startswith('/api/v1/certificates/published/'))
+        home = self.c.get('/api/v1/home').json()
+        self.assertIn(cert.number, [x['number'] for x in home['published_certificates']])
+        prev = self.c.get(f'/api/v1/certificates/published/{cert.number}/preview')
+        self.assertEqual(prev.status_code, 200)
+        self.assertTrue(bytes(prev.content).startswith(b'%PDF'))
+        dl = self.c.get(f'/api/v1/certificates/published/{cert.number}/download')
+        self.assertEqual(dl.status_code, 200)
+        self.assertIn('attachment', dl['Content-Disposition'])
+
+        # Profile marks the certificate as published.
+        lc = self._client_for(self.learner)
+        profile = lc.get('/api/v1/profile').json()
+        item = next(x for x in profile['certificates']['items'] if x['id'] == cert_id)
+        self.assertTrue(item['is_published'])
+        self.assertEqual(profile['certificates']['published_count'], 1)
+
+        # Unpublish removes it from every public surface.
+        r = ict_cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                        data=json.dumps({'ids': [cert_id], 'published': False}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        cert.refresh_from_db()
+        self.assertFalse(cert.is_published)
+        pub = self.c.get('/api/v1/certificates/published').json()
+        self.assertNotIn(cert.number, [x['number'] for x in pub['results']])
+        self.assertEqual(self.c.get(
+            f'/api/v1/certificates/published/{cert.number}/preview').status_code, 404)
+
+    def test_bulk_export_pdf_zip_csv_and_permissions(self):
+        cl = self._client_for(self.manager)
+        boot = cl.get('/api/v1/admin/islam/certificate-studio').json()
+        r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                    data=json.dumps({'group': 'members', 'design_id': boot['design_id'],
+                                     'category': 'participation',
+                                     'title': 'Certificate of Participation',
+                                     'reason': 'Ramadan programme.'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        ids = [c['id'] for c in r.json()['certificates']]
+        self.assertGreaterEqual(len(ids), 3)
+        cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                data=json.dumps({'ids': ids, 'decision': 'approve'}),
+                content_type='application/json')
+
+        r = cl.post('/api/v1/admin/islam/certificate-awards/export',
+                    data=json.dumps({'ids': ids, 'format': 'pdf'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+        self.assertIn('attachment', r['Content-Disposition'])
+
+        r = cl.post('/api/v1/admin/islam/certificate-awards/export',
+                    data=json.dumps({'ids': ids, 'format': 'zip'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r['Content-Type'], 'application/zip')
+        self.assertTrue(bytes(r.content).startswith(b'PK'))
+        import io, zipfile
+        with zipfile.ZipFile(io.BytesIO(bytes(r.content))) as zf:
+            names = zf.namelist()
+            self.assertEqual(len(names), len(ids))
+            self.assertTrue(all(n.endswith('.pdf') for n in names))
+
+        r = cl.post('/api/v1/admin/islam/certificate-awards/export',
+                    data=json.dumps({'ids': ids, 'format': 'csv'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertIn('text/csv', r['Content-Type'])
+        self.assertIn(b'Amina Bello', bytes(r.content))
+
+        r = self._client_for(self.plain).post(
+            '/api/v1/admin/islam/certificate-awards/export',
+            data=json.dumps({'ids': ids, 'format': 'pdf'}),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 403)

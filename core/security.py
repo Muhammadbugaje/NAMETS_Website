@@ -30,7 +30,7 @@ def csp_header():
         "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
         "worker-src 'self' blob:; "
         f"connect-src {_connect_src()}; "
-        "frame-src 'self' https://www.youtube.com https://www.google.com https://docs.google.com; "
+        "frame-src 'self' blob: https://www.youtube.com https://www.google.com https://docs.google.com; "
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     )
 

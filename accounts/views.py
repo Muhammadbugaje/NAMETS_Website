@@ -224,10 +224,16 @@ def profile_update(request):
         messages.success(request, "Profile updated successfully.")
         return redirect('accounts:profile_update')
 
+    try:
+        from islamcenter import awards as cert_awards
+        certificates = cert_awards.owner_certificates(user)
+    except Exception:
+        certificates = {'count': 0, 'published_count': 0, 'total': 0, 'items': []}
     return render(request, 'accounts/profile.html', {
         'user': user,
         'pct': user.profile_completion_percentage,
         'departments': __import__('accounts.models', fromlist=['Department']).Department.objects.all(),
+        'certificates': certificates,
     })
     
     

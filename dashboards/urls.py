@@ -57,6 +57,7 @@ urlpatterns = [
     # Studio pages (replaces the former React studio shell)
     path('islam-studio/', exco_views.islam_studio_page, name='islam_studio'),
     path('cbt-studio/', exco_views.cbt_studio_page, name='cbt_studio'),
+    path('certificate-studio/', exco_views.certificate_studio_page, name='certificate_studio'),
 
     # Legacy React studio deep links -> Django pages
     path('settings-studio/', exco_views.legacy_settings_redirect, name='legacy_settings'),

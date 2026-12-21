@@ -982,10 +982,12 @@ class Certificate(models.Model):
     KIND_MODULE = 'module'
     KIND_PATH = 'path'
     KIND_FINAL = 'final'
+    KIND_AWARD = 'award'
     KIND_CHOICES = [
         (KIND_MODULE, 'Module'),
         (KIND_PATH, 'Path'),
         (KIND_FINAL, 'Final assessment'),
+        (KIND_AWARD, 'Award / appreciation'),
     ]
 
     STATUS_PENDING = 'pending'
@@ -1024,6 +1026,15 @@ class Certificate(models.Model):
         default=dict, blank=True,
         help_text='Immutable copy of the certificate design and signatory '
                   'signatures captured when the certificate was issued.')
+    is_published = models.BooleanField(
+        default=False, db_index=True,
+        help_text='Approved certificate published to the profile and public '
+                  'certificates section (ICT Officer / publisher only).')
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='islam_certificates_published')
     updated_at = models.DateTimeField(auto_now=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -1077,10 +1088,43 @@ class CertificateDesign(models.Model):
         permissions = [
             ('manage_certificate_design',
              'Can customise the certificate design canvas'),
+            ('publish_certificate',
+             'Can verify, publish and unpublish certificates'),
         ]
 
     def __str__(self):
         return f'Certificate design ({self.key})'
+
+
+class CertificateCanvasDesign(models.Model):
+    """A named, reusable editable canvas design.
+
+    Editing and saving updates only the chosen row; "Save as new" creates a
+    separate row so an existing design is never overwritten by accident.
+    Certificates store their own frozen copy of the canvas in metadata /
+    design_snapshot, so later design edits never rewrite issued awards.
+    """
+
+    name = models.CharField(max_length=120, unique=True)
+    description = models.CharField(max_length=240, blank=True)
+    config = models.JSONField(default=dict, blank=True)
+    is_default = models.BooleanField(default=False, db_index=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='certificate_canvas_designs_created')
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True,
+        on_delete=models.SET_NULL,
+        related_name='certificate_canvas_designs_updated')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-is_default', 'name', 'id']
+
+    def __str__(self):
+        return self.name
 
 
 class CertificateApproval(models.Model):

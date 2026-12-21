@@ -132,11 +132,17 @@ def _prepared_reader(png_bytes, paper_hex, opacity=1.0):  # noqa: F811
 
 
 def _logo_bytes():
-    path = Path(settings.BASE_DIR) / 'static' / 'images' / 'logo' / 'namets-mark.png'
-    try:
-        return path.read_bytes()
-    except Exception:
-        return None
+    base = Path(settings.BASE_DIR) / 'static' / 'images'
+    for rel in (('logo', 'namets-mark.png'),
+                ('Namets-removebg.png',),
+                ('Namets.jpg',)):
+        path = base.joinpath(*rel)
+        try:
+            if path.exists():
+                return path.read_bytes()
+        except Exception:
+            continue
+    return None
 
 
 def _diamond(c, x, y, r, fill=None, stroke=None, lw=0.8):
@@ -295,13 +301,13 @@ def _draw_signature(c, png_b64, cx, line_y, design, paper_hex, accent, gold,
         c.drawCentredString(cx, line_y + 15, 'Signature pending')
 
 
-def _draw_qr(c, payload, x, y, size):
+def _draw_qr(c, payload, x, y, size, fg='black', bg='white'):
     try:
         import qrcode
         qr = qrcode.QRCode(border=1, box_size=10)
         qr.add_data(payload)
         qr.make(fit=True)
-        img = qr.make_image(fill_color='black', back_color='white').convert('RGB')
+        img = qr.make_image(fill_color=fg or 'black', back_color=bg or 'white').convert('RGB')
         buf = io.BytesIO()
         img.save(buf, format='PNG')
         buf.seek(0)
@@ -323,6 +329,420 @@ def _iso_date(value):
         return local.strftime('%-d %B %Y')
     except Exception:
         return text[:10]
+
+
+
+# ---------------------------------------------------------------------------
+# Free-form layered canvas renderer (Canva-style editable designs)
+# ---------------------------------------------------------------------------
+def _canvas_tokens(ctx):
+    from . import canvas as canvas_lib
+    learner = ctx.get('learner') or {}
+    award = ctx.get('award') or {}
+    design = ctx.get('design') or {}
+    issued = _iso_date(ctx.get('issued_at') or timezone.now())
+    level = ctx.get('level') or 0
+    score = ctx.get('score')
+    score_text = ''
+    if score is not None:
+        try:
+            score_text = f'{float(score):g}%'
+        except (TypeError, ValueError):
+            score_text = str(score)
+    reason = str(award.get('reason') or '').strip()
+    title = (str(award.get('title') or '').strip() or
+             str(design.get('title') or '').strip() or
+             'Certificate of Achievement')
+    category = str(award.get('category') or '').strip()
+    category_label = str(award.get('category_label') or '').strip()
+    if not category_label and category:
+        from .certificates import award_category_label
+        category_label = award_category_label(category)
+    office = str(learner.get('office') or learner.get('role_title') or '').strip()
+    kind_raw = str(learner.get('kind') or '').strip()
+    kind_label = str(learner.get('kind_label') or kind_raw).strip()
+    verify_url = (str(ctx.get('verify_url') or '').strip() or
+                  canvas_lib.verify_url_for(str(ctx.get('number') or '')))
+    tokens = {
+        'name': str(learner.get('name') or '').strip(),
+        'email': str(learner.get('email') or '').strip(),
+        'matric_number': str(learner.get('matric_number') or '').strip(),
+        'department': str(learner.get('department') or '').strip(),
+        'level': str(learner.get('level') if learner.get('level') not in (None, '') else level),
+        'kind': kind_label or kind_raw,
+        'office': office,
+        'role_title': office,
+        'award_title': title,
+        'category': category,
+        'category_label': category_label,
+        'reason': reason,
+        'date': issued,
+        'issued_on': issued,
+        'number': str(ctx.get('number') or ''),
+        'organisation': 'NAMETS',
+        'score': score_text,
+        'level_title': str(ctx.get('level_title') or ''),
+        'verify_url': verify_url,
+        'group_label': str(award.get('group_label') or '').strip(),
+    }
+    if ctx.get('sample'):
+        for key, value in canvas_lib.SAMPLE_TOKENS.items():
+            if not str(tokens.get(key) or '').strip():
+                tokens[key] = value
+        if not tokens['award_title']:
+            tokens['award_title'] = canvas_lib.SAMPLE_TOKENS['award_title']
+    return tokens
+
+
+def _layer_has_blank_only_tokens(layer, tokens):
+    text = str(layer.get('text') or '')
+    import re as _re
+    found = _re.findall(r'\{([a-zA-Z0-9_]+)\}', text)
+    if not found:
+        return not text.strip()
+    return all(not str(tokens.get(key) or '').strip() for key in found)
+
+
+def _canvas_font_name(layer):
+    font = str(layer.get('font') or 'serif').lower()
+    bold = bool(layer.get('bold'))
+    italic = bool(layer.get('italic'))
+    if font == 'arabic':
+        return 'Amiri-Bold' if bold else 'Amiri'
+    if font == 'sans':
+        if bold and italic:
+            return 'Helvetica-BoldOblique'
+        if bold:
+            return 'Helvetica-Bold'
+        if italic:
+            return 'Helvetica-Oblique'
+        return 'Helvetica'
+    if font == 'display':
+        return 'Times-BoldItalic' if italic else 'Times-Bold'
+    if bold and italic:
+        return 'Times-BoldItalic'
+    if bold:
+        return 'Times-Bold'
+    if italic:
+        return 'Times-Italic'
+    return 'Times-Roman'
+
+
+def _canvas_layer_color(layer, key, fallback):
+    return _alpha_color(layer.get(key) or fallback, max(0.0, min(1.0, float(layer.get('opacity', 1) or 0))))
+
+
+def _draw_canvas_text(c, layer, text, bw, bh, sx, sy, layer_opacity):
+    if layer.get('bg_color'):
+        c.setFillColor(_alpha_color(layer.get('bg_color'), 0.85 * layer_opacity))
+        c.roundRect(-bw / 2, -bh / 2, bw, bh, 6 * sx, stroke=0, fill=1)
+    is_arabic = str(layer.get('font') or '').lower() == 'arabic'
+    color = _canvas_layer_color(layer, 'color', '#17352b')
+    font_name = _canvas_font_name(layer)
+    size = max(4.0, float(layer.get('size') or 20) * sx)
+    align = str(layer.get('align') or 'center').lower()
+    line_height = max(0.8, float(layer.get('line_height') or 1.25))
+    text = str(text or '')
+    if layer.get('uppercase'):
+        text = text.upper()
+    if is_arabic:
+        text = _shape_arabic(text)
+    raw_lines = text.split('\n') if text else ['']
+    if is_arabic:
+        lines = raw_lines
+    else:
+        lines = raw_lines
+    # Single-line fast path with letter spacing support.
+    if len(lines) == 1 and not is_arabic:
+        spacing = max(0.0, float(layer.get('letter_spacing') or 0) * sx)
+        width = (pdfmetrics.stringWidth(lines[0], font_name, size) +
+                 spacing * max(0, len(lines[0]) - 1))
+        if width <= bw + 1:
+            while size > 5 and width > bw:
+                size -= 0.5
+                width = (pdfmetrics.stringWidth(lines[0], font_name, size) +
+                         spacing * max(0, len(lines[0]) - 1))
+            c.setFillColor(color)
+            c.setFont(font_name, size)
+            y = -size * 0.34
+            if align == 'left':
+                x = -bw / 2
+                to = c.beginText(x, y)
+                to.setFont(font_name, size)
+                if spacing:
+                    to.setCharSpace(spacing)
+                to.textOut(lines[0])
+                c.drawText(to)
+            elif align == 'right':
+                x = bw / 2 - width
+                to = c.beginText(x, y)
+                to.setFont(font_name, size)
+                if spacing:
+                    to.setCharSpace(spacing)
+                to.textOut(lines[0])
+                c.drawText(to)
+            else:
+                c.drawCentredString(0, y, lines[0])
+            return
+    # Multi-line / wrapped / Arabic path.
+    if is_arabic:
+        line_texts = [ln for ln in lines if ln.strip()] or ['']
+        leading = size * line_height
+        total_h = leading * len(line_texts)
+        y = total_h / 2 - leading + (leading - size) * 0.35
+        c.setFillColor(color)
+        for ln in line_texts:
+            c.setFont(font_name, max(5, min(size, 90)))
+            c.drawCentredString(0, y, ln)
+            y -= leading
+        return
+    spacing_attr = ''
+    safe = escape(text).replace('\n', '<br/>')
+    chosen = None
+    for fsize in [size] + [size - i * 0.6 for i in range(1, 14)]:
+        if fsize < 5:
+            break
+        style = ParagraphStyle(
+            'cv-text', fontName=font_name, fontSize=fsize,
+            leading=fsize * line_height, textColor=color,
+            alignment={'left': 0, 'center': 1, 'right': 2}.get(align, 1),
+        )
+        para = Paragraph(safe, style)
+        _w, h = para.wrap(bw, 10000)
+        if h <= bh + 1 or fsize <= 5.2:
+            chosen = (para, h)
+            break
+    if chosen:
+        para, h = chosen
+        y = max(-bh / 2, min(bh / 2 - h, (bh - h) / 2))
+        para.drawOn(c, -bw / 2, y)
+
+
+def _canvas_asset_bytes(layer):
+    asset = str(layer.get('asset') or '').lower()
+    if asset in ('logo', 'mark', 'watermark'):
+        return _logo_bytes()
+    if asset == 'seal':
+        base = Path(settings.BASE_DIR) / 'static' / 'images'
+        for cand in (base / 'logo' / 'namets-seal.png', base / 'logo' / 'namets-mark.png'):
+            try:
+                if cand.exists():
+                    return cand.read_bytes()
+            except Exception:
+                continue
+        return _logo_bytes()
+    src = layer.get('src')
+    if src:
+        return _decode_b64_image(src)
+    return None
+
+
+def _draw_canvas_text_layer(c, layer, text, bw, bh, sx, sy, opacity):
+    _draw_canvas_text(c, layer, text, bw, bh, sx, sy, opacity)
+
+
+def _draw_canvas_layers(c, W, H, design, ctx):
+    from . import canvas as canvas_lib
+    canvas_cfg = design.get('canvas') or {}
+    cw = float(canvas_cfg.get('width') or 1123)
+    ch = float(canvas_cfg.get('height') or 794)
+    sx = W / cw
+    sy = H / ch
+    paper_hex = (canvas_cfg.get('background_color') or
+                 design.get('paper_color') or '#fbf7ec')
+    if canvas_cfg.get('show_border', True):
+        border_design = dict(design)
+        border_design['paper_color'] = paper_hex
+        _draw_border(c, W, H, border_design)
+    else:
+        c.setFillColor(_color(paper_hex, '#fbf7ec'))
+        c.rect(0, 0, W, H, stroke=0, fill=1)
+    tokens = _canvas_tokens(ctx)
+    signatories = ctx.get('signatories') or {}
+    layers = [ln for ln in (canvas_cfg.get('layers') or []) if isinstance(ln, dict)]
+    indexed = list(enumerate(layers))
+    indexed.sort(key=lambda pair: (int(pair[1].get('z') or 0), pair[0]))
+    for _idx, layer in indexed:
+        ltype = str(layer.get('type') or '').lower()
+        x = float(layer.get('x') or 0) * sx
+        y_top = float(layer.get('y') or 0) * sy
+        bw = max(1.0, float(layer.get('w') or 10) * sx)
+        bh = max(1.0, float(layer.get('h') or 10) * sy)
+        cx = x + bw / 2
+        cy = H - (y_top + bh / 2)
+        rotation = float(layer.get('rotation') or 0)
+        opacity = max(0.0, min(1.0, float(layer.get('opacity', 1) if layer.get('opacity') is not None else 1)))
+        c.saveState()
+        c.translate(cx, cy)
+        if rotation:
+            c.rotate(-rotation)
+        if ltype in ('text', 'token'):
+            if layer.get('hide_if_empty') and _layer_has_blank_only_tokens(layer, tokens):
+                c.restoreState()
+                continue
+            text = canvas_lib.layer_text(layer, tokens)
+            if layer.get('hide_if_empty') and not str(text).strip():
+                c.restoreState()
+                continue
+            _draw_canvas_text(c, layer, text, bw, bh, sx, sy, opacity)
+        elif ltype == 'shape':
+            shape = str(layer.get('shape') or 'rect').lower()
+            fill = layer.get('fill') or ''
+            stroke = layer.get('stroke') or ''
+            fill_col = _alpha_color(fill, opacity) if fill else None
+            stroke_col = _alpha_color(stroke, opacity) if stroke else None
+            lw = max(0.4, float(layer.get('stroke_width') or 0)) * sx
+            if shape == 'line':
+                if not (fill or stroke):
+                    c.restoreState(); continue
+                c.setStrokeColor(stroke_col or fill_col)
+                c.setLineWidth(max(0.6, (float(layer.get('stroke_width') or 1.5)) * sx))
+                c.line(-bw / 2, 0, bw / 2, 0)
+            elif shape == 'ellipse':
+                if fill_col is not None:
+                    c.setFillColor(fill_col)
+                if stroke_col is not None:
+                    c.setStrokeColor(stroke_col)
+                    c.setLineWidth(lw)
+                c.ellipse(-bw / 2, -bh / 2, bw / 2, bh / 2,
+                          stroke=1 if stroke_col is not None else 0,
+                          fill=1 if fill_col is not None else 0)
+            elif shape == 'diamond':
+                p = c.beginPath()
+                p.moveTo(0, bh / 2); p.lineTo(bw / 2, 0)
+                p.lineTo(0, -bh / 2); p.lineTo(-bw / 2, 0); p.close()
+                if fill_col is not None:
+                    c.setFillColor(fill_col)
+                if stroke_col is not None:
+                    c.setStrokeColor(stroke_col)
+                    c.setLineWidth(lw)
+                c.drawPath(p, stroke=1 if stroke_col is not None else 0,
+                           fill=1 if fill_col is not None else 0)
+            else:
+                if fill_col is not None:
+                    c.setFillColor(fill_col)
+                if stroke_col is not None:
+                    c.setStrokeColor(stroke_col)
+                    c.setLineWidth(lw)
+                if shape == 'round':
+                    radius = max(0.0, min(bw, bh, float(layer.get('radius') or 14) * sx))
+                    c.roundRect(-bw / 2, -bh / 2, bw, bh, radius,
+                                stroke=1 if stroke_col is not None else 0,
+                                fill=1 if fill_col is not None else 0)
+                else:
+                    c.rect(-bw / 2, -bh / 2, bw, bh,
+                           stroke=1 if stroke_col is not None else 0,
+                           fill=1 if fill_col is not None else 0)
+        elif ltype == 'image':
+            raw = _canvas_asset_bytes(layer)
+            if raw:
+                effective_opacity = opacity
+                if str(layer.get('asset') or '').lower() == 'watermark' and effective_opacity >= 0.99:
+                    effective_opacity = 0.10
+                reader = _prepared_reader(raw, paper_hex, opacity=effective_opacity)
+                if reader is not None:
+                    fit = str(layer.get('fit') or 'contain').lower()
+                    if fit == 'fill':
+                        c.drawImage(reader, -bw / 2, -bh / 2, width=bw, height=bh,
+                                    preserveAspectRatio=False, mask=None)
+                    else:
+                        c.drawImage(reader, -bw / 2, -bh / 2, width=bw, height=bh,
+                                    preserveAspectRatio=True, anchor='c', mask=None)
+        elif ltype == 'signature':
+            role = str(layer.get('role') or 'wakeel').lower()
+            sig = signatories.get(role) or {}
+            png_b64 = sig.get('signature_png') or ''
+            line_color = _alpha_color(layer.get('line_color') or '#b28a3f', opacity)
+            text_color = _alpha_color(layer.get('text_color') or '#17352b', opacity)
+            line_y = bh * 0.02
+            line_w = bw * 0.94
+            if layer.get('show_line', True):
+                c.setStrokeColor(line_color)
+                c.setLineWidth(1.2)
+                c.line(-line_w / 2, line_y, line_w / 2, line_y)
+            png = _decode_b64_image(png_b64)
+            if png:
+                reader = _prepared_reader(png, paper_hex, opacity=opacity)
+                if reader is not None:
+                    try:
+                        img = Image.open(io.BytesIO(png))
+                        iw, ih = img.size
+                        max_w = line_w * 0.86
+                        max_h = max(8.0, bh * 0.58)
+                        scale = min(max_w / max(1, iw), max_h / max(1, ih))
+                        dw, dh = max(4, iw * scale), max(4, ih * scale)
+                        c.drawImage(reader, -dw / 2, line_y + 4 * sy,
+                                    width=dw, height=dh, preserveAspectRatio=True, mask=None)
+                    except Exception:
+                        pass
+            else:
+                c.setFillColor(_alpha_color(layer.get('line_color') or '#b28a3f', 0.7 * opacity))
+                c.setFont('Helvetica-Oblique', max(5.5, 8 * sx))
+                c.drawCentredString(0, line_y + 8 * sy, 'Signature pending')
+            if layer.get('show_name', True):
+                sig_name = (layer.get('signer_name') or sig.get('name') or '').strip()
+                if sig_name:
+                    nsize = max(5.5, 11.5 * sx)
+                    while nsize > 5.5 and pdfmetrics.stringWidth(sig_name, 'Times-Bold', nsize) > line_w:
+                        nsize -= 0.5
+                    c.setFillColor(text_color)
+                    c.setFont('Times-Bold', nsize)
+                    c.drawCentredString(0, line_y - 13 * sy, sig_name)
+            if layer.get('show_title', True):
+                sig_title = (layer.get('title') or sig.get('title') or '').strip()
+                if sig_title:
+                    c.setFillColor(_alpha_color(layer.get('text_color') or '#17352b', 0.8 * opacity))
+                    c.setFont('Helvetica', max(5.0, 8.4 * sx))
+                    c.drawCentredString(0, line_y - 24 * sy, sig_title)
+            if layer.get('show_date', False):
+                sig_date = _iso_date(sig.get('signed_at')) if sig.get('signed_at') else ''
+                if sig_date:
+                    c.setFillColor(_alpha_color(layer.get('text_color') or '#17352b', 0.7 * opacity))
+                    c.setFont('Helvetica', max(4.5, 7.2 * sx))
+                    c.drawCentredString(0, line_y - 34 * sy, f'Signed {sig_date}')
+        elif ltype == 'seal':
+            color = _alpha_color(layer.get('color') or design.get('accent_color') or '#0f5132', opacity)
+            ring_color = _alpha_color(layer.get('ring_color') or design.get('gold_color') or '#b28a3f', opacity)
+            r = min(bw, bh) / 2
+            c.setStrokeColor(ring_color)
+            c.setLineWidth(max(1.0, 2.0 * sx))
+            c.circle(0, 0, r, stroke=1, fill=0)
+            c.setLineWidth(max(0.5, 0.8 * sx))
+            c.circle(0, 0, r * 0.88, stroke=1, fill=0)
+            c.setFillColor(color)
+            c.circle(0, 0, r * 0.74, stroke=0, fill=1)
+            c.setFillColor(ring_color)
+            import math as _math
+            star_r, star_r2 = r * 0.30, r * 0.13
+            p = c.beginPath()
+            for i in range(10):
+                ang = _math.pi / 2 + i * _math.pi / 5
+                rr = star_r if i % 2 == 0 else star_r2
+                px = _math.cos(ang) * rr
+                py = 4 * sy + _math.sin(ang) * rr
+                if i == 0:
+                    p.moveTo(px, py)
+                else:
+                    p.lineTo(px, py)
+            p.close()
+            c.drawPath(p, stroke=0, fill=1)
+            seal_text = str(layer.get('text') or 'NAMETS').upper()
+            c.setFillColor(white)
+            ssize = max(4.0, min(r * 0.34, (r * 1.35) / max(1, len(seal_text))))
+            c.setFont('Helvetica-Bold', ssize)
+            c.drawCentredString(0, -r * 0.40, seal_text)
+            sub = str(layer.get('subtext') or 'OFFICIAL SEAL').upper()
+            c.setFont('Helvetica', max(3.4, min(ssize * 0.72, (r * 1.35) / max(1, len(sub)))))
+            c.drawCentredString(0, -r * 0.62, sub)
+        elif ltype == 'qr':
+            from . import canvas as _canvas
+            content = _canvas.resolve_tokens(layer.get('content') or '{verify_url}', tokens)
+            if content:
+                size = min(bw, bh)
+                _draw_qr(c, content, -size / 2, -size / 2, size,
+                         fg=layer.get('fg') or '#10231a',
+                         bg=layer.get('bg') or '#ffffff')
+        c.restoreState()
 
 
 def render_certificate_pdf(cert_or_snapshot, *, preview=False, snapshot=None):
@@ -357,6 +777,13 @@ def render_certificate_pdf(cert_or_snapshot, *, preview=False, snapshot=None):
     c.setAuthor('NAMETS')
     c.setSubject(f'{level_title} certificate · {number}')
     c.setCreator('NAMETS Study Hub')
+
+    canvas_cfg = design.get('canvas')
+    if isinstance(canvas_cfg, dict) and canvas_cfg.get('layers'):
+        _draw_canvas_layers(c, W, H, design, ctx)
+        c.showPage()
+        c.save()
+        return buf.getvalue()
 
     _draw_border(c, W, H, design)
 
@@ -607,16 +1034,35 @@ def render_certificate_preview_pdf(design, *, signatories=None, learner_name=Non
         sig['title'] = (cleaned['wakeel_title'] if role == 'wakeel'
                         else cleaned['secretary_general_title'])
         signatories[role] = sig
+    from . import canvas as canvas_lib
+    sample = canvas_lib.SAMPLE_TOKENS
     snapshot = {
-        'version': 1,
+        'version': 2 if cleaned.get('canvas') else 1,
         'design': cleaned,
-        'number': 'NAMETS-L3-PREVIEW',
+        'number': 'NAMETS-AC-2026-SAMPLE',
         'issued_at': timezone.now().isoformat(),
-        'learner': {'id': 0, 'name': learner_name or 'Amina Bello Yusuf',
-                    'email': 'sample@example.com'},
+        'learner': {
+            'id': 0, 'name': learner_name or sample['name'],
+            'email': sample['email'],
+            'matric_number': sample['matric_number'],
+            'department': sample['department'],
+            'level': sample['level'],
+            'kind': 'student', 'kind_label': 'Student member',
+            'office': sample['office'], 'role_title': sample['role_title'],
+        },
+        'award': {
+            'category': 'appreciation',
+            'category_label': 'Appreciation',
+            'title': cleaned.get('title') or sample['award_title'],
+            'reason': sample['reason'],
+            'group': 'executives',
+            'group_label': sample['group_label'],
+        },
         'level': 3,
         'level_title': level_title(3),
         'score': 92,
+        'verify_url': sample['verify_url'],
+        'sample': True,
         'signatories': signatories,
     }
     return render_certificate_pdf(None, snapshot=snapshot)

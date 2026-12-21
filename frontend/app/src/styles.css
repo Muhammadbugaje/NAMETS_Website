@@ -12506,12 +12506,18 @@ html[data-theme="dark"] .cbt-attempt strong { color: #7fd08f; }
 
 /* --- modal primitives ---------------------------------------- */
 .exco-modal-backdrop {
+  --x-card: #ffffff; --x-ink: #1c1c1e; --x-muted: #6e6e73;
+  --x-line: rgba(60, 60, 67, .12); --x-line-strong: rgba(60, 60, 67, .22);
   position: fixed; inset: 0; z-index: 1500;
   display: flex; align-items: center; justify-content: center; padding: 18px;
   background: rgba(10, 15, 13, .55);
   -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   overflow-y: auto;
   animation: excoFade .18s ease both;
+}
+html[data-theme=dark] .exco-modal-backdrop {
+  --x-card: #17171a; --x-ink: #f2f2f7; --x-muted: #9a9aa2;
+  --x-line: rgba(255, 255, 255, .10); --x-line-strong: rgba(255, 255, 255, .2);
 }
 .exco-modal {
   width: min(680px, 100%); max-height: calc(100dvh - 36px);
@@ -15644,4 +15650,201 @@ html[data-theme='dark'] .quran-picker {
   .quran-surah-trigger-txt strong { max-width: 50vw; }
   .quran-topline { margin-bottom: 10px; gap: 8px; }
   .quran-header .quran-back { margin-bottom: 0 !important; }
+}
+
+/* ============================================================
+   Public certificates showcase (Home) + profile certificates
+   ============================================================ */
+.home-certs { margin-top: 38px; }
+.home-certs-lead {
+  margin: -4px 0 18px; max-width: 720px; font-size: 14px; line-height: 1.6;
+  color: rgba(20, 35, 28, .72);
+}
+.home-certs-error {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 14px; padding: 10px 14px;
+  border-radius: 12px; background: #fdeceb; color: #8f2a22; font-size: 13px; font-weight: 600;
+}
+.home-certs-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 18px;
+}
+.home-cert-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border-radius: 20px; border: 1px solid rgba(15, 61, 46, .12);
+  background: rgba(255, 255, 255, .74);
+  box-shadow: 0 2px 6px rgba(15, 61, 46, .04), 0 16px 34px rgba(15, 61, 46, .07);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  transition: transform .24s cubic-bezier(.32,.72,0,1), box-shadow .24s ease;
+}
+.home-cert-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 10px rgba(15, 61, 46, .06), 0 22px 44px rgba(15, 61, 46, .11);
+}
+.home-cert-paper {
+  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 4px; padding: 22px 16px 20px; text-align: center; overflow: hidden;
+  border-radius: 14px; background: var(--cert-paper, #fbf7ec); color: var(--cert-ink, #17352b);
+  border: 2px solid var(--cert-gold, #b28a3f);
+  box-shadow: inset 0 0 0 4px var(--cert-paper, #fbf7ec),
+              inset 0 0 0 5px color-mix(in srgb, var(--cert-accent, #0f5132) 42%, transparent);
+}
+.home-cert-paper::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, .55), transparent 62%);
+}
+.home-cert-seal {
+  width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cert-accent, #0f5132); color: #f5de9d; font-size: 18px;
+  margin-bottom: 7px; flex-shrink: 0; position: relative;
+  box-shadow: 0 0 0 3px var(--cert-paper, #fbf7ec),
+              0 0 0 4.5px var(--cert-gold, #b28a3f),
+              0 6px 14px rgba(0, 0, 0, .18);
+}
+.home-cert-kind {
+  position: relative; font-size: 10px; font-weight: 800; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--cert-accent, #0f5132);
+}
+.home-cert-paper h3 {
+  position: relative; margin: 0; font-size: 20px; line-height: 1.2;
+  letter-spacing: -.015em; color: var(--cert-ink, #17352b); font-weight: 800;
+}
+.home-cert-name {
+  position: relative; margin: 5px 0 0; font-size: 10.5px; letter-spacing: .14em;
+  text-transform: uppercase; opacity: .62;
+}
+.home-cert-recipient {
+  position: relative; margin: 0; font-size: 18px; font-weight: 750;
+  color: var(--cert-accent, #0f5132); line-height: 1.25;
+}
+.home-cert-reason {
+  position: relative; margin: 5px 0 0; font-size: 11.5px; line-height: 1.45;
+  font-style: italic; opacity: .8; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.home-cert-meta {
+  display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 2px 4px 0;
+  font-size: 11px; font-weight: 650; color: rgba(20, 35, 28, .66);
+}
+.home-cert-meta span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.home-cert-meta i { color: #b28a3f; font-size: 10px; }
+.home-cert-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.home-cert-btn {
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 38px; padding: 0 10px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid rgba(15, 61, 46, .14); background: rgba(255, 255, 255, .9);
+  color: #0f3d2e; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.home-cert-btn:hover:not(:disabled) { transform: translateY(-1px); border-color: rgba(15, 61, 46, .32); }
+.home-cert-btn.primary { background: #0f3d2e; color: #fff; border-color: transparent; }
+.home-cert-btn.primary:hover:not(:disabled) { background: #14532d; }
+.home-cert-btn:disabled { opacity: .55; cursor: progress; transform: none; }
+.home-certs-more { margin-top: 16px; text-align: center; }
+
+.pfx-cert-card { margin-top: 18px; }
+.pfx-cert-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 14px;
+}
+.pfx-cert-head .card-title { display: flex; align-items: center; gap: 8px; }
+.pfx-cert-head .card-title i { color: #c8a951; }
+.pfx-cert-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pfx-cert-count {
+  display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px;
+  border-radius: 999px; background: #f7f0dc; color: #7a5a12;
+  font-size: 11.5px; font-weight: 800; white-space: nowrap;
+}
+.pfx-cert-count.pub { background: #e6f2ec; color: #0f3d2e; }
+.pfx-cert-count.pending { background: #fdf3df; color: #9a6208; }
+.pfx-cert-error {
+  display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 13px;
+  border-radius: 12px; background: #fdeceb; color: #8f2a22; font-size: 13px; font-weight: 600;
+}
+.pfx-cert-list { display: grid; gap: 10px; }
+.pfx-cert-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px; flex-wrap: wrap;
+  border: 1px solid rgba(15, 61, 46, .10); border-radius: 16px;
+  background: rgba(248, 251, 249, .85);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.pfx-cert-row.is-ready { background: #fff; box-shadow: 0 1px 2px rgba(15, 61, 46, .04); }
+.pfx-cert-row:hover { border-color: rgba(15, 61, 46, .2); }
+.pfx-cert-ico {
+  width: 42px; height: 42px; border-radius: 13px; display: grid; place-items: center;
+  background: linear-gradient(140deg, #0f3d2e, #166e4e); color: #e7cd84;
+  font-size: 16px; flex-shrink: 0;
+}
+.pfx-cert-body { flex: 1; min-width: 180px; }
+.pfx-cert-body strong { display: block; color: #1c2b23; font-size: 14.5px; font-weight: 750; }
+.pfx-cert-meta { margin-top: 2px; font-size: 12px; color: #6b7c73; line-height: 1.45; }
+.pfx-cert-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.pfx-cert-tag {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+  border-radius: 999px; font-size: 10.5px; font-weight: 750;
+  background: rgba(15, 61, 46, .07); color: #46564d;
+}
+.pfx-cert-tag.status-approved { background: #e6f2ec; color: #166e4e; }
+.pfx-cert-tag.status-pending { background: #fdf3df; color: #9a6208; }
+.pfx-cert-tag.status-rejected,
+.pfx-cert-tag.status-revoked { background: #fdeceb; color: #a3322a; }
+.pfx-cert-tag.pub { background: #e6f2ec; color: #0f3d2e; }
+.pfx-cert-tag.pending { background: #fdf3df; color: #9a6208; }
+.pfx-cert-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.pfx-cert-btn {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid rgba(15, 61, 46, .14); background: #fff;
+  color: #0f3d2e; font-size: 12.5px; font-weight: 700; line-height: 1; cursor: pointer;
+  transition: transform .15s ease, border-color .15s ease, background .15s ease;
+}
+.pfx-cert-btn:hover:not(:disabled) { border-color: rgba(15, 61, 46, .32); transform: translateY(-1px); }
+.pfx-cert-btn.primary { background: #0f3d2e; color: #fff; border-color: transparent; }
+.pfx-cert-btn.primary:hover:not(:disabled) { background: #14532d; }
+.pfx-cert-btn:disabled { opacity: .55; cursor: progress; transform: none; }
+.pfx-cert-empty {
+  display: flex; align-items: center; gap: 10px; padding: 16px; border-radius: 16px;
+  border: 1px dashed rgba(15, 61, 46, .18); color: #6b7c73; font-size: 13px; line-height: 1.5;
+}
+.pfx-cert-empty i { color: #c8a951; font-size: 17px; }
+
+html[data-theme=dark] .home-certs-lead { color: rgba(232, 241, 235, .72); }
+html[data-theme=dark] .home-certs-error,
+html[data-theme=dark] .pfx-cert-error { background: rgba(185, 58, 48, .2); color: #ffb4ac; }
+html[data-theme=dark] .home-cert-card {
+  background: rgba(28, 28, 30, .82); border-color: rgba(255, 255, 255, .12);
+}
+html[data-theme=dark] .home-cert-meta { color: rgba(232, 241, 235, .66); }
+/* The certificate paper is a fixed cream surface on both themes: keep its
+   ink/accent typography stable even under the global dark h3/p rules. */
+html[data-theme=dark] .home-cert-paper h3 { color: var(--cert-ink, #17352b); }
+html[data-theme=dark] .home-cert-paper p { color: inherit; }
+html[data-theme=dark] .home-cert-paper .home-cert-recipient { color: var(--cert-accent, #0f5132); }
+html[data-theme=dark] .home-cert-btn {
+  background: rgba(255, 255, 255, .07); color: #e8f1eb; border-color: rgba(255, 255, 255, .18);
+}
+html[data-theme=dark] .home-cert-btn.primary { background: #14532d; color: #fff; border-color: transparent; }
+html[data-theme=dark] .pfx-cert-row {
+  background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .1);
+}
+html[data-theme=dark] .pfx-cert-row.is-ready { background: rgba(255, 255, 255, .06); }
+html[data-theme=dark] .pfx-cert-body strong { color: #eef6f1; }
+html[data-theme=dark] .pfx-cert-meta { color: rgba(232, 241, 235, .62); }
+html[data-theme=dark] .pfx-cert-btn {
+  background: rgba(255, 255, 255, .07); color: #e8f1eb; border-color: rgba(255, 255, 255, .18);
+}
+html[data-theme=dark] .pfx-cert-btn.primary { background: #14532d; color: #fff; border-color: transparent; }
+html[data-theme=dark] .pfx-cert-tag { background: rgba(255, 255, 255, .08); color: rgba(232, 241, 235, .8); }
+html[data-theme=dark] .pfx-cert-tag.status-approved,
+html[data-theme=dark] .pfx-cert-tag.pub { background: rgba(22, 110, 78, .35); color: #a8e2c6; }
+html[data-theme=dark] .pfx-cert-tag.status-pending,
+html[data-theme=dark] .pfx-cert-tag.pending { background: rgba(185, 123, 18, .24); color: #f1cf8e; }
+html[data-theme=dark] .pfx-cert-tag.status-rejected,
+html[data-theme=dark] .pfx-cert-tag.status-revoked { background: rgba(185, 58, 48, .28); color: #ffb4ac; }
+html[data-theme=dark] .pfx-cert-count { background: rgba(200, 169, 81, .18); color: #ecd490; }
+html[data-theme=dark] .pfx-cert-count.pub { background: rgba(22, 110, 78, .35); color: #a8e2c6; }
+html[data-theme=dark] .pfx-cert-count.pending { background: rgba(185, 123, 18, .24); color: #f1cf8e; }
+
+@media (max-width: 640px) {
+  .home-certs-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pfx-cert-actions { width: 100%; }
+  .pfx-cert-actions .pfx-cert-btn { flex: 1 1 auto; justify-content: center; }
+  .pfx-cert-head { align-items: flex-start; }
 }

@@ -393,6 +393,61 @@
 
     <p class="help-text">* Required fields. Complete at least 60% to access all features.</p>
 
+    <section class="pf-cert-section" aria-label="My certificates">
+        <style>
+            .pf-cert-section { margin: 2rem 0 1.25rem; padding-top: 1.5rem; border-top: 2px solid #f0f4f2; }
+            .pf-cert-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+            .pf-cert-head h3 { margin: 0; color: #0F3D2E; font-size: 1.15rem; font-weight: 750; display: flex; align-items: center; gap: 8px; }
+            .pf-cert-head h3 i { color: #C8A951; }
+            .pf-cert-count { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #f7f0dc; color: #7a5a12; font-size: .78rem; font-weight: 800; }
+            .pf-cert-list { display: grid; gap: 10px; }
+            .pf-cert-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(15,61,46,.10); border-radius: 16px; background: #fbfcfa; flex-wrap: wrap; }
+            .pf-cert-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, #0F3D2E, #166e4e); color: #C8A951; flex-shrink: 0; }
+            .pf-cert-body { flex: 1; min-width: 180px; }
+            .pf-cert-body strong { display: block; color: #1c2b23; font-size: .94rem; }
+            .pf-cert-meta { margin-top: 3px; font-size: .76rem; color: #6b7c73; line-height: 1.45; }
+            .pf-cert-pub { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: #e6f2ec; color: #0F3D2E; font-weight: 700; font-size: .68rem; }
+            .pf-cert-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+            .pf-cert-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(15,61,46,.14); background: #fff; color: #0F3D2E; font-size: .78rem; font-weight: 700; text-decoration: none; }
+            .pf-cert-btn.primary { background: #0F3D2E; color: #fff; border-color: transparent; }
+            .pf-cert-empty { padding: 16px; border-radius: 16px; border: 1px dashed rgba(15,61,46,.18); color: #6b7c73; font-size: .84rem; display: flex; align-items: center; gap: 10px; }
+            .pf-cert-empty i { color: #C8A951; font-size: 1.1rem; }
+        </style>
+        <div class="pf-cert-head">
+            <h3><i class="fas fa-award"></i> My Certificates</h3>
+            <span class="pf-cert-count"><i class="fas fa-certificate"></i> {{ certificates.count|default:0 }} earned</span>
+        </div>
+        {% if certificates.items %}
+        <div class="pf-cert-list">
+            {% for item in certificates.items %}
+            <div class="pf-cert-row">
+                <span class="pf-cert-ico"><i class="fas fa-award"></i></span>
+                <div class="pf-cert-body">
+                    <strong>{{ item.title }}</strong>
+                    <div class="pf-cert-meta">
+                        {% if item.kind == 'award' and item.category_label %}{{ item.category_label }} · {% endif %}
+                        {{ item.status_label }} · {{ item.number }}
+                        {% if item.issued_at %} · Issued {{ item.issued_at|slice:":10" }}{% endif %}
+                        {% if item.is_published %}<span class="pf-cert-pub">Published</span>{% endif %}
+                    </div>
+                </div>
+                <div class="pf-cert-actions">
+                    <a class="pf-cert-btn" href="{{ item.preview_url }}" target="_blank" rel="noopener"><i class="fas fa-eye"></i> View</a>
+                    {% if item.ready_to_download %}
+                    <a class="pf-cert-btn primary" href="{{ item.download_url }}"><i class="fas fa-download"></i> Download</a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="pf-cert-empty">
+            <i class="fas fa-certificate"></i>
+            <span>No certificates yet. Verified NAMETS awards and Study Hub certificates will appear here to view and download any time.</span>
+        </div>
+        {% endif %}
+    </section>
+
     <div class="back-to-dashboard">
         <a href="{% url 'dashboards:dashboard' %}">
             <i class="fas fa-arrow-left"></i> Back to Dashboard

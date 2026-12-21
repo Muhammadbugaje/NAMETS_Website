@@ -1,11 +1,15 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import DashboardShell from '../components/DashboardShell'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
-import { apiProfile, apiSaveProfile, invalidateWorkspaceProfile, ProfilePayload, ProfileUpdate } from '../lib/api'
+import {
+  apiBlob, apiProfile, apiSaveProfile, downloadBlob, invalidateWorkspaceProfile,
+  ProfileCertificate, ProfileCertificatesPayload, ProfilePayload, ProfileUpdate,
+} from '../lib/api'
 import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
+import PdfPreviewModal from '../components/PdfPreviewModal'
 import ProfileSignatureCard from '../components/ProfileSignatureCard'
 import { supabase } from '../lib/supabase'
 
@@ -33,6 +37,154 @@ function jumpTo(field: string) {
   if (!el) return
   el.scrollIntoView({ behavior: 'smooth', block: 'center' })
   window.setTimeout(() => el.focus({ preventScroll: true }), 400)
+}
+
+function certIssued(value: string | null): string {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+function ProfileCertificatesCard({ certs }: { certs?: ProfileCertificatesPayload }) {
+  const [preview, setPreview] = useState<{ url: string; title: string } | null>(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const urlRef = useRef('')
+  const items = certs?.items || []
+  const earned = certs?.count ?? 0
+  const total = certs?.total ?? items.length
+  const inReview = Math.max(0, total - earned)
+
+  useEffect(() => () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+  }, [])
+
+  function closePreview() {
+    setPreview(null)
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = ''
+    }
+  }
+
+  async function view(c: ProfileCertificate) {
+    if (busy) return
+    setError('')
+    setBusy(`view:${c.id}`)
+    try {
+      const blob = await apiBlob(c.preview_url)
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+      urlRef.current = URL.createObjectURL(blob)
+      setPreview({ url: urlRef.current, title: `${c.title || 'Certificate'} — ${c.number}` })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open this certificate.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function download(c: ProfileCertificate) {
+    if (busy || !c.ready_to_download) return
+    setError('')
+    setBusy(`dl:${c.id}`)
+    try {
+      const path = c.download_url || c.preview_url.replace(/\/preview$/, '/download')
+      downloadBlob(await apiBlob(path), `${c.number}-certificate.pdf`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download this certificate.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  return (
+    <div className="glass-card card-reveal pfx-cert-card" aria-label="My certificates">
+      <div className="card-body">
+        <div className="pfx-cert-head">
+          <div>
+            <h3 className="card-title" style={{ margin: 0 }}>
+              <i className="fas fa-award" aria-hidden="true" /> My Certificates
+            </h3>
+            <p className="card-desc" style={{ margin: '3px 0 0' }}>
+              Approved NAMETS awards and Study Hub certificates. View them any time and download
+              them as often as you need.
+            </p>
+          </div>
+          <div className="pfx-cert-counts">
+            <span className="pfx-cert-count"><i className="fas fa-certificate" aria-hidden="true" /> {earned} earned</span>
+            {!!certs?.published_count && (
+              <span className="pfx-cert-count pub"><i className="fas fa-globe" aria-hidden="true" /> {certs.published_count} published</span>
+            )}
+            {inReview > 0 && (
+              <span className="pfx-cert-count pending"><i className="fas fa-hourglass-half" aria-hidden="true" /> {inReview} in review</span>
+            )}
+          </div>
+        </div>
+        {error && (
+          <p className="pfx-cert-error" role="alert">
+            <i className="fas fa-triangle-exclamation" aria-hidden="true" /> {error}
+          </p>
+        )}
+        {items.length ? (
+          <div className="pfx-cert-list">
+            {items.map((c) => (
+              <article key={c.id} className={`pfx-cert-row${c.ready_to_download ? ' is-ready' : ''}`}>
+                <span className="pfx-cert-ico" aria-hidden="true">
+                  <i className={`fas ${c.kind === 'award' ? 'fa-award' : 'fa-graduation-cap'}`} />
+                </span>
+                <div className="pfx-cert-body">
+                  <strong>{c.title || c.award_title || 'Certificate'}</strong>
+                  <div className="pfx-cert-meta">
+                    {c.kind === 'award' && c.category_label ? `${c.category_label} · ` : ''}
+                    {c.number}
+                    {c.issued_at ? ` · Issued ${certIssued(c.issued_at)}` : ''}
+                  </div>
+                  <div className="pfx-cert-tags">
+                    <span className={`pfx-cert-tag status-${c.status || 'pending'}`}>{c.status_label || c.status}</span>
+                    {c.is_published && (
+                      <span className="pfx-cert-tag pub"><i className="fas fa-globe" aria-hidden="true" /> Published on public dashboard</span>
+                    )}
+                    {!c.ready_to_download && (
+                      <span className="pfx-cert-tag pending"><i className="fas fa-hourglass-half" aria-hidden="true" /> Download unlocks after verification</span>
+                    )}
+                  </div>
+                </div>
+                <div className="pfx-cert-actions">
+                  <button type="button" className="pfx-cert-btn" disabled={busy === `view:${c.id}`}
+                          onClick={() => void view(c)}>
+                    <i className="fas fa-eye" aria-hidden="true" /> {busy === `view:${c.id}` ? 'Opening…' : 'View'}
+                  </button>
+                  {c.ready_to_download && (
+                    <button type="button" className="pfx-cert-btn primary" disabled={busy === `dl:${c.id}`}
+                            onClick={() => void download(c)}>
+                      <i className="fas fa-download" aria-hidden="true" /> {busy === `dl:${c.id}` ? 'Preparing…' : 'Download'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="pfx-cert-empty">
+            <i className="fas fa-certificate" aria-hidden="true" />
+            <span>
+              No certificates yet. Verified NAMETS awards and Study Hub certificates will appear
+              here, ready to view and download any time.
+            </span>
+          </div>
+        )}
+      </div>
+      {preview && (
+        <PdfPreviewModal
+          title={preview.title}
+          url={preview.url}
+          filename="namets-certificate.pdf"
+          onClose={closePreview}
+        />
+      )}
+    </div>
+  )
 }
 
 export default function Profile() {
@@ -239,6 +391,7 @@ export default function Profile() {
           </form>
         </div>
       </div>
+      <ProfileCertificatesCard certs={data.certificates} />
       </div>
       <aside className="profile-side">
       {p.can_use_signature && <ProfileSignatureCard onChanged={() => { void refreshSignatureFlags() }} />}

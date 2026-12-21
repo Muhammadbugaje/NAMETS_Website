@@ -161,8 +161,14 @@ def home(request):
     patron = get_featured_patron()
     campaigns = list(get_active_donation_campaigns()[:1])
     gallery_images = list(get_recent_gallery_images(8))
+    try:
+        from islamcenter import awards as cert_awards
+        published_certificates = cert_awards.published_certificates(24)
+    except Exception:
+        published_certificates = []
     return {
         'hero_slides': slides,
+        'published_certificates': published_certificates,
         'prayer': prayer,
         'pinned_announcements': [
             {'id': a.id, 'title': a.title, 'slug': a.slug,
@@ -2976,6 +2982,11 @@ def _profile_dict(u):
 @api.get('/profile', response=dict, auth=AUTH)
 def get_profile(request):
     from accounts.models import Department
+    try:
+        from islamcenter import awards as cert_awards
+        certificates = cert_awards.owner_certificates(request.user)
+    except Exception:
+        certificates = {'count': 0, 'published_count': 0, 'total': 0, 'items': []}
     return {
         'profile': _profile_dict(request.user),
         'departments': list(Department.objects.order_by('name')
@@ -2983,6 +2994,7 @@ def get_profile(request):
         'levels': list(LEVELS),
         'genders': [{'value': 'male', 'label': 'Male'},
                     {'value': 'female', 'label': 'Female'}],
+        'certificates': certificates,
     }
 
 
@@ -3282,6 +3294,7 @@ def _dt(v):
 def _workspace_mini(u):
     """The small, fast profile that powers the studio shell and its nav."""
     from accounts.models import OfficeAssignment
+    from islamcenter import certificates as certs
     offices = (OfficeAssignment.objects.filter(user=u, is_active=True)
                .select_related('office'))
     sig_caps = _signature_capabilities(u)
@@ -3295,6 +3308,10 @@ def _workspace_mini(u):
         'can_manage_community': _can_manage_community(u),
         'can_manage_islam': _can_manage_islam(u),
         'can_manage_certificates': _can_manage_certificates(u),
+        'can_design_certificates': certs.can_design_certificate(u),
+        'can_publish_certificates': certs.can_publish_certificates(u),
+        'can_access_certificate_studio': certs.can_access_certificate_studio(u),
+        'is_ict_officer': certs.is_ict_officer(u),
         'can_manage_settings': _can_manage_site_settings(u),
         'can_manage_memo_policy': _can_manage_memo_policy(u),
         'can_manage_mosque': _can_manage_mosque(u),
@@ -4665,7 +4682,8 @@ def admin_islam_learners(request, q: str = ''):
 
 @api.get('/admin/islam/certificates', response=dict, auth=AUTH)
 def admin_islam_certificates(request, status: str = '', kind: str = '',
-                             level: str = '', q: str = '', requested: str = ''):
+                             level: str = '', q: str = '', requested: str = '',
+                             published: str = ''):
     from django.db.models import Prefetch, Q as DjQ
     from islamcenter import certificates as certs
     from islamcenter.models import Certificate, CertificateApproval
@@ -4691,9 +4709,17 @@ def admin_islam_certificates(request, status: str = '', kind: str = '',
             DjQ(number__icontains=q) | DjQ(user__email__icontains=q) |
             DjQ(user__first_name__icontains=q) |
             DjQ(user__last_name__icontains=q) |
-            DjQ(user__matric_number__icontains=q))
+            DjQ(user__matric_number__icontains=q) |
+            DjQ(metadata__award_title__icontains=q) |
+            DjQ(metadata__group_label__icontains=q) |
+            DjQ(metadata__reason__icontains=q))
     if str(requested or '').strip().lower() in ('1', 'true', 'yes'):
         qs = qs.filter(requested_at__isnull=False)
+    published = (published or '').strip().lower()
+    if published in ('1', 'true', 'yes', 'published'):
+        qs = qs.filter(is_published=True)
+    elif published in ('0', 'false', 'no', 'unpublished'):
+        qs = qs.filter(is_published=False)
     rows = [certs.serialize_certificate(c, admin=True, include_signatories=True)
             for c in qs.order_by('-created_at', '-id')[:200]]
     return {
@@ -4704,6 +4730,8 @@ def admin_islam_certificates(request, status: str = '', kind: str = '',
         'roles': certs.roles_for_user(request.user),
         'can_manage': certs.can_manage_certificates(request.user),
         'can_design': certs.can_design_certificate(request.user),
+        'can_publish': certs.can_publish_certificates(request.user),
+        'is_ict_officer': certs.is_ict_officer(request.user),
     }
 
 
@@ -5021,6 +5049,420 @@ def admin_certificate_design_preview(request):
     response = HttpResponse(pdf, content_type='application/pdf')
     response['Content-Disposition'] = 'inline; filename="certificate-design-preview.pdf"'
     response['Content-Length'] = str(len(pdf))
+    response['Cache-Control'] = 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+# ---------------------------------------------------------------------------
+# Expanded certificate system — named canvas designs, batch awards, publish
+# ---------------------------------------------------------------------------
+def _award_error(request, exc):
+    return api.create_response(
+        request, {'detail': exc.message, 'code': exc.code}, status=exc.status)
+
+
+def _cert_pdf_response(pdf, filename, *, inline=True, extra=None):
+    response = HttpResponse(pdf, content_type='application/pdf')
+    response['Content-Disposition'] = (
+        f'{"inline" if inline else "attachment"}; filename="{filename}"')
+    response['Content-Length'] = str(len(pdf))
+    response['Cache-Control'] = 'public, max-age=60' if extra == 'public' else 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@api.get('/certificates/published', response=dict, auth=None)
+def public_published_certificates(request, limit: int = 60):
+    """Public showcase: only approved certificates published by the ICT Officer."""
+    from islamcenter import awards
+    rows = awards.published_certificates(limit)
+    return {'results': rows, 'count': len(rows)}
+
+
+@api.get('/certificates/published/{number}/preview', auth=None)
+def public_published_certificate_preview(request, number: str):
+    from islamcenter import awards
+    from islamcenter.models import Certificate
+    from islamcenter.documents import render_certificate_pdf
+    cert = (Certificate.objects.select_related('user', 'user__department', 'module', 'path')
+            .prefetch_related('approvals__approver')
+            .filter(number=number, status=Certificate.STATUS_APPROVED,
+                    is_published=True).first())
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    try:
+        pdf = render_certificate_pdf(cert)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the certificate PDF.'}, status=500)
+    return _cert_pdf_response(pdf, f'{cert.number}-certificate.pdf', inline=True, extra='public')
+
+
+@api.get('/certificates/published/{number}/download', auth=None)
+def public_published_certificate_download(request, number: str):
+    from islamcenter.models import Certificate
+    from islamcenter.documents import render_certificate_pdf
+    cert = (Certificate.objects.select_related('user', 'user__department', 'module', 'path')
+            .prefetch_related('approvals__approver')
+            .filter(number=number, status=Certificate.STATUS_APPROVED,
+                    is_published=True).first())
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    try:
+        pdf = render_certificate_pdf(cert)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the certificate PDF.'}, status=500)
+    return _cert_pdf_response(pdf, f'{cert.number}-certificate.pdf', inline=False, extra='public')
+
+
+@api.get('/certificates/mine', response=dict, auth=AUTH)
+def my_certificates(request):
+    from islamcenter import awards
+    return awards.owner_certificates(request.user)
+
+
+def _owned_certificate_pdf(request, pk: int, inline: bool):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    from islamcenter.documents import render_certificate_pdf
+    cert = awards.owned_certificate(request.user, pk)
+    if cert is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    ready = certs.is_download_ready(cert)
+    if not inline and not ready:
+        return api.create_response(request, {
+            'detail': 'This certificate is not ready to download yet.',
+            'code': 'not_ready',
+        }, status=409)
+    try:
+        pdf = render_certificate_pdf(cert, preview=not ready)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the certificate PDF.'}, status=500)
+    return _cert_pdf_response(pdf, f'{cert.number}-certificate.pdf', inline=inline)
+
+
+@api.get('/certificates/{pk}/preview', auth=AUTH)
+def my_certificate_preview(request, pk: int):
+    return _owned_certificate_pdf(request, pk, True)
+
+
+@api.get('/certificates/{pk}/download', auth=AUTH)
+def my_certificate_download(request, pk: int):
+    """Owner download — unlimited, any number of times once issued."""
+    return _owned_certificate_pdf(request, pk, False)
+
+
+@api.get('/admin/islam/certificate-studio', response=dict, auth=AUTH)
+def admin_certificate_studio(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    from islamcenter import canvas as canvas_lib
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    awards.ensure_default_designs()
+    designs = awards.list_designs()
+    default_row = next((d for d in designs if d.get('is_default')), designs[0] if designs else None)
+    return {
+        'designs': designs,
+        'design': default_row['config'] if default_row else certs.get_active_design(),
+        'design_id': default_row['id'] if default_row else None,
+        'defaults': certs.DEFAULT_DESIGN,
+        'enums': {key: sorted(values) for key, values in certs.DESIGN_ENUMS.items()},
+        'tokens': list(canvas_lib.TOKENS),
+        'sample_tokens': canvas_lib.SAMPLE_TOKENS,
+        'canvas_sizes': {k: list(v) for k, v in canvas_lib.CANVAS_SIZES.items()},
+        'layer_types': list(canvas_lib.LAYER_TYPES),
+        'fonts': list(canvas_lib.FONTS),
+        'groups': awards.group_catalog(),
+        'categories': [{'value': k, 'label': v} for k, v in certs.AWARD_CATEGORY_CHOICES],
+        'signatory_status': certs.signatory_status(),
+        'signatories': certs.build_signatories_preview(),
+        'roles': certs.roles_for_user(request.user),
+        'can_manage': certs.can_manage_certificates(request.user),
+        'can_design': certs.can_design_certificate(request.user),
+        'can_publish': certs.can_publish_certificates(request.user),
+        'is_ict_officer': certs.is_ict_officer(request.user),
+        'image_assets': _certificate_image_assets(),
+    }
+
+
+def _certificate_image_assets():
+    from django.templatetags.static import static as static_url
+    return {
+        'logo': static_url('images/logo/namets-mark.png'),
+        'mark': static_url('images/logo/namets-mark.png'),
+        'seal': static_url('images/logo/namets-seal.svg'),
+        'watermark': static_url('images/Namets-removebg.png'),
+    }
+
+
+@api.get('/admin/islam/certificate-designs', response=dict, auth=AUTH)
+def admin_certificate_designs_list(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    return {'designs': awards.list_designs()}
+
+
+@api.post('/admin/islam/certificate-designs/preview', auth=AUTH)
+def admin_certificate_canvas_preview(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        data = {}
+    raw = data.get('config', data)
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+    recipient = None
+    recipient_id = data.get('recipient_id') or data.get('user_id')
+    if recipient_id not in (None, '', 0, '0'):
+        from django.contrib.auth import get_user_model
+        try:
+            recipient = get_user_model().objects.filter(pk=int(recipient_id)).first()
+        except (TypeError, ValueError):
+            recipient = None
+    learner_name = data.get('learner_name') or data.get('sample_name') or None
+    try:
+        pdf = awards.render_design_preview(
+            raw, recipient=recipient, learner_name=learner_name)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields before previewing.',
+            'errors': exc.errors,
+        }, status=400)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    except Exception:
+        return api.create_response(
+            request, {'detail': 'Could not render the design preview.'}, status=500)
+    download = bool(data.get('download'))
+    filename = str(data.get('filename') or 'namets-certificate-design.pdf').replace('"', '')
+    if not filename.lower().endswith('.pdf'):
+        filename += '.pdf'
+    return _cert_pdf_response(pdf, filename, inline=not download)
+
+
+@api.get('/admin/islam/certificate-designs/{pk}', response=dict, auth=AUTH)
+def admin_certificate_design_get(request, pk: int):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    row = awards.get_design(pk)
+    if row is None:
+        return api.create_response(request, {'detail': 'Design not found.'}, status=404)
+    return {'design': awards.design_brief(row)}
+
+
+@api.post('/admin/islam/certificate-designs', response=dict, auth=AUTH)
+def admin_certificate_design_create(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    try:
+        row = awards.create_named_design(request.user, data)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields.',
+            'errors': exc.errors,
+        }, status=400)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {
+        'saved': True,
+        'design': awards.design_brief(row),
+        'designs': awards.list_designs(),
+    }
+
+
+@api.post('/admin/islam/certificate-designs/{pk}', response=dict, auth=AUTH)
+def admin_certificate_design_update(request, pk: int):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    try:
+        row = awards.update_named_design(request.user, pk, data)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields.',
+            'errors': exc.errors,
+        }, status=400)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {
+        'saved': True,
+        'design': awards.design_brief(row),
+        'designs': awards.list_designs(),
+    }
+
+
+@api.post('/admin/islam/certificate-designs/{pk}/duplicate', response=dict, auth=AUTH)
+def admin_certificate_design_duplicate(request, pk: int):
+    """Save as a new named design — the original row is never touched."""
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    from islamcenter.models import CertificateCanvasDesign
+    if not certs.can_design_certificate(request.user):
+        return api.create_response(request, {
+            'detail': 'You do not have permission to create certificate designs.'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    source = awards.get_design(pk)
+    config = data.get('config')
+    if not isinstance(config, dict) or not (config.get('canvas') or config.get('paper_color')):
+        config = dict(source.config or {}) if source is not None else {}
+    payload = {
+        'name': data.get('name') or (f"{(source.name if source else 'Certificate')} copy"),
+        'description': data.get('description', source.description if source else ''),
+        'config': config,
+    }
+    try:
+        row = awards.create_named_design(request.user, payload)
+    except certs.DesignValidationError as exc:
+        return api.create_response(request, {
+            'detail': 'Please fix the highlighted design fields.',
+            'errors': exc.errors,
+        }, status=400)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {
+        'saved': True,
+        'design': awards.design_brief(row),
+        'designs': awards.list_designs(),
+        'source_id': pk,
+    }
+
+
+@api.post('/admin/islam/certificate-designs/{pk}/delete', response=dict, auth=AUTH)
+def admin_certificate_design_delete(request, pk: int):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    try:
+        result = awards.delete_named_design(request.user, pk)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {**result, 'designs': awards.list_designs()}
+
+
+@api.get('/admin/islam/certificate-recipients/groups', response=dict, auth=AUTH)
+def admin_certificate_recipient_groups(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    return {'groups': awards.group_catalog(),
+            'categories': [{'value': k, 'label': v}
+                           for k, v in certs.AWARD_CATEGORY_CHOICES]}
+
+
+@api.get('/admin/islam/certificate-recipients', response=dict, auth=AUTH)
+def admin_certificate_recipients(request, group: str = 'members', q: str = '',
+                                 limit: int = 300):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not certs.can_access_certificate_studio(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    try:
+        return awards.group_recipients(group, q, limit)
+    except Exception:
+        return {'group': group, 'group_label': group.title(), 'count': 0, 'results': []}
+
+
+@api.post('/admin/islam/certificate-awards/generate', response=dict, auth=AUTH)
+def admin_certificate_awards_generate(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    try:
+        result = awards.create_batch_awards(request.user, data)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {'saved': True, **result}
+
+
+@api.post('/admin/islam/certificate-awards/verify', response=dict, auth=AUTH)
+def admin_certificate_awards_verify(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    try:
+        result = awards.verify_certificates(
+            request.user, data.get('ids') or data.get('id') and [data.get('id')] or [],
+            data.get('decision') or data.get('action'), data.get('note') or '')
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {'saved': True, **result}
+
+
+@api.post('/admin/islam/certificate-awards/publish', response=dict, auth=AUTH)
+def admin_certificate_awards_publish(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    if not certs.can_publish_certificates(request.user):
+        return api.create_response(request, {
+            'detail': 'Only the ICT Officer or an authorised certificate publisher can publish certificates.',
+            'code': 'forbidden',
+        }, status=403)
+    ids = data.get('ids')
+    if ids is None and data.get('id') not in (None, ''):
+        ids = [data.get('id')]
+    published = data.get('published', True)
+    try:
+        result = awards.publish_certificates(request.user, ids, published)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    return {'saved': True, **result}
+
+
+@api.post('/admin/islam/certificate-awards/export', auth=AUTH)
+def admin_certificate_awards_export(request):
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not _can_manage_certificates(request.user):
+        return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
+    data = _json_payload(request)
+    if not isinstance(data, dict):
+        return api.create_response(request, {'detail': 'Invalid JSON body.'}, status=400)
+    ids = data.get('ids')
+    if ids is None and data.get('id') not in (None, ''):
+        ids = [data.get('id')]
+    fmt = str(data.get('format') or 'pdf').strip().lower()
+    try:
+        blob, content_type, filename = awards.export_certificates(
+            request.user, ids, fmt)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    response = HttpResponse(blob, content_type=content_type)
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    response['Content-Length'] = str(len(blob))
     response['Cache-Control'] = 'private, no-store'
     response['X-Content-Type-Options'] = 'nosniff'
     return response

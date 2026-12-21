@@ -125,6 +125,7 @@ TEMPLATES = [
                 'community.context_processors.developers',
                 'community.context_processors.contact_phones',
                 'community.context_processors.social_links',
+                'dashboards.context_processors.exco_workspace',
             ],
         },
     },

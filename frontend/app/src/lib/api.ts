@@ -310,6 +310,26 @@ export interface MosqueBrief {
   photos: MosquePhotoItem[]; slideshow: MosquePhotoItem[]; url: string
 }
 
+export interface PublishedCertificate {
+  id: number
+  number: string
+  name: string
+  title: string
+  award_title: string
+  category: string
+  category_label: string
+  reason: string
+  group_label: string
+  design_name: string
+  issued_at: string | null
+  published_at: string | null
+  orientation: string
+  swatch: { paper: string; accent: string; gold: string; ink: string }
+  preview_url: string
+}
+export const certificateDownloadUrl = (previewUrl: string) =>
+  previewUrl.replace(/\/preview$/, '/download')
+
 export interface HomePayload {
   hero_slides: HeroSlide[]
   mosque?: MosqueBrief
@@ -322,6 +342,7 @@ export interface HomePayload {
   featured_patron: { id: number; name: string; designation: string; bio: string; image: string } | null
   active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
   recent_gallery_images: { id: number; image: string; caption: string; gallery: string; gallery_id?: number }[]
+  published_certificates?: PublishedCertificate[]
 }
 
 export const apiHome = () => get<HomePayload>('/home')
@@ -720,7 +741,11 @@ export async function postForm<T>(path: string, form: FormData): Promise<T> {
 
 /* ---- Authenticated binary helpers (PDF previews, downloads, attachments) ---- */
 async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
-  const send = (auth: Record<string, string>) => fetch(`/api/v1${path}`, {
+  // Callers pass either API-relative paths ('/memos/1/pdf') or full server
+  // paths already prefixed with '/api/v1' (certificate preview_url fields).
+  const rel = path.startsWith('/api/v1/') ? path.slice('/api/v1'.length)
+    : (path === '/api/v1' ? '' : path)
+  const send = (auth: Record<string, string>) => fetch(`/api/v1${rel}`, {
     credentials: 'same-origin',
     ...init,
     headers: { ...(init.headers as Record<string, string> | undefined), ...auth },
@@ -796,7 +821,35 @@ export const apiSaveSettings = (
   notifications?: Record<string, boolean>
 }>('/settings', { dashboard, ui, notifications })
 
+export interface ProfileCertificate {
+  id: number
+  number: string
+  title: string
+  award_title: string
+  category_label: string
+  kind: string
+  kind_label: string
+  status: string
+  status_label: string
+  is_published: boolean
+  ready_to_download: boolean
+  issued_at: string | null
+  created_at: string | null
+  published_at: string | null
+  design_name: string
+  level_title: string
+  preview_url: string
+  download_url: string
+}
+export interface ProfileCertificatesPayload {
+  count: number
+  published_count: number
+  total: number
+  items: ProfileCertificate[]
+}
+
 export interface ProfilePayload {
+  certificates?: ProfileCertificatesPayload
   profile: {
     id: number; email: string; first_name: string; middle_name: string
     last_name: string; full_name: string; phone_number: string

@@ -1,0 +1,21 @@
+<div class="xw-page xw-cert-studio" data-exco-page="certificate-studio" data-variant="{{ variant }}">
+  <div class="xw-head">
+    <div class="xw-head-main">
+      <span class="xw-eyebrow">Islam Center · Recognition</span>
+      <h1>Certificate Studio</h1>
+      <p>{% if variant == 'mobile' %}Design editable certificate canvases, generate awards for profile groups, verify and publish.{% else %}Build freely editable certificate canvases, generate appreciation and service awards for any profile group in bulk, verify them and publish to member profiles plus the public showcase.{% endif %}</p>
+    </div>
+    <div class="xw-head-actions" data-cert-head-actions></div>
+  </div>
+  <div class="xw-toolbar">
+    <button type="button" class="xw-picker-trigger" data-cert-picker aria-haspopup="dialog" aria-label="Jump to studio section">
+      <span class="ico"><i class="fas fa-compass"></i></span>
+      <span class="txt"><small>Studio section</small><strong data-cert-picker-label>Design canvas</strong></span>
+      <span class="chev"><i class="fas fa-chevron-down"></i></span>
+    </button>
+    <span class="xw-muted xw-small" data-cert-mode-label>Loading studio…</span>
+  </div>
+  <div data-cert-panel>
+    <div class="xw-skeleton" style="height:260px"></div>
+  </div>
+</div>

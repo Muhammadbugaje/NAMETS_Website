@@ -1,0 +1,8 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% block title %}Certificate Studio · NAMETS EXCO{% endblock %}
+{% block topbar_title %}Certificate Studio{% endblock %}
+{% block dash_content %}
+<div class="xw-variant xw-variant-desktop" data-variant="desktop">
+  {% include "dashboards/exco/_certificate_studio.html" with variant="desktop" %}
+</div>
+{% endblock %}

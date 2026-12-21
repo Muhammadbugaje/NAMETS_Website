@@ -1,10 +1,11 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HomePayload, MosqueBrief, apiHome } from '../lib/api'
+import { HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome, certificateDownloadUrl, downloadBlob } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
 import PageLoading from '../components/PageSkeleton'
+import PdfPreviewModal from '../components/PdfPreviewModal'
 
 /* A small, deterministic Quran card. The ayah comes from our own imported
    corpus (same origin, same citation as the reader) rather than a third-party
@@ -171,6 +172,138 @@ const EXTERNAL_DJANGO = [
   '/business/guest-lookup', '/business/shop/checkout', '/business/bookings/checkout',
   '/business/forms/checkout', '/business/paystack', '/paystack',
 ]
+
+function certDate(value: string | null): string {
+  if (!value) return ''
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+/* Public showcase: only approved certificates published by the ICT Officer
+   appear here (see /api/v1/home published_certificates). */
+function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
+  const [expanded, setExpanded] = useState(false)
+  const [preview, setPreview] = useState<{ url: string; title: string } | null>(null)
+  const [busy, setBusy] = useState('')
+  const [error, setError] = useState('')
+  const urlRef = useRef('')
+
+  useEffect(() => () => {
+    if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+  }, [])
+
+  function closePreview() {
+    setPreview(null)
+    if (urlRef.current) {
+      URL.revokeObjectURL(urlRef.current)
+      urlRef.current = ''
+    }
+  }
+
+  async function openPreview(item: PublishedCertificate) {
+    if (busy) return
+    setError('')
+    setBusy(`view:${item.id}`)
+    try {
+      const blob = await apiBlob(item.preview_url)
+      if (urlRef.current) URL.revokeObjectURL(urlRef.current)
+      urlRef.current = URL.createObjectURL(blob)
+      setPreview({ url: urlRef.current, title: `${item.title || 'Certificate'} — ${item.name}` })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open this certificate.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function download(item: PublishedCertificate) {
+    if (busy) return
+    setError('')
+    setBusy(`dl:${item.id}`)
+    try {
+      downloadBlob(await apiBlob(certificateDownloadUrl(item.preview_url)), `${item.number}-certificate.pdf`)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not download this certificate.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const shown = expanded ? items : items.slice(0, 6)
+  return (
+    <>
+      <section className="home-certs reveal" aria-labelledby="home-certs-title">
+        <div className="section-heading reveal">
+          <h2 id="home-certs-title">Certificates of Honour</h2>
+          <div className="section-heading-line"></div>
+        </div>
+        <p className="home-certs-lead">
+          Verified certificates of appreciation, service and leadership awarded by NAMETS to
+          deserving members and published by the ICT Officer for the whole community to celebrate.
+        </p>
+        {error && (
+          <p className="home-certs-error" role="alert">
+            <i className="fas fa-triangle-exclamation" aria-hidden="true" /> {error}
+          </p>
+        )}
+        <div className="home-certs-grid">
+          {shown.map((c) => (
+            <article
+              key={c.id}
+              className="home-cert-card"
+              style={{
+                ['--cert-paper' as string]: c.swatch?.paper || '#fbf7ec',
+                ['--cert-accent' as string]: c.swatch?.accent || '#0f5132',
+                ['--cert-gold' as string]: c.swatch?.gold || '#b28a3f',
+                ['--cert-ink' as string]: c.swatch?.ink || '#17352b',
+              }}
+            >
+              <div className="home-cert-paper">
+                <span className="home-cert-seal" aria-hidden="true"><i className="fas fa-award" /></span>
+                <span className="home-cert-kind">{c.category_label || 'Certificate'}</span>
+                <h3>{c.title || c.award_title || 'Certificate of Honour'}</h3>
+                <p className="home-cert-name">presented to</p>
+                <p className="home-cert-recipient">{c.name}</p>
+                {c.reason && <p className="home-cert-reason">“{c.reason}”</p>}
+              </div>
+              <div className="home-cert-meta">
+                <span><i className="fas fa-certificate" aria-hidden="true" /> {c.number}</span>
+                {c.issued_at && <span><i className="fas fa-calendar-day" aria-hidden="true" /> {certDate(c.issued_at)}</span>}
+                {c.group_label && <span><i className="fas fa-users" aria-hidden="true" /> {c.group_label}</span>}
+              </div>
+              <div className="home-cert-actions">
+                <button type="button" className="home-cert-btn primary" disabled={busy === `view:${c.id}`}
+                        onClick={() => void openPreview(c)}>
+                  <i className="fas fa-eye" aria-hidden="true" /> {busy === `view:${c.id}` ? 'Opening…' : 'View certificate'}
+                </button>
+                <button type="button" className="home-cert-btn" disabled={busy === `dl:${c.id}`}
+                        onClick={() => void download(c)} aria-label={`Download ${c.name}'s certificate PDF`}>
+                  <i className="fas fa-download" aria-hidden="true" /> {busy === `dl:${c.id}` ? 'Preparing…' : 'Download'}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
+        {items.length > 6 && (
+          <div className="home-certs-more">
+            <button type="button" className="btn btn-link" onClick={() => setExpanded((v) => !v)}>
+              {expanded ? 'Show fewer certificates' : `Show all ${items.length} published certificates`}
+            </button>
+          </div>
+        )}
+      </section>
+      {preview && (
+        <PdfPreviewModal
+          title={preview.title}
+          url={preview.url}
+          filename="namets-certificate.pdf"
+          onClose={closePreview}
+        />
+      )}
+    </>
+  )
+}
 
 function spaPath(raw?: string): string | null {
   if (!raw?.trim()) return null
@@ -457,6 +590,10 @@ export default function Home() {
           </div>
           <div className="mt-md"><Link to="/events" className="btn btn-link">View All Events →</Link></div>
         </>
+      )}
+
+      {!!data?.published_certificates?.length && (
+        <PublicCertificates items={data.published_certificates} />
       )}
 
       <section className="split-banner academic">

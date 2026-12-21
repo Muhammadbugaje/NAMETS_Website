@@ -131,6 +131,11 @@ def cbt_studio_page(request):
 
 
 @login_required
+def certificate_studio_page(request):
+    return _render(request, 'certificate_studio')
+
+
+@login_required
 def datahub_page(request):
     from core import archivehub
 

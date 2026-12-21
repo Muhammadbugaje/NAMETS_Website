@@ -30,9 +30,10 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .models import (
-    Certificate, CertificateApproval, CertificateDesign, CertificateReview,
-    IslamAuditLog, IslamQuizAttempt,
+    Certificate, CertificateApproval, CertificateCanvasDesign, CertificateDesign,
+    CertificateReview, IslamAuditLog, IslamQuizAttempt,
 )
+from . import canvas as canvas_lib
 
 User = get_user_model()
 
@@ -394,7 +395,16 @@ def validate_design(raw):
                 errors[key] = 'This field cannot be blank.'
             else:
                 cleaned[key] = text
-    cleaned['version'] = 1
+    if 'canvas' in raw:
+        canvas_cleaned, canvas_errors = canvas_lib.validate_canvas(
+            raw.get('canvas'), cleaned.get('orientation', 'landscape'))
+        for key, message in (canvas_errors or {}).items():
+            errors[key if key.startswith(('layers', 'canvas', 'background_color',
+                                          'show_border', 'width', 'height')) else f'canvas.{key}'] = message
+        if canvas_cleaned is not None:
+            cleaned['canvas'] = canvas_cleaned
+            cleaned['version'] = 2
+    cleaned['version'] = 2 if cleaned.get('canvas') else 1
     return cleaned, errors
 
 
@@ -456,9 +466,126 @@ def _dt(value):
     return value.isoformat() if value else None
 
 
+AWARD_CATEGORY_CHOICES = [
+    ('appreciation', 'Appreciation'),
+    ('service', 'Service'),
+    ('volunteer', 'Volunteer service'),
+    ('participation', 'Participation'),
+    ('leadership', 'Leadership'),
+    ('excellence', 'Excellence'),
+    ('completion', 'Completion'),
+    ('custom', 'Custom'),
+]
+AWARD_CATEGORIES = {
+    'appreciation': 'Certificate of Appreciation',
+    'service': 'Certificate of Service',
+    'volunteer': 'Certificate of Volunteer Service',
+    'participation': 'Certificate of Participation',
+    'leadership': 'Certificate of Leadership',
+    'excellence': 'Certificate of Excellence',
+    'completion': 'Certificate of Completion',
+    'custom': 'Certificate of Recognition',
+}
+
+
 def learner_name(cert):
+    meta = cert.metadata or {}
+    recipient = meta.get('recipient') if isinstance(meta.get('recipient'), dict) else {}
+    if recipient and str(recipient.get('name') or '').strip():
+        return str(recipient['name']).strip()
     user = cert.user
     return (user.get_full_name() or '').strip() or user.email
+
+
+def recipient_profile(user):
+    """Profile-derived merge tokens for a recipient (never public by itself)."""
+    name = ((user.get_full_name() or '').strip() or user.email) if user else 'Recipient'
+    department = ''
+    try:
+        department = user.department.name if getattr(user, 'department_id', None) else ''
+    except Exception:
+        department = ''
+    office = ''
+    try:
+        row = (user.office_assignments.filter(is_active=True)
+               .select_related('office').order_by('-assigned_at').first())
+        if row:
+            office = row.display_label or row.office.name
+    except Exception:
+        office = ''
+    kind_raw = getattr(user, 'kind', '') or ''
+    try:
+        kind_display = user.get_kind_display()
+    except Exception:
+        kind_display = kind_raw
+    return {
+        'id': getattr(user, 'pk', None),
+        'name': name,
+        'email': getattr(user, 'email', '') or '',
+        'matric_number': getattr(user, 'matric_number', '') or '',
+        'department': department,
+        'level': str(getattr(user, 'level', '') or ''),
+        'kind': kind_raw,
+        'kind_label': kind_display or kind_raw,
+        'office': office,
+        'role_title': office,
+    }
+
+
+def recipient_snapshot(cert):
+    meta = cert.metadata or {}
+    raw = meta.get('recipient') if isinstance(meta.get('recipient'), dict) else {}
+    out = recipient_profile(cert.user)
+    for key, value in raw.items():
+        if value not in (None, ''):
+            out[key] = value
+    out['name'] = out.get('name') or recipient_profile(cert.user)['name']
+    return out
+
+
+def award_category_label(category, custom=''):
+    category = str(category or 'appreciation').strip().lower()
+    if category == 'custom' or category not in AWARD_CATEGORIES:
+        return (str(custom or '').strip() or 'Certificate of Recognition')
+    return AWARD_CATEGORIES[category]
+
+
+def award_fields(cert, design=None):
+    meta = cert.metadata or {}
+    design = design or {}
+    category = str(meta.get('award_category') or '').strip().lower()
+    if not category:
+        category = 'completion'
+    custom = str(meta.get('award_category_custom') or meta.get('category_label') or '').strip()
+    labels = dict(AWARD_CATEGORY_CHOICES)
+    label = labels.get(category) or custom or category.replace('_', ' ').title()
+    if category == 'custom':
+        label = custom or 'Custom'
+    if cert.kind == Certificate.KIND_AWARD:
+        title = (str(meta.get('award_title') or '').strip() or
+                 AWARD_CATEGORIES.get(category) or 'Certificate of Recognition')
+    else:
+        title = str(design.get('title') or 'Certificate of Achievement')
+    return {
+        'category': category,
+        'category_label': label,
+        'title': title,
+        'reason': str(meta.get('reason') or '').strip(),
+        'group': str(meta.get('group') or '').strip(),
+        'group_label': str(meta.get('group_label') or '').strip(),
+        'design_id': meta.get('design_id'),
+        'design_name': str(meta.get('design_name') or '').strip(),
+    }
+
+
+def design_for_certificate(cert):
+    """Stored award canvas wins; Study Hub certificates use the active design."""
+    meta = getattr(cert, 'metadata', None) or {}
+    raw = meta.get('design_config')
+    if isinstance(raw, dict) and raw:
+        cleaned, _errors = validate_design({**DEFAULT_DESIGN, **raw})
+        return cleaned
+    return get_active_design()
 
 
 def certificate_level(cert):
@@ -520,14 +647,44 @@ def _has_perm(user, permission):
         office__permissions__content_type__app_label=app_label).exists()
 
 
+def is_ict_officer(user):
+    """ICT Head / ICT Officer office holders (plus protected account)."""
+    if not user or not getattr(user, 'pk', None):
+        return False
+    if getattr(user, 'is_super_protected', False):
+        return True
+    from accounts.models import OfficeAssignment
+    assignments = (OfficeAssignment.objects.filter(user=user, is_active=True)
+                   .select_related('office'))
+    for row in assignments:
+        name = (row.office.name or '').strip().lower()
+        label = (row.display_label or '').strip().lower()
+        for value in (name, label):
+            if value in ('ict head', 'ict officer', 'ict') or value.startswith('ict '):
+                return True
+    return False
+
+
+def can_publish_certificates(user):
+    return (_has_perm(user, 'islamcenter.publish_certificate') or
+            is_ict_officer(user))
+
+
 def can_manage_certificates(user):
     return (_has_perm(user, 'islamcenter.change_islammodule') or
-            _has_perm(user, 'islamcenter.manage_certificate_design'))
+            _has_perm(user, 'islamcenter.manage_certificate_design') or
+            can_publish_certificates(user))
 
 
 def can_design_certificate(user):
     return (_has_perm(user, 'islamcenter.manage_certificate_design') or
-            _has_perm(user, 'islamcenter.change_islammodule'))
+            _has_perm(user, 'islamcenter.change_islammodule') or
+            can_publish_certificates(user))
+
+
+def can_access_certificate_studio(user):
+    return (can_manage_certificates(user) or can_design_certificate(user) or
+            can_publish_certificates(user))
 
 
 def _active_signature(user):
@@ -883,12 +1040,32 @@ def build_signatories_preview():
 
 
 def build_design_snapshot(cert):
-    design = get_active_design()
+    design = design_for_certificate(cert)
     approvals = _latest_approvals(cert)
     signatories = {}
+    preview = build_signatories_preview() if (
+        cert.kind == Certificate.KIND_AWARD and not approvals) else None
     for role in ROLE_ORDER:
         row = approvals.get(role)
         signed_at = _dt(row.decided_at) if row else None
+        if preview is not None:
+            # Awards carry the current Wakeel / Secretary General signatures
+            # frozen at verification time (single approval, no dual sign-off).
+            pv = preview.get(role) or {}
+            signatories[role] = {
+                'role': role,
+                'name': pv.get('name') or '',
+                'email': pv.get('email') or '',
+                'approver_id': None,
+                'office': ROLE_OFFICES[role],
+                'title': (design.get('wakeel_title') if role == ROLE_WAKEEL
+                          else design.get('secretary_general_title')) or ROLE_TITLES[role],
+                'signature_png': pv.get('signature_png') or '',
+                'signature_sha256': pv.get('signature_sha256') or '',
+                'has_signature': bool(pv.get('signature_png')),
+                'signed_at': _dt(cert.issued_at),
+            }
+            continue
         signatories[role] = {
             'role': role,
             'name': (row.approver_name if row else ''),
@@ -904,20 +1081,21 @@ def build_design_snapshot(cert):
         }
     level = certificate_level(cert)
     issued_at = cert.issued_at or timezone.now()
+    learner = recipient_snapshot(cert)
+    learner['id'] = cert.user_id
+    award = award_fields(cert, design)
     return {
-        'version': 1,
+        'version': 2 if design.get('canvas') else 1,
         'design': design,
         'number': cert.number,
         'issued_at': issued_at.isoformat(),
-        'learner': {
-            'id': cert.user_id,
-            'name': learner_name(cert),
-            'email': cert.user.email,
-        },
+        'learner': learner,
+        'award': award,
         'level': level,
         'level_title': level_title(level),
         'score': cert.score,
         'signatories': signatories,
+        'verify_url': canvas_lib.verify_url_for(cert.number),
     }
 
 
@@ -1079,6 +1257,8 @@ def decide_certificate(cert, user, decision, role=None, note=''):
 def is_download_ready(cert):
     if cert.status != Certificate.STATUS_APPROVED:
         return False
+    if cert.kind == Certificate.KIND_AWARD:
+        return True
     latest = _latest_approvals(cert)
     return all(
         latest.get(role) and latest[role].decision == CertificateApproval.DECISION_APPROVED
@@ -1091,6 +1271,9 @@ def serialize_certificate(cert, *, admin=False, design=False,
                           include_approvals=True, include_signatories=False):
     state = approval_state(cert)
     level = certificate_level(cert)
+    award_design = design_for_certificate(cert) if cert.kind == Certificate.KIND_AWARD else None
+    award = award_fields(cert, award_design)
+    recipient = recipient_snapshot(cert)
     data = {
         'id': cert.pk,
         'number': cert.number,
@@ -1099,7 +1282,9 @@ def serialize_certificate(cert, *, admin=False, design=False,
         'score': cert.score,
         'level': level,
         'level_title': level_title(level) if level else '',
-        'kind_label': 'Study Hub Level Certificate' if level else cert.get_kind_display(),
+        'kind_label': ('Study Hub Level Certificate' if level else
+                       'Award certificate' if cert.kind == Certificate.KIND_AWARD
+                       else cert.get_kind_display()),
         'module': cert.module.title if cert.module_id else '',
         'path': cert.path.title if cert.path_id else f'Level {level} · {LEVEL_NAMES.get(level, "")}'.strip(' ·') if level else '',
         'metadata': cert.metadata or {},
@@ -1107,14 +1292,32 @@ def serialize_certificate(cert, *, admin=False, design=False,
         'requested_at': _dt(cert.requested_at),
         'created_at': _dt(cert.created_at),
         'approved_at': _dt(cert.approved_at),
+        'published_at': _dt(cert.published_at),
+        'is_published': bool(cert.is_published),
+        'published': bool(cert.is_published),
+        'is_award': cert.kind == Certificate.KIND_AWARD,
+        'award_title': award['title'],
+        'title': award['title'],
+        'category': award['category'],
+        'category_label': award['category_label'],
+        'reason': award['reason'],
+        'group': award['group'],
+        'group_label': award['group_label'],
+        'design_id': award['design_id'],
+        'design_name': award['design_name'],
         'ready_to_download': is_download_ready(cert),
         'requested': cert.requested_at is not None,
         'owner': {
             'id': cert.user_id,
             'name': learner_name(cert),
             'email': cert.user.email,
-            'matric_number': getattr(cert.user, 'matric_number', ''),
-            'department': (cert.user.department.name if getattr(cert.user, 'department_id', None) else ''),
+            'matric_number': recipient.get('matric_number', ''),
+            'department': recipient.get('department', ''),
+            'level': recipient.get('level', ''),
+            'kind': recipient.get('kind', ''),
+            'kind_label': recipient.get('kind_label', ''),
+            'office': recipient.get('office', ''),
+            'role_title': recipient.get('role_title', ''),
         },
     }
     if include_approvals:
@@ -1196,33 +1399,32 @@ def certificate_context(cert_or_snapshot, *, preview=False):
     if snap and snap.get('design') and snap.get('signatories'):
         return snap
     # Preview / pending certificate — build live context.
+    design = design_for_certificate(cert)
+    award = award_fields(cert, design)
+    learner = recipient_snapshot(cert)
+    learner['id'] = cert.user_id
+    level = certificate_level(cert)
     if preview:
-        design = get_active_design()
         signatories = build_signatories_preview()
         for sig in signatories.values():
             title = (design.get('wakeel_title') if sig['role'] == ROLE_WAKEEL
                      else design.get('secretary_general_title')) or sig['title']
             sig['title'] = title
-        level = certificate_level(cert)
         issued_at = cert.issued_at or timezone.now()
         return {
-            'version': 1,
+            'version': 2 if design.get('canvas') else 1,
             'design': design,
             'number': cert.number,
             'issued_at': issued_at.isoformat(),
-            'learner': {
-                'id': cert.user_id,
-                'name': learner_name(cert),
-                'email': cert.user.email,
-            },
+            'learner': learner,
+            'award': award,
             'level': level,
             'level_title': level_title(level),
             'score': cert.score,
             'signatories': signatories,
+            'verify_url': canvas_lib.verify_url_for(cert.number),
         }
     # Legacy approved certificate issued before the snapshot existed.
-    design = get_active_design()
-    level = certificate_level(cert)
     issued_at = cert.issued_at or cert.created_at or timezone.now()
     sigs = {}
     latest = _latest_approvals(cert)
@@ -1240,17 +1442,15 @@ def certificate_context(cert_or_snapshot, *, preview=False):
             'signed_at': _dt(row.decided_at) if row else None,
         }
     return {
-        'version': 1,
+        'version': 2 if design.get('canvas') else 1,
         'design': design,
         'number': cert.number,
         'issued_at': issued_at.isoformat(),
-        'learner': {
-            'id': cert.user_id,
-            'name': learner_name(cert),
-            'email': cert.user.email,
-        },
+        'learner': learner,
+        'award': award,
         'level': level,
         'level_title': level_title(level),
         'score': cert.score,
         'signatories': sigs,
+        'verify_url': canvas_lib.verify_url_for(cert.number),
     }

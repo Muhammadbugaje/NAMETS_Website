@@ -33,3 +33,5 @@ arabic-reshaper==3.0.0
 python-bidi==0.6.12
 qrcode==8.2
 python-docx==1.2.0
+# Certificate bulk PDF export merge
+pypdf==7.0.0

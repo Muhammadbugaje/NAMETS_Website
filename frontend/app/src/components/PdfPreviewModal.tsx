@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 
 interface Props {
   title: string
@@ -27,7 +28,7 @@ export default function PdfPreviewModal({
     }
   }, [onClose])
 
-  return (
+  return createPortal(
     <div
       className="exco-modal-backdrop"
       role="presentation"
@@ -55,6 +56,7 @@ export default function PdfPreviewModal({
         </header>
         <iframe className="exco-pdf-frame" src={url} title={title} />
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -3430,6 +3430,3076 @@
   }
 
   /* ====================================================================== */
+  /*  CERTIFICATE STUDIO                                                    */
+  /*  Canva-style editable canvas designs, named design gallery, bulk       */
+  /*  profile-group awards, verification and ICT publishing.               */
+  /* ====================================================================== */
+  function initCertificateStudio(root) {
+    var body = q('[data-cert-panel]', root);
+    if (!body) return;
+    var pickerBtn = q('[data-cert-picker]', root);
+    var pickerLabel = q('[data-cert-picker-label]', root);
+    var modeLabel = q('[data-cert-mode-label]', root);
+    var headActions = q('[data-cert-head-actions]', root);
+
+    var FONT_STACKS = {
+      serif: 'Georgia, "Times New Roman", serif',
+      sans: '"Inter", "DM Sans", Arial, sans-serif',
+      display: '"Playfair Display", Georgia, "Times New Roman", serif',
+      arabic: '"Amiri", "Scheherazade New", "Noto Naskh Arabic", "Times New Roman", serif'
+    };
+    var TOKEN_OPTIONS = [
+      ['name', 'Recipient name'], ['email', 'Email address'], ['matric_number', 'Matric number'],
+      ['department', 'Department'], ['level', 'Level'], ['kind', 'Member type'],
+      ['office', 'Office / role'], ['role_title', 'Role title'], ['award_title', 'Award title'],
+      ['category', 'Category key'], ['category_label', 'Category label'], ['reason', 'Citation / reason'],
+      ['date', 'Current date'], ['issued_on', 'Issued date'], ['number', 'Certificate number'],
+      ['organisation', 'Organisation'], ['score', 'Score'], ['level_title', 'Study level title'],
+      ['verify_url', 'Verification URL'], ['group_label', 'Recipient group']
+    ];
+    var ROLE_OPTIONS = [
+      ['wakeel', 'Wakeel'], ['secretary_general', 'Secretary General'], ['ict_head', 'ICT Head'],
+      ['president', 'President'], ['coordinator', 'Coordinator'], ['custom', 'Custom signatory']
+    ];
+    var CATEGORY_TITLES = {
+      appreciation: 'Certificate of Appreciation', service: 'Certificate of Service',
+      volunteer: 'Certificate of Volunteer Service', participation: 'Certificate of Participation',
+      leadership: 'Certificate of Leadership', excellence: 'Certificate of Excellence',
+      completion: 'Certificate of Completion', custom: 'Certificate of Recognition'
+    };
+    var LAYER_META = {
+      text: { label: 'Text', icon: 'fa-font' }, token: { label: 'Merge field', icon: 'fa-tags' },
+      shape: { label: 'Shape', icon: 'fa-shapes' }, image: { label: 'Image', icon: 'fa-image' },
+      signature: { label: 'Signature', icon: 'fa-signature' }, seal: { label: 'Seal', icon: 'fa-stamp' },
+      qr: { label: 'QR code', icon: 'fa-qrcode' }
+    };
+    var SECTIONS = [
+      { value: 'canvas', label: 'Design canvas', icon: 'fa-pen-ruler', description: 'Edit certificate layers, colours and wording like a design tool' },
+      { value: 'designs', label: 'Named designs', icon: 'fa-swatchbook', description: 'Open, duplicate or remove saved certificate designs' },
+      { value: 'generate', label: 'Generate awards', icon: 'fa-users-viewfinder', description: 'Issue awards to a whole profile group in one batch' },
+      { value: 'verify', label: 'Verify & publish', icon: 'fa-clipboard-check', description: 'Approve awards and publish them to profiles + public showcase' }
+    ];
+    var STATUS_TONE = { pending: 'amber', approved: 'green', rejected: 'red', revoked: 'grey' };
+    var SECTION = (readQuery('section') || 'canvas').toLowerCase();
+    if (!SECTIONS.some(function (s) { return s.value === SECTION; })) SECTION = 'canvas';
+
+    var state = {
+      boot: null, section: SECTION, designs: [], designId: null, designName: '', designDescription: '',
+      isDefault: false, config: null, savedJson: '', loadedName: '', loadedDesc: '',
+      selectedLayerId: null, zoom: 1, history: [], future: [], editingBase: false,
+      designQuery: '', saving: false, previewing: false, blobUrls: [], gen: null, ver: null
+    };
+
+    function canEdit() { return !!(state.boot && state.boot.can_design); }
+    function toast(msg, tone) { XW.toast(msg, tone || 'success'); }
+    function errorText(err) {
+      var msg = (err && err.message) || 'Something went wrong.';
+      var errors = err && err.data && err.data.errors;
+      if (errors && typeof errors === 'object') {
+        var extra = Object.keys(errors).slice(0, 2).map(function (k) { return String(errors[k]); }).join(' ');
+        if (extra) msg += ' ' + extra;
+      }
+      return msg;
+    }
+    function toErr(err) { XW.toastError(errorText(err)); }
+    function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
+    function r1(v) { return Math.round(v * 10) / 10; }
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+    function safeCol(v, fallback) {
+      var s = String(v == null ? '' : v).trim();
+      return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : (fallback || '');
+    }
+    function clone(obj) { return JSON.parse(JSON.stringify(obj == null ? {} : obj)); }
+    function enc(v) { return encodeURIComponent(v == null ? '' : String(v)); }
+    function safeFile(text, fallback) {
+      var out = String(text || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
+      return out || fallback || 'certificate';
+    }
+    function debounce(fn, wait) { return XW.debounce(fn, wait); }
+    function layerById(id) {
+      var cv = state.config && state.config.canvas;
+      if (!cv || !cv.layers || !id) return null;
+      for (var i = 0; i < cv.layers.length; i++) if (cv.layers[i].id === id) return cv.layers[i];
+      return null;
+    }
+    function selectedLayer() { return layerById(state.selectedLayerId); }
+    function normalizeConfig(raw) {
+      var cfg = clone(raw || {});
+      var cv = cfg.canvas && typeof cfg.canvas === 'object' ? cfg.canvas : {};
+      var orientation = cfg.orientation === 'portrait' ? 'portrait' : 'landscape';
+      cfg.orientation = orientation;
+      var size = orientation === 'portrait' ? [794, 1123] : [1123, 794];
+      cv.width = clamp(Math.round(num(cv.width, size[0])), 300, 4000);
+      cv.height = clamp(Math.round(num(cv.height, size[1])), 300, 4000);
+      cv.show_border = cv.show_border !== false;
+      cv.background_color = safeCol(cv.background_color, '');
+      cv.layers = Array.isArray(cv.layers) ? cv.layers.filter(function (l) { return l && typeof l === 'object'; }) : [];
+      cv.layers.forEach(function (l, i) {
+        l.x = num(l.x, 0); l.y = num(l.y, 0); l.w = num(l.w, 160); l.h = num(l.h, 48);
+        l.rotation = num(l.rotation, 0); l.opacity = num(l.opacity, 1);
+        l.z = num(l.z, i + 1);
+        if (!l.id) l.id = 'layer-' + (i + 1);
+      });
+      cfg.canvas = cv;
+      return cfg;
+    }
+    function ensureCanvas() {
+      if (!state.config) state.config = normalizeConfig((state.boot && state.boot.design) || {});
+      if (!state.config.canvas) state.config.canvas = normalizeConfig({}).canvas;
+      return state.config.canvas;
+    }
+    function sampleToken(key) {
+      var map = (state.boot && state.boot.sample_tokens) || {};
+      var v = map[key];
+      return v == null ? '' : String(v);
+    }
+    function resolvePreviewText(text) {
+      return String(text == null ? '' : text).replace(/\{([a-zA-Z0-9_]+)\}/g, function (_m, key) {
+        if (key === 'role_title') return sampleToken('role_title') || sampleToken('office');
+        if (key === 'issued_on') return sampleToken('issued_on') || sampleToken('date');
+        return sampleToken(key);
+      });
+    }
+    function previewLayerText(layer) {
+      var raw = layer.text || '';
+      if (layer.type === 'token' && layer.token && raw.indexOf('{') === -1) raw = '{' + layer.token + '}';
+      var out = resolvePreviewText(raw);
+      if (layer.uppercase) out = out.toUpperCase();
+      return out;
+    }
+    function signatoryFor(role) {
+      var map = (state.boot && state.boot.signatories) || {};
+      return map[role] || {};
+    }
+    function qrSvg(content, fg, bg) {
+      var text = String(content || 'NAMETS');
+      var seed = 2166136261;
+      for (var i = 0; i < text.length; i++) { seed ^= text.charCodeAt(i); seed = Math.imul(seed, 16777619) >>> 0; }
+      function rnd() { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; }
+      var n = 21, rects = '';
+      function inFinder(r, c, r0, c0) { return r >= r0 && r < r0 + 7 && c >= c0 && c < c0 + 7; }
+      function finderCell(r, c, r0, c0) {
+        var dr = r - r0, dc = c - c0;
+        if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
+        return dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+      }
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          var on;
+          if (inFinder(r, c, 0, 0)) on = finderCell(r, c, 0, 0);
+          else if (inFinder(r, c, 0, n - 7)) on = finderCell(r, c, 0, n - 7);
+          else if (inFinder(r, c, n - 7, 0)) on = finderCell(r, c, n - 7, 0);
+          else if ((r === 7 && c < 8) || (c === 7 && r < 8) || (r === 7 && c > n - 9) || (c === n - 8 && r < 8) || (r === n - 8 && c < 8) || (c === 7 && r > n - 9)) on = false;
+          else on = rnd() > 0.53;
+          if (on) rects += '<rect x="' + c + '" y="' + r + '" width="1.04" height="1.04"/>';
+        }
+      }
+      return '<svg class="xcs-qr-svg" viewBox="0 0 21 21" preserveAspectRatio="xMidYMid meet" aria-hidden="true">' +
+        '<rect width="21" height="21" fill="' + safeCol(bg, '#ffffff') + '"/><g fill="' + safeCol(fg, '#10231a') + '">' + rects + '</g></svg>';
+    }
+    function shapeSvg(layer) {
+      var w = Math.max(1, num(layer.w, 100)), h = Math.max(1, num(layer.h, 40));
+      var fill = safeCol(layer.fill, 'none') || 'none';
+      var stroke = safeCol(layer.stroke, 'none') || 'none';
+      var sw = Math.max(0, num(layer.stroke_width, 0));
+      var shape = String(layer.shape || 'rect').toLowerCase();
+      var common = 'fill="' + fill + '" stroke="' + stroke + '" stroke-width="' + sw + '"';
+      var inner = '';
+      if (shape === 'line') {
+        var lineCol = stroke !== 'none' ? stroke : (fill !== 'none' ? fill : '#b28a3f');
+        inner = '<line x1="0" y1="' + (h / 2) + '" x2="' + w + '" y2="' + (h / 2) + '" stroke="' + lineCol +
+          '" stroke-width="' + Math.max(1, num(layer.stroke_width, 1.5)) + '" stroke-linecap="round"/>';
+      } else if (shape === 'ellipse') {
+        inner = '<ellipse cx="' + (w / 2) + '" cy="' + (h / 2) + '" rx="' + Math.max(0.5, w / 2 - sw / 2) +
+          '" ry="' + Math.max(0.5, h / 2 - sw / 2) + '" ' + common + '/>';
+      } else if (shape === 'diamond') {
+        inner = '<polygon points="' + (w / 2) + ',0 ' + w + ',' + (h / 2) + ' ' + (w / 2) + ',' + h + ' 0,' + (h / 2) + '" ' + common + '/>';
+      } else if (shape === 'round') {
+        var rad = Math.min(num(layer.radius, 14), w / 2, h / 2);
+        inner = '<rect x="' + (sw / 2) + '" y="' + (sw / 2) + '" width="' + Math.max(0, w - sw) + '" height="' + Math.max(0, h - sw) +
+          '" rx="' + rad + '" ' + common + '/>';
+      } else {
+        inner = '<rect x="' + (sw / 2) + '" y="' + (sw / 2) + '" width="' + Math.max(0, w - sw) + '" height="' + Math.max(0, h - sw) + '" ' + common + '/>';
+      }
+      return '<svg class="xcs-svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true">' + inner + '</svg>';
+    }
+    function signatureInner(layer) {
+      var sig = signatoryFor(layer.role || 'wakeel');
+      var name = String(layer.signer_name || sig.name || '').trim();
+      var title = String(layer.title || sig.title || '').trim();
+      var lineCol = safeCol(layer.line_color, '#b28a3f');
+      var textCol = safeCol(layer.text_color, '#17352b');
+      var html = '<span class="xcs-sig-above">';
+      if (sig.signature_png) {
+        html += '<img class="xcs-sig-img" src="data:image/png;base64,' + esc(sig.signature_png) + '" alt="">';
+      } else {
+        html += '<span class="xcs-sig-script" style="color:' + lineCol + '">Signature pending</span>';
+      }
+      html += '</span>';
+      if (layer.show_line !== false) html += '<span class="xcs-sig-line" style="background:' + lineCol + '"></span>';
+      html += '<span class="xcs-sig-below" style="color:' + textCol + '">';
+      if (layer.show_name !== false && name) html += '<strong>' + esc(name) + '</strong>';
+      if (layer.show_title !== false && title) html += '<small class="xcs-sig-title">' + esc(title) + '</small>';
+      if (layer.show_date) html += '<small class="xcs-sig-date">Signed 21 Dec 2026</small>';
+      html += '</span>';
+      return html;
+    }
+    function sealInner(layer) {
+      var color = safeCol(layer.color, safeCol(state.config && state.config.accent_color, '#0f5132'));
+      var ring = safeCol(layer.ring_color, safeCol(state.config && state.config.gold_color, '#b28a3f'));
+      return '<div class="xcs-seal" style="background:' + ring + ';padding:6%">' +
+        '<div class="xcs-seal-disc" style="background:' + color + ';box-shadow:inset 0 0 0 2px ' + ring + '">' +
+        '<i class="fas fa-star" style="color:' + ring + '"></i>' +
+        '<strong>' + esc(String(layer.text || 'NAMETS').toUpperCase()) + '</strong>' +
+        '<small>' + esc(String(layer.subtext || 'OFFICIAL SEAL').toUpperCase()) + '</small>' +
+        '</div></div>';
+    }
+    function layerInnerHtml(layer) {
+      var t = layer.type;
+      if (t === 'text' || t === 'token') {
+        var text = previewLayerText(layer);
+        var align = ['left', 'center', 'right'].indexOf(layer.align) !== -1 ? layer.align : 'center';
+        var just = align === 'left' ? 'flex-start' : (align === 'right' ? 'flex-end' : 'center');
+        var st = 'font-family:' + String(FONT_STACKS[layer.font || 'serif'] || FONT_STACKS.serif).replace(/"/g, "'") + ';font-size:' + clamp(num(layer.size, 24), 6, 180) +
+          'px;color:' + safeCol(layer.color, '#17352b') + ';font-weight:' + (layer.bold ? '800' : '500') +
+          ';font-style:' + (layer.italic ? 'italic' : 'normal') + ';text-align:' + align +
+          ';letter-spacing:' + num(layer.letter_spacing, 0) + 'px;line-height:' + num(layer.line_height, 1.25) +
+          ';background:' + (safeCol(layer.bg_color, '') || 'transparent') + ';justify-content:' + just + ';' +
+          (layer.font === 'arabic' ? 'direction:rtl;' : '');
+        var inner = text ? esc(text) : (layer.hide_if_empty ? '' : '<span class="xcs-ph">Empty text layer</span>');
+        return '<div class="xcs-ltext" style="' + st + '"><span>' + inner + '</span></div>';
+      }
+      if (t === 'shape') return shapeSvg(layer);
+      if (t === 'image') {
+        var src = layer.src || ((state.boot && state.boot.image_assets || {})[layer.asset] || '');
+        if (!src) return '<div class="xcs-img-ph">' + icon('fa-image') + '<span>No image</span></div>';
+        var fit = layer.fit === 'cover' ? 'cover' : (layer.fit === 'fill' ? 'fill' : 'contain');
+        var wm = layer.asset === 'watermark' && num(layer.opacity, 1) >= 0.99 ? 'opacity:.12;' : '';
+        return '<img class="xcs-img" src="' + esc(src) + '" alt="" draggable="false" style="object-fit:' + fit + ';' + wm + '">';
+      }
+      if (t === 'signature') return signatureInner(layer);
+      if (t === 'seal') return sealInner(layer);
+      if (t === 'qr') {
+        var content = resolvePreviewText(layer.content || '{verify_url}');
+        return qrSvg(content, layer.fg || '#10231a', layer.bg || '#ffffff');
+      }
+      return '';
+    }
+    function layerPosStyle(layer) {
+      var op = clamp(num(layer.opacity, 1), 0, 1);
+      return 'left:' + num(layer.x, 0) + 'px;top:' + num(layer.y, 0) + 'px;width:' + Math.max(4, num(layer.w, 40)) +
+        'px;height:' + Math.max(4, num(layer.h, 20)) + 'px;transform:rotate(' + num(layer.rotation, 0) + 'deg);opacity:' +
+        op + ';z-index:' + Math.round(num(layer.z, 1)) + ';';
+    }
+    function borderHtml() {
+      var d = state.config || {};
+      var style = ['ornate', 'double', 'geometric', 'minimal'].indexOf(d.border_style) !== -1 ? d.border_style : 'ornate';
+      var g = safeCol(d.gold_color, '#b28a3f'), a = safeCol(d.accent_color, '#0f5132');
+      return '<div class="xcs-border xcs-border-' + style + '" style="--bd-gold:' + g + ';--bd-accent:' + a + '" aria-hidden="true"></div>';
+    }
+    function sortedLayers(cv) {
+      var layers = (cv && cv.layers) || [];
+      return layers.map(function (l, i) { return { l: l, i: i }; })
+        .sort(function (x, y) { return (num(x.l.z, 0) - num(y.l.z, 0)) || (x.i - y.i); })
+        .map(function (o) { return o.l; });
+    }
+    function handlesHtml(layer) {
+      return '<span class="xcs-handle xcs-handle-resize" data-cs-handle="resize" title="Drag to resize"></span>' +
+        '<span class="xcs-handle xcs-handle-rotate" data-cs-handle="rotate" title="Drag to rotate"></span>';
+    }
+    function miniPreviewHtml(config) {
+      var cfg = config || state.config || {};
+      var cv = cfg.canvas || normalizeConfig(cfg).canvas;
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      var bg = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
+      var prev = state.config;
+      state.config = cfg;
+      var layersHtml = sortedLayers(cv).map(function (layer) {
+        return '<div class="xcs-layer xcs-t-' + esc(layer.type) + '" style="' + layerPosStyle(layer) + '">' + layerInnerHtml(layer) + '</div>';
+      }).join('');
+      var border = cv.show_border !== false ? borderHtml() : '';
+      state.config = prev;
+      return '<div class="xcs-mini"><div class="xcs-mini-canvas" data-mini="' + W + ':' + H + '">' +
+        '<div class="xcs-stage xcs-stage-mini" style="width:' + W + 'px;height:' + H + 'px;background:' + bg + '">' +
+        border + layersHtml + '</div></div></div>';
+    }
+    function paintMinis(scope) {
+      qa('[data-mini]', scope || document).forEach(function (holder) {
+        var inner = q('.xcs-stage-mini', holder);
+        if (!inner) return;
+        var parts = String(holder.getAttribute('data-mini') || '1123:794').split(':');
+        var W = num(parts[0], 1123), H = num(parts[1], 794);
+        var width = holder.clientWidth || 240;
+        var scale = width / Math.max(1, W);
+        inner.style.transform = 'scale(' + scale + ')';
+        holder.style.height = Math.round(H * scale) + 'px';
+      });
+    }
+    /* ----- design state, history & dirty tracking ------------------------ */
+    function snapshot() { try { return JSON.stringify(state.config); } catch (e) { return ''; } }
+    function isDirty() {
+      if (!state.config) return false;
+      if (state.designId == null) return true;
+      return snapshot() !== state.savedJson || state.designName !== state.loadedName ||
+        state.designDescription !== state.loadedDesc;
+    }
+    function markDirty() {
+      var el = q('[data-cs-dirty]', body);
+      if (el) {
+        if (state.designId == null) { el.textContent = 'New · not saved yet'; el.className = 'xcs-dirty is-warn'; }
+        else if (!canEdit()) { el.textContent = 'View only'; el.className = 'xcs-dirty'; }
+        else if (isDirty()) { el.textContent = 'Unsaved changes'; el.className = 'xcs-dirty is-warn'; }
+        else { el.textContent = 'All changes saved'; el.className = 'xcs-dirty'; }
+      }
+      paintChrome();
+    }
+    function pushHistory() {
+      if (!state.config) return;
+      var snap = snapshot();
+      if (state.history[state.history.length - 1] === snap) return;
+      state.history.push(snap);
+      if (state.history.length > 50) state.history.shift();
+      state.future = [];
+      paintUndoButtons();
+    }
+    function paintUndoButtons() {
+      var u = q('[data-cs-undo]', body), r = q('[data-cs-redo]', body);
+      if (u) u.disabled = !state.history.length;
+      if (r) r.disabled = !state.future.length;
+    }
+    function beginEdit() { if (!state.editingBase) { pushHistory(); state.editingBase = true; } }
+    function endEdit() { state.editingBase = false; }
+    function applySnapshot(snap) {
+      try { state.config = JSON.parse(snap); } catch (e) { return; }
+      if (!layerById(state.selectedLayerId)) state.selectedLayerId = null;
+      state.editingBase = false;
+      paintStage(); paintLayers(); paintProps(); paintCanvasBar(); markDirty();
+    }
+    function undo() {
+      if (!state.history.length) return;
+      state.future.push(snapshot());
+      applySnapshot(state.history.pop());
+    }
+    function redo() {
+      if (!state.future.length) return;
+      state.history.push(snapshot());
+      applySnapshot(state.future.pop());
+    }
+    function loadDesign(brief) {
+      var b = brief || {};
+      state.designId = b.id != null ? b.id : null;
+      state.designName = b.name || 'Untitled design';
+      state.designDescription = b.description || '';
+      state.isDefault = !!b.is_default;
+      state.config = normalizeConfig(clone(b.config || (state.boot && state.boot.defaults) || {}));
+      state.savedJson = b.id != null ? snapshot() : '';
+      state.loadedName = state.designName;
+      state.loadedDesc = state.designDescription;
+      state.selectedLayerId = null;
+      state.history = []; state.future = []; state.editingBase = false;
+    }
+    function applySavedBrief(brief, designs) {
+      if (Array.isArray(designs)) { state.designs = designs; if (state.boot) state.boot.designs = designs; }
+      if (!brief) return;
+      state.designId = brief.id;
+      state.designName = brief.name || '';
+      state.designDescription = brief.description || '';
+      state.isDefault = !!brief.is_default;
+      state.config = normalizeConfig(clone(brief.config || {}));
+      state.savedJson = snapshot();
+      state.loadedName = state.designName;
+      state.loadedDesc = state.designDescription;
+      state.history = []; state.future = []; state.editingBase = false;
+      if (!layerById(state.selectedLayerId)) state.selectedLayerId = null;
+    }
+    function refreshDesigns() {
+      return api('/admin/islam/certificate-designs').then(function (d) {
+        state.designs = d.designs || [];
+        if (state.boot) state.boot.designs = state.designs;
+        return state.designs;
+      });
+    }
+    function clampLayer(layer) {
+      if (!layer) return;
+      layer.x = r1(num(layer.x, 0)); layer.y = r1(num(layer.y, 0));
+      layer.w = r1(clamp(num(layer.w, 40), 4, 4000)); layer.h = r1(clamp(num(layer.h, 20), 4, 4000));
+      layer.rotation = r1(num(layer.rotation, 0));
+      layer.opacity = clamp(num(layer.opacity, 1), 0, 1);
+      if (layer.type === 'text' || layer.type === 'token') {
+        layer.size = clamp(num(layer.size, 24), 6, 180);
+        layer.letter_spacing = clamp(num(layer.letter_spacing, 0), 0, 20);
+        layer.line_height = clamp(num(layer.line_height, 1.25), 0.8, 2.2);
+      }
+      if (layer.type === 'shape') {
+        layer.stroke_width = clamp(num(layer.stroke_width, 0), 0, 30);
+        layer.radius = clamp(num(layer.radius, 14), 0, 200);
+      }
+    }
+    function ensureUniqueLayerId(base) {
+      var id = base, n = 1;
+      while (layerById(id)) { n += 1; id = base + '-' + n; }
+      return id;
+    }
+    function nextZ() {
+      var cv = ensureCanvas(), max = 0;
+      (cv.layers || []).forEach(function (l) { max = Math.max(max, num(l.z, 0)); });
+      return max + 1;
+    }
+    function makeLayer(type) {
+      var cv = ensureCanvas();
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      var cfg = state.config || {};
+      var accent = safeCol(cfg.accent_color, '#0f5132');
+      var ink = safeCol(cfg.ink_color, '#17352b');
+      var gold = safeCol(cfg.gold_color, '#b28a3f');
+      var base = {
+        id: ensureUniqueLayerId('l-' + type + '-' + Math.random().toString(36).slice(2, 7)),
+        type: type, name: '', x: Math.round(W * 0.25), y: Math.round(H * 0.42),
+        w: Math.round(W * 0.5), h: 60, rotation: 0, opacity: 1, z: nextZ()
+      };
+      if (type === 'text') return Object.assign(base, {
+        text: 'New text', token: '', font: 'serif', size: 26, color: ink, align: 'center',
+        bold: false, italic: false, uppercase: false, letter_spacing: 0, line_height: 1.25,
+        bg_color: '', hide_if_empty: false
+      });
+      if (type === 'token') return Object.assign(base, {
+        text: '{name}', token: 'name', font: 'display', size: 40, color: accent, align: 'center',
+        bold: true, italic: false, uppercase: false, letter_spacing: 0, line_height: 1.15,
+        bg_color: '', hide_if_empty: false
+      });
+      if (type === 'shape') return Object.assign(base, {
+        w: Math.round(W * 0.42), h: 6, y: Math.round(H * 0.36), shape: 'line',
+        fill: gold, stroke: gold, stroke_width: 2, radius: 14
+      });
+      if (type === 'image') return Object.assign(base, {
+        w: 84, h: 84, x: Math.round(W / 2 - 42), y: Math.round(H * 0.08),
+        asset: 'logo', src: '', fit: 'contain'
+      });
+      if (type === 'signature') return Object.assign(base, {
+        w: 250, h: 118, x: Math.round(W * 0.12), y: Math.round(H - 220), role: 'wakeel',
+        signer_name: '', title: 'Wakeel', show_line: true, show_name: true, show_title: true,
+        show_date: false, line_color: gold, text_color: ink
+      });
+      if (type === 'seal') return Object.assign(base, {
+        w: 86, h: 86, x: Math.round(W - 146), y: Math.round(H - 160), text: 'NAMETS',
+        subtext: 'OFFICIAL SEAL', color: accent, ring_color: gold
+      });
+      return Object.assign(base, {
+        w: 80, h: 80, x: 44, y: Math.round(H - 146), content: '{verify_url}',
+        fg: '#10231a', bg: '#ffffff'
+      });
+    }
+
+    /* ----- small form builders ------------------------------------------- */
+    function fld(label, control, span) {
+      return '<div class="xw-field xcs-pf' + (span ? ' span-2' : '') + '"><label>' + esc(label) + '</label>' + control + '</div>';
+    }
+    function pText(attr, label, value, opts) {
+      opts = opts || {};
+      return fld(label, '<input class="xw-input sm" type="text" ' + attr + ' value="' + esc(value == null ? '' : value) +
+        '"' + (opts.max ? ' maxlength="' + opts.max + '"' : '') + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '>', opts.span);
+    }
+    function pArea(attr, label, value, opts) {
+      opts = opts || {};
+      return fld(label, '<textarea class="xw-textarea xcs-ta" rows="' + (opts.rows || 3) + '" ' + attr +
+        (opts.max ? ' maxlength="' + opts.max + '"' : '') + (opts.placeholder ? ' placeholder="' + esc(opts.placeholder) + '"' : '') + '>' +
+        esc(value == null ? '' : value) + '</textarea>', opts.span);
+    }
+    function pNum(attr, label, value, opts) {
+      opts = opts || {};
+      return fld(label, '<input class="xw-input sm" type="number" ' + attr + ' data-num="1" value="' + num(value, 0) + '"' +
+        (opts.min != null ? ' min="' + opts.min + '"' : '') + (opts.max != null ? ' max="' + opts.max + '"' : '') +
+        (opts.step != null ? ' step="' + opts.step + '"' : '') + '>', opts.span);
+    }
+    function pSelect(attr, label, options, value, opts) {
+      opts = opts || {};
+      var html = '<select class="xw-select sm" ' + attr + '>' + options.map(function (o) {
+        var v = Array.isArray(o) ? o[0] : o.value, l = Array.isArray(o) ? o[1] : o.label;
+        return '<option value="' + esc(v) + '"' + (String(v) === String(value) ? ' selected' : '') + '>' + esc(l) + '</option>';
+      }).join('') + '</select>';
+      return fld(label, html, opts.span);
+    }
+    function pToggle(attr, label, checked) {
+      return '<label class="xw-check xcs-check"><input type="checkbox" ' + attr + (checked ? ' checked' : '') + '> ' + esc(label) + '</label>';
+    }
+    function pColor(attr, label, value, opts) {
+      opts = opts || {};
+      var key = opts.key || '';
+      var v = safeCol(value, '');
+      var sw = v || (opts.swatchFallback || '#ffffff');
+      return '<div class="xw-field xcs-pf' + (opts.span ? ' span-2' : '') + '"><label>' + esc(label) + '</label><div class="xcs-color">' +
+        '<input type="color" ' + attr + '-color="' + esc(key) + '" value="' + sw + '" aria-label="' + esc(label) + ' picker">' +
+        '<input class="xw-input sm" type="text" ' + attr + '="' + esc(key) + '" data-hex="' + (opts.allowBlank ? 'optional' : 'required') +
+        '" value="' + esc(v) + '" placeholder="' + (opts.allowBlank ? 'None' : '#000000') + '" maxlength="7" spellcheck="false">' +
+        (opts.allowBlank ? '<button type="button" class="xcs-clear" ' + attr + '-clear="' + esc(key) + '" title="Clear colour" aria-label="Clear colour">' +
+          icon('fa-xmark') + '</button>' : '') +
+        '</div></div>';
+    }
+    function canvasColorAttrs(key) { return 'data-cfg'; }
+    /* ----- canvas editor: markup + painting ------------------------------ */
+    function renderCanvasSection() {
+      if (!state.config) loadDesign((state.boot && state.boot.designs || [])[0] || { config: state.boot && state.boot.design });
+      body.innerHTML =
+        '<div class="xcs-shell" data-cs-shell>' +
+          '<div class="xcs-bar">' +
+            '<div class="xcs-bar-main">' +
+              '<span class="xcs-ico">' + icon('fa-pen-ruler') + '</span>' +
+              '<div class="xcs-bar-txt">' +
+                '<input class="xcs-name-input" data-cs-name maxlength="120" aria-label="Design name" value="' + esc(state.designName) + '">' +
+                '<span class="xcs-bar-sub"><span class="xw-badge gold" data-cs-origin></span><span class="xcs-dirty" data-cs-dirty></span></span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="xcs-bar-actions">' +
+              '<button type="button" class="xw-btn ghost small icon" data-cs-undo title="Undo" aria-label="Undo">' + icon('fa-rotate-left') + '</button>' +
+              '<button type="button" class="xw-btn ghost small icon" data-cs-redo title="Redo" aria-label="Redo">' + icon('fa-rotate-right') + '</button>' +
+            '</div>' +
+          '</div>' +
+          (canEdit() ? '' : '<div class="xw-alert warn xcs-readonly">' + icon('fa-lock') + '<span>View only — your account can preview and export designs, but not edit or save them.</span></div>') +
+          '<div class="xcs-body">' +
+            '<aside class="xcs-side xcs-layers-pane">' +
+              '<div class="xcs-pane-head"><strong>' + icon('fa-layer-group') + ' Layers</strong><span class="xw-muted xw-small" data-cs-layer-count></span></div>' +
+              (canEdit() ? '<div class="xcs-add-grid">' + Object.keys(LAYER_META).map(function (type) {
+                var m = LAYER_META[type];
+                return '<button type="button" class="xcs-add-btn" data-cs-add="' + type + '" title="Add ' + esc(m.label) + '">' +
+                  icon(m.icon) + '<span>' + esc(m.label) + '</span></button>';
+              }).join('') + '</div>' : '') +
+              '<div class="xcs-layer-list" data-cs-layers></div>' +
+            '</aside>' +
+            '<div class="xcs-stage-pane">' +
+              '<div class="xcs-stage-tools">' +
+                '<span class="xw-muted xcs-hint">' + icon('fa-up-down-left-right') + ' Drag to move · handles resize / rotate · double-click text to edit</span>' +
+                '<div class="xcs-zoom">' +
+                  '<button type="button" data-cs-zoom="-1" aria-label="Zoom out">−</button>' +
+                  '<span data-cs-zoom-label>100%</span>' +
+                  '<button type="button" data-cs-zoom="1" aria-label="Zoom in">+</button>' +
+                  '<button type="button" class="xcs-zoom-fit" data-cs-zoom="fit">Fit</button>' +
+                '</div>' +
+              '</div>' +
+              '<div class="xcs-stage-scroll" data-cs-scroll>' +
+                '<div class="xcs-stage-holder" data-cs-stage-holder><div class="xcs-stage" data-cs-stage></div></div>' +
+              '</div>' +
+            '</div>' +
+            '<aside class="xcs-side xcs-props-pane"><div data-cs-props></div></aside>' +
+          '</div>' +
+        '</div>';
+      attachCanvasEvents();
+      paintStage(); paintLayers(); paintProps(); paintCanvasBar();
+      requestAnimationFrame(function () { autoFitZoom(); });
+    }
+
+    function paintCanvasBar() {
+      var origin = q('[data-cs-origin]', body);
+      if (origin) {
+        if (state.designId == null) { origin.textContent = 'New design'; origin.className = 'xw-badge blue'; }
+        else if (state.isDefault) { origin.textContent = 'Built-in preset · read-only'; origin.className = 'xw-badge gold'; }
+        else { origin.textContent = 'Custom design'; origin.className = 'xw-badge green'; }
+      }
+      var nameInput = q('[data-cs-name]', body);
+      if (nameInput && document.activeElement !== nameInput) nameInput.value = state.designName;
+      var descInput = q('[data-cs-desc]', body);
+      if (descInput && document.activeElement !== descInput) descInput.value = state.designDescription;
+      var count = q('[data-cs-layer-count]', body);
+      if (count) { var n = (ensureCanvas().layers || []).length; count.textContent = n + (n === 1 ? ' layer' : ' layers'); }
+      var bar = q('.xcs-bar', body);
+      if (bar) bar.classList.toggle('is-readonly', !canEdit());
+      paintUndoButtons();
+      var d = q('[data-cs-dirty]', body);
+      if (d) {
+        if (state.designId == null) { d.textContent = 'New · not saved yet'; d.className = 'xcs-dirty is-warn'; }
+        else if (!canEdit()) { d.textContent = 'View only'; d.className = 'xcs-dirty'; }
+        else if (isDirty()) { d.textContent = 'Unsaved changes'; d.className = 'xcs-dirty is-warn'; }
+        else { d.textContent = 'All changes saved'; d.className = 'xcs-dirty'; }
+      }
+      paintChrome();
+    }
+
+    function paintZoomLabel() {
+      var lbl = q('[data-cs-zoom-label]', body);
+      if (lbl) lbl.textContent = Math.round(state.zoom * 100) + '%';
+      if (state.boot && modeLabel && state.section === 'canvas') paintChrome();
+    }
+
+    function paintStage() {
+      var wrap = q('[data-cs-stage-holder]', body);
+      var stage = q('[data-cs-stage]', body);
+      if (!wrap || !stage) return;
+      var cv = ensureCanvas();
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      wrap.style.width = Math.round(W * state.zoom) + 'px';
+      wrap.style.height = Math.round(H * state.zoom) + 'px';
+      stage.style.width = W + 'px';
+      stage.style.height = H + 'px';
+      stage.style.transform = 'scale(' + state.zoom + ')';
+      var bg = safeCol(cv.background_color, '') || safeCol(state.config.paper_color, '#fbf7ec');
+      stage.style.background = bg;
+      var layers = sortedLayers(cv);
+      var selected = state.selectedLayerId;
+      var html = cv.show_border !== false ? borderHtml() : '';
+      html += layers.map(function (layer) {
+        var sel = layer.id === selected;
+        return '<div class="xcs-layer xcs-t-' + esc(layer.type) + (sel ? ' is-selected' : '') + '" data-cs-layer="' + esc(layer.id) + '" style="' + layerPosStyle(layer) + '">' +
+          layerInnerHtml(layer) + (sel && canEdit() ? handlesHtml(layer) : '') + '</div>';
+      }).join('');
+      if (!layers.length) html += '<div class="xcs-stage-empty">' + icon('fa-layer-group') + '<strong>Blank canvas</strong><span>Add text, shapes, images or merge fields from the Layers panel.</span></div>';
+      stage.innerHTML = html;
+      paintZoomLabel();
+    }
+
+    function paintLayers() {
+      var host = q('[data-cs-layers]', body);
+      if (!host) return;
+      var cv = ensureCanvas();
+      var layers = (cv.layers || []).slice().sort(function (a, b) {
+        return (num(b.z, 0) - num(a.z, 0)) || ((cv.layers.indexOf(a)) - (cv.layers.indexOf(b)));
+      });
+      if (!layers.length) {
+        host.innerHTML = '<p class="xcs-side-empty">No layers yet. Add a layer above to start composing your certificate.</p>';
+        return;
+      }
+      host.innerHTML = layers.map(function (layer) {
+        var meta = LAYER_META[layer.type] || { label: layer.type, icon: 'fa-square' };
+        var label = layer.name || (layer.type === 'token' || layer.type === 'text' ? (layer.text || meta.label) : meta.label);
+        return '<div class="xcs-lyr' + (layer.id === state.selectedLayerId ? ' is-active' : '') + '" data-cs-pick="' + esc(layer.id) + '" role="button" tabindex="0">' +
+          '<span class="xcs-lyr-ico">' + icon(meta.icon) + '</span>' +
+          '<span class="xcs-lyr-txt"><strong>' + esc(String(label).slice(0, 34)) + '</strong><small>' + esc(meta.label) + '</small></span>' +
+          (canEdit() ? '<button type="button" class="xcs-lyr-act" data-cs-dup="' + esc(layer.id) + '" title="Duplicate layer" aria-label="Duplicate layer">' + icon('fa-clone') + '</button>' +
+            '<button type="button" class="xcs-lyr-act danger" data-cs-laydel="' + esc(layer.id) + '" title="Delete layer" aria-label="Delete layer">' + icon('fa-trash') + '</button>' : '') +
+          '</div>';
+      }).join('');
+    }
+
+    function designPropsHtml() {
+      var cfg = state.config, cv = ensureCanvas();
+      var dis = canEdit() ? '' : ' disabled';
+      return '<div class="xcs-props-head"><div><span class="xw-eyebrow">Design</span><h3>Canvas settings</h3></div></div>' +
+        '<p class="xcs-props-lead">Select a layer on the canvas to edit it, or adjust the page, palette and fallback wording here.</p>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-file-signature') + ' Design details</h4>' +
+        '<div class="xcs-prop-grid">' +
+        fld('Description', '<textarea class="xw-textarea xcs-ta" rows="2" data-cs-desc maxlength="240" placeholder="What is this design for?"' + dis + '>' + esc(state.designDescription || '') + '</textarea>', true) +
+        '</div></div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-crop-simple') + ' Page &amp; orientation</h4>' +
+        '<div class="xcs-prop-grid">' +
+        pSelect('data-cfg="orientation"', 'Orientation', [['landscape', 'Landscape (1123 × 794)'], ['portrait', 'Portrait (794 × 1123)']], cfg.orientation || 'landscape') +
+        pSelect('data-cfg="border_style"', 'Border style', [['ornate', 'Ornate'], ['double', 'Double'], ['geometric', 'Geometric'], ['minimal', 'Minimal']], cfg.border_style || 'ornate') +
+        pNum('data-cfg="width" data-cfg-num="1"', 'Width (px)', cv.width, { min: 300, max: 4000 }) +
+        pNum('data-cfg="height" data-cfg-num="1"', 'Height (px)', cv.height, { min: 300, max: 4000 }) +
+        '</div>' +
+        '<div class="xcs-prop-checks">' + pToggle('data-cfg="show_border"', 'Show decorative border', cv.show_border !== false) + '</div>' +
+        '<div class="xcs-prop-grid">' +
+        pColor('data-cfg', 'Background', cv.background_color, { key: 'background_color', allowBlank: true, swatchFallback: '#fbf7ec' }) +
+        pColor('data-cfg', 'Paper (fallback)', cfg.paper_color, { key: 'paper_color', swatchFallback: '#fbf7ec' }) +
+        pColor('data-cfg', 'Accent', cfg.accent_color, { key: 'accent_color', swatchFallback: '#0f5132' }) +
+        pColor('data-cfg', 'Gold', cfg.gold_color, { key: 'gold_color', swatchFallback: '#b28a3f' }) +
+        pColor('data-cfg', 'Ink', cfg.ink_color, { key: 'ink_color', swatchFallback: '#17352b' }) +
+        pColor('data-cfg', 'Muted ink', cfg.muted_color, { key: 'muted_color', swatchFallback: '#5d6d65' }) +
+        '</div></div>' +
+        '<details class="xcs-details"><summary>' + icon('fa-bookmark') + ' Fallback wording &amp; Study Hub layout</summary>' +
+        '<p class="xw-muted xcs-details-note">Used by the legacy Study Hub layout and when a design is regenerated from a preset. Canvas layers drive everything you see on the canvas.</p>' +
+        '<div class="xcs-prop-grid">' +
+        pText('data-cfg="title" data-cfg-limit="200"', 'Certificate title', cfg.title, { span: true, max: 200 }) +
+        pText('data-cfg="subtitle" data-cfg-limit="200"', 'Subtitle', cfg.subtitle, { span: true, max: 200 }) +
+        pText('data-cfg="footer_text" data-cfg-limit="200"', 'Footer text', cfg.footer_text, { span: true, max: 200 }) +
+        pText('data-cfg="wakeel_title" data-cfg-limit="120"', 'Wakeel title', cfg.wakeel_title, { max: 120 }) +
+        pText('data-cfg="secretary_general_title" data-cfg-limit="120"', 'Secretary General title', cfg.secretary_general_title, { max: 120 }) +
+        '</div></details>' +
+        '<div class="xcs-props-quick">' +
+        '<button type="button" class="xw-btn ghost small" data-head-action="preview-pdf">' + icon('fa-file-pdf') + ' Preview PDF</button>' +
+        '<button type="button" class="xw-btn ghost small" data-head-action="export-png">' + icon('fa-image') + ' Export PNG</button>' +
+        '</div>';
+    }
+
+    function layerTypeFields(layer) {
+      var t = layer.type;
+      if (t === 'text' || t === 'token') {
+        var html = '';
+        if (t === 'token') {
+          html += pSelect('data-prop="token"', 'Merge token', TOKEN_OPTIONS, layer.token || 'name', { span: true }) +
+            pArea('data-prop="text"', 'Token text (combine tokens with words)', layer.text || ('{' + (layer.token || 'name') + '}'), { rows: 2, max: 700, span: true }) +
+            '<p class="xw-muted xcs-fine"><i class="fas fa-wand-magic-sparkles"></i> Example with sample profile: <strong>' + esc(previewLayerText(layer)) + '</strong></p>';
+        } else {
+          html += pArea('data-prop="text"', 'Text', layer.text || '', { rows: 3, max: 700, span: true });
+        }
+        html += '<div class="xcs-prop-grid">' +
+          pSelect('data-prop="font"', 'Font', [['serif', 'Serif'], ['sans', 'Sans'], ['display', 'Display'], ['arabic', 'Arabic']], layer.font || 'serif') +
+          pSelect('data-prop="align"', 'Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], layer.align || 'center') +
+          pNum('data-prop="size" data-num="1"', 'Font size (px)', layer.size, { min: 6, max: 180 }) +
+          pNum('data-prop="line_height" data-num="1" data-step="0.05"', 'Line height', layer.line_height, { min: 0.8, max: 2.2, step: 0.05 }) +
+          pNum('data-prop="letter_spacing" data-num="1" data-step="0.1"', 'Letter spacing', layer.letter_spacing, { min: 0, max: 20, step: 0.1 }) +
+          '</div>' +
+          pColor('data-prop', 'Text colour', layer.color, { key: 'color', swatchFallback: '#17352b' }) +
+          pColor('data-prop', 'Background strip', layer.bg_color, { key: 'bg_color', allowBlank: true }) +
+          '<div class="xcs-prop-checks">' + pToggle('data-prop="bold"', 'Bold', layer.bold) + pToggle('data-prop="italic"', 'Italic', layer.italic) +
+          pToggle('data-prop="uppercase"', 'Uppercase', layer.uppercase) + pToggle('data-prop="hide_if_empty"', 'Hide if empty', layer.hide_if_empty) + '</div>';
+        return html;
+      }
+      if (t === 'shape') {
+        return '<div class="xcs-prop-grid">' +
+          pSelect('data-prop="shape"', 'Shape', [['rect', 'Rectangle'], ['round', 'Rounded rectangle'], ['ellipse', 'Ellipse'], ['line', 'Line'], ['diamond', 'Diamond']], layer.shape || 'rect', { span: true }) +
+          '</div>' +
+          pColor('data-prop', 'Fill', layer.fill, { key: 'fill', allowBlank: true }) +
+          pColor('data-prop', 'Stroke', layer.stroke, { key: 'stroke', allowBlank: true }) +
+          '<div class="xcs-prop-grid">' +
+          pNum('data-prop="stroke_width" data-num="1"', 'Stroke width', layer.stroke_width, { min: 0, max: 30, step: 0.5 }) +
+          pNum('data-prop="radius" data-num="1"', 'Corner radius', layer.radius, { min: 0, max: 200 }) +
+          '</div>';
+      }
+      if (t === 'image') {
+        var assets = [['', 'Uploaded image'], ['logo', 'NAMETS crest'], ['mark', 'NAMETS mark'], ['seal', 'NAMETS seal'], ['watermark', 'Watermark crest']];
+        return '<div class="xcs-prop-grid">' +
+          pSelect('data-prop="asset"', 'Built-in asset', assets, layer.asset || '', { span: true }) +
+          pSelect('data-prop="fit"', 'Fit', [['contain', 'Contain'], ['cover', 'Cover'], ['fill', 'Stretch']], layer.fit || 'contain', { span: true }) +
+          '</div>' +
+          '<div class="xw-field xcs-pf"><label>Upload image (PNG, JPG or WebP under 1.5 MB)</label>' +
+          '<div class="xcs-upload-row"><input type="file" accept="image/png,image/jpeg,image/webp" data-cs-upload>' +
+          (layer.src ? '<button type="button" class="xw-btn ghost small" data-cs-imgclear>' + icon('fa-xmark') + ' Remove upload</button>' : '') + '</div>' +
+          (layer.src ? '<div class="xcs-img-preview"><img src="' + esc(layer.src) + '" alt="Uploaded preview"></div>' : '') +
+          '<p class="xw-muted xcs-fine">Choosing a built-in asset takes over when no upload is present unless you pick "Uploaded image".</p></div>';
+      }
+      if (t === 'signature') {
+        var sig = signatoryFor(layer.role || 'wakeel');
+        return '<div class="xcs-prop-grid">' +
+          pSelect('data-prop="role"', 'Signatory role', ROLE_OPTIONS, layer.role || 'wakeel', { span: true }) +
+          pText('data-prop="title"', 'Title under name', layer.title, { span: true, max: 120 }) +
+          pText('data-prop="signer_name"', 'Name override (optional)', layer.signer_name, { span: true, max: 120, placeholder: sig.name || 'Uses current office holder' }) +
+          '</div>' +
+          '<p class="xw-muted xcs-fine"><i class="fas fa-signature"></i> Current holder: <strong>' + esc(sig.name || 'Not assigned yet') + '</strong>' +
+          (sig.has_signature ? ' · signature on file' : ' · signature pending') + '</p>' +
+          '<div class="xcs-prop-checks">' + pToggle('data-prop="show_line"', 'Signature line', layer.show_line !== false) +
+          pToggle('data-prop="show_name"', 'Show name', layer.show_name !== false) +
+          pToggle('data-prop="show_title"', 'Show title', layer.show_title !== false) +
+          pToggle('data-prop="show_date"', 'Show signing date', layer.show_date) + '</div>' +
+          '<div class="xcs-prop-grid">' +
+          pColor('data-prop', 'Line colour', layer.line_color, { key: 'line_color', swatchFallback: '#b28a3f' }) +
+          pColor('data-prop', 'Text colour', layer.text_color, { key: 'text_color', swatchFallback: '#17352b' }) +
+          '</div>';
+      }
+      if (t === 'seal') {
+        return '<div class="xcs-prop-grid">' +
+          pText('data-prop="text"', 'Seal text', layer.text, { span: true, max: 48 }) +
+          pText('data-prop="subtext"', 'Seal subtext', layer.subtext, { span: true, max: 60 }) +
+          '</div>' +
+          '<div class="xcs-prop-grid">' +
+          pColor('data-prop', 'Seal colour', layer.color, { key: 'color', swatchFallback: '#0f5132' }) +
+          pColor('data-prop', 'Ring colour', layer.ring_color, { key: 'ring_color', swatchFallback: '#b28a3f' }) +
+          '</div>';
+      }
+      if (t === 'qr') {
+        return pArea('data-prop="content"', 'QR content or URL template', layer.content, { rows: 2, span: true, max: 400, placeholder: '{verify_url}' }) +
+          '<p class="xw-muted xcs-fine"><i class="fas fa-qrcode"></i> Tokens like <code>{verify_url}</code> and <code>{number}</code> resolve per certificate when issued.</p>' +
+          '<div class="xcs-prop-grid">' +
+          pColor('data-prop', 'Modules', layer.fg, { key: 'fg', swatchFallback: '#10231a' }) +
+          pColor('data-prop', 'Background', layer.bg, { key: 'bg', swatchFallback: '#ffffff' }) +
+          '</div>';
+      }
+      return '';
+    }
+
+    function layerPropsHtml(layer) {
+      var meta = LAYER_META[layer.type] || { label: layer.type, icon: 'fa-square' };
+      var dis = canEdit() ? '' : ' disabled';
+      return '<div class="xcs-props-head">' +
+        '<div><span class="xw-eyebrow">' + icon(meta.icon) + ' ' + esc(meta.label) + '</span><h3>Layer properties</h3></div>' +
+        '<button type="button" class="xw-btn ghost small" data-cs-deselect title="Back to canvas settings">' + icon('fa-sliders') + ' Design</button>' +
+        '</div>' +
+        pText('data-prop="name"', 'Layer name (optional)', layer.name, { span: true, max: 80, placeholder: meta.label }) +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-up-down-left-right') + ' Position &amp; size</h4>' +
+        '<div class="xcs-prop-grid">' +
+        pNum('data-prop="x" data-num="1"', 'X', layer.x, { step: 1 }) +
+        pNum('data-prop="y" data-num="1"', 'Y', layer.y, { step: 1 }) +
+        pNum('data-prop="w" data-num="1"', 'Width', layer.w, { min: 4, step: 1 }) +
+        pNum('data-prop="h" data-num="1"', 'Height', layer.h, { min: 4, step: 1 }) +
+        pNum('data-prop="rotation" data-num="1"', 'Rotation°', layer.rotation, { min: -360, max: 360, step: 1 }) +
+        pNum('data-prop="opacity" data-num="1" data-step="0.05"', 'Opacity (0–1)', layer.opacity, { min: 0, max: 1, step: 0.05 }) +
+        '</div>' +
+        '<div class="xcs-prop-actions">' +
+        '<button type="button" class="xw-btn ghost small" data-cs-center="x" title="Centre horizontally">' + icon('fa-arrows-left-right') + ' Centre X</button>' +
+        '<button type="button" class="xw-btn ghost small" data-cs-center="y" title="Centre vertically">' + icon('fa-arrows-up-down') + ' Centre Y</button>' +
+        '</div></div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-pen') + ' Content &amp; style</h4>' + layerTypeFields(layer) + '</div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-layer-group') + ' Arrange</h4>' +
+        '<div class="xcs-prop-actions">' +
+        '<button type="button" class="xw-btn ghost small" data-cs-z="front" title="Bring to front">' + icon('fa-angles-up') + ' Front</button>' +
+        '<button type="button" class="xw-btn ghost small" data-cs-z="forward" title="Bring forward">' + icon('fa-chevron-up') + ' Forward</button>' +
+        '<button type="button" class="xw-btn ghost small" data-cs-z="backward" title="Send backward">' + icon('fa-chevron-down') + ' Backward</button>' +
+        '<button type="button" class="xw-btn ghost small" data-cs-z="back" title="Send to back">' + icon('fa-angles-down') + ' Back</button>' +
+        '</div>' +
+        '<div class="xcs-prop-actions">' +
+        '<button type="button" class="xw-btn subtle small" data-cs-dup="' + esc(layer.id) + '">' + icon('fa-clone') + ' Duplicate layer</button>' +
+        '<button type="button" class="xw-btn danger small" data-cs-laydel="' + esc(layer.id) + '">' + icon('fa-trash') + ' Delete layer</button>' +
+        '</div></div>';
+    }
+
+    function paintProps() {
+      var host = q('[data-cs-props]', body);
+      if (!host) return;
+      var layer = selectedLayer();
+      host.innerHTML = layer ? layerPropsHtml(layer) : designPropsHtml();
+      if (!canEdit()) {
+        qa('input,select,textarea,button', host).forEach(function (el) {
+          if (el.hasAttribute('data-head-action')) return;
+          if (el.tagName === 'BUTTON' && /preview|export|design/i.test(el.getAttribute('data-head-action') || '')) return;
+          if (el.tagName === 'SUMMARY') return;
+          el.disabled = true;
+        });
+      }
+    }
+    /* ----- canvas editor: interaction ------------------------------------ */
+    function findLayerEl(id) {
+      var stage = q('[data-cs-stage]', body);
+      if (!stage) return null;
+      var rows = qa('[data-cs-layer]', stage);
+      for (var i = 0; i < rows.length; i++) if (rows[i].getAttribute('data-cs-layer') === id) return rows[i];
+      return null;
+    }
+    function syncPropValues(layer) {
+      var host = q('[data-cs-props]', body);
+      if (!host || !layer) return;
+      ['x', 'y', 'w', 'h', 'rotation', 'opacity'].forEach(function (key) {
+        var input = q('[data-prop="' + key + '"]', host);
+        if (!input || document.activeElement === input) return;
+        var v = layer[key];
+        input.value = key === 'opacity' ? Math.round(num(v, 1) * 100) / 100 : r1(num(v, 0));
+      });
+    }
+    function selectLayer(id) {
+      if (state.selectedLayerId === id) return;
+      state.selectedLayerId = id || null;
+      state.editingBase = false;
+      paintStage(); paintLayers(); paintProps();
+    }
+    function addLayer(type) {
+      if (!canEdit()) { toast('You do not have permission to edit designs.', 'warn'); return; }
+      if (!LAYER_META[type]) return;
+      pushHistory();
+      var layer = makeLayer(type);
+      ensureCanvas().layers.push(layer);
+      state.selectedLayerId = layer.id;
+      markDirty();
+      paintStage(); paintLayers(); paintProps();
+      var host = q('[data-cs-props]', body);
+      if (host && (window.matchMedia('(max-width: 980px)').matches || document.documentElement.getAttribute('data-device') === 'mobile')) {
+        host.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+    function duplicateLayer(id) {
+      if (!canEdit()) return;
+      var layer = layerById(id);
+      if (!layer) return;
+      pushHistory();
+      var copy = clone(layer);
+      copy.id = ensureUniqueLayerId('l-' + copy.type + '-' + Math.random().toString(36).slice(2, 7));
+      copy.x = num(copy.x, 0) + 18; copy.y = num(copy.y, 0) + 18;
+      copy.z = nextZ();
+      copy.name = layer.name ? (layer.name + ' copy').slice(0, 80) : '';
+      ensureCanvas().layers.push(copy);
+      state.selectedLayerId = copy.id;
+      markDirty();
+      paintStage(); paintLayers(); paintProps();
+    }
+    function deleteLayer(id) {
+      if (!canEdit()) return;
+      var cv = ensureCanvas();
+      var idx = -1;
+      cv.layers.forEach(function (l, i) { if (l.id === id) idx = i; });
+      if (idx === -1) return;
+      pushHistory();
+      cv.layers.splice(idx, 1);
+      if (state.selectedLayerId === id) state.selectedLayerId = null;
+      markDirty();
+      paintStage(); paintLayers(); paintProps();
+    }
+    function moveZ(order) {
+      if (!canEdit()) return;
+      var layer = selectedLayer();
+      if (!layer) return;
+      var cv = ensureCanvas();
+      var layers = cv.layers;
+      pushHistory();
+      var ordered = layers.slice().sort(function (a, b) {
+        return (num(a.z, 0) - num(b.z, 0)) || (layers.indexOf(a) - layers.indexOf(b));
+      });
+      var i = ordered.indexOf(layer), j = i;
+      if (order === 'front') j = ordered.length - 1;
+      else if (order === 'back') j = 0;
+      else if (order === 'forward') j = Math.min(ordered.length - 1, i + 1);
+      else if (order === 'backward') j = Math.max(0, i - 1);
+      if (j !== i) { ordered.splice(i, 1); ordered.splice(j, 0, layer); }
+      ordered.forEach(function (l, idx) { l.z = idx + 1; });
+      markDirty();
+      paintStage(); paintLayers();
+    }
+    function centerLayer(axis) {
+      if (!canEdit()) return;
+      var layer = selectedLayer();
+      if (!layer) return;
+      var cv = ensureCanvas();
+      pushHistory();
+      if (axis === 'x') layer.x = r1((num(cv.width, 1123) - num(layer.w, 0)) / 2);
+      else layer.y = r1((num(cv.height, 794) - num(layer.h, 0)) / 2);
+      clampLayer(layer);
+      markDirty();
+      paintStage(); paintProps();
+    }
+    function zoomStep(dir) {
+      if (dir === 'fit') { autoFitZoom(); return; }
+      state.zoom = clamp(Math.round(state.zoom * (dir > 0 ? 1.12 : 0.89) * 100) / 100, 0.25, 2);
+      paintStage();
+    }
+    function autoFitZoom() {
+      var scroll = q('[data-cs-scroll]', body);
+      if (!scroll) return;
+      var cv = ensureCanvas();
+      var avail = scroll.clientWidth - 28;
+      if (avail > 0 && num(cv.width, 1123) > avail) {
+        state.zoom = Math.max(0.25, Math.floor((avail / num(cv.width, 1123)) * 100) / 100);
+      } else {
+        state.zoom = 1;
+      }
+      paintStage();
+    }
+    function currentFieldValue(scope, key) {
+      if (scope === 'layer') { var l = selectedLayer(); return l ? l[key] : ''; }
+      var cv = ensureCanvas();
+      if (['width', 'height', 'background_color', 'show_border', 'border_style', 'orientation'].indexOf(key) !== -1) {
+        return key === 'orientation' ? state.config.orientation : (key === 'border_style' ? state.config.border_style : cv[key]);
+      }
+      return (state.config || {})[key];
+    }
+    function readFieldValue(el) {
+      if (el.hasAttribute('data-num') || el.hasAttribute('data-cfg-num') || el.type === 'number') {
+        var n = parseFloat(el.value);
+        return isFinite(n) ? n : 0;
+      }
+      return el.value;
+    }
+    function applyField(scope, key, value) {
+      if (scope === 'layer') {
+        var layer = selectedLayer();
+        if (!layer) return;
+        if (key === 'token') {
+          layer.token = String(value || 'name');
+          if (!layer.text || /^\{[a-zA-Z0-9_]+\}$/.test(layer.text)) layer.text = '{' + layer.token + '}';
+          var ta = q('[data-prop="text"]', q('[data-cs-props]', body));
+          if (ta && document.activeElement !== ta) ta.value = layer.text;
+        } else if (key === 'asset') {
+          layer.asset = String(value || '');
+          if (layer.asset) layer.src = '';
+          clampLayer(layer);
+          markDirty();
+          paintStage(); paintLayers(); paintProps();
+          return;
+        } else if (key === 'fit') {
+          layer.fit = ['contain', 'cover', 'fill'].indexOf(value) !== -1 ? value : 'contain';
+        } else if (key === 'align' || key === 'font' || key === 'shape' || key === 'role') {
+          layer[key] = String(value || '');
+        } else {
+          layer[key] = value;
+        }
+        clampLayer(layer);
+        markDirty();
+        paintStage();
+        if (['name', 'text', 'token', 'role', 'asset', 'shape'].indexOf(key) !== -1) paintLayers();
+        if (key === 'token' || key === 'text') {
+          var sample = q('.xcs-fine strong', q('[data-cs-props]', body));
+          if (sample) sample.textContent = previewLayerText(layer);
+        }
+        return;
+      }
+      var cfg = state.config, cv = ensureCanvas();
+      if (key === 'orientation') {
+        var orient = value === 'portrait' ? 'portrait' : 'landscape';
+        if (cfg.orientation === orient) return;
+        cfg.orientation = orient;
+        var sizes = (state.boot && state.boot.canvas_sizes) || {};
+        var pair = sizes[orient] || (orient === 'portrait' ? [794, 1123] : [1123, 794]);
+        cv.width = pair[0]; cv.height = pair[1];
+        markDirty();
+        paintStage(); paintProps();
+        requestAnimationFrame(function () { autoFitZoom(); });
+        return;
+      }
+      if (key === 'width' || key === 'height') {
+        cv[key] = clamp(Math.round(num(value, key === 'width' ? 1123 : 794)), 300, 4000);
+        markDirty(); paintStage();
+        return;
+      }
+      if (key === 'background_color') {
+        cv.background_color = safeCol(value, '');
+        markDirty(); paintStage();
+        return;
+      }
+      if (key === 'show_border') { cv.show_border = !!value; markDirty(); paintStage(); return; }
+      if (key === 'border_style') {
+        if (['ornate', 'double', 'geometric', 'minimal'].indexOf(value) === -1) return;
+        cfg.border_style = value; markDirty(); paintStage();
+        return;
+      }
+      if (key === 'paper_color' || key === 'accent_color' || key === 'gold_color' || key === 'ink_color' || key === 'muted_color') {
+        var c = safeCol(value, '');
+        if (!c) return;
+        cfg[key] = c; markDirty(); paintStage();
+        return;
+      }
+      if (key === 'title' || key === 'subtitle' || key === 'wakeel_title' || key === 'secretary_general_title') {
+        if (!String(value == null ? '' : value).trim()) return;
+        cfg[key] = String(value).trim(); markDirty();
+        return;
+      }
+      cfg[key] = value;
+      markDirty();
+    }
+    function fieldInfo(el) {
+      if (!el || !el.getAttribute) return null;
+      if (el.hasAttribute('data-cfg')) return { scope: 'cfg', key: el.getAttribute('data-cfg') };
+      if (el.hasAttribute('data-prop')) return { scope: 'layer', key: el.getAttribute('data-prop') };
+      if (el.hasAttribute('data-cfg-color')) return { scope: 'cfg', key: el.getAttribute('data-cfg-color'), color: true };
+      if (el.hasAttribute('data-prop-color')) return { scope: 'layer', key: el.getAttribute('data-prop-color'), color: true };
+      return null;
+    }
+    function onField(el, evtType) {
+      var info = fieldInfo(el);
+      if (!info) return;
+      if (!canEdit()) { return; }
+      var scope = info.scope, key = info.key;
+      var isInput = evtType === 'input';
+      if (info.color) {
+        if (isInput && !state.editingBase) { pushHistory(); state.editingBase = true; }
+        if (!isInput) state.editingBase = false;
+        var val = /^#[0-9a-fA-F]{6}$/.test(el.value) ? el.value.toLowerCase() : el.value;
+        var txt = el.parentNode.querySelector('input[data-hex]');
+        if (txt) txt.value = val;
+        applyField(scope, key, val);
+        return;
+      }
+      if (el.type === 'checkbox') {
+        if (!isInput) { pushHistory(); applyField(scope, key, el.checked); state.editingBase = false; }
+        return;
+      }
+      if (el.tagName === 'SELECT') {
+        if (!isInput) { pushHistory(); applyField(scope, key, el.value); state.editingBase = false; }
+        return;
+      }
+      if (el.hasAttribute('data-hex')) {
+        var raw = String(el.value || '').trim().toLowerCase();
+        var optional = el.getAttribute('data-hex') === 'optional';
+        var valid = /^#[0-9a-f]{6}$/.test(raw) || (optional && raw === '');
+        if (valid) {
+          if (!state.editingBase) { pushHistory(); state.editingBase = true; }
+          var picker = el.parentNode.querySelector('input[type=color]');
+          if (picker && /^#[0-9a-f]{6}$/.test(raw)) picker.value = raw;
+          el.classList.remove('is-invalid');
+          applyField(scope, key, raw);
+        } else {
+          el.classList.toggle('is-invalid', !isInput);
+          if (!isInput) {
+            el.value = safeCol(currentFieldValue(scope, key), '');
+            el.classList.remove('is-invalid');
+          }
+        }
+        if (!isInput) state.editingBase = false;
+        return;
+      }
+      if (!isInput) {
+        if (!state.editingBase) { pushHistory(); applyField(scope, key, readFieldValue(el)); }
+        state.editingBase = false;
+        if (scope === 'cfg' && ['title', 'subtitle', 'wakeel_title', 'secretary_general_title'].indexOf(key) !== -1 &&
+            !String(el.value || '').trim()) {
+          el.value = (state.config || {})[key] || '';
+        }
+        return;
+      }
+      if (!state.editingBase) { pushHistory(); state.editingBase = true; }
+      applyField(scope, key, readFieldValue(el));
+    }
+    function handleUpload(file) {
+      if (!file || !canEdit()) return;
+      if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) { toast('Choose a PNG, JPG or WebP image.', 'warn'); return; }
+      if (file.size > 1.6 * 1024 * 1024) { toast('Keep image uploads under 1.5 MB.', 'warn'); return; }
+      var layer = selectedLayer();
+      if (!layer || layer.type !== 'image') return;
+      XW.readFileAsDataUrl(file).then(function (url) {
+        pushHistory();
+        layer.src = url; layer.asset = ''; layer.fit = layer.fit || 'contain';
+        markDirty();
+        paintStage(); paintLayers(); paintProps();
+        toast('Image added to the layer.', 'success');
+      }).catch(function (err) { XW.toastError(err.message || String(err)); });
+    }
+    function attachStagePointer() {
+      var scroll = q('[data-cs-scroll]', body);
+      if (!scroll) return;
+      scroll.addEventListener('pointerdown', function (e) {
+        if (e.button != null && e.button !== 0) return;
+        var handleEl = e.target.closest('[data-cs-handle]');
+        var layerEl = e.target.closest('[data-cs-layer]');
+        if (!layerEl) {
+          if (state.selectedLayerId) selectLayer(null);
+          return;
+        }
+        var id = layerEl.getAttribute('data-cs-layer');
+        var layer = layerById(id);
+        if (!layer) return;
+        var mode = handleEl ? handleEl.getAttribute('data-cs-handle') : 'move';
+        if (state.selectedLayerId !== id) selectLayer(id);
+        if (!canEdit()) return;
+        var stage = q('[data-cs-stage]', body);
+        var el = findLayerEl(id);
+        if (!stage || !el) return;
+        e.preventDefault();
+        var rect = stage.getBoundingClientRect();
+        var factor = rect.width / Math.max(1, num(ensureCanvas().width, 1123));
+        var startX = e.clientX, startY = e.clientY;
+        var orig = {
+          x: num(layer.x, 0), y: num(layer.y, 0), w: num(layer.w, 100), h: num(layer.h, 40),
+          rotation: num(layer.rotation, 0)
+        };
+        var cx = orig.x + orig.w / 2, cy = orig.y + orig.h / 2;
+        var histLen = state.history.length;
+        pushHistory();
+        var moved = false;
+        function onMove(ev) {
+          ev.preventDefault();
+          var dx = (ev.clientX - startX) / factor, dy = (ev.clientY - startY) / factor;
+          if (!moved && Math.sqrt(dx * dx + dy * dy) * factor < 2) return;
+          moved = true;
+          if (mode === 'move') {
+            layer.x = r1(orig.x + dx); layer.y = r1(orig.y + dy);
+            el.style.left = layer.x + 'px'; el.style.top = layer.y + 'px';
+          } else if (mode === 'resize') {
+            layer.w = Math.max(12, r1(orig.w + dx)); layer.h = Math.max(10, r1(orig.h + dy));
+            el.style.width = layer.w + 'px'; el.style.height = layer.h + 'px';
+            el.innerHTML = layerInnerHtml(layer) + handlesHtml(layer);
+          } else if (mode === 'rotate') {
+            var px = (ev.clientX - rect.left) / factor - cx;
+            var py = (ev.clientY - rect.top) / factor - cy;
+            var deg = Math.atan2(py, px) * 180 / Math.PI + 90;
+            if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+            deg = Math.round(deg);
+            while (deg > 180) deg -= 360;
+            while (deg < -180) deg += 360;
+            layer.rotation = deg;
+            el.style.transform = 'rotate(' + deg + 'deg)';
+          }
+          clampLayer(layer);
+          syncPropValues(layer);
+        }
+        function onUp() {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          window.removeEventListener('pointercancel', onUp);
+          if (!moved) {
+            if (state.history.length > histLen) state.history.pop();
+            paintUndoButtons();
+            return;
+          }
+          markDirty();
+          paintStage(); paintLayers();
+          syncPropValues(layer);
+        }
+        window.addEventListener('pointermove', onMove, { passive: false });
+        window.addEventListener('pointerup', onUp);
+        window.addEventListener('pointercancel', onUp);
+      });
+      scroll.addEventListener('dblclick', function (e) {
+        var layerEl = e.target.closest('[data-cs-layer]');
+        if (!layerEl) return;
+        var layer = layerById(layerEl.getAttribute('data-cs-layer'));
+        if (!layer || (layer.type !== 'text' && layer.type !== 'token')) return;
+        if (state.selectedLayerId !== layer.id) selectLayer(layer.id);
+        var ta = q('[data-cs-props] [data-prop="text"]', body);
+        if (ta) {
+          var narrow = window.matchMedia('(max-width: 980px)').matches || document.documentElement.getAttribute('data-device') === 'mobile';
+          if (narrow) ta.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          ta.focus();
+          if (ta.select) { try { ta.select(); } catch (err) {} }
+        }
+      });
+    }
+    function attachCanvasEvents() {
+      var shell = q('[data-cs-shell]', body);
+      if (!shell) return;
+      shell.addEventListener('click', function (e) {
+        var btn;
+        if ((btn = e.target.closest('[data-cs-undo]'))) { undo(); return; }
+        if ((btn = e.target.closest('[data-cs-redo]'))) { redo(); return; }
+        if ((btn = e.target.closest('[data-head-action]'))) { handleHeadAction(btn.getAttribute('data-head-action'), btn); return; }
+        if ((btn = e.target.closest('[data-cs-add]'))) { addLayer(btn.getAttribute('data-cs-add')); return; }
+        if ((btn = e.target.closest('[data-cs-dup]'))) { e.stopPropagation(); duplicateLayer(btn.getAttribute('data-cs-dup')); return; }
+        if ((btn = e.target.closest('[data-cs-laydel]'))) { e.stopPropagation(); deleteLayer(btn.getAttribute('data-cs-laydel')); return; }
+        if ((btn = e.target.closest('[data-cs-pick]'))) { selectLayer(btn.getAttribute('data-cs-pick')); return; }
+        if ((btn = e.target.closest('[data-cs-deselect]'))) { selectLayer(null); return; }
+        if ((btn = e.target.closest('[data-cs-center]'))) { centerLayer(btn.getAttribute('data-cs-center')); return; }
+        if ((btn = e.target.closest('[data-cs-z]'))) { moveZ(btn.getAttribute('data-cs-z')); return; }
+        if ((btn = e.target.closest('[data-cs-zoom]'))) { zoomStep(btn.getAttribute('data-cs-zoom')); return; }
+        if ((btn = e.target.closest('[data-cs-imgclear]'))) {
+          var l = selectedLayer();
+          if (l && canEdit()) { pushHistory(); l.src = ''; markDirty(); paintStage(); paintLayers(); paintProps(); }
+          return;
+        }
+      });
+      shell.addEventListener('input', function (e) {
+        var el = e.target;
+        if (el.hasAttribute('data-cs-name')) { state.designName = el.value; markDirty(); return; }
+        if (el.hasAttribute('data-cs-desc')) { state.designDescription = el.value; markDirty(); return; }
+        onField(el, 'input');
+      });
+      shell.addEventListener('change', function (e) {
+        var el = e.target;
+        if (el.hasAttribute('data-cs-upload')) { handleUpload(el.files && el.files[0]); return; }
+        if (el.hasAttribute('data-cs-name')) {
+          if (!el.value.trim()) { state.designName = state.loadedName || 'Untitled design'; el.value = state.designName; }
+          else state.designName = el.value.trim();
+          markDirty(); return;
+        }
+        if (el.hasAttribute('data-cs-desc')) { state.designDescription = String(el.value || '').trim(); markDirty(); return; }
+        onField(el, 'change');
+      });
+      shell.addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        var row = e.target.closest ? e.target.closest('.xcs-lyr') : null;
+        if (row && (e.target === row || e.target.classList.contains('xcs-lyr-txt'))) {
+          e.preventDefault();
+          selectLayer(row.getAttribute('data-cs-pick'));
+        }
+      });
+      attachStagePointer();
+    }
+    /* ----- preview, PNG export & save flows -------------------------------- */
+    function revokeBlobs() {
+      (state.blobUrls || []).forEach(function (u) { try { URL.revokeObjectURL(u); } catch (e) {} });
+      state.blobUrls = [];
+    }
+    XW.onCleanup(revokeBlobs);
+
+    function loadImage(src) {
+      return new Promise(function (resolve) {
+        if (!src) { resolve(null); return; }
+        var img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { resolve(null); };
+        img.src = src;
+      });
+    }
+    function roundRectPath(c, x, y, w, h, r) {
+      var rr = Math.max(0, Math.min(r, w / 2, h / 2));
+      c.beginPath();
+      c.moveTo(x + rr, y);
+      c.lineTo(x + w - rr, y);
+      c.quadraticCurveTo(x + w, y, x + w, y + rr);
+      c.lineTo(x + w, y + h - rr);
+      c.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      c.lineTo(x + rr, y + h);
+      c.quadraticCurveTo(x, y + h, x, y + h - rr);
+      c.lineTo(x, y + rr);
+      c.quadraticCurveTo(x, y, x + rr, y);
+      c.closePath();
+    }
+    function drawWrappedText(c, text, layer, W) {
+      var lines = String(text || '').split('\n'), out = [];
+      var lh = Math.max(1, num(layer.line_height, 1.25)) * num(layer.size, 24);
+      for (var i = 0; i < lines.length; i++) {
+        var words = lines[i].split(/\s+/), cur = '';
+        for (var w = 0; w < words.length; w++) {
+          var test = cur ? cur + ' ' + words[w] : words[w];
+          if (c.measureText(test).width <= W || !cur) cur = test;
+          else { out.push(cur); cur = words[w]; }
+        }
+        out.push(cur);
+      }
+      return { lines: out, lh: lh };
+    }
+    function drawCanvasLayer(c, layer, assets) {
+      c.save();
+      c.translate(num(layer.x, 0) + num(layer.w, 0) / 2, num(layer.y, 0) + num(layer.h, 0) / 2);
+      c.rotate((num(layer.rotation, 0) * Math.PI) / 180);
+      c.globalAlpha = clamp(num(layer.opacity, 1), 0, 1);
+      c.translate(-num(layer.w, 0) / 2, -num(layer.h, 0) / 2);
+      var W = Math.max(4, num(layer.w, 40)), H = Math.max(4, num(layer.h, 20));
+      var t = layer.type;
+      if (t === 'text' || t === 'token') {
+        if (layer.bg_color && /^#[0-9a-f]{6}$/i.test(layer.bg_color)) {
+          c.fillStyle = layer.bg_color; roundRectPath(c, 0, 0, W, H, 6); c.fill();
+        }
+        var txt = previewLayerText(layer);
+        if (txt) {
+          var align = layer.align === 'left' ? 'left' : (layer.align === 'right' ? 'right' : 'center');
+          c.font = (layer.italic ? 'italic ' : '') + (layer.bold ? '800 ' : '500 ') +
+            clamp(num(layer.size, 24), 6, 180) + 'px ' + (FONT_STACKS[layer.font || 'serif'] || FONT_STACKS.serif);
+          c.fillStyle = safeCol(layer.color, '#17352b') || '#17352b';
+          c.textAlign = align; c.textBaseline = 'middle';
+          if ('letterSpacing' in c) c.letterSpacing = num(layer.letter_spacing, 0) + 'px';
+          var wrapped = drawWrappedText(c, txt, layer, W);
+          var total = wrapped.lines.length * wrapped.lh;
+          var startY = H / 2 - total / 2 + wrapped.lh / 2;
+          var tx = align === 'left' ? 0 : (align === 'right' ? W : W / 2);
+          for (var i = 0; i < wrapped.lines.length; i++) {
+            c.fillText(wrapped.lines[i], tx, startY + i * wrapped.lh);
+          }
+        }
+      } else if (t === 'shape') {
+        var shape = String(layer.shape || 'rect').toLowerCase();
+        var fill = /^#[0-9a-f]{6}$/i.test(layer.fill || '') ? layer.fill : null;
+        var stroke = /^#[0-9a-f]{6}$/i.test(layer.stroke || '') ? layer.stroke : null;
+        var sw = Math.max(0, num(layer.stroke_width, 0));
+        c.fillStyle = fill || 'transparent'; c.strokeStyle = stroke || 'transparent'; c.lineWidth = sw;
+        if (shape === 'line') {
+          c.strokeStyle = stroke || fill || '#b28a3f'; c.lineWidth = Math.max(1, num(layer.stroke_width, 1.5));
+          c.lineCap = 'round'; c.beginPath(); c.moveTo(0, H / 2); c.lineTo(W, H / 2); c.stroke();
+        } else if (shape === 'ellipse') {
+          c.beginPath(); c.ellipse(W / 2, H / 2, Math.max(0.5, W / 2 - sw / 2), Math.max(0.5, H / 2 - sw / 2), 0, 0, Math.PI * 2);
+          if (fill) c.fill(); if (stroke && sw > 0) c.stroke();
+        } else if (shape === 'diamond') {
+          c.beginPath(); c.moveTo(W / 2, 0); c.lineTo(W, H / 2); c.lineTo(W / 2, H); c.lineTo(0, H / 2); c.closePath();
+          if (fill) c.fill(); if (stroke && sw > 0) c.stroke();
+        } else if (shape === 'round') {
+          roundRectPath(c, sw / 2, sw / 2, Math.max(0, W - sw), Math.max(0, H - sw), Math.min(num(layer.radius, 14), W / 2, H / 2));
+          if (fill) c.fill(); if (stroke && sw > 0) c.stroke();
+        } else {
+          if (fill) c.fillRect(sw / 2, sw / 2, Math.max(0, W - sw), Math.max(0, H - sw));
+          if (stroke && sw > 0) c.strokeRect(sw / 2, sw / 2, Math.max(0, W - sw), Math.max(0, H - sw));
+        }
+      } else if (t === 'image') {
+        var img = assets[layer.asset || 'src:' + (layer.src || '').slice(-64)] || null;
+        if (!img && layer.src) img = assets['src:' + layer.src.slice(-64)] || null;
+        if (!img && layer.asset && state.boot && state.boot.image_assets) img = assets[state.boot.image_assets[layer.asset] || layer.asset] || null;
+        if (img && img.naturalWidth) {
+          if (layer.asset === 'watermark' && num(layer.opacity, 1) >= 0.99) c.globalAlpha *= 0.12;
+          var fit = layer.fit === 'cover' ? 'cover' : (layer.fit === 'fill' ? 'fill' : 'contain');
+          var iw = img.naturalWidth, ih = img.naturalHeight;
+          if (fit === 'fill') c.drawImage(img, 0, 0, W, H);
+          else {
+            var sc = fit === 'cover' ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+            var dw = iw * sc, dh = ih * sc;
+            c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip();
+            c.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh); c.restore();
+          }
+        }
+      } else if (t === 'signature') {
+        var sig = signatoryFor(layer.role || 'wakeel');
+        var name = String(layer.signer_name || sig.name || '').trim();
+        var title = String(layer.title || sig.title || '').trim();
+        var lineCol = safeCol(layer.line_color, '#b28a3f'), textCol = safeCol(layer.text_color, '#17352b');
+        var pad = Math.min(24, H * 0.16);
+        var lineY = layer.show_line !== false ? H - pad - (title ? 30 : 18) : H - 4;
+        if (sig.signature_png) {
+          var simg = assets['sig:' + sig.signature_png.slice(-48)];
+          if (simg) {
+            var ssc = Math.min((W - 16) / simg.naturalWidth, Math.max(10, (lineY - 6) / Math.max(1, simg.naturalHeight)));
+            if (ssc > 0) c.drawImage(simg, (W - simg.naturalWidth * ssc) / 2, Math.max(0, lineY - simg.naturalHeight * ssc - 4), simg.naturalWidth * ssc, simg.naturalHeight * ssc);
+          }
+        } else {
+          c.fillStyle = lineCol; c.font = 'italic 600 ' + Math.max(10, Math.min(18, H * 0.14)) + 'px Georgia, serif';
+          c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+          c.fillText('Signature pending', W / 2, Math.max(14, lineY - 8));
+        }
+        if (layer.show_line !== false) {
+          c.strokeStyle = lineCol; c.lineWidth = 1.4; c.beginPath(); c.moveTo(6, lineY); c.lineTo(W - 6, lineY); c.stroke();
+        }
+        var ty = lineY + 15;
+        c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        if (layer.show_name !== false && name) {
+          c.fillStyle = textCol; c.font = '700 13px Inter, Arial, sans-serif';
+          c.fillText(name, W / 2, ty); ty += 14;
+        }
+        if (layer.show_title !== false && title) {
+          c.fillStyle = textCol; c.font = '500 10.5px Inter, Arial, sans-serif';
+          c.fillText(title, W / 2, ty); ty += 13;
+        }
+        if (layer.show_date) {
+          c.fillStyle = textCol; c.font = '500 9.5px Inter, Arial, sans-serif';
+          c.fillText('Signed 21 Dec 2026', W / 2, ty);
+        }
+      } else if (t === 'seal') {
+        var col = safeCol(layer.color, '#0f5132'), ring = safeCol(layer.ring_color, '#b28a3f');
+        var cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2;
+        c.fillStyle = ring; c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.fill();
+        c.fillStyle = col; c.beginPath(); c.arc(cx, cy, rad * 0.9, 0, Math.PI * 2); c.fill();
+        c.strokeStyle = ring; c.lineWidth = Math.max(1.2, rad * 0.05); c.beginPath(); c.arc(cx, cy, rad * 0.78, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = ring; c.font = Math.max(8, rad * 0.32) + 'px "Font Awesome 6 Free", sans-serif';
+        c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.font = Math.max(7, rad * 0.2) + 'px Georgia, serif';
+        c.fillText('★', cx, cy - rad * 0.28);
+        c.fillStyle = '#ffffff'; c.font = '800 ' + Math.max(7, rad * 0.24) + 'px Inter, Arial, sans-serif';
+        c.fillText(String(layer.text || 'NAMETS').toUpperCase().slice(0, 12), cx, cy + rad * 0.08);
+        c.font = '600 ' + Math.max(5.5, rad * 0.13) + 'px Inter, Arial, sans-serif';
+        c.fillStyle = ring; c.fillText(String(layer.subtext || 'OFFICIAL SEAL').toUpperCase().slice(0, 18), cx, cy + rad * 0.36);
+      } else if (t === 'qr') {
+        var content = resolvePreviewText(layer.content || '{verify_url}') || 'NAMETS';
+        var fg = safeCol(layer.fg, '#10231a'), bg = safeCol(layer.bg, '#ffffff');
+        c.fillStyle = bg; c.fillRect(0, 0, W, H);
+        var n = 21, cell = Math.min(W, H) / n, ox = (W - cell * n) / 2, oy = (H - cell * n) / 2;
+        var seed = 2166136261;
+        for (var si = 0; si < content.length; si++) { seed ^= content.charCodeAt(si); seed = Math.imul(seed, 16777619) >>> 0; }
+        function rnd() { seed ^= seed << 13; seed >>>= 0; seed ^= seed >>> 17; seed ^= seed << 5; seed >>>= 0; return seed / 4294967296; }
+        function inFinder(r, cc, r0, c0) { return r >= r0 && r < r0 + 7 && cc >= c0 && cc < c0 + 7; }
+        function finderCell(r, cc, r0, c0) {
+          var dr = r - r0, dc = cc - c0;
+          if (dr === 0 || dr === 6 || dc === 0 || dc === 6) return true;
+          return dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4;
+        }
+        c.fillStyle = fg;
+        for (var r = 0; r < n; r++) for (var cc = 0; cc < n; cc++) {
+          var on;
+          if (inFinder(r, cc, 0, 0)) on = finderCell(r, cc, 0, 0);
+          else if (inFinder(r, cc, 0, n - 7)) on = finderCell(r, cc, 0, n - 7);
+          else if (inFinder(r, cc, n - 7, 0)) on = finderCell(r, cc, n - 7, 0);
+          else if ((r === 7 && cc < 8) || (cc === 7 && r < 8) || (r === 7 && cc > n - 9) || (cc === n - 8 && r < 8) || (r === n - 8 && cc < 8) || (cc === 7 && r > n - 9)) on = false;
+          else on = rnd() > 0.53;
+          if (on) c.fillRect(ox + cc * cell, oy + r * cell, cell * 1.04, cell * 1.04);
+        }
+      }
+      c.restore();
+    }
+    function drawCanvasBorder(c, cfg, W, H) {
+      var cv = cfg.canvas || {};
+      if (cv.show_border === false) return;
+      var gold = safeCol(cfg.gold_color, '#b28a3f'), accent = safeCol(cfg.accent_color, '#0f5132');
+      var style = ['ornate', 'double', 'geometric', 'minimal'].indexOf(cfg.border_style) !== -1 ? cfg.border_style : 'ornate';
+      var m = Math.min(W, H) * 0.03;
+      c.save();
+      if (style === 'minimal') {
+        c.strokeStyle = gold; c.lineWidth = 1.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
+      } else if (style === 'double') {
+        c.strokeStyle = gold; c.lineWidth = 3.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
+        c.lineWidth = 1.2; c.strokeRect(m + 9, m + 9, W - (m + 9) * 2, H - (m + 9) * 2);
+      } else if (style === 'geometric') {
+        c.strokeStyle = accent; c.lineWidth = 1.6; c.strokeRect(m, m, W - m * 2, H - m * 2);
+        c.strokeStyle = gold; c.lineWidth = 3;
+        var sz = Math.min(46, Math.min(W, H) * 0.07), g = m, pts = [[g, g, 1, 1], [W - g, g, -1, 1], [g, H - g, 1, -1], [W - g, H - g, -1, -1]];
+        pts.forEach(function (q) {
+          c.beginPath();
+          c.moveTo(q[0], q[1] + q[3] * sz); c.lineTo(q[0], q[1]); c.lineTo(q[0] + q[2] * sz, q[1]); c.stroke();
+        });
+      } else {
+        c.strokeStyle = gold; c.lineWidth = 3.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
+        c.strokeStyle = accent; c.lineWidth = 1.2; c.strokeRect(m + 8, m + 8, W - (m + 8) * 2, H - (m + 8) * 2);
+        c.strokeStyle = gold; c.lineWidth = 1;
+        var r = Math.min(15, Math.min(W, H) * 0.02), off = m - 6;
+        [[off, off], [W - off, off], [off, H - off], [W - off, H - off]].forEach(function (p) {
+          c.beginPath();
+          c.moveTo(p[0] - r, p[1]); c.lineTo(p[0], p[1] - r); c.lineTo(p[0] + r, p[1]); c.lineTo(p[0], p[1] + r); c.closePath(); c.stroke();
+        });
+      }
+      c.restore();
+    }
+    function renderConfigToCanvas(cfg, scale) {
+      var cv = cfg.canvas || {};
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      var assetsList = [], seen = {};
+      var sigs = (state.boot && state.boot.signatories) || {};
+      function addAsset(key, src) {
+        if (!src || seen[src]) return;
+        seen[src] = true; assetsList.push({ key: key, src: src });
+      }
+      sortedLayers(cv).forEach(function (l) {
+        if (l.type === 'image') {
+          var src = l.src || (((state.boot && state.boot.image_assets) || {})[l.asset] || '');
+          if (src) addAsset(l.asset ? l.asset : 'src:' + src.slice(-64), src);
+          if (l.asset && state.boot && state.boot.image_assets && state.boot.image_assets[l.asset] && l.asset !== 'watermark') {
+            addAsset('src:' + src.slice(-64), src);
+          }
+        } else if (l.type === 'signature') {
+          var sig = sigs[l.role || 'wakeel'] || {};
+          if (sig.signature_png) addAsset('sig:' + sig.signature_png.slice(-48), 'data:image/png;base64,' + sig.signature_png);
+        }
+      });
+      return Promise.all(assetsList.map(function (a) {
+        return loadImage(a.src).then(function (img) { return { key: a.key, img: img }; });
+      })).then(function (loaded) {
+        var assets = {};
+        loaded.forEach(function (it) { if (it.img) assets[it.key] = it.img; });
+        var out = document.createElement('canvas');
+        out.width = Math.round(W * scale); out.height = Math.round(H * scale);
+        var c = out.getContext('2d');
+        c.scale(scale, scale);
+        c.fillStyle = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
+        c.fillRect(0, 0, W, H);
+        drawCanvasBorder(c, cfg, W, H);
+        sortedLayers(cv).forEach(function (layer) { drawCanvasLayer(c, layer, assets); });
+        // White outer safety ring for sample watermark parity when exporting.
+        return out;
+      });
+    }
+    function exportPng(btn) {
+      if (!canEdit()) { toast('You do not have permission to export.', 'warn'); return; }
+      var cfg = clone(state.config);
+      var name = safeFile(state.designName || 'certificate-design', 'certificate');
+      XW.setBusy(btn, true, 'Rendering…');
+      renderConfigToCanvas(cfg, 2).then(function (canvas) {
+        return new Promise(function (resolve) {
+          if (canvas.toBlob) canvas.toBlob(resolve, 'image/png');
+          else resolve(null);
+        }).then(function (blob) {
+          if (!blob) { toast('Could not render the PNG in this browser.', 'error'); return; }
+          var url = URL.createObjectURL(blob);
+          state.blobUrls.push(url);
+          var a = document.createElement('a');
+          a.href = url; a.download = name + '.png';
+          document.body.appendChild(a); a.click(); a.remove();
+          toast('PNG exported at 2× resolution.', 'success');
+        });
+      }).catch(function (err) { XW.toastError(err && err.message ? err.message : 'PNG export failed.'); })
+        .then(function () { XW.setBusy(btn, false); });
+    }
+    function previewPdf(btn) {
+      var cfg = clone(state.config);
+      var name = state.designName || 'Certificate design';
+      revokeBlobs();
+      var handle = XW.openModal({
+        title: 'Certificate PDF preview', subtitle: name, size: 'xl',
+        body: '<div class="xcs-pdfwrap"><div class="xcs-pdf-load"><i class="fas fa-spinner fa-spin"></i><span>Rendering preview with sample recipient data…</span></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Close</button>' +
+          '<button type="button" class="xw-btn" data-cs-pdfdl>' + icon('fa-download') + ' Download PDF</button>'
+      });
+      XW.setBusy(btn, true, 'Rendering…');
+      XW.apiBlob('/admin/islam/certificate-designs/preview', {
+        method: 'POST', body: { config: cfg, filename: safeFile(name, 'certificate-design') + '.pdf' }
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        state.blobUrls.push(url);
+        var wrap = q('.xcs-pdfwrap', handle.body);
+        if (wrap) {
+          wrap.innerHTML = '';
+          var frame = document.createElement('iframe');
+          frame.className = 'xcs-pdf'; frame.title = 'Certificate PDF preview';
+          frame.src = url + '#view=FitH&toolbar=1';
+          wrap.appendChild(frame);
+        }
+        var dl = q('[data-cs-pdfdl]', handle.overlay);
+        if (dl) dl.onclick = function () {
+          var a = document.createElement('a');
+          a.href = url; a.download = safeFile(name, 'certificate-design') + '.pdf';
+          document.body.appendChild(a); a.click(); a.remove();
+        };
+      }).catch(function (err) {
+        var wrap = q('.xcs-pdfwrap', handle.body);
+        if (wrap) wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') + '</span><strong>Preview failed</strong><span>' + esc(errorText(err)) + '</span></div>';
+        var dl = q('[data-cs-pdfdl]', handle.overlay);
+        if (dl) dl.remove();
+      }).then(function () { XW.setBusy(btn, false); });
+    }
+
+    function saveDesign(btn) {
+      if (!canEdit()) { toast('You do not have permission to save designs.', 'warn'); return; }
+      if (state.designId != null && state.isDefault) { saveAsNew(btn, true); return; }
+      var name = String(state.designName || '').trim();
+      if (!name) { toast('Give your design a name before saving.', 'warn'); return; }
+      var payload = { name: name, description: String(state.designDescription || '').trim(), config: clone(state.config) };
+      var isUpdate = state.designId != null && !state.isDefault;
+      var path = isUpdate ? '/admin/islam/certificate-designs/' + state.designId : '/admin/islam/certificate-designs';
+      XW.setBusy(btn, true, 'Saving…');
+      api(path, { method: 'POST', body: payload }).then(function (data) {
+        applySavedBrief(data.design, data.designs);
+        if (data.design && data.design.name === name && state.loadedName !== name && isUpdate) {
+          state.loadedName = name; state.designName = name;
+        }
+        paintStage(); paintLayers(); paintProps(); paintCanvasBar(); paintChrome();
+        toast(isUpdate ? 'Design updated. Issued certificates keep their frozen snapshot.' : 'Saved as a new named design.', 'success');
+      }).catch(toErr).then(function () { XW.setBusy(btn, false); });
+    }
+    function saveAsNew(btn, duplicateOnly) {
+      if (!canEdit()) { toast('You do not have permission to create designs.', 'warn'); return; }
+      var baseName = String(state.designName || 'Untitled design').trim() || 'Untitled design';
+      var suggested = duplicateOnly ? baseName + ' copy' : (state.designId == null ? baseName : baseName + ' — new');
+      if (suggested.length > 118) suggested = suggested.slice(0, 118);
+      var handle = XW.openModal({
+        title: 'Save as a new design',
+        subtitle: 'The original design is never overwritten — this creates a separate named copy.',
+        body: '<div class="xcs-form">' +
+          '<div class="xw-field"><label for="xcsSaveAsName">New design name</label>' +
+          '<input class="xw-input" id="xcsSaveAsName" type="text" maxlength="120" value="' + esc(suggested) + '" autocomplete="off"></div>' +
+          '<div class="xw-field"><label for="xcsSaveAsDesc">Description <span class="xw-muted">(optional)</span></label>' +
+          '<textarea class="xw-textarea" id="xcsSaveAsDesc" rows="2" maxlength="240">' + esc(state.designDescription || '') + '</textarea></div>' +
+          '<div class="xw-alert info xcs-inline-alert">' + icon('fa-circle-info') +
+          '<span>Everything currently on the canvas — layers, colours and wording — is copied into the new design.</span></div>' +
+          '<div class="xw-alert" data-modal-error hidden></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn" data-cs-saveas-go>' + icon('fa-copy') + ' Save as new design</button>'
+      });
+      var input = q('#xcsSaveAsName', handle.overlay);
+      setTimeout(function () { if (input) { input.focus(); input.select(); } }, 90);
+      var go = q('[data-cs-saveas-go]', handle.overlay);
+      function submit() {
+        var name = String(input && input.value || '').trim();
+        var desc = String((q('#xcsSaveAsDesc', handle.overlay) || {}).value || '').trim();
+        var errBox = q('[data-modal-error]', handle.overlay);
+        errBox.hidden = true;
+        if (!name) { errBox.hidden = false; errBox.innerHTML = icon('fa-triangle-exclamation') + '<span>Give the new design a name.</span>'; return; }
+        XW.setBusy(go, true, 'Saving copy…');
+        api('/admin/islam/certificate-designs', {
+          method: 'POST', body: { name: name, description: desc, config: clone(state.config) }
+        }).then(function (data) {
+          applySavedBrief(data.design, data.designs);
+          handle.close();
+          paintStage(); paintLayers(); paintProps(); paintCanvasBar(); paintChrome();
+          toast('Saved “' + name + '” as a new design. The original is untouched.', 'success');
+        }).catch(function (err) {
+          errBox.hidden = false;
+          errBox.innerHTML = icon('fa-triangle-exclamation') + '<span></span>';
+          q('span', errBox).textContent = errorText(err);
+        }).then(function () { XW.setBusy(go, false); });
+      }
+      if (go) go.addEventListener('click', submit);
+      if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    }
+    function openDesign(brief) {
+      if (!brief) return;
+      if (isDirty() && state.config) {
+        XW.confirm({ title: 'Discard unsaved changes?', message: 'Your unsaved canvas edits will be replaced by “' + brief.name + '”. The saved designs stay as they are.', confirmText: 'Open design' })
+          .then(function (yes) {
+            if (!yes) return;
+            loadDesign(brief);
+            renderCanvasSection();
+          });
+        return;
+      }
+      loadDesign(brief);
+      renderCanvasSection();
+    }
+    function duplicateNamedDesign(brief, btn) {
+      var base = brief.name || 'Certificate';
+      var suggested = (base + ' copy').slice(0, 120);
+      var handle = XW.openModal({
+        title: 'Duplicate design', subtitle: 'Creates a new editable copy; “' + base + '” is not modified.',
+        body: '<div class="xcs-form"><div class="xw-field"><label for="xcsDupName">Name for the new design</label>' +
+          '<input class="xw-input" id="xcsDupName" type="text" maxlength="120" value="' + esc(suggested) + '"></div>' +
+          '<div class="xw-alert" data-modal-error hidden></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn" data-cs-dup-go>' + icon('fa-clone') + ' Duplicate</button>'
+      });
+      var input = q('#xcsDupName', handle.overlay);
+      var go = q('[data-cs-dup-go]', handle.overlay);
+      function submit() {
+        var name = String(input && input.value || '').trim();
+        var errBox = q('[data-modal-error]', handle.overlay);
+        errBox.hidden = true;
+        if (!name) { errBox.hidden = false; errBox.innerHTML = icon('fa-triangle-exclamation') + '<span>Give the copy a name.</span>'; return; }
+        XW.setBusy(go, true, 'Duplicating…');
+        api('/admin/islam/certificate-designs/' + brief.id + '/duplicate', { method: 'POST', body: { name: name } })
+          .then(function (data) {
+            state.designs = data.designs || state.designs;
+            if (state.boot) state.boot.designs = state.designs;
+            handle.close();
+            renderDesigns();
+            toast('Created “' + name + '” as a separate design.', 'success');
+          }).catch(function (err) {
+            errBox.hidden = false;
+            errBox.innerHTML = icon('fa-triangle-exclamation') + '<span></span>';
+            q('span', errBox).textContent = errorText(err);
+          }).then(function () { XW.setBusy(go, false); });
+      }
+      if (go) go.addEventListener('click', submit);
+      if (input) input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    }
+    function deleteNamedDesign(brief) {
+      var handle = XW.openModal({
+        title: 'Delete design', subtitle: brief.name,
+        body: '<p class="xcs-modal-copy">Delete “' + esc(brief.name) + '” permanently? Certificates already generated from it keep their frozen snapshot, but this design will no longer be available for new batches.</p>' +
+          '<div class="xw-alert" data-modal-error hidden></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Keep design</button>' +
+          '<button type="button" class="xw-btn danger-solid" data-cs-del-go>' + icon('fa-trash') + ' Delete design</button>'
+      });
+      var go = q('[data-cs-del-go]', handle.overlay);
+      if (go) go.addEventListener('click', function () {
+        XW.setBusy(go, true, 'Deleting…');
+        api('/admin/islam/certificate-designs/' + brief.id + '/delete', { method: 'POST', body: {} })
+          .then(function (data) {
+            state.designs = data.designs || [];
+            if (state.boot) state.boot.designs = state.designs;
+            if (state.designId === brief.id) {
+              var first = state.designs[0];
+              if (first) loadDesign(first);
+              state.designId = first ? first.id : null;
+              state.designName = first ? first.name : 'Untitled design';
+              state.designDescription = first ? first.description || '' : '';
+              state.isDefault = first ? !!first.is_default : false;
+              state.savedJson = first ? snapshot() : '';
+              state.loadedName = state.designName; state.loadedDesc = state.designDescription;
+              state.selectedLayerId = null;
+            }
+            handle.close();
+            if (state.section === 'designs') renderDesigns();
+            else if (state.section === 'canvas') renderCanvasSection();
+            paintChrome();
+            toast('Design deleted.', 'success');
+          }).catch(function (err) {
+            var box = q('[data-modal-error]', handle.overlay);
+            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+          }).then(function () { XW.setBusy(go, false); });
+      });
+    }
+    function newDesignFromScratch() {
+      if (!canEdit()) { toast('You do not have permission to create designs.', 'warn'); return; }
+      var templateCfg = null;
+      var first = state.designs[0];
+      if (first && first.config) {
+        templateCfg = clone(first.config);
+        if (templateCfg.canvas) {
+          templateCfg.canvas.width = 1123; templateCfg.canvas.height = 794;
+          templateCfg.canvas.layers = [
+            { id: 'nw-border-hero', type: 'shape', shape: 'line', x: 392, y: 128, w: 340, h: 6, rotation: 0, opacity: 1, z: 2, fill: '#b28a3f', stroke: '#b28a3f', stroke_width: 2, radius: 14 },
+            { id: 'nw-eyebrow', type: 'text', text: 'NAMETS', x: 411, y: 150, w: 300, h: 34, rotation: 0, opacity: 1, z: 3, font: 'sans', size: 18, color: '#b28a3f', align: 'center', bold: true, italic: false, uppercase: true, letter_spacing: 4, line_height: 1.2, bg_color: '', hide_if_empty: false },
+            { id: 'nw-title', type: 'text', text: 'Certificate of Appreciation', x: 161, y: 196, w: 800, h: 78, rotation: 0, opacity: 1, z: 4, font: 'display', size: 46, color: '#17352b', align: 'center', bold: true, italic: false, uppercase: false, letter_spacing: 0, line_height: 1.15, bg_color: '', hide_if_empty: false },
+            { id: 'nw-name', type: 'token', token: 'name', text: '{name}', x: 261, y: 312, w: 600, h: 64, rotation: 0, opacity: 1, z: 5, font: 'display', size: 44, color: '#0f5132', align: 'center', bold: true, italic: false, uppercase: false, letter_spacing: 0, line_height: 1.15, bg_color: '', hide_if_empty: false },
+            { id: 'nw-reason', type: 'token', token: 'reason', text: '{reason}', x: 261, y: 404, w: 600, h: 84, rotation: 0, opacity: 1, z: 6, font: 'serif', size: 19, color: '#5d6d65', align: 'center', bold: false, italic: true, uppercase: false, letter_spacing: 0, line_height: 1.4, bg_color: '', hide_if_empty: true }
+          ];
+        }
+      } else {
+        templateCfg = normalizeConfig(clone((state.boot && state.boot.defaults) || {}));
+      }
+      loadDesign({ id: null, name: 'Untitled design', description: '', config: templateCfg });
+      state.savedJson = '';
+      state.loadedName = 'Untitled design'; state.loadedDesc = '';
+      state.section = 'canvas';
+      setQuery({ section: null });
+      renderCanvasSection();
+      paintChrome();
+      toast('Blank design created — edit the canvas and save it as a new design.', 'success');
+    }
+    /* ----- named designs gallery ------------------------------------------ */
+    function designMatches(d, needle) {
+      if (!needle) return true;
+      var hay = (d.name + ' ' + (d.description || '') + ' ' + (d.template || '')).toLowerCase();
+      return needle.split(/\s+/).every(function (part) { return !part || hay.indexOf(part) !== -1; });
+    }
+    function designCardHtml(d) {
+      var custom = !d.is_default;
+      var inUse = state.section === 'canvas' && state.designId === d.id;
+      return '<article class="xcs-dcard' + (inUse ? ' is-current' : '') + '" data-design-id="' + d.id + '">' +
+        '<button type="button" class="xcs-dcard-preview" data-cs-open-design="' + d.id + '" title="Open ' + esc(d.name) + ' in the canvas editor" aria-label="Open ' + esc(d.name) + '">' +
+          miniPreviewHtml(d.config || {}) +
+          '<span class="xcs-dcard-open">' + icon('fa-pen-ruler') + ' Open in editor</span>' +
+        '</button>' +
+        '<div class="xcs-dcard-body">' +
+          '<div class="xcs-dcard-title"><strong title="' + esc(d.name) + '">' + esc(d.name) + '</strong>' +
+            '<span class="xcs-dcard-tags">' + (custom ? '<span class="xw-badge green">Custom</span>' : '<span class="xw-badge gold">Built-in preset</span>') +
+            (inUse ? '<span class="xw-badge blue">On canvas</span>' : '') + '</span></div>' +
+          '<p class="xcs-dcard-desc">' + esc(d.description || 'No description yet — add one from the canvas editor.') + '</p>' +
+          '<div class="xcs-dcard-meta">' +
+            '<span>' + icon('fa-layer-group') + ' ' + num(d.layer_count, 0) + ' layers</span>' +
+            '<span>' + icon('fa-crop-simple') + ' ' + esc(d.orientation === 'portrait' ? 'Portrait' : 'Landscape') + '</span>' +
+            '<span>' + icon('fa-clock') + ' ' + esc(timeAgo(d.updated_at || d.created_at) || '—') + '</span>' +
+          '</div>' +
+          '<div class="xcs-dcard-actions">' +
+            '<button type="button" class="xw-btn small" data-cs-open-design="' + d.id + '">' + icon('fa-pen-ruler') + (canEdit() ? ' Edit' : ' View') + '</button>' +
+            '<button type="button" class="xw-btn ghost small" data-cs-use-design="' + d.id + '" title="Use this design to generate awards">' + icon('fa-users-viewfinder') + ' Generate</button>' +
+            '<button type="button" class="xw-btn ghost small icon" data-cs-dupe-design="' + d.id + '" title="Duplicate as a new design" aria-label="Duplicate ' + esc(d.name) + '">' + icon('fa-clone') + '</button>' +
+            (custom ? '<button type="button" class="xw-btn ghost small icon xcs-danger-ghost" data-cs-del-design="' + d.id + '" title="Delete design" aria-label="Delete ' + esc(d.name) + '">' + icon('fa-trash') + '</button>' : '') +
+          '</div>' +
+        '</div>' +
+      '</article>';
+    }
+    function paintDesignCards() {
+      var grid = q('[data-cs-design-grid]', body);
+      if (!grid) return;
+      var needle = String(state.designQuery || '').trim().toLowerCase();
+      var list = (state.designs || []).filter(function (d) { return designMatches(d, needle); });
+      var countEl = q('[data-cs-design-count]', body);
+      if (countEl) countEl.textContent = list.length + ' of ' + (state.designs || []).length + ' design' + ((state.designs || []).length === 1 ? '' : 's');
+      if (!list.length) {
+        grid.innerHTML = '<div class="xcs-gallery-empty">' + icon('fa-swatchbook') +
+          '<strong>No designs match “' + esc(state.designQuery) + '”</strong>' +
+          '<span>Try a different word, or clear the search to see every saved design.</span>' +
+          '<button type="button" class="xw-btn ghost small" data-cs-design-clear>Clear search</button></div>';
+        return;
+      }
+      grid.innerHTML = list.map(designCardHtml).join('');
+      requestAnimationFrame(function () { paintMinis(grid); });
+    }
+    function renderDesigns() {
+      var designs = state.designs || [];
+      var customCount = designs.filter(function (d) { return !d.is_default; }).length;
+      body.innerHTML =
+        '<div class="xcs-gallery">' +
+          '<div class="xcs-gallery-head">' +
+            '<div class="xcs-gallery-intro">' +
+              '<span class="xw-eyebrow">Named designs</span>' +
+              '<h2>Your certificate design library</h2>' +
+              '<p>Open any design on the canvas to edit it, duplicate a preset into a fresh named design, or send a design straight to bulk award generation. Originals are never overwritten by “Save as new”.</p>' +
+              '<div class="xcs-gallery-stats">' +
+                '<span class="xcs-pill">' + icon('fa-swatchbook') + ' <strong>' + designs.length + '</strong> saved</span>' +
+                '<span class="xcs-pill">' + icon('fa-gem') + ' <strong>' + (designs.length - customCount) + '</strong> presets</span>' +
+                '<span class="xcs-pill">' + icon('fa-wand-magic-sparkles') + ' <strong>' + customCount + '</strong> custom</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="xcs-gallery-controls">' +
+              '<div class="xw-search xcs-gallery-search"><span class="xw-search-ico">' + icon('fa-magnifying-glass') + '</span>' +
+                '<input class="xw-input" type="search" data-cs-design-q placeholder="Search designs…" value="' + esc(state.designQuery || '') + '" aria-label="Search designs"></div>' +
+              (canEdit() ? '<button type="button" class="xw-btn" data-cs-new-design>' + icon('fa-plus') + ' New blank design</button>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="xcs-gallery-bar"><span class="xw-muted xw-small" data-cs-design-count></span>' +
+            '<span class="xw-muted xw-small">' + icon('fa-circle-info') + ' Built-in presets are read-only — duplicate one to make it yours.</span></div>' +
+          '<div class="xcs-gallery-grid" data-cs-design-grid></div>' +
+        '</div>';
+      paintDesignCards();
+      paintChrome();
+    }
+    function designById(id) {
+      var want = Number(id);
+      return (state.designs || []).filter(function (d) { return Number(d.id) === want; })[0] || null;
+    }
+    function handleDesignAction(action, id) {
+      var brief = designById(id);
+      if (!brief) { toast('That design is no longer available. Refreshing…', 'warn'); refreshDesigns().then(renderDesigns).catch(toErr); return; }
+      if (action === 'open') { openDesign(brief); return; }
+      if (action === 'use') {
+        state.gen = defaultGenState();
+        state.gen.designSource = 'saved';
+        state.gen.designId = brief.id;
+        chooseSection('generate');
+        return;
+      }
+      if (action === 'dupe') { duplicateNamedDesign(brief); return; }
+      if (action === 'del') { deleteNamedDesign(brief); return; }
+    }
+    /* ----- bulk award generation ------------------------------------------ */
+    function defaultGenState() {
+      var designs = state.designs || [];
+      var pick = null;
+      if (state.designId != null && !state.isDefault) pick = state.designId;
+      if (pick == null) {
+        var saved = designs.filter(function (d) { return !d.is_default; })[0] || designs[0];
+        pick = saved ? saved.id : null;
+      }
+      var g = {
+        designSource: 'saved', designId: pick, liveName: '', category: 'appreciation', custom: '',
+        title: 'Certificate of Appreciation', titleTouched: false, reason: '', skipExisting: true,
+        group: 'members', scope: 'group', q: '', recipients: [], count: 0, groupLabel: '',
+        loading: false, selected: {}, result: null, _req: 0, _loadedGroup: ''
+      };
+      return g;
+    }
+    function currentGen() {
+      if (!state.gen) state.gen = defaultGenState();
+      return state.gen;
+    }
+    function autoGenTitle(gen) {
+      gen = gen || currentGen();
+      if (gen.category === 'custom') return String(gen.custom || '').trim() || 'Certificate of Recognition';
+      return CATEGORY_TITLES[gen.category] || 'Certificate of Appreciation';
+    }
+    function genDisplayTitle(gen) {
+      gen = gen || currentGen();
+      var typed = String(gen.title || '').trim();
+      if (gen.titleTouched && typed) return typed;
+      return autoGenTitle(gen);
+    }
+    function genDesignLabel(gen) {
+      gen = gen || currentGen();
+      if (gen.designSource === 'live') return 'Live canvas' + (String(gen.liveName || '').trim() ? ': ' + String(gen.liveName).trim() : '');
+      var d = designById(gen.designId);
+      return d ? d.name : 'No saved design selected';
+    }
+    function genLiveConfig(gen) {
+      return { config: clone(state.config || (state.boot && state.boot.designs && state.boot.designs[0] && state.boot.designs[0].config) || {}),
+               name: String(gen.liveName || '').trim() || state.designName || 'Custom canvas' };
+    }
+    function genSelectedIds(gen) {
+      gen = gen || currentGen();
+      var seen = {}, ids = [];
+      (gen.recipients || []).forEach(function (r) { if (gen.selected[r.id] && !seen[r.id]) { seen[r.id] = true; ids.push(r.id); } });
+      Object.keys(gen.selected).forEach(function (k) {
+        var id = Number(k);
+        if (gen.selected[k] && !seen[id]) { seen[id] = true; ids.push(id); }
+      });
+      return ids;
+    }
+    function groupByKey(key) {
+      var groups = (state.boot && state.boot.groups) || [];
+      for (var i = 0; i < groups.length; i++) if (groups[i].key === key) return groups[i];
+      return null;
+    }
+    function paintGenDesign() {
+      var gen = currentGen();
+      var d = designById(gen.designId);
+      var live = gen.designSource === 'live';
+      var pick = q('[data-gen-pick="design"]', body);
+      if (pick) {
+        pick.classList.toggle('is-live', live);
+        var lab = q('[data-gen-design-label]', pick);
+        if (lab) lab.textContent = live ? 'Live canvas' : (d ? d.name : 'Choose a design');
+        var sub = q('[data-gen-design-sub]', pick);
+        if (sub) sub.textContent = live ? 'Uses the canvas exactly as edited now — saved designs are untouched' : (d ? (d.layer_count + ' layers · ' + (d.is_default ? 'Built-in preset' : 'Custom design')) : 'Pick from your saved designs');
+      }
+      var toggle = q('[data-gen-live-toggle]', body);
+      if (toggle) {
+        toggle.innerHTML = live ? icon('fa-bookmark') + ' Use a saved design' : icon('fa-pen-ruler') + ' Use live canvas';
+        toggle.classList.toggle('is-on', live);
+      }
+      var miniHost = q('[data-gen-design-mini]', body);
+      if (miniHost) {
+        if (!live && d) {
+          miniHost.innerHTML = miniPreviewHtml(d.config || {});
+          requestAnimationFrame(function () { paintMinis(miniHost); });
+        } else {
+          miniHost.innerHTML = miniPreviewHtml(state.config || (d && d.config) || {});
+          requestAnimationFrame(function () { paintMinis(miniHost); });
+        }
+      }
+      var liveFields = q('[data-gen-live-fields]', body);
+      if (liveFields) liveFields.hidden = !live;
+      var liveName = q('[data-gen-live-name]', body);
+      if (liveName && document.activeElement !== liveName) liveName.value = gen.liveName || state.designName || '';
+      var catBtn = q('[data-gen-pick="category"]', body);
+      if (catBtn) {
+        var catLabel = CATEGORY_TITLES[gen.category] || gen.category;
+        if (gen.category === 'custom' && String(gen.custom || '').trim()) catLabel = String(gen.custom).trim();
+        var cl = q('[data-gen-cat-label]', catBtn);
+        if (cl) cl.textContent = catLabel;
+      }
+      var customWrap = q('[data-gen-custom-wrap]', body);
+      if (customWrap) customWrap.hidden = gen.category !== 'custom';
+      var customInput = q('[data-gen-custom]', body);
+      if (customInput && document.activeElement !== customInput) customInput.value = gen.custom || '';
+      var titleInput = q('[data-gen-title]', body);
+      if (titleInput && document.activeElement !== titleInput) titleInput.value = genDisplayTitle(gen);
+      var reasonInput = q('[data-gen-reason]', body);
+      if (reasonInput && document.activeElement !== reasonInput) reasonInput.value = gen.reason || '';
+      var skipInput = q('[data-gen-skip]', body);
+      if (skipInput) skipInput.checked = gen.skipExisting !== false;
+      paintGenGroup();
+    }
+    function paintGenGroup() {
+      var gen = currentGen();
+      var meta = groupByKey(gen.group);
+      var btn = q('[data-gen-pick="group"]', body);
+      if (btn) {
+        var gl = q('[data-gen-group-label]', btn);
+        if (gl) gl.textContent = (meta && meta.label) || gen.groupLabel || gen.group;
+        var gs = q('[data-gen-group-sub]', btn);
+        if (gs) gs.textContent = (meta ? (meta.count + ' profiles') : '') + ((meta && meta.description) ? ' · ' + meta.description : '');
+      }
+      qa('[data-gen-scope]', body).forEach(function (el) {
+        var active = el.getAttribute('data-gen-scope') === gen.scope;
+        el.classList.toggle('is-active', active);
+        el.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      paintGenerateSummary();
+    }
+    function paintGenerateSummary() {
+      var gen = currentGen();
+      var ids = genSelectedIds(gen);
+      var total = gen.scope === 'selected' ? ids.length : (gen.count || 0);
+      var sum = q('[data-gen-summary]', body);
+      if (sum) {
+        var design = gen.designSource === 'live' ? (genLiveConfig(gen).name + ' (live canvas)') : genDesignLabel(gen);
+        var grp = (groupByKey(gen.group) || {}).label || gen.groupLabel || gen.group;
+        sum.innerHTML =
+          '<div class="xcs-summary-count"><span class="xcs-summary-num">' + total + '</span><span>recipient' + (total === 1 ? '' : 's') +
+            (gen.scope === 'selected' ? ' selected' : ' in ' + esc(grp)) + '</span></div>' +
+          '<ul class="xcs-summary-list">' +
+            '<li>' + icon('fa-award') + '<span><strong>' + esc(genDisplayTitle(gen)) + '</strong><small>' + esc(gen.category === 'custom' ? 'Custom category' : (gen.category + ' · ' + (CATEGORY_TITLES[gen.category] || ''))) + '</small></span></li>' +
+            '<li>' + icon('fa-palette') + '<span><strong>' + esc(design) + '</strong><small>Design used for this batch</small></span></li>' +
+          '</ul>';
+      }
+      var btn = q('[data-gen-generate]', body);
+      if (btn && !btn.classList.contains('is-busy')) {
+        btn.innerHTML = icon('fa-wand-magic-sparkles') + ' Generate ' + (total || '') + ' certificate' + (total === 1 ? '' : 's');
+        btn.disabled = total <= 0 || (gen.designSource === 'saved' && !designById(gen.designId));
+      }
+      var metaBox = q('[data-gen-people-meta]', body);
+      if (metaBox) {
+        if (gen.loading) metaBox.innerHTML = '<span class="xw-muted xw-small">' + icon('fa-spinner fa-spin') + ' Loading profiles…</span>';
+        else if (gen.scope === 'selected') {
+          metaBox.innerHTML = '<span class="xcs-pill">' + icon('fa-user-check') + ' <strong>' + ids.length + '</strong> selected</span>' +
+            '<span class="xw-muted xw-small">' + ((gen.q || '').trim() ? 'Search results filtered' : ('Showing ' + Math.min(300, gen.recipients.length) + ' of ' + gen.count)) + '</span>' +
+            '<span class="xcs-meta-actions">' +
+              '<button type="button" class="xcs-link" data-gen-selectall>' + icon('fa-check-double') + ' Select all shown</button>' +
+              (ids.length ? '<button type="button" class="xcs-link" data-gen-clear>Clear</button>' : '') +
+            '</span>';
+        } else {
+          metaBox.innerHTML = '<span class="xcs-pill green">' + icon('fa-users') + ' All <strong>' + gen.count + '</strong> profile' + (gen.count === 1 ? '' : 's') + '</span>' +
+            '<span class="xw-muted xw-small">' + ((gen.q || '').trim() ? 'Search only filters this preview — the whole group still receives the award.' : ('Every active profile in ' + esc((groupByKey(gen.group) || {}).label || gen.group) + ' gets a certificate.')) + '</span>';
+        }
+      }
+    }
+    function peopleRowsHtml(gen) {
+      if (gen.loading) return skeleton(3);
+      if (!gen.recipients.length) {
+        return '<div class="xcs-people-empty">' + icon('fa-user-slash') + '<strong>No profiles found</strong><span>Try a different search word or choose another group.</span></div>';
+      }
+      var selectable = gen.scope === 'selected';
+      var rows = gen.recipients.slice(0, 300).map(function (r) {
+        var checked = !!gen.selected[r.id];
+        var sub = [r.kind_label || r.kind, r.department, r.matric_number].filter(Boolean).join(' · ');
+        var extra = [r.office || r.role_title, r.level ? 'Level ' + r.level : ''].filter(Boolean).join(' · ');
+        var inner = '<span class="xcs-avatar" aria-hidden="true">' + esc(initials(r.name || r.email)) + '</span>' +
+          '<span class="xcs-person-txt"><strong>' + esc(r.name || r.email) + '</strong><small>' + esc(r.email) + '</small>' +
+          (sub ? '<small class="xcs-person-sub">' + esc(sub) + '</small>' : '') +
+          (extra ? '<small class="xcs-person-sub">' + esc(extra) + '</small>' : '') + '</span>';
+        if (selectable) {
+          return '<label class="xcs-person is-selectable' + (checked ? ' is-checked' : '') + '">' +
+            '<input type="checkbox" data-gen-person="' + r.id + '"' + (checked ? ' checked' : '') + '>' + inner +
+            '<span class="xcs-person-state">' + (checked ? icon('fa-circle-check') : '') + '</span></label>';
+        }
+        return '<div class="xcs-person is-preview" data-gen-person-row="' + r.id + '">' + inner +
+          '<span class="xw-badge green xcs-person-badge">' + icon('fa-check') + ' Will receive</span></div>';
+      }).join('');
+      var note = gen.count > gen.recipients.length
+        ? '<p class="xcs-people-note">' + icon('fa-circle-info') + ' Showing ' + gen.recipients.length + ' of ' + gen.count + ' matching profiles — refine with search to find someone specific.</p>'
+        : '';
+      return rows + note;
+    }
+    function paintGenPeople() {
+      var gen = currentGen();
+      var host = q('[data-gen-people]', body);
+      if (host) host.innerHTML = peopleRowsHtml(gen);
+      var qInput = q('[data-gen-q]', body);
+      if (qInput && document.activeElement !== qInput) qInput.value = gen.q || '';
+      paintGenerateSummary();
+    }
+    function loadGenRecipients() {
+      var gen = currentGen();
+      var req = ++gen._req;
+      gen.loading = true;
+      gen._loadedGroup = gen.group;
+      paintGenPeople();
+      return api('/admin/islam/certificate-recipients?group=' + enc(gen.group) + '&q=' + enc((gen.q || '').trim()) + '&limit=300')
+        .then(function (data) {
+          if (req !== gen._req) return;
+          gen.loading = false;
+          gen.recipients = data.results || [];
+          gen.count = data.count != null ? data.count : gen.recipients.length;
+          gen.groupLabel = data.group_label || gen.groupLabel;
+          var start = gen.recipients[0];
+          if (start && !gen.reason && gen._groupChanged) { /* keep reason user-authored */ }
+          paintGenGroup();
+          paintGenPeople();
+        }).catch(function (err) {
+          if (req !== gen._req) return;
+          gen.loading = false;
+          gen.recipients = [];
+          toast(errorText(err), 'error');
+          paintGenPeople();
+        });
+    }
+    function renderGenerate() {
+      var gen = currentGen();
+      var groups = (state.boot && state.boot.groups) || [];
+      var cats = (state.boot && state.boot.categories) || [];
+      var catLabel = gen.category === 'custom' && String(gen.custom || '').trim() ? String(gen.custom).trim() : (CATEGORY_TITLES[gen.category] || gen.category);
+      body.innerHTML =
+        '<div class="xcs-gen">' +
+          '<div class="xcs-gen-grid">' +
+            '<section class="xcs-card">' +
+              '<div class="xcs-card-head"><span class="xcs-step">1</span><div><h3>Design &amp; award details</h3>' +
+                '<p>Choose a saved design or use the live canvas, then name the award.</p></div></div>' +
+              '<div class="xcs-card-body">' +
+                '<div class="xw-field"><label>Award design</label>' +
+                  '<div class="xcs-pick-row">' +
+                    '<button type="button" class="xw-picker-trigger xcs-pick" data-gen-pick="design" aria-haspopup="dialog">' +
+                      '<span class="ico">' + icon('fa-palette') + '</span><span class="txt"><small>Saved design</small><strong data-gen-design-label>Choose a design</strong><small data-gen-design-sub></small></span>' +
+                      '<span class="chev">' + icon('fa-chevron-down') + '</span></button>' +
+                    '<button type="button" class="xw-btn ghost small xcs-live-toggle" data-gen-live-toggle>' + icon('fa-pen-ruler') + ' Use live canvas</button>' +
+                  '</div>' +
+                  '<div class="xcs-gen-mini" data-gen-design-mini></div>' +
+                '</div>' +
+                '<div class="xcs-gen-live" data-gen-live-fields hidden>' +
+                  '<div class="xw-field"><label>Label stored on this batch (design name)</label>' +
+                    '<input class="xw-input" type="text" data-gen-live-name maxlength="120" value="' + esc(gen.liveName || state.designName || '') + '" placeholder="e.g. Appreciation — gold edition"></div>' +
+                  '<p class="xcs-hint">' + icon('fa-circle-info') + ' Generates from the canvas exactly as it looks now without saving or overwriting any design. ' +
+                    '<button type="button" class="xcs-link" data-gen-open-canvas>Open the canvas editor</button> to keep editing, or save it as a new named design first.</p>' +
+                '</div>' +
+                '<div class="xcs-form-2">' +
+                  '<div class="xw-field"><label>Award category</label>' +
+                    '<button type="button" class="xw-picker-trigger xcs-pick" data-gen-pick="category" aria-haspopup="dialog">' +
+                      '<span class="ico">' + icon('fa-award') + '</span><span class="txt"><small>Category</small><strong data-gen-cat-label>' + esc(catLabel) + '</strong></span>' +
+                      '<span class="chev">' + icon('fa-chevron-down') + '</span></button></div>' +
+                  '<div class="xw-field" data-gen-custom-wrap hidden><label>Custom category name</label>' +
+                    '<input class="xw-input" type="text" data-gen-custom maxlength="80" value="' + esc(gen.custom || '') + '" placeholder="e.g. Certificate of Leadership"></div>' +
+                '</div>' +
+                '<div class="xw-field"><label for="xcsGenTitle">Certificate title</label>' +
+                  '<input class="xw-input" id="xcsGenTitle" type="text" data-gen-title maxlength="120" value="' + esc(genDisplayTitle(gen)) + '">' +
+                  '<span class="hint">Printed on every certificate and recorded on each recipient’s profile. Edit it freely — e.g. “Certificate of Appreciation” or “Certificate of Service”.</span></div>' +
+                '<div class="xw-field"><label for="xcsGenReason">Citation / reason <span class="xw-muted">(optional)</span></label>' +
+                  '<textarea class="xw-textarea" id="xcsGenReason" data-gen-reason rows="3" maxlength="1200" placeholder="e.g. For outstanding service as an Islamiyya tutor during the 2026 session.">' + esc(gen.reason || '') + '</textarea>' +
+                  '<span class="hint">Shown on the public showcase card and stored with each award.</span></div>' +
+                '<label class="xw-check xcs-skip"><input type="checkbox" data-gen-skip' + (gen.skipExisting !== false ? ' checked' : '') + '> ' +
+                  'Skip profiles who already hold this exact award <span class="xw-muted">(same title + category, not revoked)</span></label>' +
+              '</div>' +
+            '</section>' +
+            '<section class="xcs-card">' +
+              '<div class="xcs-card-head"><span class="xcs-step">2</span><div><h3>Recipients from profiles</h3>' +
+                '<p>Pull names, emails, departments and offices straight from member profiles.</p></div></div>' +
+              '<div class="xcs-card-body">' +
+                '<div class="xw-field"><label>Profile group</label>' +
+                  '<button type="button" class="xw-picker-trigger xcs-pick" data-gen-pick="group" aria-haspopup="dialog">' +
+                    '<span class="ico">' + icon('fa-users') + '</span><span class="txt"><small>Recipient group</small><strong data-gen-group-label></strong><small data-gen-group-sub></small></span>' +
+                    '<span class="chev">' + icon('fa-chevron-down') + '</span></button></div>' +
+                '<div class="xcs-scope-row" role="group" aria-label="Recipient scope">' +
+                  '<button type="button" class="xcs-scope" data-gen-scope="group" aria-pressed="true">' +
+                    '<span class="xcs-scope-ico">' + icon('fa-users') + '</span><strong>Whole group</strong><small>Every active profile in this group</small></button>' +
+                  '<button type="button" class="xcs-scope" data-gen-scope="selected" aria-pressed="false">' +
+                    '<span class="xcs-scope-ico">' + icon('fa-user-check') + '</span><strong>Pick people</strong><small>Choose specific profiles from the list</small></button>' +
+                '</div>' +
+                '<div class="xw-search"><span class="xw-search-ico">' + icon('fa-magnifying-glass') + '</span>' +
+                  '<input class="xw-input" type="search" data-gen-q placeholder="Search this group by name, email, matric or department…" value="' + esc(gen.q || '') + '" aria-label="Search profiles in this group"></div>' +
+                '<div class="xcs-people-meta" data-gen-people-meta></div>' +
+                '<div class="xcs-people" data-gen-people></div>' +
+              '</div>' +
+            '</section>' +
+          '</div>' +
+          '<div class="xcs-gen-submit">' +
+            '<div class="xcs-gen-summary" data-gen-summary></div>' +
+            '<div class="xcs-gen-actions">' +
+              '<button type="button" class="xw-btn ghost" data-gen-reset>' + icon('fa-rotate-left') + ' Reset form</button>' +
+              '<button type="button" class="xw-btn gold" data-gen-generate>' + icon('fa-wand-magic-sparkles') + ' Generate certificates</button>' +
+            '</div>' +
+          '</div>' +
+          '<div data-gen-result></div>' +
+        '</div>';
+      paintGenDesign();
+      paintGenGroup();
+      paintGenPeople();
+      paintGenResult();
+      loadGenRecipients();
+      paintChrome();
+    }
+    function paintGenResult() {
+      var host = q('[data-gen-result]', body);
+      if (!host) return;
+      var gen = currentGen();
+      var res = gen.result;
+      if (!res) { host.innerHTML = ''; return; }
+      var certs = res.certificates || [];
+      var ids = certs.map(function (c) { return c.id; });
+      var skipped = res.skipped_rows || [];
+      host.innerHTML =
+        '<section class="xcs-result card-reveal">' +
+          '<div class="xcs-result-head">' +
+            '<span class="xcs-result-ico">' + icon('fa-circle-check') + '</span>' +
+            '<div><span class="xw-eyebrow">Batch generated · pending verification</span>' +
+              '<h3>' + res.created + ' certificate' + (res.created === 1 ? '' : 's') + ' created for ' + esc(res.group_label || res.group) + '</h3>' +
+              '<p><strong>' + esc(res.title) + '</strong> · ' + esc(res.category_label || res.category) + ' · design: ' + esc(res.design_name || '—') +
+                ' · batch <code>' + esc(res.batch_id || '') + '</code></p></div>' +
+          '</div>' +
+          '<div class="xcs-result-stats">' +
+            '<span class="xcs-stat green">' + icon('fa-file-circle-plus') + ' <strong>' + res.created + '</strong> created</span>' +
+            '<span class="xcs-stat amber">' + icon('fa-hourglass-half') + ' <strong>' + res.created + '</strong> awaiting verification</span>' +
+            '<span class="xcs-stat">' + icon('fa-forward') + ' <strong>' + res.skipped + '</strong> skipped</span>' +
+          '</div>' +
+          (certs.length ? '<div class="xcs-result-people">' + certs.slice(0, 18).map(function (c) {
+            var o = c.owner || {};
+            return '<span class="xcs-result-chip" title="' + esc(c.number) + '"><span class="xcs-avatar sm">' + esc(initials(o.name || c.user || '')) + '</span>' +
+              '<span><strong>' + esc(o.name || c.user || 'Recipient') + '</strong><small>' + esc(c.number) + '</small></span></span>';
+          }).join('') + (certs.length > 18 ? '<span class="xcs-stat">+' + (certs.length - 18) + ' more</span>' : '') + '</div>' : '') +
+          (skipped.length ? '<details class="xcs-details xcs-skips"><summary>' + icon('fa-forward') + ' ' + res.skipped + ' skipped profile' + (res.skipped === 1 ? '' : 's') + '</summary>' +
+            '<ul>' + skipped.map(function (s) { return '<li><strong>' + esc(s.name || ('#' + s.id)) + '</strong> — ' + esc(s.reason || 'skipped') + '</li>'; }).join('') + '</ul></details>' : '') +
+          '<div class="xcs-result-actions">' +
+            '<button type="button" class="xw-btn" data-gen-goto-verify' + (ids.length ? '' : ' disabled') + '>' + icon('fa-clipboard-check') + ' Verify &amp; publish these ' + ids.length + '</button>' +
+            (ids.length ? '<button type="button" class="xw-btn ghost" data-gen-export="pdf">' + icon('fa-file-pdf') + ' Export batch PDF</button>' +
+              '<button type="button" class="xw-btn ghost" data-gen-export="zip">' + icon('fa-file-zipper') + ' Export batch ZIP</button>' : '') +
+          '</div>' +
+          '<p class="xcs-hint">' + icon('fa-circle-info') + ' Awards stay pending and are not visible on profiles or the public showcase until verified. Publishing is done by the ICT Officer in Verify &amp; publish.</p>' +
+        '</section>';
+    }
+    function generateAwards(btn) {
+      var gen = currentGen();
+      var title = genDisplayTitle(gen);
+      if (!title) { toast('Enter a certificate title.', 'warn'); return; }
+      if (gen.category === 'custom' && !String(gen.custom || '').trim()) {
+        toast('Enter a name for the custom award category.', 'warn');
+        return;
+      }
+      if (gen.designSource === 'saved' && !designById(gen.designId)) {
+        toast('Choose a saved design, or switch to the live canvas.', 'warn');
+        return;
+      }
+      var payload = {
+        group: gen.group,
+        design_id: gen.designSource === 'saved' ? gen.designId : null,
+        category: gen.category,
+        title: title,
+        reason: String(gen.reason || '').trim(),
+        skip_existing: gen.skipExisting !== false
+      };
+      if (gen.category === 'custom') {
+        payload.custom_category = String(gen.custom || '').trim();
+        payload.category_custom = payload.custom_category;
+      }
+      if (gen.designSource === 'live') {
+        payload.config = genLiveConfig(gen).config;
+        payload.design_name = genLiveConfig(gen).name;
+      }
+      if (gen.scope === 'selected') {
+        var ids = genSelectedIds(gen);
+        if (!ids.length) { toast('Select at least one profile, or switch to Whole group.', 'warn'); return; }
+        payload.user_ids = ids;
+      }
+      XW.setBusy(btn, true, 'Generating…');
+      api('/admin/islam/certificate-awards/generate', { method: 'POST', body: payload }).then(function (data) {
+        gen.result = data;
+        paintGenResult();
+        paintGenerateSummary();
+        toast(data.created + ' certificate' + (data.created === 1 ? '' : 's') + ' generated and queued for verification.', 'success');
+      }).catch(toErr).then(function () { XW.setBusy(btn, false); paintGenerateSummary(); });
+    }
+    /* ----- verify, publish & export ---------------------------------------- */
+    function defaultVer() {
+      return {
+        status: '', kind: 'award', published: '', q: '', rows: [], count: 0,
+        loading: false, selected: {}, _req: 0, loaded: false
+      };
+    }
+    function currentVer() {
+      if (!state.ver) state.ver = defaultVer();
+      return state.ver;
+    }
+    function canPublish() { return !!(state.boot && state.boot.can_publish); }
+
+    function openCertPreview(cert, btn) {
+      revokeBlobs();
+      var handle = XW.openModal({
+        title: 'Certificate preview', subtitle: (cert.title || 'Certificate') + ' · ' + (cert.number || ''), size: 'xl',
+        body: '<div class="xcs-pdfwrap"><div class="xcs-pdf-load"><i class="fas fa-spinner fa-spin"></i><span>Rendering certificate PDF…</span></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Close</button>' +
+          (cert.ready_to_download
+            ? '<button type="button" class="xw-btn" data-cs-certdl>' + icon('fa-download') + ' Download PDF</button>'
+            : '<span class="xw-muted xcs-foot-note">' + icon('fa-lock') + ' Download unlocks after verification' + (cert.kind === 'award' ? '' : ' (dual sign-off)') + '.</span>')
+      });
+      XW.setBusy(btn, true, 'Loading…');
+      XW.apiBlob('/admin/islam/certificate/' + cert.id + '/preview').then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        state.blobUrls.push(url);
+        var wrap = q('.xcs-pdfwrap', handle.body);
+        if (wrap) {
+          wrap.innerHTML = '';
+          var frame = document.createElement('iframe');
+          frame.className = 'xcs-pdf'; frame.title = 'Certificate PDF';
+          frame.src = url + '#view=FitH&toolbar=1';
+          wrap.appendChild(frame);
+        }
+        var dl = q('[data-cs-certdl]', handle.overlay);
+        if (dl) dl.onclick = function () { downloadCert(cert, dl); };
+      }).catch(function (err) {
+        var wrap = q('.xcs-pdfwrap', handle.body);
+        if (wrap) wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') + '</span><strong>Preview failed</strong><span>' + esc(errorText(err)) + '</span></div>';
+      }).then(function () { XW.setBusy(btn, false); });
+    }
+    function downloadCert(cert, btn) {
+      XW.setBusy(btn, true, 'Preparing…');
+      XW.apiBlob('/admin/islam/certificate/' + cert.id + '/download').then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        state.blobUrls.push(url);
+        var a = document.createElement('a');
+        a.href = url; a.download = safeFile((cert.number || 'certificate') + '-' + ((cert.owner && cert.owner.name) || 'recipient'), 'certificate') + '.pdf';
+        document.body.appendChild(a); a.click(); a.remove();
+        toast('Downloading ' + cert.number + '.pdf', 'success');
+      }).catch(toErr).then(function () { XW.setBusy(btn, false); });
+    }
+    function exportCertificates(ids, fmt, btn, label) {
+      if (!ids || !ids.length) { toast('Select at least one certificate to export.', 'warn'); return; }
+      var ext = fmt === 'zip' ? 'zip' : (fmt === 'csv' ? 'csv' : 'pdf');
+      XW.setBusy(btn, true, 'Exporting…');
+      XW.apiBlob('/admin/islam/certificate-awards/export', {
+        method: 'POST', body: { ids: ids, format: fmt }
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        state.blobUrls.push(url);
+        var a = document.createElement('a');
+        a.href = url; a.download = 'namets-certificates.' + ext;
+        document.body.appendChild(a); a.click(); a.remove();
+        toast('Exported ' + ids.length + ' certificate' + (ids.length === 1 ? '' : 's') + ' as ' + (label || ext.toUpperCase()) + '.', 'success');
+      }).catch(toErr).then(function () { XW.setBusy(btn, false); });
+    }
+
+    function verSelectedIds() {
+      var ver = currentVer();
+      return (ver.rows || []).filter(function (r) { return ver.selected[r.id]; }).map(function (r) { return r.id; });
+    }
+    function verRowById(id) {
+      var ver = currentVer();
+      for (var i = 0; i < ver.rows.length; i++) if (ver.rows[i].id === Number(id)) return ver.rows[i];
+      return null;
+    }
+    function verFilterLabel(kind) {
+      var ver = currentVer();
+      if (kind === 'status') return ver.status ? (ver.status.charAt(0).toUpperCase() + ver.status.slice(1)) : 'All statuses';
+      if (kind === 'kind') return ver.kind === 'award' ? 'Awards' : (ver.kind === 'module' || ver.kind === 'path' || ver.kind === 'final' ? 'Study Hub' : 'All kinds');
+      if (kind === 'published') return ver.published === 'published' ? 'Published' : (ver.published === 'unpublished' ? 'Not published' : 'Any visibility');
+      return '';
+    }
+    function verStatusTone(status) {
+      return status === 'approved' ? 'green' : (status === 'pending' ? 'amber' : (status === 'rejected' ? 'red' : 'grey'));
+    }
+    function certActionsHtml(c) {
+      var ver = currentVer();
+      var isAward = c.is_award || (c.kind || '') === 'award';
+      var approved = c.status === 'approved';
+      var html = '<button type="button" class="xw-btn ghost small icon" data-ver-preview="' + c.id + '" title="Preview certificate PDF" aria-label="Preview ' + esc(c.number) + '">' + icon('fa-eye') + '</button>';
+      html += '<button type="button" class="xw-btn ghost small icon" data-ver-download="' + c.id + '" title="' + (c.ready_to_download ? 'Download PDF' : 'Download unlocks after verification') + '" aria-label="Download ' + esc(c.number) + '"' + (c.ready_to_download ? '' : ' disabled') + '>' + icon('fa-download') + '</button>';
+      if (isAward) {
+        if (c.status === 'pending') {
+          html += '<button type="button" class="xw-btn small xcs-approve-btn" data-ver-decide="approve" data-ver-id="' + c.id + '">' + icon('fa-check') + ' Approve</button>';
+          html += '<button type="button" class="xw-btn ghost small xcs-danger-ghost" data-ver-decide="reject" data-ver-id="' + c.id + '">' + icon('fa-xmark') + ' Reject</button>';
+        } else if (approved) {
+          html += '<button type="button" class="xw-btn ghost small xcs-danger-ghost" data-ver-decide="revoke" data-ver-id="' + c.id + '" title="Revoke this award">' + icon('fa-ban') + ' Revoke</button>';
+        }
+      }
+      if (approved && canPublish()) {
+        html += c.is_published
+          ? '<button type="button" class="xw-btn ghost small" data-ver-publish="0" data-ver-id="' + c.id + '" title="Remove from public showcase">' + icon('fa-eye-slash') + ' Unpublish</button>'
+          : '<button type="button" class="xw-btn gold small" data-ver-publish="1" data-ver-id="' + c.id + '" title="Publish to profile + public showcase">' + icon('fa-bullhorn') + ' Publish</button>';
+      }
+      return html;
+    }
+    function certRowHtml(c) {
+      var ver = currentVer();
+      var o = c.owner || {};
+      var isAward = c.is_award || (c.kind || '') === 'award';
+      var checked = !!ver.selected[c.id];
+      var title = c.title || c.award_title || (isAward ? 'Award certificate' : 'Study Hub certificate');
+      var metaBits = [];
+      if (c.category_label && isAward) metaBits.push(c.category_label);
+      if (c.group_label && isAward) metaBits.push(c.group_label);
+      if (c.design_name) metaBits.push('Design: ' + c.design_name);
+      if (!isAward) {
+        if (c.level_title) metaBits.push(c.level_title);
+        if (c.module) metaBits.push(c.module);
+        if (c.path) metaBits.push(c.path);
+      }
+      var sub = [o.email, o.matric_number, o.department].filter(Boolean).join(' · ');
+      var office = [o.office, o.role_title].filter(Boolean).join(' · ');
+      var issued = c.issued_at || c.created_at;
+      return '<article class="xcs-crow' + (checked ? ' is-selected' : '') + '" data-ver-row="' + c.id + '">' +
+        '<label class="xcs-crow-check" title="Select certificate"><input type="checkbox" data-ver-pick="' + c.id + '" aria-label="Select ' + esc(c.number) + '"' + (checked ? ' checked' : '') + '></label>' +
+        '<div class="xcs-crow-who">' +
+          '<span class="xcs-avatar" aria-hidden="true">' + esc(initials(o.name || c.user || '?')) + '</span>' +
+          '<span class="xcs-crow-who-txt"><strong>' + esc(o.name || c.user || 'Recipient') + '</strong>' +
+            (sub ? '<small>' + esc(sub) + '</small>' : '') +
+            (office ? '<small>' + icon('fa-user-tie') + ' ' + esc(office) + '</small>' : '') +
+          '</span>' +
+        '</div>' +
+        '<div class="xcs-crow-cert">' +
+          '<div class="xcs-crow-title"><strong>' + esc(title) + '</strong>' +
+            (isAward ? '<span class="xw-badge gold">Award</span>' : '<span class="xw-badge blue">Study Hub</span>') + '</div>' +
+          '<div class="xcs-crow-meta"><code>' + esc(c.number) + '</code>' + (metaBits.length ? ' · ' + esc(metaBits.join(' · ')) : '') + '</div>' +
+          (c.reason ? '<p class="xcs-crow-reason">“' + esc(String(c.reason).slice(0, 180)) + (String(c.reason).length > 180 ? '…' : '') + '”</p>' : '') +
+          (isAward ? '' : '<div class="xcs-crow-note">' + icon('fa-stamp') + ' Study Hub dual sign-off (Wakeel + Secretary General)</div>') +
+        '</div>' +
+        '<div class="xcs-crow-status">' +
+          '<span class="xw-badge ' + verStatusTone(c.status) + '">' + esc(c.status || 'pending') + '</span>' +
+          (c.status === 'approved'
+            ? (c.is_published
+              ? '<span class="xw-badge green xcs-pub-badge">' + icon('fa-globe') + ' Published</span>'
+              : '<span class="xw-badge grey xcs-pub-badge">' + icon('fa-eye-slash') + ' Not published</span>')
+            : '<span class="xcs-pub-muted">' + (c.is_published ? 'Published' : '—') + '</span>') +
+          '<small class="xcs-crow-date">' + icon('fa-clock') + ' ' + esc(issued ? (fmtDate(issued) || '') : '—') + '</small>' +
+        '</div>' +
+        '<div class="xcs-crow-actions">' + certActionsHtml(c) + '</div>' +
+      '</article>';
+    }
+    function verBulkCounts() {
+      var ver = currentVer();
+      var sel = ver.rows.filter(function (r) { return ver.selected[r.id]; });
+      var awardSel = sel.filter(function (r) { return r.is_award || r.kind === 'award'; });
+      return {
+        all: sel.length,
+        pending: awardSel.filter(function (r) { return r.status === 'pending'; }).length,
+        approved: awardSel.filter(function (r) { return r.status === 'approved'; }).length,
+        pub: sel.filter(function (r) { return r.status === 'approved' && !r.is_published; }).length,
+        unpub: sel.filter(function (r) { return r.is_published; }).length,
+        ids: sel.map(function (r) { return r.id; })
+      };
+    }
+    function paintVerify() {
+      var ver = currentVer();
+      qa('[data-ver-filter]', body).forEach(function (el) {
+        var key = el.getAttribute('data-ver-filter');
+        var lbl = q('[data-ver-label]', el);
+        if (lbl) lbl.textContent = verFilterLabel(key);
+      });
+      var count = q('[data-ver-count]', body);
+      if (count) count.textContent = ver.loading ? 'Loading certificates…' : (ver.rows.length + (ver.rows.length === 1 ? ' certificate' : ' certificates') + (ver.count > ver.rows.length ? ' (showing first ' + ver.rows.length + ')' : ''));
+      var qInput = q('[data-ver-q]', body);
+      if (qInput && document.activeElement !== qInput) qInput.value = ver.q || '';
+      var bulk = q('[data-ver-bulk]', body);
+      if (bulk) {
+        var bc = verBulkCounts();
+        var n = ver.rows.length;
+        var expIds = bc.ids.length ? bc.ids : ver.rows.map(function (r) { return r.id; });
+        var expLabel = bc.ids.length ? ('selected (' + bc.all + ')') : ('shown (' + n + ')');
+        bulk.innerHTML =
+          '<div class="xcs-bulk-info">' +
+            '<label class="xw-check xcs-bulk-all"><input type="checkbox" data-ver-pick-all' + (n && bc.all === n ? ' checked' : '') + (n ? '' : ' disabled') + '> <span>' + (bc.all ? bc.all + ' selected' : 'Select all shown') + '</span></label>' +
+          '</div>' +
+          '<div class="xcs-bulk-actions">' +
+            '<button type="button" class="xw-btn small xcs-approve-btn" data-ver-bulk-decide="approve"' + (bc.pending ? '' : ' disabled') + '>' + icon('fa-check-double') + ' Approve' + (bc.pending ? ' (' + bc.pending + ')' : '') + '</button>' +
+            '<button type="button" class="xw-btn ghost small xcs-danger-ghost" data-ver-bulk-decide="reject"' + (bc.pending ? '' : ' disabled') + '>' + icon('fa-xmark') + ' Reject</button>' +
+            '<button type="button" class="xw-btn ghost small xcs-danger-ghost" data-ver-bulk-decide="revoke"' + (bc.approved ? '' : ' disabled') + '>' + icon('fa-ban') + ' Revoke</button>' +
+            (canPublish()
+              ? '<span class="xcs-bulk-sep" aria-hidden="true"></span>' +
+                '<button type="button" class="xw-btn gold small" data-ver-bulk-publish="1"' + (bc.pub ? '' : ' disabled') + '>' + icon('fa-bullhorn') + ' Publish' + (bc.pub ? ' (' + bc.pub + ')' : '') + '</button>' +
+                '<button type="button" class="xw-btn ghost small" data-ver-bulk-publish="0"' + (bc.unpub ? '' : ' disabled') + '>' + icon('fa-eye-slash') + ' Unpublish</button>'
+              : '') +
+            '<span class="xcs-bulk-sep" aria-hidden="true"></span>' +
+            '<button type="button" class="xw-btn ghost small" data-ver-export="pdf"' + (expIds.length ? '' : ' disabled') + ' title="Export ' + esc(expLabel) + ' as a merged PDF">' + icon('fa-file-pdf') + ' PDF</button>' +
+            '<button type="button" class="xw-btn ghost small" data-ver-export="zip"' + (expIds.length ? '' : ' disabled') + ' title="Export ' + esc(expLabel) + ' as a ZIP of PDFs">' + icon('fa-file-zipper') + ' ZIP</button>' +
+            '<button type="button" class="xw-btn ghost small" data-ver-export="csv"' + (expIds.length ? '' : ' disabled') + ' title="Export ' + esc(expLabel) + ' as CSV">' + icon('fa-file-csv') + ' CSV</button>' +
+            '<span class="xw-muted xcs-export-note">' + icon('fa-circle-info') + ' Export ' + esc(expLabel) + '</span>' +
+          '</div>';
+      }
+      var stats = q('[data-ver-stats]', body);
+      if (stats) {
+        var rows = ver.rows || [];
+        var cnt = { pending: 0, approved: 0, published: 0, ready: 0 };
+        rows.forEach(function (r) {
+          if (r.status === 'pending') cnt.pending += 1;
+          if (r.status === 'approved') cnt.approved += 1;
+          if (r.status === 'approved' && r.is_published) cnt.published += 1;
+          if (r.ready_to_download) cnt.ready += 1;
+        });
+        stats.innerHTML =
+          '<span class="xcs-stat amber">' + icon('fa-hourglass-half') + ' <strong>' + cnt.pending + '</strong> pending</span>' +
+          '<span class="xcs-stat green">' + icon('fa-circle-check') + ' <strong>' + cnt.approved + '</strong> approved</span>' +
+          '<span class="xcs-stat blue">' + icon('fa-globe') + ' <strong>' + cnt.published + '</strong> published</span>' +
+          '<span class="xcs-stat">' + icon('fa-download') + ' <strong>' + cnt.ready + '</strong> download-ready</span>';
+      }
+      var host = q('[data-ver-list]', body);
+      if (host) {
+        if (!canManage()) {
+          host.innerHTML = '<div class="xcs-gallery-empty">' + icon('fa-lock') +
+            '<strong>Verification desk needs certificate manager access</strong>' +
+            '<span>Your account can explore and preview designs, but verifying, publishing and exporting certificates is limited to certificate managers and the ICT Officer.</span></div>';
+        } else if (ver.loading) {
+          host.innerHTML = skeleton(4);
+        } else if (!ver.rows.length) {
+          host.innerHTML = '<div class="xcs-gallery-empty">' + icon('fa-clipboard-check') +
+            '<strong>No certificates match these filters</strong>' +
+            '<span>' + (ver.kind === 'award' ? 'Generate awards from the Generate section, or widen the filters above to see Study Hub certificates too.' : 'Try clearing the search or changing the filters above.') + '</span>' +
+            '<button type="button" class="xw-btn ghost small" data-ver-refresh>' + icon('fa-rotate') + ' Refresh</button></div>';
+        } else {
+          host.innerHTML = ver.rows.map(certRowHtml).join('');
+        }
+      }
+      if (state.boot && state.section === 'verify') paintChrome();
+    }
+    function renderVerify() {
+      var ver = currentVer();
+      body.innerHTML =
+        '<div class="xcs-ver">' +
+          '<div class="xcs-ver-top">' +
+            '<div class="xcs-ver-intro"><span class="xw-eyebrow">Verification desk</span>' +
+              '<h2>Verify awards, publish to profiles &amp; showcase</h2>' +
+              '<p>Approve or reject generated awards, export batches as PDF, ZIP or CSV, and — as ICT Officer — publish approved certificates to each member’s profile and the public dashboard certificate section.</p>' +
+              '<div class="xcs-ver-stats" data-ver-stats></div>' +
+            '</div>' +
+            '<div class="xcs-ver-filters">' +
+              '<button type="button" class="xw-picker-trigger xcs-filter" data-ver-filter="status" aria-haspopup="dialog">' +
+                '<span class="ico">' + icon('fa-filter') + '</span><span class="txt"><small>Status</small><strong data-ver-label="status">All statuses</strong></span><span class="chev">' + icon('fa-chevron-down') + '</span></button>' +
+              '<button type="button" class="xw-picker-trigger xcs-filter" data-ver-filter="kind" aria-haspopup="dialog">' +
+                '<span class="ico">' + icon('fa-certificate') + '</span><span class="txt"><small>Kind</small><strong data-ver-label="kind">Awards</strong></span><span class="chev">' + icon('fa-chevron-down') + '</span></button>' +
+              '<button type="button" class="xw-picker-trigger xcs-filter" data-ver-filter="published" aria-haspopup="dialog">' +
+                '<span class="ico">' + icon('fa-globe') + '</span><span class="txt"><small>Visibility</small><strong data-ver-label="published">Any visibility</strong></span><span class="chev">' + icon('fa-chevron-down') + '</span></button>' +
+              '<div class="xw-search xcs-ver-search"><span class="xw-search-ico">' + icon('fa-magnifying-glass') + '</span>' +
+                '<input class="xw-input" type="search" data-ver-q placeholder="Search name, email, number, title, reason…" aria-label="Search certificates"></div>' +
+              '<button type="button" class="xw-btn ghost icon" data-ver-refresh title="Refresh list" aria-label="Refresh certificates">' + icon('fa-rotate') + '</button>' +
+            '</div>' +
+          '</div>' +
+          (!canPublish()
+            ? '<div class="xw-alert info xcs-pub-note">' + icon('fa-circle-info') + '<span>You can generate, verify, preview and export certificates here. Publishing approved certificates to profiles and the public showcase is reserved for the ICT Officer.</span></div>'
+            : '<div class="xw-alert success xcs-pub-note">' + icon('fa-bullhorn') + '<span>You can publish approved certificates. Published certificates appear on the member’s profile and in the <strong>Certificates</strong> section of the public dashboard; unpublished ones stay private to the member and staff.</span></div>') +
+          '<div class="xcs-bulk" data-ver-bulk></div>' +
+          '<div class="xcs-ver-listhead"><span class="xw-muted xw-small" data-ver-count></span>' +
+            '<span class="xw-muted xw-small xcs-ver-tip">' + icon('fa-lightbulb') + ' Preview works for every certificate; download unlocks once verification is complete.</span></div>' +
+          '<div class="xcs-ver-list" data-ver-list></div>' +
+        '</div>';
+      paintVerify();
+      paintChrome();
+      loadVerify();
+    }
+    function loadVerify() {
+      var ver = currentVer();
+      if (!canManage()) { ver.loading = false; paintVerify(); return Promise.resolve(); }
+      var req = ++ver._req;
+      ver.loading = true;
+      paintVerify();
+      var qs = '?status=' + enc(ver.status || '') + '&kind=' + enc(ver.kind || '') + '&published=' + enc(ver.published || '') + '&q=' + enc((ver.q || '').trim());
+      return api('/admin/islam/certificates' + qs).then(function (data) {
+        if (req !== ver._req) return;
+        ver.loading = false; ver.loaded = true;
+        ver.rows = data.results || [];
+        ver.count = data.count || 0;
+        var alive = {};
+        ver.rows.forEach(function (r) { alive[r.id] = true; });
+        Object.keys(ver.selected).forEach(function (k) { if (!alive[k]) delete ver.selected[k]; });
+        paintVerify();
+      }).catch(function (err) {
+        if (req !== ver._req) return;
+        ver.loading = false;
+        toast(errorText(err), 'error');
+        paintVerify();
+      });
+    }
+    function applyCertUpdates(results) {
+      var ver = currentVer();
+      (results || []).forEach(function (updated) {
+        if (!updated || updated.id == null) return;
+        for (var i = 0; i < ver.rows.length; i++) {
+          if (ver.rows[i].id === updated.id) {
+            Object.assign(ver.rows[i], updated);
+            if (updated.kind) ver.rows[i].is_award = updated.is_award != null ? updated.is_award : (updated.kind === 'award');
+            break;
+          }
+        }
+      });
+      if (!ver.rows.length || results && results.length) paintVerify();
+    }
+    function skippedSummary(data) {
+      var parts = [];
+      if (data.updated != null) parts.push(data.updated + ' updated');
+      if (data.skipped) {
+        var rows = data.skipped_rows || [];
+        var reason = rows.length ? ' — ' + rows.slice(0, 2).map(function (r) { return r.reason || 'skipped'; }).join('; ') : '';
+        parts.push(data.skipped + ' skipped' + reason);
+      }
+      return parts.join(' · ');
+    }
+    function verifyDecision(ids, decision, btn) {
+      if (!ids || !ids.length) { toast('Select at least one pending award.', 'warn'); return; }
+      var titles = { approve: 'Approve certificate' + (ids.length > 1 ? 's' : ''), reject: 'Reject certificate' + (ids.length > 1 ? 's' : ''), revoke: 'Revoke certificate' + (ids.length > 1 ? 's' : '') };
+      var copy = {
+        approve: 'Approving freezes the certificate design snapshot, marks it issued and notifies each recipient. They will be able to view and download it from their profile immediately.',
+        reject: 'Rejected awards are not issued and do not appear on profiles. You can include an optional reason for the audit trail.',
+        revoke: 'Revoking removes the award from the profile, unpublishes it and notifies the recipient. Issued certificates are kept for audit.'
+      }[decision];
+      var handle = XW.openModal({
+        title: titles[decision] + ' (' + ids.length + ')',
+        subtitle: 'The decision is recorded in the audit log and recipients are notified.',
+        body: '<div class="xcs-form"><p class="xcs-modal-copy">' + esc(copy) + '</p>' +
+          '<div class="xw-field"><label for="xcsNote">Note <span class="xw-muted">(optional)</span></label>' +
+          '<textarea class="xw-textarea" id="xcsNote" rows="3" maxlength="1000" placeholder="' + (decision === 'reject' ? 'Reason for declining…' : decision === 'revoke' ? 'Reason for revoking…' : 'Internal verification note…') + '"></textarea></div>' +
+          '<div class="xw-alert" data-modal-error hidden></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn' + (decision === 'approve' ? ' xcs-approve-btn' : ' danger-solid') + '" data-cs-ver-go>' +
+          icon(decision === 'approve' ? 'fa-check' : 'fa-triangle-exclamation') + ' ' + (decision === 'approve' ? 'Approve' : decision === 'reject' ? 'Reject' : 'Revoke') + '</button>'
+      });
+      var go = q('[data-cs-ver-go]', handle.overlay);
+      if (go) go.addEventListener('click', function () {
+        var note = String((q('#xcsNote', handle.overlay) || {}).value || '').trim();
+        XW.setBusy(go, true, 'Saving…');
+        api('/admin/islam/certificate-awards/verify', { method: 'POST', body: { ids: ids, decision: decision, note: note } })
+          .then(function (data) {
+            handle.close();
+            applyCertUpdates(data.results || []);
+            ids.forEach(function (id) { delete currentVer().selected[id]; });
+            paintVerify();
+            toast((decision === 'approve' ? 'Approved: ' : decision === 'reject' ? 'Rejected: ' : 'Revoked: ') + skippedSummary(data), data.updated ? 'success' : 'warn');
+          }).catch(function (err) {
+            var box = q('[data-modal-error]', handle.overlay);
+            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+          }).then(function () { XW.setBusy(go, false); });
+      });
+    }
+    function publishDecision(ids, published, btn) {
+      if (!canPublish()) { toast('Only the ICT Officer or an authorised publisher can publish certificates.', 'warn'); return; }
+      if (!ids || !ids.length) { toast('Select at least one approved certificate.', 'warn'); return; }
+      var verb = published ? 'Publish' : 'Unpublish';
+      var copy = published
+        ? 'Published certificates appear on each member’s profile and in the Certificates section of the public dashboard, including a public PDF preview. The member is notified.'
+        : 'Unpublishing removes the certificate from the public dashboard showcase. The member keeps it privately on their profile.';
+      var handle = XW.openModal({
+        title: verb + ' ' + ids.length + ' certificate' + (ids.length === 1 ? '' : 's'),
+        subtitle: published ? 'ICT Officer publishing' : 'Remove from public showcase',
+        body: '<div class="xcs-form"><p class="xcs-modal-copy">' + esc(copy) + '</p>' +
+          '<div class="xw-alert" data-modal-error hidden></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn' + (published ? ' gold' : '') + '" data-cs-pub-go>' + icon(published ? 'fa-bullhorn' : 'fa-eye-slash') + ' ' + verb + '</button>'
+      });
+      var go = q('[data-cs-pub-go]', handle.overlay);
+      if (go) go.addEventListener('click', function () {
+        XW.setBusy(go, true, published ? 'Publishing…' : 'Unpublishing…');
+        api('/admin/islam/certificate-awards/publish', { method: 'POST', body: { ids: ids, published: published } })
+          .then(function (data) {
+            handle.close();
+            applyCertUpdates(data.results || []);
+            ids.forEach(function (id) { delete currentVer().selected[id]; });
+            paintVerify();
+            toast(verb + 'ed: ' + skippedSummary(data), data.updated ? 'success' : 'warn');
+          }).catch(function (err) {
+            var box = q('[data-modal-error]', handle.overlay);
+            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+          }).then(function () { XW.setBusy(go, false); });
+      });
+    }
+    /* ----- section chrome, pickers & event wiring -------------------------- */
+    function canManage() { return !!(state.boot && state.boot.can_manage); }
+    function sectionMeta() {
+      return SECTIONS.filter(function (s) { return s.value === state.section; })[0] || SECTIONS[0];
+    }
+    function paintHeadActions() {
+      if (!headActions || !state.boot) return;
+      var html = '';
+      if (state.section === 'canvas') {
+        if (canEdit()) {
+          var customExisting = state.designId != null && !state.isDefault;
+          html += '<button type="button" class="xw-btn small" data-head-action="save" title="' +
+            (customExisting ? 'Update this custom design' : 'Save your canvas as a new named design') + '">' +
+            icon('fa-floppy-disk') + ' ' + (customExisting ? 'Save changes' : (state.isDefault ? 'Save as new…' : 'Save design')) + '</button>';
+          if (customExisting) {
+            html += '<button type="button" class="xw-btn ghost small" data-head-action="save-as">' + icon('fa-copy') + ' Save as new…</button>';
+          }
+        }
+        html += '<button type="button" class="xw-btn ghost small" data-head-action="preview-pdf">' + icon('fa-file-pdf') + ' Preview PDF</button>';
+        html += '<button type="button" class="xw-btn ghost small" data-head-action="export-png">' + icon('fa-image') + ' Export PNG</button>';
+      } else if (state.section === 'designs') {
+        if (canEdit()) html += '<button type="button" class="xw-btn small" data-head-action="new-design">' + icon('fa-plus') + ' New blank design</button>';
+      } else if (state.section === 'generate') {
+        html += '<button type="button" class="xw-btn ghost small" data-head-action="open-canvas">' + icon('fa-pen-ruler') + ' Open canvas</button>';
+      } else if (state.section === 'verify') {
+        html += '<button type="button" class="xw-btn ghost small" data-head-action="refresh-verify">' + icon('fa-rotate') + ' Refresh</button>';
+      }
+      headActions.innerHTML = html;
+    }
+    function paintChrome() {
+      if (!state.boot) return;
+      var meta = sectionMeta();
+      if (pickerLabel) pickerLabel.textContent = meta.label;
+      if (pickerBtn) pickerBtn.setAttribute('aria-label', 'Studio section: ' + meta.label + ' — change section');
+      if (modeLabel) {
+        var txt;
+        if (state.section === 'canvas') {
+          var n = (ensureCanvas().layers || []).length;
+          txt = (canEdit() ? (state.designId == null ? 'New design' : 'Editing “' + (state.designName || 'Untitled') + '”') : 'View only') +
+            ' · ' + n + (n === 1 ? ' layer' : ' layers') + ' · ' + Math.round(state.zoom * 100) + '%';
+        } else if (state.section === 'designs') {
+          txt = (state.designs || []).length + ' saved designs · built-in presets stay read-only';
+        } else if (state.section === 'generate') {
+          var gen = currentGen();
+          txt = gen.scope === 'selected'
+            ? genSelectedIds(gen).length + ' selected profile' + (genSelectedIds(gen).length === 1 ? '' : 's')
+            : (gen.count || 0) + ' profiles in ' + ((groupByKey(gen.group) || {}).label || gen.group);
+        } else {
+          var ver = currentVer();
+          txt = ver.loading ? 'Loading certificates…' : (ver.rows.length + (ver.rows.length === 1 ? ' certificate' : ' certificates') + ' shown' + (canPublish() ? ' · ICT publisher access' : ' · publishing is ICT Officer only'));
+        }
+        modeLabel.textContent = txt;
+      }
+      paintHeadActions();
+    }
+    function chooseSection(section) {
+      if (!SECTIONS.some(function (s) { return s.value === section; })) section = 'canvas';
+      state.section = section;
+      setQuery({ section: section === 'canvas' ? null : section });
+      try { window.scrollTo(0, 0); } catch (e) {}
+      paintChrome();
+      if (section === 'canvas') renderCanvasSection();
+      else if (section === 'designs') {
+        renderDesigns();
+        refreshDesigns().then(function () { if (state.section === 'designs') paintDesignCards(); }).catch(function () {});
+      } else if (section === 'generate') renderGenerate();
+      else if (section === 'verify') renderVerify();
+    }
+    function openSectionPicker() {
+      if (!state.boot) return;
+      XW.openPicker({
+        title: 'Certificate Studio', eyebrow: 'Jump to section', icon: 'fa-compass',
+        subtitle: 'Design editable canvases, build named designs, generate awards in bulk, then verify and publish.',
+        value: state.section,
+        searchable: false,
+        options: SECTIONS.map(function (s) {
+          var badge = '';
+          if (s.value === 'designs') badge = (state.designs || []).length + ' saved';
+          if (s.value === 'generate') badge = (currentGen().count || 0) + ' profiles';
+          if (s.value === 'verify') badge = (state.ver && state.ver.rows ? state.ver.rows.length : 0) + ' shown';
+          return { value: s.value, label: s.label, description: s.description, icon: s.icon, badge: badge, active: s.value === state.section };
+        }),
+        onSelect: function (value) { chooseSection(value); }
+      });
+    }
+    function handleHeadAction(action, btn) {
+      if (action === 'save') { saveDesign(btn); return; }
+      if (action === 'save-as') { saveAsNew(btn); return; }
+      if (action === 'preview-pdf') { previewPdf(btn); return; }
+      if (action === 'export-png') { exportPng(btn); return; }
+      if (action === 'new-design') { newDesignFromScratch(); return; }
+      if (action === 'open-canvas') { chooseSection('canvas'); return; }
+      if (action === 'refresh-verify') { loadVerify(); return; }
+    }
+
+    function pickGenDesign(btn) {
+      var gen = currentGen();
+      var designs = state.designs || [];
+      if (!designs.length) { toast('No saved designs yet — save your canvas first.', 'warn'); return; }
+      XW.openPicker({
+        title: 'Choose a certificate design', eyebrow: 'Award design', icon: 'fa-palette',
+        subtitle: 'Saved designs are used exactly as stored. Switch to the live canvas to use unsaved editor changes without overwriting anything.',
+        value: gen.designSource === 'saved' && gen.designId != null ? String(gen.designId) : '',
+        options: designs.map(function (d) {
+          return {
+            value: String(d.id), label: d.name, icon: 'fa-palette',
+            description: num(d.layer_count, 0) + ' layers · ' + (d.is_default ? 'Built-in preset' : 'Custom design') + ' · ' + (d.orientation === 'portrait' ? 'Portrait' : 'Landscape'),
+            badge: d.is_default ? 'Preset' : 'Custom',
+            active: gen.designSource === 'saved' && Number(gen.designId) === Number(d.id)
+          };
+        }),
+        onSelect: function (value) {
+          gen.designId = Number(value);
+          gen.designSource = 'saved';
+          paintGenDesign();
+          paintChrome();
+        }
+      });
+    }
+    function pickGenCategory(btn) {
+      var gen = currentGen();
+      var cats = (state.boot && state.boot.categories) || [];
+      XW.openPicker({
+        title: 'Award category', eyebrow: 'Recognition type', icon: 'fa-award',
+        subtitle: 'The category groups the award in exports and on profiles; the title is what prints on the certificate.',
+        value: gen.category,
+        options: cats.map(function (c) {
+          var label = CATEGORY_TITLES[c.value] || c.label || c.value;
+          return { value: c.value, label: label, icon: c.value === 'custom' ? 'fa-pen' : 'fa-award', description: c.label || '', active: c.value === gen.category };
+        }),
+        onSelect: function (value) {
+          gen.category = value;
+          if (!gen.titleTouched) gen.title = autoGenTitle(gen);
+          paintGenDesign();
+          paintGenGroup();
+          paintChrome();
+        }
+      });
+    }
+    function pickGenGroup(btn) {
+      var gen = currentGen();
+      var groups = (state.boot && state.boot.groups) || [];
+      XW.openPicker({
+        title: 'Recipient group', eyebrow: 'Pull from profiles', icon: 'fa-users',
+        subtitle: 'Names, emails, departments and offices are read straight from member profiles.',
+        value: gen.group,
+        options: groups.map(function (g) {
+          return {
+            value: g.key, label: g.label, description: g.description || '', icon: g.icon || 'fa-users',
+            count: g.count, active: g.key === gen.group
+          };
+        }),
+        onSelect: function (value) {
+          if (gen.group === value) return;
+          gen.group = value;
+          gen.selected = {};
+          gen.q = '';
+          gen.recipients = [];
+          gen.count = 0;
+          gen.result = null;
+          paintGenGroup();
+          paintGenPeople();
+          paintGenResult();
+          loadGenRecipients();
+        }
+      });
+    }
+    function pickVerFilter(key, btn) {
+      var ver = currentVer();
+      var defs = {
+        status: [
+          ['', 'All statuses', 'Every certificate in the system'],
+          ['pending', 'Pending', 'Generated awards waiting for verification'],
+          ['approved', 'Approved', 'Verified and issued certificates'],
+          ['rejected', 'Rejected', 'Declined award requests'],
+          ['revoked', 'Revoked', 'Withdrawn awards']
+        ],
+        kind: [
+          ['award', 'Awards', 'Certificates of appreciation, service, volunteering and more'],
+          ['', 'All kinds', 'Awards plus Study Hub certificates'],
+          ['module', 'Study Hub · Module', 'Study Hub module certificates'],
+          ['path', 'Study Hub · Path', 'Study Hub learning-path certificates'],
+          ['final', 'Study Hub · Final', 'Study Hub final certificates']
+        ],
+        published: [
+          ['', 'Any visibility', 'Published and unpublished certificates'],
+          ['published', 'Published', 'Visible on the member profile and public dashboard'],
+          ['unpublished', 'Not published', 'Private to the member and staff']
+        ]
+      };
+      XW.openPicker({
+        title: 'Filter: ' + key, eyebrow: 'Verification filters', icon: 'fa-filter',
+        subtitle: 'Narrow down the certificates shown below.',
+        value: ver[key] || '',
+        options: defs[key].map(function (d) {
+          return { value: d[0], label: d[1], description: d[2], icon: 'fa-circle-dot', active: (ver[key] || '') === d[0] };
+        }),
+        onSelect: function (value) {
+          if ((ver[key] || '') === value) return;
+          ver[key] = value;
+          ver.selected = {};
+          paintVerify();
+          loadVerify();
+        }
+      });
+    }
+    function onBodyClick(e) {
+      var el;
+      if ((el = e.target.closest('[data-cs-open-design]'))) { handleDesignAction('open', el.getAttribute('data-cs-open-design')); return; }
+      if ((el = e.target.closest('[data-cs-use-design]'))) { handleDesignAction('use', el.getAttribute('data-cs-use-design')); return; }
+      if ((el = e.target.closest('[data-cs-dupe-design]'))) { handleDesignAction('dupe', el.getAttribute('data-cs-dupe-design')); return; }
+      if ((el = e.target.closest('[data-cs-del-design]'))) { handleDesignAction('del', el.getAttribute('data-cs-del-design')); return; }
+      if ((el = e.target.closest('[data-cs-new-design]'))) { newDesignFromScratch(); return; }
+      if ((el = e.target.closest('[data-cs-design-clear]'))) {
+        state.designQuery = '';
+        var dq = q('[data-cs-design-q]', body);
+        if (dq) dq.value = '';
+        paintDesignCards();
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-pick]'))) {
+        var which = el.getAttribute('data-gen-pick');
+        if (which === 'design') pickGenDesign(el);
+        else if (which === 'category') pickGenCategory(el);
+        else if (which === 'group') pickGenGroup(el);
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-live-toggle]'))) {
+        var gen = currentGen();
+        if (gen.designSource === 'live') {
+          gen.designSource = 'saved';
+          if (!designById(gen.designId)) {
+            var d0 = (state.designs || [])[0];
+            gen.designId = d0 ? d0.id : null;
+          }
+        } else {
+          gen.designSource = 'live';
+          if (!String(gen.liveName || '').trim()) gen.liveName = state.designName || 'Custom canvas';
+          if (!state.config) ensureCanvas();
+        }
+        paintGenDesign();
+        paintChrome();
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-open-canvas]'))) { chooseSection('canvas'); return; }
+      if ((el = e.target.closest('[data-gen-scope]'))) {
+        var gen2 = currentGen();
+        var scope = el.getAttribute('data-gen-scope') === 'selected' ? 'selected' : 'group';
+        if (gen2.scope !== scope) {
+          gen2.scope = scope;
+          paintGenGroup();
+          paintGenPeople();
+          paintChrome();
+        }
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-selectall]'))) {
+        var gen3 = currentGen();
+        if (gen3.scope !== 'selected') { gen3.scope = 'selected'; }
+        (gen3.recipients || []).forEach(function (r) { gen3.selected[r.id] = true; });
+        paintGenGroup(); paintGenPeople(); paintChrome();
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-clear]'))) {
+        currentGen().selected = {};
+        paintGenPeople(); paintChrome();
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-reset]'))) {
+        state.gen = defaultGenState();
+        renderGenerate();
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-generate]'))) { generateAwards(el); return; }
+      if ((el = e.target.closest('[data-gen-export]'))) {
+        var res = currentGen().result;
+        if (!res) return;
+        var ids = (res.certificates || []).map(function (c) { return c.id; });
+        exportCertificates(ids, el.getAttribute('data-gen-export'), el);
+        return;
+      }
+      if ((el = e.target.closest('[data-gen-goto-verify]'))) {
+        var res2 = currentGen().result;
+        var newIds = {};
+        ((res2 && res2.certificates) || []).forEach(function (c) { newIds[c.id] = true; });
+        state.ver = defaultVer();
+        state.ver.kind = '';
+        state.ver.status = 'pending';
+        state.ver.selected = newIds;
+        chooseSection('verify');
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-filter]'))) { pickVerFilter(el.getAttribute('data-ver-filter'), el); return; }
+      if ((el = e.target.closest('[data-ver-refresh]'))) { loadVerify(); return; }
+      if ((el = e.target.closest('[data-ver-preview]'))) {
+        var c1 = verRowById(el.getAttribute('data-ver-preview'));
+        if (c1) openCertPreview(c1, el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-download]'))) {
+        var c2 = verRowById(el.getAttribute('data-ver-download'));
+        if (c2) downloadCert(c2, el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-decide]'))) {
+        verifyDecision([Number(el.getAttribute('data-ver-id'))], el.getAttribute('data-ver-decide'), el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-publish]'))) {
+        publishDecision([Number(el.getAttribute('data-ver-id'))], el.getAttribute('data-ver-publish') === '1', el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-bulk-decide]'))) {
+        var dec = el.getAttribute('data-ver-bulk-decide');
+        var ver = currentVer();
+        var pickIds = ver.rows.filter(function (r) {
+          if (!ver.selected[r.id]) return false;
+          var award = r.is_award || r.kind === 'award';
+          if (!award) return false;
+          if (dec === 'approve' || dec === 'reject') return r.status === 'pending';
+          return r.status === 'approved';
+        }).map(function (r) { return r.id; });
+        verifyDecision(pickIds, dec, el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-bulk-publish]'))) {
+        var pub = el.getAttribute('data-ver-bulk-publish') === '1';
+        var ver2 = currentVer();
+        var pubIds = ver2.rows.filter(function (r) {
+          if (!ver2.selected[r.id]) return false;
+          return pub ? (r.status === 'approved' && !r.is_published) : !!r.is_published;
+        }).map(function (r) { return r.id; });
+        publishDecision(pubIds, pub, el);
+        return;
+      }
+      if ((el = e.target.closest('[data-ver-export]'))) {
+        var ver3 = currentVer();
+        var sel = verSelectedIds();
+        var exportIds = sel.length ? sel : ver3.rows.map(function (r) { return r.id; });
+        exportCertificates(exportIds, el.getAttribute('data-ver-export'), el);
+        return;
+      }
+      if ((el = e.target.closest('[data-cert-retry]'))) { bootStudio(); return; }
+    }
+    function onBodyChange(e) {
+      var el = e.target;
+      if (el.hasAttribute && el.hasAttribute('data-gen-person')) {
+        var gen = currentGen();
+        var id = Number(el.getAttribute('data-gen-person'));
+        if (gen.scope === 'selected') {
+          if (el.checked) gen.selected[id] = true; else delete gen.selected[id];
+          var row = el.closest('.xcs-person');
+          if (row) {
+            row.classList.toggle('is-checked', !!el.checked);
+            var stateEl = q('.xcs-person-state', row);
+            if (stateEl) stateEl.innerHTML = el.checked ? icon('fa-circle-check') : '';
+          }
+          paintGenerateSummary();
+          paintChrome();
+        }
+        return;
+      }
+      if (el.hasAttribute && el.hasAttribute('data-gen-skip')) {
+        currentGen().skipExisting = !!el.checked;
+        return;
+      }
+      if (el.hasAttribute && el.hasAttribute('data-ver-pick')) {
+        var ver = currentVer();
+        var vid = Number(el.getAttribute('data-ver-pick'));
+        if (el.checked) ver.selected[vid] = true; else delete ver.selected[vid];
+        var rowEl = el.closest('.xcs-crow');
+        if (rowEl) rowEl.classList.toggle('is-selected', !!el.checked);
+        paintVerify();
+        return;
+      }
+      if (el.hasAttribute && el.hasAttribute('data-ver-pick-all')) {
+        var ver2 = currentVer();
+        if (el.checked) ver2.rows.forEach(function (r) { ver2.selected[r.id] = true; });
+        else ver2.selected = {};
+        paintVerify();
+        return;
+      }
+    }
+    function onBodyInput(e) {
+      var el = e.target;
+      if (!el.hasAttribute) return;
+      if (el.hasAttribute('data-cs-design-q')) {
+        state.designQuery = el.value || '';
+        paintDesignCards();
+        return;
+      }
+      if (el.hasAttribute('data-gen-title')) {
+        var gen = currentGen();
+        gen.title = el.value || '';
+        gen.titleTouched = !!String(el.value || '').trim();
+        paintGenerateSummary();
+        paintChrome();
+        return;
+      }
+      if (el.hasAttribute('data-gen-reason')) {
+        currentGen().reason = el.value || '';
+        return;
+      }
+      if (el.hasAttribute('data-gen-custom')) {
+        var gen2 = currentGen();
+        gen2.custom = el.value || '';
+        if (!gen2.titleTouched) {
+          gen2.title = autoGenTitle(gen2);
+          var t = q('[data-gen-title]', body);
+          if (t) t.value = gen2.title;
+        }
+        paintGenDesign();
+        paintGenerateSummary();
+        return;
+      }
+      if (el.hasAttribute('data-gen-live-name')) {
+        var gen3 = currentGen();
+        gen3.liveName = el.value || '';
+        paintGenerateSummary();
+        return;
+      }
+      if (el.hasAttribute('data-gen-q')) {
+        currentGen().q = el.value || '';
+        debGenSearch();
+        return;
+      }
+      if (el.hasAttribute('data-ver-q')) {
+        currentVer().q = el.value || '';
+        debVerSearch();
+        return;
+      }
+    }
+    var debGenSearch = debounce(function () {
+      if (state.section === 'generate') loadGenRecipients();
+    }, 280);
+    var debVerSearch = debounce(function () {
+      if (state.section === 'verify' && canManage()) loadVerify();
+    }, 300);
+
+    function bootStudio() {
+      body.innerHTML = '<div class="xw-skeleton" style="height:260px"></div>';
+      api('/admin/islam/certificate-studio').then(function (boot) {
+        state.boot = boot;
+        state.designs = boot.designs || [];
+        var initial = null;
+        if (!state.designId && !state.config) {
+          var wanted = boot.design_id;
+          initial = (state.designs.filter(function (d) { return Number(d.id) === Number(wanted); })[0]) || state.designs[0] || null;
+          if (initial) {
+            loadDesign(initial);
+          } else {
+            state.config = normalizeConfig(clone(boot.design || boot.defaults || {}));
+            state.savedJson = ''; state.loadedName = ''; state.loadedDesc = '';
+          }
+        }
+        chooseSection(state.section);
+      }).catch(function (err) {
+        body.innerHTML = '<div class="xcs-boot-error"><span class="xcs-boot-ico">' + icon('fa-lock') + '</span>' +
+          '<h3>Could not open the Certificate Studio</h3><p>' + esc(errorText(err)) + '</p>' +
+          '<button type="button" class="xw-btn" data-cert-retry>' + icon('fa-rotate-right') + ' Try again</button></div>';
+      });
+    }
+
+    if (pickerBtn) pickerBtn.addEventListener('click', openSectionPicker);
+    if (headActions) headActions.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-head-action]');
+      if (!el) return;
+      handleHeadAction(el.getAttribute('data-head-action'), el);
+    });
+    body.addEventListener('click', onBodyClick);
+    body.addEventListener('change', onBodyChange);
+    body.addEventListener('input', onBodyInput);
+    bootStudio();
+  }
+  XW.registerPage('certificate-studio', initCertificateStudio);
+
+  /* ====================================================================== */
   /*  PAGE REGISTRY                                                         */
   /* ====================================================================== */
   XW.registerPage('home', initHome);
