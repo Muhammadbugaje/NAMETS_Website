@@ -1,7 +1,14 @@
+from __future__ import annotations
+
+import os
+
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.contrib.admin.views.decorators import staff_member_required
+from django.urls import reverse
+from django.utils.timesince import timesince
 from django.db import models, transaction
 from django.db.models import Count, Q, Sum, F
 from django.utils import timezone
@@ -40,7 +47,8 @@ from business.models import Transaction, ShopOrder, EquipmentBorrow, Booking, Fr
 
 from academics.models import (
     Course, Tutor, Session,
-    IslamiyyaRegistration, UserResourceSubmission,
+    IslamiyyaRegistration, TutorialEnrollment,
+    UserResourceSubmission,
     TutorEvaluation, CompetitionResult,
     CBTCourse, QuestionBank,
 )
@@ -198,55 +206,55 @@ def _get_kpi_stats(user):
 def _get_mini_stats(user, office=None):
     """
     Returns a list of stat items for the mini stats row in office_dashboard.html.
-    Each item: {'icon': '📢', 'count': 5, 'label': 'Announcements'}
+    Each item: {'icon': 'fa-bullhorn', 'count': 5, 'label': 'Announcements'}
     """
     stats = []
 
     if user.has_perm('communications.view_announcement'):
         stats.append({
-            'icon': '📢',
+            'icon': 'fa-bullhorn',
             'count': Announcement.objects.filter(is_active=True).count(),
             'label': 'Announcements'
         })
 
     if user.has_perm('events.view_event'):
         stats.append({
-            'icon': '📅',
+            'icon': 'fa-calendar-days',
             'count': Event.objects.filter(is_active=True, start_datetime__gte=timezone.now()).count(),
             'label': 'Upcoming Events'
         })
 
     if user.has_perm('community.view_membershipapplication'):
         stats.append({
-            'icon': '👥',
+            'icon': 'fa-user-plus',
             'count': MembershipApplication.objects.filter(is_processed=False).count(),
             'label': 'Membership Apps (Pending)'
         })
 
     if user.has_perm('community.view_tutorapplication'):
         stats.append({
-            'icon': '👨‍🏫',
+            'icon': 'fa-chalkboard-user',
             'count': TutorApplication.objects.filter(is_processed=False).count(),
             'label': 'Tutor Apps (Pending)'
         })
 
     if user.has_perm('lostfound.view_item'):
         stats.append({
-            'icon': '🔍',
+            'icon': 'fa-magnifying-glass',
             'count': Item.objects.filter(is_active=True, status='lost').count(),
             'label': 'Lost Items'
         })
 
     if user.has_perm('communications.view_subscriber'):
         stats.append({
-            'icon': '📧',
+            'icon': 'fa-envelope',
             'count': Subscriber.objects.filter(is_active=True).count(),
             'label': 'Subscribers'
         })
 
     if user.has_perm('community.view_question'):
         stats.append({
-            'icon': '❓',
+            'icon': 'fa-circle-question',
             'count': Question.objects.filter(is_public=False).count(),
             'label': 'Questions (Pending)'
         })
@@ -254,21 +262,21 @@ def _get_mini_stats(user, office=None):
     # ===== BUSINESS APP =====
     if user.has_perm('business.view_transaction'):
         stats.append({
-            'icon': '💰',
+            'icon': 'fa-coins',
             'count': Transaction.objects.count(),
             'label': 'Transactions'
         })
 
     if user.has_perm('business.view_shoporder'):
         stats.append({
-            'icon': '🛒',
+            'icon': 'fa-cart-shopping',
             'count': ShopOrder.objects.filter(status='pending').count(),
             'label': 'Pending Orders'
         })
 
     if user.has_perm('business.view_equipmentborrow'):
         stats.append({
-            'icon': '⏰',
+            'icon': 'fa-clock',
             'count': EquipmentBorrow.objects.filter(
                 status='borrowed',
                 expected_return_date__lt=timezone.now()
@@ -278,14 +286,14 @@ def _get_mini_stats(user, office=None):
 
     if user.has_perm('business.view_booking'):
         stats.append({
-            'icon': '🎟️',
+            'icon': 'fa-ticket',
             'count': Booking.objects.filter(status='pending').count(),
             'label': 'Pending Bookings'
         })
 
     if user.has_perm('business.view_freeclaim'):
         stats.append({
-            'icon': '🎁',
+            'icon': 'fa-gift',
             'count': FreeClaim.objects.filter(status='pending').count(),
             'label': 'Pending Claims'
         })
@@ -293,7 +301,7 @@ def _get_mini_stats(user, office=None):
     # ===== CBT (mini row) =====
     if user.has_perm('academics.view_questionbank'):
         stats.append({
-            'icon': '🧠',
+            'icon': 'fa-brain',
             'count': QuestionBank.objects.filter(is_active=True).count(),
             'label': 'CBT Questions'
         })
@@ -302,7 +310,7 @@ def _get_mini_stats(user, office=None):
     if user.has_perm('governance.view_task'):
         from governance.models import Task as GovTask
         stats.append({
-            'icon': '✅',
+            'icon': 'fa-list-check',
             'count': GovTask.for_user(user, include_office=True).filter(
                 status__in=['pending', 'in_progress']
             ).count(),
@@ -314,7 +322,7 @@ def _get_mini_stats(user, office=None):
         active = Proposal.objects.filter(status='voting')
         pending = sum(1 for p in active if p.user_can_vote(user))
         stats.append({
-            'icon': '🗳️',
+            'icon': 'fa-square-poll-vertical',
             'count': pending,
             'label': 'Awaiting My Vote'
         })
@@ -392,52 +400,707 @@ def _get_office_tasks(office, limit=15):
 #  RENDER OFFICE DASHBOARD (Helper)
 # ============================================================
 
-def _portal_chart_data():
-    """JSON-ready counts for the portal-home charts (safe for any rank)."""
-    import json as _json
+# ============================================================
+#  EXECUTIVE HOME OVERVIEW — strictly permission-scoped
+# ============================================================
 
-    def _count(model_label, **filters):
+HOME_NOTIFICATION_ICONS = {
+    'announcement': 'fa-bullhorn',
+    'event': 'fa-calendar-days',
+    'membership': 'fa-user-plus',
+    'tutor_app': 'fa-chalkboard-user',
+    'islamiyya': 'fa-book-quran',
+    'lostfound': 'fa-magnifying-glass',
+    'qa': 'fa-circle-question',
+    'gallery': 'fa-images',
+    'general': 'fa-circle-info',
+    'message': 'fa-comment-dots',
+    'task': 'fa-list-check',
+    'proposal': 'fa-square-poll-vertical',
+    'vote': 'fa-check-to-slot',
+    'nomination': 'fa-award',
+    'oath': 'fa-handshake',
+    'handover': 'fa-graduation-cap',
+    'governance': 'fa-landmark',
+    'shop_order': 'fa-bag-shopping',
+    'booking': 'fa-ticket',
+    'free_claim': 'fa-gift',
+    'form_purchase': 'fa-file-invoice',
+    'equipment': 'fa-screwdriver-wrench',
+    'cbt': 'fa-brain',
+    'resource': 'fa-folder-open',
+}
+
+HOME_PAYMENT_TONES = {
+    'pending': 'gold', 'paid': 'green', 'refunded': 'red', 'waived': 'blue',
+}
+HOME_TUTORIAL_TONES = {
+    'enrolled': 'blue', 'completed': 'green', 'cancelled': 'gray',
+}
+HOME_ISLAM_TONES = {
+    'active': 'green', 'completed': 'blue', 'paused': 'gold',
+}
+
+HOME_FALLBACK_VISUALS = (
+    ('/static/images/hero/desktop/Welcome_to_NAMETS_1789562990.webp',
+     'Welcome to NAMETS', 'A community built on knowledge, worship and service.', 'Community'),
+    ('/static/images/hero/desktop/246f21d4a5144172870fb3587b57dc11.webp',
+     'Learning together', 'Tutorials, Islamiyya and Islam Center programmes.', 'Learning'),
+    ('/static/images/hero/desktop/607cc7b849df49528a4bb8622f8ca2e4.webp',
+     'Moments at NAMETS', 'Programmes, events and gatherings across the association.', 'Highlights'),
+)
+
+
+def _home_can(user, permission):
+    """True when a user holds a permission directly, via a group, or via an
+    active office. Superusers always pass. Keeps the home dashboard aligned
+    with the API/workspace permission rules."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'is_superuser', False):
+        return True
+    try:
+        if user.has_perm(permission):
+            return True
+    except Exception:
+        pass
+    try:
+        app_label, codename = permission.split('.', 1)
+    except ValueError:
+        return False
+    return OfficeAssignment.objects.filter(
+        user=user, is_active=True,
+        office__permissions__codename=codename,
+        office__permissions__content_type__app_label=app_label,
+    ).exists()
+
+
+def _home_url(name, *args, default='#'):
+    try:
+        return reverse(name, args=args) if args else reverse(name)
+    except Exception:
+        return default
+
+
+def _home_display_name(user):
+    if not user:
+        return 'Member'
+    return (user.get_full_name() or '').strip() or user.email or 'Member'
+
+
+def _home_initials(user):
+    name = _home_display_name(user)
+    parts = [p for p in name.replace('@', ' ').split() if p]
+    if not parts:
+        return '?'
+    return ''.join(p[0].upper() for p in parts[:2])
+
+
+def _home_image_url(field):
+    """Resolve a Cloudinary/ImageField URL, preferring committed local static
+    copies when present (keeps proof/demo media working offline)."""
+    name = getattr(field, 'name', '') or getattr(field, 'public_id', '') or ''
+    if not name and field:
         try:
-            from django.apps import apps as _apps
-            model = _apps.get_model(*model_label.split('.'))
-            return model.objects.filter(**filters).count() if filters else model.count()
+            candidate = str(field)
+            if candidate and not candidate.startswith(('http://', 'https://')):
+                name = candidate
         except Exception:
-            try:
-                from django.apps import apps as _apps
-                return _apps.get_model(*model_label.split('.')).objects.count()
-            except Exception:
-                return 0
+            name = ''
+    if name:
+        if name.startswith('/static/'):
+            return name
+        base = os.path.basename(name)
+        base_names = [base]
+        try:
+            fmt = getattr(field, 'format', None)
+            if fmt and '.' not in base:
+                base_names.append(f'{base}.{fmt}')
+        except Exception:
+            pass
+        for sub in ('hero/desktop', 'hero/mobile', 'gallery', 'events', 'announcements', 'profiles'):
+            for candidate_base in base_names:
+                candidate = os.path.join(settings.BASE_DIR, 'static', 'images', *sub.split('/'), candidate_base)
+                if os.path.exists(candidate):
+                    return f'/static/images/{sub}/{candidate_base}'
+    try:
+        return field.url or ''
+    except Exception:
+        return ''
 
+
+def _home_ago(value):
+    if not value:
+        return ''
+    try:
+        return f"{timesince(value).split(',')[0]} ago"
+    except Exception:
+        return ''
+
+
+def _build_home_overview(request, office=None, assignment=None):
+    """Assemble the executive home context. Every queried model and link is
+    gated by a Django/office permission (or superuser); notification, message,
+    task and learning previews are always scoped to ``request.user`` unless an
+    admin permission explicitly grants organisation-wide visibility."""
     from django.contrib.auth import get_user_model
     User = get_user_model()
+
+    user = request.user
+    now = timezone.now()
+    overview = {}
+
+    # ------------------------------------------------------------------ profile
+    offices = [
+        a.display_label or a.office.name
+        for a in user.office_assignments.filter(is_active=True).select_related('office')
+    ]
+    primary_office = None
+    if assignment is not None:
+        primary_office = assignment.display_label or assignment.office.name
+    elif office is not None:
+        primary_office = office.name
+    missing_profile = []
+    for field, label in (
+        ('department', 'Department'), ('level', 'Level'), ('gender', 'Gender'),
+        ('matric_number', 'Matric number'), ('phone_number', 'Phone'),
+    ):
+        if not getattr(user, field, None):
+            missing_profile.append(label)
+    avatar_url = ''
+    pic = getattr(user, 'profile_picture', None)
+    if pic and getattr(pic, 'name', ''):
+        try:
+            avatar_url = pic.url or ''
+        except Exception:
+            avatar_url = ''
+    overview['profile'] = {
+        'name': _home_display_name(user),
+        'initials': _home_initials(user),
+        'email': user.email,
+        'avatar_url': avatar_url,
+        'kind_label': user.get_kind_display() if hasattr(user, 'get_kind_display') else 'Member',
+        'primary_office': primary_office,
+        'offices': offices,
+        'department': user.department.name if getattr(user, 'department', None) else '',
+        'level': getattr(user, 'level', '') or '',
+        'matric_number': getattr(user, 'matric_number', '') or '',
+        'phone_number': getattr(user, 'phone_number', '') or '',
+        'completion': getattr(user, 'profile_completion_percentage', 0) or 0,
+        'missing': missing_profile,
+        'joined_label': user.date_joined.strftime('%b %Y') if getattr(user, 'date_joined', None) else '',
+        'is_superuser': bool(getattr(user, 'is_superuser', False)),
+        'profile_url': _home_url('accounts:profile_update', default='/accounts/profile/'),
+        'settings_url': _home_url('dashboards:settings', default='/dashboard/settings/'),
+    }
+
+    # ---------------------------------------------------------- capability flags
+    can_view_users = _home_can(user, 'accounts.view_user') or _home_can(user, 'ict.view_user')
+    can_view_announcements = _home_can(user, 'communications.view_announcement')
+    can_view_events = _home_can(user, 'events.view_event')
+    can_view_gallery = _home_can(user, 'gallery.view_gallery')
+    can_view_tutorial_enrollments = _home_can(user, 'academics.view_tutorialenrollment')
+    can_view_islamiyya = _home_can(user, 'academics.view_islamiyyaregistration')
+    can_view_islam_learners = any(_home_can(user, p) for p in (
+        'islamcenter.view_enrollment', 'islamcenter.change_islammodule',
+        'islamcenter.change_islamunit',
+    ))
+    can_view_lessons = any(_home_can(user, p) for p in (
+        'islamcenter.view_islamunit', 'islamcenter.change_islamunit',
+        'islamcenter.change_islammodule',
+    ))
+    can_use_memos = False
+    memo_counts = {}
     try:
-        from islamcenter.models import IslamUnit
-        islam_total = IslamUnit.objects.count()
-        islam_pub = IslamUnit.objects.filter(is_published=True).count()
+        from memos.services import can_use_memos as _memos_allowed, memo_counts as _memo_counts
+        can_use_memos = bool(_memos_allowed(user))
+        if can_use_memos:
+            memo_counts = _memo_counts(user) or {}
     except Exception:
-        islam_total = islam_pub = 0
-    data = {
-        'applications': {
-            'labels': ['Tutor', 'Membership', 'Islamiyya'],
-            'data': [
-                _count('community.TutorApplication', status='pending'),
-                _count('community.MembershipApplication', status='pending'),
-                _count('academics.IslamiyyaRegistration', status='pending'),
-            ],
-        },
-        'islam': {'labels': ['Published lessons', 'Draft lessons'],
-                  'data': [islam_pub, max(0, islam_total - islam_pub)]},
-        'members': {
+        can_use_memos = False
+
+    # -------------------------------------------------- notifications (own only)
+    notif_base = Notification.objects.filter(recipient=user)
+    unread_notifications = notif_base.filter(is_read=False).count()
+    try:
+        from api.api import _notification_link
+    except Exception:
+        _notification_link = None
+    notifications_preview = []
+    for n in notif_base.order_by('-created_at')[:5]:
+        try:
+            link = _notification_link(n) if _notification_link else (n.admin_link or _home_url('dashboards:notifications'))
+        except Exception:
+            link = _home_url('dashboards:notifications', default='/dashboard/notifications/')
+        notifications_preview.append({
+            'id': n.pk,
+            'title': n.title,
+            'message': n.message or '',
+            'link': link or _home_url('dashboards:notifications', default='/dashboard/notifications/'),
+            'is_read': n.is_read,
+            'icon': HOME_NOTIFICATION_ICONS.get(n.notification_type, 'fa-bell'),
+            'tone': n.color_class or 'gray',
+            'time_label': _home_ago(n.created_at),
+        })
+
+    # ----------------------------------------------------- messages (own threads)
+    messages_preview = []
+    unread_messages = 0
+    try:
+        from messaging.models import Conversation
+        from messaging.api import _serialize_thread, _unread_for
+        conversations = list(
+            Conversation.objects.filter(participants__user=user).distinct()
+            .order_by('-last_message_at', '-updated_at')[:6]
+        )
+        for idx, conv in enumerate(conversations):
+            serialized = _serialize_thread(conv, user)
+            last = serialized.get('last_message') or {}
+            title = serialized.get('title') or 'Conversation'
+            parts = [p for p in title.replace('@', ' ').split() if p]
+            initials = ''.join(p[0].upper() for p in parts[:2]) or '?'
+            preview_body = last.get('body') or 'No messages yet.'
+            preview_body = ' '.join(preview_body.split()).replace('📎', '').strip() or 'Attachment'
+            messages_preview.append({
+                'id': conv.pk,
+                'title': title,
+                'subtitle': serialized.get('subtitle') or '',
+                'initials': initials,
+                'preview': preview_body[:110] + ('…' if len(preview_body) > 110 else ''),
+                'sender_name': last.get('sender_name') or '',
+                'time_label': _home_ago(conv.last_message_at or conv.updated_at),
+                'unread_count': serialized.get('unread_count') or 0,
+                'has_attachments': bool(last.get('has_attachments')),
+                'url': f"{_home_url('dashboards:messages', default='/dashboard/messages/')}?thread={conv.pk}",
+            })
+        all_convs = Conversation.objects.filter(participants__user=user).distinct()
+        for conv in all_convs:
+            unread_messages += _unread_for(conv, user)
+    except Exception:
+        unread_messages = 0
+
+    # ---------------------------------------------------------- tasks (own/office)
+    task_counts = {'pending': 0, 'in_progress': 0, 'completed': 0, 'cancelled': 0}
+    my_open_tasks = 0
+    my_overdue_tasks = 0
+    try:
+        from governance.models import Task
+        my_tasks_qs = Task.for_user(user, include_office=True)
+        counts = my_tasks_qs.aggregate(
+            pending=Count('id', filter=Q(status='pending')),
+            in_progress=Count('id', filter=Q(status='in_progress')),
+            completed=Count('id', filter=Q(status='completed')),
+            cancelled=Count('id', filter=Q(status='cancelled')),
+        )
+        task_counts.update({k: (v or 0) for k, v in counts.items()})
+        my_open_tasks = task_counts['pending'] + task_counts['in_progress']
+        my_overdue_tasks = my_tasks_qs.filter(
+            status__in=['pending', 'in_progress'],
+            deadline__lt=now, deadline__isnull=False,
+        ).count()
+    except Exception:
+        my_tasks_qs = None
+
+    # -------------------------------------------------------------- stats cards
+    stats_cards = [
+        {'label': 'Unread alerts', 'value': unread_notifications, 'icon': 'fa-bell',
+         'tone': 'gold', 'url': _home_url('dashboards:notifications', default='/dashboard/notifications/'),
+         'hint': 'Notifications'},
+        {'label': 'Unread messages', 'value': unread_messages, 'icon': 'fa-comment-dots',
+         'tone': 'blue', 'url': _home_url('dashboards:messages', default='/dashboard/messages/'),
+         'hint': 'Conversations'},
+        {'label': 'My open tasks', 'value': my_open_tasks, 'icon': 'fa-list-check',
+         'tone': 'green', 'url': _home_url('dashboards:tasks', default='/dashboard/tasks/'),
+         'hint': 'Tasks desk'},
+        {'label': 'Overdue tasks', 'value': my_overdue_tasks, 'icon': 'fa-clock',
+         'tone': 'red' if my_overdue_tasks else 'gray',
+         'url': _home_url('dashboards:tasks', default='/dashboard/tasks/'),
+         'hint': 'Needs attention'},
+    ]
+    if can_use_memos:
+        stats_cards.append({
+            'label': 'Memos to approve', 'value': memo_counts.get('approvals_pending', 0),
+            'icon': 'fa-file-signature', 'tone': 'purple',
+            'url': _home_url('dashboards:memos', default='/dashboard/memos/'), 'hint': 'Memos',
+        })
+    if can_view_users:
+        stats_cards.append({
+            'label': 'Users', 'value': User.objects.filter(is_active=True).count(),
+            'icon': 'fa-users', 'tone': 'purple',
+            'url': _home_url('ict:user_list', default='/ict/users/'), 'hint': 'All accounts',
+        })
+    if can_view_tutorial_enrollments:
+        stats_cards.append({
+            'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count(),
+            'icon': 'fa-graduation-cap', 'tone': 'green',
+            'url': _home_url('academics:admin_course_list', default='/academics/admin/courses/'),
+            'hint': 'All learners',
+        })
+    if can_view_islamiyya:
+        stats_cards.append({
+            'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count(),
+            'icon': 'fa-book-quran', 'tone': 'orange',
+            'url': _home_url('academics:admin_islamiyya_registration_list', default='/academics/admin/islamiyya/'),
+            'hint': 'Registrations',
+        })
+    if can_view_islam_learners:
+        try:
+            from islamcenter.models import Enrollment
+            islam_learners = Enrollment.objects.values('user_id').distinct().count()
+        except Exception:
+            islam_learners = 0
+        stats_cards.append({
+            'label': 'Islam Center learners', 'value': islam_learners,
+            'icon': 'fa-mosque', 'tone': 'teal',
+            'url': _home_url('dashboards:islam_studio', default='/dashboard/islam-studio/'),
+            'hint': 'Enrolled paths',
+        })
+    if can_view_announcements:
+        stats_cards.append({
+            'label': 'Announcements', 'value': Announcement.objects.filter(is_active=True).count(),
+            'icon': 'fa-bullhorn', 'tone': 'blue',
+            'url': _home_url('communications:announcement_admin_list', default='/communications/admin/announcements/'),
+            'hint': 'Active notices',
+        })
+    if can_view_events:
+        stats_cards.append({
+            'label': 'Upcoming events', 'value': Event.objects.filter(is_active=True, start_datetime__gte=now).count(),
+            'icon': 'fa-calendar-days', 'tone': 'orange',
+            'url': _home_url('events:event_admin_list', default='/events/admin/'),
+            'hint': 'On the calendar',
+        })
+    if can_view_gallery:
+        stats_cards.append({
+            'label': 'Galleries', 'value': Gallery.objects.count(),
+            'icon': 'fa-images', 'tone': 'teal',
+            'url': _home_url('gallery:admin_gallery_list', default='/gallery/admin/'),
+            'hint': 'Photo albums',
+        })
+    overview['stats_cards'] = stats_cards
+
+    # ------------------------------------------------------------------- charts
+    charts = [{
+        'key': 'my_tasks',
+        'title': 'My tasks',
+        'subtitle': 'Assigned to you or your office',
+        'type': 'bar',
+        'labels': ['Pending', 'In progress', 'Completed', 'Cancelled'],
+        'data': [task_counts['pending'], task_counts['in_progress'],
+                 task_counts['completed'], task_counts['cancelled']],
+    }]
+    if can_view_users:
+        charts.append({
+            'key': 'members',
+            'title': 'Members by kind',
+            'subtitle': 'Active accounts across NAMETS',
+            'type': 'doughnut',
             'labels': ['Students', 'Executives', 'Tutors', 'Alumni'],
             'data': [
-                User.objects.filter(kind='student').count(),
-                User.objects.filter(kind='exco').count(),
-                User.objects.filter(kind='tutor').count(),
-                User.objects.filter(kind='alumni').count(),
+                User.objects.filter(is_active=True, kind='student').count(),
+                User.objects.filter(is_active=True, kind='exco').count(),
+                User.objects.filter(is_active=True, kind='tutor').count(),
+                User.objects.filter(is_active=True, kind='alumni').count(),
             ],
-        },
+        })
+    app_labels, app_data = [], []
+    if _home_can(user, 'community.view_tutorapplication'):
+        app_labels.append('Tutor apps')
+        app_data.append(TutorApplication.objects.filter(is_processed=False).count())
+    if _home_can(user, 'community.view_membershipapplication'):
+        app_labels.append('Membership')
+        app_data.append(MembershipApplication.objects.filter(is_processed=False).count())
+    if can_view_islamiyya:
+        app_labels.append('Islamiyya')
+        app_data.append(IslamiyyaRegistration.objects.filter(payment_status='pending').count())
+    if app_labels:
+        charts.append({
+            'key': 'applications',
+            'title': 'Applications awaiting review',
+            'subtitle': 'Pending tutor, membership and Islamiyya registrations',
+            'type': 'bar',
+            'labels': app_labels,
+            'data': app_data,
+        })
+    learn_labels, learn_data = [], []
+    if can_view_tutorial_enrollments:
+        learn_labels += ['Tutorial · Enrolled', 'Tutorial · Completed', 'Tutorial · Cancelled']
+        learn_data += [
+            TutorialEnrollment.objects.filter(status='enrolled').count(),
+            TutorialEnrollment.objects.filter(status='completed').count(),
+            TutorialEnrollment.objects.filter(status='cancelled').count(),
+        ]
+    if can_view_islamiyya:
+        learn_labels += ['Islamiyya · Pending', 'Islamiyya · Paid']
+        learn_data += [
+            IslamiyyaRegistration.objects.filter(payment_status='pending').count(),
+            IslamiyyaRegistration.objects.filter(payment_status='paid').count(),
+        ]
+    if can_view_islam_learners:
+        try:
+            from islamcenter.models import Enrollment
+            learn_labels += ['Islam Center · Active', 'Islam Center · Completed']
+            learn_data += [
+                Enrollment.objects.filter(status='active').count(),
+                Enrollment.objects.filter(status='completed').count(),
+            ]
+        except Exception:
+            pass
+    if learn_labels:
+        charts.append({
+            'key': 'learning',
+            'title': 'Learning registrations',
+            'subtitle': 'Tutorial, Islamiyya and Islam Center progress',
+            'type': 'bar',
+            'horizontal': True,
+            'labels': learn_labels,
+            'data': learn_data,
+        })
+    if can_view_lessons:
+        try:
+            from islamcenter.models import IslamUnit, LearningPath
+            charts.append({
+                'key': 'lessons',
+                'title': 'Islam Center library',
+                'subtitle': 'Published lessons and learning paths',
+                'type': 'bar',
+                'labels': ['Published lessons', 'Draft lessons', 'Learning paths'],
+                'data': [
+                    IslamUnit.objects.filter(is_published=True).count(),
+                    IslamUnit.objects.filter(is_published=False).count(),
+                    LearningPath.objects.filter(is_published=True).count(),
+                ],
+            })
+        except Exception:
+            pass
+    overview['charts'] = charts
+
+    # ------------------------------------------------------------------ visuals
+    visuals = []
+    seen_urls = set()
+    visual_sources = set()
+
+    def add_visual(title, subtitle, url, link, tag, tone):
+        if not url or url in seen_urls or len(visuals) >= 6:
+            return
+        seen_urls.add(url)
+        visuals.append({
+            'title': title or 'NAMETS', 'subtitle': subtitle or '',
+            'image': url, 'link': link or '#', 'tag': tag, 'tone': tone,
+        })
+
+    if can_view_gallery:
+        try:
+            for gal in Gallery.objects.order_by('-date', '-created_at')[:3]:
+                cover = _home_image_url(gal.cover_image)
+                if cover:
+                    visual_sources.add('gallery')
+                    add_visual(gal.title, gal.description or 'Gallery', cover,
+                               _home_url('gallery:detail', gal.pk, default='/gallery/'),
+                               'Gallery', 'teal')
+                for img in gal.images.all()[:2]:
+                    url = _home_image_url(img.image)
+                    if url:
+                        visual_sources.add('gallery')
+                        add_visual(img.caption or gal.title, gal.title, url,
+                                   _home_url('gallery:detail', gal.pk, default='/gallery/'),
+                                   'Gallery', 'teal')
+        except Exception:
+            pass
+    if can_view_events:
+        try:
+            events_with_media = Event.objects.filter(is_active=True, start_datetime__gte=now).order_by('start_datetime')[:8]
+            for ev in events_with_media:
+                url = _home_image_url(ev.image)
+                if url:
+                    visual_sources.add('events')
+                    add_visual(ev.title, ev.location or 'Upcoming event', url,
+                               _home_url('events:detail', ev.slug, default='/events/'),
+                               'Event', 'blue')
+        except Exception:
+            pass
+    if can_view_announcements:
+        try:
+            anns = Announcement.objects.filter(is_active=True).order_by('-publish_at')[:8]
+            for ann in anns:
+                url = _home_image_url(ann.image)
+                if url:
+                    visual_sources.add('announcements')
+                    add_visual(ann.title, 'Announcement', url,
+                               _home_url('communications:announcement_detail', ann.slug, default='/announcements/'),
+                               'Announcement', 'gold')
+        except Exception:
+            pass
+    if len(visuals) < 6:
+        try:
+            from core.models import HeroSlide
+            for slide in HeroSlide.active()[:6]:
+                url = slide.desktop_url
+                link = ''
+                if getattr(slide, 'primary_button_url', ''):
+                    link = slide.primary_button_url
+                elif getattr(slide, 'secondary_button_url', ''):
+                    link = slide.secondary_button_url
+                add_visual(
+                    slide.title or 'NAMETS Community',
+                    slide.subtitle or 'Knowledge, worship and service together.',
+                    url, link if link else '/', 'Featured', 'green',
+                )
+        except Exception:
+            pass
+    for url, title, subtitle, tag in HOME_FALLBACK_VISUALS:
+        if len(visuals) >= 6:
+            break
+        add_visual(title, subtitle, url, '/', tag, 'green')
+    overview['visuals'] = visuals
+    overview['visuals_personalised'] = bool(visual_sources)
+
+    # ------------------------------------------------------- notifications/messages
+    overview['notifications'] = notifications_preview
+    overview['unread_notifications'] = unread_notifications
+    overview['messages'] = messages_preview
+    overview['unread_messages'] = unread_messages
+
+    # ------------------------------------------------------------------ learning
+    learning_rows = []
+    try:
+        if can_view_tutorial_enrollments:
+            t_rows = TutorialEnrollment.objects.select_related('user', 'course').order_by('-created_at')[:28]
+        else:
+            t_rows = TutorialEnrollment.objects.select_related('user', 'course').filter(user=user).order_by('-created_at')[:10]
+        for e in t_rows:
+            learning_rows.append({
+                'kind': 'Tutorial', 'icon': 'fa-graduation-cap', 'tone': 'green',
+                'name': _home_display_name(e.user) if can_view_tutorial_enrollments else _home_display_name(user),
+                'detail': e.course.name if getattr(e, 'course', None) else 'Tutorial course',
+                'status': e.get_status_display(),
+                'status_tone': HOME_TUTORIAL_TONES.get(e.status, 'gray'),
+                'date_label': e.created_at.strftime('%b %d, %Y') if e.created_at else '',
+                'sort': e.created_at.timestamp() if e.created_at else 0,
+                'url': _home_url('academics:admin_course_list', default='/academics/admin/courses/')
+                       if can_view_tutorial_enrollments else _home_url('academics:tutorial_list', default='/academics/tutorials/'),
+            })
+        if can_view_islamiyya:
+            i_rows = IslamiyyaRegistration.objects.all().order_by('-submitted_at')[:28]
+        else:
+            i_rows = IslamiyyaRegistration.objects.filter(email__iexact=user.email).order_by('-submitted_at')[:10]
+        for reg in i_rows:
+            learning_rows.append({
+                'kind': 'Islamiyya', 'icon': 'fa-book-quran', 'tone': 'orange',
+                'name': reg.name,
+                'detail': reg.get_level_display() if hasattr(reg, 'get_level_display') else (reg.level or 'Islamiyya'),
+                'status': reg.get_payment_status_display(),
+                'status_tone': HOME_PAYMENT_TONES.get(reg.payment_status, 'gray'),
+                'date_label': reg.submitted_at.strftime('%b %d, %Y') if reg.submitted_at else '',
+                'sort': reg.submitted_at.timestamp() if reg.submitted_at else 0,
+                'url': _home_url('academics:admin_islamiyya_registration_list', default='/academics/admin/islamiyya/')
+                       if can_view_islamiyya else _home_url('academics:islamia_list', default='/academics/islamiyya/'),
+            })
+        from islamcenter.models import Enrollment
+        if can_view_islam_learners:
+            enr_rows = Enrollment.objects.select_related('user', 'path').order_by('-started_at')[:28]
+        else:
+            enr_rows = Enrollment.objects.select_related('user', 'path').filter(user=user).order_by('-started_at')[:10]
+        for enr in enr_rows:
+            learning_rows.append({
+                'kind': 'Islam Center', 'icon': 'fa-mosque', 'tone': 'teal',
+                'name': _home_display_name(enr.user) if can_view_islam_learners else _home_display_name(user),
+                'detail': enr.path.title if getattr(enr, 'path', None) else 'Learning path',
+                'status': enr.get_status_display(),
+                'status_tone': HOME_ISLAM_TONES.get(enr.status, 'gray'),
+                'date_label': enr.started_at.strftime('%b %d, %Y') if enr.started_at else '',
+                'sort': enr.started_at.timestamp() if enr.started_at else 0,
+                'url': _home_url('dashboards:islam_studio', default='/dashboard/islam-studio/')
+                       if can_view_islam_learners else '/app/islam/',
+            })
+    except Exception:
+        pass
+    learning_rows.sort(key=lambda r: r.get('sort') or 0, reverse=True)
+    learning_admin = bool(can_view_tutorial_enrollments or can_view_islamiyya or can_view_islam_learners)
+    learning_full = bool(can_view_tutorial_enrollments and can_view_islamiyya and can_view_islam_learners)
+    learning_scope = ('Across all members' if learning_full
+                      else 'Permitted records' if learning_admin
+                      else 'Your registrations')
+    learning_chips = []
+    if can_view_tutorial_enrollments:
+        learning_chips.append({'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count()})
+    if can_view_islamiyya:
+        learning_chips.append({'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count()})
+    if can_view_islam_learners:
+        try:
+            from islamcenter.models import Enrollment
+            learning_chips.append({
+                'label': 'Islam Center learners',
+                'value': Enrollment.objects.values('user_id').distinct().count(),
+            })
+        except Exception:
+            pass
+    if not learning_admin:
+        own_counts = {}
+        for row in learning_rows:
+            own_counts[row['kind']] = own_counts.get(row['kind'], 0) + 1
+        for label, key in (('Tutorial', 'Tutorial'), ('Islamiyya', 'Islamiyya'), ('Islam Center', 'Islam Center')):
+            if key in own_counts:
+                learning_chips.append({'label': label, 'value': own_counts[key]})
+    overview['learning'] = {
+        'visible': learning_admin or bool(learning_rows),
+        'admin': learning_admin,
+        'scope_label': learning_scope,
+        'rows': learning_rows[:7],
+        'chips': learning_chips,
+        'total_rows': len(learning_rows),
+        'islam_studio_url': _home_url('dashboards:islam_studio', default='/dashboard/islam-studio/')
+        if can_view_islam_learners else '/app/islam/',
     }
-    return _json.dumps(data)
+
+    # --------------------------------------------------- events & announcements
+    upcoming_events = []
+    if can_view_events:
+        try:
+            upcoming_events = list(
+                Event.objects.filter(is_active=True, start_datetime__gte=now)
+                .order_by('start_datetime')[:4]
+            )
+        except Exception:
+            upcoming_events = []
+    recent_announcements = []
+    if can_view_announcements:
+        try:
+            recent_announcements = list(
+                Announcement.objects.filter(is_active=True)
+                .filter(Q(expire_at__isnull=True) | Q(expire_at__gte=now))
+                .order_by('-publish_at')[:4]
+            )
+        except Exception:
+            recent_announcements = []
+    overview['upcoming_events'] = upcoming_events
+    overview['recent_announcements'] = recent_announcements
+    overview['can_view_announcements'] = can_view_announcements
+    overview['can_view_events'] = can_view_events
+
+    # --------------------------------------------------------- recent activity
+    can_view_activity = bool(
+        getattr(user, 'is_superuser', False)
+        or _home_can(user, 'governance.view_auditlog')
+        or _home_can(user, 'namets_notifications.view_activitylog')
+    )
+    recent_activity = []
+    if can_view_activity:
+        try:
+            from namets_notifications.models import ActivityLog
+            recent_activity = list(ActivityLog.objects.select_related('user').order_by('-timestamp')[:6])
+        except Exception:
+            recent_activity = []
+    overview['can_view_activity'] = can_view_activity
+    overview['recent_activity'] = recent_activity
+
+    # ------------------------------------------------------------- exported urls
+    overview['urls'] = {
+        'notifications': _home_url('dashboards:notifications', default='/dashboard/notifications/'),
+        'messages': _home_url('dashboards:messages', default='/dashboard/messages/'),
+        'tasks': _home_url('dashboards:tasks', default='/dashboard/tasks/'),
+        'memos': _home_url('dashboards:memos', default='/dashboard/memos/'),
+    }
+    return overview
 
 
 def _render_office_dashboard(request, assignment):
@@ -467,8 +1130,7 @@ def _render_office_dashboard(request, assignment):
     office_task_stats = _get_office_task_stats(office)
     office_tasks = _get_office_tasks(office, limit=15)
 
-    from namets_notifications.models import ActivityLog
-    recent_activity = ActivityLog.objects.select_related('user').order_by('-timestamp')[:10]
+    overview = _build_home_overview(request, office=office, assignment=assignment)
 
     context = {
         'assignment': assignment,
@@ -478,15 +1140,13 @@ def _render_office_dashboard(request, assignment):
         'can_manage_permissions': can_manage_permissions,
         'kpi_stats': kpi_stats,
         'stats': mini_stats,
-        'recent_activity': recent_activity,
         'office': office,
-        # NEW:
         'office_task_stats': office_task_stats,
         'office_tasks': office_tasks,
-        'chart_data': _portal_chart_data(),
     }
-
+    context.update(overview)
     return render(request, 'dashboards/office_dashboard.html', context)
+
 
 # ============================================================
 #  MAIN DASHBOARD VIEW
@@ -506,17 +1166,19 @@ def dashboard(request):
         }
         widgets = widgets_for_permissions(permission_codenames)
         kpi_stats = _get_kpi_stats(request.user)
-        mini_stats = []
-        return render(request, 'dashboards/office_dashboard.html', {
+        overview = _build_home_overview(request)
+        context = {
             'assignment': None,
             'all_assignments': [],
             'greeting_title': None,
             'widgets': widgets,
             'can_manage_permissions': False,
             'kpi_stats': kpi_stats,
-            'stats': mini_stats,
-            'chart_data': _portal_chart_data(),
-        })
+            'stats': [],
+            'office': None,
+        }
+        context.update(overview)
+        return render(request, 'dashboards/office_dashboard.html', context)
 
     active_office_id = request.session.get('active_office_id')
     if assignments.count() == 1:

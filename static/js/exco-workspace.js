@@ -3311,8 +3311,128 @@
   }
 
   /* ====================================================================== */
+  /*  EXECUTIVE HOME                                                        */
+  /* ====================================================================== */
+  function initHome(root) {
+    var dataEl = root.querySelector('#homeChartsData');
+    var configs = [];
+    if (dataEl) {
+      try { configs = JSON.parse(dataEl.textContent || '[]') || []; } catch (e) { configs = []; }
+    }
+    if (!configs.length || typeof Chart === 'undefined') return;
+    var instances = [];
+
+    function cssVar(name, fallback) {
+      try {
+        var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+      } catch (e) { return fallback; }
+    }
+    function palette() {
+      return [
+        cssVar('--xw-gold', '#C8A951'),
+        cssVar('--xw-accent-600', '#166e4e'),
+        '#3b82c4', '#8a6d1a', '#6b4ba3', '#c05621', '#b43a55', '#0d7a72'
+      ];
+    }
+    function destroyCharts() {
+      instances.forEach(function (c) { try { c.destroy(); } catch (e) {} });
+      instances = [];
+    }
+    function renderCharts() {
+      destroyCharts();
+      var muted = cssVar('--xw-muted', '#74857b');
+      var text = cssVar('--xw-text-2', '#46564d');
+      var border = cssVar('--xw-border', 'rgba(15,61,46,.10)');
+      var surface = cssVar('--xw-surface', '#ffffff');
+      try {
+        Chart.defaults.color = muted;
+        Chart.defaults.font.family = cssVar('--xw-font', "'Inter', sans-serif");
+      } catch (e) {}
+      configs.forEach(function (cfg) {
+        var canvas = root.querySelector('#homeChart-' + cfg.key);
+        if (!canvas) return;
+        var isDoughnut = cfg.type === 'doughnut';
+        var colors = palette();
+        var values = Array.isArray(cfg.data) ? cfg.data : [];
+        var dataset = {
+          data: values,
+          backgroundColor: values.map(function (_, i) { return colors[i % colors.length]; }),
+          borderColor: isDoughnut ? surface : 'transparent',
+          borderWidth: isDoughnut ? 2 : 0,
+          borderRadius: isDoughnut ? 0 : 7,
+          maxBarThickness: 30,
+          hoverOffset: 4
+        };
+        var legend = isDoughnut ? {
+          display: true, position: 'bottom',
+          labels: {
+            boxWidth: 9, boxHeight: 9, usePointStyle: true, pointStyle: 'circle',
+            padding: 12, color: text, font: { size: 10, weight: '600' }
+          }
+        } : { display: false };
+        var options = {
+          responsive: true, maintainAspectRatio: false,
+          cutout: isDoughnut ? '62%' : undefined,
+          indexAxis: cfg.horizontal ? 'y' : 'x',
+          layout: { padding: { top: 2, right: 4, bottom: 0, left: 0 } },
+          plugins: {
+            legend: legend,
+            tooltip: {
+              padding: 9, cornerRadius: 10, displayColors: isDoughnut,
+              backgroundColor: 'rgba(12,30,22,.92)'
+            }
+          },
+          scales: isDoughnut ? {} : {
+            x: {
+              beginAtZero: true, border: { display: false },
+              grid: { color: border, drawTicks: false },
+              ticks: { precision: 0, color: muted, font: { size: 10, weight: '600' }, maxRotation: 0, autoSkip: cfg.horizontal }
+            },
+            y: {
+              beginAtZero: true, border: { display: false },
+              grid: { color: border, drawTicks: false },
+              ticks: { precision: 0, color: muted, font: { size: 10, weight: '600' }, autoSkip: !cfg.horizontal }
+            }
+          }
+        };
+        try {
+          instances.push(new Chart(canvas, {
+            type: cfg.type || 'bar',
+            data: { labels: cfg.labels || [], datasets: [dataset] },
+            options: options
+          }));
+        } catch (e) {}
+      });
+    }
+
+    renderCharts();
+    var observer = null;
+    if (typeof MutationObserver !== 'undefined') {
+      observer = new MutationObserver(function (list) {
+        for (var i = 0; i < list.length; i++) {
+          var attr = list[i].attributeName;
+          if (attr === 'data-theme' || attr === 'data-accent' || attr === 'data-gold' || attr === 'data-density') {
+            renderCharts();
+            return;
+          }
+        }
+      });
+      observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-theme', 'data-accent', 'data-gold', 'data-density']
+      });
+    }
+    XW.onCleanup(function () {
+      if (observer) { try { observer.disconnect(); } catch (e) {} }
+      destroyCharts();
+    });
+  }
+
+  /* ====================================================================== */
   /*  PAGE REGISTRY                                                         */
   /* ====================================================================== */
+  XW.registerPage('home', initHome);
   XW.registerPage('messages', initMessages);
   XW.registerPage('tasks', initTasks);
   XW.registerPage('memos', initMemos);
