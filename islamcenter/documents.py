@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import io
+import math
 from datetime import date, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -34,8 +35,19 @@ def _ensure_fonts():
         return
     base = Path(settings.BASE_DIR) / 'static' / 'fonts'
     registered = set(pdfmetrics.getRegisteredFontNames())
-    for name, filename in (('Amiri', 'Amiri-Regular.ttf'),
-                           ('Amiri-Bold', 'Amiri-Bold.ttf')):
+    fonts = (
+        ('Amiri', 'Amiri-Regular.ttf'),
+        ('Amiri-Bold', 'Amiri-Bold.ttf'),
+        ('PlayfairDisplay', 'PlayfairDisplay-SemiBold.ttf'),
+        ('PlayfairDisplay-Bold', 'PlayfairDisplay-Bold.ttf'),
+        ('PlayfairDisplay-Italic', 'PlayfairDisplay-Italic.ttf'),
+        ('PlayfairDisplay-BoldItalic', 'PlayfairDisplay-BoldItalic.ttf'),
+        ('CormorantGaramond', 'CormorantGaramond-Medium.ttf'),
+        ('CormorantGaramond-SemiBold', 'CormorantGaramond-SemiBold.ttf'),
+        ('CormorantGaramond-Italic', 'CormorantGaramond-Italic.ttf'),
+        ('CormorantGaramond-SemiBoldItalic', 'CormorantGaramond-SemiBoldItalic.ttf'),
+    )
+    for name, filename in fonts:
         path = base / filename
         if name not in registered and path.exists():
             try:
@@ -113,36 +125,82 @@ def _paper_rgb(paper_hex):
     return tuple(max(0, min(255, int(round(v * 255)))) for v in (r, g, b))
 
 
-def _prepared_reader(png_bytes, paper_hex, opacity=1.0):  # noqa: F811
+def _prepared_reader(png_bytes, paper_hex, opacity=1.0, lighten=False):  # noqa: F811
+    """Return a transparent PNG ImageReader (optionally fading its alpha).
+
+    Keeping real alpha transparency is what lets the NAMETS / MSSN crests sit
+    over frames and watermarks without painting an opaque white box. For
+    signatures printed on dark paper the ink can be lightened so it stays
+    legible.
+    """
     if not png_bytes:
         return None
     try:
         img = Image.open(io.BytesIO(png_bytes)).convert('RGBA')
     except Exception:
         return None
-    bg = Image.new('RGB', img.size, _paper_rgb(paper_hex)).convert('RGBA')
+    if lighten:
+        alpha = img.getchannel('A')
+        img = Image.new('RGBA', img.size, (242, 233, 212, 255))
+        img.putalpha(alpha)
     if opacity < 1.0:
         alpha = img.getchannel('A').point(lambda p: int(p * opacity))
         img.putalpha(alpha)
-    composed = Image.alpha_composite(bg, img).convert('RGB')
     out = io.BytesIO()
-    composed.save(out, format='PNG')
+    img.save(out, format='PNG')
     out.seek(0)
     return ImageReader(out)
 
 
-def _logo_bytes():
+_ASSET_FILES = {
+    'logo': 'namets-mark-transparent.png',
+    'mark': 'namets-mark-transparent.png',
+    'seal': 'namets-seal-transparent.png',
+    'watermark': 'namets-watermark-transparent.png',
+    'mssn': 'mssn-mark.png',
+}
+
+
+def _asset_bytes(asset):
+    """Read a transparent crest PNG from ``static/images/logo``.
+
+    Only the alpha-preserving PNGs are used for certificate rendering; the
+    white-backed legacy ``namets-mark.png`` is deliberately never a fallback
+    so crests can never paint an opaque white box over the frame.
+    """
     base = Path(settings.BASE_DIR) / 'static' / 'images'
-    for rel in (('logo', 'namets-mark.png'),
-                ('Namets-removebg.png',),
-                ('Namets.jpg',)):
-        path = base.joinpath(*rel)
-        try:
-            if path.exists():
-                return path.read_bytes()
-        except Exception:
-            continue
+    filename = _ASSET_FILES.get(str(asset or 'logo').lower())
+    if not filename:
+        return None
+    path = base / 'logo' / filename
+    try:
+        if path.exists() and path.suffix.lower() == '.png':
+            return path.read_bytes()
+    except Exception:
+        pass
     return None
+
+
+def _logo_bytes():
+    return _asset_bytes('logo')
+
+
+def _hex_to_rgb(value, fallback='#17352b'):
+    col = _color(value, fallback)
+    try:
+        r, g, b = col.rgb()
+    except TypeError:
+        r, g, b = col.red, col.green, col.blue
+    return r, g, b
+
+
+def _luminance(value, fallback='#17352b'):
+    r, g, b = _hex_to_rgb(value, fallback)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _ink_on(fill_hex, dark='#0f1f18', light='#ffffff'):
+    return dark if _luminance(fill_hex, dark) > 0.62 else light
 
 
 def _diamond(c, x, y, r, fill=None, stroke=None, lw=0.8):
@@ -161,72 +219,488 @@ def _diamond(c, x, y, r, fill=None, stroke=None, lw=0.8):
                fill=1 if fill is not None else 0)
 
 
+def _star(c, cx, cy, r, points=8, inner=0.44, fill=None, stroke=None, lw=0.8,
+          rot=None):
+    if rot is None:
+        rot = math.pi / 2
+    p = c.beginPath()
+    total = points * 2
+    for i in range(total):
+        rr = r if i % 2 == 0 else r * inner
+        ang = rot + i * math.pi / points
+        px, py = cx + math.cos(ang) * rr, cy + math.sin(ang) * rr
+        if i == 0:
+            p.moveTo(px, py)
+        else:
+            p.lineTo(px, py)
+    p.close()
+    if fill is not None:
+        c.setFillColor(fill)
+    if stroke is not None:
+        c.setStrokeColor(stroke)
+        c.setLineWidth(lw)
+    c.drawPath(p, stroke=1 if stroke is not None else 0,
+               fill=1 if fill is not None else 0)
+
+
+def _leaf(c, x, y, rx, ry, angle, fill=True, color=None):
+    c.saveState()
+    c.translate(x, y)
+    c.rotate(angle)
+    if color is not None:
+        c.setFillColor(color)
+    c.ellipse(-rx, -ry, rx, ry, stroke=0, fill=1 if fill else 0)
+    c.restoreState()
+
+
 def _draw_border(c, W, H, design):
-    paper = design.get('paper_color', '#fbf7ec')
-    accent = _color(design.get('accent_color'), '#0f5132')
-    gold = _color(design.get('gold_color'), '#b28a3f')
-    style = design.get('border_style', 'ornate')
-    margin = 24 if W > H else 28
-    c.setFillColor(_color(paper))
+    """Professional certificate frames.
+
+    Geometry is authored in canvas pixel units and scaled to the PDF page so
+    the studio (CSS px) and the exported PDF agree closely.  Nine genuinely
+    different frames are supported; unknown values fall back to ``ornate``.
+    """
+    paper_hex = design.get('paper_color') or design.get('background_color') or '#fbf7ec'
+    accent_hex = design.get('accent_color') or '#0f5132'
+    gold_hex = design.get('gold_color') or '#b28a3f'
+    accent = _color(accent_hex, '#0f5132')
+    gold = _color(gold_hex, '#b28a3f')
+    gold_soft = _alpha_color(gold_hex, 0.6)
+    accent_soft = _alpha_color(accent_hex, 0.35)
+    c.setFillColor(_color(paper_hex, '#fbf7ec'))
     c.rect(0, 0, W, H, stroke=0, fill=1)
 
+    landscape = W >= H
+    u = W / (1123.0 if landscape else 794.0)
+    m = 24 if landscape else 28
+    style = str(design.get('border_style') or 'ornate')
+    if style not in ('ornate', 'double', 'geometric', 'minimal', 'art_deco',
+                     'laurel', 'guilloche', 'arabesque', 'editorial'):
+        style = 'ornate'
+
+    def P(v):
+        return v * u
+
+    def frame_rect(inset, lw, color):
+        c.setStrokeColor(color)
+        c.setLineWidth(max(0.35, lw * u))
+        c.rect(P(inset), P(inset), W - 2 * P(inset), H - 2 * P(inset))
+
+    def diamonds_between(x1, x2, y1, y2):
+        return []
+
+    corners = [
+        (P(m), P(m), 1, 1), (W - P(m), P(m), -1, 1),
+        (P(m), H - P(m), 1, -1), (W - P(m), H - P(m), -1, -1),
+    ]
+    cx = W / 2
+
+    def with_corner(corner, fn):
+        x, y, sxn, syn = corner
+        c.saveState()
+        c.translate(x, y)
+        c.scale(sxn, syn)
+        fn()
+        c.restoreState()
+
     if style == 'minimal':
-        c.setStrokeColor(gold)
-        c.setLineWidth(1.2)
-        c.rect(margin, margin, W - 2 * margin, H - 2 * margin)
+        frame_rect(m, 1.1, gold)
+        frame_rect(m + 5, 0.45, accent_soft)
+        for cy in (P(m), H - P(m)):
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.6, 0.9 * u))
+            c.line(cx - P(40), cy, cx - P(8), cy)
+            c.line(cx + P(8), cy, cx + P(40), cy)
+            _diamond(c, cx, cy, P(3.6), fill=accent, stroke=gold, lw=max(0.5, 0.6 * u))
+        for corner in corners:
+            with_corner(corner, lambda: (
+                c.setStrokeColor(accent), c.setLineWidth(max(0.8, 1.5 * u)),
+                c.line(P(12), P(12), P(24), P(12)),
+                c.line(P(12), P(12), P(12), P(24))))
         return
 
-    c.setStrokeColor(accent)
-    c.setLineWidth(3.2)
-    c.rect(margin, margin, W - 2 * margin, H - 2 * margin)
-    c.setStrokeColor(gold)
-    c.setLineWidth(1.1)
-    c.rect(margin + 7, margin + 7, W - 2 * margin - 14, H - 2 * margin - 14)
-
-    if style in ('ornate', 'double'):
-        c.setLineWidth(0.5)
-        c.rect(margin + 13, margin + 13, W - 2 * margin - 26, H - 2 * margin - 26)
+    if style == 'double':
+        frame_rect(m + 1, 2.4, accent)
+        frame_rect(m + 8, 0.9, gold)
+        frame_rect(m + 14, 0.45, gold_soft)
+        for corner in corners:
+            def _double_corner():
+                _diamond(c, P(23), P(23), P(5), fill=accent, stroke=gold, lw=max(0.6, 0.8 * u))
+                _diamond(c, P(23), P(23), P(1.8), fill=gold)
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.5, 0.7 * u))
+                c.line(P(23), P(31), P(23), P(47))
+                c.line(P(31), P(23), P(47), P(23))
+            with_corner(corner, _double_corner)
+        for cy in (H - P(m + 8), P(m + 8)):
+            _diamond(c, cx, cy, P(4.4), fill=accent, stroke=gold, lw=max(0.5, 0.7 * u))
+            c.setFillColor(gold)
+            for dx in (12, 20):
+                c.circle(cx - P(dx), cy, P(1.15), stroke=0, fill=1)
+                c.circle(cx + P(dx), cy, P(1.15), stroke=0, fill=1)
+        return
 
     if style == 'geometric':
-        inner = margin + 18
-        step = 24
-        x = inner
-        while x <= W - inner:
-            _diamond(c, x, margin + 15, 2.6, fill=gold)
-            _diamond(c, x, H - margin - 15, 2.6, fill=gold)
+        frame_rect(m + 1, 2.0, accent)
+        frame_rect(m + 8, 1.0, gold)
+        frame_rect(m + 18, 0.45, gold_soft)
+        band = P(m + 13)
+        step = P(30)
+        x = P(m + 40)
+        while x <= W - P(m + 40):
+            _diamond(c, x, band, P(3.0), fill=gold)
+            _diamond(c, x, H - band, P(3.0), fill=gold)
             x += step
-        y = inner
-        while y <= H - inner:
-            _diamond(c, margin + 15, y, 2.6, fill=gold)
-            _diamond(c, W - margin - 15, y, 2.6, fill=gold)
+        y = P(m + 40)
+        while y <= H - P(m + 40):
+            _diamond(c, band, y, P(3.0), fill=gold)
+            _diamond(c, W - band, y, P(3.0), fill=gold)
             y += step
+        for corner in corners:
+            def _geo_corner():
+                c.setStrokeColor(accent)
+                c.setLineWidth(max(1.0, 2.2 * u))
+                c.line(P(20), P(20), P(54), P(20))
+                c.line(P(20), P(20), P(20), P(54))
+                _diamond(c, P(31), P(31), P(7), stroke=gold, lw=max(0.6, 1.0 * u))
+                _diamond(c, P(31), P(31), P(2.8), fill=accent)
+                c.setFillColor(gold)
+                c.circle(P(48), P(48), P(1.8), stroke=0, fill=1)
+                _diamond(c, P(48), P(31), P(2.2), fill=gold)
+                _diamond(c, P(31), P(48), P(2.2), fill=gold)
+            with_corner(corner, _geo_corner)
+        for cy in (H - P(m + 8), P(m + 8)):
+            _star(c, cx, cy, P(7), points=8, inner=0.45, fill=accent, stroke=gold,
+                  lw=max(0.5, 0.8 * u))
+            _diamond(c, cx, cy, P(2.2), fill=gold)
+        return
+
+    if style == 'art_deco':
+        frame_rect(m + 1, 2.0, accent)
+        frame_rect(m + 7, 0.9, gold)
+        frame_rect(m + 16, 0.4, gold_soft)
+        for corner in corners:
+            def _deco_corner():
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.6, 1.0 * u))
+                # concentric stepped sun-ray fans
+                for i in range(5):
+                    inset = 12 + i * 8
+                    c.line(P(inset), P(16 + i * 8), P(16 + i * 8), P(inset))
+                    c.line(P(inset + 8), P(14 + i * 4), P(14 + i * 4), P(inset + 8))
+                for angle in (20, 35, 50, 65, 80):
+                    rad = math.radians(angle)
+                    c.line(P(12), P(12), P(12) + math.cos(rad) * P(52),
+                           P(12) + math.sin(rad) * P(52))
+                c.setStrokeColor(accent)
+                c.setLineWidth(max(1.2, 2.4 * u))
+                c.line(P(12), P(12), P(48), P(12))
+                c.line(P(12), P(12), P(12), P(48))
+                _diamond(c, P(30), P(30), P(5.0), fill=accent, stroke=gold,
+                         lw=max(0.5, 0.7 * u))
+                _diamond(c, P(30), P(30), P(1.8), fill=gold)
+            with_corner(corner, _deco_corner)
+        for cy, flip in ((H - P(m + 7), -1), (P(m + 7), 1)):
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.6, 0.9 * u))
+            for k in (0, 1, 2):
+                half = P(18 + k * 12)
+                c.line(cx - half, cy, cx - P(10), cy)
+                c.line(cx + P(10), cy, cx + half, cy)
+            _star(c, cx, cy, P(7.5), points=8, inner=0.42, fill=accent, stroke=gold,
+                  lw=max(0.5, 0.7 * u))
+            _diamond(c, cx, cy, P(2.2), fill=gold)
+        return
+
+    if style == 'guilloche':
+        frame_rect(m + 1, 2.2, accent)
+        frame_rect(m + 8, 0.9, gold)
+        frame_rect(m + 20, 0.45, accent_soft)
+        # Interlocking rosette band between the two gold rules.
+        band = P(m + 14)
+        step = P(14)
+        r = P(6.2)
+        x = P(m + 26)
+        while x <= W - P(m + 26):
+            for cy in (band, H - band):
+                c.setStrokeColor(gold if int(round(x / step)) % 2 == 0 else accent)
+                c.setLineWidth(max(0.35, 0.55 * u))
+                c.circle(x, cy, r, stroke=1, fill=0)
+                c.setFillColor(accent)
+                c.circle(x, cy, P(1.25), stroke=0, fill=1)
+            x += step
+        y = P(m + 26)
+        while y <= H - P(m + 26):
+            for bx in (band, W - band):
+                c.setStrokeColor(gold if int(round(y / step)) % 2 == 0 else accent)
+                c.setLineWidth(max(0.35, 0.55 * u))
+                c.circle(bx, y, r, stroke=1, fill=0)
+                c.setFillColor(accent)
+                c.circle(bx, y, P(1.25), stroke=0, fill=1)
+            y += step
+        for corner in corners:
+            def _gui_corner():
+                c.setFillColor(_color(paper_hex, '#fbf7ec'))
+                c.circle(P(14), P(14), P(13), stroke=0, fill=1)
+                c.setStrokeColor(accent)
+                c.setLineWidth(max(0.7, 1.2 * u))
+                c.circle(P(14), P(14), P(11), stroke=1, fill=0)
+                _star(c, P(14), P(14), P(6.5), points=8, inner=0.42, fill=gold)
+            with_corner(corner, _gui_corner)
+        for cy in (H - P(m + 14), P(m + 14)):
+            c.setFillColor(_color(paper_hex, '#fbf7ec'))
+            c.circle(cx, cy, P(15), stroke=0, fill=1)
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.6, 0.9 * u))
+            c.circle(cx, cy, P(14), stroke=1, fill=0)
+            _star(c, cx, cy, P(8.5), points=12, inner=0.54, fill=accent)
+            c.setFillColor(gold)
+            c.circle(cx, cy, P(2.4), stroke=0, fill=1)
+        return
+
+    if style == 'laurel':
+        frame_rect(m + 1, 2.0, accent)
+        frame_rect(m + 8, 0.8, gold)
+        for corner in corners:
+            def _laurel_corner():
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.6, 1.0 * u))
+                # Curved stem from the corner into the page.
+                p = c.beginPath()
+                p.moveTo(P(5), P(8))
+                p.curveTo(P(20), P(10), P(38), P(24), P(50), P(48))
+                c.drawPath(p, stroke=1, fill=0)
+                # Leaves alternating along the sprig.
+                for i, (lx, ly, ang, rx) in enumerate((
+                        (13, 10, 20, 9), (20, 13, 24, 10), (27, 17, 28, 10),
+                        (33, 22, 32, 10), (38, 28, 38, 9), (42, 35, 44, 9),
+                        (45, 42, 50, 8))):
+                    _leaf(c, P(lx), P(ly), P(rx), P(3.8), -ang + 90, color=gold)
+                    _leaf(c, P(lx + 2), P(ly - 2), P(rx * 0.82), P(3.1),
+                          -ang + 58, color=accent)
+                c.setFillColor(gold)
+                c.circle(P(54), P(54), P(2.1), stroke=0, fill=1)
+                _diamond(c, P(54), P(54), P(4.6), stroke=gold, lw=max(0.5, 0.7 * u))
+            with_corner(corner, _laurel_corner)
+        for cy, up in ((H - P(m + 8), False), (P(m + 8), True)):
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.55, 0.8 * u))
+            c.line(cx - P(42), cy, cx - P(9), cy)
+            c.line(cx + P(9), cy, cx + P(42), cy)
+            _diamond(c, cx, cy, P(5.6), fill=accent, stroke=gold, lw=max(0.5, 0.7 * u))
+            _diamond(c, cx, cy, P(1.9), fill=gold)
+            _leaf(c, cx - P(50), cy, P(8), P(3.2), 25, color=gold)
+            _leaf(c, cx + P(50), cy, P(8), P(3.2), 155, color=gold)
+        return
 
     if style == 'ornate':
-        # Corner arabesque motifs and top/bottom centre medallions.
-        c.setStrokeColor(gold)
-        c.setLineWidth(0.9)
-        for cx, cy in ((margin + 22, margin + 22),
-                       (W - margin - 22, margin + 22),
-                       (margin + 22, H - margin - 22),
-                       (W - margin - 22, H - margin - 22)):
-            _diamond(c, cx, cy, 7, stroke=gold, lw=1.0)
-            _diamond(c, cx, cy, 2.4, fill=accent)
-        inner = margin + 13
-        for x0, x1 in ((inner + 26, inner + 86),
-                       (W - inner - 86, W - inner - 26)):
-            c.line(x0, inner + 9, x1, inner + 9)
-            c.line(x0, H - inner - 9, x1, H - inner - 9)
-        _diamond(c, W / 2, H - margin - 15, 5, fill=gold)
-        _diamond(c, W / 2, margin + 15, 5, fill=gold)
-        c.line(W / 2 - 54, H - margin - 15, W / 2 - 12, H - margin - 15)
-        c.line(W / 2 + 12, H - margin - 15, W / 2 + 54, H - margin - 15)
-        c.line(W / 2 - 54, margin + 15, W / 2 - 12, margin + 15)
-        c.line(W / 2 + 12, margin + 15, W / 2 + 54, margin + 15)
-    elif style == 'double':
-        c.setStrokeColor(gold)
-        c.setLineWidth(0.7)
-        inner = margin + 18
-        c.rect(inner, inner, W - 2 * inner, H - 2 * inner)
+        frame_rect(m + 1, 2.8, accent)
+        frame_rect(m + 8, 1.1, gold)
+        frame_rect(m + 14, 0.45, gold_soft)
+        for corner in corners:
+            def _ornate_corner():
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.55, 0.9 * u))
+                for rad in (12, 18):
+                    c.arc(P(18 - rad), P(18 - rad), P(18 + rad), P(18 + rad), 0, 90)
+                c.setFillColor(accent)
+                c.circle(P(18), P(18), P(4.6), stroke=0, fill=1)
+                _diamond(c, P(18), P(18), P(6.4), stroke=gold, lw=max(0.5, 0.8 * u))
+                c.setFillColor(gold)
+                c.circle(P(18), P(18), P(1.6), stroke=0, fill=1)
+                _leaf(c, P(34), P(12), P(9), P(3.2), -15, color=gold)
+                _leaf(c, P(12), P(34), P(9), P(3.2), -75, color=gold)
+                _leaf(c, P(43), P(12), P(8), P(2.8), -15, color=accent)
+                _leaf(c, P(12), P(43), P(8), P(2.8), -75, color=accent)
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.5, 0.75 * u))
+                c.line(P(30), P(12), P(58), P(12))
+                c.line(P(12), P(30), P(12), P(58))
+            with_corner(corner, _ornate_corner)
+        for cy, flip in ((P(m + 8), 1), (H - P(m + 8), -1)):
+            _star(c, cx, cy, P(8), points=8, inner=0.46, fill=accent, stroke=gold,
+                  lw=max(0.5, 0.7 * u))
+            _diamond(c, cx, cy, P(2.2), fill=gold)
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.55, 0.8 * u))
+            for d in (16, 24):
+                c.line(cx - P(d + 24), cy, cx - P(d), cy)
+                c.line(cx + P(d), cy, cx + P(d + 24), cy)
+            _diamond(c, cx - P(58), cy, P(3.2), fill=gold)
+            _diamond(c, cx + P(58), cy, P(3.2), fill=gold)
+            _leaf(c, cx - P(72), cy, P(8), P(3.0), 25 * flip, color=gold)
+            _leaf(c, cx + P(72), cy, P(8), P(3.0), 155 * flip, color=gold)
+        return
+
+    if style == 'arabesque':
+        frame_rect(m + 1, 2.4, accent)
+        frame_rect(m + 8, 1.1, gold)
+        frame_rect(m + 15, 0.45, gold_soft)
+        for corner in corners:
+            def _arab_corner():
+                # Two interlaced squares form an eight-point star.
+                for rot in (0, 45):
+                    c.saveState()
+                    c.translate(P(29), P(29))
+                    c.rotate(rot)
+                    c.setStrokeColor(gold)
+                    c.setLineWidth(max(0.55, 0.9 * u))
+                    sq = P(15)
+                    c.rect(-sq / 2, -sq / 2, sq, sq, stroke=1, fill=0)
+                    c.restoreState()
+                _star(c, P(29), P(29), P(9.5), points=8, inner=0.52,
+                      fill=accent, stroke=gold, lw=max(0.5, 0.7 * u))
+                c.setFillColor(gold)
+                c.circle(P(29), P(29), P(2.0), stroke=0, fill=1)
+                # small satellite diamonds
+                _diamond(c, P(53), P(53), P(4.2), fill=gold)
+                _diamond(c, P(53), P(15), P(2.4), fill=accent)
+                _diamond(c, P(15), P(53), P(2.4), fill=accent)
+                c.setStrokeColor(gold)
+                c.setLineWidth(max(0.5, 0.75 * u))
+                c.line(P(46), P(15), P(68), P(15))
+                c.line(P(15), P(46), P(15), P(68))
+            with_corner(corner, _arab_corner)
+        for cy in (H - P(m + 8), P(m + 8)):
+            _star(c, cx, cy, P(9), points=8, inner=0.52, fill=accent, stroke=gold,
+                  lw=max(0.5, 0.7 * u))
+            _diamond(c, cx, cy, P(2.4), fill=gold)
+            c.setStrokeColor(gold)
+            c.setLineWidth(max(0.55, 0.8 * u))
+            for d in (14, 20):
+                c.line(cx - P(d + 14), cy, cx - P(d), cy)
+                c.line(cx + P(d), cy, cx + P(d + 14), cy)
+            _diamond(c, cx - P(42), cy, P(2.8), fill=gold)
+            _diamond(c, cx + P(42), cy, P(2.8), fill=gold)
+        return
+
+    # editorial — modern asymmetric bands and accent rules
+    left = P(m)
+    right = W - P(m)
+    bottom = P(m)
+    top = H - P(m)
+    band = P(7)
+    c.setFillColor(accent)
+    c.rect(left, top - band, right - left, band, stroke=0, fill=1)
+    c.rect(left, bottom, right - left, band, stroke=0, fill=1)
+    c.setFillColor(gold)
+    c.rect(left, top - band - P(3.2), right - left, P(1.3), stroke=0, fill=1)
+    c.rect(left, bottom + band + P(2.0), right - left, P(1.3), stroke=0, fill=1)
+    c.setFillColor(accent)
+    c.rect(left, bottom + band + P(2), P(2.6), top - bottom - band * 2 - P(4), stroke=0, fill=1)
+    c.setFillColor(gold)
+    c.rect(right - P(1.8), bottom + band + P(2), P(1.8), top - bottom - band * 2 - P(4), stroke=0, fill=1)
+    c.setFillColor(gold)
+    for bx, by in ((left, bottom), (right - P(12), top - band - P(12))):
+        c.rect(bx + (P(10) if bx == left else 0), by + (0 if bx == left else P(1)),
+               P(4), P(4), stroke=0, fill=1)
+
+
+def _draw_round_seal(c, cx, cy, r, accent_hex, gold_hex, *, text='NAMETS',
+                     subtext='OFFICIAL SEAL'):
+    """Circular official seal with curved ring text, rosette beads and star."""
+    accent = _color(accent_hex, '#0f5132')
+    gold = _color(gold_hex, '#b28a3f')
+    text_ink = _color(_ink_on(accent_hex, '#10231a', '#ffffff'), '#ffffff')
+    font_bold = 'PlayfairDisplay-Bold' if 'PlayfairDisplay-Bold' in pdfmetrics.getRegisteredFontNames() else 'Helvetica-Bold'
+    font_regular = 'PlayfairDisplay' if 'PlayfairDisplay' in pdfmetrics.getRegisteredFontNames() else 'Helvetica'
+
+    c.saveState()
+    # Outer ring and bead border
+    c.setStrokeColor(gold)
+    c.setLineWidth(max(1.3, r * 0.075))
+    c.circle(cx, cy, r, stroke=1, fill=0)
+    c.setLineWidth(max(0.45, r * 0.022))
+    c.circle(cx, cy, r * 0.965, stroke=1, fill=0)
+    c.circle(cx, cy, r * 0.705, stroke=1, fill=0)
+    beads = 36
+    for i in range(beads):
+        ang = 2 * math.pi * i / beads
+        bx = cx + math.cos(ang) * r * 0.735
+        by = cy + math.sin(ang) * r * 0.735
+        c.setFillColor(gold)
+        c.circle(bx, by, max(0.45, r * 0.012), stroke=0, fill=1)
+
+    # Inner disc and centre emblem
+    c.setFillColor(accent)
+    c.circle(cx, cy, r * 0.665, stroke=0, fill=1)
+    c.setStrokeColor(gold)
+    c.setLineWidth(max(0.45, r * 0.024))
+    c.circle(cx, cy, r * 0.595, stroke=1, fill=0)
+    _star(c, cx, cy + r * 0.125, r * 0.27, points=8, inner=0.44,
+          fill=gold if _luminance(accent_hex, '#0f5132') < 0.62 else text_ink)
+    c.setFillColor(text_ink)
+    c.setFont(font_regular, max(3.5, r * 0.105))
+    c.drawCentredString(cx, cy - r * 0.31, 'VERIFIED')
+    c.setStrokeColor(gold)
+    c.setLineWidth(max(0.4, r * 0.018))
+    c.line(cx - r * 0.22, cy - r * 0.17, cx + r * 0.22, cy - r * 0.17)
+
+    def arc_text(txt, radius, font_name, size, top=True, spacing=0.12):
+        txt = str(txt or '').upper().strip()
+        if not txt:
+            return
+        # Shrink long text so it stays inside the ring band.
+        max_span = math.radians(168 if top else 150)
+        widths = [pdfmetrics.stringWidth(ch, font_name, size) + size * spacing for ch in txt]
+        total = sum(widths)
+        max_len = max_span * radius
+        if total > max_len and total > 0:
+            scale = max_len / total
+            size *= scale
+            widths = [w * scale for w in widths]
+            total = sum(widths)
+        span = total / radius if radius else 0
+        if top:
+            theta = math.pi / 2 + span / 2
+            step = -1
+            for ch, w in zip(txt, widths):
+                theta += step * (w / radius) / 2
+                c.saveState()
+                c.translate(cx + math.cos(theta) * radius,
+                            cy + math.sin(theta) * radius)
+                c.rotate(math.degrees(theta - math.pi / 2))
+                c.setFillColor(gold)
+                c.setFont(font_name, size)
+                c.drawCentredString(0, -size * 0.33, ch)
+                c.restoreState()
+                theta += step * (w / radius) / 2
+        else:
+            theta = -math.pi / 2 - span / 2
+            step = 1
+            for ch, w in zip(txt, widths):
+                theta += step * (w / radius) / 2
+                c.saveState()
+                c.translate(cx + math.cos(theta) * radius,
+                            cy + math.sin(theta) * radius)
+                c.rotate(math.degrees(theta + math.pi / 2))
+                c.setFillColor(gold)
+                c.setFont(font_name, size)
+                c.drawCentredString(0, -size * 0.33, ch)
+                c.restoreState()
+                theta += step * (w / radius) / 2
+
+    arc_text(text, r * 0.835, font_bold, max(4.0, r * 0.175), top=True, spacing=0.16)
+    arc_text(subtext, r * 0.835, font_regular, max(3.4, r * 0.135), top=False, spacing=0.10)
+    c.restoreState()
+
+
+def _draw_seal(c, cx, cy, r, accent, gold):
+    accent_hex = design_hex(accent, '#0f5132')
+    gold_hex = design_hex(gold, '#b28a3f')
+    _draw_round_seal(c, cx, cy, r, accent_hex, gold_hex, text='NAMETS',
+                     subtext='VERIFIED')
+
+
+def design_hex(col, fallback='#17352b'):
+    try:
+        return '#%02x%02x%02x' % (
+            max(0, min(255, int(round(col.red * 255)))),
+            max(0, min(255, int(round(col.green * 255)))),
+            max(0, min(255, int(round(col.blue * 255)))),
+        )
+    except Exception:
+        return str(col or fallback)
 
 
 def _draw_centered_paragraph(c, text, cx, y_top, width, font_name, font_size,
@@ -242,39 +716,6 @@ def _draw_centered_paragraph(c, text, cx, y_top, width, font_name, font_size,
     return h
 
 
-def _draw_seal(c, cx, cy, r, accent, gold):
-    c.saveState()
-    c.setStrokeColor(gold)
-    c.setLineWidth(2.2)
-    c.circle(cx, cy, r, stroke=1, fill=0)
-    c.setLineWidth(0.8)
-    c.circle(cx, cy, r - 4.5, stroke=1, fill=0)
-    c.setFillColor(accent)
-    c.circle(cx, cy, r - 8.5, stroke=0, fill=1)
-    c.setFillColor(gold)
-    # Small five-point star.
-    import math
-    star_r, star_r2 = r * 0.34, r * 0.15
-    p = c.beginPath()
-    for i in range(10):
-        ang = math.pi / 2 + i * math.pi / 5
-        rr = star_r if i % 2 == 0 else star_r2
-        x = cx + math.cos(ang) * rr
-        y = cy + 3 + math.sin(ang) * rr
-        if i == 0:
-            p.moveTo(x, y)
-        else:
-            p.lineTo(x, y)
-    p.close()
-    c.drawPath(p, stroke=0, fill=1)
-    c.setFillColor(white)
-    c.setFont('Helvetica-Bold', max(4.2, r * 0.15))
-    c.drawCentredString(cx, cy - r * 0.34, 'NAMETS')
-    c.setFont('Helvetica', max(3.6, r * 0.115))
-    c.drawCentredString(cx, cy - r * 0.53, 'VERIFIED')
-    c.restoreState()
-
-
 def _draw_signature(c, png_b64, cx, line_y, design, paper_hex, accent, gold,
                     max_w, max_h):
     c.setStrokeColor(accent)
@@ -284,7 +725,8 @@ def _draw_signature(c, png_b64, cx, line_y, design, paper_hex, accent, gold,
         c.setLineWidth(1.6)
     c.line(cx - max_w / 2, line_y, cx + max_w / 2, line_y)
     png = _decode_b64_image(png_b64)
-    reader = _prepared_reader(png, paper_hex) if png else None
+    dark_paper = _luminance(paper_hex or '#fbf7ec', '#fbf7ec') < 0.4
+    reader = _prepared_reader(png, paper_hex, lighten=dark_paper) if png else None
     if reader is not None:
         try:
             img = Image.open(io.BytesIO(png))
@@ -292,7 +734,7 @@ def _draw_signature(c, png_b64, cx, line_y, design, paper_hex, accent, gold,
             scale = min(max_w / max(1, iw), max_h / max(1, ih))
             dw, dh = iw * scale, ih * scale
             c.drawImage(reader, cx - dw / 2, line_y + 6, width=dw, height=dh,
-                        preserveAspectRatio=True, mask=None)
+                        preserveAspectRatio=True, mask='auto')
         except Exception:
             pass
     else:
@@ -407,6 +849,7 @@ def _canvas_font_name(layer):
     font = str(layer.get('font') or 'serif').lower()
     bold = bool(layer.get('bold'))
     italic = bool(layer.get('italic'))
+    registered = set(pdfmetrics.getRegisteredFontNames())
     if font == 'arabic':
         return 'Amiri-Bold' if bold else 'Amiri'
     if font == 'sans':
@@ -418,7 +861,23 @@ def _canvas_font_name(layer):
             return 'Helvetica-Oblique'
         return 'Helvetica'
     if font == 'display':
+        if 'PlayfairDisplay-Bold' in registered:
+            if bold and italic:
+                return 'PlayfairDisplay-BoldItalic'
+            if italic:
+                return 'PlayfairDisplay-Italic'
+            if bold:
+                return 'PlayfairDisplay-Bold'
+            return 'PlayfairDisplay'
         return 'Times-BoldItalic' if italic else 'Times-Bold'
+    if 'CormorantGaramond' in registered:
+        if bold and italic:
+            return 'CormorantGaramond-SemiBoldItalic'
+        if italic:
+            return 'CormorantGaramond-Italic'
+        if bold:
+            return 'CormorantGaramond-SemiBold'
+        return 'CormorantGaramond'
     if bold and italic:
         return 'Times-BoldItalic'
     if bold:
@@ -482,7 +941,13 @@ def _draw_canvas_text(c, layer, text, bw, bh, sx, sy, layer_opacity):
                 to.textOut(lines[0])
                 c.drawText(to)
             else:
-                c.drawCentredString(0, y, lines[0])
+                x = -width / 2
+                to = c.beginText(x, y)
+                to.setFont(font_name, size)
+                if spacing:
+                    to.setCharSpace(spacing)
+                to.textOut(lines[0])
+                c.drawText(to)
             return
     # Multi-line / wrapped / Arabic path.
     if is_arabic:
@@ -520,17 +985,10 @@ def _draw_canvas_text(c, layer, text, bw, bh, sx, sy, layer_opacity):
 
 def _canvas_asset_bytes(layer):
     asset = str(layer.get('asset') or '').lower()
-    if asset in ('logo', 'mark', 'watermark'):
-        return _logo_bytes()
-    if asset == 'seal':
-        base = Path(settings.BASE_DIR) / 'static' / 'images'
-        for cand in (base / 'logo' / 'namets-seal.png', base / 'logo' / 'namets-mark.png'):
-            try:
-                if cand.exists():
-                    return cand.read_bytes()
-            except Exception:
-                continue
-        return _logo_bytes()
+    if asset in _ASSET_FILES:
+        data = _asset_bytes(asset)
+        if data:
+            return data
     src = layer.get('src')
     if src:
         return _decode_b64_image(src)
@@ -637,17 +1095,19 @@ def _draw_canvas_layers(c, W, H, design, ctx):
             raw = _canvas_asset_bytes(layer)
             if raw:
                 effective_opacity = opacity
-                if str(layer.get('asset') or '').lower() == 'watermark' and effective_opacity >= 0.99:
+                placement = str(layer.get('placement') or '').lower()
+                if (str(layer.get('asset') or '').lower() == 'watermark' or
+                        placement.startswith('watermark')) and effective_opacity >= 0.99:
                     effective_opacity = 0.10
                 reader = _prepared_reader(raw, paper_hex, opacity=effective_opacity)
                 if reader is not None:
                     fit = str(layer.get('fit') or 'contain').lower()
                     if fit == 'fill':
                         c.drawImage(reader, -bw / 2, -bh / 2, width=bw, height=bh,
-                                    preserveAspectRatio=False, mask=None)
+                                    preserveAspectRatio=False, mask='auto')
                     else:
                         c.drawImage(reader, -bw / 2, -bh / 2, width=bw, height=bh,
-                                    preserveAspectRatio=True, anchor='c', mask=None)
+                                    preserveAspectRatio=True, anchor='c', mask='auto')
         elif ltype == 'signature':
             role = str(layer.get('role') or 'wakeel').lower()
             sig = signatories.get(role) or {}
@@ -662,7 +1122,9 @@ def _draw_canvas_layers(c, W, H, design, ctx):
                 c.line(-line_w / 2, line_y, line_w / 2, line_y)
             png = _decode_b64_image(png_b64)
             if png:
-                reader = _prepared_reader(png, paper_hex, opacity=opacity)
+                dark_paper = _luminance(paper_hex or '#fbf7ec', '#fbf7ec') < 0.4
+                reader = _prepared_reader(png, paper_hex, opacity=opacity,
+                                          lighten=dark_paper)
                 if reader is not None:
                     try:
                         img = Image.open(io.BytesIO(png))
@@ -672,7 +1134,7 @@ def _draw_canvas_layers(c, W, H, design, ctx):
                         scale = min(max_w / max(1, iw), max_h / max(1, ih))
                         dw, dh = max(4, iw * scale), max(4, ih * scale)
                         c.drawImage(reader, -dw / 2, line_y + 4 * sy,
-                                    width=dw, height=dh, preserveAspectRatio=True, mask=None)
+                                    width=dw, height=dh, preserveAspectRatio=True, mask='auto')
                     except Exception:
                         pass
             else:
@@ -701,39 +1163,21 @@ def _draw_canvas_layers(c, W, H, design, ctx):
                     c.setFont('Helvetica', max(4.5, 7.2 * sx))
                     c.drawCentredString(0, line_y - 34 * sy, f'Signed {sig_date}')
         elif ltype == 'seal':
-            color = _alpha_color(layer.get('color') or design.get('accent_color') or '#0f5132', opacity)
-            ring_color = _alpha_color(layer.get('ring_color') or design.get('gold_color') or '#b28a3f', opacity)
+            color_hex = layer.get('color') or design.get('accent_color') or '#0f5132'
+            ring_hex = layer.get('ring_color') or design.get('gold_color') or '#b28a3f'
             r = min(bw, bh) / 2
-            c.setStrokeColor(ring_color)
-            c.setLineWidth(max(1.0, 2.0 * sx))
-            c.circle(0, 0, r, stroke=1, fill=0)
-            c.setLineWidth(max(0.5, 0.8 * sx))
-            c.circle(0, 0, r * 0.88, stroke=1, fill=0)
-            c.setFillColor(color)
-            c.circle(0, 0, r * 0.74, stroke=0, fill=1)
-            c.setFillColor(ring_color)
-            import math as _math
-            star_r, star_r2 = r * 0.30, r * 0.13
-            p = c.beginPath()
-            for i in range(10):
-                ang = _math.pi / 2 + i * _math.pi / 5
-                rr = star_r if i % 2 == 0 else star_r2
-                px = _math.cos(ang) * rr
-                py = 4 * sy + _math.sin(ang) * rr
-                if i == 0:
-                    p.moveTo(px, py)
-                else:
-                    p.lineTo(px, py)
-            p.close()
-            c.drawPath(p, stroke=0, fill=1)
-            seal_text = str(layer.get('text') or 'NAMETS').upper()
-            c.setFillColor(white)
-            ssize = max(4.0, min(r * 0.34, (r * 1.35) / max(1, len(seal_text))))
-            c.setFont('Helvetica-Bold', ssize)
-            c.drawCentredString(0, -r * 0.40, seal_text)
-            sub = str(layer.get('subtext') or 'OFFICIAL SEAL').upper()
-            c.setFont('Helvetica', max(3.4, min(ssize * 0.72, (r * 1.35) / max(1, len(sub)))))
-            c.drawCentredString(0, -r * 0.62, sub)
+            c.saveState()
+            if opacity < 0.995:
+                try:
+                    c.setFillAlpha(opacity)
+                    c.setStrokeAlpha(opacity)
+                except Exception:
+                    pass
+            _draw_round_seal(
+                c, 0, 0, r, color_hex, ring_hex,
+                text=str(layer.get('text') or 'NAMETS'),
+                subtext=str(layer.get('subtext') or 'OFFICIAL SEAL'))
+            c.restoreState()
         elif ltype == 'qr':
             from . import canvas as _canvas
             content = _canvas.resolve_tokens(layer.get('content') or '{verify_url}', tokens)
@@ -799,7 +1243,7 @@ def render_certificate_pdf(cert_or_snapshot, *, preview=False, snapshot=None):
         wsize = 240 if landscape else 210
         if wm is not None:
             c.drawImage(wm, cx - wsize / 2, H * 0.34, width=wsize, height=wsize,
-                        preserveAspectRatio=True, mask=None)
+                        preserveAspectRatio=True, mask='auto')
 
     top = H - (48 if landscape else 62)
     cursor = top
@@ -808,14 +1252,14 @@ def render_certificate_pdf(cert_or_snapshot, *, preview=False, snapshot=None):
         reader = _prepared_reader(logo_png, paper_hex)
         if reader is not None:
             c.drawImage(reader, cx - lsize / 2, top - lsize, width=lsize,
-                        height=lsize, preserveAspectRatio=True, mask=None)
+                        height=lsize, preserveAspectRatio=True, mask='auto')
         cursor = top - lsize - 4
     elif logo_png and logo_pos == 'top-left':
         lsize = 36 if landscape else 42
         reader = _prepared_reader(logo_png, paper_hex)
         if reader is not None:
             c.drawImage(reader, 48, top - lsize, width=lsize, height=lsize,
-                        preserveAspectRatio=True, mask=None)
+                        preserveAspectRatio=True, mask='auto')
 
     bismillah = _shape_arabic(design.get('arabic_bismillah', ''))
     if bismillah:

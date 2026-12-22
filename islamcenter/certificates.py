@@ -75,7 +75,7 @@ DEFAULT_DESIGN = {
     'muted_color': '#5d6d65',
     'accent_color': '#0f5132',
     'gold_color': '#b28a3f',
-    'border_style': 'ornate',            # ornate | double | geometric | minimal
+    'border_style': 'ornate',            # see DESIGN_ENUMS['border_style']
     'title': 'Certificate of Achievement',
     'subtitle': 'NAMETS STUDY HUB',
     'certifies_label': 'This certifies that',
@@ -88,7 +88,11 @@ DEFAULT_DESIGN = {
     'arabic_bismillah': 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
     'arabic_line': 'وَقُل رَّبِّ زِدْنِي عِلْمًا',
     'show_logo': True,
-    'logo_position': 'top-center',       # top-center | top-left | watermark
+    'logo_position': 'top-center',       # top-center | top-left | top-right | watermark
+    'mssn_logo': 'none',                 # none | beside | top-right | side-left | side-right
+    'watermark_position': 'none',        # none | left | right | top-center | center
+    'watermark_asset': 'logo',           # logo | mssn | watermark
+    'watermark_size': 420,
     'show_seal': True,
     'show_qr': True,
     'show_score': True,
@@ -109,10 +113,17 @@ DESIGN_ENUMS = {
         'portrait_honours',
     },
     'orientation': {'landscape', 'portrait'},
-    'border_style': {'ornate', 'double', 'geometric', 'minimal'},
-    'logo_position': {'top-center', 'top-left', 'watermark'},
+    'border_style': {
+        'ornate', 'double', 'geometric', 'minimal', 'art_deco', 'laurel',
+        'guilloche', 'arabesque', 'editorial',
+    },
+    'logo_position': {'top-center', 'top-left', 'top-right', 'watermark'},
+    'mssn_logo': {'none', 'beside', 'top-right', 'side-left', 'side-right'},
+    'watermark_position': {'none', 'left', 'right', 'top-center', 'center'},
+    'watermark_asset': {'logo', 'mssn', 'watermark'},
     'signature_style': {'line', 'underline'},
 }
+DESIGN_INTS = {'watermark_size'}
 DESIGN_COLORS = {
     'paper_color': 'Paper colour',
     'ink_color': 'Ink colour',
@@ -149,17 +160,22 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'classic',
         'name': 'Classic Emerald',
-        'description': 'The original NAMETS cream certificate with an ornate emerald frame.',
-        'design': {},
+        'description': 'Cream paper, an ornate emerald-and-gold frame and the NAMETS crest.',
+        'design': {
+            'border_style': 'ornate',
+            'logo_position': 'top-center',
+            'mssn_logo': 'none',
+        },
     },
     {
         'id': 'royal_navy',
         'name': 'Royal Navy',
-        'description': 'Double navy frame, top-left crest and formal excellence wording.',
+        'description': 'Guilloche security-print frame, navy and antique gold, NAMETS and MSSN crests at the corners.',
         'design': {
-            'paper_color': '#f4f2ec', 'ink_color': '#10233f', 'muted_color': '#4f5c70',
-            'accent_color': '#1e3a5f', 'gold_color': '#b9975b', 'border_style': 'double',
-            'logo_position': 'top-left', 'title': 'Certificate of Excellence',
+            'paper_color': '#f5f3ed', 'ink_color': '#10233f', 'muted_color': '#4f5c70',
+            'accent_color': '#1e3a5f', 'gold_color': '#b9975b', 'border_style': 'guilloche',
+            'logo_position': 'top-left', 'mssn_logo': 'top-right',
+            'title': 'Certificate of Excellence',
             'subtitle': 'NAMETS STUDY HUB · EXCELLENCE',
             'certifies_label': 'This certificate is proudly presented to',
             'presented_label': 'for outstanding completion of',
@@ -172,11 +188,12 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'desert_gold',
         'name': 'Desert Gold',
-        'description': 'Warm sand paper, geometric gold border and centred crest.',
+        'description': 'Warm sand paper, an arabesque star frame and the NAMETS + MSSN lockup.',
         'design': {
             'paper_color': '#fbf4e2', 'ink_color': '#3b2f1c', 'muted_color': '#6b5b3e',
-            'accent_color': '#8a6a1f', 'gold_color': '#c9a227', 'border_style': 'geometric',
-            'logo_position': 'top-center', 'title': 'Certificate of Achievement',
+            'accent_color': '#8a6a1f', 'gold_color': '#c9a227', 'border_style': 'arabesque',
+            'logo_position': 'top-center', 'mssn_logo': 'beside',
+            'title': 'Certificate of Achievement',
             'subtitle': 'NAMETS STUDY HUB · GOLD STANDARD',
             'body_template': ('This certifies that {name} has completed {level_title} '
                               'at the NAMETS Study Hub with a recorded result of {score} '
@@ -186,11 +203,13 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'midnight_gold',
         'name': 'Midnight & Gold',
-        'description': 'Deep night background with gold ink and a watermark crest.',
+        'description': 'Art-deco frame on midnight paper with gold lettering and a soft crest watermark.',
         'design': {
             'paper_color': '#122033', 'ink_color': '#f5ead0', 'muted_color': '#c8bfa6',
-            'accent_color': '#d4af37', 'gold_color': '#f0d98a', 'border_style': 'ornate',
-            'logo_position': 'watermark', 'title': 'Certificate of Achievement',
+            'accent_color': '#d4af37', 'gold_color': '#f0d98a', 'border_style': 'art_deco',
+            'logo_position': 'top-center', 'watermark_position': 'center',
+            'watermark_asset': 'logo', 'watermark_size': 380,
+            'title': 'Certificate of Achievement',
             'subtitle': 'NAMETS STUDY HUB · NIGHT EDITION',
             'certifies_label': 'Be it known that',
             'signature_style': 'underline',
@@ -202,11 +221,12 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'sage_minimal',
         'name': 'Sage Minimal',
-        'description': 'Clean minimal border, top-left crest and calm sage palette.',
+        'description': 'Clean editorial hairlines, sage palette, crest top-left and a quiet side MSSN mark.',
         'design': {
             'paper_color': '#f7f8f3', 'ink_color': '#26332b', 'muted_color': '#5f6f64',
             'accent_color': '#3f6b52', 'gold_color': '#7d9b86', 'border_style': 'minimal',
-            'logo_position': 'top-left', 'title': 'Certificate of Completion',
+            'logo_position': 'top-left', 'mssn_logo': 'side-right',
+            'title': 'Certificate of Completion',
             'subtitle': 'NAMETS STUDY HUB',
             'certifies_label': 'Awarded to',
             'presented_label': 'upon successful completion of',
@@ -217,11 +237,12 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'maroon_gold',
         'name': 'Maroon & Gold',
-        'description': 'Academic maroon double border with gold accents and honour wording.',
+        'description': 'Laurel-wreath frame in academic maroon and gold with a paired NAMETS + MSSN lockup.',
         'design': {
             'paper_color': '#fdf6ee', 'ink_color': '#3a1f1f', 'muted_color': '#6d5555',
-            'accent_color': '#7b1e2b', 'gold_color': '#b98a3c', 'border_style': 'double',
-            'logo_position': 'top-center', 'title': 'Certificate of Honour',
+            'accent_color': '#7b1e2b', 'gold_color': '#b98a3c', 'border_style': 'laurel',
+            'logo_position': 'top-center', 'mssn_logo': 'beside',
+            'title': 'Certificate of Honour',
             'subtitle': 'NAMETS STUDY HUB · HONOURS',
             'certifies_label': 'Presented in recognition to',
             'presented_label': 'for distinguished completion of',
@@ -234,11 +255,13 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'sapphire_modern',
         'name': 'Sapphire Modern',
-        'description': 'Crisp blue geometric border, left crest and modern proficiency copy.',
+        'description': 'Modern editorial colour bands in sapphire blue, crest top-left and a left watermark.',
         'design': {
             'paper_color': '#f4f8fc', 'ink_color': '#142a42', 'muted_color': '#50657d',
-            'accent_color': '#1f5f99', 'gold_color': '#5d8fc0', 'border_style': 'geometric',
-            'logo_position': 'top-left', 'title': 'Certificate of Proficiency',
+            'accent_color': '#1f5f99', 'gold_color': '#5d8fc0', 'border_style': 'editorial',
+            'logo_position': 'top-left', 'watermark_position': 'left',
+            'watermark_asset': 'mssn', 'watermark_size': 330,
+            'title': 'Certificate of Proficiency',
             'subtitle': 'NAMETS STUDY HUB · PROFICIENCY',
             'certifies_label': 'This is to certify that',
             'presented_label': 'has attained proficiency in',
@@ -250,11 +273,12 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'rose_ivory',
         'name': 'Rose Ivory',
-        'description': 'Soft ivory paper with a rose accent and ornate frame.',
+        'description': 'Fine double-rule ivory certificate with rose accents and a dainty NAMETS seal.',
         'design': {
             'paper_color': '#fdf5f5', 'ink_color': '#3f2730', 'muted_color': '#715a63',
-            'accent_color': '#8f3b55', 'gold_color': '#c48a9c', 'border_style': 'ornate',
-            'logo_position': 'top-center', 'title': 'Certificate of Achievement',
+            'accent_color': '#8f3b55', 'gold_color': '#c48a9c', 'border_style': 'double',
+            'logo_position': 'top-center', 'mssn_logo': 'side-left',
+            'title': 'Certificate of Achievement',
             'subtitle': 'NAMETS STUDY HUB · ROSE EDITION',
             'body_template': ('This certificate is awarded to {name} for successfully '
                               'completing {level_title} of the NAMETS Study Hub on {date}.'),
@@ -263,11 +287,13 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'amber_geometric',
         'name': 'Amber Geometric',
-        'description': 'Amber accent, geometric frame and mastery wording.',
+        'description': 'Repeating diamond frame in warm amber with a right-side MSSN watermark.',
         'design': {
             'paper_color': '#fff8ed', 'ink_color': '#3a2a18', 'muted_color': '#6f5a42',
             'accent_color': '#a35a16', 'gold_color': '#d99a3e', 'border_style': 'geometric',
-            'logo_position': 'top-center', 'title': 'Certificate of Mastery',
+            'logo_position': 'top-center', 'watermark_position': 'right',
+            'watermark_asset': 'mssn', 'watermark_size': 340,
+            'title': 'Certificate of Mastery',
             'subtitle': 'NAMETS STUDY HUB · MASTERY',
             'certifies_label': 'This certifies that',
             'presented_label': 'has mastered the curriculum of',
@@ -279,12 +305,13 @@ CERTIFICATE_TEMPLATES = [
     {
         'id': 'portrait_honours',
         'name': 'Portrait Honours',
-        'description': 'Portrait-format certificate with double border for framing.',
+        'description': 'Portrait arabesque frame in emerald and gold with the NAMETS + MSSN lockup.',
         'design': {
             'orientation': 'portrait', 'paper_color': '#f7f0e4',
             'ink_color': '#2b2a24', 'muted_color': '#66604e',
-            'accent_color': '#0f5132', 'gold_color': '#b28a3f', 'border_style': 'double',
-            'logo_position': 'top-center', 'title': 'Certificate of Honour',
+            'accent_color': '#0f5132', 'gold_color': '#b28a3f', 'border_style': 'arabesque',
+            'logo_position': 'top-center', 'mssn_logo': 'beside',
+            'title': 'Certificate of Honour',
             'subtitle': 'NAMETS STUDY HUB · PORTRAIT EDITION',
             'certifies_label': 'This certificate is presented to',
             'presented_label': 'having completed',
@@ -294,7 +321,6 @@ CERTIFICATE_TEMPLATES = [
         },
     },
 ]
-
 
 def template_catalog():
     """Full designs for every preset so the studio can apply them instantly."""
@@ -377,6 +403,16 @@ def validate_design(raw):
                 errors[key] = 'Must be true or false.'
             else:
                 cleaned[key] = val
+        elif key in DESIGN_INTS:
+            try:
+                number = int(float(val))
+            except (TypeError, ValueError):
+                errors[key] = 'Choose a whole number between 160 and 720.'
+            else:
+                if number < 160 or number > 720:
+                    errors[key] = 'Choose a whole number between 160 and 720.'
+                else:
+                    cleaned[key] = number
         elif key == 'version':
             continue
         else:

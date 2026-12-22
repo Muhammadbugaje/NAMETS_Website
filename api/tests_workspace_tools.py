@@ -320,7 +320,7 @@ class CertificateTemplateTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         saved = r.json()['design']
         self.assertEqual(saved['template'], 'royal_navy')
-        self.assertEqual(saved['border_style'], 'double')
+        self.assertEqual(saved['border_style'], 'guilloche')
         self.assertEqual(saved['accent_color'], '#1e3a5f')
 
         r = admin.post('/api/v1/admin/islam/certificate-design/preview',

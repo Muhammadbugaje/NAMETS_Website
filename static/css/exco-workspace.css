@@ -2,6 +2,16 @@
    NAMETS EXCO Workspace — unified components for the legacy Django dashboard
    Desktop + mobile variants, light + dark, accent + density aware.
    ========================================================================== */
+/* Certificate typography — mirrors the PDF renderer's registered TTFs */
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-BoldItalic.ttf') format('truetype'); font-weight: 700 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Medium.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-weight: 400 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBoldItalic.ttf') format('truetype'); font-weight: 600 700; font-style: italic; font-display: swap; }
 :root {
   --xw-accent: #0F3D2E;
   --xw-accent-600: #166e4e;
@@ -2125,6 +2135,10 @@ html[data-device="mobile"] .xhome .xh-stat-arrow { display: none; }
 .xcs-pill strong { font-weight: 800; color: var(--xw-text); }
 .xcs-pill.green { background: var(--xw-accent-soft); border-color: transparent; color: var(--xw-accent-600); }
 .xcs-pill.green i, .xcs-pill.green strong { color: var(--xw-accent-600); }
+.xcs-pill-default { background: var(--xw-gold-soft); border-color: transparent; }
+.xcs-pill-default i, .xcs-pill-default strong, .xcs-pill-default { color: var(--xw-gold-ink); }
+.xcs-default-chip { display: inline-flex; align-items: center; gap: 5px; font-size: .68rem; font-weight: 700; color: var(--xw-muted); }
+.xcs-default-chip::before { content: '\f08d'; font-family: 'Font Awesome 6 Free'; font-weight: 900; color: var(--xw-gold-ink); font-size: .64rem; }
 .xcs-avatar { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: inline-grid; place-items: center; background: linear-gradient(140deg, var(--xw-accent-soft), var(--xw-gold-soft)); color: var(--xw-accent-600); font: 800 .72rem/1 var(--xw-font); letter-spacing: .02em; border: 1px solid var(--xw-border); }
 .xcs-avatar.sm { width: 28px; height: 28px; font-size: .6rem; }
 .xcs-hint { display: flex; align-items: flex-start; gap: 7px; font-size: .76rem; line-height: 1.45; color: var(--xw-muted); margin: 8px 0 0; }
@@ -2199,16 +2213,88 @@ html[data-device="mobile"] .xhome .xh-stat-arrow { display: none; }
 .xcs-stage-empty strong { font-size: 16px; color: #17352b; font-weight: 750; }
 
 /* ----- Canvas borders (match ReportLab document styles) ------------------ */
-.xcs-border { position: absolute; pointer-events: none; z-index: 1; }
-.xcs-border-ornate { inset: 24px; border: 4px solid var(--bd-gold); }
-.xcs-border-ornate::before { content: ''; position: absolute; inset: 6px; border: 1.5px solid var(--bd-accent); }
-.xcs-border-ornate::after { content: ''; position: absolute; inset: -10px; border: 1px solid color-mix(in srgb, var(--bd-gold) 70%, transparent); clip-path: polygon(0 0, 22px 0, 22px 2px, 2px 2px, 2px 22px, 0 22px, 0 0, 100% 0, 100% 22px, calc(100% - 2px) 22px, calc(100% - 2px) 2px, calc(100% - 22px) 2px, calc(100% - 22px) 0, 100% 0, 100% 100%, calc(100% - 22px) 100%, calc(100% - 22px) calc(100% - 2px), calc(100% - 2px) calc(100% - 2px), calc(100% - 2px) calc(100% - 22px), 100% calc(100% - 22px), 100% 100%, 0 100%, 0 calc(100% - 22px), 2px calc(100% - 22px), 2px calc(100% - 2px), 22px calc(100% - 2px), 22px 100%, 0 100%); }
-.xcs-border-double { inset: 26px; border: 3.5px solid var(--bd-gold); }
-.xcs-border-double::before { content: ''; position: absolute; inset: 7px; border: 1.2px solid var(--bd-gold); }
-.xcs-border-geometric { inset: 24px; border: 2px solid var(--bd-accent); }
-.xcs-border-geometric::before { content: ''; position: absolute; inset: 7px; border: 4px solid var(--bd-gold); opacity: .92; }
-.xcs-border-geometric::after { content: ''; position: absolute; inset: 13px; border: 1px dashed color-mix(in srgb, var(--bd-gold) 70%, transparent); }
-.xcs-border-minimal { inset: 26px; border: 1.5px solid var(--bd-gold); }
+.xcs-border { position: absolute; inset: var(--bd-m, 24px); box-sizing: border-box; pointer-events: none; z-index: 1; }
+.xcs-border-minimal { border: 1.1px solid var(--bd-gold); }
+.xcs-border-minimal::before { content: ''; position: absolute; inset: 5px; border: .45px solid color-mix(in srgb, var(--bd-accent) 38%, transparent); }
+.xcs-border-minimal::after { content: ''; position: absolute; left: 50%; top: -4px; width: 6px; height: 6px; margin-left: -3px; transform: rotate(45deg); background: var(--bd-accent); border: 1px solid var(--bd-gold); }
+.xcs-border-double { border: 2.4px solid var(--bd-accent); }
+.xcs-border-double::before { content: ''; position: absolute; inset: 7px; border: .9px solid var(--bd-gold); }
+.xcs-border-double::after { content: ''; position: absolute; inset: 13px; border: .45px solid color-mix(in srgb, var(--bd-gold) 60%, transparent); }
+.xcs-border-geometric {
+  border: 2px solid var(--bd-accent);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 14px, var(--bd-gold) 14px 18px, transparent 18px 32px) top 7px left 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 14px, var(--bd-gold) 14px 18px, transparent 18px 32px) bottom 7px left 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 14px, var(--bd-gold) 14px 18px, transparent 18px 32px) left 7px top 0 / 5px 100% no-repeat,
+    repeating-linear-gradient(0deg, transparent 0 14px, var(--bd-gold) 14px 18px, transparent 18px 32px) right 7px top 0 / 5px 100% no-repeat;
+}
+.xcs-border-geometric::before { content: ''; position: absolute; inset: 7px; border: 1px solid var(--bd-gold); }
+.xcs-border-geometric::after { content: ''; position: absolute; inset: 17px; border: .45px solid color-mix(in srgb, var(--bd-gold) 62%, transparent); }
+.xcs-border-ornate {
+  border: 2.8px solid var(--bd-accent);
+  background:
+    radial-gradient(circle at 18px 18px, var(--bd-gold) 0 1.7px, var(--bd-accent) 2px 4.6px, var(--bd-gold) 4.8px 5.8px, transparent 6.2px),
+    radial-gradient(circle at calc(100% - 18px) 18px, var(--bd-gold) 0 1.7px, var(--bd-accent) 2px 4.6px, var(--bd-gold) 4.8px 5.8px, transparent 6.2px),
+    radial-gradient(circle at 18px calc(100% - 18px), var(--bd-gold) 0 1.7px, var(--bd-accent) 2px 4.6px, var(--bd-gold) 4.8px 5.8px, transparent 6.2px),
+    radial-gradient(circle at calc(100% - 18px) calc(100% - 18px), var(--bd-gold) 0 1.7px, var(--bd-accent) 2px 4.6px, var(--bd-gold) 4.8px 5.8px, transparent 6.2px);
+}
+.xcs-border-ornate::before { content: ''; position: absolute; inset: 6px; border: 1.1px solid var(--bd-gold); }
+.xcs-border-ornate::after { content: ''; position: absolute; inset: 12px; border: .45px solid color-mix(in srgb, var(--bd-gold) 62%, transparent); }
+.xcs-border-art_deco {
+  border: 2px solid var(--bd-accent);
+  background:
+    repeating-linear-gradient(135deg, var(--bd-gold) 0 1px, transparent 1px 7px) top left / 46px 46px no-repeat,
+    repeating-linear-gradient(45deg, var(--bd-gold) 0 1px, transparent 1px 7px) top right / 46px 46px no-repeat,
+    repeating-linear-gradient(45deg, var(--bd-gold) 0 1px, transparent 1px 7px) bottom left / 46px 46px no-repeat,
+    repeating-linear-gradient(135deg, var(--bd-gold) 0 1px, transparent 1px 7px) bottom right / 46px 46px no-repeat;
+}
+.xcs-border-art_deco::before { content: ''; position: absolute; inset: 6px; border: .9px solid var(--bd-gold); }
+.xcs-border-art_deco::after { content: ''; position: absolute; inset: 15px; border: .4px solid color-mix(in srgb, var(--bd-gold) 58%, transparent); }
+.xcs-border-laurel {
+  border: 2px solid var(--bd-accent);
+  background:
+    radial-gradient(ellipse 11px 4px at 12px 22px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at 26px 34px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 10px 3.6px at 40px 46px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at calc(100% - 12px) 22px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at calc(100% - 26px) 34px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 10px 3.6px at calc(100% - 40px) 46px, var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at 12px calc(100% - 22px), var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at 26px calc(100% - 34px), var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 10px 3.6px at 40px calc(100% - 46px), var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at calc(100% - 12px) calc(100% - 22px), var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 11px 4px at calc(100% - 26px) calc(100% - 34px), var(--bd-gold) 0 96%, transparent 100%),
+    radial-gradient(ellipse 10px 3.6px at calc(100% - 40px) calc(100% - 46px), var(--bd-gold) 0 96%, transparent 100%);
+}
+.xcs-border-laurel::before { content: ''; position: absolute; inset: 7px; border: .8px solid var(--bd-gold); }
+.xcs-border-guilloche {
+  border: 2.2px solid var(--bd-accent);
+  background:
+    radial-gradient(circle, var(--bd-gold) 0 1.1px, transparent 1.5px) top 8px left 0 / 12px 12px repeat-x,
+    radial-gradient(circle, var(--bd-accent) 0 1.1px, transparent 1.5px) top 8px left 6px / 12px 12px repeat-x,
+    radial-gradient(circle, var(--bd-gold) 0 1.1px, transparent 1.5px) bottom 8px left 0 / 12px 12px repeat-x,
+    radial-gradient(circle, var(--bd-accent) 0 1.1px, transparent 1.5px) bottom 8px left 6px / 12px 12px repeat-x,
+    radial-gradient(circle, var(--bd-gold) 0 1.1px, transparent 1.5px) left 8px top 0 / 12px 12px repeat-y,
+    radial-gradient(circle, var(--bd-accent) 0 1.1px, transparent 1.5px) left 8px top 6px / 12px 12px repeat-y,
+    radial-gradient(circle, var(--bd-gold) 0 1.1px, transparent 1.5px) right 8px top 0 / 12px 12px repeat-y,
+    radial-gradient(circle, var(--bd-accent) 0 1.1px, transparent 1.5px) right 8px top 6px / 12px 12px repeat-y;
+}
+.xcs-border-guilloche::before { content: ''; position: absolute; inset: 7px; border: .9px solid var(--bd-gold); }
+.xcs-border-guilloche::after { content: ''; position: absolute; inset: 19px; border: .45px solid color-mix(in srgb, var(--bd-accent) 40%, transparent); }
+.xcs-border-arabesque {
+  border: 2.4px solid var(--bd-accent);
+  background:
+    conic-gradient(from 0deg at 27px 27px, var(--bd-gold) 0 12.5%, transparent 0 25%, var(--bd-gold) 0 37.5%, transparent 0 50%, var(--bd-gold) 0 62.5%, transparent 0 75%, var(--bd-gold) 0 87.5%, transparent 0) top left / 54px 54px no-repeat,
+    conic-gradient(from 0deg at calc(100% - 27px) 27px, var(--bd-gold) 0 12.5%, transparent 0 25%, var(--bd-gold) 0 37.5%, transparent 0 50%, var(--bd-gold) 0 62.5%, transparent 0 75%, var(--bd-gold) 0 87.5%, transparent 0) top right / 54px 54px no-repeat,
+    conic-gradient(from 0deg at 27px calc(100% - 27px), var(--bd-gold) 0 12.5%, transparent 0 25%, var(--bd-gold) 0 37.5%, transparent 0 50%, var(--bd-gold) 0 62.5%, transparent 0 75%, var(--bd-gold) 0 87.5%, transparent 0) bottom left / 54px 54px no-repeat,
+    conic-gradient(from 0deg at calc(100% - 27px) calc(100% - 27px), var(--bd-gold) 0 12.5%, transparent 0 25%, var(--bd-gold) 0 37.5%, transparent 0 50%, var(--bd-gold) 0 62.5%, transparent 0 75%, var(--bd-gold) 0 87.5%, transparent 0) bottom right / 54px 54px no-repeat;
+}
+.xcs-border-arabesque::before { content: ''; position: absolute; inset: 7px; border: 1.1px solid var(--bd-gold); }
+.xcs-border-arabesque::after { content: ''; position: absolute; inset: 14px; border: .45px solid color-mix(in srgb, var(--bd-gold) 62%, transparent); }
+.xcs-border-editorial { border-top: 7px solid var(--bd-accent); border-bottom: 7px solid var(--bd-accent); border-left: 2.6px solid var(--bd-accent); border-right: 1.8px solid var(--bd-gold); }
+.xcs-border-editorial::before, .xcs-border-editorial::after { content: ''; position: absolute; left: -4.8px; right: -4.8px; height: 1.3px; background: var(--bd-gold); }
+.xcs-border-editorial::before { top: 9.5px; }
+.xcs-border-editorial::after { bottom: 9.5px; }
 
 /* ----- Canvas layer content ---------------------------------------------- */
 .xcs-ltext { width: 100%; height: 100%; box-sizing: border-box; display: flex; align-items: center; overflow: hidden; padding: 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
@@ -2230,11 +2316,9 @@ html[data-device="mobile"] .xhome .xh-stat-arrow { display: none; }
 .xcs-sig-below .xcs-sig-title { font-weight: 600; }
 .xcs-sig-below .xcs-sig-date { font-size: 9px; opacity: .7; margin-top: 1px; }
 .xcs-t-seal { display: grid; place-items: center; }
-.xcs-seal { width: 100%; height: 100%; border-radius: 50%; box-sizing: border-box; display: grid; place-items: center; }
-.xcs-seal-disc { width: 100%; height: 100%; border-radius: 50%; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; color: #ffffff; text-align: center; padding: 12%; line-height: 1.1; }
-.xcs-seal-disc i { font-size: 14px; margin-bottom: 1px; }
-.xcs-seal-disc strong { font-size: 11px; font-weight: 850; letter-spacing: .06em; }
-.xcs-seal-disc small { font-size: 6.5px; font-weight: 700; letter-spacing: .08em; opacity: .92; }
+.xcs-seal { width: 100%; height: 100%; display: block; }
+.xcs-seal-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.xcs-seal-svg text { font-kerning: normal; }
 .xcs-t-qr { display: block; }
 .xcs-qr-svg { width: 100%; height: 100%; display: block; }
 
@@ -2302,6 +2386,8 @@ html[data-device="mobile"] .xhome .xh-stat-arrow { display: none; }
 .xcs-dcard { display: flex; flex-direction: column; border: 1px solid var(--xw-border); border-radius: 20px; background: var(--xw-surface); overflow: hidden; box-shadow: var(--xw-shadow-sm); transition: transform .18s cubic-bezier(.32,.72,0,1), box-shadow .18s ease, border-color .18s ease; }
 .xcs-dcard:hover { transform: translateY(-2px); box-shadow: var(--xw-shadow); border-color: var(--xw-border-strong); }
 .xcs-dcard.is-current { border-color: color-mix(in srgb, var(--xw-accent-600) 50%, transparent); box-shadow: 0 0 0 3px var(--xw-accent-soft), var(--xw-shadow-sm); }
+.xcs-dcard.is-site-default { border-color: color-mix(in srgb, var(--xw-gold) 60%, var(--xw-border)); }
+.xcs-dcard.is-site-default .xcs-dcard-preview { box-shadow: inset 0 3px 0 var(--xw-gold); }
 .xcs-dcard-preview { position: relative; display: block; width: 100%; padding: 14px 14px 16px; border: 0; border-bottom: 1px solid var(--xw-border); background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--xw-muted) 22%, transparent) 1px, transparent 0) 0 0 / 14px 14px, var(--xw-surface-2); cursor: pointer; text-align: left; }
 .xcs-dcard-open { position: absolute; left: 50%; bottom: 10px; transform: translate(-50%, 6px); display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--xw-accent) 92%, #000); color: #fff; font: 700 .7rem/1 var(--xw-font); white-space: nowrap; opacity: 0; transition: opacity .16s ease, transform .16s ease; box-shadow: 0 6px 16px rgba(0, 0, 0, .25); pointer-events: none; }
 .xcs-dcard-preview:hover .xcs-dcard-open, .xcs-dcard-preview:focus-visible .xcs-dcard-open { opacity: 1; transform: translate(-50%, 0); }

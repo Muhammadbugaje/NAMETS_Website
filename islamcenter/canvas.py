@@ -25,7 +25,13 @@ MAX_DATA_URL = 2_200_000
 FONTS = ('serif', 'sans', 'display', 'arabic')
 ALIGNMENTS = ('left', 'center', 'right')
 SHAPES = ('rect', 'round', 'ellipse', 'line', 'diamond')
-IMAGE_ASSETS = ('logo', 'mark', 'seal', 'watermark')
+IMAGE_ASSETS = ('logo', 'mark', 'seal', 'watermark', 'mssn')
+IMAGE_PLACEMENTS = (
+    'free', 'header-center', 'header-left', 'header-right',
+    'lockup-left', 'lockup-right', 'side-left', 'side-right',
+    'watermark-left', 'watermark-right', 'watermark-top',
+    'watermark-center', 'watermark-full',
+)
 SIGNATURE_ROLES = (
     'wakeel', 'secretary_general', 'ict_head', 'president', 'coordinator', 'custom',
 )
@@ -216,7 +222,11 @@ def validate_layer(raw, index, width, height):
         fit = str(raw.get('fit') or 'contain').strip().lower()
         if fit not in ('contain', 'cover', 'fill'):
             fit = 'contain'
-        layer.update({'asset': asset, 'src': src, 'fit': fit})
+        placement = str(raw.get('placement') or 'free').strip().lower()
+        if placement not in IMAGE_PLACEMENTS:
+            errors[f'layers.{index}.placement'] = 'Choose a valid placement preset.'
+            placement = 'free'
+        layer.update({'asset': asset, 'src': src, 'fit': fit, 'placement': placement})
     elif layer_type == 'signature':
         role = str(raw.get('role') or 'wakeel').strip().lower()
         if role not in SIGNATURE_ROLES:
@@ -360,7 +370,14 @@ def _layer_style(layer, tokens):
 
 
 def synthesize_layers(design, *, award=False):
-    """Turn any legacy design dictionary into editable canvas layers."""
+    """Turn any legacy design dictionary into editable canvas layers.
+
+    The layout keeps a clear vertical rhythm: every text lane sits in its own
+    box (PDF clips and auto-shrinks inside the box), the bottom signature /
+    QR / seal lanes never collide, and branding options such as the NAMETS +
+    MSSN lockup or left/right/top-centre watermarks are emitted as ordinary
+    draggable image layers.
+    """
     orientation = 'portrait' if design.get('orientation') == 'portrait' else 'landscape'
     W, H = CANVAS_SIZES[orientation]
     landscape = orientation == 'landscape'
@@ -407,112 +424,184 @@ def synthesize_layers(design, *, award=False):
                   '{level_title} of the NAMETS Study Hub.') if not award else
                  '{reason}')
 
-    logo_pos = design.get('logo_position', 'top-center')
+    logo_pos = str(design.get('logo_position') or 'top-center').strip().lower()
+    if logo_pos not in ('top-center', 'top-left', 'top-right', 'watermark'):
+        logo_pos = 'top-center'
+    mssn_pos = str(design.get('mssn_logo') or 'none').strip().lower()
+    if mssn_pos not in ('none', 'beside', 'top-right', 'side-left', 'side-right'):
+        mssn_pos = 'none'
     logo_on = design.get('show_logo', True)
-    if logo_on:
-        if logo_pos == 'top-left':
-            add('image', id='logo', name='NAMETS crest', asset='logo',
-                x=56, y=48, w=62, h=62, fit='contain')
-        elif logo_pos == 'watermark':
-            add('image', id='watermark', name='Watermark crest', asset='watermark',
-                x=cx - 230, y=H * 0.24, w=460, h=460, opacity=0.08, fit='contain')
-        else:
-            add('image', id='logo', name='NAMETS crest', asset='logo',
-                x=cx - (26 if landscape else 28),
-                y=28 if landscape else 44,
-                w=52 if landscape else 56, h=52 if landscape else 56, fit='contain')
 
-    # Landscape award(s) share the 794px height with the signature lanes at
-    # the bottom, so the upper stack is compact; portrait has plenty of room.
-    cursor_y = 104 if landscape else 118
-    if logo_on and logo_pos == 'top-left':
-        cursor_y = 124 if landscape else 140
-    elif logo_on and logo_pos == 'top-center':
-        cursor_y = 86 if landscape else 112
+    # ---- watermark layer (lowest z so every text lane sits on top) -------
+    wm_pos = str(design.get('watermark_position') or 'none').strip().lower()
+    if wm_pos not in ('none', 'left', 'right', 'top-center', 'center'):
+        wm_pos = 'none'
+    wm_asset = str(design.get('watermark_asset') or 'logo').strip().lower()
+    if wm_asset not in ('logo', 'mssn', 'watermark'):
+        wm_asset = 'logo'
+    if logo_pos == 'watermark' and wm_pos == 'none':
+        wm_pos = 'center'
+        wm_asset = 'watermark'
+    try:
+        wm_size = int(float(design.get('watermark_size') or (460 if landscape else 420)))
+    except (TypeError, ValueError):
+        wm_size = 460 if landscape else 420
+    wm_size = max(160, min(720, wm_size))
+    if wm_pos != 'none':
+        if wm_pos == 'left':
+            wm_x, wm_y = 38, (H - wm_size) / 2 - 6
+        elif wm_pos == 'right':
+            wm_x, wm_y = W - 38 - wm_size, (H - wm_size) / 2 - 6
+        elif wm_pos == 'top-center':
+            wm_x, wm_y = (W - wm_size) / 2, 26
+        else:
+            wm_x, wm_y = (W - wm_size) / 2, (H - wm_size) / 2
+        add('image', id='watermark', name='Background watermark',
+            asset=wm_asset, placement='watermark-' + ('top' if wm_pos == 'top-center' else wm_pos),
+            x=wm_x, y=wm_y, w=wm_size, h=wm_size, opacity=0.075, fit='contain')
+
+    # ---- crests / logos (NAMETS + MSSN lockup or spaced placements) ------ #
+    logo_size = 58 if landscape else 64
+    logo_y = 40 if landscape else 48
+    lockup_gap = 18
+    mssn_placed_beside = False
+    if logo_on and logo_pos != 'watermark':
+        if logo_pos == 'top-left' and mssn_pos == 'beside':
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='lockup-left',
+                x=48, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+            add('image', id='mssn', name='MSSN logo', asset='mssn', placement='lockup-right',
+                x=48 + logo_size + lockup_gap, y=logo_y + 1,
+                w=logo_size - 2, h=logo_size - 2, fit='contain')
+            mssn_placed_beside = True
+        elif logo_pos == 'top-right' and mssn_pos == 'beside':
+            add('image', id='mssn', name='MSSN logo', asset='mssn', placement='lockup-left',
+                x=W - 48 - logo_size * 2 - lockup_gap, y=logo_y + 1,
+                w=logo_size - 2, h=logo_size - 2, fit='contain')
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='lockup-right',
+                x=W - 48 - logo_size, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+            mssn_placed_beside = True
+        elif logo_pos == 'top-left':
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='header-left',
+                x=48, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+        elif logo_pos == 'top-right':
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='header-right',
+                x=W - 48 - logo_size, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+        elif mssn_pos == 'beside':
+            total = logo_size * 2 + lockup_gap
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='lockup-left',
+                x=cx - total / 2, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+            add('image', id='mssn', name='MSSN logo', asset='mssn', placement='lockup-right',
+                x=cx - total / 2 + logo_size + lockup_gap, y=logo_y + 1,
+                w=logo_size - 2, h=logo_size - 2, fit='contain')
+            mssn_placed_beside = True
+        else:
+            add('image', id='logo', name='NAMETS crest', asset='logo', placement='header-center',
+                x=cx - logo_size / 2, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+    if mssn_pos != 'none' and not mssn_placed_beside:
+        if mssn_pos == 'beside':
+            mssn_pos = 'top-right'
+        if mssn_pos == 'top-right':
+            add('image', id='mssn', name='MSSN logo', asset='mssn', placement='header-right',
+                x=W - 48 - logo_size, y=logo_y, w=logo_size, h=logo_size, fit='contain')
+        elif mssn_pos == 'side-right':
+            side = 88 if landscape else 90
+            side_cy = 481 if landscape else 584
+            add('image', id='mssn', name='MSSN logo (side)', asset='mssn', placement='side-right',
+                x=W - (46 if landscape else 44) - side, y=side_cy - side / 2,
+                w=side, h=side, fit='contain')
+        elif mssn_pos == 'side-left':
+            side = 88 if landscape else 90
+            side_cy = 481 if landscape else 584
+            add('image', id='mssn', name='MSSN logo (side)', asset='mssn', placement='side-left',
+                x=(46 if landscape else 44), y=side_cy - side / 2,
+                w=side, h=side, fit='contain')
+
+    # ---- vertical rhythm: every lane has its own box ---------------------
+    cursor_y = 102 if landscape else 118
 
     bismillah = (design.get('arabic_bismillah') or '').strip()
     if bismillah:
         add('text', id='bismillah', name='Bismillah', text=bismillah,
             x=cx - 320, y=cursor_y, w=640, h=28 if landscape else 30,
-            font='arabic', size=20 if landscape else 22,
+            font='arabic', size=18.5 if landscape else 21,
             color=gold, align='center', line_height=1.2)
-        cursor_y += 34 if landscape else 40
+        cursor_y += 32 if landscape else 38
 
+    title_y = cursor_y + (2 if landscape else 4)
     add('text', id='title', name='Certificate title', text=title_text,
-        x=90, y=cursor_y, w=W - 180, h=58 if landscape else 66, font='display',
-        size=46 if landscape else 48,
+        x=90, y=title_y, w=W - 180, h=58 if landscape else 68, font='display',
+        size=44 if landscape else 46,
         color=accent, align='center', bold=True, line_height=1.08)
-    cursor_y += 64 if landscape else 70
+    cursor_y = title_y + (62 if landscape else 72)
 
     if subtitle:
         add('text', id='subtitle', name='Subtitle', text=subtitle,
-            x=120, y=cursor_y, w=W - 240, h=24 if landscape else 28, font='sans',
-            size=12 if landscape else 13,
-            color=gold, align='center', bold=True, letter_spacing=2.2 if landscape else 2.4, uppercase=True)
-        cursor_y += 30 if landscape else 36
+            x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font='sans',
+            size=11.5 if landscape else 12.5,
+            color=gold, align='center', bold=True,
+            letter_spacing=2.4 if landscape else 2.6, uppercase=True)
+        cursor_y += 27 if landscape else 32
 
+    div_y = cursor_y + 4
     add('shape', id='divider-left', name='Divider line (left)', shape='line',
-        x=cx - 112, y=cursor_y + (8 if landscape else 9), w=86, h=2, fill=gold, stroke=gold, stroke_width=1.5)
+        x=cx - 112, y=div_y + 8, w=86, h=2, fill=gold, stroke=gold, stroke_width=1.5)
     add('shape', id='divider-diamond', name='Divider diamond', shape='diamond',
-        x=cx - 9, y=cursor_y + (2 if landscape else 2), w=18, h=18, fill=accent, stroke=gold, stroke_width=1)
+        x=cx - 9, y=div_y, w=18, h=18, fill=accent, stroke=gold, stroke_width=1)
     add('shape', id='divider-right', name='Divider line (right)', shape='line',
-        x=cx + 26, y=cursor_y + (8 if landscape else 9), w=86, h=2, fill=gold, stroke=gold, stroke_width=1.5)
-    cursor_y += 32 if landscape else 38
+        x=cx + 26, y=div_y + 8, w=86, h=2, fill=gold, stroke=gold, stroke_width=1.5)
+    cursor_y = div_y + 26
 
     add('text', id='certifies', name='Certifies label', text=certifies,
         x=100, y=cursor_y, w=W - 200, h=22 if landscape else 26, font='sans',
-        size=13 if landscape else 14,
-        color=muted, align='center', uppercase=True, letter_spacing=1.4)
-    cursor_y += 30 if landscape else 36
+        size=11.5 if landscape else 13,
+        color=muted, align='center', uppercase=True, letter_spacing=1.5)
+    cursor_y += 27 if landscape else 33
 
     add('token', id='name', name='Recipient name', token='name', text='{name}',
-        x=120, y=cursor_y, w=W - 240, h=66 if landscape else 74, font='display',
-        size=52 if landscape else 50,
+        x=120, y=cursor_y, w=W - 240, h=62 if landscape else 76, font='display',
+        size=50 if landscape else 48,
         color=accent, align='center', bold=True, line_height=1.1)
-    cursor_y += 70 if landscape else 78
+    cursor_y += 68 if landscape else 82
 
     add('shape', id='name-underline', name='Name underline', shape='line',
         x=cx - min(250, W * 0.24), y=cursor_y, w=min(500, W * 0.48), h=3,
         fill=gold, stroke=gold, stroke_width=2)
-    cursor_y += 24 if landscape else 28
+    cursor_y += 16 if landscape else 20
 
     add('text', id='presented', name='Presented label', text=presented,
         x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font='sans',
-        size=13 if landscape else 14,
+        size=11.5 if landscape else 13,
         color=muted, align='center')
-    cursor_y += 28 if landscape else 34
+    cursor_y += 26 if landscape else 32
 
     if award:
         add('token', id='role-title', name='Role / office', token='office', text='{role_title}',
-            x=150, y=cursor_y, w=W - 300, h=34 if landscape else 40, font='display',
-            size=24 if landscape else 27,
+            x=150, y=cursor_y, w=W - 300, h=38 if landscape else 42, font='display',
+            size=24 if landscape else 26,
             color=accent, align='center', bold=True, hide_if_empty=True)
-        cursor_y += 38 if landscape else 46
+        cursor_y += 42 if landscape else 48
         if '{reason}' not in body_text:
             body_text = '{reason}'
         add('text', id='body', name='Citation', text=body_text,
-            x=140, y=cursor_y, w=W - 280, h=104 if landscape else 120, font='serif',
-            size=16.5 if landscape else 17,
-            color=ink, align='center', line_height=1.4, hide_if_empty=True)
-        cursor_y += 80
+            x=140, y=cursor_y, w=W - 280, h=94 if landscape else 150, font='serif',
+            size=16.5 if landscape else 18,
+            color=ink, align='center', line_height=1.38, hide_if_empty=True)
     else:
         add('token', id='level', name='Level title', token='level_title',
             text='{level_title}', x=150, y=cursor_y, w=W - 300, h=40 if landscape else 44,
             font='display', size=23 if landscape else 24, color=accent, align='center', bold=True)
-        cursor_y += 42 if landscape else 48
+        cursor_y += 40 if landscape else 46
         add('text', id='score', name='Exam result', text='Exam result: {score}',
             x=150, y=cursor_y, w=W - 300, h=22 if landscape else 24, font='sans',
-            size=11.5 if landscape else 12,
+            size=11 if landscape else 11.5,
             color=muted, align='center', hide_if_empty=True)
-        cursor_y += 26 if landscape else 30
+        cursor_y += 24 if landscape else 28
         add('text', id='body', name='Body text', text=body_text,
-            x=150, y=cursor_y, w=W - 300, h=120 if landscape else 130, font='serif',
-            size=15.5 if landscape else 16,
-            color=ink, align='center', line_height=1.42, hide_if_empty=True)
+            x=150, y=cursor_y, w=W - 300, h=84 if landscape else 140, font='serif',
+            size=15.5 if landscape else 17,
+            color=ink, align='center', line_height=1.4, hide_if_empty=True)
 
-    # Signatures, QR, seal, footer anchored near the bottom.
-    # Keep every bottom element inside the decorative border with clear
-    # vertical lanes so PDF text never collides with the footer or QR/seal.
+    # ---- bottom lanes: signatures, date, number, QR, seal, footer --------
     if landscape:
         sig_y = H - 250
         sig_h = 100
@@ -524,8 +613,8 @@ def synthesize_layers(design, *, award=False):
         arabic_y = H - 144
         qr_size = 72
         qr_y = H - 130
-        seal_size = 76
-        seal_y = H - 134
+        seal_size = 78
+        seal_y = H - 136
     else:
         sig_y = H - 288
         sig_h = 112
@@ -537,8 +626,8 @@ def synthesize_layers(design, *, award=False):
         arabic_y = H - 154
         qr_size = 80
         qr_y = H - 142
-        seal_size = 84
-        seal_y = H - 146
+        seal_size = 86
+        seal_y = H - 148
     sig_w = 250
     left_x = W * 0.285 - sig_w / 2
     right_x = W * 0.715 - sig_w / 2
@@ -565,8 +654,8 @@ def synthesize_layers(design, *, award=False):
             x=42, y=qr_y, w=qr_size, h=qr_size,
             fg='#10231a', bg='#ffffff')
     if design.get('show_seal', True):
-        add('seal', id='seal', name='Official seal', text='NAMETS',
-            subtext='OFFICIAL SEAL', x=W - (46 + seal_size),
+        add('seal', id='seal', name='Official seal emblem', text='NAMETS',
+            subtext='OFFICIAL SEAL', x=W - (42 + seal_size),
             y=seal_y, w=seal_size, h=seal_size,
             color=accent, ring_color=gold)
 

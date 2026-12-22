@@ -5164,11 +5164,15 @@ def admin_certificate_studio(request):
         return api.create_response(request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
     awards.ensure_default_designs()
     designs = awards.list_designs()
-    default_row = next((d for d in designs if d.get('is_default')), designs[0] if designs else None)
+    default_row = awards.default_studio_design(designs)
     return {
         'designs': designs,
         'design': default_row['config'] if default_row else certs.get_active_design(),
         'design_id': default_row['id'] if default_row else None,
+        'default_design_id': default_row['id'] if default_row else None,
+        'default_design_name': default_row['name'] if default_row else '',
+        'default_is_saved': bool(default_row and default_row.get('is_site_default')),
+        'can_set_default': bool(request.user.is_superuser),
         'defaults': certs.DEFAULT_DESIGN,
         'enums': {key: sorted(values) for key, values in certs.DESIGN_ENUMS.items()},
         'tokens': list(canvas_lib.TOKENS),
@@ -5192,10 +5196,11 @@ def admin_certificate_studio(request):
 def _certificate_image_assets():
     from django.templatetags.static import static as static_url
     return {
-        'logo': static_url('images/logo/namets-mark.png'),
-        'mark': static_url('images/logo/namets-mark.png'),
-        'seal': static_url('images/logo/namets-seal.svg'),
-        'watermark': static_url('images/Namets-removebg.png'),
+        'logo': static_url('images/logo/namets-mark-transparent.png'),
+        'mark': static_url('images/logo/namets-mark-transparent.png'),
+        'mssn': static_url('images/logo/mssn-mark.png'),
+        'seal': static_url('images/logo/namets-seal-transparent.png'),
+        'watermark': static_url('images/logo/namets-watermark-transparent.png'),
     }
 
 
@@ -5359,6 +5364,30 @@ def admin_certificate_design_delete(request, pk: int):
     except certs.CertificateError as exc:
         return _award_error(request, exc)
     return {**result, 'designs': awards.list_designs()}
+
+
+@api.post('/admin/islam/certificate-designs/{pk}/set-default', response=dict, auth=AUTH)
+def admin_certificate_design_set_default(request, pk: int):
+    """Super admin only: persist this template as the studio default."""
+    from islamcenter import awards
+    from islamcenter import certificates as certs
+    if not getattr(request.user, 'is_superuser', False):
+        return api.create_response(request, {
+            'detail': 'Only a super admin can choose the default certificate template.',
+            'code': 'forbidden',
+        }, status=403)
+    try:
+        row = awards.set_site_default_design(request.user, pk)
+    except certs.CertificateError as exc:
+        return _award_error(request, exc)
+    designs = awards.list_designs()
+    return {
+        'saved': True,
+        'design': awards.design_brief(row),
+        'designs': designs,
+        'default_design_id': row.pk,
+        'default_design_name': row.name,
+    }
 
 
 @api.get('/admin/islam/certificate-recipients/groups', response=dict, auth=AUTH)

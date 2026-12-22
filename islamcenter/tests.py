@@ -1445,3 +1445,293 @@ class CertificateAwardsStudioTests(TestCase):
             data=json.dumps({'ids': ids, 'format': 'pdf'}),
             content_type='application/json')
         self.assertEqual(r.status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Certificate design overhaul — frames, transparent crests, MSSN, site default
+# ---------------------------------------------------------------------------
+class CertificateDesignOverhaulTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import Permission
+        self.manager = User.objects.create_user(
+            email='ov-manager@example.com', password='pw123456')
+        perm = Permission.objects.get(
+            content_type__app_label='islamcenter', codename='change_islammodule')
+        self.manager.user_permissions.add(perm)
+        self.owner = User.objects.create_superuser(
+            email='ov-owner@example.com', password='pw123456')
+        self.plain = User.objects.create_user(
+            email='ov-plain@example.com', password='pw123456')
+
+    def _client_for(self, user):
+        cl = Client()
+        cl.force_login(user)
+        return cl
+
+    def _config(self, **overrides):
+        from . import canvas as canvas_lib
+        from . import certificates as certs
+        base = {**certs.DEFAULT_DESIGN, **overrides}
+        base.setdefault('paper_color', '#fbf7ec')
+        base['canvas'] = canvas_lib.synthesize_layers(base, award=True)
+        base['version'] = 2
+        return base
+
+    def test_all_nine_frames_are_valid_and_render(self):
+        from . import certificates as certs
+        styles = certs.DESIGN_ENUMS['border_style']
+        self.assertEqual(set(styles), {
+            'ornate', 'double', 'geometric', 'minimal', 'art_deco',
+            'laurel', 'guilloche', 'arabesque', 'editorial',
+        })
+        preset_styles = {
+            (t['design'].get('border_style') or 'ornate')
+            for t in certs.CERTIFICATE_TEMPLATES
+        }
+        self.assertEqual(preset_styles, set(styles))
+        from . import canvas as canvas_lib
+        for preset in certs.CERTIFICATE_TEMPLATES:
+            base = {**certs.DEFAULT_DESIGN, **preset['design'],
+                    'template': preset['id']}
+            base['title'] = preset.get('design', {}).get('title') or 'Certificate of Appreciation'
+            base['canvas'] = canvas_lib.synthesize_layers(base, award=True)
+            base['version'] = 2
+            _cleaned, preset_errors = certs.validate_design(base)
+            self.assertEqual(preset_errors, {}, preset['id'])
+        cleaned, errors = certs.validate_design({
+            'border_style': 'laurel', 'mssn_logo': 'side-left',
+            'watermark_position': 'right', 'watermark_asset': 'mssn',
+            'watermark_size': 320, 'logo_position': 'top-left',
+        })
+        self.assertEqual(errors, {})
+        self.assertEqual(cleaned['border_style'], 'laurel')
+        self.assertEqual(cleaned['watermark_size'], 320)
+        _bad, bad_errors = certs.validate_design({
+            'border_style': 'zigzag', 'mssn_logo': 'everywhere',
+            'watermark_position': 'corner', 'watermark_size': 999,
+        })
+        for key in ('border_style', 'mssn_logo', 'watermark_position', 'watermark_size'):
+            self.assertIn(key, bad_errors)
+
+        cl = self._client_for(self.manager)
+        for style in sorted(styles):
+            cfg = self._config(
+                border_style=style,
+                mssn_logo='side-left' if style in ('ornate', 'laurel') else 'none',
+                watermark_position='right' if style == 'guilloche' else 'none',
+            )
+            r = cl.post('/api/v1/admin/islam/certificate-designs/preview',
+                        data=json.dumps({'config': cfg}),
+                        content_type='application/json')
+            self.assertEqual(r.status_code, 200, (style, r.content[:300]))
+            self.assertTrue(bytes(r.content).startswith(b'%PDF'))
+
+    def test_transparent_assets_and_round_seal_layers(self):
+        import io
+        from PIL import Image
+        from . import canvas as canvas_lib
+        from . import documents
+        self.assertEqual(documents._ASSET_FILES['logo'], 'namets-mark-transparent.png')
+        self.assertEqual(documents._ASSET_FILES['mssn'], 'mssn-mark.png')
+        self.assertEqual(documents._ASSET_FILES['seal'], 'namets-seal-transparent.png')
+        self.assertEqual(documents._ASSET_FILES['watermark'], 'namets-watermark-transparent.png')
+        for asset in ('logo', 'mssn', 'seal', 'watermark'):
+            raw = documents._asset_bytes(asset)
+            self.assertTrue(raw, asset)
+            img = Image.open(io.BytesIO(raw))
+            self.assertEqual(img.mode, 'RGBA', asset)
+            alpha_min = img.getchannel('A').getextrema()[0]
+            self.assertLess(alpha_min, 16, f'{asset} should contain transparency')
+
+        # The captioned round seal is an editable seal layer, not a stray
+        # corner watermark; hiding it removes it from the stack.
+        from . import certificates as certs
+        design = {**certs.DEFAULT_DESIGN, 'show_seal': True,
+                  'watermark_position': 'none', 'logo_position': 'top-center'}
+        layers = canvas_lib.synthesize_layers(design, award=True)['layers']
+        seals = [l for l in layers if l.get('type') == 'seal']
+        self.assertEqual(len(seals), 1)
+        self.assertEqual(seals[0].get('text'), 'NAMETS')
+        self.assertEqual(seals[0].get('subtext'), 'OFFICIAL SEAL')
+        self.assertFalse(any(l.get('id') == 'watermark' for l in layers))
+        hidden = canvas_lib.synthesize_layers({**design, 'show_seal': False}, award=True)['layers']
+        self.assertFalse(any(l.get('type') == 'seal' for l in hidden))
+
+        # Legacy logo-as-watermark option still produces a low-opacity crest.
+        wm_design = {**design, 'logo_position': 'watermark'}
+        wm_layers = canvas_lib.synthesize_layers(wm_design, award=True)['layers']
+        wm = next(l for l in wm_layers if l.get('id') == 'watermark')
+        self.assertEqual(wm.get('asset'), 'watermark')
+        self.assertLessEqual(wm.get('opacity'), 0.12)
+        self.assertEqual(wm.get('placement'), 'watermark-center')
+
+    def test_mssn_lockup_side_and_watermark_layers_stay_in_bounds(self):
+        from . import canvas as canvas_lib
+        from . import certificates as certs
+        for orientation in ('landscape', 'portrait'):
+            W, H = canvas_lib.CANVAS_SIZES[orientation]
+            for logo_pos, mssn_pos in (
+                ('top-center', 'beside'), ('top-left', 'beside'),
+                ('top-right', 'beside'), ('top-left', 'top-right'),
+                ('top-left', 'side-left'), ('top-left', 'side-right'),
+            ):
+                design = {**certs.DEFAULT_DESIGN, 'orientation': orientation,
+                          'logo_position': logo_pos, 'mssn_logo': mssn_pos,
+                          'show_logo': True, 'watermark_position': 'none'}
+                layers = canvas_lib.synthesize_layers(design, award=True)['layers']
+                by_asset = {}
+                for layer in layers:
+                    self.assertGreaterEqual(layer['x'], 0, (orientation, logo_pos, mssn_pos))
+                    self.assertGreaterEqual(layer['y'], 0, (orientation, logo_pos, mssn_pos))
+                    self.assertLessEqual(layer['x'] + layer['w'], W + 0.5,
+                                         (orientation, logo_pos, mssn_pos, layer['id']))
+                    self.assertLessEqual(layer['y'] + layer['h'], H + 0.5,
+                                         (orientation, logo_pos, mssn_pos, layer['id']))
+                    if layer.get('asset'):
+                        by_asset[layer['asset']] = layer
+                self.assertIn('mssn', by_asset, (orientation, logo_pos, mssn_pos))
+                self.assertIn('logo', by_asset, (orientation, logo_pos, mssn_pos))
+                logo, mssn = by_asset['logo'], by_asset['mssn']
+                # Crests never overlap one another (lockup has a gap; side /
+                # opposite-corner placements are far apart).
+                overlap_x = min(logo['x'] + logo['w'], mssn['x'] + mssn['w']) - max(logo['x'], mssn['x'])
+                overlap_y = min(logo['y'] + logo['h'], mssn['y'] + mssn['h']) - max(logo['y'], mssn['y'])
+                self.assertFalse(overlap_x > 0.5 and overlap_y > 0.5,
+                                 (orientation, logo_pos, mssn_pos))
+
+        for position, placement in (
+            ('left', 'watermark-left'), ('right', 'watermark-right'),
+            ('top-center', 'watermark-top'), ('center', 'watermark-center'),
+        ):
+            design = {**certs.DEFAULT_DESIGN, 'orientation': 'landscape',
+                      'logo_position': 'top-left', 'mssn_logo': 'none',
+                      'watermark_position': position,
+                      'watermark_asset': 'mssn', 'watermark_size': 300}
+            layers = canvas_lib.synthesize_layers(design, award=True)['layers']
+            wm = next(l for l in layers if l.get('id') == 'watermark')
+            self.assertEqual(wm['asset'], 'mssn')
+            self.assertEqual(wm['placement'], placement)
+            self.assertEqual(wm['w'], 300)
+            self.assertEqual(wm['h'], 300)
+            self.assertLessEqual(wm['opacity'], 0.2)
+            self.assertGreaterEqual(wm['x'], 0)
+            self.assertLessEqual(wm['x'] + wm['w'], 1123.5)
+
+    def test_content_layers_never_overlap_across_presets_and_placements(self):
+        """Core text, token, signature, QR and seal lanes stay disjoint.
+
+        Only the faint background watermark is allowed to sit behind content.
+        """
+        from . import canvas as canvas_lib
+        from . import certificates as certs
+
+        def overlaps(a, b):
+            dx = min(a['x'] + a['w'], b['x'] + b['w']) - max(a['x'], b['x'])
+            dy = min(a['y'] + a['h'], b['y'] + b['h']) - max(a['y'], b['y'])
+            return dx > 0.5 and dy > 0.5
+
+        combos = (
+            ('top-center', 'beside'), ('top-center', 'none'),
+            ('top-left', 'beside'), ('top-left', 'top-right'),
+            ('top-left', 'side-left'), ('top-left', 'side-right'),
+            ('top-right', 'beside'), ('top-right', 'none'),
+        )
+        for orientation in ('landscape', 'portrait'):
+            W, H = canvas_lib.CANVAS_SIZES[orientation]
+            for preset in certs.CERTIFICATE_TEMPLATES:
+                for logo_pos, mssn_pos in combos:
+                    design = {**certs.DEFAULT_DESIGN, **preset['design'],
+                              'orientation': orientation, 'template': preset['id'],
+                              'logo_position': logo_pos, 'mssn_logo': mssn_pos,
+                              'show_logo': True, 'watermark_position': 'none'}
+                    layers = canvas_lib.synthesize_layers(design, award=True)['layers']
+                    content = [
+                        l for l in layers
+                        if l['type'] != 'shape'
+                        and not (l['type'] == 'image' and str(l.get('placement') or '').startswith('watermark'))
+                    ]
+                    ctx = (orientation, preset['id'], logo_pos, mssn_pos)
+                    for layer in content:
+                        self.assertGreaterEqual(layer['x'], 0, (ctx, layer['id']))
+                        self.assertGreaterEqual(layer['y'], 0, (ctx, layer['id']))
+                        self.assertLessEqual(layer['x'] + layer['w'], W + 0.5, (ctx, layer['id']))
+                        self.assertLessEqual(layer['y'] + layer['h'], H + 0.5, (ctx, layer['id']))
+                    for i in range(len(content)):
+                        for j in range(i + 1, len(content)):
+                            self.assertFalse(
+                                overlaps(content[i], content[j]),
+                                (ctx, content[i]['id'], content[j]['id']))
+
+    def test_super_admin_site_default_persists_and_is_protected(self):
+        from . import awards
+        from .models import CertificateCanvasDesign
+        manager = self._client_for(self.manager)
+        owner = self._client_for(self.owner)
+        # First studio access seeds the built-in presets.
+        self.assertEqual(manager.get('/api/v1/admin/islam/certificate-studio').status_code, 200)
+
+        r = manager.post('/api/v1/admin/islam/certificate-designs',
+                         data=json.dumps({'name': 'Gold Honours',
+                                          'description': 'Pinned template',
+                                          'config': self._config()}),
+                         content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        design = r.json()['design']
+        design_id = design['id']
+
+        # Designers cannot pin the default; only a super admin can.
+        r = manager.post(
+            f'/api/v1/admin/islam/certificate-designs/{design_id}/set-default',
+            data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 403)
+
+        r = owner.post(
+            f'/api/v1/admin/islam/certificate-designs/{design_id}/set-default',
+            data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        body = r.json()
+        self.assertEqual(body['default_design_id'], design_id)
+        self.assertEqual(body['default_design_name'], 'Gold Honours')
+        self.assertTrue(body['design']['is_site_default'])
+        flagged = [d for d in body['designs'] if d.get('is_site_default')]
+        self.assertEqual([d['id'] for d in flagged], [design_id])
+
+        # A fresh studio boot opens on the saved default and flags it as saved.
+        boot = manager.get('/api/v1/admin/islam/certificate-studio').json()
+        self.assertEqual(boot['default_design_id'], design_id)
+        self.assertEqual(boot['default_design_name'], 'Gold Honours')
+        self.assertTrue(boot['default_is_saved'])
+        self.assertFalse(boot['can_set_default'])
+        self.assertTrue(owner.get('/api/v1/admin/islam/certificate-studio').json()['can_set_default'])
+
+        # The custom default stays editable, but cannot be deleted while pinned.
+        cfg = self._config(title='Certificate of Service')
+        r = manager.post(f'/api/v1/admin/islam/certificate-designs/{design_id}',
+                         data=json.dumps({'name': 'Gold Honours',
+                                          'config': cfg}),
+                         content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        r = manager.post(
+            f'/api/v1/admin/islam/certificate-designs/{design_id}/delete',
+            data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 409)
+        self.assertTrue(CertificateCanvasDesign.objects.get(pk=design_id).is_site_default)
+
+        # Pinning another design moves the flag and the boot default.
+        other = next(d for d in awards.list_designs()
+                     if d['is_default'] and d['id'] != design_id)
+        r = owner.post(
+            f"/api/v1/admin/islam/certificate-designs/{other['id']}/set-default",
+            data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(CertificateCanvasDesign.objects.get(pk=design_id).is_site_default)
+        self.assertTrue(CertificateCanvasDesign.objects.get(pk=other['id']).is_site_default)
+        boot = manager.get('/api/v1/admin/islam/certificate-studio').json()
+        self.assertEqual(boot['default_design_id'], other['id'])
+        self.assertEqual(boot['default_design_name'], other['name'])
+
+        # Plain users cannot touch the design endpoints at all.
+        r = self._client_for(self.plain).post(
+            f'/api/v1/admin/islam/certificate-designs/{design_id}/set-default',
+            data='{}', content_type='application/json')
+        self.assertEqual(r.status_code, 403)

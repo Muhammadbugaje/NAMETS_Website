@@ -104,6 +104,7 @@ def design_brief(row):
         'name': row.name,
         'description': row.description or '',
         'is_default': bool(row.is_default),
+        'is_site_default': bool(row.is_site_default),
         'config': cfg,
         'template': cfg.get('template') or '',
         'orientation': cfg.get('orientation') or 'landscape',
@@ -125,8 +126,53 @@ def design_brief(row):
 
 def list_designs():
     ensure_default_designs()
-    return [design_brief(row) for row in CertificateCanvasDesign.objects.select_related(
+    rows = [design_brief(row) for row in CertificateCanvasDesign.objects.select_related(
         'created_by', 'updated_by').order_by('is_default', 'name', 'id')]
+    # The super-admin chosen default template is always shown first.
+    rows.sort(key=lambda d: (0 if d.get('is_site_default') else 1,
+                             0 if d.get('is_default') else 1))
+    return rows
+
+
+def default_studio_design(designs=None):
+    """Return the design brief the studio should open / reset to.
+
+    Preference: the template explicitly saved as default by a super admin,
+    then the built-in Classic Emerald preset, then any built-in preset.
+    """
+    designs = designs if designs is not None else list_designs()
+    if not designs:
+        return None
+    site = next((d for d in designs if d.get('is_site_default')), None)
+    if site is not None:
+        return site
+    classic = next((d for d in designs
+                    if d.get('is_default') and d.get('template') == 'classic'), None)
+    if classic is not None:
+        return classic
+    return next((d for d in designs if d.get('is_default')), designs[0])
+
+
+def set_site_default_design(user, design_id):
+    """Persist a super admin's chosen default template (never clears on reset)."""
+    if not getattr(user, 'is_superuser', False):
+        raise certs.CertificateError(
+            'Only a super admin can choose the default certificate template.',
+            403, 'forbidden')
+    row = CertificateCanvasDesign.objects.filter(pk=design_id).first()
+    if row is None:
+        raise certs.CertificateError('Design not found.', 404, 'not_found')
+    with transaction.atomic():
+        CertificateCanvasDesign.objects.filter(is_site_default=True).exclude(
+            pk=row.pk).update(is_site_default=False)
+        if not row.is_site_default:
+            row.is_site_default = True
+            row.updated_by = user
+            row.save(update_fields=['is_site_default', 'updated_by', 'updated_at'])
+    _audit(user, 'certificate_canvas_site_default', 'CertificateCanvasDesign', row.pk,
+           after={'name': row.name, 'is_site_default': True})
+    cache.delete(DESIGN_CACHE_KEY)
+    return row
 
 
 def get_design(design_id):
@@ -216,6 +262,10 @@ def delete_named_design(user, design_id):
     if row.is_default:
         raise certs.CertificateError(
             'Built-in preset designs cannot be deleted. Duplicate and edit them instead.',
+            409, 'protected')
+    if row.is_site_default:
+        raise certs.CertificateError(
+            'This is the super admin\'s default template. Choose another default first before deleting it.',
             409, 'protected')
     name = row.name
     row.delete()

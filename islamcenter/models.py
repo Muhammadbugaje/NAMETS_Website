@@ -1108,7 +1108,10 @@ class CertificateCanvasDesign(models.Model):
     name = models.CharField(max_length=120, unique=True)
     description = models.CharField(max_length=240, blank=True)
     config = models.JSONField(default=dict, blank=True)
+    # ``is_default`` marks built-in, read-only presets.  ``is_site_default``
+    # is chosen by a super admin and is what "Reset to default" restores.
     is_default = models.BooleanField(default=False, db_index=True)
+    is_site_default = models.BooleanField(default=False, db_index=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True,
         on_delete=models.SET_NULL,

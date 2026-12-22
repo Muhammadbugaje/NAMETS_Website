@@ -3443,11 +3443,47 @@
     var headActions = q('[data-cert-head-actions]', root);
 
     var FONT_STACKS = {
-      serif: 'Georgia, "Times New Roman", serif',
+      serif: '"Cormorant Garamond", Georgia, "Times New Roman", serif',
       sans: '"Inter", "DM Sans", Arial, sans-serif',
       display: '"Playfair Display", Georgia, "Times New Roman", serif',
       arabic: '"Amiri", "Scheherazade New", "Noto Naskh Arabic", "Times New Roman", serif'
     };
+    var BORDER_STYLES = [
+      ['ornate', 'Ornate'], ['double', 'Double rule'], ['geometric', 'Geometric'],
+      ['minimal', 'Minimal'], ['art_deco', 'Art deco'], ['laurel', 'Laurel wreath'],
+      ['guilloche', 'Guilloche'], ['arabesque', 'Arabesque'], ['editorial', 'Editorial bands']
+    ];
+    var BORDER_VALUES = BORDER_STYLES.map(function (b) { return b[0]; });
+    var IMAGE_ASSET_OPTIONS = [
+      ['', 'Uploaded image'], ['logo', 'NAMETS crest'], ['mark', 'NAMETS mark'],
+      ['mssn', 'MSSN logo'], ['seal', 'NAMETS seal'], ['watermark', 'Watermark crest']
+    ];
+    var IMAGE_PLACEMENT_OPTIONS = [
+      ['free', 'Free / dragged'],
+      ['header-center', 'Header · centre'], ['header-left', 'Header · left'], ['header-right', 'Header · right'],
+      ['lockup-left', 'Lockup · left crest'], ['lockup-right', 'Lockup · right crest'],
+      ['side-left', 'Side · left'], ['side-right', 'Side · right'],
+      ['watermark-left', 'Watermark · left'], ['watermark-right', 'Watermark · right'],
+      ['watermark-top', 'Watermark · top centre'], ['watermark-center', 'Watermark · centre'],
+      ['watermark-full', 'Watermark · full page']
+    ];
+    var IMAGE_PLACEMENT_VALUES = IMAGE_PLACEMENT_OPTIONS.map(function (p) { return p[0]; });
+    var LOGO_POSITION_OPTIONS = [
+      ['top-center', 'Top centre'], ['top-left', 'Top left'], ['top-right', 'Top right'],
+      ['watermark', 'Use as watermark']
+    ];
+    var MSSN_POSITION_OPTIONS = [
+      ['none', 'None'], ['beside', 'Beside NAMETS crest'], ['top-right', 'Top right'],
+      ['side-left', 'Left side'], ['side-right', 'Right side']
+    ];
+    var WATERMARK_POSITION_OPTIONS = [
+      ['none', 'None'], ['left', 'Left'], ['right', 'Right'],
+      ['top-center', 'Top centre'], ['center', 'Centre']
+    ];
+    var WATERMARK_ASSET_OPTIONS = [
+      ['logo', 'NAMETS crest'], ['mssn', 'MSSN crest'], ['watermark', 'NAMETS watermark']
+    ];
+    var sealSeq = 0;
     var TOKEN_OPTIONS = [
       ['name', 'Recipient name'], ['email', 'Email address'], ['matric_number', 'Matric number'],
       ['department', 'Department'], ['level', 'Level'], ['kind', 'Member type'],
@@ -3485,7 +3521,8 @@
 
     var state = {
       boot: null, section: SECTION, designs: [], designId: null, designName: '', designDescription: '',
-      isDefault: false, config: null, savedJson: '', loadedName: '', loadedDesc: '',
+      isDefault: false, isSiteDefault: false, config: null, savedJson: '', loadedName: '', loadedDesc: '',
+      defaultDesignId: null, defaultDesignName: '', defaultIsSaved: false, canSetDefault: false,
       selectedLayerId: null, zoom: 1, history: [], future: [], editingBase: false,
       designQuery: '', saving: false, previewing: false, blobUrls: [], gen: null, ver: null
     };
@@ -3514,6 +3551,47 @@
     function safeFile(text, fallback) {
       var out = String(text || '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70);
       return out || fallback || 'certificate';
+    }
+    function hexLum(value) {
+      var h = safeCol(value, '#0f5132').slice(1);
+      var r = parseInt(h.slice(0, 2), 16) / 255;
+      var g = parseInt(h.slice(2, 4), 16) / 255;
+      var b = parseInt(h.slice(4, 6), 16) / 255;
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    function inkOn(value) { return hexLum(value) > 0.62 ? '#10231a' : '#ffffff'; }
+    function currentPaperHex() {
+      var cfg = state.config || {};
+      var cv = cfg.canvas || {};
+      return safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
+    }
+    function paperIsDark() { return hexLum(currentPaperHex()) < 0.4; }
+    function canvasOrientation(cv) {
+      var w = num(cv && cv.width, 1123), h = num(cv && cv.height, 794);
+      return w >= h ? 'landscape' : 'portrait';
+    }
+    function canvasUnit(cv) {
+      var landscape = canvasOrientation(cv) === 'landscape';
+      return num(cv && cv.width, landscape ? 1123 : 794) / (landscape ? 1123 : 794);
+    }
+    function defaultBriefFromDesigns(designs) {
+      var list = designs || [];
+      var site = list.filter(function (d) { return d && d.is_site_default; })[0];
+      if (site) return site;
+      var classic = list.filter(function (d) { return d && d.is_default && d.template === 'classic'; })[0];
+      if (classic) return classic;
+      return list.filter(function (d) { return d && d.is_default; })[0] || list[0] || null;
+    }
+    function syncDefaultFromDesigns(designs) {
+      var brief = defaultBriefFromDesigns(designs);
+      state.defaultIsSaved = !!(brief && brief.is_site_default);
+      state.defaultDesignId = brief ? brief.id : null;
+      state.defaultDesignName = brief ? brief.name : '';
+      if (state.boot) {
+        state.boot.default_design_id = state.defaultDesignId;
+        state.boot.default_design_name = state.defaultDesignName;
+        state.boot.default_is_saved = state.defaultIsSaved;
+      }
     }
     function debounce(fn, wait) { return XW.debounce(fn, wait); }
     function layerById(id) {
@@ -3631,7 +3709,8 @@
       var textCol = safeCol(layer.text_color, '#17352b');
       var html = '<span class="xcs-sig-above">';
       if (sig.signature_png) {
-        html += '<img class="xcs-sig-img" src="data:image/png;base64,' + esc(sig.signature_png) + '" alt="">';
+        html += '<img class="xcs-sig-img"' + (paperIsDark() ? ' style="filter:brightness(0) invert(1) sepia(.4);opacity:.95;"' : '') +
+          ' src="data:image/png;base64,' + esc(sig.signature_png) + '" alt="">';
       } else {
         html += '<span class="xcs-sig-script" style="color:' + lineCol + '">Signature pending</span>';
       }
@@ -3644,15 +3723,60 @@
       html += '</span>';
       return html;
     }
+    function sealStarPoints(cx, cy, r, points, inner, rotDeg) {
+      var out = [];
+      for (var i = 0; i < points * 2; i++) {
+        var rr = i % 2 === 0 ? r : r * inner;
+        var ang = (rotDeg + i * 180 / points) * Math.PI / 180;
+        out.push((cx + Math.cos(ang) * rr).toFixed(2) + ',' + (cy + Math.sin(ang) * rr).toFixed(2));
+      }
+      return out.join(' ');
+    }
+    function sealArcSize(text, base, maxDeg) {
+      var arc = (maxDeg / 180) * Math.PI * 78.5;
+      var est = Math.max(1, String(text || '').length) * base * 0.62;
+      if (est > arc) base *= arc / est;
+      return Math.max(4, Math.round(base * 10) / 10);
+    }
     function sealInner(layer) {
-      var color = safeCol(layer.color, safeCol(state.config && state.config.accent_color, '#0f5132'));
-      var ring = safeCol(layer.ring_color, safeCol(state.config && state.config.gold_color, '#b28a3f'));
-      return '<div class="xcs-seal" style="background:' + ring + ';padding:6%">' +
-        '<div class="xcs-seal-disc" style="background:' + color + ';box-shadow:inset 0 0 0 2px ' + ring + '">' +
-        '<i class="fas fa-star" style="color:' + ring + '"></i>' +
-        '<strong>' + esc(String(layer.text || 'NAMETS').toUpperCase()) + '</strong>' +
-        '<small>' + esc(String(layer.subtext || 'OFFICIAL SEAL').toUpperCase()) + '</small>' +
-        '</div></div>';
+      var accent = safeCol(layer.color, safeCol(state.config && state.config.accent_color, '#0f5132'));
+      var gold = safeCol(layer.ring_color, safeCol(state.config && state.config.gold_color, '#b28a3f'));
+      var ink = inkOn(accent);
+      var cx = 100, cy = 100, r = 94;
+      var topText = String(layer.text || 'NAMETS').toUpperCase();
+      var bottomText = String(layer.subtext || 'OFFICIAL SEAL').toUpperCase();
+      sealSeq += 1;
+      var uid = 'xcs-seal-' + sealSeq + '-' + String(layer.id || 'seal').replace(/[^a-zA-Z0-9_-]/g, '');
+      var topSize = sealArcSize(topText, 0.175 * r, 168);
+      var bottomSize = sealArcSize(bottomText, 0.135 * r, 150);
+      var topPath = 'M ' + (cx - 78.5) + ' ' + cy + ' A 78.5 78.5 0 0 1 ' + (cx + 78.5) + ' ' + cy;
+      var bottomPath = 'M ' + (cx - 78.5) + ' ' + cy + ' A 78.5 78.5 0 0 0 ' + (cx + 78.5) + ' ' + cy;
+      var beads = '';
+      for (var i = 0; i < 36; i++) {
+        var ang = 2 * Math.PI * i / 36;
+        beads += '<circle cx="' + (cx + Math.cos(ang) * r * 0.735).toFixed(2) + '" cy="' +
+          (cy + Math.sin(ang) * r * 0.735).toFixed(2) + '" r="' + (r * 0.012).toFixed(2) + '" fill="' + gold + '"/>';
+      }
+      var starFill = hexLum(accent) < 0.62 ? gold : ink;
+      return '<div class="xcs-seal"><svg class="xcs-seal-svg" viewBox="0 0 200 200" role="img" aria-label="' +
+        esc((topText + ' official seal').toLowerCase()) + '">' +
+        '<defs><path id="' + uid + '-top" d="' + topPath + '"/><path id="' + uid + '-bottom" d="' + bottomPath + '"/></defs>' +
+        '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.075).toFixed(2) + '"/>' +
+        '<circle cx="100" cy="100" r="' + (r * 0.965).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.022).toFixed(2) + '"/>' +
+        '<circle cx="100" cy="100" r="' + (r * 0.705).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.022).toFixed(2) + '"/>' +
+        beads +
+        '<circle cx="100" cy="100" r="' + (r * 0.665).toFixed(2) + '" fill="' + accent + '"/>' +
+        '<circle cx="100" cy="100" r="' + (r * 0.595).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.024).toFixed(2) + '"/>' +
+        '<polygon points="' + sealStarPoints(100, 88.25, r * 0.27, 8, 0.44, -90) + '" fill="' + starFill + '"/>' +
+        '<line x1="' + (100 - r * 0.22).toFixed(2) + '" y1="' + (100 + r * 0.17).toFixed(2) + '" x2="' +
+          (100 + r * 0.22).toFixed(2) + '" y2="' + (100 + r * 0.17).toFixed(2) + '" stroke="' + gold + '" stroke-width="' + (r * 0.018).toFixed(2) + '"/>' +
+        '<text x="100" y="' + (100 + r * 0.31 + r * 0.105 * 0.35).toFixed(2) + '" text-anchor="middle" font-family="\'Playfair Display\', Georgia, serif" font-size="' +
+          (r * 0.105).toFixed(2) + '" font-weight="600" letter-spacing="0.5" fill="' + ink + '">VERIFIED</text>' +
+        '<text font-family="\'Playfair Display\', Georgia, serif" font-size="' + topSize + '" font-weight="700" letter-spacing="0.4" fill="' + gold + '">' +
+          '<textPath href="#' + uid + '-top" startOffset="50%" text-anchor="middle">' + esc(topText) + '</textPath></text>' +
+        '<text font-family="\'Cormorant Garamond\', Georgia, serif" font-size="' + bottomSize + '" font-weight="600" letter-spacing="0.4" fill="' + gold + '">' +
+          '<textPath href="#' + uid + '-bottom" startOffset="50%" text-anchor="middle">' + esc(bottomText) + '</textPath></text>' +
+        '</svg></div>';
     }
     function layerInnerHtml(layer) {
       var t = layer.type;
@@ -3674,8 +3798,10 @@
         var src = layer.src || ((state.boot && state.boot.image_assets || {})[layer.asset] || '');
         if (!src) return '<div class="xcs-img-ph">' + icon('fa-image') + '<span>No image</span></div>';
         var fit = layer.fit === 'cover' ? 'cover' : (layer.fit === 'fill' ? 'fill' : 'contain');
-        var wm = layer.asset === 'watermark' && num(layer.opacity, 1) >= 0.99 ? 'opacity:.12;' : '';
-        return '<img class="xcs-img" src="' + esc(src) + '" alt="" draggable="false" style="object-fit:' + fit + ';' + wm + '">';
+        var wmPlacement = String(layer.placement || '').indexOf('watermark') === 0;
+        var wm = (layer.asset === 'watermark' || wmPlacement) && num(layer.opacity, 1) >= 0.99 ? 'opacity:.10;' : '';
+        var alt = layer.asset === 'mssn' ? 'MSSN logo' : (layer.asset ? layer.asset + ' artwork' : 'Uploaded artwork');
+        return '<img class="xcs-img" src="' + esc(src) + '" alt="' + esc(alt) + '" draggable="false" style="object-fit:' + fit + ';' + wm + '">';
       }
       if (t === 'signature') return signatureInner(layer);
       if (t === 'seal') return sealInner(layer);
@@ -3693,9 +3819,12 @@
     }
     function borderHtml() {
       var d = state.config || {};
-      var style = ['ornate', 'double', 'geometric', 'minimal'].indexOf(d.border_style) !== -1 ? d.border_style : 'ornate';
+      var cv = ensureCanvas();
+      var style = BORDER_VALUES.indexOf(d.border_style) !== -1 ? d.border_style : 'ornate';
       var g = safeCol(d.gold_color, '#b28a3f'), a = safeCol(d.accent_color, '#0f5132');
-      return '<div class="xcs-border xcs-border-' + style + '" style="--bd-gold:' + g + ';--bd-accent:' + a + '" aria-hidden="true"></div>';
+      var m = canvasOrientation(cv) === 'landscape' ? 24 : 28;
+      return '<div class="xcs-border xcs-border-' + style + '" style="--bd-gold:' + g + ';--bd-accent:' + a +
+        ';--bd-m:' + m + '" aria-hidden="true"></div>';
     }
     function sortedLayers(cv) {
       var layers = (cv && cv.layers) || [];
@@ -3791,6 +3920,7 @@
       state.designName = b.name || 'Untitled design';
       state.designDescription = b.description || '';
       state.isDefault = !!b.is_default;
+      state.isSiteDefault = !!b.is_site_default;
       state.config = normalizeConfig(clone(b.config || (state.boot && state.boot.defaults) || {}));
       state.savedJson = b.id != null ? snapshot() : '';
       state.loadedName = state.designName;
@@ -3799,12 +3929,17 @@
       state.history = []; state.future = []; state.editingBase = false;
     }
     function applySavedBrief(brief, designs) {
-      if (Array.isArray(designs)) { state.designs = designs; if (state.boot) state.boot.designs = designs; }
+      if (Array.isArray(designs)) {
+        state.designs = designs;
+        if (state.boot) state.boot.designs = designs;
+        syncDefaultFromDesigns(designs);
+      }
       if (!brief) return;
       state.designId = brief.id;
       state.designName = brief.name || '';
       state.designDescription = brief.description || '';
       state.isDefault = !!brief.is_default;
+      state.isSiteDefault = !!brief.is_site_default;
       state.config = normalizeConfig(clone(brief.config || {}));
       state.savedJson = snapshot();
       state.loadedName = state.designName;
@@ -3816,6 +3951,7 @@
       return api('/admin/islam/certificate-designs').then(function (d) {
         state.designs = d.designs || [];
         if (state.boot) state.boot.designs = state.designs;
+        syncDefaultFromDesigns(state.designs);
         return state.designs;
       });
     }
@@ -3873,7 +4009,7 @@
       });
       if (type === 'image') return Object.assign(base, {
         w: 84, h: 84, x: Math.round(W / 2 - 42), y: Math.round(H * 0.08),
-        asset: 'logo', src: '', fit: 'contain'
+        asset: 'logo', src: '', fit: 'contain', placement: 'free'
       });
       if (type === 'signature') return Object.assign(base, {
         w: 250, h: 118, x: Math.round(W * 0.12), y: Math.round(H - 220), role: 'wakeel',
@@ -3888,6 +4024,197 @@
         w: 80, h: 80, x: 44, y: Math.round(H - 146), content: '{verify_url}',
         fg: '#10231a', bg: '#ffffff'
       });
+    }
+
+    /* ----- branding layers: NAMETS / MSSN crests + watermarks -------------- */
+    function brandLayer(kind) {
+      var cv = ensureCanvas();
+      var layers = (cv.layers || []).slice().sort(function (a, b) { return num(a.z, 0) - num(b.z, 0); });
+      for (var i = 0; i < layers.length; i++) {
+        var l = layers[i];
+        if (!l || l.type !== 'image') continue;
+        var placement = String(l.placement || '').toLowerCase();
+        var name = String(l.name || '').toLowerCase();
+        if (kind === 'logo') {
+          if (l.id === 'logo' || name === 'namets crest' ||
+              ((l.asset === 'logo' || l.asset === 'mark') && /^(header|lockup)/.test(placement) && !/watermark/.test(placement))) return l;
+        } else if (kind === 'mssn') {
+          if (placement.indexOf('watermark') === 0) continue;
+          if (l.id === 'mssn' || name.indexOf('mssn') === 0 || l.asset === 'mssn') return l;
+        } else if (kind === 'watermark') {
+          if (l.id === 'watermark' || name.indexOf('watermark') !== -1 || placement.indexOf('watermark') === 0) return l;
+        }
+      }
+      return null;
+    }
+    function ensureBrandLayer(kind) {
+      var found = brandLayer(kind);
+      if (found) return found;
+      var cv = ensureCanvas();
+      var layer = makeLayer('image');
+      layer.id = ensureUniqueLayerId(kind === 'watermark' ? 'watermark' : kind);
+      layer.name = kind === 'logo' ? 'NAMETS crest' : (kind === 'mssn' ? 'MSSN logo' : 'Background watermark');
+      layer.asset = kind === 'watermark' ? 'watermark' : kind;
+      layer.placement = 'free';
+      layer.fit = 'contain';
+      if (kind === 'watermark') {
+        layer.opacity = 0.075;
+      } else {
+        layer.w = kind === 'mssn' ? 56 : 58;
+        layer.h = layer.w;
+        layer.y = 40;
+        layer.x = Math.round((num(cv.width, 1123) - layer.w) / 2);
+      }
+      cv.layers.push(layer);
+      return layer;
+    }
+    function imageSizeForAsset(asset, cv) {
+      var landscape = canvasOrientation(cv) === 'landscape';
+      var u = canvasUnit(cv);
+      if (asset === 'seal') return (landscape ? 78 : 86) * u;
+      if (asset === 'watermark') {
+        return clamp(num(state.config && state.config.watermark_size, landscape ? 460 : 420), 160, 720) * u;
+      }
+      return (landscape ? 58 : 64) * u;
+    }
+    function layoutLockup(cv) {
+      var cfg = state.config || {};
+      var logo = brandLayer('logo'), mssn = brandLayer('mssn');
+      if (!logo || !mssn) return;
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      var u = canvasUnit(cv);
+      var landscape = canvasOrientation(cv) === 'landscape';
+      var logoSize = imageSizeForAsset(logo.asset || 'logo', cv);
+      var mssnSize = Math.max(20, logoSize - 2 * u);
+      var gap = 18 * u;
+      var total = logoSize + mssnSize + gap;
+      var mode = String(cfg.logo_position || 'top-center');
+      var left = mode === 'top-left' ? 48 * u : (mode === 'top-right' ? W - 48 * u - total : (W - total) / 2);
+      var y = (landscape ? 40 : 48) * u;
+      var mssnFirst = mode === 'top-right';
+      if (mssnFirst) {
+        mssn.x = left; mssn.y = y + u; mssn.w = mssnSize; mssn.h = mssnSize; mssn.placement = 'lockup-left';
+        logo.x = left + mssnSize + gap; logo.y = y; logo.w = logoSize; logo.h = logoSize; logo.placement = 'lockup-right';
+      } else {
+        logo.x = left; logo.y = y; logo.w = logoSize; logo.h = logoSize; logo.placement = 'lockup-left';
+        mssn.x = left + logoSize + gap; mssn.y = y + u; mssn.w = mssnSize; mssn.h = mssnSize; mssn.placement = 'lockup-right';
+      }
+      logo.opacity = 1; mssn.opacity = 1;
+      logo.fit = 'contain'; mssn.fit = 'contain';
+      if (!H) return;
+    }
+    function applyPlacementGeometry(layer, placement) {
+      if (!layer || !placement || placement === 'free') {
+        if (layer) layer.placement = 'free';
+        return;
+      }
+      var cv = ensureCanvas();
+      var W = num(cv.width, 1123), H = num(cv.height, 794);
+      var u = canvasUnit(cv);
+      var landscape = canvasOrientation(cv) === 'landscape';
+      layer.placement = placement;
+      layer.fit = 'contain';
+      if (placement.indexOf('watermark') === 0) {
+        var size = clamp(num(state.config && state.config.watermark_size, landscape ? 460 : 420), 160, 720) * u;
+        if (placement === 'watermark-full') {
+          size = Math.min(W, H) * 0.92;
+          layer.x = (W - size) / 2; layer.y = (H - size) / 2;
+        } else if (placement === 'watermark-left') {
+          layer.x = 38 * u; layer.y = (H - size) / 2 - 6 * u;
+        } else if (placement === 'watermark-right') {
+          layer.x = W - 38 * u - size; layer.y = (H - size) / 2 - 6 * u;
+        } else if (placement === 'watermark-top') {
+          layer.x = (W - size) / 2; layer.y = 26 * u;
+        } else {
+          layer.x = (W - size) / 2; layer.y = (H - size) / 2;
+        }
+        layer.w = size; layer.h = size;
+        if (num(layer.opacity, 1) >= 0.99) layer.opacity = 0.075;
+        return;
+      }
+      if (placement === 'side-left' || placement === 'side-right') {
+        // Side crests sit in the empty margin beside the body lane (x < 134),
+        // so they never collide with text, signatures, QR or seal lanes.
+        var side = (landscape ? 88 : 90) * u;
+        var inset = (landscape ? 46 : 44) * u;
+        var sideCy = (landscape ? 481 : 584) * u;
+        layer.w = side; layer.h = side;
+        layer.x = placement === 'side-left' ? inset : W - inset - side;
+        layer.y = sideCy - side / 2;
+        if (num(layer.opacity, 1) < 0.99) layer.opacity = 1;
+        return;
+      }
+      if (placement === 'lockup-left' || placement === 'lockup-right') {
+        layoutLockup(cv);
+        return;
+      }
+      var hsize = imageSizeForAsset(layer.asset, cv);
+      layer.w = hsize; layer.h = hsize;
+      layer.y = (landscape ? 40 : 48) * u;
+      if (placement === 'header-left') layer.x = 48 * u;
+      else if (placement === 'header-right') layer.x = W - 48 * u - hsize;
+      else layer.x = (W - hsize) / 2;
+      if (num(layer.opacity, 1) < 0.99) layer.opacity = 1;
+    }
+    function ensureTypeLayer(type) {
+      var cv = ensureCanvas();
+      var found = (cv.layers || []).filter(function (l) { return l && l.type === type; })[0];
+      if (found) return found;
+      var layer = makeLayer(type);
+      layer.id = ensureUniqueLayerId(type);
+      layer.opacity = 1;
+      cv.layers.push(layer);
+      return layer;
+    }
+    function applyBranding(key) {
+      var cfg = state.config || {};
+      var cv = ensureCanvas();
+      var logo = brandLayer('logo'), mssn = brandLayer('mssn'), wm = brandLayer('watermark');
+      var logoMode = String(cfg.logo_position || 'top-center');
+      var mssnMode = String(cfg.mssn_logo || 'none');
+      var wmMode = String(cfg.watermark_position || 'none');
+      if (logoMode === 'watermark') {
+        if (wmMode === 'none') { wmMode = 'center'; cfg.watermark_position = 'center'; }
+        if (cfg.watermark_asset === 'logo') cfg.watermark_asset = 'watermark';
+      }
+      var showLogo = cfg.show_logo !== false && logoMode !== 'watermark';
+      if (showLogo) {
+        logo = logo || ensureBrandLayer('logo');
+        logo.opacity = 1;
+        applyPlacementGeometry(logo, logoMode === 'top-left' ? 'header-left' : (logoMode === 'top-right' ? 'header-right' : 'header-center'));
+      } else if (logo) {
+        logo.opacity = 0;
+      }
+      if (mssnMode === 'none') {
+        if (mssn) mssn.opacity = 0;
+      } else {
+        mssn = mssn || ensureBrandLayer('mssn');
+        mssn.opacity = 1;
+        if (mssnMode === 'beside') {
+          if (showLogo) layoutLockup(cv);
+          else applyPlacementGeometry(mssn, 'header-center');
+        } else if (mssnMode === 'top-right') {
+          applyPlacementGeometry(mssn, (showLogo && logoMode === 'top-right') ? 'header-left' : 'header-right');
+        } else {
+          applyPlacementGeometry(mssn, mssnMode);
+        }
+      }
+      if (wmMode === 'none') {
+        if (wm) wm.opacity = 0;
+      } else {
+        wm = wm || ensureBrandLayer('watermark');
+        if (cfg.watermark_asset) wm.asset = String(cfg.watermark_asset);
+        wm.opacity = 0.075;
+        applyPlacementGeometry(wm, 'watermark-' + (wmMode === 'top-center' ? 'top' : wmMode));
+      }
+      if (key === 'show_seal' || key === 'seal') {
+        var seal = ensureTypeLayer('seal');
+        seal.opacity = cfg.show_seal === false ? 0 : 1;
+      }
+      if (key === 'show_qr' || key === 'qr') {
+        var qr = ensureTypeLayer('qr');
+        qr.opacity = cfg.show_qr === false ? 0 : 1;
+      }
     }
 
     /* ----- small form builders ------------------------------------------- */
@@ -3946,7 +4273,8 @@
               '<span class="xcs-ico">' + icon('fa-pen-ruler') + '</span>' +
               '<div class="xcs-bar-txt">' +
                 '<input class="xcs-name-input" data-cs-name maxlength="120" aria-label="Design name" value="' + esc(state.designName) + '">' +
-                '<span class="xcs-bar-sub"><span class="xw-badge gold" data-cs-origin></span><span class="xcs-dirty" data-cs-dirty></span></span>' +
+                '<span class="xcs-bar-sub"><span class="xw-badge gold" data-cs-origin></span><span class="xcs-dirty" data-cs-dirty></span>' +
+                '<span class="xcs-default-chip" data-cs-default-chip></span></span>' +
               '</div>' +
             '</div>' +
             '<div class="xcs-bar-actions">' +
@@ -3991,8 +4319,17 @@
       var origin = q('[data-cs-origin]', body);
       if (origin) {
         if (state.designId == null) { origin.textContent = 'New design'; origin.className = 'xw-badge blue'; }
+        else if (state.isSiteDefault) { origin.textContent = 'Site default · editable'; origin.className = 'xw-badge gold'; }
         else if (state.isDefault) { origin.textContent = 'Built-in preset · read-only'; origin.className = 'xw-badge gold'; }
         else { origin.textContent = 'Custom design'; origin.className = 'xw-badge green'; }
+      }
+      var chip = q('[data-cs-default-chip]', body);
+      if (chip) {
+        chip.textContent = (state.defaultIsSaved ? 'Saved default · ' : 'Default · ') +
+          (state.defaultDesignName || 'Classic Emerald');
+        chip.title = state.defaultIsSaved
+          ? 'Super admin default — “Reset to default” restores this saved template.'
+          : 'Built-in default — a super admin can save any template as the studio default.';
       }
       var nameInput = q('[data-cs-name]', body);
       if (nameInput && document.activeElement !== nameInput) nameInput.value = state.designName;
@@ -4080,7 +4417,7 @@
         '<div class="xcs-props-sec"><h4>' + icon('fa-crop-simple') + ' Page &amp; orientation</h4>' +
         '<div class="xcs-prop-grid">' +
         pSelect('data-cfg="orientation"', 'Orientation', [['landscape', 'Landscape (1123 × 794)'], ['portrait', 'Portrait (794 × 1123)']], cfg.orientation || 'landscape') +
-        pSelect('data-cfg="border_style"', 'Border style', [['ornate', 'Ornate'], ['double', 'Double'], ['geometric', 'Geometric'], ['minimal', 'Minimal']], cfg.border_style || 'ornate') +
+        pSelect('data-cfg="border_style"', 'Border style', BORDER_STYLES, cfg.border_style || 'ornate') +
         pNum('data-cfg="width" data-cfg-num="1"', 'Width (px)', cv.width, { min: 300, max: 4000 }) +
         pNum('data-cfg="height" data-cfg-num="1"', 'Height (px)', cv.height, { min: 300, max: 4000 }) +
         '</div>' +
@@ -4093,6 +4430,24 @@
         pColor('data-cfg', 'Ink', cfg.ink_color, { key: 'ink_color', swatchFallback: '#17352b' }) +
         pColor('data-cfg', 'Muted ink', cfg.muted_color, { key: 'muted_color', swatchFallback: '#5d6d65' }) +
         '</div></div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-shield-halved') + ' Branding, seal &amp; watermark</h4>' +
+        '<p class="xcs-props-lead">Crests and watermarks are ordinary image layers: these presets move them into place, then you can drag, resize or replace them on the canvas.</p>' +
+        '<div class="xcs-prop-grid">' +
+        pSelect('data-cfg="logo_position"', 'NAMETS crest', LOGO_POSITION_OPTIONS, cfg.logo_position || 'top-center') +
+        pSelect('data-cfg="mssn_logo"', 'MSSN crest', MSSN_POSITION_OPTIONS, cfg.mssn_logo || 'none') +
+        '</div>' +
+        '<div class="xcs-prop-checks">' + pToggle('data-cfg="show_logo"', 'Show NAMETS crest', cfg.show_logo !== false) + '</div>' +
+        '<div class="xcs-prop-grid">' +
+        pSelect('data-cfg="watermark_position"', 'Watermark side', WATERMARK_POSITION_OPTIONS, cfg.watermark_position || 'none') +
+        pSelect('data-cfg="watermark_asset"', 'Watermark artwork', WATERMARK_ASSET_OPTIONS, cfg.watermark_asset || 'logo') +
+        pNum('data-cfg="watermark_size" data-cfg-num="1"', 'Watermark size (px)', cfg.watermark_size || 420, { min: 160, max: 720, step: 10, span: true }) +
+        '</div>' +
+        '<div class="xcs-prop-checks">' +
+        pToggle('data-cfg="show_seal"', 'Official seal (bottom-right)', cfg.show_seal !== false) +
+        pToggle('data-cfg="show_qr"', 'Verification QR', cfg.show_qr !== false) +
+        '</div>' +
+        '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> The round seal is the official NAMETS stamp, not a watermark. Select it on the canvas to edit its ring text, or switch it off here. Crests render from transparent PNGs — no white box behind the logo.</p>' +
+        '</div>' +
         '<details class="xcs-details"><summary>' + icon('fa-bookmark') + ' Fallback wording &amp; Study Hub layout</summary>' +
         '<p class="xw-muted xcs-details-note">Used by the legacy Study Hub layout and when a design is regenerated from a preset. Canvas layers drive everything you see on the canvas.</p>' +
         '<div class="xcs-prop-grid">' +
@@ -4144,16 +4499,17 @@
           '</div>';
       }
       if (t === 'image') {
-        var assets = [['', 'Uploaded image'], ['logo', 'NAMETS crest'], ['mark', 'NAMETS mark'], ['seal', 'NAMETS seal'], ['watermark', 'Watermark crest']];
         return '<div class="xcs-prop-grid">' +
-          pSelect('data-prop="asset"', 'Built-in asset', assets, layer.asset || '', { span: true }) +
+          pSelect('data-prop="asset"', 'Built-in artwork', IMAGE_ASSET_OPTIONS, layer.asset || '', { span: true }) +
+          pSelect('data-prop="placement"', 'Placement preset', IMAGE_PLACEMENT_OPTIONS, layer.placement || 'free', { span: true }) +
           pSelect('data-prop="fit"', 'Fit', [['contain', 'Contain'], ['cover', 'Cover'], ['fill', 'Stretch']], layer.fit || 'contain', { span: true }) +
           '</div>' +
+          '<p class="xw-muted xcs-fine"><i class="fas fa-hand-pointer"></i> Drag the crest anywhere to fine-tune it. Choosing a header, lockup, side or watermark preset repositions it for you; dragging switches the preset to free.</p>' +
           '<div class="xw-field xcs-pf"><label>Upload image (PNG, JPG or WebP under 1.5 MB)</label>' +
           '<div class="xcs-upload-row"><input type="file" accept="image/png,image/jpeg,image/webp" data-cs-upload>' +
           (layer.src ? '<button type="button" class="xw-btn ghost small" data-cs-imgclear>' + icon('fa-xmark') + ' Remove upload</button>' : '') + '</div>' +
           (layer.src ? '<div class="xcs-img-preview"><img src="' + esc(layer.src) + '" alt="Uploaded preview"></div>' : '') +
-          '<p class="xw-muted xcs-fine">Choosing a built-in asset takes over when no upload is present unless you pick "Uploaded image".</p></div>';
+          '<p class="xw-muted xcs-fine">Uploads replace the built-in artwork; choose “Uploaded image” to clear the preset. All crest assets are transparent PNGs, so no white box is printed.</p></div>';
       }
       if (t === 'signature') {
         var sig = signatoryFor(layer.role || 'wakeel');
@@ -4174,13 +4530,14 @@
           '</div>';
       }
       if (t === 'seal') {
-        return '<div class="xcs-prop-grid">' +
-          pText('data-prop="text"', 'Seal text', layer.text, { span: true, max: 48 }) +
-          pText('data-prop="subtext"', 'Seal subtext', layer.subtext, { span: true, max: 60 }) +
+        return '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> This is the official round NAMETS seal — the gold ring reads the top text and “VERIFIED” sits at its centre. It is not a watermark; hide it from Design → Branding, seal &amp; watermark.</p>' +
+          '<div class="xcs-prop-grid">' +
+          pText('data-prop="text"', 'Top ring text', layer.text, { span: true, max: 48 }) +
+          pText('data-prop="subtext"', 'Bottom ring text', layer.subtext, { span: true, max: 60 }) +
           '</div>' +
           '<div class="xcs-prop-grid">' +
-          pColor('data-prop', 'Seal colour', layer.color, { key: 'color', swatchFallback: '#0f5132' }) +
-          pColor('data-prop', 'Ring colour', layer.ring_color, { key: 'ring_color', swatchFallback: '#b28a3f' }) +
+          pColor('data-prop', 'Seal disc', layer.color, { key: 'color', swatchFallback: '#0f5132' }) +
+          pColor('data-prop', 'Ring & lettering', layer.ring_color, { key: 'ring_color', swatchFallback: '#b28a3f' }) +
           '</div>';
       }
       if (t === 'qr') {
@@ -4388,6 +4745,13 @@
           markDirty();
           paintStage(); paintLayers(); paintProps();
           return;
+        } else if (key === 'placement') {
+          var placement = IMAGE_PLACEMENT_VALUES.indexOf(String(value)) !== -1 ? String(value) : 'free';
+          applyPlacementGeometry(layer, placement);
+          clampLayer(layer);
+          markDirty();
+          paintStage(); paintLayers(); paintProps();
+          return;
         } else if (key === 'fit') {
           layer.fit = ['contain', 'cover', 'fill'].indexOf(value) !== -1 ? value : 'contain';
         } else if (key === 'align' || key === 'font' || key === 'shape' || key === 'role') {
@@ -4413,6 +4777,7 @@
         var sizes = (state.boot && state.boot.canvas_sizes) || {};
         var pair = sizes[orient] || (orient === 'portrait' ? [794, 1123] : [1123, 794]);
         cv.width = pair[0]; cv.height = pair[1];
+        applyBranding('orientation');
         markDirty();
         paintStage(); paintProps();
         requestAnimationFrame(function () { autoFitZoom(); });
@@ -4430,14 +4795,39 @@
       }
       if (key === 'show_border') { cv.show_border = !!value; markDirty(); paintStage(); return; }
       if (key === 'border_style') {
-        if (['ornate', 'double', 'geometric', 'minimal'].indexOf(value) === -1) return;
-        cfg.border_style = value; markDirty(); paintStage();
+        if (BORDER_VALUES.indexOf(value) === -1) return;
+        cfg.border_style = value; markDirty(); paintStage(); paintProps();
         return;
       }
       if (key === 'paper_color' || key === 'accent_color' || key === 'gold_color' || key === 'ink_color' || key === 'muted_color') {
         var c = safeCol(value, '');
         if (!c) return;
-        cfg[key] = c; markDirty(); paintStage();
+        cfg[key] = c; markDirty(); paintStage(); paintProps();
+        return;
+      }
+      if (key === 'logo_position' || key === 'mssn_logo' || key === 'watermark_position' || key === 'watermark_asset') {
+        var allowed = key === 'logo_position' ? LOGO_POSITION_OPTIONS
+          : (key === 'mssn_logo' ? MSSN_POSITION_OPTIONS
+            : (key === 'watermark_position' ? WATERMARK_POSITION_OPTIONS : WATERMARK_ASSET_OPTIONS));
+        if (!allowed.some(function (o) { return o[0] === String(value); })) return;
+        cfg[key] = String(value);
+        applyBranding(key);
+        markDirty();
+        paintStage(); paintLayers(); paintProps();
+        return;
+      }
+      if (key === 'watermark_size') {
+        cfg.watermark_size = clamp(Math.round(num(value, 420)), 160, 720);
+        applyBranding(key);
+        markDirty();
+        paintStage(); paintLayers(); paintProps();
+        return;
+      }
+      if (key === 'show_logo' || key === 'show_seal' || key === 'show_qr') {
+        cfg[key] = !!value;
+        applyBranding(key);
+        markDirty();
+        paintStage(); paintLayers(); paintProps();
         return;
       }
       if (key === 'title' || key === 'subtitle' || key === 'wakeel_title' || key === 'secretary_general_title') {
@@ -4563,6 +4953,7 @@
           if (!moved && Math.sqrt(dx * dx + dy * dy) * factor < 2) return;
           moved = true;
           if (mode === 'move') {
+            if (layer.type === 'image' && layer.placement && layer.placement !== 'free') layer.placement = 'free';
             layer.x = r1(orig.x + dx); layer.y = r1(orig.y + dy);
             el.style.left = layer.x + 'px'; el.style.top = layer.y + 'px';
           } else if (mode === 'resize') {
@@ -4708,6 +5099,94 @@
       }
       return { lines: out, lh: lh };
     }
+    function cDiamond(c, x, y, r, fill, stroke, lw) {
+      c.beginPath(); c.moveTo(x, y + r); c.lineTo(x + r, y); c.lineTo(x, y - r); c.lineTo(x - r, y); c.closePath();
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1; c.stroke(); }
+    }
+    function cStar(c, cx, cy, r, points, inner, fill, stroke, lw, rot) {
+      var start = rot == null ? -Math.PI / 2 : rot;
+      c.beginPath();
+      for (var i = 0; i < points * 2; i++) {
+        var rr = i % 2 === 0 ? r : r * inner;
+        var ang = start + i * Math.PI / points;
+        var px = cx + Math.cos(ang) * rr, py = cy + Math.sin(ang) * rr;
+        if (i === 0) c.moveTo(px, py); else c.lineTo(px, py);
+      }
+      c.closePath();
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw || 1; c.stroke(); }
+    }
+    function cLeaf(c, x, y, rx, ry, angle, color) {
+      c.save(); c.translate(x, y); c.rotate(-angle * Math.PI / 180);
+      c.beginPath(); c.ellipse(0, 0, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
+      c.fillStyle = color; c.fill(); c.restore();
+    }
+    function drawRoundSeal(c, cx, cy, r, accentHex, goldHex, text, subtext) {
+      var accent = safeCol(accentHex, '#0f5132'), gold = safeCol(goldHex, '#b28a3f');
+      var ink = inkOn(accent);
+      function ring(radius, lw) {
+        c.beginPath(); c.arc(cx, cy, radius, 0, Math.PI * 2);
+        c.strokeStyle = gold; c.lineWidth = lw; c.stroke();
+      }
+      c.save();
+      ring(r, Math.max(1.3, r * 0.075));
+      ring(r * 0.965, Math.max(0.45, r * 0.022));
+      ring(r * 0.705, Math.max(0.45, r * 0.022));
+      c.fillStyle = gold;
+      for (var i = 0; i < 36; i++) {
+        var ang = 2 * Math.PI * i / 36;
+        c.beginPath();
+        c.arc(cx + Math.cos(ang) * r * 0.735, cy + Math.sin(ang) * r * 0.735, Math.max(0.45, r * 0.012), 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = accent;
+      c.beginPath(); c.arc(cx, cy, r * 0.665, 0, Math.PI * 2); c.fill();
+      ring(r * 0.595, Math.max(0.45, r * 0.024));
+      cStar(c, cx, cy - r * 0.125, r * 0.27, 8, 0.44, hexLum(accent) < 0.62 ? gold : ink, null, 0, -Math.PI / 2);
+      c.strokeStyle = gold; c.lineWidth = Math.max(0.4, r * 0.018);
+      c.beginPath(); c.moveTo(cx - r * 0.22, cy + r * 0.17); c.lineTo(cx + r * 0.22, cy + r * 0.17); c.stroke();
+      c.fillStyle = ink; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      c.font = '600 ' + Math.max(3.5, r * 0.105) + 'px "Playfair Display", Georgia, serif';
+      c.fillText('VERIFIED', cx, cy + r * 0.31 + r * 0.105 * 0.35);
+      function arcText(txt, radius, font, size, top, maxDeg, spacing) {
+        txt = String(txt || '').toUpperCase().trim();
+        if (!txt) return;
+        c.font = font.replace('%S', size.toFixed(2));
+        var widths = [], total = 0;
+        for (var k = 0; k < txt.length; k++) {
+          var w = c.measureText(txt.charAt(k)).width + size * spacing;
+          widths.push(w); total += w;
+        }
+        var maxLen = (maxDeg * Math.PI / 180) * radius;
+        if (total > maxLen && total > 0) {
+          var scale = maxLen / total;
+          size *= scale; total *= scale;
+          widths = widths.map(function (w) { return w * scale; });
+          c.font = font.replace('%S', size.toFixed(2));
+        }
+        var span = radius ? total / radius : 0;
+        var theta = top ? Math.PI / 2 + span / 2 : -Math.PI / 2 - span / 2;
+        var step = top ? -1 : 1;
+        c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+        for (var j = 0; j < txt.length; j++) {
+          theta += step * (widths[j] / radius) / 2;
+          var px = cx + Math.cos(theta) * radius;
+          var py = cy - Math.sin(theta) * radius;
+          var rot = top ? -(theta - Math.PI / 2) : -(theta + Math.PI / 2);
+          c.save(); c.translate(px, py); c.rotate(rot);
+          c.fillStyle = gold;
+          c.fillText(txt.charAt(j), 0, size * 0.33);
+          c.restore();
+          theta += step * (widths[j] / radius) / 2;
+        }
+      }
+      arcText(text || 'NAMETS', r * 0.835, '700 %Spx "Playfair Display", Georgia, serif',
+        Math.max(4, r * 0.175), true, 168, 0.16);
+      arcText(subtext || 'OFFICIAL SEAL', r * 0.835, '600 %Spx "Cormorant Garamond", Georgia, serif',
+        Math.max(3.4, r * 0.135), false, 150, 0.10);
+      c.restore();
+    }
     function drawCanvasLayer(c, layer, assets) {
       c.save();
       c.translate(num(layer.x, 0) + num(layer.w, 0) / 2, num(layer.y, 0) + num(layer.h, 0) / 2);
@@ -4763,7 +5242,8 @@
         if (!img && layer.src) img = assets['src:' + layer.src.slice(-64)] || null;
         if (!img && layer.asset && state.boot && state.boot.image_assets) img = assets[state.boot.image_assets[layer.asset] || layer.asset] || null;
         if (img && img.naturalWidth) {
-          if (layer.asset === 'watermark' && num(layer.opacity, 1) >= 0.99) c.globalAlpha *= 0.12;
+          var wmLayer = layer.asset === 'watermark' || String(layer.placement || '').indexOf('watermark') === 0;
+          if (wmLayer && num(layer.opacity, 1) >= 0.99) c.globalAlpha *= 0.10;
           var fit = layer.fit === 'cover' ? 'cover' : (layer.fit === 'fill' ? 'fill' : 'contain');
           var iw = img.naturalWidth, ih = img.naturalHeight;
           if (fit === 'fill') c.drawImage(img, 0, 0, W, H);
@@ -4785,7 +5265,14 @@
           var simg = assets['sig:' + sig.signature_png.slice(-48)];
           if (simg) {
             var ssc = Math.min((W - 16) / simg.naturalWidth, Math.max(10, (lineY - 6) / Math.max(1, simg.naturalHeight)));
-            if (ssc > 0) c.drawImage(simg, (W - simg.naturalWidth * ssc) / 2, Math.max(0, lineY - simg.naturalHeight * ssc - 4), simg.naturalWidth * ssc, simg.naturalHeight * ssc);
+            if (ssc > 0) {
+              c.save();
+              if (paperIsDark()) {
+                try { c.filter = 'brightness(0) invert(1) sepia(0.4)'; } catch (e) {}
+              }
+              c.drawImage(simg, (W - simg.naturalWidth * ssc) / 2, Math.max(0, lineY - simg.naturalHeight * ssc - 4), simg.naturalWidth * ssc, simg.naturalHeight * ssc);
+              c.restore();
+            }
           }
         } else {
           c.fillStyle = lineCol; c.font = 'italic 600 ' + Math.max(10, Math.min(18, H * 0.14)) + 'px Georgia, serif';
@@ -4811,18 +5298,8 @@
         }
       } else if (t === 'seal') {
         var col = safeCol(layer.color, '#0f5132'), ring = safeCol(layer.ring_color, '#b28a3f');
-        var cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2;
-        c.fillStyle = ring; c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.fill();
-        c.fillStyle = col; c.beginPath(); c.arc(cx, cy, rad * 0.9, 0, Math.PI * 2); c.fill();
-        c.strokeStyle = ring; c.lineWidth = Math.max(1.2, rad * 0.05); c.beginPath(); c.arc(cx, cy, rad * 0.78, 0, Math.PI * 2); c.stroke();
-        c.fillStyle = ring; c.font = Math.max(8, rad * 0.32) + 'px "Font Awesome 6 Free", sans-serif';
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.font = Math.max(7, rad * 0.2) + 'px Georgia, serif';
-        c.fillText('★', cx, cy - rad * 0.28);
-        c.fillStyle = '#ffffff'; c.font = '800 ' + Math.max(7, rad * 0.24) + 'px Inter, Arial, sans-serif';
-        c.fillText(String(layer.text || 'NAMETS').toUpperCase().slice(0, 12), cx, cy + rad * 0.08);
-        c.font = '600 ' + Math.max(5.5, rad * 0.13) + 'px Inter, Arial, sans-serif';
-        c.fillStyle = ring; c.fillText(String(layer.subtext || 'OFFICIAL SEAL').toUpperCase().slice(0, 18), cx, cy + rad * 0.36);
+        drawRoundSeal(c, W / 2, H / 2, Math.min(W, H) / 2, col, ring,
+          layer.text || 'NAMETS', layer.subtext || 'OFFICIAL SEAL');
       } else if (t === 'qr') {
         var content = resolvePreviewText(layer.content || '{verify_url}') || 'NAMETS';
         var fg = safeCol(layer.fg, '#10231a'), bg = safeCol(layer.bg, '#ffffff');
@@ -4854,32 +5331,284 @@
       var cv = cfg.canvas || {};
       if (cv.show_border === false) return;
       var gold = safeCol(cfg.gold_color, '#b28a3f'), accent = safeCol(cfg.accent_color, '#0f5132');
-      var style = ['ornate', 'double', 'geometric', 'minimal'].indexOf(cfg.border_style) !== -1 ? cfg.border_style : 'ornate';
-      var m = Math.min(W, H) * 0.03;
+      var style = BORDER_VALUES.indexOf(cfg.border_style) !== -1 ? cfg.border_style : 'ornate';
+      var landscape = W >= H;
+      var u = W / (landscape ? 1123 : 794);
+      var m = landscape ? 24 : 28;
+      function P(v) { return v * u; }
+      function rgba(hex, alpha) {
+        var h = safeCol(hex, '#0f5132').slice(1);
+        return 'rgba(' + parseInt(h.slice(0, 2), 16) + ',' + parseInt(h.slice(2, 4), 16) + ',' + parseInt(h.slice(4, 6), 16) + ',' + alpha + ')';
+      }
+      function frame(inset, lw, color) {
+        c.strokeStyle = color; c.lineWidth = Math.max(0.35, lw * u);
+        c.strokeRect(P(inset), P(inset), W - 2 * P(inset), H - 2 * P(inset));
+      }
+      var goldSoft = rgba(gold, 0.6), accentSoft = rgba(accent, 0.35);
+      var corners = [[P(m), P(m), 1, 1], [W - P(m), P(m), -1, 1], [P(m), H - P(m), 1, -1], [W - P(m), H - P(m), -1, -1]];
+      var cx = W / 2;
+      function withCorner(corner, fn) {
+        c.save(); c.translate(corner[0], corner[1]); c.scale(corner[2], corner[3]); fn(); c.restore();
+      }
       c.save();
       if (style === 'minimal') {
-        c.strokeStyle = gold; c.lineWidth = 1.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
-      } else if (style === 'double') {
-        c.strokeStyle = gold; c.lineWidth = 3.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
-        c.lineWidth = 1.2; c.strokeRect(m + 9, m + 9, W - (m + 9) * 2, H - (m + 9) * 2);
-      } else if (style === 'geometric') {
-        c.strokeStyle = accent; c.lineWidth = 1.6; c.strokeRect(m, m, W - m * 2, H - m * 2);
-        c.strokeStyle = gold; c.lineWidth = 3;
-        var sz = Math.min(46, Math.min(W, H) * 0.07), g = m, pts = [[g, g, 1, 1], [W - g, g, -1, 1], [g, H - g, 1, -1], [W - g, H - g, -1, -1]];
-        pts.forEach(function (q) {
-          c.beginPath();
-          c.moveTo(q[0], q[1] + q[3] * sz); c.lineTo(q[0], q[1]); c.lineTo(q[0] + q[2] * sz, q[1]); c.stroke();
+        frame(m, 1.1, gold); frame(m + 5, 0.45, accentSoft);
+        for (var mi = 0; mi < 2; mi++) {
+          var cyM = mi === 0 ? P(m) : H - P(m);
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.6, 0.9 * u);
+          c.beginPath(); c.moveTo(cx - P(40), cyM); c.lineTo(cx - P(8), cyM);
+          c.moveTo(cx + P(8), cyM); c.lineTo(cx + P(40), cyM); c.stroke();
+          cDiamond(c, cx, cyM, P(3.6), accent, gold, Math.max(0.5, 0.6 * u));
+        }
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.strokeStyle = accent; c.lineWidth = Math.max(0.8, 1.5 * u);
+            c.beginPath(); c.moveTo(P(12), P(12)); c.lineTo(P(24), P(12));
+            c.moveTo(P(12), P(12)); c.lineTo(P(12), P(24)); c.stroke();
+          });
         });
-      } else {
-        c.strokeStyle = gold; c.lineWidth = 3.4; c.strokeRect(m, m, W - m * 2, H - m * 2);
-        c.strokeStyle = accent; c.lineWidth = 1.2; c.strokeRect(m + 8, m + 8, W - (m + 8) * 2, H - (m + 8) * 2);
-        c.strokeStyle = gold; c.lineWidth = 1;
-        var r = Math.min(15, Math.min(W, H) * 0.02), off = m - 6;
-        [[off, off], [W - off, off], [off, H - off], [W - off, H - off]].forEach(function (p) {
-          c.beginPath();
-          c.moveTo(p[0] - r, p[1]); c.lineTo(p[0], p[1] - r); c.lineTo(p[0] + r, p[1]); c.lineTo(p[0], p[1] + r); c.closePath(); c.stroke();
-        });
+        c.restore(); return;
       }
+      if (style === 'double') {
+        frame(m + 1, 2.4, accent); frame(m + 8, 0.9, gold); frame(m + 14, 0.45, goldSoft);
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            cDiamond(c, P(23), P(23), P(5), accent, gold, Math.max(0.6, 0.8 * u));
+            cDiamond(c, P(23), P(23), P(1.8), gold, null, 0);
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.5, 0.7 * u);
+            c.beginPath(); c.moveTo(P(23), P(31)); c.lineTo(P(23), P(47));
+            c.moveTo(P(31), P(23)); c.lineTo(P(47), P(23)); c.stroke();
+          });
+        });
+        [H - P(m + 8), P(m + 8)].forEach(function (cy) {
+          cDiamond(c, cx, cy, P(4.4), accent, gold, Math.max(0.5, 0.7 * u));
+          c.fillStyle = gold;
+          [12, 20].forEach(function (dx) {
+            c.beginPath(); c.arc(cx - P(dx), cy, P(1.15), 0, Math.PI * 2); c.fill();
+            c.beginPath(); c.arc(cx + P(dx), cy, P(1.15), 0, Math.PI * 2); c.fill();
+          });
+        });
+        c.restore(); return;
+      }
+      if (style === 'geometric') {
+        frame(m + 1, 2.0, accent); frame(m + 8, 1.0, gold); frame(m + 18, 0.45, goldSoft);
+        var band = P(m + 13), step = P(30), x = P(m + 40);
+        while (x <= W - P(m + 40)) {
+          cDiamond(c, x, band, P(3.0), gold, null, 0);
+          cDiamond(c, x, H - band, P(3.0), gold, null, 0);
+          x += step;
+        }
+        var y = P(m + 40);
+        while (y <= H - P(m + 40)) {
+          cDiamond(c, band, y, P(3.0), gold, null, 0);
+          cDiamond(c, W - band, y, P(3.0), gold, null, 0);
+          y += step;
+        }
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.strokeStyle = accent; c.lineWidth = Math.max(1.0, 2.2 * u);
+            c.beginPath(); c.moveTo(P(20), P(20)); c.lineTo(P(54), P(20));
+            c.moveTo(P(20), P(20)); c.lineTo(P(20), P(54)); c.stroke();
+            cDiamond(c, P(31), P(31), P(7), null, gold, Math.max(0.6, 1.0 * u));
+            cDiamond(c, P(31), P(31), P(2.8), accent, null, 0);
+            c.fillStyle = gold; c.beginPath(); c.arc(P(48), P(48), P(1.8), 0, Math.PI * 2); c.fill();
+            cDiamond(c, P(48), P(31), P(2.2), gold, null, 0);
+            cDiamond(c, P(31), P(48), P(2.2), gold, null, 0);
+          });
+        });
+        [H - P(m + 8), P(m + 8)].forEach(function (cy) {
+          cStar(c, cx, cy, P(7), 8, 0.45, accent, gold, Math.max(0.5, 0.8 * u));
+          cDiamond(c, cx, cy, P(2.2), gold, null, 0);
+        });
+        c.restore(); return;
+      }
+      if (style === 'art_deco') {
+        frame(m + 1, 2.0, accent); frame(m + 7, 0.9, gold); frame(m + 16, 0.4, goldSoft);
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.6, 1.0 * u);
+            for (var i = 0; i < 5; i++) {
+              var inset = 12 + i * 8;
+              c.beginPath(); c.moveTo(P(inset), P(16 + i * 8)); c.lineTo(P(16 + i * 8), P(inset));
+              c.moveTo(P(inset + 8), P(14 + i * 4)); c.lineTo(P(14 + i * 4), P(inset + 8)); c.stroke();
+            }
+            [20, 35, 50, 65, 80].forEach(function (angle) {
+              var rad = angle * Math.PI / 180;
+              c.beginPath(); c.moveTo(P(12), P(12));
+              c.lineTo(P(12) + Math.cos(rad) * P(52), P(12) + Math.sin(rad) * P(52)); c.stroke();
+            });
+            c.strokeStyle = accent; c.lineWidth = Math.max(1.2, 2.4 * u);
+            c.beginPath(); c.moveTo(P(12), P(12)); c.lineTo(P(48), P(12));
+            c.moveTo(P(12), P(12)); c.lineTo(P(12), P(48)); c.stroke();
+            cDiamond(c, P(30), P(30), P(5), accent, gold, Math.max(0.5, 0.7 * u));
+            cDiamond(c, P(30), P(30), P(1.8), gold, null, 0);
+          });
+        });
+        [[H - P(m + 7), -1], [P(m + 7), 1]].forEach(function (pair) {
+          var cy = pair[0], flip = pair[1];
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.6, 0.9 * u);
+          [0, 1, 2].forEach(function (k) {
+            var half = P(18 + k * 12);
+            c.beginPath(); c.moveTo(cx - half, cy); c.lineTo(cx - P(10), cy);
+            c.moveTo(cx + P(10), cy); c.lineTo(cx + half, cy); c.stroke();
+          });
+          cStar(c, cx, cy, P(7.5), 8, 0.42, accent, gold, Math.max(0.5, 0.7 * u));
+          cDiamond(c, cx, cy, P(2.2), gold, null, 0);
+        });
+        c.restore(); return;
+      }
+      if (style === 'guilloche') {
+        frame(m + 1, 2.2, accent); frame(m + 8, 0.9, gold); frame(m + 20, 0.45, accentSoft);
+        var band2 = P(m + 14), step2 = P(14), rad = P(6.2);
+        var gx = P(m + 26);
+        while (gx <= W - P(m + 26)) {
+          [band2, H - band2].forEach(function (cy) {
+            c.strokeStyle = (Math.round(gx / step2) % 2 === 0) ? gold : accent;
+            c.lineWidth = Math.max(0.35, 0.55 * u);
+            c.beginPath(); c.arc(gx, cy, rad, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = accent; c.beginPath(); c.arc(gx, cy, P(1.25), 0, Math.PI * 2); c.fill();
+          });
+          gx += step2;
+        }
+        var gy = P(m + 26);
+        while (gy <= H - P(m + 26)) {
+          [band2, W - band2].forEach(function (bx) {
+            c.strokeStyle = (Math.round(gy / step2) % 2 === 0) ? gold : accent;
+            c.lineWidth = Math.max(0.35, 0.55 * u);
+            c.beginPath(); c.arc(bx, gy, rad, 0, Math.PI * 2); c.stroke();
+            c.fillStyle = accent; c.beginPath(); c.arc(bx, gy, P(1.25), 0, Math.PI * 2); c.fill();
+          });
+          gy += step2;
+        }
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.fillStyle = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
+            c.beginPath(); c.arc(P(14), P(14), P(13), 0, Math.PI * 2); c.fill();
+            c.strokeStyle = accent; c.lineWidth = Math.max(0.7, 1.2 * u);
+            c.beginPath(); c.arc(P(14), P(14), P(11), 0, Math.PI * 2); c.stroke();
+            cStar(c, P(14), P(14), P(6.5), 8, 0.42, gold, null, 0);
+          });
+        });
+        [H - P(m + 14), P(m + 14)].forEach(function (cy) {
+          c.fillStyle = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
+          c.beginPath(); c.arc(cx, cy, P(15), 0, Math.PI * 2); c.fill();
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.6, 0.9 * u);
+          c.beginPath(); c.arc(cx, cy, P(14), 0, Math.PI * 2); c.stroke();
+          cStar(c, cx, cy, P(8.5), 12, 0.54, accent, null, 0);
+          c.fillStyle = gold; c.beginPath(); c.arc(cx, cy, P(2.4), 0, Math.PI * 2); c.fill();
+        });
+        c.restore(); return;
+      }
+      if (style === 'laurel') {
+        frame(m + 1, 2.0, accent); frame(m + 8, 0.8, gold);
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.6, 1.0 * u);
+            c.beginPath(); c.moveTo(P(5), P(8));
+            c.bezierCurveTo(P(20), P(10), P(38), P(24), P(50), P(48)); c.stroke();
+            [[13, 10, 20, 9], [20, 13, 24, 10], [27, 17, 28, 10], [33, 22, 32, 10], [38, 28, 38, 9], [42, 35, 44, 9], [45, 42, 50, 8]].forEach(function (leaf) {
+              cLeaf(c, P(leaf[0]), P(leaf[1]), P(leaf[3]), P(3.8), -leaf[2] + 90, gold);
+              cLeaf(c, P(leaf[0] + 2), P(leaf[1] - 2), P(leaf[3] * 0.82), P(3.1), -leaf[2] + 58, accent);
+            });
+            c.fillStyle = gold; c.beginPath(); c.arc(P(54), P(54), P(2.1), 0, Math.PI * 2); c.fill();
+            cDiamond(c, P(54), P(54), P(4.6), null, gold, Math.max(0.5, 0.7 * u));
+          });
+        });
+        [[H - P(m + 8), false], [P(m + 8), true]].forEach(function (pair) {
+          var cy = pair[0];
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.55, 0.8 * u);
+          c.beginPath(); c.moveTo(cx - P(42), cy); c.lineTo(cx - P(9), cy);
+          c.moveTo(cx + P(9), cy); c.lineTo(cx + P(42), cy); c.stroke();
+          cDiamond(c, cx, cy, P(5.6), accent, gold, Math.max(0.5, 0.7 * u));
+          cDiamond(c, cx, cy, P(1.9), gold, null, 0);
+          cLeaf(c, cx - P(50), cy, P(8), P(3.2), 25, gold);
+          cLeaf(c, cx + P(50), cy, P(8), P(3.2), 155, gold);
+        });
+        c.restore(); return;
+      }
+      if (style === 'arabesque') {
+        frame(m + 1, 2.4, accent); frame(m + 8, 1.1, gold); frame(m + 15, 0.45, goldSoft);
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            [0, 45].forEach(function (rot) {
+              c.save(); c.translate(P(29), P(29)); c.rotate(rot * Math.PI / 180);
+              c.strokeStyle = gold; c.lineWidth = Math.max(0.55, 0.9 * u);
+              c.strokeRect(-P(15) / 2, -P(15) / 2, P(15), P(15)); c.restore();
+            });
+            cStar(c, P(29), P(29), P(9.5), 8, 0.52, accent, gold, Math.max(0.5, 0.7 * u));
+            c.fillStyle = gold; c.beginPath(); c.arc(P(29), P(29), P(2), 0, Math.PI * 2); c.fill();
+            cDiamond(c, P(53), P(53), P(4.2), gold, null, 0);
+            cDiamond(c, P(53), P(15), P(2.4), accent, null, 0);
+            cDiamond(c, P(15), P(53), P(2.4), accent, null, 0);
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.5, 0.75 * u);
+            c.beginPath(); c.moveTo(P(46), P(15)); c.lineTo(P(68), P(15));
+            c.moveTo(P(15), P(46)); c.lineTo(P(15), P(68)); c.stroke();
+          });
+        });
+        [H - P(m + 8), P(m + 8)].forEach(function (cy) {
+          cStar(c, cx, cy, P(9), 8, 0.52, accent, gold, Math.max(0.5, 0.7 * u));
+          cDiamond(c, cx, cy, P(2.4), gold, null, 0);
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.55, 0.8 * u);
+          [14, 20].forEach(function (d) {
+            c.beginPath(); c.moveTo(cx - P(d + 14), cy); c.lineTo(cx - P(d), cy);
+            c.moveTo(cx + P(d), cy); c.lineTo(cx + P(d + 14), cy); c.stroke();
+          });
+          cDiamond(c, cx - P(42), cy, P(2.8), gold, null, 0);
+          cDiamond(c, cx + P(42), cy, P(2.8), gold, null, 0);
+        });
+        c.restore(); return;
+      }
+      if (style === 'ornate') {
+        frame(m + 1, 2.8, accent); frame(m + 8, 1.1, gold); frame(m + 14, 0.45, goldSoft);
+        corners.forEach(function (corner) {
+          withCorner(corner, function () {
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.55, 0.9 * u);
+            [12, 18].forEach(function (rad) {
+              c.beginPath(); c.arc(P(18), P(18), P(rad), -Math.PI / 2, 0); c.stroke();
+            });
+            c.fillStyle = accent; c.beginPath(); c.arc(P(18), P(18), P(4.6), 0, Math.PI * 2); c.fill();
+            cDiamond(c, P(18), P(18), P(6.4), null, gold, Math.max(0.5, 0.8 * u));
+            c.fillStyle = gold; c.beginPath(); c.arc(P(18), P(18), P(1.6), 0, Math.PI * 2); c.fill();
+            cLeaf(c, P(34), P(12), P(9), P(3.2), -15, gold);
+            cLeaf(c, P(12), P(34), P(9), P(3.2), -75, gold);
+            cLeaf(c, P(43), P(12), P(8), P(2.8), -15, accent);
+            cLeaf(c, P(12), P(43), P(8), P(2.8), -75, accent);
+            c.strokeStyle = gold; c.lineWidth = Math.max(0.5, 0.75 * u);
+            c.beginPath(); c.moveTo(P(30), P(12)); c.lineTo(P(58), P(12));
+            c.moveTo(P(12), P(30)); c.lineTo(P(12), P(58)); c.stroke();
+          });
+        });
+        [[P(m + 8), 1], [H - P(m + 8), -1]].forEach(function (pair) {
+          var cy = pair[0], flip = pair[1];
+          cStar(c, cx, cy, P(8), 8, 0.46, accent, gold, Math.max(0.5, 0.7 * u));
+          cDiamond(c, cx, cy, P(2.2), gold, null, 0);
+          c.strokeStyle = gold; c.lineWidth = Math.max(0.55, 0.8 * u);
+          [16, 24].forEach(function (d) {
+            c.beginPath(); c.moveTo(cx - P(d + 24), cy); c.lineTo(cx - P(d), cy);
+            c.moveTo(cx + P(d), cy); c.lineTo(cx + P(d + 24), cy); c.stroke();
+          });
+          cDiamond(c, cx - P(58), cy, P(3.2), gold, null, 0);
+          cDiamond(c, cx + P(58), cy, P(3.2), gold, null, 0);
+          cLeaf(c, cx - P(72), cy, P(8), P(3), 25 * flip, gold);
+          cLeaf(c, cx + P(72), cy, P(8), P(3), 155 * flip, gold);
+        });
+        c.restore(); return;
+      }
+      // editorial — modern asymmetric bands and accent rules
+      var left = P(m), right = W - P(m), bottom = P(m), top = H - P(m), band3 = P(7);
+      c.fillStyle = accent;
+      c.fillRect(left, top - band3, right - left, band3);
+      c.fillRect(left, bottom, right - left, band3);
+      c.fillStyle = gold;
+      c.fillRect(left, top - band3 - P(3.2), right - left, P(1.3));
+      c.fillRect(left, bottom + band3 + P(2.0), right - left, P(1.3));
+      c.fillStyle = accent;
+      c.fillRect(left, bottom + band3 + P(2), P(2.6), top - bottom - band3 * 2 - P(4));
+      c.fillStyle = gold;
+      c.fillRect(right - P(1.8), bottom + band3 + P(2), P(1.8), top - bottom - band3 * 2 - P(4));
+      c.fillStyle = gold;
+      c.fillRect(left + P(10), bottom, P(4), P(4));
+      c.fillRect(right - P(12), top - band3 - P(12), P(4), P(4));
       c.restore();
     }
     function renderConfigToCanvas(cfg, scale) {
@@ -4903,9 +5632,13 @@
           if (sig.signature_png) addAsset('sig:' + sig.signature_png.slice(-48), 'data:image/png;base64,' + sig.signature_png);
         }
       });
-      return Promise.all(assetsList.map(function (a) {
-        return loadImage(a.src).then(function (img) { return { key: a.key, img: img }; });
-      })).then(function (loaded) {
+      var fontsReady = (document.fonts && document.fonts.ready)
+        ? document.fonts.ready.catch(function () {}) : Promise.resolve();
+      return fontsReady.then(function () {
+        return Promise.all(assetsList.map(function (a) {
+          return loadImage(a.src).then(function (img) { return { key: a.key, img: img }; });
+        }));
+      }).then(function (loaded) {
         var assets = {};
         loaded.forEach(function (it) { if (it.img) assets[it.key] = it.img; });
         var out = document.createElement('canvas');
@@ -4916,7 +5649,6 @@
         c.fillRect(0, 0, W, H);
         drawCanvasBorder(c, cfg, W, H);
         sortedLayers(cv).forEach(function (layer) { drawCanvasLayer(c, layer, assets); });
-        // White outer safety ring for sample watermark parity when exporting.
         return out;
       });
     }
@@ -5044,17 +5776,20 @@
     }
     function openDesign(brief) {
       if (!brief) return;
+      function enterCanvas() {
+        loadDesign(brief);
+        chooseSection('canvas');
+        paintHeadActions();
+      }
       if (isDirty() && state.config) {
         XW.confirm({ title: 'Discard unsaved changes?', message: 'Your unsaved canvas edits will be replaced by “' + brief.name + '”. The saved designs stay as they are.', confirmText: 'Open design' })
           .then(function (yes) {
             if (!yes) return;
-            loadDesign(brief);
-            renderCanvasSection();
+            enterCanvas();
           });
         return;
       }
-      loadDesign(brief);
-      renderCanvasSection();
+      enterCanvas();
     }
     function duplicateNamedDesign(brief, btn) {
       var base = brief.name || 'Certificate';
@@ -5106,6 +5841,7 @@
           .then(function (data) {
             state.designs = data.designs || [];
             if (state.boot) state.boot.designs = state.designs;
+            syncDefaultFromDesigns(state.designs);
             if (state.designId === brief.id) {
               var first = state.designs[0];
               if (first) loadDesign(first);
@@ -5113,6 +5849,7 @@
               state.designName = first ? first.name : 'Untitled design';
               state.designDescription = first ? first.description || '' : '';
               state.isDefault = first ? !!first.is_default : false;
+              state.isSiteDefault = first ? !!first.is_site_default : false;
               state.savedJson = first ? snapshot() : '';
               state.loadedName = state.designName; state.loadedDesc = state.designDescription;
               state.selectedLayerId = null;
@@ -5126,6 +5863,58 @@
             var box = q('[data-modal-error]', handle.overlay);
             box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
           }).then(function () { XW.setBusy(go, false); });
+      });
+    }
+    function setSiteDefault(brief, btn) {
+      if (!brief) return;
+      XW.confirm({
+        title: 'Save as the default template?',
+        message: '“' + brief.name + '” becomes the template the studio opens with, and “Reset to default” will always restore it. Existing certificates keep their frozen snapshots.',
+        confirmText: 'Set as default'
+      }).then(function (yes) {
+        if (!yes) return;
+        XW.setBusy(btn, true, 'Saving…');
+        api('/admin/islam/certificate-designs/' + brief.id + '/set-default', { method: 'POST', body: {} })
+          .then(function (data) {
+            state.designs = data.designs || state.designs;
+            if (state.boot) state.boot.designs = state.designs;
+            state.defaultDesignId = data.default_design_id != null ? data.default_design_id : brief.id;
+            state.defaultDesignName = data.default_design_name || brief.name;
+            state.defaultIsSaved = true;
+            state.canSetDefault = true;
+            if (state.boot) {
+              state.boot.default_design_id = state.defaultDesignId;
+              state.boot.default_design_name = state.defaultDesignName;
+              state.boot.default_is_saved = true;
+            }
+            if (data.design && state.designId === brief.id) {
+              state.isSiteDefault = !!data.design.is_site_default;
+            }
+            paintCanvasBar(); paintHeadActions();
+            if (state.section === 'designs') paintDesignCards();
+            toast('“' + brief.name + '” is now the default template. Reset to default restores it.', 'success');
+          }).catch(function (err) {
+            if (err && err.status === 403) toast('Only a super admin can set the default template.', 'warn');
+            else toErr(err);
+          }).then(function () { XW.setBusy(btn, false); });
+      });
+    }
+    function resetToDefault(btn) {
+      var brief = state.defaultDesignId != null ? designById(state.defaultDesignId) : null;
+      if (!brief) { toast('The saved default is unavailable. Refreshing designs…', 'warn'); refreshDesigns().then(renderDesigns).catch(toErr); return; }
+      XW.confirm({
+        title: 'Reset to the default template?',
+        message: 'The canvas will reload “' + brief.name + '”' + (state.defaultIsSaved ? ' (the default saved by the super admin)' : ' (the built-in default)') +
+          '. Any unsaved edits on the canvas are discarded; other saved designs are untouched.',
+        confirmText: 'Reset canvas'
+      }).then(function (yes) {
+        if (!yes) return;
+        loadDesign(brief);
+        state.section = 'canvas';
+        setQuery({ section: null });
+        renderCanvasSection();
+        paintChrome();
+        toast('Canvas reset to the default template “' + brief.name + '”.', 'success');
       });
     }
     function newDesignFromScratch() {
@@ -5165,14 +5954,17 @@
     function designCardHtml(d) {
       var custom = !d.is_default;
       var inUse = state.section === 'canvas' && state.designId === d.id;
-      return '<article class="xcs-dcard' + (inUse ? ' is-current' : '') + '" data-design-id="' + d.id + '">' +
+      var tags = '<span class="xw-badge green">Custom</span>';
+      if (!custom) tags = '<span class="xw-badge gold">Built-in preset</span>';
+      if (d.is_site_default) tags = '<span class="xw-badge gold"><i class="fas fa-thumbtack"></i> Site default</span>' + (custom ? '<span class="xw-badge green">Custom</span>' : '');
+      return '<article class="xcs-dcard' + (inUse ? ' is-current' : '') + (d.is_site_default ? ' is-site-default' : '') + '" data-design-id="' + d.id + '">' +
         '<button type="button" class="xcs-dcard-preview" data-cs-open-design="' + d.id + '" title="Open ' + esc(d.name) + ' in the canvas editor" aria-label="Open ' + esc(d.name) + '">' +
           miniPreviewHtml(d.config || {}) +
           '<span class="xcs-dcard-open">' + icon('fa-pen-ruler') + ' Open in editor</span>' +
         '</button>' +
         '<div class="xcs-dcard-body">' +
           '<div class="xcs-dcard-title"><strong title="' + esc(d.name) + '">' + esc(d.name) + '</strong>' +
-            '<span class="xcs-dcard-tags">' + (custom ? '<span class="xw-badge green">Custom</span>' : '<span class="xw-badge gold">Built-in preset</span>') +
+            '<span class="xcs-dcard-tags">' + tags +
             (inUse ? '<span class="xw-badge blue">On canvas</span>' : '') + '</span></div>' +
           '<p class="xcs-dcard-desc">' + esc(d.description || 'No description yet — add one from the canvas editor.') + '</p>' +
           '<div class="xcs-dcard-meta">' +
@@ -5184,7 +5976,8 @@
             '<button type="button" class="xw-btn small" data-cs-open-design="' + d.id + '">' + icon('fa-pen-ruler') + (canEdit() ? ' Edit' : ' View') + '</button>' +
             '<button type="button" class="xw-btn ghost small" data-cs-use-design="' + d.id + '" title="Use this design to generate awards">' + icon('fa-users-viewfinder') + ' Generate</button>' +
             '<button type="button" class="xw-btn ghost small icon" data-cs-dupe-design="' + d.id + '" title="Duplicate as a new design" aria-label="Duplicate ' + esc(d.name) + '">' + icon('fa-clone') + '</button>' +
-            (custom ? '<button type="button" class="xw-btn ghost small icon xcs-danger-ghost" data-cs-del-design="' + d.id + '" title="Delete design" aria-label="Delete ' + esc(d.name) + '">' + icon('fa-trash') + '</button>' : '') +
+            (state.canSetDefault && !d.is_site_default ? '<button type="button" class="xw-btn ghost small icon" data-cs-default-design="' + d.id + '" title="Set as the default template" aria-label="Set ' + esc(d.name) + ' as default">' + icon('fa-thumbtack') + '</button>' : '') +
+            (custom && !d.is_site_default ? '<button type="button" class="xw-btn ghost small icon xcs-danger-ghost" data-cs-del-design="' + d.id + '" title="Delete design" aria-label="Delete ' + esc(d.name) + '">' + icon('fa-trash') + '</button>' : '') +
           '</div>' +
         '</div>' +
       '</article>';
@@ -5209,6 +6002,7 @@
     function renderDesigns() {
       var designs = state.designs || [];
       var customCount = designs.filter(function (d) { return !d.is_default; }).length;
+      var defaultDesign = defaultBriefFromDesigns(designs);
       body.innerHTML =
         '<div class="xcs-gallery">' +
           '<div class="xcs-gallery-head">' +
@@ -5220,6 +6014,7 @@
                 '<span class="xcs-pill">' + icon('fa-swatchbook') + ' <strong>' + designs.length + '</strong> saved</span>' +
                 '<span class="xcs-pill">' + icon('fa-gem') + ' <strong>' + (designs.length - customCount) + '</strong> presets</span>' +
                 '<span class="xcs-pill">' + icon('fa-wand-magic-sparkles') + ' <strong>' + customCount + '</strong> custom</span>' +
+                (defaultDesign ? '<span class="xcs-pill xcs-pill-default">' + icon('fa-thumbtack') + ' Default: <strong>' + esc(defaultDesign.name) + '</strong></span>' : '') +
               '</div>' +
             '</div>' +
             '<div class="xcs-gallery-controls">' +
@@ -5229,7 +6024,7 @@
             '</div>' +
           '</div>' +
           '<div class="xcs-gallery-bar"><span class="xw-muted xw-small" data-cs-design-count></span>' +
-            '<span class="xw-muted xw-small">' + icon('fa-circle-info') + ' Built-in presets are read-only — duplicate one to make it yours.</span></div>' +
+            '<span class="xw-muted xw-small">' + icon('fa-circle-info') + ' Built-in presets are read-only — duplicate one to make it yours. A super admin can pin any design as the default template.</span></div>' +
           '<div class="xcs-gallery-grid" data-cs-design-grid></div>' +
         '</div>';
       paintDesignCards();
@@ -5251,6 +6046,7 @@
         return;
       }
       if (action === 'dupe') { duplicateNamedDesign(brief); return; }
+      if (action === 'default') { setSiteDefault(brief); return; }
       if (action === 'del') { deleteNamedDesign(brief); return; }
     }
     /* ----- bulk award generation ------------------------------------------ */
@@ -5320,7 +6116,7 @@
         var lab = q('[data-gen-design-label]', pick);
         if (lab) lab.textContent = live ? 'Live canvas' : (d ? d.name : 'Choose a design');
         var sub = q('[data-gen-design-sub]', pick);
-        if (sub) sub.textContent = live ? 'Uses the canvas exactly as edited now — saved designs are untouched' : (d ? (d.layer_count + ' layers · ' + (d.is_default ? 'Built-in preset' : 'Custom design')) : 'Pick from your saved designs');
+        if (sub) sub.textContent = live ? 'Uses the canvas exactly as edited now — saved designs are untouched' : (d ? (d.layer_count + ' layers · ' + (d.is_site_default ? 'Site default' : (d.is_default ? 'Built-in preset' : 'Custom design'))) : 'Pick from your saved designs');
       }
       var toggle = q('[data-gen-live-toggle]', body);
       if (toggle) {
@@ -6040,6 +6836,14 @@
           if (customExisting) {
             html += '<button type="button" class="xw-btn ghost small" data-head-action="save-as">' + icon('fa-copy') + ' Save as new…</button>';
           }
+          if (state.canSetDefault && state.designId != null && !state.isSiteDefault) {
+            html += '<button type="button" class="xw-btn ghost small" data-head-action="set-default" title="Save this template as the studio default">' +
+              icon('fa-thumbtack') + ' Set as default</button>';
+          }
+          if (state.defaultDesignId != null) {
+            html += '<button type="button" class="xw-btn ghost small" data-head-action="reset-default" title="Reload the saved default template">' +
+              icon('fa-rotate-left') + ' Reset to default</button>';
+          }
         }
         html += '<button type="button" class="xw-btn ghost small" data-head-action="preview-pdf">' + icon('fa-file-pdf') + ' Preview PDF</button>';
         html += '<button type="button" class="xw-btn ghost small" data-head-action="export-png">' + icon('fa-image') + ' Export PNG</button>';
@@ -6111,6 +6915,13 @@
     function handleHeadAction(action, btn) {
       if (action === 'save') { saveDesign(btn); return; }
       if (action === 'save-as') { saveAsNew(btn); return; }
+      if (action === 'set-default') {
+        var current = state.designId != null ? designById(state.designId) : null;
+        if (current) setSiteDefault(current, btn);
+        else toast('Save this canvas as a named design first, then set it as the default.', 'warn');
+        return;
+      }
+      if (action === 'reset-default') { resetToDefault(btn); return; }
       if (action === 'preview-pdf') { previewPdf(btn); return; }
       if (action === 'export-png') { exportPng(btn); return; }
       if (action === 'new-design') { newDesignFromScratch(); return; }
@@ -6127,10 +6938,11 @@
         subtitle: 'Saved designs are used exactly as stored. Switch to the live canvas to use unsaved editor changes without overwriting anything.',
         value: gen.designSource === 'saved' && gen.designId != null ? String(gen.designId) : '',
         options: designs.map(function (d) {
+          var desc = num(d.layer_count, 0) + ' layers · ' + (d.is_site_default ? 'Site default' : (d.is_default ? 'Built-in preset' : 'Custom design')) + ' · ' + (d.orientation === 'portrait' ? 'Portrait' : 'Landscape');
           return {
-            value: String(d.id), label: d.name, icon: 'fa-palette',
-            description: num(d.layer_count, 0) + ' layers · ' + (d.is_default ? 'Built-in preset' : 'Custom design') + ' · ' + (d.orientation === 'portrait' ? 'Portrait' : 'Landscape'),
-            badge: d.is_default ? 'Preset' : 'Custom',
+            value: String(d.id), label: d.name, icon: d.is_site_default ? 'fa-thumbtack' : 'fa-palette',
+            description: desc,
+            badge: d.is_site_default ? 'Default' : (d.is_default ? 'Preset' : 'Custom'),
             active: gen.designSource === 'saved' && Number(gen.designId) === Number(d.id)
           };
         }),
@@ -6234,6 +7046,7 @@
       if ((el = e.target.closest('[data-cs-open-design]'))) { handleDesignAction('open', el.getAttribute('data-cs-open-design')); return; }
       if ((el = e.target.closest('[data-cs-use-design]'))) { handleDesignAction('use', el.getAttribute('data-cs-use-design')); return; }
       if ((el = e.target.closest('[data-cs-dupe-design]'))) { handleDesignAction('dupe', el.getAttribute('data-cs-dupe-design')); return; }
+      if ((el = e.target.closest('[data-cs-default-design]'))) { handleDesignAction('default', el.getAttribute('data-cs-default-design')); return; }
       if ((el = e.target.closest('[data-cs-del-design]'))) { handleDesignAction('del', el.getAttribute('data-cs-del-design')); return; }
       if ((el = e.target.closest('[data-cs-new-design]'))) { newDesignFromScratch(); return; }
       if ((el = e.target.closest('[data-cs-design-clear]'))) {
@@ -6467,10 +7280,16 @@
       api('/admin/islam/certificate-studio').then(function (boot) {
         state.boot = boot;
         state.designs = boot.designs || [];
+        state.defaultDesignId = boot.default_design_id != null ? boot.default_design_id : null;
+        state.defaultDesignName = boot.default_design_name || '';
+        state.defaultIsSaved = !!boot.default_is_saved;
+        state.canSetDefault = !!boot.can_set_default;
+        if (state.defaultDesignId == null) syncDefaultFromDesigns(state.designs);
         var initial = null;
         if (!state.designId && !state.config) {
-          var wanted = boot.design_id;
-          initial = (state.designs.filter(function (d) { return Number(d.id) === Number(wanted); })[0]) || state.designs[0] || null;
+          var wanted = boot.default_design_id != null ? boot.default_design_id : boot.design_id;
+          initial = (state.designs.filter(function (d) { return Number(d.id) === Number(wanted); })[0]) ||
+            state.designs[0] || null;
           if (initial) {
             loadDesign(initial);
           } else {
