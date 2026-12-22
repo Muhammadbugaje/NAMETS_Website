@@ -639,9 +639,9 @@
           </div>
           <a class="xh-link" href="{{ urls.messages }}">Open inbox <i class="fas fa-arrow-right"></i></a>
         </div>
-        {% if messages %}
+        {% if message_previews %}
         <ul class="xh-msg-list">
-          {% for m in messages %}
+          {% for m in message_previews %}
           <li>
             <a class="xh-msg-row{% if m.unread_count %} unread{% endif %}" href="{{ m.url }}">
               <span class="xh-msg-avatar">{{ m.initials }}</span>

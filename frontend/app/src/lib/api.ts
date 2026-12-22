@@ -341,7 +341,7 @@ export interface HomePayload {
   recent_lost_found: { id: number; title: string; description: string; image: string; status: string; status_display: string }[]
   featured_patron: { id: number; name: string; designation: string; bio: string; image: string } | null
   active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
-  recent_gallery_images: { id: number; image: string; caption: string; gallery: string; gallery_id?: number }[]
+  recent_gallery_images: { id: number; image: string; caption: string; gallery: string; gallery_id?: number; category?: string; category_label?: string }[]
   published_certificates?: PublishedCertificate[]
 }
 
@@ -404,7 +404,7 @@ export interface ContactPayload {
   socials: { id: number; platform: string; label: string; url: string }[]
   mosque: { location: string; imam_name: string; contact_email: string; contact_phone: string }
 }
-export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; images: { id: number; image: string; caption: string }[] }
+export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; category?: string; category_label?: string; images: { id: number; image: string; caption: string }[] }
 export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
 export interface MosqueRuleItem { id: number; title: string; content: string }
 export interface MosqueInfo extends MosqueBrief { rules?: MosqueRuleItem[] }

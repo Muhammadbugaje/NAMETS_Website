@@ -54,15 +54,11 @@
       (u.title ? '<small>' + esc(u.title) + '</small>' : '') + '</span></span>';
   }
   function modalError(handle, message) {
-    var box = q('[data-modal-error]', handle.body);
-    if (!box) {
-      box = document.createElement('div');
-      box.className = 'xw-alert';
-      box.setAttribute('data-modal-error', '1');
-      box.innerHTML = icon('fa-triangle-exclamation') + '<span></span>';
-      handle.body.prepend(box);
-    }
-    q('span', box).textContent = message || 'Something went wrong.';
+    return XW.errorModal({ friendly: XW.stripHtml(String(message || 'Something went wrong.')) });
+  }
+  function fieldNotice(message, title) {
+    return XW.errorModal({ friendly: String(message || 'Please check the details and try again.') },
+      { title: title || 'Please check this', autoDismiss: 5000 });
   }
 
   /* ====================================================================== */
@@ -82,15 +78,28 @@
     var sendBtn = q('[data-msg-send]', root);
     var search = q('[data-thread-search]', root);
     var newBtn = q('[data-new-thread]', root);
-    var state = { threads: [], contacts: [], active: null, detail: null, pending: [], sending: false };
+    var state = {
+      threads: [], contacts: [], active: null, detail: null, pending: [],
+      outbox: {}, cache: {}, latest: {}, pinned: true,
+      booted: false, threadsLoading: false, activeBusy: null,
+      activeLoadSeq: 0, done: false, notifiedOffline: false
+    };
+    var threadsSig = '';
+    var messagesSig = '';
+    var contactsSeq = 0;
 
     function threadName(t) {
       return t ? (t.title || t.subject || 'Conversation') : 'Conversation';
     }
-    function renderThreads() {
+    function renderThreads(force) {
       if (!threadList) return;
       if (!state.threads.length) {
-        threadList.innerHTML = empty('fa-comments', 'No conversations yet', 'Start a conversation with a member or an office.');
+        if (force || state.booted || threadsSig !== 'empty') {
+          threadsSig = 'empty';
+          threadList.innerHTML = state.booted
+            ? empty('fa-comments', 'No conversations yet', 'Start a conversation with a member or an office.')
+            : skeleton(3).replace(/xw-skeleton/g, 'xw-skeleton');
+        }
         return;
       }
       var needle = (search && search.value || '').trim().toLowerCase();
@@ -99,6 +108,13 @@
         var hay = [t.title, t.subtitle, (t.last_message || {}).body].join(' ').toLowerCase();
         return hay.indexOf(needle) !== -1;
       });
+      var sig = state.active + '|' + needle + '|' + rows.map(function (t) {
+        var last = t.last_message || {};
+        return [t.id, t.title, t.subtitle, last.id, last.body, t.unread_count,
+          t.last_message_at, t.participants && t.participants[0] && t.participants[0].name].join('~');
+      }).join('||');
+      if (!force && sig === threadsSig) return;
+      threadsSig = sig;
       if (!rows.length) {
         threadList.innerHTML = empty('fa-magnifying-glass', 'No matches', 'Try another name or keyword.');
         return;
@@ -107,7 +123,8 @@
         var last = t.last_message || {};
         var other = (t.participants || []).filter(function (p) { return p; })[0];
         return '<button type="button" class="xw-thread-item' + (state.active === t.id ? ' active' : '') +
-          '" data-thread-id="' + t.id + '">' + XW.avatarHtml(other || { name: threadName(t) }, 'md') +
+          (t.unread_count ? ' unread' : '') + '" data-thread-id="' + t.id + '">' +
+          XW.avatarHtml(other || { name: threadName(t) }, 'md') +
           '<span class="xw-thread-body"><span class="xw-thread-top"><strong class="xw-thread-title">' +
           esc(threadName(t)) + '</strong><span class="xw-thread-time">' + esc(timeAgo(t.last_message_at)) +
           '</span></span><span class="xw-thread-sub">' + esc(t.subtitle || t.kind_label || '') +
@@ -120,7 +137,11 @@
     }
     function renderHead(t) {
       if (!convHead) return;
-      var other = ((t && t.participants) || [])[0] || { name: threadName(t) };
+      if (!t || !t.id) {
+        convHead.innerHTML = '<div class="xw-conv-title"><strong>Messages</strong><small>Select a conversation</small></div>';
+        return;
+      }
+      var other = ((t.participants) || [])[0] || { name: threadName(t) };
       convHead.innerHTML =
         '<button type="button" class="xw-back-btn" data-msg-back aria-label="Back to conversations">' +
         icon('fa-arrow-left') + '</button>' + XW.avatarHtml(other, 'md') +
@@ -145,7 +166,9 @@
       if (day !== prevDay) out += '<div class="xw-day-sep"><span>' + esc(day) + '</span></div>';
       var showSender = !mine && (!prev || !prevSender || prev.is_mine ||
         String(prevSender.id || prevSender.name || '') !== String(sender.id || sender.name || ''));
-      out += '<div class="xw-bubble-row' + (mine ? ' mine' : '') + '" data-message-id="' + m.id + '">' +
+      var meta = m.sending ? ' · sending…' : (m.failed ? ' · not sent' : '');
+      out += '<div class="xw-bubble-row' + (mine ? ' mine' : '') + '" data-message-id="' + esc(m.id) + '"' +
+        (m.clientId ? ' data-client-id="' + esc(m.clientId) + '"' : '') + '>' +
         (!mine ? XW.avatarHtml(sender, 'sm') : '') +
         '<div class="xw-bubble' + (mine ? ' mine' : '') + (m.sending ? ' sending' : '') + (m.failed ? ' failed' : '') + '">' +
         (showSender ? '<span class="xw-bubble-sender">' + esc(sender.name || 'Member') + '</span>' : '') +
@@ -155,68 +178,181 @@
             return a.id ? attachmentHtml(a) : '<span class="xw-attachment">' + icon('fa-paperclip') +
               '<span><strong>' + esc(a.filename) + '</strong><small>uploading…</small></span></span>';
           }).join('') + '</div>' : '') +
-        '<span class="xw-bubble-meta">' + esc(fmtDateTime(m.created_at)) +
-        (m.sending ? ' · sending…' : '') + (m.failed ? ' · not sent' : '') + '</span></div></div>';
+        '<span class="xw-bubble-meta">' + esc(fmtDateTime(m.created_at)) + meta +
+        (m.failed ? ' <button type="button" class="xw-bubble-retry" data-retry-msg="' + esc(m.clientId || m.id) +
+          '">' + icon('fa-rotate-right') + ' Retry</button>' : '') + '</span></div></div>';
       return out;
     }
-    function renderMessages() {
+    function activeOutbox() {
+      return state.outbox[state.active] || [];
+    }
+    function visibleMessages() {
+      var rows = ((state.detail && state.detail.messages) || []).slice();
+      var pending = activeOutbox();
+      if (!pending.length) return rows;
+      var seen = {};
+      rows.forEach(function (m) { seen[m.id] = true; });
+      return rows.concat(pending.filter(function (m) { return !seen[m.id]; }));
+    }
+    function renderMessages(forceBottom) {
       if (!scroll) return;
-      if (!state.detail) {
+      if (!state.active) {
+        messagesSig = 'empty';
         scroll.innerHTML = '<div class="xw-conv-empty">' + icon('fa-comments') +
           '<strong>Choose a conversation</strong><span>Your messages stay in sync across devices.</span></div>';
         return;
       }
-      var rows = state.detail.messages || [];
+      var rows = visibleMessages();
+      var loading = state.detail && state.detail.loading && !rows.length;
+      if (loading) {
+        messagesSig = 'loading';
+        scroll.innerHTML = '<div class="xw-conv-loading">' + skeleton(2) + '</div>';
+        return;
+      }
       if (!rows.length) {
+        messagesSig = 'none';
         scroll.innerHTML = '<div class="xw-conv-empty">' + icon('fa-seedling') +
           '<strong>Say salaam</strong><span>This is the beginning of your conversation.</span></div>';
         return;
       }
+      var sig = rows.map(function (m) {
+        return [m.id, m.sending ? 's' : '', m.failed ? 'f' : '',
+          (m.body || '').length, (m.attachments || []).length].join(':');
+      }).join('|');
+      if (sig === messagesSig && !forceBottom) return;
+      messagesSig = sig;
       scroll.innerHTML = rows.map(function (m, i) { return messageHtml(m, rows[i - 1]); }).join('');
-      scroll.scrollTop = scroll.scrollHeight;
+      if (forceBottom || state.pinned) {
+        scroll.scrollTop = scroll.scrollHeight;
+      }
+    }
+    function mergeMessages(base, incoming) {
+      var byId = {};
+      (base || []).concat(incoming || []).forEach(function (m) {
+        if (m && (m.id != null)) {
+          if (typeof m.id === 'string' && m.clientId) return;
+          byId[m.id] = m;
+        }
+      });
+      var list = Object.keys(byId).map(function (k) { return byId[k]; });
+      list.sort(function (a, b) {
+        var at = String(a.created_at || '');
+        var bt = String(b.created_at || '');
+        if (at !== bt) return at < bt ? -1 : 1;
+        return Number(a.id || 0) - Number(b.id || 0);
+      });
+      return list;
+    }
+    function maxMessageId(rows) {
+      var max = 0;
+      (rows || []).forEach(function (m) {
+        var n = Number(m && m.id);
+        if (isFinite(n) && n > max) max = n;
+      });
+      return max;
+    }
+    function cacheThread(id, thread, messages, latestId) {
+      state.cache[id] = {
+        thread: thread,
+        messages: messages,
+        latestId: Math.max(Number(latestId || 0), maxMessageId(messages))
+      };
+      state.latest[id] = state.cache[id].latestId;
+    }
+    function renderCachedThread(id) {
+      var cached = state.cache[id];
+      if (cached) {
+        state.detail = { thread: cached.thread, messages: cached.messages.slice(), loading: false };
+        state.latest[id] = cached.latestId;
+      } else {
+        var thread = state.threads.find(function (t) { return t.id === id; }) ||
+          { id: id, title: 'Conversation', subtitle: '', kind: 'direct' };
+        state.detail = { thread: thread, messages: [], loading: true };
+        state.latest[id] = 0;
+      }
+      renderHead(state.detail.thread);
+      messagesSig = '';
+      renderMessages(!!cached);
     }
     function openThread(id, push) {
+      id = Number(id);
       if (!id) return;
-      state.active = Number(id);
+      state.active = id;
       shell.classList.add('has-open');
+      state.pinned = true;
+      state.activeLoadSeq++;
       renderThreads();
-      loadThread(id, false).then(function () {
-        if (push) setQuery({ thread: id });
+      if (push) setQuery({ thread: id });
+      renderCachedThread(id);
+      fetchThread(id, !state.cache[id], false);
+    }
+    function fetchThread(id, full, quiet) {
+      var seq = ++state.activeLoadSeq;
+      state.activeBusy = seq;
+      var after = full ? 0 : (state.latest[id] || 0);
+      var url = '/messages/threads/' + id + (after ? '?after=' + after : '');
+      return api(url).then(function (data) {
+        if (seq !== state.activeLoadSeq || state.active !== id) return;
+        var incoming = data.messages || [];
+        var base = full ? [] : ((state.cache[id] && state.cache[id].messages) || []);
+        var merged = mergeMessages(base, incoming);
+        var latest = Math.max(Number(data.latest_id || 0), maxMessageId(merged));
+        cacheThread(id, data.thread, merged, latest);
+        if (state.active === id) {
+          state.detail = { thread: data.thread, messages: merged, loading: false };
+          renderHead(data.thread);
+          renderMessages(false);
+        }
+        if (data.thread) {
+          var idx = state.threads.findIndex(function (t) { return t.id === Number(id); });
+          if (idx !== -1) state.threads[idx] = data.thread;
+          else state.threads.unshift(data.thread);
+          renderThreads();
+        }
+      }).catch(function (err) {
+        if (seq !== state.activeLoadSeq || state.active !== id) return;
+        if (err && /abort|cancel/i.test(err.message || '')) return;
+        if (!quiet) {
+          var hasCache = !!state.cache[id];
+          if (!hasCache) {
+            state.detail = { thread: state.detail && state.detail.thread, messages: [], loading: false };
+            scroll.innerHTML = '<div class="xw-conv-empty">' + icon('fa-triangle-exclamation') +
+              '<strong>Conversation could not load</strong><span>' + esc(XW.friendlyErrorText(err)) + '</span>' +
+              '<button type="button" class="xw-btn subtle small" data-retry-thread="' + id + '">' +
+              icon('fa-rotate-right') + ' Try again</button></div>';
+            messagesSig = 'error';
+            XW.errorModal(err, { title: 'Conversation could not load', autoDismiss: 6500 });
+          }
+        }
+      }).finally(function () {
+        if (state.activeBusy === seq) state.activeBusy = null;
       });
     }
+    function refreshActive() {
+      if (!state.active || state.activeBusy) return Promise.resolve();
+      return fetchThread(state.active, false, true);
+    }
     function loadThreads(silent) {
+      if (state.threadsLoading) return Promise.resolve();
+      state.threadsLoading = true;
       return api('/messages/threads').then(function (data) {
         state.threads = data.results || [];
+        state.booted = true;
         renderThreads();
         return data;
       }).catch(function (err) {
-        if (!silent) XW.toastError(err);
-      });
-    }
-    function loadThread(id, silent) {
-      return api('/messages/threads/' + id).then(function (data) {
-        var prevLast = state.detail && state.detail.messages.length
-          ? state.detail.messages[state.detail.messages.length - 1].id : null;
-        var nextLast = data.messages.length ? data.messages[data.messages.length - 1].id : null;
-        var focused = document.activeElement === input;
-        state.detail = data;
-        if (!silent || (!focused && (!input || !input.value.trim())) || prevLast !== nextLast) {
-          renderHead(data.thread);
-          renderMessages();
-        }
-        api('/messages/threads/' + id + '/read', { method: 'POST' }).catch(function () {});
-        XW.refreshMessageBadges();
-        var idx = state.threads.findIndex(function (t) { return t.id === Number(id); });
-        if (idx !== -1 && data.thread) state.threads[idx] = data.thread;
-        renderThreads();
-      }).catch(function (err) {
+        state.booted = state.booted || !!silent;
         if (!silent) {
-          XW.toastError(err);
-          state.detail = null;
-          renderHead(null);
-          renderMessages();
+          if (!state.threads.length) {
+            threadsSig = 'error';
+            threadList.innerHTML = '<div class="xw-conv-empty">' + icon('fa-triangle-exclamation') +
+              '<strong>Conversations could not load</strong><span>' + esc(XW.friendlyErrorText(err)) + '</span>' +
+              '<button type="button" class="xw-btn subtle small" data-retry-threads>' +
+              icon('fa-rotate-right') + ' Try again</button></div>';
+          }
+          XW.errorModal(err, { title: 'Conversations could not load', autoDismiss: 6500 });
         }
-      });
+      }).finally(function () { state.threadsLoading = false; });
     }
     function renderFileStrip() {
       if (!fileStrip) return;
@@ -226,45 +362,72 @@
           icon('fa-times') + '</button></span>';
       }).join('');
     }
-    async function send() {
-      if (state.sending || !state.active) return;
-      var body = (input.value || '').trim();
-      if (!body && !state.pending.length) return;
-      state.sending = true;
-      XW.setBusy(sendBtn, true, '');
-      var files = state.pending.slice();
-      var optimistic = {
-        id: 'tmp-' + Date.now(), is_mine: true, sender: { name: 'You' }, body: body,
-        created_at: new Date().toISOString(), attachments: files.map(function (f) {
-          return { filename: f.name, size: f.size };
-        }), sending: true
-      };
-      if (!state.detail) state.detail = { thread: null, messages: [] };
-      state.detail.messages.push(optimistic);
-      renderMessages();
-      input.value = '';
-      state.pending = [];
-      renderFileStrip();
+    function autoResize() {
+      if (!input) return;
+      input.style.height = 'auto';
+      input.style.height = Math.min(130, Math.max(44, input.scrollHeight || 44)) + 'px';
+    }
+    async function deliver(threadId, optimistic, body, files) {
+      optimistic.sending = true;
+      optimistic.failed = false;
+      if (state.active === threadId) renderMessages(false);
       try {
         var payload = { body: body, attachments: [] };
-        for (var i = 0; i < files.length; i++) {
-          payload.attachments.push({ filename: files[i].name, data_url: await XW.readFileAsDataUrl(files[i]) });
+        if (files && files.length) {
+          var urls = await Promise.all(files.map(function (f) { return XW.readFileAsDataUrl(f); }));
+          payload.attachments = files.map(function (f, i) {
+            return { filename: f.name, data_url: urls[i] };
+          });
         }
-        var res = await api('/messages/threads/' + state.active + '/messages', { method: 'POST', body: payload });
-        var idx = state.detail.messages.findIndex(function (m) { return m.id === optimistic.id; });
-        if (idx !== -1) state.detail.messages[idx] = res.message;
-        renderMessages();
-        loadThreads(true);
+        // Mark attachments ready before the POST resolves (still uploading)
+        var res = await api('/messages/threads/' + threadId + '/messages', { method: 'POST', body: payload });
+        var msg = res.message;
+        var outbox = state.outbox[threadId] || [];
+        state.outbox[threadId] = outbox.filter(function (m) { return m.clientId !== optimistic.clientId; });
+        var cached = state.cache[threadId];
+        if (cached) {
+          cached.messages = mergeMessages(cached.messages, [msg]);
+          cached.latestId = Math.max(Number(cached.latestId || 0), Number(msg.id || 0));
+          state.latest[threadId] = cached.latestId;
+        }
+        if (state.active === threadId) {
+          if (!state.detail) state.detail = { thread: null, messages: [] };
+          state.detail.messages = mergeMessages(state.detail.messages || [], [msg]);
+          state.detail.loading = false;
+          renderMessages(false);
+        }
         XW.refreshMessageBadges();
+        loadThreads(true);
       } catch (err) {
-        optimistic.sending = false; optimistic.failed = true;
-        renderMessages();
-        XW.toastError(err);
-      } finally {
-        state.sending = false;
-        XW.setBusy(sendBtn, false);
-        if (input) input.focus();
+        optimistic.sending = false;
+        optimistic.failed = true;
+        if (state.active === threadId) renderMessages(false);
+        XW.errorModal(err, { title: 'Message not sent', autoDismiss: 6500 });
       }
+    }
+    async function send() {
+      if (!state.active) return;
+      var threadId = state.active;
+      var body = (input.value || '').trim();
+      if (!body && !state.pending.length) return;
+      var files = state.pending.slice();
+      var clientId = 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+      var optimistic = {
+        id: clientId, clientId: clientId, is_mine: true, sender: { name: 'You' }, body: body,
+        created_at: new Date().toISOString(), attachments: files.map(function (f) {
+          return { filename: f.name, size: f.size };
+        }), sending: true, files: files
+      };
+      if (!state.outbox[threadId]) state.outbox[threadId] = [];
+      state.outbox[threadId].push(optimistic);
+      input.value = '';
+      autoResize();
+      state.pending = [];
+      renderFileStrip();
+      state.pinned = true;
+      if (state.active === threadId) renderMessages(true);
+      if (input) { try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); } }
+      await deliver(threadId, optimistic, body, files);
     }
     function openComposer() {
       var picked = [];
@@ -277,7 +440,7 @@
         '<div class="xw-contact-list" data-contact-list>' + skeleton(3) + '</div>' +
         '<div class="xw-field" data-group-subject hidden><label>Group subject</label>' +
         '<input class="xw-input" data-group-subject-input maxlength="180" placeholder="e.g. Welfare committee"></div>' +
-        '<div class="xw-alert" data-modal-error hidden></div>';
+        '';
       var handle = XW.openModal({
         title: 'New conversation', subtitle: 'Direct messages and group threads',
         body: body,
@@ -289,7 +452,12 @@
           var pickedEl = q('[data-picked]', h.body);
           var subjectWrap = q('[data-group-subject]', h.body);
           var go = q('[data-create-thread]', h.foot);
-          var errorBox = q('[data-modal-error]', h.body);
+          var closed = false;
+          var listSeq = 0;
+          h.overlay.addEventListener('click', function (e) { if (e.target.closest('[data-modal-close]')) closed = true; });
+          document.addEventListener('keydown', function escClose(e) {
+            if (e.key === 'Escape') { closed = true; document.removeEventListener('keydown', escClose); }
+          });
           function renderPicked() {
             pickedEl.innerHTML = picked.map(function (p) {
               return '<span class="xw-picked-chip">' + esc(p.name) + '<button type="button" data-unpick="' + p.id + '" aria-label="Remove">' + icon('fa-times') + '</button></span>';
@@ -306,14 +474,20 @@
             }).join('');
           }
           function loadContacts(term) {
+            var seq = ++listSeq;
             list.innerHTML = skeleton(2);
             api('/messages/contacts' + (term ? '?q=' + encodeURIComponent(term) : '')).then(function (data) {
+              if (closed || seq !== listSeq) return;
               state.contacts = data.results || [];
               renderContacts(state.contacts);
-            }).catch(function (err) { list.innerHTML = empty('fa-triangle-exclamation', 'Could not load people', err.message); });
+            }).catch(function (err) {
+              if (closed || seq !== listSeq) return;
+              list.innerHTML = empty('fa-triangle-exclamation', 'Could not load people', XW.friendlyErrorText(err));
+              XW.errorModal(err, { title: 'People could not load', autoDismiss: 6000 });
+            });
           }
           loadContacts('');
-          searchEl.addEventListener('input', debounce(function () { loadContacts(searchEl.value.trim()); }, 220));
+          searchEl.addEventListener('input', debounce(function () { if (!closed) loadContacts(searchEl.value.trim()); }, 220));
           h.body.addEventListener('click', function (e) {
             var modeBtn = e.target.closest('[data-mode]');
             if (modeBtn) {
@@ -346,7 +520,6 @@
             }
           });
           go.addEventListener('click', async function () {
-            errorBox.hidden = true;
             XW.setBusy(go, true, 'Starting…');
             try {
               var payload = mode === 'direct'
@@ -355,11 +528,16 @@
                     subject: (q('[data-group-subject-input]', h.body).value || '').trim() };
               var res = await api('/messages/threads', { method: 'POST', body: payload });
               h.close();
-              await loadThreads(true);
-              openThread(res.thread.id, true);
+              loadThreads(true);
+              if (res.thread) {
+                cacheThread(res.thread.id, res.thread, [], 0);
+                var idx = state.threads.findIndex(function (t) { return t.id === res.thread.id; });
+                if (idx === -1) state.threads.unshift(res.thread);
+                renderThreads(true);
+                openThread(res.thread.id, true);
+              }
             } catch (err) {
-              errorBox.hidden = false;
-              modalError(h, err.message);
+              modalError(h, XW.friendlyErrorText(err));
               XW.setBusy(go, false);
             }
           });
@@ -367,47 +545,82 @@
       });
     }
 
-    threadList.addEventListener('click', function (e) {
+    if (threadList) threadList.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-thread-id]');
       if (btn) openThread(btn.getAttribute('data-thread-id'), true);
     });
-    if (search) search.addEventListener('input', debounce(renderThreads, 150));
+    if (search) search.addEventListener('input', debounce(function () { renderThreads(true); }, 120));
     if (newBtn) newBtn.addEventListener('click', openComposer);
     if (composer) composer.addEventListener('submit', function (e) { e.preventDefault(); send(); });
-    if (input) input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
-    });
+    if (input) {
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); }
+      });
+      input.addEventListener('input', autoResize);
+      autoResize();
+    }
     if (fileInput) fileInput.addEventListener('change', function () {
       state.pending = state.pending.concat(Array.prototype.slice.call(fileInput.files || []).slice(0, 5 - state.pending.length));
       fileInput.value = '';
       renderFileStrip();
     });
+    if (scroll) scroll.addEventListener('scroll', function () {
+      state.pinned = (scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight) < 90;
+    }, { passive: true });
     root.addEventListener('click', function (e) {
       if (e.target.closest('[data-msg-back]')) {
         shell.classList.remove('has-open');
         state.active = null; state.detail = null;
+        state.activeLoadSeq++;
         setQuery({ thread: null });
+        messagesSig = '';
         renderHead(null); renderMessages(); renderThreads();
+        return;
       }
       var remove = e.target.closest('[data-remove-file]');
       if (remove) {
         state.pending.splice(Number(remove.getAttribute('data-remove-file')), 1);
         renderFileStrip();
+        return;
+      }
+      if (e.target.closest('[data-retry-threads]')) {
+        state.booted = false;
+        threadsSig = '';
+        threadList.innerHTML = skeleton(3);
+        loadThreads(false).then(autoOpenInitial);
+        return;
+      }
+      var retryThread = e.target.closest('[data-retry-thread]');
+      if (retryThread) {
+        var tid = Number(retryThread.getAttribute('data-retry-thread'));
+        state.active = tid;
+        renderCachedThread(tid);
+        fetchThread(tid, true, false);
+        return;
+      }
+      var retryMsg = e.target.closest('[data-retry-msg]');
+      if (retryMsg && state.active) {
+        var cid = retryMsg.getAttribute('data-retry-msg');
+        var pending = state.outbox[state.active] || [];
+        var failed = pending.find(function (m) { return m.clientId === cid; });
+        if (failed && !failed.sending) deliver(state.active, failed, failed.body, failed.files || []);
       }
     });
-    XW.onCleanup(function () {});
-    var initial = readQuery('thread');
-    Promise.all([loadThreads(false), api('/messages/contacts').then(function (d) { state.contacts = d.results || []; }).catch(function () {})])
-      .then(function () {
-        if (initial) openThread(initial, false);
-        else if (document.documentElement.getAttribute('data-device') !== 'mobile' && state.threads.length) {
-          openThread(state.threads[0].id, false);
-        }
-      });
+    function autoOpenInitial() {
+      if (state.active) return;
+      var initial = readQuery('thread');
+      if (initial) openThread(initial, false);
+      else if (document.documentElement.getAttribute('data-device') !== 'mobile' && state.threads.length) {
+        openThread(state.threads[0].id, false);
+      }
+    }
+    loadThreads(false).then(autoOpenInitial);
+    api('/messages/contacts').then(function (d) { state.contacts = d.results || []; }).catch(function () {});
     XW.poll(function () {
-      loadThreads(true);
-      if (state.active && !state.sending) loadThread(state.active, true);
-    }, 9000);
+      if (state.done) return Promise.resolve();
+      return loadThreads(true).then(function () { return refreshActive(); });
+    }, 5000);
+    XW.onCleanup(function () { state.done = true; state.activeLoadSeq++; });
   }
 
   /* ====================================================================== */
@@ -428,6 +641,7 @@
     var colLabel = q('[data-task-col-trigger-label]', root);
     var colIcon = q('[data-task-col-trigger-icon]', root);
     var state = { rows: [], meta: null, people: [], loading: true, col: 'all', filters: { q: '', priority: '', scope: '' } };
+    var boardSig = '', statsSig = '', loadingPromise = null;
     var COLUMNS = [
       { key: 'pending', label: 'To do', dot: 'pending', icon: 'fa-inbox' },
       { key: 'in_progress', label: 'In progress', dot: 'progress', icon: 'fa-spinner' },
@@ -447,6 +661,9 @@
     function renderStats() {
       if (!statsEl) return;
       var s = (state.meta && state.meta.stats) || {};
+      var sig = [s.pending, s.in_progress, s.overdue, s.completed].join('|');
+      if (sig === statsSig) return;
+      statsSig = sig;
       statsEl.innerHTML =
         stat('Open tasks', (Number(s.pending || 0) + Number(s.in_progress || 0)), 'fa-list-check', '') +
         stat('In progress', s.in_progress || 0, 'fa-spinner', 'info') +
@@ -506,6 +723,13 @@
       var rows = filtered();
       var cols = COLUMNS.filter(function (col) { return state.col === 'all' || state.col === col.key; });
       board.classList.toggle('is-filtered', state.col !== 'all');
+      var sig = state.col + '|' + JSON.stringify(state.filters) + '|' + rows.map(function (t) {
+        return [t.id, t.status, t.progress, t.priority, t.title, t.deadline, t.is_overdue,
+          t.assignee_label, t.assigned_to && t.assigned_to.id, t.has_proof,
+          t.assigned_office && t.assigned_office.id].join('~');
+      }).join('||');
+      if (sig === boardSig) return;
+      boardSig = sig;
       board.innerHTML = cols.map(function (col) {
         var items = rows.filter(function (t) { return t.status === col.key; });
         return '<section class="xw-task-col" data-task-col="' + col.key + '">' +
@@ -526,10 +750,16 @@
       if (templateBtn) templateBtn.hidden = !canManage;
     }
     function load(silent) {
-      if (!silent) board.innerHTML = skeleton(2);
-      return Promise.all([api('/tasks?limit=300'), api('/tasks/meta')]).then(function (res) {
-        state.rows = res[0].results || [];
-        state.meta = res[1];
+      if (loadingPromise && silent) return loadingPromise;
+      if (!silent) { boardSig = ''; board.innerHTML = skeleton(2); }
+      var run = api('/tasks?limit=300&meta=1').then(function (data) {
+        if (!data.meta) {
+          return api('/tasks/meta').then(function (meta) { data.meta = meta; return data; });
+        }
+        return data;
+      }).then(function (data) {
+        state.rows = data.results || [];
+        state.meta = data.meta;
         state.loading = false;
         render();
         if (!silent) {
@@ -541,9 +771,19 @@
         }
       }).catch(function (err) {
         state.loading = false;
-        board.innerHTML = empty('fa-triangle-exclamation', 'Work Desk could not load', err.message);
-        XW.toastError(err);
+        if (!silent) {
+          boardSig = '';
+          board.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
+            '</span><strong>Work Desk could not load</strong><span>' + esc(XW.friendlyErrorText(err)) +
+            '</span><button type="button" class="xw-btn subtle small" data-task-retry>' +
+            icon('fa-rotate-right') + ' Try again</button></div>';
+          XW.errorModal(err, { title: 'Work Desk could not load', autoDismiss: 6500 });
+        }
+      }).finally(function () {
+        if (loadingPromise === run) loadingPromise = null;
       });
+      loadingPromise = run;
+      return run;
     }
     function refreshPeople() {
       if (state.people.length) return Promise.resolve(state.people);
@@ -617,7 +857,7 @@
                 await api('/tasks/' + t.id + '/proof', { method: 'POST', body: fd });
                 XW.toast('Proof uploaded.', 'success');
                 h.close(); load(true);
-              } catch (err) { modalError(h, err.message); XW.setBusy(q('[data-task-save]', h.foot), false); }
+              } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(q('[data-task-save]', h.foot), false); }
             });
             var saveBtn = q('[data-task-save]', h.foot);
             if (saveBtn) saveBtn.addEventListener('click', async function () {
@@ -642,7 +882,7 @@
                 h.close();
                 XW.toast(isNew ? 'Task created.' : 'Task updated.', 'success');
                 load(true);
-              } catch (err) { modalError(h, err.message); XW.setBusy(saveBtn, false); }
+              } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(saveBtn, false); }
             });
             var completeBtn = q('[data-task-complete]', h.foot);
             if (completeBtn) completeBtn.addEventListener('click', async function () {
@@ -650,7 +890,7 @@
               try {
                 await api('/tasks/' + t.id + '/status', { method: 'POST', body: { status: 'completed', progress: 100 } });
                 h.close(); XW.toast('Task completed.', 'success'); load(true);
-              } catch (err) { modalError(h, err.message); XW.setBusy(completeBtn, false); }
+              } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(completeBtn, false); }
             });
             var deleteBtn = q('[data-task-delete]', h.foot);
             if (deleteBtn) deleteBtn.addEventListener('click', async function () {
@@ -660,7 +900,7 @@
               try {
                 await api('/tasks/' + t.id + '/delete', { method: 'POST' });
                 h.close(); XW.toast('Task deleted.', 'success'); load(true);
-              } catch (err) { modalError(h, err.message); XW.setBusy(deleteBtn, false); }
+              } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(deleteBtn, false); }
             });
           }
         });
@@ -711,7 +951,7 @@
                   '<span>' + p.errors.slice(0, 5).map(function (x) { return esc(x.title || '') + ': ' + esc((x.errors || []).join(', ')); }).join('<br>') + '</span></div>' : '');
               confirmBtn.disabled = !(p.valid > 0);
               XW.toast('Preview ready.', 'success');
-            } catch (err) { modalError(h, err.message); }
+            } catch (err) { modalError(h, XW.friendlyErrorText(err)); }
             finally { XW.setBusy(previewBtn, false); }
           });
           confirmBtn.addEventListener('click', async function () {
@@ -722,7 +962,7 @@
               var r = res.result || {};
               XW.toast('Imported ' + (r.inserted || 0) + ' tasks' + (r.skipped ? ', skipped ' + r.skipped : '') + '.', 'success');
               load(true);
-            } catch (err) { modalError(h, err.message); XW.setBusy(confirmBtn, false); }
+            } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(confirmBtn, false); }
           });
         }
       });
@@ -738,6 +978,7 @@
     if (exportBtn) exportBtn.addEventListener('click', function () { XW.downloadUrl('/tasks/export'); });
     if (templateBtn) templateBtn.addEventListener('click', function () { XW.downloadUrl('/tasks/import/template'); });
     board.addEventListener('click', function (e) {
+      if (e.target.closest('[data-task-retry]')) { load(false); return; }
       var cardEl = e.target.closest('[data-task-id]');
       if (!cardEl) return;
       var t = state.rows.find(function (r) { return r.id === Number(cardEl.getAttribute('data-task-id')); });
@@ -785,7 +1026,10 @@
       if (id) setStatus(id, col.getAttribute('data-task-col'));
     });
     load(false);
-    XW.poll(function () { load(true); }, 30000);
+    XW.poll(function () {
+      if (document.querySelector('.xw-modal-overlay.open')) return;
+      return load(true);
+    }, 30000);
   }
 
   /* ====================================================================== */
@@ -814,7 +1058,9 @@
       { value: 'sent', label: 'Sent', icon: 'fa-paper-plane', description: 'Memos you drafted or sent', countKey: 'drafts' },
       { value: 'all', label: 'All memos', icon: 'fa-layer-group', description: 'Everything you are allowed to see', countKey: '' }
     ];
-    var state = { box: readQuery('box') || 'inbox', q: '', counts: {}, items: [] };
+    var state = { box: readQuery('box') || 'inbox', q: '', counts: {}, items: [], loaded: false };
+    var memoLoadSeq = 0;
+    var memoListBusy = false;
     if (!BOXES.some(function (b) { return b.value === state.box; })) state.box = 'inbox';
 
     function boxMeta(key) {
@@ -856,18 +1102,32 @@
       }).join('');
     }
     function load(silent) {
+      if (silent && memoListBusy) return Promise.resolve();
+      memoListBusy = true;
+      var seq = ++memoLoadSeq;
       if (!silent) list.innerHTML = skeleton(4);
       var url = '/memos?box=' + encodeURIComponent(state.box);
       if (state.q) url += '&q=' + encodeURIComponent(state.q);
       return api(url).then(function (data) {
+        if (seq !== memoLoadSeq) return;
         state.items = data.results || [];
         state.counts = data.counts || {};
+        state.loaded = true;
         renderCounts(); render();
       }).catch(function (err) {
-        list.innerHTML = empty('fa-triangle-exclamation', 'Memos could not load', err.message);
-        XW.toastError(err);
-      });
+        if (seq !== memoLoadSeq) return;
+        if (!silent || !state.items.length) {
+          list.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
+            '</span><strong>Memos could not load</strong><span>' + esc(XW.friendlyErrorText(err)) +
+            '</span><button type="button" class="xw-btn subtle small" data-memo-retry>' +
+            icon('fa-rotate-right') + ' Try again</button></div>';
+        }
+        if (!silent) XW.errorModal(err, { title: 'Memos could not load' });
+      }).finally(function () { if (seq === memoLoadSeq) memoListBusy = false; });
     }
+    root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-memo-retry]')) load(false);
+    });
     function openBoxPicker() {
       XW.openPicker({
         eyebrow: 'Correspondence', title: 'Choose a memo box',
@@ -919,10 +1179,7 @@
     var submitBtn = q('[data-memo-save-submit]', form);
 
     function showError(msg) {
-      if (!errorBox) { XW.toast(msg, 'error'); return; }
-      errorBox.hidden = false;
-      q('span', errorBox).textContent = msg;
-      errorBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      fieldNotice(msg, 'Check your memo');
     }
     function clearError() { if (errorBox) errorBox.hidden = true; }
     function kind() {
@@ -975,7 +1232,12 @@
       api('/memos/recipients?kind=internal' + (term ? '&q=' + encodeURIComponent(term) : '')).then(function (data) {
         state.contacts = data.results || [];
         renderContacts(state.contacts);
-      }).catch(function (err) { contactsEl.innerHTML = '<p class="xw-danger-text">' + esc(err.message) + '</p>'; });
+      }).catch(function (err) {
+        contactsEl.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
+          '</span><strong>People could not load</strong><span>' + esc(XW.friendlyErrorText(err)) +
+          '</span><button type="button" class="xw-btn subtle small" data-memo-recipients-retry>' +
+          icon('fa-rotate-right') + ' Try again</button></div>';
+      });
     }
     function renderExternal() {
       if (!externalList) return;
@@ -1107,10 +1369,9 @@
         }
         location.href = '/dashboard/memos/' + id + '/';
       } catch (err) {
-        showError(err.message);
-        XW.toastError(err);
         state.submitting = false;
         XW.setBusy(submitAfter ? submitBtn : saveBtn, false);
+        XW.errorModal(err, { title: submitAfter ? 'Memo could not be submitted' : 'Memo could not be saved' });
       }
     }
 
@@ -1131,6 +1392,10 @@
       if (unpick) {
         state.targetIds = state.targetIds.filter(function (x) { return x !== Number(unpick.getAttribute('data-unpick')); });
         renderPicked(); renderContacts(state.contacts); return;
+      }
+      if (e.target.closest('[data-memo-recipients-retry]')) {
+        searchContacts(contactSearch ? contactSearch.value.trim() : '');
+        return;
       }
       if (e.target.closest('[data-external-add]')) {
         if (state.external.length >= 25) { XW.toast('At most 25 external recipients.', 'warn'); return; }
@@ -1177,7 +1442,7 @@
       if (res[1]) fill(res[1].memo);
       else searchContacts('');
     }).catch(function (err) {
-      showError(err.message);
+      XW.errorModal(err, { title: 'Memo editor could not load' });
     });
   }
 
@@ -1322,13 +1587,20 @@
     function load(silent) {
       return api('/memos/' + memoId).then(function (data) {
         state.memo = data.memo;
+        var loading = q('[data-memo-loading]', root);
+        if (loading) loading.hidden = true;
         render();
         if (state.memo.is_recipient && state.memo.recipient_state && !state.memo.recipient_state.read_at) {
           api('/memos/' + memoId + '/read', { method: 'POST' }).catch(function () {});
         }
       }).catch(function (err) {
-        wrap.innerHTML = empty('fa-triangle-exclamation', 'Memo could not load', err.message);
-        XW.toastError(err);
+        if (!state.memo) {
+          wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
+            '</span><strong>Memo could not load</strong><span>' + esc(XW.friendlyErrorText(err)) +
+            '</span><button type="button" class="xw-btn subtle small" data-memo-detail-retry>' +
+            icon('fa-rotate-right') + ' Try again</button></div>';
+        }
+        if (!silent) XW.errorModal(err, { title: 'Memo could not load' });
       });
     }
     async function act(action) {
@@ -1389,6 +1661,11 @@
       } catch (err) { XW.toastError(err); XW.setBusy(btn, false); }
     }
     root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-memo-detail-retry]')) {
+        wrap.innerHTML = skeleton(4);
+        load(false);
+        return;
+      }
       var action = e.target.closest('[data-memo-action]');
       if (action) { act(action.getAttribute('data-memo-action')); return; }
       var decision = e.target.closest('[data-memo-decision]');
@@ -1542,7 +1819,7 @@
         XW.refreshBadges();
       }).catch(function (err) {
         state.loading = false;
-        list.innerHTML = empty('fa-triangle-exclamation', 'Notifications could not load', err.message);
+        list.innerHTML = empty('fa-triangle-exclamation', 'Notifications could not load', XW.friendlyErrorText(err));
         XW.toastError(err);
       });
     }
@@ -1992,12 +2269,15 @@
             XW.rememberUiPrefs(savedUi);
             feedback('Appearance saved. Your workspace will look like this on every device.', 'success');
             XW.toast('Appearance saved.', 'success');
-          } catch (err) { feedback(err.message, 'danger'); }
+          } catch (err) { XW.errorModal(err); }
           finally { XW.setBusy(btn, false); }
         });
         paintSwaps();
         paintPreview();
-      }).catch(function (err) { body.innerHTML = empty('fa-triangle-exclamation', 'Appearance could not load', err.message); });
+      }).catch(function (err) {
+        body.innerHTML = empty('fa-triangle-exclamation', 'Appearance could not load', XW.friendlyErrorText(err));
+        XW.errorModal(err, { title: 'Appearance could not load', autoDismiss: 6500 });
+      });
     }
     /* -------- site & rules -------- */
     function renderSite() {
@@ -2072,10 +2352,13 @@
             await api('/admin/settings/site', { method: 'POST', body: payload });
             feedback('Site and rules saved.', 'success');
             XW.toast('Site and rules saved.', 'success');
-          } catch (err) { feedback(err.message, 'danger'); }
+          } catch (err) { XW.errorModal(err); }
           finally { XW.setBusy(e.currentTarget, false); }
         });
-      }).catch(function (err) { body.innerHTML = empty('fa-triangle-exclamation', 'Site settings could not load', err.message); });
+      }).catch(function (err) {
+        body.innerHTML = empty('fa-triangle-exclamation', 'Site settings could not load', XW.friendlyErrorText(err));
+        XW.errorModal(err, { title: 'Site settings could not load', autoDismiss: 6500 });
+      });
     }
     /* -------- memo routing -------- */
     function ruleCard(rule) {
@@ -2116,7 +2399,7 @@
           try {
             await api('/admin/memo-policy', { method: 'POST', body: payload });
             feedback('Memo policy saved.', 'success'); XW.toast('Memo policy saved.', 'success');
-          } catch (err) { feedback(err.message, 'danger'); }
+          } catch (err) { XW.errorModal(err); }
           finally { XW.setBusy(e.currentTarget, false); }
         });
         function openRule(rule) {
@@ -2139,7 +2422,7 @@
               '<div class="xw-field"><label>Recipient min rank</label><input class="xw-input" type="number" min="0" max="99" data-rule-field="recipient_min_rank" value="' + (rule.recipient_min_rank || 0) + '"></div>' +
               '<div class="xw-field"><label>Priority</label><input class="xw-input" type="number" min="0" max="99" data-rule-field="priority" value="' + (rule.priority || 0) + '"></div>' +
               '<label class="xw-check span-2"><input type="checkbox" data-rule-field="is_active"' + (rule.is_active !== false ? ' checked' : '') + '> Active</label>' +
-              '</div><div class="xw-alert" data-modal-error hidden></div>',
+              '</div>',
             footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
               '<button type="button" class="xw-btn primary" data-rule-save>' + icon('fa-floppy-disk') + ' Save rule</button>',
             onOpen: function (handle) {
@@ -2155,7 +2438,7 @@
                 try {
                   await api('/admin/memo-rules', { method: 'POST', body: payload });
                   handle.close(); feedback('Routing rule saved.', 'success'); renderMemo();
-                } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+                } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
               });
             }
           });
@@ -2179,7 +2462,10 @@
               }).catch(XW.toastError);
           }
         });
-      }).catch(function (err) { body.innerHTML = empty('fa-triangle-exclamation', 'Memo policy could not load', err.message); });
+      }).catch(function (err) {
+        body.innerHTML = empty('fa-triangle-exclamation', 'Memo policy could not load', XW.friendlyErrorText(err));
+        XW.errorModal(err, { title: 'Memo policy could not load', autoDismiss: 6500 });
+      });
     }
     /* -------- mosque showcase -------- */
     function renderMosque() {
@@ -2233,7 +2519,7 @@
           try {
             await api('/admin/mosque/info', { method: 'POST', body: payload });
             feedback('Mosque information saved.', 'success'); XW.toast('Mosque information saved.', 'success');
-          } catch (err) { feedback(err.message, 'danger'); }
+          } catch (err) { XW.errorModal(err); }
           finally { XW.setBusy(e.currentTarget, false); }
         });
         q('[data-mosque-upload]', body).addEventListener('click', async function (e) {
@@ -2249,7 +2535,7 @@
           try {
             await api('/admin/mosque/photos', { method: 'POST', body: fd });
             XW.toast('Photo uploaded.', 'success'); renderMosque();
-          } catch (err) { feedback(err.message, 'danger'); XW.setBusy(e.currentTarget, false); }
+          } catch (err) { XW.errorModal(err); XW.setBusy(e.currentTarget, false); }
         });
         body.addEventListener('click', function (e) {
           var edit = e.target.closest('[data-photo-edit]');
@@ -2277,7 +2563,7 @@
                   try {
                     await api('/admin/mosque/photos/' + photo.id, { method: 'POST', body: payload });
                     handle.close(); XW.toast('Photo updated.', 'success'); renderMosque();
-                  } catch (err) { modalError(handle, err.message); XW.setBusy(ev.currentTarget, false); }
+                  } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(ev.currentTarget, false); }
                 });
               }
             });
@@ -2293,7 +2579,10 @@
               }).catch(XW.toastError);
           }
         });
-      }).catch(function (err) { body.innerHTML = empty('fa-triangle-exclamation', 'Mosque showcase could not load', err.message); });
+      }).catch(function (err) {
+        body.innerHTML = empty('fa-triangle-exclamation', 'Mosque showcase could not load', XW.friendlyErrorText(err));
+        XW.errorModal(err, { title: 'Mosque showcase could not load', autoDismiss: 6500 });
+      });
     }
     /* -------- data -------- */
     function renderData() {
@@ -2333,7 +2622,8 @@
       if (pickerBtn) pickerBtn.addEventListener('click', openSettingsPicker);
       choose(state.tab);
     }).catch(function (err) {
-      body.innerHTML = empty('fa-triangle-exclamation', 'Settings could not load', err.message);
+      body.innerHTML = empty('fa-triangle-exclamation', 'Settings could not load', XW.friendlyErrorText(err));
+      XW.errorModal(err, { title: 'Settings could not load', autoDismiss: 6500 });
     });
   }
 
@@ -2398,7 +2688,7 @@
       wrap.innerHTML = skeleton(3);
       api('/admin/roles').then(function (data) { state.data = data; render(); })
         .catch(function (err) {
-          wrap.innerHTML = empty('fa-triangle-exclamation', 'Role map could not load', err.message);
+          wrap.innerHTML = empty('fa-triangle-exclamation', 'Role map could not load', XW.friendlyErrorText(err));
           XW.toastError(err);
         });
     }
@@ -2479,7 +2769,7 @@
       grid.innerHTML = skeleton(3);
       api('/admin/community/executives').then(function (data) { state.data = data; render(); })
         .catch(function (err) {
-          grid.innerHTML = empty('fa-triangle-exclamation', 'Executives could not load', err.message);
+          grid.innerHTML = empty('fa-triangle-exclamation', 'Executives could not load', XW.friendlyErrorText(err));
           XW.toastError(err);
         });
     }
@@ -2497,7 +2787,7 @@
         '<div class="xw-field span-2"><label>Contribution summary</label><input class="xw-input" data-exec-field="contribution_summary" value="' + esc(x.contribution_summary || '') + '"></div>' +
         '<div class="xw-field"><label>Portrait</label><input class="xw-input" type="file" accept="image/*" data-exec-photo></div>' +
         '<label class="xw-check"><input type="checkbox" data-exec-field="is_active"' + (x.is_active !== false ? ' checked' : '') + '> Active</label></div>' +
-        '<div class="xw-alert" data-modal-error hidden></div>';
+        '';
     }
     function openExec(x) {
       var h = XW.openModal({
@@ -2518,7 +2808,7 @@
             try {
               await api('/admin/community/executive/save', { method: 'POST', body: fd });
               handle.close(); XW.toast('Executive saved.', 'success'); load();
-            } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
           });
         }
       });
@@ -2544,7 +2834,7 @@
             try {
               await api('/admin/community/year/save', { method: 'POST', body: payload });
               handle.close(); XW.toast('Session year saved.', 'success'); load();
-            } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
           });
         }
       });
@@ -2597,12 +2887,36 @@
     }
     var initialTab = readQuery('tab') || 'overview';
     if (!TAB_OPTIONS.some(function (t) { return t.value === initialTab; })) initialTab = 'overview';
-    var state = { tab: initialTab, overview: null, certFilters: { status: '', kind: '', requested: '' }, certs: [], learners: [], design: null };
+    var state = {
+      tab: initialTab, overview: null,
+      certFilters: { status: '', kind: '', requested: '' },
+      certs: [], learners: [], design: null, moduleSlug: null
+    };
     var CERT_TONE = { pending: 'warn', approved: 'success', rejected: 'danger', revoked: 'muted' };
 
+    function retryBox(title, text) {
+      return '<div class="xw-empty xis-retry"><span class="ico">' + icon('fa-rotate-right') + '</span><strong>' +
+        esc(title) + '</strong><span>' + esc(text) + '</span>' +
+        '<button type="button" class="xw-btn subtle small" data-islam-retry>' + icon('fa-rotate-right') + ' Try again</button></div>';
+    }
+    function failLoad(err, title, host, retryTitle) {
+      XW.errorModal(err, { title: title || 'This part of the Islam Studio could not load', autoDismiss: 6500 });
+      var target = host || body;
+      if (target) {
+        target.innerHTML = retryBox(retryTitle || 'Could not load this right now',
+          err && err.status === 403 ? 'Your account does not have access to this part of the Islam Studio.'
+            : 'Something went wrong while loading. Check your connection and try again.');
+      }
+    }
+    function tabHead(iconName, title, text, actions) {
+      return '<div class="xis-tabhead"><div class="xis-tabhead-main"><span class="xis-tabhead-ico">' +
+        icon(iconName) + '</span><div><h2>' + esc(title) + '</h2><p>' + esc(text) + '</p></div></div>' +
+        (actions ? '<div class="xis-tabhead-actions">' + actions + '</div>' : '') + '</div>';
+    }
     function choose(tab) {
       if (!TAB_OPTIONS.some(function (t) { return t.value === tab; })) tab = 'overview';
       state.tab = tab;
+      state.moduleSlug = null;
       setQuery({ tab: tab === 'overview' ? null : tab });
       paintTrigger();
       if (tab === 'overview') renderOverview();
@@ -2617,61 +2931,111 @@
         return data;
       });
     }
+
+    /* -------- overview -------- */
+    function moduleCard(m) {
+      return '<button type="button" class="xw-module-card xis-module-card" data-islam-module="' + esc(m.slug) + '">' +
+        '<div class="xw-module-head"><span class="xw-module-ico">' + icon(m.icon || 'fa-book') + '</span>' +
+        '<div><strong>' + esc(m.title) + '</strong><span>' + esc(m.kind || m.audience || 'Module') + '</span></div>' +
+        badge(m.enabled ? 'Live' : 'Draft', m.enabled ? 'success' : 'muted') + '</div>' +
+        (m.subtitle ? '<p>' + esc(m.subtitle) + '</p>' : '') +
+        '<div class="xw-module-foot"><span>' + icon('fa-book-open') + ' ' + (m.unit_count || 0) + ' units</span>' +
+        '<span>' + icon('fa-circle-check') + ' ' + (m.published_units || 0) + ' published</span>' +
+        '<span>' + icon('fa-circle-question') + ' ' + (m.quiz_count || 0) + ' quizzes</span></div>' +
+        '<span class="xis-module-go">' + icon('fa-arrow-right') + '</span></button>';
+    }
+    function pathTone(level) {
+      var lv = String(level || '').toLowerCase();
+      if (lv.indexOf('begin') !== -1 || lv.indexOf('found') !== -1) return 'success';
+      if (lv.indexOf('adv') !== -1) return 'danger';
+      if (lv.indexOf('inter') !== -1) return 'gold';
+      return 'muted';
+    }
     function renderOverview() {
       body.innerHTML = skeleton(3);
       loadOverview().then(function (d) {
+        if (!q('[data-islam-panel]', root) || state.tab !== 'overview') return;
         var c = d.counts || {};
         var modules = d.modules || [];
-        body.innerHTML = '<div class=\"xw-stat-grid\">' +
-          stat('Modules', c.modules || 0, 'fa-book-quran', '') +
-          stat('Published units', c.published_units || 0, 'fa-book-open', 'gold') +
-          stat('Learners', c.learners || 0, 'fa-user-graduate', 'info') +
-          stat('Certificates pending', c.certificates_pending || 0, 'fa-certificate', 'warn') +
+        var paths = d.paths || [];
+        body.innerHTML =
+          '<section class="xis-hero">' +
+            '<div class="xis-hero-copy">' +
+              '<span class="xw-eyebrow">Islam Center · Study Hub</span>' +
+              '<h2>Studio overview</h2>' +
+              '<p>Author modules and units, follow learner progress, and manage certificates from one calm workspace.</p>' +
+              '<div class="xis-hero-actions">' +
+                '<button type="button" class="xw-btn primary small" data-islam-new-module>' + icon('fa-plus') + ' New module</button>' +
+                '<button type="button" class="xw-btn subtle small" data-islam-goto="content">' + icon('fa-folder-tree') + ' Manage content</button>' +
+                '<button type="button" class="xw-btn ghost small" data-islam-goto="certificates">' + icon('fa-award') + ' Certificates</button>' +
+                '<a class="xw-btn ghost small" href="/dashboard/certificate-studio/">' + icon('fa-pen-ruler') + ' Certificate Studio</a>' +
+              '</div>' +
+            '</div>' +
+            '<div class="xis-hero-pills">' +
+              '<span class="xis-hero-pill">' + icon('fa-book-quran') + '<strong>' + (c.modules || 0) + '</strong><small>Modules</small></span>' +
+              '<span class="xis-hero-pill">' + icon('fa-book-open') + '<strong>' + (c.published_units || 0) + '</strong><small>Published units</small></span>' +
+              '<span class="xis-hero-pill">' + icon('fa-user-graduate') + '<strong>' + (c.learners || 0) + '</strong><small>Active learners</small></span>' +
+            '</div>' +
+          '</section>' +
+          '<div class="xw-stat-grid">' +
+            stat('Modules', c.modules || 0, 'fa-book-quran', '') +
+            stat('Published units', c.published_units || 0, 'fa-book-open', 'gold') +
+            stat('Learners', c.learners || 0, 'fa-user-graduate', 'info') +
+            stat('Certificates pending', c.certificates_pending || 0, 'fa-certificate', 'warn') +
           '</div>' +
-          '<div class=\"xw-grid-2\"><section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' +
-          icon('fa-layer-group') + ' Modules</h2><p class=\"xw-muted\">Tap a module to edit its units.</p></div>' +
-          '<button type=\"button\" class=\"xw-btn subtle small\" data-islam-new-module>' + icon('fa-plus') + ' Module</button></div>' +
-          '<div class=\"xw-module-grid\">' + (modules.length ? modules.map(function (m) {
-            return '<button type=\"button\" class=\"xw-module-card\" data-islam-module=\"' + esc(m.slug) + '\"><div class=\"xw-module-head\">' +
-              '<span class=\"xw-module-ico\">' + icon(m.icon || 'fa-book') + '</span><div><strong>' + esc(m.title) + '</strong><span>' +
-              esc(m.kind || m.audience || '') + '</span></div>' + badge(m.enabled ? 'Live' : 'Draft', m.enabled ? 'success' : 'muted') +
-              '</div><p>' + esc(m.subtitle || '') + '</p><div class=\"xw-module-foot\"><span>' + (m.unit_count || 0) + ' units</span><span>' +
-              (m.published_units || 0) + ' published</span><span>' + (m.quiz_count || 0) + ' quizzes</span></div></button>';
-          }).join('') : empty('fa-book-quran', 'No modules yet', 'Create the first Study Hub module.')) + '</div></section>' +
-          '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-route') +
-          ' Learning paths</h2></div></div><div class=\"xw-stack\">' + ((d.paths || []).length ? (d.paths || []).map(function (p) {
-            return '<div class=\"xw-meta-row\"><span>' + esc(p.title || p.slug) + '</span><strong>' +
-              esc(p.level || p.kind || '') + '</strong></div>';
-          }).join('') : '<p class=\"xw-muted\">No learning paths defined.</p>') + '</div>' +
-          '<div class=\"xw-stat-grid\" style=\"margin-top:16px\">' + stat('Qur\'an', (c.surahs || 0) + ' surahs', 'fa-book', '') +
-          stat('Hadith', c.hadith || 0, 'fa-scroll', 'gold') + stat('Duas', c.duas || 0, 'fa-hands-praying', 'info') + '</div></section></div>';
+          '<div class="xw-grid-2 xis-overview-grid">' +
+            '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' +
+              icon('fa-layer-group') + ' Modules</h2><p class="xw-muted">Open a module to edit its units, lessons and quizzes.</p></div>' +
+              '<button type="button" class="xw-btn subtle small" data-islam-new-module>' + icon('fa-plus') + ' Module</button></div>' +
+              '<div class="xw-module-grid">' + (modules.length ? modules.map(moduleCard).join('') :
+                empty('fa-book-quran', 'No modules yet', 'Create the first Study Hub module.')) + '</div></section>' +
+            '<div class="xis-side-stack">' +
+              '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-route') +
+                ' Learning paths</h2><p class="xw-muted">Structured tracks shown on the public Study Hub.</p></div></div>' +
+                (paths.length ? '<div class="xis-path-list">' + paths.map(function (p) {
+                  var lv = String(p.level || p.kind || 'General').replace(/_/g, ' ');
+                  return '<div class="xis-path-row"><div class="xis-path-main"><strong>' + esc(p.title || p.slug) + '</strong><small>' +
+                    (p.module_count || 0) + ' module' + ((p.module_count || 0) === 1 ? '' : 's') +
+                    (p.est_weeks ? ' · ' + p.est_weeks + ' weeks' : '') + '</small></div>' +
+                    '<div class="xis-path-meta">' + badge(lv, pathTone(lv)) +
+                    badge(p.is_published ? 'Published' : 'Draft', p.is_published ? 'success' : 'muted') + '</div></div>';
+                }).join('') + '</div>' : '<p class="xw-muted xis-muted-block">No learning paths defined yet.</p>') + '</section>' +
+              '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-hands-praying') +
+                ' Study Hub library</h2></div></div><div class="xis-mini-stats">' +
+                '<div class="xis-mini-stat"><span>' + icon('fa-book') + '</span><strong>' + (c.surahs || 0) + '</strong><small>Qur\'an surahs</small></div>' +
+                '<div class="xis-mini-stat"><span>' + icon('fa-scroll') + '</span><strong>' + (c.hadith || 0) + '</strong><small>Hadith</small></div>' +
+                '<div class="xis-mini-stat"><span>' + icon('fa-hands-praying') + '</span><strong>' + (c.duas || 0) + '</strong><small>Duas</small></div>' +
+              '</div></section>' +
+            '</div>' +
+          '</div>';
       }).catch(function (err) {
-        body.innerHTML = empty('fa-lock', 'Studio unavailable', err.status === 403 ? 'You do not manage the Islam Center.' : err.message);
+        failLoad(err, 'Islam Studio overview could not load', body, 'Overview unavailable');
       });
     }
+
     /* -------- content -------- */
     function moduleForm(m) {
       m = m || {};
       var kinds = [['module', 'Module'], ['path', 'Path'], ['collection', 'Collection']];
-      return '<div class=\"xw-form-grid\">' +
-        '<div class=\"xw-field span-2\"><label>Title</label><input class=\"xw-input\" data-module-field=\"title\" value=\"' + esc(m.title || '') + '\" maxlength=\"160\"></div>' +
-        '<div class=\"xw-field\"><label>Slug</label><input class=\"xw-input\" data-module-field=\"slug\" value=\"' + esc(m.slug || '') + '\" placeholder=\"study-level-1\"></div>' +
-        '<div class=\"xw-field\"><label>Kind</label><select class=\"xw-select\" data-module-field=\"kind\">' +
-        kinds.map(function (k) { return '<option value=\"' + k[0] + '\"' + (m.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
-        '<div class=\"xw-field span-2\"><label>Subtitle</label><input class=\"xw-input\" data-module-field=\"subtitle\" value=\"' + esc(m.subtitle || '') + '\"></div>' +
-        '<div class=\"xw-field span-2\"><label>Description</label><textarea class=\"xw-textarea\" rows=\"3\" data-module-field=\"description_md\">' + esc(m.description_md || '') + '</textarea></div>' +
-        '<div class=\"xw-field\"><label>Icon class</label><input class=\"xw-input\" data-module-field=\"icon\" value=\"' + esc(m.icon || 'fa-book-quran') + '\"></div>' +
-        '<div class=\"xw-field\"><label>Accent</label><input class=\"xw-input\" data-module-field=\"accent\" value=\"' + esc(m.accent || 'emerald') + '\"></div>' +
-        '<div class=\"xw-field\"><label>Audience</label><input class=\"xw-input\" data-module-field=\"audience\" value=\"' + esc(m.audience || '') + '\"></div>' +
-        '<div class=\"xw-field\"><label>Order</label><input class=\"xw-input\" type=\"number\" data-module-field=\"order\" value=\"' + (m.order || 0) + '\"></div>' +
-        '<div class=\"xw-field\"><label>Est. minutes</label><input class=\"xw-input\" type=\"number\" data-module-field=\"est_minutes\" value=\"' + (m.est_minutes || 0) + '\"></div>' +
-        '<label class=\"xw-check\"><input type=\"checkbox\" data-module-field=\"enabled\"' + (m.enabled ? ' checked' : '') + '> Published</label></div>';
+      return '<div class="xw-form-grid">' +
+        '<div class="xw-field span-2"><label>Title</label><input class="xw-input" data-module-field="title" value="' + esc(m.title || '') + '" maxlength="160"></div>' +
+        '<div class="xw-field"><label>Slug</label><input class="xw-input" data-module-field="slug" value="' + esc(m.slug || '') + '" placeholder="study-level-1"></div>' +
+        '<div class="xw-field"><label>Kind</label><select class="xw-select" data-module-field="kind">' +
+        kinds.map(function (k) { return '<option value="' + k[0] + '"' + (m.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>'; }).join('') + '</select></div>' +
+        '<div class="xw-field span-2"><label>Subtitle</label><input class="xw-input" data-module-field="subtitle" value="' + esc(m.subtitle || '') + '"></div>' +
+        '<div class="xw-field span-2"><label>Description</label><textarea class="xw-textarea" rows="3" data-module-field="description_md">' + esc(m.description_md || '') + '</textarea></div>' +
+        '<div class="xw-field"><label>Icon class</label><input class="xw-input" data-module-field="icon" value="' + esc(m.icon || 'fa-book-quran') + '"></div>' +
+        '<div class="xw-field"><label>Accent</label><input class="xw-input" data-module-field="accent" value="' + esc(m.accent || 'emerald') + '"></div>' +
+        '<div class="xw-field"><label>Audience</label><input class="xw-input" data-module-field="audience" value="' + esc(m.audience || '') + '"></div>' +
+        '<div class="xw-field"><label>Order</label><input class="xw-input" type="number" data-module-field="order" value="' + (m.order || 0) + '"></div>' +
+        '<div class="xw-field"><label>Est. minutes</label><input class="xw-input" type="number" data-module-field="est_minutes" value="' + (m.est_minutes || 0) + '"></div>' +
+        '<label class="xw-check"><input type="checkbox" data-module-field="enabled"' + (m.enabled ? ' checked' : '') + '> Published</label></div>';
     }
     function openModule(m) {
       var h = XW.openModal({
         title: m ? 'Edit module' : 'New module', size: 'wide', body: moduleForm(m),
-        footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Cancel</button>' +
-          '<button type=\"button\" class=\"xw-btn primary\" data-module-save>Save module</button>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn primary" data-module-save>Save module</button>',
         onOpen: function (handle) {
           q('[data-module-save]', handle.foot).addEventListener('click', async function (e) {
             var payload = {};
@@ -2685,31 +3049,31 @@
               await api('/admin/islam/module/save', { method: 'POST', body: payload });
               handle.close(); XW.toast('Module saved.', 'success');
               state.overview = null; choose('overview');
-            } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
           });
         }
       });
     }
-    function unitForm(u, moduleSlug) {
+    function unitForm(u) {
       u = u || {};
-      return '<div class=\"xw-form-grid\"><div class=\"xw-field span-2\"><label>Title</label><input class=\"xw-input\" data-unit-field=\"title\" value=\"' + esc(u.title || '') + '\" maxlength=\"200\"></div>' +
-        '<div class=\"xw-field\"><label>Slug</label><input class=\"xw-input\" data-unit-field=\"slug\" value=\"' + esc(u.slug || '') + '\"></div>' +
-        '<div class=\"xw-field\"><label>Order</label><input class=\"xw-input\" type=\"number\" data-unit-field=\"order\" value=\"' + (u.order || 0) + '\"></div>' +
-        '<div class=\"xw-field span-2\"><label>Summary</label><input class=\"xw-input\" data-unit-field=\"summary\" value=\"' + esc(u.summary || '') + '\"></div>' +
-        '<div class=\"xw-field span-2\"><label>Body (Markdown)</label><textarea class=\"xw-textarea\" rows=\"9\" data-unit-field=\"body_md\">' + esc(u.body_md || '') + '</textarea></div>' +
-        '<div class=\"xw-field\"><label>Content type</label><select class=\"xw-select\" data-unit-field=\"content_type\">' +
-        ['lesson', 'reading', 'video', 'quiz', 'practice'].map(function (k) { return '<option value=\"' + k + '\"' + (u.content_type === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
-        '<div class=\"xw-field\"><label>Language</label><select class=\"xw-select\" data-unit-field=\"language\">' +
-        ['en', 'ar', 'ha', 'yo', 'ig'].map(function (k) { return '<option value=\"' + k + '\"' + (u.language === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
-        '<div class=\"xw-field\"><label>Est. minutes</label><input class=\"xw-input\" type=\"number\" data-unit-field=\"est_minutes\" value=\"' + (u.est_minutes || 0) + '\"></div>' +
-        '<label class=\"xw-check\"><input type=\"checkbox\" data-unit-field=\"is_published\"' + (u.is_published ? ' checked' : '') + '> Published</label></div>';
+      return '<div class="xw-form-grid"><div class="xw-field span-2"><label>Title</label><input class="xw-input" data-unit-field="title" value="' + esc(u.title || '') + '" maxlength="200"></div>' +
+        '<div class="xw-field"><label>Slug</label><input class="xw-input" data-unit-field="slug" value="' + esc(u.slug || '') + '"></div>' +
+        '<div class="xw-field"><label>Order</label><input class="xw-input" type="number" data-unit-field="order" value="' + (u.order || 0) + '"></div>' +
+        '<div class="xw-field span-2"><label>Summary</label><input class="xw-input" data-unit-field="summary" value="' + esc(u.summary || '') + '"></div>' +
+        '<div class="xw-field span-2"><label>Body (Markdown)</label><textarea class="xw-textarea" rows="9" data-unit-field="body_md">' + esc(u.body_md || '') + '</textarea></div>' +
+        '<div class="xw-field"><label>Content type</label><select class="xw-select" data-unit-field="content_type">' +
+        ['lesson', 'reading', 'video', 'quiz', 'practice'].map(function (k) { return '<option value="' + k + '"' + (u.content_type === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
+        '<div class="xw-field"><label>Language</label><select class="xw-select" data-unit-field="language">' +
+        ['en', 'ar', 'ha', 'yo', 'ig'].map(function (k) { return '<option value="' + k + '"' + (u.language === k ? ' selected' : '') + '>' + k + '</option>'; }).join('') + '</select></div>' +
+        '<div class="xw-field"><label>Est. minutes</label><input class="xw-input" type="number" data-unit-field="est_minutes" value="' + (u.est_minutes || 0) + '"></div>' +
+        '<label class="xw-check"><input type="checkbox" data-unit-field="is_published"' + (u.is_published ? ' checked' : '') + '> Published</label></div>';
     }
     function openUnit(moduleSlug, u) {
-      var h = XW.openModal({
-        title: u ? 'Edit unit' : 'New unit', subtitle: moduleSlug, size: 'wide', body: unitForm(u, moduleSlug),
-        footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Cancel</button>' +
-          (u && u.id ? '<button type=\"button\" class=\"xw-btn danger\" data-unit-delete>' + icon('fa-trash') + ' Delete</button>' : '') +
-          '<button type=\"button\" class=\"xw-btn primary\" data-unit-save>Save unit</button>',
+      XW.openModal({
+        title: u ? 'Edit unit' : 'New unit', subtitle: moduleSlug, size: 'wide', body: unitForm(u),
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          (u && u.id ? '<button type="button" class="xw-btn danger" data-unit-delete>' + icon('fa-trash') + ' Delete</button>' : '') +
+          '<button type="button" class="xw-btn primary" data-unit-save>Save unit</button>',
         onOpen: function (handle) {
           q('[data-unit-save]', handle.foot).addEventListener('click', async function (e) {
             var payload = { module: moduleSlug };
@@ -2721,8 +3085,9 @@
             XW.setBusy(e.currentTarget, true, 'Saving…');
             try {
               await api('/admin/islam/unit/save', { method: 'POST', body: payload });
-              handle.close(); XW.toast('Unit saved.', 'success'); openModulePanel(moduleSlug);
-            } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+              handle.close(); XW.toast('Unit saved.', 'success');
+              state.overview = null; openModulePanel(moduleSlug);
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
           });
           var del = q('[data-unit-delete]', handle.foot);
           if (del) del.addEventListener('click', async function () {
@@ -2730,89 +3095,121 @@
             if (!yes) return;
             try {
               await api('/admin/islam/unit/' + u.id + '/delete', { method: 'POST' });
-              handle.close(); XW.toast('Unit deleted.', 'success'); openModulePanel(moduleSlug);
-            } catch (err) { modalError(handle, err.message); }
+              handle.close(); XW.toast('Unit deleted.', 'success');
+              state.overview = null; openModulePanel(moduleSlug);
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); }
           });
         }
       });
     }
     function openModulePanel(slug) {
+      state.moduleSlug = slug;
       body.innerHTML = skeleton(3);
       api('/admin/islam/module/' + encodeURIComponent(slug)).then(function (d) {
+        if (state.tab !== 'content' || state.moduleSlug !== slug) return;
         var m = d.module || {};
         var units = d.units || [];
-        body.innerHTML = '<div class=\"xw-row between\" style=\"margin-bottom:14px\"><button type=\"button\" class=\"xw-btn ghost small\" data-islam-back>' +
-          icon('fa-arrow-left') + ' All modules</button><button type=\"button\" class=\"xw-btn subtle small\" data-islam-edit-module>' +
-          icon('fa-pen') + ' Edit module</button></div><section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' +
-          icon(m.icon || 'fa-book') + ' ' + esc(m.title) + '</h2><p class=\"xw-muted\">' + esc(m.subtitle || '') + '</p></div>' +
-          '<button type=\"button\" class=\"xw-btn primary small\" data-unit-new>' + icon('fa-plus') + ' Unit</button></div>' +
-          '<div class=\"xw-cert-rows\">' + (units.length ? units.map(function (u) {
-            return '<div class=\"xw-cert-row\" data-unit-row=\"' + u.id + '\"><span class=\"xw-cert-ico\">' + icon('fa-book-open') + '</span>' +
-              '<div class=\"xw-cert-main\"><strong>' + esc(u.title) + '</strong><span>' + esc(u.summary || '') + '</span></div>' +
+        body.innerHTML = '<div class="xis-tabhead"><div class="xis-tabhead-main">' +
+          '<button type="button" class="xw-btn ghost small icon" data-islam-back title="All modules" aria-label="All modules">' + icon('fa-arrow-left') + '</button>' +
+          '<span class="xis-tabhead-ico">' + icon(m.icon || 'fa-book') + '</span><div><h2>' + esc(m.title || 'Module') + '</h2><p>' +
+          esc(m.subtitle || m.kind || 'Module units and lessons') + '</p></div></div><div class="xis-tabhead-actions">' +
+          '<button type="button" class="xw-btn ghost small" data-islam-edit-module>' + icon('fa-pen') + ' Edit module</button>' +
+          '<button type="button" class="xw-btn primary small" data-unit-new>' + icon('fa-plus') + ' Add unit</button></div></div>' +
+          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-list-check') +
+          ' Units</h2><p class="xw-muted">' + units.length + ' unit' + (units.length === 1 ? '' : 's') + ' · published lessons appear in the Study Hub in order.</p></div>' +
+          (m.enabled ? badge('Live', 'success') : badge('Draft', 'muted')) + '</div>' +
+          '<div class="xw-cert-rows">' + (units.length ? units.map(function (u) {
+            return '<div class="xw-cert-row" data-unit-row="' + u.id + '"><span class="xw-cert-ico">' + icon('fa-book-open') + '</span>' +
+              '<div class="xw-cert-main"><strong>' + esc(u.title) + '</strong><span>' + esc(u.summary || 'No summary yet') + '</span></div>' +
               badge(u.is_published ? 'Published' : 'Draft', u.is_published ? 'success' : 'muted') +
-              '<span class=\"xw-muted small\">' + (u.quiz ? 'Quiz' : 'Reading') + '</span>' +
-              '<button type=\"button\" class=\"xw-btn ghost small\" data-unit-edit=\"' + u.id + '\">' + icon('fa-pen') + '</button></div>';
+              '<span class="xw-muted small xis-unit-kind">' + (u.quiz ? 'Quiz' : 'Reading') + '</span>' +
+              '<button type="button" class="xw-btn ghost small" data-unit-edit="' + u.id + '">' + icon('fa-pen') + ' Edit</button></div>';
           }).join('') : empty('fa-book', 'No units yet', 'Add the first lesson for this module.')) + '</div></section>';
         body._module = m; body._units = units; body._moduleSlug = slug;
-        q('[data-unit-new]', body).addEventListener('click', function () { openUnit(slug, null); });
-        q('[data-islam-edit-module]', body).addEventListener('click', function () { openModule(m); });
-        q('[data-islam-back]', body).addEventListener('click', function () { choose('content'); });
-      }).catch(function (err) { body.innerHTML = empty('fa-triangle-exclamation', 'Module could not load', err.message); });
+        var newBtn = q('[data-unit-new]', body);
+        if (newBtn) newBtn.addEventListener('click', function () { openUnit(slug, null); });
+        var editBtn = q('[data-islam-edit-module]', body);
+        if (editBtn) editBtn.addEventListener('click', function () { openModule(m); });
+        var backBtn = q('[data-islam-back]', body);
+        if (backBtn) backBtn.addEventListener('click', function () { choose('content'); });
+      }).catch(function (err) {
+        failLoad(err, 'This module could not load', body, 'Module unavailable');
+      });
     }
     function renderContent() {
       body.innerHTML = skeleton(3);
       loadOverview().then(function (d) {
+        if (state.tab !== 'content') return;
         var modules = d.modules || [];
-        body.innerHTML = '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-folder-tree') +
-          ' Content library</h2><p class=\"xw-muted\">Modules, units and quizzes published to the Study Hub.</p></div>' +
-          '<button type=\"button\" class=\"xw-btn subtle small\" data-islam-new-module>' + icon('fa-plus') + ' New module</button></div>' +
-          '<div class=\"xw-module-grid\">' + (modules.length ? modules.map(function (m) {
-            return '<button type=\"button\" class=\"xw-module-card\" data-islam-module=\"' + esc(m.slug) + '\"><div class=\"xw-module-head\">' +
-              '<span class=\"xw-module-ico\">' + icon(m.icon || 'fa-book') + '</span><div><strong>' + esc(m.title) + '</strong><span>' +
-              esc(m.subtitle || '') + '</span></div>' + badge(m.enabled ? 'Live' : 'Draft', m.enabled ? 'success' : 'muted') + '</div>' +
-              '<div class=\"xw-module-foot\"><span>' + (m.unit_count || 0) + ' units</span><span>' + (m.published_units || 0) + ' published</span></div></button>';
-          }).join('') : empty('fa-book-quran', 'No modules yet', 'Create your first module.')) + '</div></section>';
-      }).catch(function (err) { body.innerHTML = empty('fa-lock', 'Content unavailable', err.message); });
+        body.innerHTML = tabHead('fa-folder-tree', 'Content library',
+          'Modules, units and quizzes published to the Study Hub.',
+          '<button type="button" class="xw-btn primary small" data-islam-new-module>' + icon('fa-plus') + ' New module</button>') +
+          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-book-quran') +
+          ' All modules</h2><p class="xw-muted">' + modules.length + ' module' + (modules.length === 1 ? '' : 's') +
+          ' in the Study Hub catalogue.</p></div>' + badge(modules.filter(function (m) { return m.enabled; }).length + ' live', 'success') + '</div>' +
+          '<div class="xw-module-grid">' + (modules.length ? modules.map(moduleCard).join('') :
+            empty('fa-book-quran', 'No modules yet', 'Create your first module.')) + '</div></section>';
+      }).catch(function (err) {
+        failLoad(err, 'Content library could not load', body, 'Content unavailable');
+      });
     }
+
     /* -------- learners -------- */
     function renderLearners() {
-      body.innerHTML = '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-user-graduate') +
-        ' Learners</h2><p class=\"xw-muted\">Progress across the Study Hub.</p></div></div>' +
-        '<div class=\"xw-toolbar\"><div class=\"xw-search\">' + icon('fa-magnifying-glass') +
-        '<input class=\"xw-input\" data-learner-search placeholder=\"Search name, email or matric number\"></div></div>' +
-        '<div class=\"xw-table-wrap\" data-learner-table>' + skeleton(4) + '</div></section>';
+      body.innerHTML = tabHead('fa-user-graduate', 'Learners',
+        'Follow progress, streaks and certificates across the Study Hub.',
+        '<button type="button" class="xw-btn ghost small" data-islam-goto="certificates">' + icon('fa-award') + ' Certificates</button>') +
+        '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-users') +
+        ' Learner progress</h2><p class="xw-muted">Search by name, email or matric number.</p></div></div>' +
+        '<div class="xw-toolbar xis-toolbar"><div class="xw-search">' + icon('fa-magnifying-glass') +
+        '<input class="xw-input" data-learner-search placeholder="Search name, email or matric number"></div></div>' +
+        '<div class="xw-table-wrap" data-learner-table>' + skeleton(4) + '</div></section>';
       function render(rows) {
         var table = q('[data-learner-table]', body);
-        if (!rows.length) { table.innerHTML = empty('fa-user-graduate', 'No learners found', 'Progress appears once students start a unit.'); return; }
-        table.innerHTML = '<table class=\"xw-table\"><thead><tr><th>Learner</th><th>Level</th><th>Units</th><th>XP</th><th>Streak</th><th>Certificates</th></tr></thead><tbody>' +
+        if (!table) return;
+        if (!rows.length) {
+          table.innerHTML = empty('fa-user-graduate', 'No learners found', 'Progress appears once students start a unit.');
+          return;
+        }
+        table.innerHTML = '<table class="xw-table"><thead><tr><th>Learner</th><th>Level</th><th>Units</th><th>XP</th><th>Streak</th><th>Certificates</th></tr></thead><tbody>' +
           rows.map(function (u) {
-            return '<tr><td><span class=\"xw-user-line\">' + XW.avatarHtml({ name: u.name }, 'sm') + '<span><strong>' +
-              esc(u.name) + '</strong><small>' + esc(u.email) + '</small></span></span></td><td>' + esc(u.level || 1) + '</td><td>' +
+            return '<tr><td><span class="xw-user-line">' + XW.avatarHtml({ name: u.name }, 'sm') + '<span class="txt"><strong>' +
+              esc(u.name) + '</strong><small>' + esc(u.email) + '</small></span></span></td><td>' + badge('Level ' + (u.level || 1), 'gold') + '</td><td>' +
               (u.completed || 0) + '/' + (u.started || 0) + '</td><td>' + esc(u.xp || 0) + '</td><td>' + esc(u.streak || 0) + ' days</td><td>' +
-              (u.certificates || 0) + (u.certificates_pending ? ' · ' + badge(u.certificates_pending + ' pending', 'warn') : '') + '</td></tr>';
+              (u.certificates || 0) + (u.certificates_pending ? ' ' + badge(u.certificates_pending + ' pending', 'warn') : '') + '</td></tr>';
           }).join('') + '</tbody></table>';
       }
+      var reqSeq = 0;
       function load(term) {
-        q('[data-learner-table]', body).innerHTML = skeleton(3);
-        api('/admin/islam/learners' + (term ? '?q=' + encodeURIComponent(term) : '')).then(function (d) { render(d.results || []); })
-          .catch(function (err) { q('[data-learner-table]', body).innerHTML = empty('fa-triangle-exclamation', 'Learners could not load', err.message); });
+        var table = q('[data-learner-table]', body);
+        if (!table) return;
+        var seq = ++reqSeq;
+        table.innerHTML = skeleton(3);
+        api('/admin/islam/learners' + (term ? '?q=' + encodeURIComponent(term) : '')).then(function (d) {
+          if (seq !== reqSeq) return;
+          render(d.results || []);
+        }).catch(function (err) {
+          if (seq !== reqSeq) return;
+          failLoad(err, 'Learner progress could not load', q('[data-learner-table]', body), 'Learners could not load');
+        });
       }
       var search = q('[data-learner-search]', body);
       if (search) search.addEventListener('input', debounce(function () { load(search.value.trim()); }, 250));
       load('');
     }
+
     /* -------- certificates -------- */
     function certRow(c) {
       var status = c.status || 'pending';
-      return '<article class=\"xw-cert-row\" data-cert-id=\"' + c.id + '\"><span class=\"xw-cert-ico\">' + icon('fa-certificate') + '</span>' +
-        '<div class=\"xw-cert-main\"><strong>' + esc((c.owner && (c.owner.name || c.owner.email)) || 'Learner') + '</strong><span>' +
+      return '<article class="xw-cert-row" data-cert-id="' + c.id + '"><span class="xw-cert-ico">' + icon('fa-certificate') + '</span>' +
+        '<div class="xw-cert-main"><strong>' + esc((c.owner && (c.owner.name || c.owner.email)) || 'Learner') + '</strong><span>' +
         esc(c.number || '') + ' · ' + esc(c.level_title || c.kind_label || '') + '</span></div>' +
         badge(status, CERT_TONE[status] || 'muted') + (c.requested ? badge('Requested', 'gold') : '') +
-        '<div class=\"xw-cert-actions\">' +
-        (status === 'pending' && c.can_decide !== false ? '<button type=\"button\" class=\"xw-btn ghost small\" data-cert-decide=\"' + c.id + '\">' +
+        '<div class="xw-cert-actions">' +
+        (status === 'pending' && c.can_decide !== false ? '<button type="button" class="xw-btn ghost small" data-cert-decide="' + c.id + '">' +
           icon('fa-gavel') + ' Decide</button>' : '') +
-        '<button type=\"button\" class=\"xw-btn ghost small\" data-cert-preview=\"' + c.id + '\">' + icon('fa-eye') + '</button>' +
-        (c.ready_to_download ? '<button type=\"button\" class=\"xw-btn subtle small\" data-cert-download=\"' + c.id + '\">' + icon('fa-download') + '</button>' : '') +
+        '<button type="button" class="xw-btn ghost small" data-cert-preview="' + c.id + '" title="Preview" aria-label="Preview">' + icon('fa-eye') + '</button>' +
+        (c.ready_to_download ? '<button type="button" class="xw-btn subtle small" data-cert-download="' + c.id + '" title="Download" aria-label="Download">' + icon('fa-download') + '</button>' : '') +
         '</div></article>';
     }
     function renderCertificates() {
@@ -2820,27 +3217,34 @@
       var url = '/admin/islam/certificates?status=' + encodeURIComponent(state.certFilters.status) +
         '&kind=' + encodeURIComponent(state.certFilters.kind) + '&requested=' + (state.certFilters.requested ? '1' : '');
       api(url).then(function (d) {
+        if (state.tab !== 'certificates') return;
         state.certs = d.results || [];
-        body.innerHTML = '<div class=\"xw-stat-grid\">' + stat('Certificates', d.count || 0, 'fa-certificate', '') +
+        body.innerHTML = tabHead('fa-certificate', 'Certificates',
+          'Award and review certificates. Dual sign-off from the Wakeel and Secretary General unlocks downloads.',
+          (d.can_manage ? '<button type="button" class="xw-btn primary small" data-cert-award>' + icon('fa-plus') + ' Award certificate</button>' : '') +
+          '<a class="xw-btn ghost small" href="/dashboard/certificate-studio/">' + icon('fa-pen-ruler') + ' Open Certificate Studio</a>') +
+          '<div class="xw-stat-grid">' + stat('Certificates', d.count || 0, 'fa-certificate', '') +
           stat('Pending', (d.results || []).filter(function (c) { return c.status === 'pending'; }).length, 'fa-hourglass-half', 'warn') +
           stat('Ready', (d.results || []).filter(function (c) { return c.ready_to_download; }).length, 'fa-circle-check', 'gold') + '</div>' +
-          '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-award') +
-          ' Certificates</h2><p class=\"xw-muted\">Dual sign-off: Wakeel and Secretary General.</p></div>' +
-          (d.can_manage ? '<button type=\"button\" class=\"xw-btn primary small\" data-cert-award>' + icon('fa-plus') + ' Award certificate</button>' : '') +
-          '</div><div class=\"xw-toolbar\"><select class=\"xw-select sm\" data-cert-status><option value=\"\">All statuses</option>' +
-          ['pending', 'approved', 'rejected', 'revoked'].map(function (s) { return '<option value=\"' + s + '\"' + (state.certFilters.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
-          '</select><select class=\"xw-select sm\" data-cert-kind><option value=\"\">All kinds</option><option value=\"study\">Study</option>' +
-          '<option value=\"memorization\">Memorization</option></select><label class=\"xw-check\"><input type=\"checkbox\" data-cert-requested' +
+          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-award') +
+          ' Recent certificates</h2><p class="xw-muted">Filter by status or kind, then preview or download.</p></div></div>' +
+          '<div class="xw-toolbar xis-toolbar"><select class="xw-select sm" data-cert-status><option value="">All statuses</option>' +
+          ['pending', 'approved', 'rejected', 'revoked'].map(function (s) { return '<option value="' + s + '"' + (state.certFilters.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
+          '</select><select class="xw-select sm" data-cert-kind><option value="">All kinds</option><option value="study">Study</option>' +
+          '<option value="memorization">Memorization</option></select><label class="xw-check"><input type="checkbox" data-cert-requested' +
           (state.certFilters.requested ? ' checked' : '') + '> Requested only</label></div>' +
-          '<div class=\"xw-cert-rows\">' + (state.certs.length ? state.certs.map(certRow).join('') :
-            empty('fa-certificate', 'No certificates', 'Award one manually or wait for learner requests.')) + '</div></section>';
-        q('[data-cert-status]', body).addEventListener('change', function (e) { state.certFilters.status = e.target.value; renderCertificates(); });
-        q('[data-cert-kind]', body).addEventListener('change', function (e) { state.certFilters.kind = e.target.value; renderCertificates(); });
-        q('[data-cert-requested]', body).addEventListener('change', function (e) { state.certFilters.requested = e.target.checked; renderCertificates(); });
+          '<div class="xw-cert-rows">' + (state.certs.length ? state.certs.map(certRow).join('') :
+            empty('fa-certificate', 'No certificates yet', 'Award one manually or wait for learner requests.')) + '</div></section>';
+        var st = q('[data-cert-status]', body);
+        if (st) st.addEventListener('change', function (e) { state.certFilters.status = e.target.value; renderCertificates(); });
+        var kd = q('[data-cert-kind]', body);
+        if (kd) kd.addEventListener('change', function (e) { state.certFilters.kind = e.target.value; renderCertificates(); });
+        var rq = q('[data-cert-requested]', body);
+        if (rq) rq.addEventListener('change', function (e) { state.certFilters.requested = e.target.checked; renderCertificates(); });
         var award = q('[data-cert-award]', body);
         if (award) award.addEventListener('click', openAward);
       }).catch(function (err) {
-        body.innerHTML = empty('fa-lock', 'Certificates unavailable', err.status === 403 ? 'You do not manage certificates.' : err.message);
+        failLoad(err, 'Certificates could not load', body, 'Certificates unavailable');
       });
     }
     function previewCert(id) {
@@ -2848,22 +3252,24 @@
         var url = URL.createObjectURL(blob);
         XW.openModal({
           title: 'Certificate preview', subtitle: 'Watermarked until both offices approve', size: 'wide',
-          body: '<iframe class=\"xw-pdf-frame\" src=\"' + url + '\" title=\"Certificate preview\"></iframe>',
-          footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Close</button>',
+          body: '<iframe class="xw-pdf-frame" src="' + url + '" title="Certificate preview"></iframe>',
+          footer: '<button type="button" class="xw-btn ghost" data-modal-close>Close</button>',
           onClose: function () { URL.revokeObjectURL(url); }
         });
-      }).catch(XW.toastError);
+      }).catch(function (err) {
+        XW.errorModal(err, { title: 'Certificate preview could not be generated' });
+      });
     }
     function openDecide(id) {
       var cert = state.certs.find(function (c) { return c.id === Number(id); });
       if (!cert) return;
-      var h = XW.openModal({
+      XW.openModal({
         title: 'Certificate decision', subtitle: cert.number,
-        body: '<div class=\"xw-field\"><label>Decision</label><select class=\"xw-select\" data-cert-decision>' +
-          '<option value=\"approved\">Approve</option><option value=\"rejected\">Reject</option><option value=\"revoked\">Revoke</option></select></div>' +
-          '<div class=\"xw-field\"><label>Note</label><textarea class=\"xw-textarea\" rows=\"3\" data-cert-note></textarea></div>',
-        footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Cancel</button>' +
-          '<button type=\"button\" class=\"xw-btn primary\" data-cert-decide-save>Record decision</button>',
+        body: '<div class="xw-field"><label>Decision</label><select class="xw-select" data-cert-decision>' +
+          '<option value="approved">Approve</option><option value="rejected">Reject</option><option value="revoked">Revoke</option></select></div>' +
+          '<div class="xw-field"><label>Note</label><textarea class="xw-textarea" rows="3" data-cert-note placeholder="Optional note for the record"></textarea></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn primary" data-cert-decide-save>Record decision</button>',
         onOpen: function (handle) {
           q('[data-cert-decide-save]', handle.foot).addEventListener('click', async function (e) {
             XW.setBusy(e.currentTarget, true, 'Saving…');
@@ -2873,66 +3279,79 @@
                 note: q('[data-cert-note]', handle.body).value.trim()
               } });
               handle.close(); XW.toast('Decision recorded.', 'success'); renderCertificates();
-            } catch (err) { modalError(handle, err.message); XW.setBusy(e.currentTarget, false); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
           });
         }
       });
     }
     function openAward() {
       var picked = null;
-      var h = XW.openModal({
-        title: 'Award certificate', subtitle: 'Search a learner and choose their level.',
-        body: '<div class=\"xw-field\"><label>Find learner</label><input class=\"xw-input\" data-award-search placeholder=\"Name, email or matric number\"></div>' +
-          '<div class=\"xw-contact-list\" data-award-results><p class=\"xw-muted small\">Start typing to search learners.</p></div>' +
-          '<div class=\"xw-form-grid\"><div class=\"xw-field\"><label>Level</label><select class=\"xw-select\" data-award-level>' +
-          [1, 2, 3, 4, 5, 6].map(function (l) { return '<option value=\"' + l + '\">Level ' + l + '</option>'; }).join('') + '</select></div>' +
-          '<div class=\"xw-field\"><label>Note</label><input class=\"xw-input\" data-award-note placeholder=\"Optional note\"></div></div>' +
-          '<div class=\"xw-alert\" data-modal-error hidden></div>',
-        footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Cancel</button>' +
-          '<button type=\"button\" class=\"xw-btn primary\" data-award-save disabled>' + icon('fa-certificate') + ' Award</button>',
+      XW.openModal({
+        title: 'Award certificate', subtitle: 'Choose a learner and a level — active learners appear right away.',
+        body: '<div class="xw-field"><label>Find learner</label><input class="xw-input" data-award-search placeholder="Name, email or matric number" autocomplete="off"></div>' +
+          '<div class="xw-contact-list" data-award-results><p class="xw-muted small">Loading learners…</p></div>' +
+          '<div class="xw-form-grid"><div class="xw-field"><label>Level</label><select class="xw-select" data-award-level>' +
+          [1, 2, 3, 4, 5, 6].map(function (l) { return '<option value="' + l + '">Level ' + l + '</option>'; }).join('') + '</select></div>' +
+          '<div class="xw-field"><label>Note</label><input class="xw-input" data-award-note placeholder="Optional note"></div></div>',
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn primary" data-award-save disabled>' + icon('fa-certificate') + ' Award</button>',
         onOpen: function (handle) {
           var results = q('[data-award-results]', handle.body);
           var search = q('[data-award-search]', handle.body);
           var save = q('[data-award-save]', handle.foot);
           var learners = [];
+          var reqSeq = 0;
           function renderRows() {
             results.innerHTML = learners.map(function (u) {
+              var passed = (u.passed_levels || []);
               var certs = (u.certificates || []).map(function (c) { return c.level; });
-              return '<button type=\"button\" class=\"xw-contact' + (picked && picked.id === u.id ? ' picked' : '') + '\" data-award-user=\"' + u.id + '\">' +
-                XW.avatarHtml({ name: u.name }, 'sm') + '<span><strong>' + esc(u.name) + '</strong><small>' + esc(u.email) +
-                ' · passed ' + ((u.passed_levels || []).join(', ') || 'none') + '</small></span><span class=\"pick\">' +
+              return '<button type="button" class="xw-contact' + (picked && picked.id === u.id ? ' picked' : '') + '" data-award-user="' + u.id + '">' +
+                XW.avatarHtml({ name: u.name }, 'sm') + '<span class="txt"><strong>' + esc(u.name) + '</strong><small>' + esc(u.email) +
+                ' · passed ' + (passed.join(', ') || 'none') + (certs.length ? ' · certificates L' + certs.join(', L') : '') + '</small></span><span class="pick">' +
                 icon(picked && picked.id === u.id ? 'fa-check' : 'fa-plus') + '</span></button>';
             }).join('');
             save.disabled = !picked;
           }
-          search.addEventListener('input', debounce(function () {
-            var term = search.value.trim();
-            if (term.length < 2) { results.innerHTML = '<p class=\"xw-muted small\">Keep typing…</p>'; return; }
+          function load(term) {
+            var seq = ++reqSeq;
             results.innerHTML = skeleton(2);
-            api('/admin/islam/certificate-learners?q=' + encodeURIComponent(term)).then(function (d) {
+            api('/admin/islam/certificate-learners?q=' + encodeURIComponent(term || '')).then(function (d) {
+              if (seq !== reqSeq) return;
               learners = d.results || [];
-              if (!learners.length) results.innerHTML = empty('fa-user-slash', 'No learners found', 'Try another search.');
-              else renderRows();
-            }).catch(function (err) { results.innerHTML = '<p class=\"xw-danger-text\">' + esc(err.message) + '</p>'; });
-          }, 260));
+              if (!learners.length) {
+                results.innerHTML = empty('fa-user-slash', term ? 'No learners found' : 'No active learners yet',
+                  term ? 'Try another name, email or matric number.' : 'Learners appear here as soon as their profiles exist.');
+              } else {
+                renderRows();
+              }
+            }).catch(function (err) {
+              if (seq !== reqSeq) return;
+              results.innerHTML = '<p class="xw-muted small">' + icon('fa-circle-info') + ' Could not load learners — check your connection and type to retry.</p>';
+              modalError(handle, XW.friendlyErrorText(err));
+            });
+          }
+          var runSearch = debounce(function () { load(search.value.trim()); }, 260);
+          search.addEventListener('input', runSearch);
           results.addEventListener('click', function (e) {
             var b = e.target.closest('[data-award-user]');
             if (!b) return;
             picked = learners.find(function (u) { return u.id === Number(b.getAttribute('data-award-user')); });
             renderRows();
           });
+          load('');
+          setTimeout(function () { try { search.focus({ preventScroll: true }); } catch (e) {} }, 80);
           save.addEventListener('click', async function () {
             if (!picked) return;
             XW.setBusy(save, true, 'Awarding…');
             try {
-              var res = await api('/admin/islam/certificates/award', { method: 'POST', body: {
+              await api('/admin/islam/certificates/award', { method: 'POST', body: {
                 user_id: picked.id, level: Number(q('[data-award-level]', handle.body).value),
                 note: q('[data-award-note]', handle.body).value.trim()
               } });
               handle.close(); XW.toast('Certificate created.', 'success'); renderCertificates();
             } catch (err) {
               if (err.data && err.data.code === 'override_required') {
-                var yes = await XW.confirm({ title: 'Override needed', message: err.message || 'This learner has not passed the level. Award anyway?', danger: true, confirmText: 'Award anyway' });
+                var yes = await XW.confirm({ title: 'Override needed', message: XW.friendlyErrorText(err) || 'This learner has not passed the level. Award anyway?', danger: true, confirmText: 'Award anyway' });
                 if (yes) {
                   try {
                     await api('/admin/islam/certificates/award', { method: 'POST', body: {
@@ -2940,44 +3359,55 @@
                       note: q('[data-award-note]', handle.body).value.trim(), confirm_override: true
                     } });
                     handle.close(); XW.toast('Certificate created with override.', 'success'); renderCertificates();
-                  } catch (err2) { modalError(handle, err2.message); XW.setBusy(save, false); }
+                  } catch (err2) { modalError(handle, XW.friendlyErrorText(err2)); XW.setBusy(save, false); }
                 } else XW.setBusy(save, false);
                 return;
               }
-              modalError(handle, err.message); XW.setBusy(save, false);
+              modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(save, false);
             }
           });
         }
       });
     }
-    /* -------- design -------- */
+
+    /* -------- fallback design -------- */
     function renderDesign() {
       body.innerHTML = skeleton(3);
       api('/admin/islam/certificate-design').then(function (d) {
+        if (state.tab !== 'design') return;
         state.design = d;
         var design = d.design || {};
         var enums = d.enums || {};
         var templates = d.templates || [];
         function selectRow(name, label, values, current) {
-          return '<div class=\"xw-field\"><label>' + esc(label) + '</label><select class=\"xw-select\" data-design-field=\"' + name + '\">' +
-            values.map(function (v) { return '<option value=\"' + esc(v) + '\"' + (String(current) === String(v) ? ' selected' : '') + '>' +
+          return '<div class="xw-field"><label>' + esc(label) + '</label><select class="xw-select" data-design-field="' + name + '">' +
+            values.map(function (v) { return '<option value="' + esc(v) + '"' + (String(current) === String(v) ? ' selected' : '') + '>' +
               esc(String(v).replace(/_/g, ' ')) + '</option>'; }).join('') + '</select></div>';
         }
         function colorRow(name, label, current) {
-          return '<div class=\"xw-field\"><label>' + esc(label) + '</label><input class=\"xw-input\" type=\"color\" data-design-field=\"' + name +
-            '\" value=\"' + esc(current || '#ffffff') + '\"></div>';
+          return '<div class="xw-field"><label>' + esc(label) + '</label><input class="xw-input" type="color" data-design-field="' + name +
+            '" value="' + esc(current || '#ffffff') + '"></div>';
         }
         function textRow(name, label, current, rows) {
-          return '<div class=\"xw-field span-2\"><label>' + esc(label) + '</label>' +
-            (rows ? '<textarea class=\"xw-textarea\" rows=\"' + rows + '\" data-design-field=\"' + name + '\">' + esc(current || '') + '</textarea>' :
-              '<input class=\"xw-input\" data-design-field=\"' + name + '\" value=\"' + esc(current || '') + '\">') + '</div>';
+          return '<div class="xw-field span-2"><label>' + esc(label) + '</label>' +
+            (rows ? '<textarea class="xw-textarea" rows="' + rows + '" data-design-field="' + name + '">' + esc(current || '') + '</textarea>' :
+              '<input class="xw-input" data-design-field="' + name + '" value="' + esc(current || '') + '">') + '</div>';
         }
-        var toggles = [['show_logo', 'Logo'], ['show_seal', 'Seal'], ['show_qr', 'QR code'], ['show_score', 'Score'], ['show_number', 'Certificate number']];
-        body.innerHTML = '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-palette') +
-          ' Certificate design</h2><p class=\"xw-muted\">Ten presets, then fine-tune every detail. Preview before saving.</p></div></div>' +
-          '<div class=\"xw-form-grid\">' +
-          '<div class=\"xw-field span-2\"><label>Template preset</label><select class=\"xw-select\" data-design-field=\"template\">' +
-          templates.map(function (t) { return '<option value=\"' + esc(t.id) + '\"' + (design.template === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
+        var toggles = [['show_logo', 'Logo'], ['show_seal', 'Seal'], ['show_qr', 'QR code'], ['show_score', 'Score']];
+        body.innerHTML = tabHead('fa-palette', 'Certificate design',
+          'Fine-tune the fallback Study Hub design, or build freely editable canvases in the new Certificate Studio.',
+          '<button type="button" class="xw-btn subtle small" data-design-reset>' + icon('fa-rotate-left') + ' Reset to default</button>' +
+          '<button type="button" class="xw-btn ghost small" data-design-preview>' + icon('fa-eye') + ' Preview PDF</button>') +
+          '<section class="xis-cert-banner"><div class="xis-cert-banner-copy"><span class="xw-eyebrow">New · Visual designer</span>' +
+          '<h3>' + icon('fa-pen-ruler') + ' Certificate Studio</h3>' +
+          '<p>Distinct presets, drag-and-drop layers, custom image uploads, extra typography, six languages with translations, three seal styles and bulk awards.</p></div>' +
+          '<a class="xw-btn primary" href="/dashboard/certificate-studio/">Open Certificate Studio ' + icon('fa-arrow-right') + '</a></section>' +
+          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-file-signature') +
+          ' Fallback template settings</h2><p class="xw-muted">Used when a certificate is generated without a saved canvas design. Preview before saving.</p></div>' +
+          '<button type="button" class="xw-btn primary small" data-design-save>' + icon('fa-floppy-disk') + ' Save design</button></div>' +
+          '<div class="xw-form-grid">' +
+          '<div class="xw-field span-2"><label>Template preset</label><select class="xw-select" data-design-field="template">' +
+          templates.map(function (t) { return '<option value="' + esc(t.id) + '"' + (design.template === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
           selectRow('orientation', 'Orientation', enums.orientation || ['landscape', 'portrait'], design.orientation) +
           selectRow('border_style', 'Border', enums.border_style || ['ornate', 'double', 'geometric', 'minimal'], design.border_style) +
           selectRow('logo_position', 'Logo position', enums.logo_position || ['top-center', 'top-left', 'watermark'], design.logo_position) +
@@ -2991,13 +3421,11 @@
           textRow('arabic_bismillah', 'Bismillah', design.arabic_bismillah) + textRow('arabic_line', 'Arabic line', design.arabic_line) +
           textRow('wakeel_title', 'Wakeel title', design.wakeel_title) + textRow('secretary_general_title', 'Secretary General title', design.secretary_general_title) +
           textRow('footer_text', 'Footer', design.footer_text) + textRow('footer_note', 'Footer note', design.footer_note, 2) +
-          '</div><div class=\"xw-stack\" style=\"margin-top:12px\">' + toggles.map(function (t) {
-            return '<label class=\"xw-switch-row\"><span><strong>' + t[1] + '</strong></span><input type=\"checkbox\" data-design-field=\"' + t[0] +
-              '\"' + (design[t[0]] ? ' checked' : '') + '><span class=\"xw-switch\" aria-hidden=\"true\"></span></label>';
+          '</div><div class="xw-stack" style="margin-top:12px">' + toggles.map(function (t) {
+            return '<label class="xw-switch-row"><span><strong>' + t[1] + '</strong></span><input type="checkbox" data-design-field="' + t[0] +
+              '"' + (design[t[0]] ? ' checked' : '') + '><span class="xw-switch" aria-hidden="true"></span></label>';
           }).join('') + '</div>' +
-          '<div class=\"xw-row\" style=\"margin-top:18px\"><button type=\"button\" class=\"xw-btn primary\" data-design-save>' + icon('fa-floppy-disk') +
-          ' Save design</button><button type=\"button\" class=\"xw-btn subtle\" data-design-preview>' + icon('fa-eye') + ' Preview PDF</button>' +
-          '<button type=\"button\" class=\"xw-btn ghost\" data-design-reset>Reset to default</button></div></section>';
+          '<p class="xw-muted xcs-fine" style="margin-top:14px"><i class="fas fa-circle-info"></i> Certificate numbers are stored in the database and verification details — the canvas renderer keeps them off the printed certificate.</p></section>';
         function currentConfig() {
           var config = {};
           qa('[data-design-field]', body).forEach(function (input) {
@@ -3010,28 +3438,27 @@
         q('[data-design-save]', body).addEventListener('click', async function (e) {
           XW.setBusy(e.currentTarget, true, 'Saving…');
           try {
-            var res = await api('/admin/islam/certificate-design/save', { method: 'POST', body: { config: currentConfig() } });
+            await api('/admin/islam/certificate-design/save', { method: 'POST', body: { config: currentConfig() } });
             XW.toast('Certificate design saved.', 'success');
             XW.setBusy(e.currentTarget, false);
           } catch (err) {
-            var msg = err.message;
-            if (err.data && err.data.errors) msg += ' ' + Object.keys(err.data.errors).map(function (k) { return k + ': ' + err.data.errors[k]; }).join('; ');
-            XW.toast(msg, 'error');
+            XW.errorModal(err, { title: 'Design could not be saved' });
             XW.setBusy(e.currentTarget, false);
           }
         });
         q('[data-design-preview]', body).addEventListener('click', function (e) {
-          XW.setBusy(e.currentTarget, true, 'Rendering…');
+          var btn = e.currentTarget;
+          XW.setBusy(btn, true, 'Rendering…');
           XW.apiBlob('/admin/islam/certificate-design/preview', { method: 'POST', body: { config: currentConfig() } }).then(function (blob) {
             var url = URL.createObjectURL(blob);
             XW.openModal({
               title: 'Design preview', subtitle: 'A4 render with sample learner', size: 'wide',
-              body: '<iframe class=\"xw-pdf-frame\" src=\"' + url + '\" title=\"Design preview\"></iframe>',
-              footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Close</button>',
+              body: '<iframe class="xw-pdf-frame" src="' + url + '" title="Design preview"></iframe>',
+              footer: '<button type="button" class="xw-btn ghost" data-modal-close>Close</button>',
               onClose: function () { URL.revokeObjectURL(url); }
             });
-            XW.setBusy(e.currentTarget, false);
-          }).catch(function (err) { XW.toastError(err); XW.setBusy(e.currentTarget, false); });
+            XW.setBusy(btn, false);
+          }).catch(function (err) { XW.errorModal(err, { title: 'Design preview could not be rendered' }); XW.setBusy(btn, false); });
         });
         q('[data-design-reset]', body).addEventListener('click', async function () {
           var yes = await XW.confirm({ title: 'Reset design', message: 'Restore the default certificate design?', danger: true, confirmText: 'Reset' });
@@ -3039,10 +3466,10 @@
           try {
             await api('/admin/islam/certificate-design/reset', { method: 'POST' });
             XW.toast('Design reset.', 'success'); renderDesign();
-          } catch (err) { XW.toastError(err); }
+          } catch (err) { XW.errorModal(err, { title: 'Design could not be reset' }); }
         });
       }).catch(function (err) {
-        body.innerHTML = empty('fa-lock', 'Design unavailable', err.status === 403 ? 'You cannot edit certificate design.' : err.message);
+        failLoad(err, 'Certificate design could not load', body, 'Design unavailable');
       });
     }
 
@@ -3055,6 +3482,13 @@
       });
     });
     root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-islam-retry]')) {
+        if (state.tab === 'content' && state.moduleSlug) openModulePanel(state.moduleSlug);
+        else choose(state.tab);
+        return;
+      }
+      var goTab = e.target.closest('[data-islam-goto]');
+      if (goTab) { choose(goTab.getAttribute('data-islam-goto')); return; }
       if (e.target.closest('[data-islam-new-module]')) { openModule(null); return; }
       var mod = e.target.closest('[data-islam-module]');
       if (mod) { openModulePanel(mod.getAttribute('data-islam-module')); return; }
@@ -3073,7 +3507,6 @@
     });
     choose(state.tab);
   }
-
   /* ====================================================================== */
   /*  CBT STUDIO                                                            */
   /* ====================================================================== */
@@ -3164,7 +3597,10 @@
                 .catch(function (err) { input.checked = !input.checked; XW.toastError(err); });
             });
           });
-        }).catch(function (err) { list.innerHTML = empty('fa-triangle-exclamation', 'Questions could not load', err.message); });
+        }).catch(function (err) {
+          list.innerHTML = empty('fa-triangle-exclamation', 'Questions could not load', XW.friendlyErrorText(err));
+          XW.errorModal(err, { title: 'Questions could not load', autoDismiss: 6500 });
+        });
       }
     }
     wrap.innerHTML = skeleton(3);
@@ -3172,7 +3608,8 @@
       state.overview = d;
       renderOverview();
     }).catch(function (err) {
-      wrap.innerHTML = empty('fa-lock', 'CBT studio unavailable', err.status === 403 ? 'You do not manage CBT.' : err.message);
+      wrap.innerHTML = empty('fa-lock', 'CBT studio unavailable', err.status === 403 ? 'You do not manage CBT.' : XW.friendlyErrorText(err));
+      XW.errorModal(err, { title: 'CBT Studio could not load', autoDismiss: 6500 });
     });
     var qbtn = q('[data-cbt-questions]', root);
     if (qbtn) qbtn.addEventListener('click', function () {
@@ -3246,7 +3683,7 @@
       var h = XW.openModal({
         title: 'Import ' + ds.label, subtitle: 'Preview first — nothing is written until you confirm.',
         body: '<div class=\"xw-field\"><label>CSV file (max 8 MB)</label><input class=\"xw-input\" type=\"file\" accept=\".csv,text/csv\" data-data-file></div>' +
-          '<div data-data-preview></div><div class=\"xw-alert\" data-modal-error hidden></div>',
+          '<div data-data-preview></div>',
         footer: '<button type=\"button\" class=\"xw-btn ghost\" data-modal-close>Cancel</button>' +
           '<button type=\"button\" class=\"xw-btn subtle\" data-data-preview-btn>' + icon('fa-eye') + ' Preview</button>' +
           '<button type=\"button\" class=\"xw-btn primary\" data-data-confirm disabled>' + icon('fa-file-import') + ' Import</button>',
@@ -3276,7 +3713,7 @@
                   preview.errors.slice(0, 5).map(function (x) { return 'Row ' + x.row + ': ' + esc(x.error); }).join('<br>') + '</span></div>' : '');
               confirmBtn.disabled = !(preview.rows_total > 0);
               XW.toast('Preview ready.', 'success');
-            } catch (err) { modalError(handle, err.message); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); }
             finally { XW.setBusy(previewBtn, false); }
           });
           confirmBtn.addEventListener('click', async function () {
@@ -3288,7 +3725,7 @@
               var r = res.result || {};
               XW.toast('Imported ' + (r.inserted || 0) + ' new, updated ' + (r.updated || 0) + '.', 'success');
               loadJobs();
-            } catch (err) { modalError(handle, err.message); XW.setBusy(confirmBtn, false); }
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(confirmBtn, false); }
           });
         }
       });
@@ -3306,7 +3743,8 @@
       loadJobs();
       q('[data-jobs-refresh]', box).addEventListener('click', loadJobs);
     }).catch(function (err) {
-      box.innerHTML = empty('fa-lock', 'Data tools unavailable', err.status === 403 ? 'DataHub is restricted to super administrators.' : err.message);
+      box.innerHTML = empty('fa-lock', 'Data tools unavailable', err.status === 403 ? 'DataHub is restricted to super administrators.' : XW.friendlyErrorText(err));
+      XW.errorModal(err, { title: 'DataHub could not load', autoDismiss: 6500 });
     });
   }
 
@@ -3446,8 +3884,45 @@
       serif: '"Cormorant Garamond", Georgia, "Times New Roman", serif',
       sans: '"Inter", "DM Sans", Arial, sans-serif',
       display: '"Playfair Display", Georgia, "Times New Roman", serif',
-      arabic: '"Amiri", "Scheherazade New", "Noto Naskh Arabic", "Times New Roman", serif'
+      arabic: '"Amiri", "Scheherazade New", "Noto Naskh Arabic", "Times New Roman", serif',
+      modern: '"Montserrat", "Inter", Arial, sans-serif',
+      editorial: '"Lora", Georgia, serif',
+      roman: '"Cinzel", "Playfair Display", Georgia, serif',
+      script: '"Great Vibes", "Cormorant Garamond", cursive'
     };
+    var FONT_OPTIONS = [
+      ['display', 'Display · Playfair'], ['serif', 'Serif · Cormorant'],
+      ['modern', 'Modern · Montserrat'], ['editorial', 'Editorial · Lora'],
+      ['roman', 'Roman · Cinzel'], ['script', 'Script · Great Vibes'],
+      ['sans', 'Sans · Inter'], ['arabic', 'Arabic · Amiri']
+    ];
+    var FONT_KEYS = FONT_OPTIONS.map(function (f) { return f[0]; });
+    var SEAL_STYLE_OPTIONS = [
+      ['classic', 'Classic · beaded ring'],
+      ['rosette', 'Rosette · petal ring'],
+      ['laurel', 'Laurel · leafy wreath']
+    ];
+    var PALETTES = [
+      { name: 'Emerald & Gold', accent: '#0f5132', gold: '#b28a3f', ink: '#17352b', muted: '#5d6d65', paper: '#fbf7ec', border: 'ornate' },
+      { name: 'Royal Navy', accent: '#12294a', gold: '#b28a3f', ink: '#1a2b45', muted: '#5d6b7d', paper: '#f8f5ec', border: 'guilloche' },
+      { name: 'Desert Sand', accent: '#6b4f1d', gold: '#b28a3f', ink: '#3a2d17', muted: '#7a6a50', paper: '#f8efd9', border: 'arabesque' },
+      { name: 'Midnight', accent: '#101a2e', gold: '#d4af5a', ink: '#f4ecd8', muted: '#b9c2d4', paper: '#0f1a2b', border: 'art_deco' },
+      { name: 'Sage', accent: '#4b6b58', gold: '#a98d55', ink: '#2b3a32', muted: '#6a7a70', paper: '#f4f6ef', border: 'minimal' },
+      { name: 'Maroon', accent: '#6b1f2a', gold: '#c9a227', ink: '#3a1b20', muted: '#7c5a5f', paper: '#fbf3e8', border: 'laurel' },
+      { name: 'Sapphire', accent: '#1d4e89', gold: '#c7a44a', ink: '#142b47', muted: '#5a6f88', paper: '#f5f8fc', border: 'editorial' },
+      { name: 'Rose Ivory', accent: '#8a3b52', gold: '#c49a6c', ink: '#472733', muted: '#7c6270', paper: '#fdf6f1', border: 'double' },
+      { name: 'Amber', accent: '#8a4b12', gold: '#c08a2e', ink: '#402810', muted: '#7b6040', paper: '#fbf2e1', border: 'geometric' },
+      { name: 'Indigo', accent: '#2b2d6e', gold: '#c7a44a', ink: '#1c1d47', muted: '#5a5b88', paper: '#f6f5fb', border: 'geometric' },
+      { name: 'Dark Emerald', accent: '#0b2b21', gold: '#d4af5a', ink: '#f3ead2', muted: '#a8c0b4', paper: '#0c2a21', border: 'art_deco' },
+      { name: 'Sky', accent: '#2b6a9a', gold: '#c7a44a', ink: '#17334d', muted: '#5b7489', paper: '#f2f9fd', border: 'double' }
+    ];
+    var TRANSLATION_FIELDS = [
+      ['title', 'Certificate title'], ['subtitle', 'Subtitle'],
+      ['certifies_label', 'Certifies label'], ['presented_label', 'Presented label'],
+      ['award_label', 'Award label'], ['body_template', 'Body template'],
+      ['footer_text', 'Footer text'], ['footer_note', 'Footer note'],
+      ['wakeel_title', 'Wakeel title'], ['secretary_general_title', 'Secretary General title']
+    ];
     var BORDER_STYLES = [
       ['ornate', 'Ornate'], ['double', 'Double rule'], ['geometric', 'Geometric'],
       ['minimal', 'Minimal'], ['art_deco', 'Art deco'], ['laurel', 'Laurel wreath'],
@@ -3489,7 +3964,7 @@
       ['department', 'Department'], ['level', 'Level'], ['kind', 'Member type'],
       ['office', 'Office / role'], ['role_title', 'Role title'], ['award_title', 'Award title'],
       ['category', 'Category key'], ['category_label', 'Category label'], ['reason', 'Citation / reason'],
-      ['date', 'Current date'], ['issued_on', 'Issued date'], ['number', 'Certificate number'],
+      ['date', 'Current date'], ['issued_on', 'Issued date'],
       ['organisation', 'Organisation'], ['score', 'Score'], ['level_title', 'Study level title'],
       ['verify_url', 'Verification URL'], ['group_label', 'Recipient group']
     ];
@@ -3510,14 +3985,14 @@
       qr: { label: 'QR code', icon: 'fa-qrcode' }
     };
     var SECTIONS = [
-      { value: 'canvas', label: 'Design canvas', icon: 'fa-pen-ruler', description: 'Edit certificate layers, colours and wording like a design tool' },
-      { value: 'designs', label: 'Named designs', icon: 'fa-swatchbook', description: 'Open, duplicate or remove saved certificate designs' },
+      { value: 'designs', label: 'Design library', icon: 'fa-swatchbook', description: 'Browse every certificate design, open one to edit, or start a new blank design' },
+      { value: 'canvas', label: 'Canvas editor', icon: 'fa-pen-ruler', description: 'Edit certificate layers, colours, fonts and wording like a design tool' },
       { value: 'generate', label: 'Generate awards', icon: 'fa-users-viewfinder', description: 'Issue awards to a whole profile group in one batch' },
       { value: 'verify', label: 'Verify & publish', icon: 'fa-clipboard-check', description: 'Approve awards and publish them to profiles + public showcase' }
     ];
     var STATUS_TONE = { pending: 'amber', approved: 'green', rejected: 'red', revoked: 'grey' };
-    var SECTION = (readQuery('section') || 'canvas').toLowerCase();
-    if (!SECTIONS.some(function (s) { return s.value === SECTION; })) SECTION = 'canvas';
+    var SECTION = (readQuery('section') || 'designs').toLowerCase();
+    if (!SECTIONS.some(function (s) { return s.value === SECTION; })) SECTION = 'designs';
 
     var state = {
       boot: null, section: SECTION, designs: [], designId: null, designName: '', designDescription: '',
@@ -3529,16 +4004,8 @@
 
     function canEdit() { return !!(state.boot && state.boot.can_design); }
     function toast(msg, tone) { XW.toast(msg, tone || 'success'); }
-    function errorText(err) {
-      var msg = (err && err.message) || 'Something went wrong.';
-      var errors = err && err.data && err.data.errors;
-      if (errors && typeof errors === 'object') {
-        var extra = Object.keys(errors).slice(0, 2).map(function (k) { return String(errors[k]); }).join(' ');
-        if (extra) msg += ' ' + extra;
-      }
-      return msg;
-    }
-    function toErr(err) { XW.toastError(errorText(err)); }
+    function errorText(err) { return XW.friendlyErrorText(err); }
+    function toErr(err) { XW.toastError(err); }
     function num(v, d) { var n = parseFloat(v); return isFinite(n) ? n : d; }
     function r1(v) { return Math.round(v * 10) / 10; }
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -3606,17 +4073,38 @@
       var cv = cfg.canvas && typeof cfg.canvas === 'object' ? cfg.canvas : {};
       var orientation = cfg.orientation === 'portrait' ? 'portrait' : 'landscape';
       cfg.orientation = orientation;
+      cfg.language = String(cfg.language || 'en').trim() || 'en';
+      if (!cfg.translations || typeof cfg.translations !== 'object' || Array.isArray(cfg.translations)) cfg.translations = {};
+      if (FONT_KEYS.indexOf(cfg.title_font) === -1) cfg.title_font = 'display';
+      if (FONT_KEYS.indexOf(cfg.body_font) === -1) cfg.body_font = 'serif';
+      if (['classic', 'rosette', 'laurel'].indexOf(cfg.seal_style) === -1) cfg.seal_style = 'classic';
       var size = orientation === 'portrait' ? [794, 1123] : [1123, 794];
       cv.width = clamp(Math.round(num(cv.width, size[0])), 300, 4000);
       cv.height = clamp(Math.round(num(cv.height, size[1])), 300, 4000);
       cv.show_border = cv.show_border !== false;
       cv.background_color = safeCol(cv.background_color, '');
-      cv.layers = Array.isArray(cv.layers) ? cv.layers.filter(function (l) { return l && typeof l === 'object'; }) : [];
+      /* Certificate numbers belong in the database/details views only — never
+         on the printed canvas. Drop legacy number layers and wording here. */
+      cv.layers = Array.isArray(cv.layers) ? cv.layers.filter(function (l) {
+        if (!l || typeof l !== 'object') return false;
+        if (String(l.id || '') === 'number') return false;
+        var lt = String(l.type || '').toLowerCase();
+        var rawText = String(l.text || '').toLowerCase();
+        if (lt === 'text' || lt === 'token') {
+          if (rawText.indexOf('certificate no.') !== -1) return false;
+          if (rawText.replace(/\s+/g, '') === '{number}') return false;
+          if (lt === 'token' && l.token === 'number') return false;
+        }
+        return true;
+      }) : [];
       cv.layers.forEach(function (l, i) {
         l.x = num(l.x, 0); l.y = num(l.y, 0); l.w = num(l.w, 160); l.h = num(l.h, 48);
         l.rotation = num(l.rotation, 0); l.opacity = num(l.opacity, 1);
         l.z = num(l.z, i + 1);
         if (!l.id) l.id = 'layer-' + (i + 1);
+        if (String(l.type || '') === 'seal' && ['classic', 'rosette', 'laurel'].indexOf(l.style) === -1) {
+          l.style = cfg.seal_style;
+        }
       });
       cfg.canvas = cv;
       return cfg;
@@ -3638,8 +4126,69 @@
         return sampleToken(key);
       });
     }
+    var PREVIEW_OVERLAY = {
+      title: 'title', subtitle: 'subtitle', certifies: 'certifies_label',
+      presented: 'presented_label', body: 'body_template', footer: 'footer_text',
+      'footer-note': 'footer_note'
+    };
+    var BASE_LAYER_FIELDS = {
+      title: 'title', subtitle: 'subtitle', certifies: 'certifies_label',
+      presented: 'presented_label', body: 'body_template', footer: 'footer_text',
+      'footer-note': 'footer_note'
+    };
+    var CFG_LAYER_SYNC = {
+      certifies_label: 'certifies', presented_label: 'presented',
+      body_template: 'body', footer_note: 'footer-note'
+    };
+    function currentLanguage() { return String((state.config && state.config.language) || 'en').trim() || 'en'; }
+    function languageOptions() {
+      var list = ((state.boot && state.boot.languages) || []).map(function (l) { return [l.value, l.label]; });
+      return list.length ? list : [['en', 'English']];
+    }
+    function explicitTranslation(field) {
+      var cfg = state.config || {}, lang = currentLanguage();
+      var row = cfg.translations && cfg.translations[lang];
+      return row && typeof row === 'object' ? String(row[field] || '').trim() : '';
+    }
+    function builtinTranslation(lang, field) {
+      var all = (state.boot && state.boot.translations) || {};
+      var row = all[lang];
+      return row && typeof row === 'object' ? String(row[field] || '').trim() : '';
+    }
+    function localizedFieldValue(field) {
+      var cfg = state.config || {}, lang = currentLanguage();
+      if (lang === 'en') return '';
+      if (field === 'presented_label') {
+        var award = explicitTranslation('award_label');
+        if (award) return award;
+      }
+      var explicit = explicitTranslation(field);
+      if (explicit) return explicit;
+      var def = (state.boot && state.boot.defaults) || {};
+      var stored = String(cfg[field] == null ? '' : cfg[field]).trim();
+      if (stored) {
+        var defVal = String(def[field] == null ? '' : def[field]).trim();
+        var known = ((state.boot && state.boot.localized_english) || {})[field] || [];
+        var isEnglishWording = stored === defVal || known.indexOf(stored) !== -1;
+        if (!isEnglishWording) return stored;
+      }
+      if (field === 'presented_label') {
+        var builtAward = builtinTranslation(lang, 'award_label');
+        if (builtAward) return builtAward;
+      }
+      var built = builtinTranslation(lang, field);
+      return built || stored || '';
+    }
+    function effectiveLayerText(layer) {
+      if (!layer) return '';
+      if (currentLanguage() !== 'en' && PREVIEW_OVERLAY[layer.id]) {
+        var loc = localizedFieldValue(PREVIEW_OVERLAY[layer.id]);
+        if (loc) return loc;
+      }
+      return layer.text || '';
+    }
     function previewLayerText(layer) {
-      var raw = layer.text || '';
+      var raw = effectiveLayerText(layer);
       if (layer.type === 'token' && layer.token && raw.indexOf('{') === -1) raw = '{' + layer.token + '}';
       var out = resolvePreviewText(raw);
       if (layer.uppercase) out = out.toUpperCase();
@@ -3705,6 +4254,12 @@
       var sig = signatoryFor(layer.role || 'wakeel');
       var name = String(layer.signer_name || sig.name || '').trim();
       var title = String(layer.title || sig.title || '').trim();
+      if (currentLanguage() !== 'en') {
+        var role = layer.role === 'secretary_general' ? 'secretary_general' : 'wakeel';
+        var locTitle = localizedFieldValue(role === 'secretary_general' ? 'secretary_general_title' : 'wakeel_title');
+        var defaultTitle = role === 'secretary_general' ? 'Secretary General' : 'Wakeel';
+        if (locTitle && (!title || title === defaultTitle || /^(wakeel|secretary general)$/i.test(title))) title = locTitle;
+      }
       var lineCol = safeCol(layer.line_color, '#b28a3f');
       var textCol = safeCol(layer.text_color, '#17352b');
       var html = '<span class="xcs-sig-above">';
@@ -3745,17 +4300,50 @@
       var cx = 100, cy = 100, r = 94;
       var topText = String(layer.text || 'NAMETS').toUpperCase();
       var bottomText = String(layer.subtext || 'OFFICIAL SEAL').toUpperCase();
+      var style = String(layer.style || (state.config && state.config.seal_style) || 'classic').toLowerCase();
+      if (['classic', 'rosette', 'laurel'].indexOf(style) === -1) style = 'classic';
       sealSeq += 1;
       var uid = 'xcs-seal-' + sealSeq + '-' + String(layer.id || 'seal').replace(/[^a-zA-Z0-9_-]/g, '');
       var topSize = sealArcSize(topText, 0.175 * r, 168);
       var bottomSize = sealArcSize(bottomText, 0.135 * r, 150);
       var topPath = 'M ' + (cx - 78.5) + ' ' + cy + ' A 78.5 78.5 0 0 1 ' + (cx + 78.5) + ' ' + cy;
       var bottomPath = 'M ' + (cx - 78.5) + ' ' + cy + ' A 78.5 78.5 0 0 0 ' + (cx + 78.5) + ' ' + cy;
-      var beads = '';
-      for (var i = 0; i < 36; i++) {
-        var ang = 2 * Math.PI * i / 36;
-        beads += '<circle cx="' + (cx + Math.cos(ang) * r * 0.735).toFixed(2) + '" cy="' +
-          (cy + Math.sin(ang) * r * 0.735).toFixed(2) + '" r="' + (r * 0.012).toFixed(2) + '" fill="' + gold + '"/>';
+      var detail = '';
+      if (style === 'rosette') {
+        for (var pi = 0; pi < 20; pi++) {
+          var pang = 360 * pi / 20;
+          var pr = pang * Math.PI / 180;
+          var px = cx + Math.cos(pr) * r * 0.742, py = cy + Math.sin(pr) * r * 0.742;
+          detail += '<ellipse cx="' + px.toFixed(2) + '" cy="' + py.toFixed(2) + '" rx="' + (r * 0.064).toFixed(2) +
+            '" ry="' + (r * 0.026).toFixed(2) + '" fill="' + gold + '" opacity="0.92" transform="rotate(' +
+            (pang + 90).toFixed(1) + ' ' + px.toFixed(2) + ' ' + py.toFixed(2) + ')"/>';
+        }
+        for (var ri = 0; ri < 12; ri++) {
+          var rang = 360 * ri / 12 + 15;
+          var rrad = rang * Math.PI / 180;
+          var rxp = cx + Math.cos(rrad) * r * 0.46, ryp = cy + Math.sin(rrad) * r * 0.46;
+          detail += '<ellipse cx="' + rxp.toFixed(2) + '" cy="' + ryp.toFixed(2) + '" rx="' + (r * 0.046).toFixed(2) +
+            '" ry="' + (r * 0.02).toFixed(2) + '" fill="' + gold + '" opacity="0.8" transform="rotate(' +
+            (rang + 90).toFixed(1) + ' ' + rxp.toFixed(2) + ' ' + ryp.toFixed(2) + ')"/>';
+        }
+      } else if (style === 'laurel') {
+        [1, -1].forEach(function (dir) {
+          for (var li = 0; li < 9; li++) {
+            var deg = (dir > 0 ? 62 : 118) + dir * (li * 17);
+            var rad = deg * Math.PI / 180;
+            var lx = cx + Math.cos(rad) * r * 0.756, ly = cy + Math.sin(rad) * r * 0.756;
+            detail += '<ellipse cx="' + lx.toFixed(2) + '" cy="' + ly.toFixed(2) + '" rx="' + (r * 0.078).toFixed(2) +
+              '" ry="' + (r * 0.03).toFixed(2) + '" fill="' + gold + '" opacity="0.9" transform="rotate(' +
+              (deg + 90).toFixed(1) + ' ' + lx.toFixed(2) + ' ' + ly.toFixed(2) + ')"/>';
+          }
+        });
+        detail += '<circle cx="' + cx + '" cy="' + (cy + r * 0.756).toFixed(2) + '" r="' + (r * 0.035).toFixed(2) + '" fill="' + gold + '"/>';
+      } else {
+        for (var i = 0; i < 36; i++) {
+          var ang = 2 * Math.PI * i / 36;
+          detail += '<circle cx="' + (cx + Math.cos(ang) * r * 0.735).toFixed(2) + '" cy="' +
+            (cy + Math.sin(ang) * r * 0.735).toFixed(2) + '" r="' + (r * 0.012).toFixed(2) + '" fill="' + gold + '"/>';
+        }
       }
       var starFill = hexLum(accent) < 0.62 ? gold : ink;
       return '<div class="xcs-seal"><svg class="xcs-seal-svg" viewBox="0 0 200 200" role="img" aria-label="' +
@@ -3764,7 +4352,7 @@
         '<circle cx="100" cy="100" r="' + r + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.075).toFixed(2) + '"/>' +
         '<circle cx="100" cy="100" r="' + (r * 0.965).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.022).toFixed(2) + '"/>' +
         '<circle cx="100" cy="100" r="' + (r * 0.705).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.022).toFixed(2) + '"/>' +
-        beads +
+        detail +
         '<circle cx="100" cy="100" r="' + (r * 0.665).toFixed(2) + '" fill="' + accent + '"/>' +
         '<circle cx="100" cy="100" r="' + (r * 0.595).toFixed(2) + '" fill="none" stroke="' + gold + '" stroke-width="' + (r * 0.024).toFixed(2) + '"/>' +
         '<polygon points="' + sealStarPoints(100, 88.25, r * 0.27, 8, 0.44, -90) + '" fill="' + starFill + '"/>' +
@@ -3784,12 +4372,15 @@
         var text = previewLayerText(layer);
         var align = ['left', 'center', 'right'].indexOf(layer.align) !== -1 ? layer.align : 'center';
         var just = align === 'left' ? 'flex-start' : (align === 'right' ? 'flex-end' : 'center');
-        var st = 'font-family:' + String(FONT_STACKS[layer.font || 'serif'] || FONT_STACKS.serif).replace(/"/g, "'") + ';font-size:' + clamp(num(layer.size, 24), 6, 180) +
+        var lang = currentLanguage();
+        var fontKey = (lang === 'ar' && layer.font !== 'script') ? 'arabic' : (layer.font || 'serif');
+        var isRtl = lang === 'ar' || layer.font === 'arabic';
+        var st = 'font-family:' + String(FONT_STACKS[fontKey] || FONT_STACKS.serif).replace(/"/g, "'") + ';font-size:' + clamp(num(layer.size, 24), 6, 180) +
           'px;color:' + safeCol(layer.color, '#17352b') + ';font-weight:' + (layer.bold ? '800' : '500') +
           ';font-style:' + (layer.italic ? 'italic' : 'normal') + ';text-align:' + align +
           ';letter-spacing:' + num(layer.letter_spacing, 0) + 'px;line-height:' + num(layer.line_height, 1.25) +
           ';background:' + (safeCol(layer.bg_color, '') || 'transparent') + ';justify-content:' + just + ';' +
-          (layer.font === 'arabic' ? 'direction:rtl;' : '');
+          (isRtl ? 'direction:rtl;' : '');
         var inner = text ? esc(text) : (layer.hide_if_empty ? '' : '<span class="xcs-ph">Empty text layer</span>');
         return '<div class="xcs-ltext" style="' + st + '"><span>' + inner + '</span></div>';
       }
@@ -3833,17 +4424,28 @@
         .map(function (o) { return o.l; });
     }
     function handlesHtml(layer) {
-      return '<span class="xcs-handle xcs-handle-resize" data-cs-handle="resize" title="Drag to resize"></span>' +
-        '<span class="xcs-handle xcs-handle-rotate" data-cs-handle="rotate" title="Drag to rotate"></span>';
+      var sides = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'];
+      return sides.map(function (d) {
+        return '<span class="xcs-handle xcs-handle-' + d + '" data-cs-handle="resize-' + d + '" title="Drag to resize"></span>';
+      }).join('') + '<span class="xcs-handle xcs-handle-rotate" data-cs-handle="rotate" title="Drag to rotate"></span>';
+    }
+    function layerPrintable(layer) {
+      if (!layer) return false;
+      var lid = String(layer.id || '');
+      if (lid === 'number') return false;
+      var lt = String(layer.type || '').toLowerCase();
+      var raw = String(layer.text || '').toLowerCase();
+      if ((lt === 'text' || lt === 'token') && raw.indexOf('certificate no.') !== -1) return false;
+      return true;
     }
     function miniPreviewHtml(config) {
-      var cfg = config || state.config || {};
-      var cv = cfg.canvas || normalizeConfig(cfg).canvas;
+      var cfg = normalizeConfig(clone(config || state.config || {}));
+      var cv = cfg.canvas;
       var W = num(cv.width, 1123), H = num(cv.height, 794);
       var bg = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
       var prev = state.config;
       state.config = cfg;
-      var layersHtml = sortedLayers(cv).map(function (layer) {
+      var layersHtml = sortedLayers(cv).filter(layerPrintable).map(function (layer) {
         return '<div class="xcs-layer xcs-t-' + esc(layer.type) + '" style="' + layerPosStyle(layer) + '">' + layerInnerHtml(layer) + '</div>';
       }).join('');
       var border = cv.show_border !== false ? borderHtml() : '';
@@ -4270,6 +4872,7 @@
         '<div class="xcs-shell" data-cs-shell>' +
           '<div class="xcs-bar">' +
             '<div class="xcs-bar-main">' +
+              '<button type="button" class="xcs-back" data-cs-library title="Back to design library" aria-label="Back to design library">' + icon('fa-arrow-left') + '</button>' +
               '<span class="xcs-ico">' + icon('fa-pen-ruler') + '</span>' +
               '<div class="xcs-bar-txt">' +
                 '<input class="xcs-name-input" data-cs-name maxlength="120" aria-label="Design name" value="' + esc(state.designName) + '">' +
@@ -4280,22 +4883,30 @@
             '<div class="xcs-bar-actions">' +
               '<button type="button" class="xw-btn ghost small icon" data-cs-undo title="Undo" aria-label="Undo">' + icon('fa-rotate-left') + '</button>' +
               '<button type="button" class="xw-btn ghost small icon" data-cs-redo title="Redo" aria-label="Redo">' + icon('fa-rotate-right') + '</button>' +
+              '<span class="xcs-bar-sep" aria-hidden="true"></span>' +
+              '<span data-cs-bar-actions></span>' +
             '</div>' +
           '</div>' +
           (canEdit() ? '' : '<div class="xw-alert warn xcs-readonly">' + icon('fa-lock') + '<span>View only — your account can preview and export designs, but not edit or save them.</span></div>') +
           '<div class="xcs-body">' +
             '<aside class="xcs-side xcs-layers-pane">' +
               '<div class="xcs-pane-head"><strong>' + icon('fa-layer-group') + ' Layers</strong><span class="xw-muted xw-small" data-cs-layer-count></span></div>' +
-              (canEdit() ? '<div class="xcs-add-grid">' + Object.keys(LAYER_META).map(function (type) {
+              (canEdit() ? '<div class="xcs-import">' +
+                '<input type="file" accept="image/png,image/jpeg,image/webp" data-cs-upload-any hidden>' +
+                '<button type="button" class="xcs-upload-card" data-cs-import-image>' + icon('fa-file-arrow-up') +
+                '<span>Import image<small>PNG, JPG or WebP · adds as a new layer</small></span></button>' +
+                '</div>' +
+                '<div class="xcs-add-grid">' + Object.keys(LAYER_META).map(function (type) {
                 var m = LAYER_META[type];
                 return '<button type="button" class="xcs-add-btn" data-cs-add="' + type + '" title="Add ' + esc(m.label) + '">' +
                   icon(m.icon) + '<span>' + esc(m.label) + '</span></button>';
               }).join('') + '</div>' : '') +
               '<div class="xcs-layer-list" data-cs-layers></div>' +
+              '<p class="xw-muted xcs-side-empty">' + icon('fa-arrows-up-down') + ' Front layers are at the top. Drag layers or use the arrows to change order.</p>' +
             '</aside>' +
             '<div class="xcs-stage-pane">' +
               '<div class="xcs-stage-tools">' +
-                '<span class="xw-muted xcs-hint">' + icon('fa-up-down-left-right') + ' Drag to move · handles resize / rotate · double-click text to edit</span>' +
+                '<span class="xw-muted xcs-hint">' + icon('fa-up-down-left-right') + ' Drag to move · 8 handles resize · top handle rotates · double-click text to edit</span>' +
                 '<div class="xcs-zoom">' +
                   '<button type="button" data-cs-zoom="-1" aria-label="Zoom out">−</button>' +
                   '<span data-cs-zoom-label>100%</span>' +
@@ -4311,8 +4922,37 @@
           '</div>' +
         '</div>';
       attachCanvasEvents();
+      syncEditingMode(true);
       paintStage(); paintLayers(); paintProps(); paintCanvasBar();
       requestAnimationFrame(function () { autoFitZoom(); });
+    }
+
+    function syncEditingMode(editing) {
+      try {
+        root.classList.toggle('xcs-editing', !!editing);
+        document.body.classList.toggle('xcs-canvas-focus', !!editing);
+      } catch (e) {}
+    }
+
+    function barActionsHtml() {
+      if (!state.boot || state.section !== 'canvas') return '';
+      var html = '';
+      if (canEdit()) {
+        var customExisting = state.designId != null && !state.isDefault;
+        html += '<button type="button" class="xw-btn small" data-head-action="save" title="' +
+          (customExisting ? 'Update this custom design' : 'Save your canvas as a new named design') + '">' +
+          icon('fa-floppy-disk') + ' ' + (customExisting ? 'Save changes' : (state.isDefault ? 'Save as new…' : 'Save design')) + '</button>';
+        if (customExisting) {
+          html += '<button type="button" class="xw-btn ghost small" data-head-action="save-as">' + icon('fa-copy') + ' Save as new…</button>';
+        }
+        if (state.canSetDefault && state.designId != null && !state.isSiteDefault) {
+          html += '<button type="button" class="xw-btn ghost small" data-head-action="set-default" title="Save this template as the studio default">' +
+            icon('fa-thumbtack') + ' Set as default</button>';
+        }
+      }
+      html += '<button type="button" class="xw-btn ghost small" data-head-action="preview-pdf">' + icon('fa-file-pdf') + ' Preview PDF</button>';
+      html += '<button type="button" class="xw-btn ghost small" data-head-action="export-png">' + icon('fa-image') + ' Export PNG</button>';
+      return html;
     }
 
     function paintCanvasBar() {
@@ -4340,6 +4980,8 @@
       var bar = q('.xcs-bar', body);
       if (bar) bar.classList.toggle('is-readonly', !canEdit());
       paintUndoButtons();
+      var barActs = q('[data-cs-bar-actions]', body);
+      if (barActs) barActs.innerHTML = barActionsHtml();
       var d = q('[data-cs-dirty]', body);
       if (d) {
         if (state.designId == null) { d.textContent = 'New · not saved yet'; d.className = 'xcs-dirty is-warn'; }
@@ -4369,7 +5011,7 @@
       stage.style.transform = 'scale(' + state.zoom + ')';
       var bg = safeCol(cv.background_color, '') || safeCol(state.config.paper_color, '#fbf7ec');
       stage.style.background = bg;
-      var layers = sortedLayers(cv);
+      var layers = sortedLayers(cv).filter(layerPrintable);
       var selected = state.selectedLayerId;
       var html = cv.show_border !== false ? borderHtml() : '';
       html += layers.map(function (layer) {
@@ -4393,70 +5035,170 @@
         host.innerHTML = '<p class="xcs-side-empty">No layers yet. Add a layer above to start composing your certificate.</p>';
         return;
       }
-      host.innerHTML = layers.map(function (layer) {
+      host.innerHTML = layers.map(function (layer, idx) {
         var meta = LAYER_META[layer.type] || { label: layer.type, icon: 'fa-square' };
-        var label = layer.name || (layer.type === 'token' || layer.type === 'text' ? (layer.text || meta.label) : meta.label);
-        return '<div class="xcs-lyr' + (layer.id === state.selectedLayerId ? ' is-active' : '') + '" data-cs-pick="' + esc(layer.id) + '" role="button" tabindex="0">' +
+        var label = layer.name || (layer.type === 'token' || layer.type === 'text' ? (effectiveLayerText(layer) || meta.label) : meta.label);
+        var isFront = idx === 0, isBack = idx === layers.length - 1;
+        return '<div class="xcs-lyr' + (layer.id === state.selectedLayerId ? ' is-active' : '') + '" data-cs-pick="' + esc(layer.id) + '" data-cs-drag-id="' + esc(layer.id) + '"' +
+          (canEdit() ? ' draggable="true"' : '') + ' role="button" tabindex="0">' +
+          '<span class="xcs-lyr-grip" title="Drag to reorder">' + icon('fa-grip-vertical') + '</span>' +
           '<span class="xcs-lyr-ico">' + icon(meta.icon) + '</span>' +
           '<span class="xcs-lyr-txt"><strong>' + esc(String(label).slice(0, 34)) + '</strong><small>' + esc(meta.label) + '</small></span>' +
-          (canEdit() ? '<button type="button" class="xcs-lyr-act" data-cs-dup="' + esc(layer.id) + '" title="Duplicate layer" aria-label="Duplicate layer">' + icon('fa-clone') + '</button>' +
-            '<button type="button" class="xcs-lyr-act danger" data-cs-laydel="' + esc(layer.id) + '" title="Delete layer" aria-label="Delete layer">' + icon('fa-trash') + '</button>' : '') +
+          (canEdit() ? '<span class="xcs-lyr-acts">' +
+            '<button type="button" class="xcs-lyr-act" data-cs-z="forward" data-cs-z-id="' + esc(layer.id) + '" title="Bring forward" aria-label="Bring forward"' + (isFront ? ' disabled' : '') + '>' + icon('fa-chevron-up') + '</button>' +
+            '<button type="button" class="xcs-lyr-act" data-cs-z="backward" data-cs-z-id="' + esc(layer.id) + '" title="Send backward" aria-label="Send backward"' + (isBack ? ' disabled' : '') + '>' + icon('fa-chevron-down') + '</button>' +
+            '<button type="button" class="xcs-lyr-act" data-cs-dup="' + esc(layer.id) + '" title="Duplicate layer" aria-label="Duplicate layer">' + icon('fa-clone') + '</button>' +
+            '<button type="button" class="xcs-lyr-act danger" data-cs-laydel="' + esc(layer.id) + '" title="Delete layer" aria-label="Delete layer">' + icon('fa-trash') + '</button>' +
+            '</span>' : '') +
           '</div>';
       }).join('');
     }
 
+    function paletteActive(p) {
+      var cfg = state.config || {};
+      return safeCol(cfg.accent_color, '') === p.accent && safeCol(cfg.gold_color, '') === p.gold &&
+        safeCol(cfg.paper_color, '') === p.paper && safeCol(cfg.ink_color, '') === p.ink;
+    }
+    function applyPalette(index) {
+      if (!canEdit()) return;
+      var p = PALETTES[index];
+      if (!p) return;
+      var cfg = state.config || {}, cv = ensureCanvas();
+      pushHistory();
+      var map = {};
+      function addMap(from, to) { var f = safeCol(from, ''); if (f && f !== to) map[f] = to; }
+      addMap(cfg.accent_color, p.accent); addMap(cfg.gold_color, p.gold);
+      addMap(cfg.ink_color, p.ink); addMap(cfg.muted_color, p.muted);
+      addMap(cfg.paper_color, p.paper); addMap(cv.background_color, p.paper);
+      ['#0f5132', '#12294a', '#6b4f1d', '#101a2e', '#4b6b58', '#6b1f2a', '#1d4e89', '#8a3b52', '#8a4b12', '#2b2d6e', '#0b2b21', '#2b6a9a'].forEach(function (a) {
+        if (a === p.accent) return;
+        if (safeCol(cfg.accent_color, '') === a) map[a] = p.accent;
+      });
+      ['#b28a3f', '#d4af5a', '#c9a227', '#c7a44a', '#c49a6c', '#c08a2e', '#a98d55'].forEach(function (g) {
+        if (g === p.gold) return;
+        if (safeCol(cfg.gold_color, '') === g) map[g] = p.gold;
+      });
+      ['#17352b', '#1a2b45', '#3a2d17', '#f4ecd8', '#2b3a32', '#3a1b20', '#142b47', '#472733', '#402810', '#1c1d47', '#f3ead2', '#17334d'].forEach(function (c) {
+        if (c === p.ink) return;
+        if (safeCol(cfg.ink_color, '') === c) map[c] = p.ink;
+      });
+      function remap(hex) { var h = safeCol(hex, ''); return h && map[h] ? map[h] : hex; }
+      cfg.accent_color = p.accent; cfg.gold_color = p.gold; cfg.ink_color = p.ink;
+      cfg.muted_color = p.muted; cfg.paper_color = p.paper; cfg.border_style = p.border;
+      cv.background_color = p.paper;
+      (cv.layers || []).forEach(function (layer) {
+        ['color', 'bg_color', 'fill', 'stroke', 'line_color', 'text_color', 'ring_color'].forEach(function (key) {
+          if (layer[key] && safeCol(layer[key], '')) layer[key] = remap(layer[key]);
+        });
+      });
+      markDirty();
+      paintStage(); paintLayers(); paintProps();
+    }
+    function translationFieldsHtml() {
+      var lang = currentLanguage();
+      if (lang === 'en') {
+        return '<p class="xw-muted xcs-fine"><i class="fas fa-language"></i> English is the base language. Pick another language above to add translated wording and switch Arabic canvas text to right-to-left Amiri.</p>';
+      }
+      var opts = languageOptions();
+      var langLabel = (opts.filter(function (o) { return o[0] === lang; })[0] || [lang, lang])[1];
+      var rows = TRANSLATION_FIELDS.map(function (pair) {
+        var field = pair[0];
+        var exp = explicitTranslation(field);
+        var eff = localizedFieldValue(field) || '';
+        return '<div class="xcs-trans-row"><label>' + esc(pair[1]) + '</label>' +
+          '<input class="xw-input sm" type="text" data-cfg-trans="' + esc(field) + '" data-cfg-trans-lang="' + esc(lang) + '" value="' + esc(exp) +
+          '" placeholder="' + esc(eff || 'Built-in translation') + '" maxlength="' + (field === 'body_template' || field === 'award_label' ? 700 : 200) + '" autocomplete="off"></div>';
+      }).join('');
+      return '<p class="xw-muted xcs-fine"><i class="fas fa-language"></i> Wording for <strong>' + esc(langLabel) +
+        '</strong>. Leave a field blank to keep the built-in translation; typing overrides just that line.</p><div class="xcs-trans-list">' + rows + '</div>';
+    }
     function designPropsHtml() {
       var cfg = state.config, cv = ensureCanvas();
       var dis = canEdit() ? '' : ' disabled';
-      return '<div class="xcs-props-head"><div><span class="xw-eyebrow">Design</span><h3>Canvas settings</h3></div></div>' +
-        '<p class="xcs-props-lead">Select a layer on the canvas to edit it, or adjust the page, palette and fallback wording here.</p>' +
-        '<div class="xcs-props-sec"><h4>' + icon('fa-file-signature') + ' Design details</h4>' +
+      var lang = currentLanguage();
+      var palettesHtml = PALETTES.map(function (p, i) {
+        return '<button type="button" class="xcs-palette-btn' + (paletteActive(p) ? ' is-active' : '') + '" data-cs-palette="' + i +
+          '" title="Apply the ' + esc(p.name) + ' palette"><span class="xcs-palette-swatches"><i style="background:' + p.accent +
+          '"></i><i style="background:' + p.gold + '"></i><i style="background:' + p.paper + '"></i></span><span>' + esc(p.name) + '</span></button>';
+      }).join('');
+      var sealStyleBtns = SEAL_STYLE_OPTIONS.map(function (o) {
+        var st = o[0];
+        return '<button type="button" class="xcs-seal-style' + ((cfg.seal_style || 'classic') === st ? ' is-active' : '') + '" data-cs-seal-style="' + st +
+          '" title="' + esc(o[1]) + '">' + icon(st === 'classic' ? 'fa-circle-dot' : (st === 'rosette' ? 'fa-sun' : 'fa-leaf')) +
+          '<span>' + esc(o[1].split(' · ')[0]) + '</span></button>';
+      }).join('');
+      var addBtns = Object.keys(LAYER_META).map(function (type) {
+        var m = LAYER_META[type];
+        return '<button type="button" class="xcs-add-btn" data-cs-add="' + type + '" title="Add ' + esc(m.label) + '">' +
+          icon(m.icon) + '<span>' + esc(m.label) + '</span></button>';
+      }).join('');
+      return '<div class="xcs-props-head"><div><span class="xw-eyebrow">Design &amp; canvas</span><h3>Studio settings</h3></div></div>' +
+        '<p class="xcs-props-lead">Select a layer on the canvas to edit it, or adjust components, background, palette, fonts and language here.</p>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-shapes') + ' Components</h4>' +
+        (canEdit() ? '<span class="xcs-subhead">Add a component</span><div class="xcs-add-grid">' + addBtns + '</div>' : '') +
+        '<div class="xcs-prop-checks">' + pToggle('data-cfg="show_logo"', 'NAMETS crest', cfg.show_logo !== false) +
+          pToggle('data-cfg="show_seal"', 'Official seal', cfg.show_seal !== false) +
+          pToggle('data-cfg="show_qr"', 'Verification QR', cfg.show_qr !== false) + '</div>' +
         '<div class="xcs-prop-grid">' +
-        fld('Description', '<textarea class="xw-textarea xcs-ta" rows="2" data-cs-desc maxlength="240" placeholder="What is this design for?"' + dis + '>' + esc(state.designDescription || '') + '</textarea>', true) +
-        '</div></div>' +
-        '<div class="xcs-props-sec"><h4>' + icon('fa-crop-simple') + ' Page &amp; orientation</h4>' +
+          pSelect('data-cfg="logo_position"', 'NAMETS crest', LOGO_POSITION_OPTIONS, cfg.logo_position || 'top-center') +
+          pSelect('data-cfg="mssn_logo"', 'MSSN crest', MSSN_POSITION_OPTIONS, cfg.mssn_logo || 'none') +
+        '</div>' +
+        '<details class="xcs-details"><summary>' + icon('fa-droplet') + ' Watermark</summary>' +
         '<div class="xcs-prop-grid">' +
-        pSelect('data-cfg="orientation"', 'Orientation', [['landscape', 'Landscape (1123 × 794)'], ['portrait', 'Portrait (794 × 1123)']], cfg.orientation || 'landscape') +
-        pSelect('data-cfg="border_style"', 'Border style', BORDER_STYLES, cfg.border_style || 'ornate') +
-        pNum('data-cfg="width" data-cfg-num="1"', 'Width (px)', cv.width, { min: 300, max: 4000 }) +
-        pNum('data-cfg="height" data-cfg-num="1"', 'Height (px)', cv.height, { min: 300, max: 4000 }) +
+          pSelect('data-cfg="watermark_position"', 'Watermark side', WATERMARK_POSITION_OPTIONS, cfg.watermark_position || 'none') +
+          pSelect('data-cfg="watermark_asset"', 'Watermark artwork', WATERMARK_ASSET_OPTIONS, cfg.watermark_asset || 'logo') +
+          pNum('data-cfg="watermark_size" data-cfg-num="1"', 'Watermark size (px)', cfg.watermark_size || 420, { min: 160, max: 720, step: 10, span: true }) +
+        '</div></details>' +
+        '<p class="xw-muted xcs-fine"><i class="fas fa-hand-pointer"></i> Crests and watermarks are ordinary image layers: these presets move them into place, then you can drag, resize or replace them on the canvas.</p>' +
+        '</div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-fill-drip') + ' Background</h4>' +
+        '<div class="xcs-prop-grid">' +
+          pSelect('data-cfg="border_style"', 'Border style', BORDER_STYLES, cfg.border_style || 'ornate') +
         '</div>' +
         '<div class="xcs-prop-checks">' + pToggle('data-cfg="show_border"', 'Show decorative border', cv.show_border !== false) + '</div>' +
         '<div class="xcs-prop-grid">' +
-        pColor('data-cfg', 'Background', cv.background_color, { key: 'background_color', allowBlank: true, swatchFallback: '#fbf7ec' }) +
-        pColor('data-cfg', 'Paper (fallback)', cfg.paper_color, { key: 'paper_color', swatchFallback: '#fbf7ec' }) +
-        pColor('data-cfg', 'Accent', cfg.accent_color, { key: 'accent_color', swatchFallback: '#0f5132' }) +
-        pColor('data-cfg', 'Gold', cfg.gold_color, { key: 'gold_color', swatchFallback: '#b28a3f' }) +
-        pColor('data-cfg', 'Ink', cfg.ink_color, { key: 'ink_color', swatchFallback: '#17352b' }) +
-        pColor('data-cfg', 'Muted ink', cfg.muted_color, { key: 'muted_color', swatchFallback: '#5d6d65' }) +
+          pColor('data-cfg', 'Canvas background', cv.background_color, { key: 'background_color', allowBlank: true, swatchFallback: '#fbf7ec' }) +
+          pColor('data-cfg', 'Paper colour', cfg.paper_color, { key: 'paper_color', swatchFallback: '#fbf7ec' }) +
+        '</div>' +
+        '<span class="xcs-subhead">Gold-accent palettes</span>' +
+        '<div class="xcs-palettes">' + palettesHtml + '</div>' +
+        '<div class="xcs-prop-grid">' +
+          pColor('data-cfg', 'Accent', cfg.accent_color, { key: 'accent_color', swatchFallback: '#0f5132' }) +
+          pColor('data-cfg', 'Gold', cfg.gold_color, { key: 'gold_color', swatchFallback: '#b28a3f' }) +
+          pColor('data-cfg', 'Ink', cfg.ink_color, { key: 'ink_color', swatchFallback: '#17352b' }) +
+          pColor('data-cfg', 'Muted ink', cfg.muted_color, { key: 'muted_color', swatchFallback: '#5d6d65' }) +
         '</div></div>' +
-        '<div class="xcs-props-sec"><h4>' + icon('fa-shield-halved') + ' Branding, seal &amp; watermark</h4>' +
-        '<p class="xcs-props-lead">Crests and watermarks are ordinary image layers: these presets move them into place, then you can drag, resize or replace them on the canvas.</p>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-font') + ' Typography &amp; seal</h4>' +
         '<div class="xcs-prop-grid">' +
-        pSelect('data-cfg="logo_position"', 'NAMETS crest', LOGO_POSITION_OPTIONS, cfg.logo_position || 'top-center') +
-        pSelect('data-cfg="mssn_logo"', 'MSSN crest', MSSN_POSITION_OPTIONS, cfg.mssn_logo || 'none') +
+          pSelect('data-cfg="title_font"', 'Title font', FONT_OPTIONS, cfg.title_font || 'display') +
+          pSelect('data-cfg="body_font"', 'Body font', FONT_OPTIONS, cfg.body_font || 'serif') +
         '</div>' +
-        '<div class="xcs-prop-checks">' + pToggle('data-cfg="show_logo"', 'Show NAMETS crest', cfg.show_logo !== false) + '</div>' +
+        '<p class="xw-muted xcs-fine">Changing title or body font restyles the matching title, name and body layers on this canvas. Every layer can also pick its own font from Layer properties.</p>' +
+        '<span class="xcs-subhead">Official seal style</span>' +
+        '<div class="xcs-seal-styles">' + sealStyleBtns + '</div>' +
+        '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> The round seal is the official NAMETS stamp, not a watermark. Pick its ring style here, then select the seal on the canvas to edit its lettering.</p>' +
+        '</div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-language') + ' Language &amp; wording</h4>' +
+        '<div class="xcs-prop-grid">' + pSelect('data-cfg="language"', 'Certificate language', languageOptions(), lang) + '</div>' +
+        translationFieldsHtml() +
+        '<details class="xcs-details"><summary>' + icon('fa-bookmark') + ' Base (English) wording &amp; Study Hub layout</summary>' +
+        '<p class="xw-muted xcs-details-note">Stored base wording. When another language is active the translation fields above take priority; these values are used for English and as fallback.</p>' +
         '<div class="xcs-prop-grid">' +
-        pSelect('data-cfg="watermark_position"', 'Watermark side', WATERMARK_POSITION_OPTIONS, cfg.watermark_position || 'none') +
-        pSelect('data-cfg="watermark_asset"', 'Watermark artwork', WATERMARK_ASSET_OPTIONS, cfg.watermark_asset || 'logo') +
-        pNum('data-cfg="watermark_size" data-cfg-num="1"', 'Watermark size (px)', cfg.watermark_size || 420, { min: 160, max: 720, step: 10, span: true }) +
-        '</div>' +
-        '<div class="xcs-prop-checks">' +
-        pToggle('data-cfg="show_seal"', 'Official seal (bottom-right)', cfg.show_seal !== false) +
-        pToggle('data-cfg="show_qr"', 'Verification QR', cfg.show_qr !== false) +
-        '</div>' +
-        '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> The round seal is the official NAMETS stamp, not a watermark. Select it on the canvas to edit its ring text, or switch it off here. Crests render from transparent PNGs — no white box behind the logo.</p>' +
-        '</div>' +
-        '<details class="xcs-details"><summary>' + icon('fa-bookmark') + ' Fallback wording &amp; Study Hub layout</summary>' +
-        '<p class="xw-muted xcs-details-note">Used by the legacy Study Hub layout and when a design is regenerated from a preset. Canvas layers drive everything you see on the canvas.</p>' +
+          pText('data-cfg="title" data-cfg-limit="200"', 'Certificate title', cfg.title, { span: true, max: 200 }) +
+          pText('data-cfg="subtitle" data-cfg-limit="200"', 'Subtitle', cfg.subtitle, { span: true, max: 200 }) +
+          pText('data-cfg="footer_text" data-cfg-limit="200"', 'Footer text', cfg.footer_text, { span: true, max: 200 }) +
+          pText('data-cfg="wakeel_title" data-cfg-limit="120"', 'Wakeel title', cfg.wakeel_title, { max: 120 }) +
+          pText('data-cfg="secretary_general_title" data-cfg-limit="120"', 'Secretary General title', cfg.secretary_general_title, { max: 120 }) +
+        '</div></details></div>' +
+        '<div class="xcs-props-sec"><h4>' + icon('fa-crop-simple') + ' Page &amp; details</h4>' +
         '<div class="xcs-prop-grid">' +
-        pText('data-cfg="title" data-cfg-limit="200"', 'Certificate title', cfg.title, { span: true, max: 200 }) +
-        pText('data-cfg="subtitle" data-cfg-limit="200"', 'Subtitle', cfg.subtitle, { span: true, max: 200 }) +
-        pText('data-cfg="footer_text" data-cfg-limit="200"', 'Footer text', cfg.footer_text, { span: true, max: 200 }) +
-        pText('data-cfg="wakeel_title" data-cfg-limit="120"', 'Wakeel title', cfg.wakeel_title, { max: 120 }) +
-        pText('data-cfg="secretary_general_title" data-cfg-limit="120"', 'Secretary General title', cfg.secretary_general_title, { max: 120 }) +
-        '</div></details>' +
+          pSelect('data-cfg="orientation"', 'Orientation', [['landscape', 'Landscape (1123 × 794)'], ['portrait', 'Portrait (794 × 1123)']], cfg.orientation || 'landscape') +
+          pNum('data-cfg="width" data-cfg-num="1"', 'Width (px)', cv.width, { min: 300, max: 4000 }) +
+          pNum('data-cfg="height" data-cfg-num="1"', 'Height (px)', cv.height, { min: 300, max: 4000 }) +
+        '</div>' +
+        fld('Description', '<textarea class="xw-textarea xcs-ta" rows="2" data-cs-desc maxlength="240" placeholder="What is this design for?"' + dis + '>' + esc(state.designDescription || '') + '</textarea>', true) +
+        '<p class="xw-muted xcs-fine"><i class="fas fa-hashtag"></i> Certificate numbers are never printed on the canvas — they stay in the database, verification and details views.</p>' +
+        '</div>' +
         '<div class="xcs-props-quick">' +
         '<button type="button" class="xw-btn ghost small" data-head-action="preview-pdf">' + icon('fa-file-pdf') + ' Preview PDF</button>' +
         '<button type="button" class="xw-btn ghost small" data-head-action="export-png">' + icon('fa-image') + ' Export PNG</button>' +
@@ -4469,13 +5211,18 @@
         var html = '';
         if (t === 'token') {
           html += pSelect('data-prop="token"', 'Merge token', TOKEN_OPTIONS, layer.token || 'name', { span: true }) +
-            pArea('data-prop="text"', 'Token text (combine tokens with words)', layer.text || ('{' + (layer.token || 'name') + '}'), { rows: 2, max: 700, span: true }) +
+            pArea('data-prop="text"', 'Token text (combine tokens with words)', effectiveLayerText(layer) || ('{' + (layer.token || 'name') + '}'), { rows: 2, max: 700, span: true }) +
             '<p class="xw-muted xcs-fine"><i class="fas fa-wand-magic-sparkles"></i> Example with sample profile: <strong>' + esc(previewLayerText(layer)) + '</strong></p>';
         } else {
-          html += pArea('data-prop="text"', 'Text', layer.text || '', { rows: 3, max: 700, span: true });
+          html += pArea('data-prop="text"', 'Text', effectiveLayerText(layer), { rows: 3, max: 700, span: true });
+          if (currentLanguage() !== 'en') {
+            html += '<p class="xw-muted xcs-fine"><i class="fas fa-language"></i> Editing this line updates the ' +
+              esc((languageOptions().filter(function (o) { return o[0] === currentLanguage(); })[0] || [currentLanguage(), currentLanguage()])[1]) +
+              ' translation on the canvas. The base English wording is unchanged.</p>';
+          }
         }
         html += '<div class="xcs-prop-grid">' +
-          pSelect('data-prop="font"', 'Font', [['serif', 'Serif'], ['sans', 'Sans'], ['display', 'Display'], ['arabic', 'Arabic']], layer.font || 'serif') +
+          pSelect('data-prop="font"', 'Font', FONT_OPTIONS, layer.font || 'serif') +
           pSelect('data-prop="align"', 'Alignment', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']], layer.align || 'center') +
           pNum('data-prop="size" data-num="1"', 'Font size (px)', layer.size, { min: 6, max: 180 }) +
           pNum('data-prop="line_height" data-num="1" data-step="0.05"', 'Line height', layer.line_height, { min: 0.8, max: 2.2, step: 0.05 }) +
@@ -4530,8 +5277,10 @@
           '</div>';
       }
       if (t === 'seal') {
-        return '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> This is the official round NAMETS seal — the gold ring reads the top text and “VERIFIED” sits at its centre. It is not a watermark; hide it from Design → Branding, seal &amp; watermark.</p>' +
+        var sealStyle = ['classic', 'rosette', 'laurel'].indexOf(layer.style) !== -1 ? layer.style : (state.config.seal_style || 'classic');
+        return '<p class="xw-muted xcs-fine"><i class="fas fa-stamp"></i> This is the official round NAMETS seal — the gold ring reads the top text and “VERIFIED” sits at its centre. It is not a watermark; hide it from Components in Studio settings.</p>' +
           '<div class="xcs-prop-grid">' +
+          pSelect('data-prop="style"', 'Seal style', SEAL_STYLE_OPTIONS, sealStyle, { span: true }) +
           pText('data-prop="text"', 'Top ring text', layer.text, { span: true, max: 48 }) +
           pText('data-prop="subtext"', 'Bottom ring text', layer.subtext, { span: true, max: 60 }) +
           '</div>' +
@@ -4665,9 +5414,9 @@
       markDirty();
       paintStage(); paintLayers(); paintProps();
     }
-    function moveZ(order) {
+    function moveZ(order, id) {
       if (!canEdit()) return;
-      var layer = selectedLayer();
+      var layer = id ? layerById(id) : selectedLayer();
       if (!layer) return;
       var cv = ensureCanvas();
       var layers = cv.layers;
@@ -4681,6 +5430,22 @@
       else if (order === 'forward') j = Math.min(ordered.length - 1, i + 1);
       else if (order === 'backward') j = Math.max(0, i - 1);
       if (j !== i) { ordered.splice(i, 1); ordered.splice(j, 0, layer); }
+      ordered.forEach(function (l, idx) { l.z = idx + 1; });
+      markDirty();
+      paintStage(); paintLayers();
+    }
+    function reorderLayerTo(dragId, targetId) {
+      if (!canEdit() || !dragId || !targetId || dragId === targetId) return;
+      var cv = ensureCanvas(), layers = cv.layers;
+      var ordered = layers.slice().sort(function (a, b) {
+        return (num(a.z, 0) - num(b.z, 0)) || (layers.indexOf(a) - layers.indexOf(b));
+      });
+      var from = -1, to = -1;
+      ordered.forEach(function (l, idx) { if (l.id === dragId) from = idx; if (l.id === targetId) to = idx; });
+      if (from === -1 || to === -1 || from === to) return;
+      pushHistory();
+      var moved = ordered.splice(from, 1)[0];
+      ordered.splice(to, 0, moved);
       ordered.forEach(function (l, idx) { l.z = idx + 1; });
       markDirty();
       paintStage(); paintLayers();
@@ -4730,6 +5495,17 @@
       return el.value;
     }
     function applyField(scope, key, value) {
+      if (scope === 'trans') {
+        var cfgT = state.config, langT = currentLanguage();
+        var all = cfgT.translations && typeof cfgT.translations === 'object' && !Array.isArray(cfgT.translations) ? cfgT.translations : {};
+        var row = all[langT] && typeof all[langT] === 'object' ? all[langT] : {};
+        var txt = String(value == null ? '' : value).trim();
+        if (txt) row[key] = txt; else delete row[key];
+        if (Object.keys(row).length) all[langT] = row; else delete all[langT];
+        cfgT.translations = all;
+        markDirty(); paintStage(); paintLayers();
+        return;
+      }
       if (scope === 'layer') {
         var layer = selectedLayer();
         if (!layer) return;
@@ -4754,7 +5530,14 @@
           return;
         } else if (key === 'fit') {
           layer.fit = ['contain', 'cover', 'fill'].indexOf(value) !== -1 ? value : 'contain';
-        } else if (key === 'align' || key === 'font' || key === 'shape' || key === 'role') {
+        } else if (key === 'text' && currentLanguage() !== 'en' && PREVIEW_OVERLAY[layer.id]) {
+          applyField('trans', PREVIEW_OVERLAY[layer.id], value);
+          return;
+        } else if (key === 'text') {
+          layer.text = String(value == null ? '' : value);
+          var baseField = BASE_LAYER_FIELDS[layer.id];
+          if (baseField && String(value || '').trim()) (state.config)[baseField] = String(value).trim();
+        } else if (key === 'align' || key === 'font' || key === 'shape' || key === 'role' || key === 'style') {
           layer[key] = String(value || '');
         } else {
           layer[key] = value;
@@ -4770,6 +5553,38 @@
         return;
       }
       var cfg = state.config, cv = ensureCanvas();
+      if (key === 'language') {
+        var lang = String(value || 'en');
+        if (!languageOptions().some(function (o) { return o[0] === lang; })) return;
+        if (cfg.language === lang) return;
+        cfg.language = lang;
+        markDirty();
+        paintStage(); paintLayers(); paintProps();
+        return;
+      }
+      if (key === 'title_font' || key === 'body_font') {
+        if (FONT_KEYS.indexOf(String(value)) === -1) return;
+        cfg[key] = String(value);
+        var titleIds = ['title', 'name', 'role-title', 'level'];
+        (cv.layers || []).forEach(function (l) {
+          var lid = String(l.id || '');
+          if (key === 'title_font' && (titleIds.indexOf(lid) !== -1 || (l.type === 'token' && (l.token === 'name' || l.token === 'level_title' || l.token === 'role_title')))) {
+            l.font = String(value);
+          }
+          if (key === 'body_font' && (lid === 'body' || /body|citation/i.test(lid))) l.font = String(value);
+        });
+        markDirty();
+        paintStage(); paintProps();
+        return;
+      }
+      if (key === 'seal_style') {
+        if (['classic', 'rosette', 'laurel'].indexOf(String(value)) === -1) return;
+        cfg.seal_style = String(value);
+        (cv.layers || []).forEach(function (l) { if (l.type === 'seal') l.style = cfg.seal_style; });
+        markDirty();
+        paintStage(); paintProps();
+        return;
+      }
       if (key === 'orientation') {
         var orient = value === 'portrait' ? 'portrait' : 'landscape';
         if (cfg.orientation === orient) return;
@@ -4802,7 +5617,7 @@
       if (key === 'paper_color' || key === 'accent_color' || key === 'gold_color' || key === 'ink_color' || key === 'muted_color') {
         var c = safeCol(value, '');
         if (!c) return;
-        cfg[key] = c; markDirty(); paintStage(); paintProps();
+        cfg[key] = c; markDirty(); paintStage();
         return;
       }
       if (key === 'logo_position' || key === 'mssn_logo' || key === 'watermark_position' || key === 'watermark_asset') {
@@ -4820,7 +5635,7 @@
         cfg.watermark_size = clamp(Math.round(num(value, 420)), 160, 720);
         applyBranding(key);
         markDirty();
-        paintStage(); paintLayers(); paintProps();
+        paintStage(); paintLayers();
         return;
       }
       if (key === 'show_logo' || key === 'show_seal' || key === 'show_qr') {
@@ -4830,9 +5645,29 @@
         paintStage(); paintLayers(); paintProps();
         return;
       }
-      if (key === 'title' || key === 'subtitle' || key === 'wakeel_title' || key === 'secretary_general_title') {
-        if (!String(value == null ? '' : value).trim()) return;
-        cfg[key] = String(value).trim(); markDirty();
+      if (key === 'title' || key === 'subtitle' || key === 'wakeel_title' || key === 'secretary_general_title' || key === 'footer_text') {
+        if (key !== 'footer_text' && !String(value == null ? '' : value).trim()) return;
+        var cleanVal = String(value == null ? '' : value).trim();
+        cfg[key] = cleanVal;
+        (cv.layers || []).forEach(function (l) {
+          if (key === 'title' && l.id === 'title') l.text = cleanVal;
+          if (key === 'subtitle' && l.id === 'subtitle') l.text = cleanVal;
+          if (key === 'footer_text' && l.id === 'footer') l.text = cleanVal;
+          if (key === 'wakeel_title' && l.id === 'sig-wakeel') l.title = cleanVal;
+          if (key === 'secretary_general_title' && l.id === 'sig-sg') l.title = cleanVal;
+        });
+        markDirty(); paintStage(); paintLayers();
+        return;
+      }
+      if (key === 'body_template' || key === 'certifies_label' || key === 'presented_label' || key === 'footer_note') {
+        if (key === 'body_template' && String(value || '').indexOf('{') === -1) return;
+        var syncedVal = String(value == null ? '' : value).trim();
+        cfg[key] = syncedVal;
+        var syncId = CFG_LAYER_SYNC[key];
+        if (syncId) {
+          (cv.layers || []).forEach(function (l) { if (l.id === syncId && l.text !== syncedVal) l.text = syncedVal; });
+        }
+        markDirty(); paintStage(); paintLayers();
         return;
       }
       cfg[key] = value;
@@ -4840,6 +5675,7 @@
     }
     function fieldInfo(el) {
       if (!el || !el.getAttribute) return null;
+      if (el.hasAttribute('data-cfg-trans')) return { scope: 'trans', key: el.getAttribute('data-cfg-trans') };
       if (el.hasAttribute('data-cfg')) return { scope: 'cfg', key: el.getAttribute('data-cfg') };
       if (el.hasAttribute('data-prop')) return { scope: 'layer', key: el.getAttribute('data-prop') };
       if (el.hasAttribute('data-cfg-color')) return { scope: 'cfg', key: el.getAttribute('data-cfg-color'), color: true };
@@ -4901,19 +5737,37 @@
       if (!state.editingBase) { pushHistory(); state.editingBase = true; }
       applyField(scope, key, readFieldValue(el));
     }
-    function handleUpload(file) {
+    function handleUpload(file, forceNew) {
       if (!file || !canEdit()) return;
       if (!/^image\/(png|jpeg|webp)$/i.test(file.type)) { toast('Choose a PNG, JPG or WebP image.', 'warn'); return; }
       if (file.size > 1.6 * 1024 * 1024) { toast('Keep image uploads under 1.5 MB.', 'warn'); return; }
       var layer = selectedLayer();
-      if (!layer || layer.type !== 'image') return;
+      var asNew = !!forceNew || !layer || layer.type !== 'image';
       XW.readFileAsDataUrl(file).then(function (url) {
         pushHistory();
-        layer.src = url; layer.asset = ''; layer.fit = layer.fit || 'contain';
-        markDirty();
-        paintStage(); paintLayers(); paintProps();
-        toast('Image added to the layer.', 'success');
-      }).catch(function (err) { XW.toastError(err.message || String(err)); });
+        if (asNew) {
+          var cv = ensureCanvas();
+          layer = makeLayer('image');
+          layer.asset = '';
+          layer.src = url;
+          layer.fit = 'contain';
+          layer.placement = 'free';
+          layer.name = 'Imported image';
+          layer.w = 220; layer.h = 220;
+          layer.x = Math.round((num(cv.width, 1123) - layer.w) / 2);
+          layer.y = Math.round((num(cv.height, 794) - layer.h) / 2);
+          cv.layers.push(layer);
+          state.selectedLayerId = layer.id;
+          markDirty();
+          paintStage(); paintLayers(); paintProps();
+          toast('Image imported as a new layer.', 'success');
+        } else {
+          layer.src = url; layer.asset = ''; layer.fit = layer.fit || 'contain';
+          markDirty();
+          paintStage(); paintLayers(); paintProps();
+          toast('Image added to the layer.', 'success');
+        }
+      }).catch(function (err) { XW.toastError(err || String(err)); });
     }
     function attachStagePointer() {
       var scroll = q('[data-cs-scroll]', body);
@@ -4922,6 +5776,21 @@
         if (e.button != null && e.button !== 0) return;
         var handleEl = e.target.closest('[data-cs-handle]');
         var layerEl = e.target.closest('[data-cs-layer]');
+        if (!handleEl && state.selectedLayerId && document.elementsFromPoint) {
+          /* Selected layer handles can sit under a higher layer's transparent hit-box.
+             Prefer the handle when the pointer is on one, so resize/rotate always works. */
+          var stack = document.elementsFromPoint(e.clientX, e.clientY) || [];
+          for (var si = 0; si < stack.length; si++) {
+            var hitHandle = stack[si].closest ? stack[si].closest('[data-cs-handle]') : null;
+            if (!hitHandle) continue;
+            var owner = hitHandle.closest('[data-cs-layer]');
+            if (owner && owner.getAttribute('data-cs-layer') === state.selectedLayerId) {
+              handleEl = hitHandle;
+              layerEl = owner;
+              break;
+            }
+          }
+        }
         if (!layerEl) {
           if (state.selectedLayerId) selectLayer(null);
           return;
@@ -4956,8 +5825,28 @@
             if (layer.type === 'image' && layer.placement && layer.placement !== 'free') layer.placement = 'free';
             layer.x = r1(orig.x + dx); layer.y = r1(orig.y + dy);
             el.style.left = layer.x + 'px'; el.style.top = layer.y + 'px';
-          } else if (mode === 'resize') {
-            layer.w = Math.max(12, r1(orig.w + dx)); layer.h = Math.max(10, r1(orig.h + dy));
+          } else if (mode.indexOf('resize-') === 0) {
+            var dir = mode.slice(7);
+            var theta = orig.rotation * Math.PI / 180;
+            var cosT = Math.cos(theta), sinT = Math.sin(theta);
+            var ldx = dx * cosT + dy * sinT;
+            var ldy = -dx * sinT + dy * cosT;
+            var nw = orig.w, nh = orig.h, shiftX = 0, shiftY = 0;
+            if (dir.indexOf('e') !== -1) { nw = Math.max(12, orig.w + ldx); shiftX = (nw - orig.w) / 2; }
+            if (dir.indexOf('w') !== -1) { nw = Math.max(12, orig.w - ldx); shiftX = -(nw - orig.w) / 2; }
+            if (dir.indexOf('s') !== -1) { nh = Math.max(10, orig.h + ldy); shiftY = (nh - orig.h) / 2; }
+            if (dir.indexOf('n') !== -1) { nh = Math.max(10, orig.h - ldy); shiftY = -(nh - orig.h) / 2; }
+            if (ev.shiftKey && (dir === 'se' || dir === 'sw' || dir === 'ne' || dir === 'nw')) {
+              var ratio = orig.w / Math.max(1, orig.h);
+              if (Math.abs(ldx) > Math.abs(ldy) || true) { nh = Math.max(10, nw / ratio); }
+              if (dir.indexOf('s') !== -1) shiftY = (nh - orig.h) / 2;
+              else if (dir.indexOf('n') !== -1) shiftY = -(nh - orig.h) / 2;
+            }
+            var cdx = shiftX * cosT - shiftY * sinT;
+            var cdy = shiftX * sinT + shiftY * cosT;
+            layer.w = r1(nw); layer.h = r1(nh);
+            layer.x = r1(cx + cdx - nw / 2); layer.y = r1(cy + cdy - nh / 2);
+            el.style.left = layer.x + 'px'; el.style.top = layer.y + 'px';
             el.style.width = layer.w + 'px'; el.style.height = layer.h + 'px';
             el.innerHTML = layerInnerHtml(layer) + handlesHtml(layer);
           } else if (mode === 'rotate') {
@@ -5014,17 +5903,48 @@
         if ((btn = e.target.closest('[data-cs-undo]'))) { undo(); return; }
         if ((btn = e.target.closest('[data-cs-redo]'))) { redo(); return; }
         if ((btn = e.target.closest('[data-head-action]'))) { handleHeadAction(btn.getAttribute('data-head-action'), btn); return; }
+        if ((btn = e.target.closest('[data-cs-library]'))) { chooseSection('designs'); return; }
+        if ((btn = e.target.closest('[data-cs-import-image]'))) {
+          var picker = q('[data-cs-upload-any]', shell);
+          if (picker) picker.click();
+          return;
+        }
+        if ((btn = e.target.closest('[data-cs-palette]'))) { applyPalette(Number(btn.getAttribute('data-cs-palette'))); return; }
+        if ((btn = e.target.closest('[data-cs-seal-style]'))) {
+          if (!canEdit()) return;
+          pushHistory();
+          applyField('cfg', 'seal_style', btn.getAttribute('data-cs-seal-style'));
+          return;
+        }
         if ((btn = e.target.closest('[data-cs-add]'))) { addLayer(btn.getAttribute('data-cs-add')); return; }
         if ((btn = e.target.closest('[data-cs-dup]'))) { e.stopPropagation(); duplicateLayer(btn.getAttribute('data-cs-dup')); return; }
         if ((btn = e.target.closest('[data-cs-laydel]'))) { e.stopPropagation(); deleteLayer(btn.getAttribute('data-cs-laydel')); return; }
+        if ((btn = e.target.closest('[data-cs-z]'))) {
+          e.stopPropagation();
+          moveZ(btn.getAttribute('data-cs-z'), btn.getAttribute('data-cs-z-id'));
+          return;
+        }
         if ((btn = e.target.closest('[data-cs-pick]'))) { selectLayer(btn.getAttribute('data-cs-pick')); return; }
         if ((btn = e.target.closest('[data-cs-deselect]'))) { selectLayer(null); return; }
         if ((btn = e.target.closest('[data-cs-center]'))) { centerLayer(btn.getAttribute('data-cs-center')); return; }
-        if ((btn = e.target.closest('[data-cs-z]'))) { moveZ(btn.getAttribute('data-cs-z')); return; }
         if ((btn = e.target.closest('[data-cs-zoom]'))) { zoomStep(btn.getAttribute('data-cs-zoom')); return; }
         if ((btn = e.target.closest('[data-cs-imgclear]'))) {
           var l = selectedLayer();
           if (l && canEdit()) { pushHistory(); l.src = ''; markDirty(); paintStage(); paintLayers(); paintProps(); }
+          return;
+        }
+        if ((btn = e.target.closest('[data-cfg-clear]'))) {
+          if (!canEdit()) return;
+          pushHistory();
+          applyField('cfg', btn.getAttribute('data-cfg-clear'), '');
+          paintProps();
+          return;
+        }
+        if ((btn = e.target.closest('[data-prop-clear]'))) {
+          if (!canEdit()) return;
+          pushHistory();
+          applyField('layer', btn.getAttribute('data-prop-clear'), '');
+          paintProps();
           return;
         }
       });
@@ -5036,7 +5956,8 @@
       });
       shell.addEventListener('change', function (e) {
         var el = e.target;
-        if (el.hasAttribute('data-cs-upload')) { handleUpload(el.files && el.files[0]); return; }
+        if (el.hasAttribute('data-cs-upload')) { handleUpload(el.files && el.files[0]); el.value = ''; return; }
+        if (el.hasAttribute('data-cs-upload-any')) { handleUpload(el.files && el.files[0], true); el.value = ''; return; }
         if (el.hasAttribute('data-cs-name')) {
           if (!el.value.trim()) { state.designName = state.loadedName || 'Untitled design'; el.value = state.designName; }
           else state.designName = el.value.trim();
@@ -5044,6 +5965,35 @@
         }
         if (el.hasAttribute('data-cs-desc')) { state.designDescription = String(el.value || '').trim(); markDirty(); return; }
         onField(el, 'change');
+      });
+      var dragId = null;
+      shell.addEventListener('dragstart', function (e) {
+        var row = e.target.closest ? e.target.closest('[data-cs-drag-id]') : null;
+        if (!row || !canEdit()) { if (e.preventDefault) e.preventDefault(); return; }
+        dragId = row.getAttribute('data-cs-drag-id');
+        row.classList.add('is-dragging');
+        try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } catch (err) {}
+      });
+      shell.addEventListener('dragover', function (e) {
+        var row = e.target.closest ? e.target.closest('[data-cs-drag-id]') : null;
+        if (!dragId || !row || row.getAttribute('data-cs-drag-id') === dragId) return;
+        e.preventDefault();
+        qa('.xcs-lyr.is-dragover', shell).forEach(function (r) { if (r !== row) r.classList.remove('is-dragover'); });
+        row.classList.add('is-dragover');
+      });
+      shell.addEventListener('drop', function (e) {
+        var row = e.target.closest ? e.target.closest('[data-cs-drag-id]') : null;
+        if (!dragId || !row) return;
+        e.preventDefault();
+        var target = row.getAttribute('data-cs-drag-id');
+        var from = dragId;
+        dragId = null;
+        qa('.xcs-lyr', shell).forEach(function (r) { r.classList.remove('is-dragging', 'is-dragover'); });
+        reorderLayerTo(from, target);
+      });
+      shell.addEventListener('dragend', function () {
+        dragId = null;
+        qa('.xcs-lyr', shell).forEach(function (r) { r.classList.remove('is-dragging', 'is-dragover'); });
       });
       shell.addEventListener('keydown', function (e) {
         if (e.key !== 'Enter' && e.key !== ' ') return;
@@ -5061,6 +6011,7 @@
       state.blobUrls = [];
     }
     XW.onCleanup(revokeBlobs);
+    XW.onCleanup(function () { syncEditingMode(false); });
 
     function loadImage(src) {
       return new Promise(function (resolve) {
@@ -5122,23 +6073,50 @@
       c.beginPath(); c.ellipse(0, 0, Math.abs(rx), Math.abs(ry), 0, 0, Math.PI * 2);
       c.fillStyle = color; c.fill(); c.restore();
     }
-    function drawRoundSeal(c, cx, cy, r, accentHex, goldHex, text, subtext) {
+    function drawRoundSeal(c, cx, cy, r, accentHex, goldHex, text, subtext, style) {
       var accent = safeCol(accentHex, '#0f5132'), gold = safeCol(goldHex, '#b28a3f');
       var ink = inkOn(accent);
+      style = String(style || 'classic').toLowerCase();
+      if (['classic', 'rosette', 'laurel'].indexOf(style) === -1) style = 'classic';
       function ring(radius, lw) {
         c.beginPath(); c.arc(cx, cy, radius, 0, Math.PI * 2);
         c.strokeStyle = gold; c.lineWidth = lw; c.stroke();
+      }
+      function petal(x, y, rx, ry, deg, alpha) {
+        c.save(); c.globalAlpha *= alpha; c.translate(x, y); c.rotate((deg + 90) * Math.PI / 180);
+        c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+        c.fillStyle = gold; c.fill(); c.restore();
       }
       c.save();
       ring(r, Math.max(1.3, r * 0.075));
       ring(r * 0.965, Math.max(0.45, r * 0.022));
       ring(r * 0.705, Math.max(0.45, r * 0.022));
-      c.fillStyle = gold;
-      for (var i = 0; i < 36; i++) {
-        var ang = 2 * Math.PI * i / 36;
-        c.beginPath();
-        c.arc(cx + Math.cos(ang) * r * 0.735, cy + Math.sin(ang) * r * 0.735, Math.max(0.45, r * 0.012), 0, Math.PI * 2);
-        c.fill();
+      if (style === 'rosette') {
+        for (var pi = 0; pi < 20; pi++) {
+          var pang = 360 * pi / 20, pr = pang * Math.PI / 180;
+          petal(cx + Math.cos(pr) * r * 0.742, cy + Math.sin(pr) * r * 0.742, r * 0.064, r * 0.026, pang, 0.92);
+        }
+        for (var ri = 0; ri < 12; ri++) {
+          var rang = 360 * ri / 12 + 15, rrad = rang * Math.PI / 180;
+          petal(cx + Math.cos(rrad) * r * 0.46, cy + Math.sin(rrad) * r * 0.46, r * 0.046, r * 0.02, rang, 0.8);
+        }
+      } else if (style === 'laurel') {
+        [1, -1].forEach(function (dir) {
+          for (var li = 0; li < 9; li++) {
+            var deg = (dir > 0 ? 62 : 118) + dir * (li * 17), rad = deg * Math.PI / 180;
+            petal(cx + Math.cos(rad) * r * 0.756, cy + Math.sin(rad) * r * 0.756, r * 0.078, r * 0.03, deg, 0.9);
+          }
+        });
+        c.fillStyle = gold;
+        c.beginPath(); c.arc(cx, cy + r * 0.756, r * 0.035, 0, Math.PI * 2); c.fill();
+      } else {
+        c.fillStyle = gold;
+        for (var i = 0; i < 36; i++) {
+          var ang = 2 * Math.PI * i / 36;
+          c.beginPath();
+          c.arc(cx + Math.cos(ang) * r * 0.735, cy + Math.sin(ang) * r * 0.735, Math.max(0.45, r * 0.012), 0, Math.PI * 2);
+          c.fill();
+        }
       }
       c.fillStyle = accent;
       c.beginPath(); c.arc(cx, cy, r * 0.665, 0, Math.PI * 2); c.fill();
@@ -5187,7 +6165,7 @@
         Math.max(3.4, r * 0.135), false, 150, 0.10);
       c.restore();
     }
-    function drawCanvasLayer(c, layer, assets) {
+    function drawCanvasLayer(c, layer, assets, cfg) {
       c.save();
       c.translate(num(layer.x, 0) + num(layer.w, 0) / 2, num(layer.y, 0) + num(layer.h, 0) / 2);
       c.rotate((num(layer.rotation, 0) * Math.PI) / 180);
@@ -5195,6 +6173,7 @@
       c.translate(-num(layer.w, 0) / 2, -num(layer.h, 0) / 2);
       var W = Math.max(4, num(layer.w, 40)), H = Math.max(4, num(layer.h, 20));
       var t = layer.type;
+      var lang = String((cfg && cfg.language) || (state.config && state.config.language) || 'en');
       if (t === 'text' || t === 'token') {
         if (layer.bg_color && /^#[0-9a-f]{6}$/i.test(layer.bg_color)) {
           c.fillStyle = layer.bg_color; roundRectPath(c, 0, 0, W, H, 6); c.fill();
@@ -5202,10 +6181,12 @@
         var txt = previewLayerText(layer);
         if (txt) {
           var align = layer.align === 'left' ? 'left' : (layer.align === 'right' ? 'right' : 'center');
+          var fontKey = (lang === 'ar' && layer.font !== 'script') ? 'arabic' : (layer.font || 'serif');
           c.font = (layer.italic ? 'italic ' : '') + (layer.bold ? '800 ' : '500 ') +
-            clamp(num(layer.size, 24), 6, 180) + 'px ' + (FONT_STACKS[layer.font || 'serif'] || FONT_STACKS.serif);
+            clamp(num(layer.size, 24), 6, 180) + 'px ' + (FONT_STACKS[fontKey] || FONT_STACKS.serif);
           c.fillStyle = safeCol(layer.color, '#17352b') || '#17352b';
           c.textAlign = align; c.textBaseline = 'middle';
+          try { c.direction = lang === 'ar' ? 'rtl' : 'ltr'; } catch (e) {}
           if ('letterSpacing' in c) c.letterSpacing = num(layer.letter_spacing, 0) + 'px';
           var wrapped = drawWrappedText(c, txt, layer, W);
           var total = wrapped.lines.length * wrapped.lh;
@@ -5258,6 +6239,12 @@
         var sig = signatoryFor(layer.role || 'wakeel');
         var name = String(layer.signer_name || sig.name || '').trim();
         var title = String(layer.title || sig.title || '').trim();
+        if (lang !== 'en') {
+          var roleKey = layer.role === 'secretary_general' ? 'secretary_general' : 'wakeel';
+          var locTitle = localizedFieldValue(roleKey === 'secretary_general' ? 'secretary_general_title' : 'wakeel_title');
+          var defaultTitle = roleKey === 'secretary_general' ? 'Secretary General' : 'Wakeel';
+          if (locTitle && (!title || title === defaultTitle || /^(wakeel|secretary general)$/i.test(title))) title = locTitle;
+        }
         var lineCol = safeCol(layer.line_color, '#b28a3f'), textCol = safeCol(layer.text_color, '#17352b');
         var pad = Math.min(24, H * 0.16);
         var lineY = layer.show_line !== false ? H - pad - (title ? 30 : 18) : H - 4;
@@ -5299,7 +6286,8 @@
       } else if (t === 'seal') {
         var col = safeCol(layer.color, '#0f5132'), ring = safeCol(layer.ring_color, '#b28a3f');
         drawRoundSeal(c, W / 2, H / 2, Math.min(W, H) / 2, col, ring,
-          layer.text || 'NAMETS', layer.subtext || 'OFFICIAL SEAL');
+          layer.text || 'NAMETS', layer.subtext || 'OFFICIAL SEAL',
+          layer.style || (cfg && cfg.seal_style) || 'classic');
       } else if (t === 'qr') {
         var content = resolvePreviewText(layer.content || '{verify_url}') || 'NAMETS';
         var fg = safeCol(layer.fg, '#10231a'), bg = safeCol(layer.bg, '#ffffff');
@@ -5620,7 +6608,7 @@
         if (!src || seen[src]) return;
         seen[src] = true; assetsList.push({ key: key, src: src });
       }
-      sortedLayers(cv).forEach(function (l) {
+      sortedLayers(cv).filter(layerPrintable).forEach(function (l) {
         if (l.type === 'image') {
           var src = l.src || (((state.boot && state.boot.image_assets) || {})[l.asset] || '');
           if (src) addAsset(l.asset ? l.asset : 'src:' + src.slice(-64), src);
@@ -5648,7 +6636,7 @@
         c.fillStyle = safeCol(cv.background_color, '') || safeCol(cfg.paper_color, '#fbf7ec');
         c.fillRect(0, 0, W, H);
         drawCanvasBorder(c, cfg, W, H);
-        sortedLayers(cv).forEach(function (layer) { drawCanvasLayer(c, layer, assets); });
+        sortedLayers(cv).filter(layerPrintable).forEach(function (layer) { drawCanvasLayer(c, layer, assets, cfg); });
         return out;
       });
     }
@@ -5662,7 +6650,7 @@
           if (canvas.toBlob) canvas.toBlob(resolve, 'image/png');
           else resolve(null);
         }).then(function (blob) {
-          if (!blob) { toast('Could not render the PNG in this browser.', 'error'); return; }
+          if (!blob) { XW.errorModal({ friendly: 'Could not render the PNG in this browser. Try exporting again or use the PDF preview.' }, { title: 'PNG export failed' }); return; }
           var url = URL.createObjectURL(blob);
           state.blobUrls.push(url);
           var a = document.createElement('a');
@@ -5670,7 +6658,7 @@
           document.body.appendChild(a); a.click(); a.remove();
           toast('PNG exported at 2× resolution.', 'success');
         });
-      }).catch(function (err) { XW.toastError(err && err.message ? err.message : 'PNG export failed.'); })
+      }).catch(function (err) { XW.toastError(err || 'PNG export failed.'); })
         .then(function () { XW.setBusy(btn, false); });
     }
     function previewPdf(btn) {
@@ -5704,10 +6692,8 @@
           document.body.appendChild(a); a.click(); a.remove();
         };
       }).catch(function (err) {
-        var wrap = q('.xcs-pdfwrap', handle.body);
-        if (wrap) wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') + '</span><strong>Preview failed</strong><span>' + esc(errorText(err)) + '</span></div>';
-        var dl = q('[data-cs-pdfdl]', handle.overlay);
-        if (dl) dl.remove();
+        try { handle.close(); } catch (e) {}
+        XW.errorModal(err, { title: 'Preview could not be generated' });
       }).then(function () { XW.setBusy(btn, false); });
     }
 
@@ -5743,8 +6729,7 @@
           '<div class="xw-field"><label for="xcsSaveAsDesc">Description <span class="xw-muted">(optional)</span></label>' +
           '<textarea class="xw-textarea" id="xcsSaveAsDesc" rows="2" maxlength="240">' + esc(state.designDescription || '') + '</textarea></div>' +
           '<div class="xw-alert info xcs-inline-alert">' + icon('fa-circle-info') +
-          '<span>Everything currently on the canvas — layers, colours and wording — is copied into the new design.</span></div>' +
-          '<div class="xw-alert" data-modal-error hidden></div></div>',
+          '<span>Everything currently on the canvas — layers, colours and wording — is copied into the new design.</span></div></div>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
           '<button type="button" class="xw-btn" data-cs-saveas-go>' + icon('fa-copy') + ' Save as new design</button>'
       });
@@ -5754,9 +6739,7 @@
       function submit() {
         var name = String(input && input.value || '').trim();
         var desc = String((q('#xcsSaveAsDesc', handle.overlay) || {}).value || '').trim();
-        var errBox = q('[data-modal-error]', handle.overlay);
-        errBox.hidden = true;
-        if (!name) { errBox.hidden = false; errBox.innerHTML = icon('fa-triangle-exclamation') + '<span>Give the new design a name.</span>'; return; }
+        if (!name) { fieldNotice('Give the new design a name before saving.', 'Name needed'); return; }
         XW.setBusy(go, true, 'Saving copy…');
         api('/admin/islam/certificate-designs', {
           method: 'POST', body: { name: name, description: desc, config: clone(state.config) }
@@ -5766,9 +6749,7 @@
           paintStage(); paintLayers(); paintProps(); paintCanvasBar(); paintChrome();
           toast('Saved “' + name + '” as a new design. The original is untouched.', 'success');
         }).catch(function (err) {
-          errBox.hidden = false;
-          errBox.innerHTML = icon('fa-triangle-exclamation') + '<span></span>';
-          q('span', errBox).textContent = errorText(err);
+          modalError(handle, XW.friendlyErrorText(err));
         }).then(function () { XW.setBusy(go, false); });
       }
       if (go) go.addEventListener('click', submit);
@@ -5797,8 +6778,7 @@
       var handle = XW.openModal({
         title: 'Duplicate design', subtitle: 'Creates a new editable copy; “' + base + '” is not modified.',
         body: '<div class="xcs-form"><div class="xw-field"><label for="xcsDupName">Name for the new design</label>' +
-          '<input class="xw-input" id="xcsDupName" type="text" maxlength="120" value="' + esc(suggested) + '"></div>' +
-          '<div class="xw-alert" data-modal-error hidden></div></div>',
+          '<input class="xw-input" id="xcsDupName" type="text" maxlength="120" value="' + esc(suggested) + '"></div></div>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
           '<button type="button" class="xw-btn" data-cs-dup-go>' + icon('fa-clone') + ' Duplicate</button>'
       });
@@ -5806,9 +6786,7 @@
       var go = q('[data-cs-dup-go]', handle.overlay);
       function submit() {
         var name = String(input && input.value || '').trim();
-        var errBox = q('[data-modal-error]', handle.overlay);
-        errBox.hidden = true;
-        if (!name) { errBox.hidden = false; errBox.innerHTML = icon('fa-triangle-exclamation') + '<span>Give the copy a name.</span>'; return; }
+        if (!name) { fieldNotice('Give the copy a name before duplicating.', 'Name needed'); return; }
         XW.setBusy(go, true, 'Duplicating…');
         api('/admin/islam/certificate-designs/' + brief.id + '/duplicate', { method: 'POST', body: { name: name } })
           .then(function (data) {
@@ -5818,9 +6796,7 @@
             renderDesigns();
             toast('Created “' + name + '” as a separate design.', 'success');
           }).catch(function (err) {
-            errBox.hidden = false;
-            errBox.innerHTML = icon('fa-triangle-exclamation') + '<span></span>';
-            q('span', errBox).textContent = errorText(err);
+            modalError(handle, XW.friendlyErrorText(err));
           }).then(function () { XW.setBusy(go, false); });
       }
       if (go) go.addEventListener('click', submit);
@@ -5829,8 +6805,7 @@
     function deleteNamedDesign(brief) {
       var handle = XW.openModal({
         title: 'Delete design', subtitle: brief.name,
-        body: '<p class="xcs-modal-copy">Delete “' + esc(brief.name) + '” permanently? Certificates already generated from it keep their frozen snapshot, but this design will no longer be available for new batches.</p>' +
-          '<div class="xw-alert" data-modal-error hidden></div>',
+        body: '<p class="xcs-modal-copy">Delete “' + esc(brief.name) + '” permanently? Certificates already generated from it keep their frozen snapshot, but this design will no longer be available for new batches.</p>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Keep design</button>' +
           '<button type="button" class="xw-btn danger-solid" data-cs-del-go>' + icon('fa-trash') + ' Delete design</button>'
       });
@@ -5860,8 +6835,7 @@
             paintChrome();
             toast('Design deleted.', 'success');
           }).catch(function (err) {
-            var box = q('[data-modal-error]', handle.overlay);
-            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+            modalError(handle, XW.friendlyErrorText(err));
           }).then(function () { XW.setBusy(go, false); });
       });
     }
@@ -5999,17 +6973,30 @@
       grid.innerHTML = list.map(designCardHtml).join('');
       requestAnimationFrame(function () { paintMinis(grid); });
     }
+    function greetingWord() {
+      var h = new Date().getHours();
+      if (h < 12) return 'Good morning';
+      if (h < 17) return 'Good afternoon';
+      return 'Good evening';
+    }
     function renderDesigns() {
       var designs = state.designs || [];
       var customCount = designs.filter(function (d) { return !d.is_default; }).length;
       var defaultDesign = defaultBriefFromDesigns(designs);
+      var userName = String((state.boot && state.boot.user_name) || '').trim();
+      var firstName = userName.split(/[\s@._-]+/)[0] || '';
+      var greet = greetingWord() + (firstName ? ', ' + firstName : '');
       body.innerHTML =
         '<div class="xcs-gallery">' +
           '<div class="xcs-gallery-head">' +
             '<div class="xcs-gallery-intro">' +
-              '<span class="xw-eyebrow">Named designs</span>' +
-              '<h2>Your certificate design library</h2>' +
-              '<p>Open any design on the canvas to edit it, duplicate a preset into a fresh named design, or send a design straight to bulk award generation. Originals are never overwritten by “Save as new”.</p>' +
+              '<div class="xcs-hero-greet">' +
+                '<span class="xcs-hero-avatar">' + icon('fa-swatchbook') + '</span>' +
+                '<div><span class="xw-eyebrow">Certificate Studio</span>' +
+                '<h2>' + esc(greet) + ' — choose a design to start</h2></div>' +
+              '</div>' +
+              '<p><strong>' + designs.length + '</strong> certificate design' + (designs.length === 1 ? '' : 's') + ' ready to use — ' +
+                (designs.length - customCount) + ' built-in presets and ' + customCount + ' custom. Open any design on the canvas to make it yours, duplicate a preset, or send one straight to bulk award generation.</p>' +
               '<div class="xcs-gallery-stats">' +
                 '<span class="xcs-pill">' + icon('fa-swatchbook') + ' <strong>' + designs.length + '</strong> saved</span>' +
                 '<span class="xcs-pill">' + icon('fa-gem') + ' <strong>' + (designs.length - customCount) + '</strong> presets</span>' +
@@ -6019,12 +7006,14 @@
             '</div>' +
             '<div class="xcs-gallery-controls">' +
               '<div class="xw-search xcs-gallery-search"><span class="xw-search-ico">' + icon('fa-magnifying-glass') + '</span>' +
-                '<input class="xw-input" type="search" data-cs-design-q placeholder="Search designs…" value="' + esc(state.designQuery || '') + '" aria-label="Search designs"></div>' +
-              (canEdit() ? '<button type="button" class="xw-btn" data-cs-new-design>' + icon('fa-plus') + ' New blank design</button>' : '') +
+                '<input class="xw-input" type="search" data-cs-design-q placeholder="Search ' + designs.length + ' designs…" value="' + esc(state.designQuery || '') + '" aria-label="Search designs"></div>' +
+              (canEdit() ? '<button type="button" class="xw-btn" data-cs-new-design>' + icon('fa-plus') + ' New blank design</button>' +
+                '<input type="file" accept="image/png,image/jpeg,image/webp" data-cs-upload-library hidden>' +
+                '<button type="button" class="xw-btn ghost" data-cs-library-upload>' + icon('fa-file-arrow-up') + ' Upload &amp; design</button>' : '') +
             '</div>' +
           '</div>' +
           '<div class="xcs-gallery-bar"><span class="xw-muted xw-small" data-cs-design-count></span>' +
-            '<span class="xw-muted xw-small">' + icon('fa-circle-info') + ' Built-in presets are read-only — duplicate one to make it yours. A super admin can pin any design as the default template.</span></div>' +
+            '<span class="xw-muted xw-small">' + icon('fa-circle-info') + ' Built-in presets stay read-only — duplicate one to make it yours. A super admin can pin any design as the default template.</span></div>' +
           '<div class="xcs-gallery-grid" data-cs-design-grid></div>' +
         '</div>';
       paintDesignCards();
@@ -6262,12 +7251,13 @@
           if (start && !gen.reason && gen._groupChanged) { /* keep reason user-authored */ }
           paintGenGroup();
           paintGenPeople();
+          paintChrome();
         }).catch(function (err) {
           if (req !== gen._req) return;
           gen.loading = false;
           gen.recipients = [];
-          toast(errorText(err), 'error');
           paintGenPeople();
+          XW.errorModal(err, { title: 'Profiles could not load' });
         });
     }
     function renderGenerate() {
@@ -6469,8 +7459,8 @@
         var dl = q('[data-cs-certdl]', handle.overlay);
         if (dl) dl.onclick = function () { downloadCert(cert, dl); };
       }).catch(function (err) {
-        var wrap = q('.xcs-pdfwrap', handle.body);
-        if (wrap) wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') + '</span><strong>Preview failed</strong><span>' + esc(errorText(err)) + '</span></div>';
+        try { handle.close(); } catch (e) {}
+        XW.errorModal(err, { title: 'Certificate preview could not be generated' });
       }).then(function () { XW.setBusy(btn, false); });
     }
     function downloadCert(cert, btn) {
@@ -6724,8 +7714,8 @@
       }).catch(function (err) {
         if (req !== ver._req) return;
         ver.loading = false;
-        toast(errorText(err), 'error');
         paintVerify();
+        XW.errorModal(err, { title: 'Certificates could not load' });
       });
     }
     function applyCertUpdates(results) {
@@ -6765,8 +7755,7 @@
         subtitle: 'The decision is recorded in the audit log and recipients are notified.',
         body: '<div class="xcs-form"><p class="xcs-modal-copy">' + esc(copy) + '</p>' +
           '<div class="xw-field"><label for="xcsNote">Note <span class="xw-muted">(optional)</span></label>' +
-          '<textarea class="xw-textarea" id="xcsNote" rows="3" maxlength="1000" placeholder="' + (decision === 'reject' ? 'Reason for declining…' : decision === 'revoke' ? 'Reason for revoking…' : 'Internal verification note…') + '"></textarea></div>' +
-          '<div class="xw-alert" data-modal-error hidden></div></div>',
+          '<textarea class="xw-textarea" id="xcsNote" rows="3" maxlength="1000" placeholder="' + (decision === 'reject' ? 'Reason for declining…' : decision === 'revoke' ? 'Reason for revoking…' : 'Internal verification note…') + '"></textarea></div></div>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
           '<button type="button" class="xw-btn' + (decision === 'approve' ? ' xcs-approve-btn' : ' danger-solid') + '" data-cs-ver-go>' +
           icon(decision === 'approve' ? 'fa-check' : 'fa-triangle-exclamation') + ' ' + (decision === 'approve' ? 'Approve' : decision === 'reject' ? 'Reject' : 'Revoke') + '</button>'
@@ -6783,8 +7772,7 @@
             paintVerify();
             toast((decision === 'approve' ? 'Approved: ' : decision === 'reject' ? 'Rejected: ' : 'Revoked: ') + skippedSummary(data), data.updated ? 'success' : 'warn');
           }).catch(function (err) {
-            var box = q('[data-modal-error]', handle.overlay);
-            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+            modalError(handle, XW.friendlyErrorText(err));
           }).then(function () { XW.setBusy(go, false); });
       });
     }
@@ -6798,8 +7786,7 @@
       var handle = XW.openModal({
         title: verb + ' ' + ids.length + ' certificate' + (ids.length === 1 ? '' : 's'),
         subtitle: published ? 'ICT Officer publishing' : 'Remove from public showcase',
-        body: '<div class="xcs-form"><p class="xcs-modal-copy">' + esc(copy) + '</p>' +
-          '<div class="xw-alert" data-modal-error hidden></div></div>',
+        body: '<div class="xcs-form"><p class="xcs-modal-copy">' + esc(copy) + '</p></div>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
           '<button type="button" class="xw-btn' + (published ? ' gold' : '') + '" data-cs-pub-go>' + icon(published ? 'fa-bullhorn' : 'fa-eye-slash') + ' ' + verb + '</button>'
       });
@@ -6814,8 +7801,7 @@
             paintVerify();
             toast(verb + 'ed: ' + skippedSummary(data), data.updated ? 'success' : 'warn');
           }).catch(function (err) {
-            var box = q('[data-modal-error]', handle.overlay);
-            box.hidden = false; box.innerHTML = icon('fa-triangle-exclamation') + '<span>' + esc(errorText(err)) + '</span>';
+            modalError(handle, XW.friendlyErrorText(err));
           }).then(function () { XW.setBusy(go, false); });
       });
     }
@@ -6881,10 +7867,13 @@
         modeLabel.textContent = txt;
       }
       paintHeadActions();
+      var barActs = q('[data-cs-bar-actions]', body);
+      if (barActs) barActs.innerHTML = barActionsHtml();
     }
     function chooseSection(section) {
       if (!SECTIONS.some(function (s) { return s.value === section; })) section = 'canvas';
       state.section = section;
+      syncEditingMode(false);
       setQuery({ section: section === 'canvas' ? null : section });
       try { window.scrollTo(0, 0); } catch (e) {}
       paintChrome();
@@ -7049,6 +8038,11 @@
       if ((el = e.target.closest('[data-cs-default-design]'))) { handleDesignAction('default', el.getAttribute('data-cs-default-design')); return; }
       if ((el = e.target.closest('[data-cs-del-design]'))) { handleDesignAction('del', el.getAttribute('data-cs-del-design')); return; }
       if ((el = e.target.closest('[data-cs-new-design]'))) { newDesignFromScratch(); return; }
+      if ((el = e.target.closest('[data-cs-library-upload]'))) {
+        var uf = q('[data-cs-upload-library]', body);
+        if (uf) uf.click();
+        return;
+      }
       if ((el = e.target.closest('[data-cs-design-clear]'))) {
         state.designQuery = '';
         var dq = q('[data-cs-design-q]', body);
@@ -7182,6 +8176,16 @@
     }
     function onBodyChange(e) {
       var el = e.target;
+      if (el.hasAttribute && el.hasAttribute('data-cs-upload-library')) {
+        var libFile = el.files && el.files[0];
+        el.value = '';
+        if (libFile) {
+          if (!canEdit()) { toast('You do not have permission to create designs.', 'warn'); return; }
+          newDesignFromScratch();
+          handleUpload(libFile, true);
+        }
+        return;
+      }
       if (el.hasAttribute && el.hasAttribute('data-gen-person')) {
         var gen = currentGen();
         var id = Number(el.getAttribute('data-gen-person'));
@@ -7300,8 +8304,9 @@
         chooseSection(state.section);
       }).catch(function (err) {
         body.innerHTML = '<div class="xcs-boot-error"><span class="xcs-boot-ico">' + icon('fa-lock') + '</span>' +
-          '<h3>Could not open the Certificate Studio</h3><p>' + esc(errorText(err)) + '</p>' +
+          '<h3>Could not open the Certificate Studio</h3><p>We could not load your designs right now. Check your connection and try again.</p>' +
           '<button type="button" class="xw-btn" data-cert-retry>' + icon('fa-rotate-right') + ' Try again</button></div>';
+        XW.errorModal(err, { title: 'Could not open the Certificate Studio', autoDismiss: 0 });
       });
     }
 

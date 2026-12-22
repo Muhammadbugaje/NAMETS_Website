@@ -664,6 +664,7 @@ export function Gallery() {
                   </span>
                 </button>
                 <span className="album-card-body">
+                  {g.category_label && <span className="album-card-cat">{g.category_label}</span>}
                   <strong>{g.title}</strong>
                   <span>{g.date || ''} · {total} photo{total === 1 ? '' : 's'}</span>
                   <span className="album-card-actions">
@@ -763,7 +764,7 @@ export function GalleryDetail() {
 
   return (<>
     <div className="gallery-detail-page">
-      <PageHero badge="Gallery Album" title={album.title}
+      <PageHero badge={album.category_label || 'Gallery Album'} title={album.title}
                 subtitle={album.description || 'Photos from this NAMETS moment.'} />
       <div className="btn-row" style={{ margin: '4px 0 22px' }}>
         <Link to="/gallery" className="btn btn-secondary btn-sm">← All albums</Link>

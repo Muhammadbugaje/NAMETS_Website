@@ -53,6 +53,6 @@ def homepage(request):
         'active_developers':  get_cached('hp_developers', lambda: get_active_developers()[:3], 60*10),
         'active_campaigns':   get_cached('hp_campaigns',  lambda: get_active_donation_campaigns()[:2], 60*5),
         'recent_gallery_images': get_cached(
-            'hp_gallery', lambda: get_recent_gallery_images(6), 60*10),
+            'hp_gallery_v2', lambda: get_recent_gallery_images(6), 60*10),
     }
     return render(request, 'core/homepage.html', context)

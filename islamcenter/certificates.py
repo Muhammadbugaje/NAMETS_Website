@@ -66,9 +66,99 @@ OFFICE_ROLES = {
 # ---------------------------------------------------------------------------
 # Design schema / defaults
 # ---------------------------------------------------------------------------
+LANGUAGES = {
+    'en': 'English',
+    'ar': 'العربية · Arabic',
+    'fr': 'Français · French',
+    'ha': 'Hausa',
+    'yo': 'Yorùbá',
+    'ig': 'Igbo',
+}
+# Built-in label translations applied when a design's language is switched.
+# Designers can override any of them through the studio (stored in config).
+DESIGN_TRANSLATIONS = {
+    'ar': {
+        'title': 'شهادة تقدير',
+        'subtitle': 'مركز نمتس التعليمي',
+        'certifies_label': 'يشهد هذا بأن',
+        'presented_label': 'قد أتم بنجاح',
+        'award_label': 'تقديرًا لـ',
+        'body_template': ('تشهد هذه الشهادة بأن {name} قد أتم بنجاح {level_title} '
+                          'في مركز نمتس التعليمي، وتُمنح بتاريخ {date} تقديرًا لجهوده في التعلّم.'),
+        'footer_text': 'الرابطة الوطنية لطلاب الهندسة والتكنولوجيا المسلمين',
+        'footer_note': ('تشهد هذه الشهادة بإتمام الدورة فقط ولا تدّعي أي سلطة دينية.'),
+        'wakeel_title': 'الوكيل',
+        'secretary_general_title': 'الأمين العام',
+    },
+    'fr': {
+        'title': 'Certificat de réussite',
+        'subtitle': 'NAMETS · PÔLE D’ÉTUDE',
+        'certifies_label': 'Ce certificat atteste que',
+        'presented_label': 'a complété avec succès',
+        'award_label': 'en reconnaissance de',
+        'body_template': ('Ce certificat atteste que {name} a complété avec succès '
+                          '{level_title} au sein du NAMETS Study Hub, décerné le {date} '
+                          'en reconnaissance de son engagement.'),
+        'footer_text': ('Association nationale des étudiants musulmans en ingénierie '
+                        'et technologie'),
+        'footer_note': ('Ce certificat confirme uniquement la réussite de la formation '
+                        'et ne revendique aucune autorité religieuse.'),
+        'wakeel_title': 'Wakeel',
+        'secretary_general_title': 'Secrétaire général',
+    },
+    'ha': {
+        'title': 'Takardar Shaida ta Nasara',
+        'subtitle': 'CIBIYAR KARATUN NAMETS',
+        'certifies_label': 'Wannan takardar shaida tana tabbatar da cewa',
+        'presented_label': 'ya kammala cikin nasara',
+        'award_label': 'don girmamawa ga',
+        'body_template': ('Wannan takardar tana tabbatar da cewa {name} ya kammala '
+                          '{level_title} a Cibiyar Karatun NAMETS, an ba da ita a ranar '
+                          '{date} don jajircewarsa.'),
+        'footer_text': 'Ƙungiyar Ƙasa ta Daliban Injiniya da Fasaha Musulmi',
+        'footer_note': ('Wannan takardar tana tabbatar da kammala karatun ne kawai, '
+                        'ba ta da wata ikon addini.'),
+        'wakeel_title': 'Wakili',
+        'secretary_general_title': 'Sakatare-Janar',
+    },
+    'yo': {
+        'title': 'Ẹri-ẹ̀rí Àṣeyọrí',
+        'subtitle': 'ILÉ-ÌKẸ́KỌ̀Ọ́ NAMETS',
+        'certifies_label': 'Ẹri-ẹ̀rí yìí jẹ́rìí pé',
+        'presented_label': 'ti parí ní àṣeyọrí',
+        'award_label': 'fún ìdánimọ̀ fún',
+        'body_template': ('Ẹri-ẹ̀rí yìí jẹ́rìí pé {name} ti parí {level_title} ní '
+                          'Ilé-ìkẹ́kọ̀ọ́ NAMETS, a fún un ní ọjọ́ {date} fún ìtara ẹ̀kọ́.'),
+        'footer_text': 'Ẹgbẹ́ Orílẹ̀-èdè àwọn ọmọlẹ́yìn Ẹ̀kọ́ Imọ̀-ẹ̀rọ Musulumi',
+        'footer_note': ('Ẹri-ẹ̀rí yìí jẹ́ ìmúdájú ìparí ẹ̀kọ́ nìkan, kò sì ṣe àṣojú '
+                        'àṣẹ ẹ̀sìn.'),
+        'wakeel_title': 'Wakili',
+        'secretary_general_title': 'Akọ̀wé Gbogbogbò',
+    },
+    'ig': {
+        'title': 'Asambodo Mmezu',
+        'subtitle': 'NAMETS STUDY HUB',
+        'certifies_label': 'Asambodo a na-egosi na',
+        'presented_label': 'mezuru nke ọma',
+        'award_label': 'n’ụtụrụ aka maka',
+        'body_template': ('Asambodo a na-egosi na {name} mezuru {level_title} na '
+                          'NAMETS Study Hub, enyere ya na {date} iji kwanyere mbọ ya ùgwù.'),
+        'footer_text': 'Mba Ndị Mmụta Injinịa na Nkà na Ụzụ Alakụba',
+        'footer_note': ('Asambodo a na-egosipụta naanị na e mechara ọmụmụ, ọ naghị '
+                        'ekwu maka ikike okpukperechi.'),
+        'wakeel_title': 'Onye nnọchi anya',
+        'secretary_general_title': 'Odeakwụkwọ Ukwu',
+    },
+}
+
 DEFAULT_DESIGN = {
     'version': 1,
     'template': 'classic',               # preset id from CERTIFICATE_TEMPLATES
+    'language': 'en',                    # see LANGUAGES
+    'translations': {},                  # optional per-language label overrides
+    'title_font': 'display',             # see canvas.FONTS
+    'body_font': 'serif',                # see canvas.FONTS
+    'seal_style': 'classic',             # classic | rosette | laurel
     'orientation': 'landscape',          # landscape | portrait
     'paper_color': '#fbf7ec',
     'ink_color': '#17352b',
@@ -105,12 +195,20 @@ DEFAULT_DESIGN = {
     'footer_note': ('This certificate confirms course completion only and '
                     'makes no claim to religious authority.'),
 }
+LOCALIZED_FIELDS = (
+    'title', 'subtitle', 'certifies_label', 'presented_label', 'award_label',
+    'body_template', 'footer_text', 'footer_note', 'wakeel_title',
+    'secretary_general_title', 'arabic_bismillah', 'arabic_line',
+)
 
 DESIGN_ENUMS = {
     'template': {
         'classic', 'royal_navy', 'desert_gold', 'midnight_gold', 'sage_minimal',
         'maroon_gold', 'sapphire_modern', 'rose_ivory', 'amber_geometric',
         'portrait_honours',
+        'girih_emerald', 'medallion_navy', 'manuscript_sepia', 'dark_emerald',
+        'mosque_cream', 'lantern_border', 'calligraphy_band', 'geometric_arch',
+        'ribbon_seal', 'indigo_motif', 'sage_dual', 'sky_friendly',
     },
     'orientation': {'landscape', 'portrait'},
     'border_style': {
@@ -122,6 +220,10 @@ DESIGN_ENUMS = {
     'watermark_position': {'none', 'left', 'right', 'top-center', 'center'},
     'watermark_asset': {'logo', 'mssn', 'watermark'},
     'signature_style': {'line', 'underline'},
+    'language': set(LANGUAGES),
+    'title_font': {'serif', 'sans', 'display', 'arabic', 'modern', 'editorial', 'roman', 'script'},
+    'body_font': {'serif', 'sans', 'display', 'arabic', 'modern', 'editorial', 'roman', 'script'},
+    'seal_style': {'classic', 'rosette', 'laurel'},
 }
 DESIGN_INTS = {'watermark_size'}
 DESIGN_COLORS = {
@@ -266,8 +368,7 @@ CERTIFICATE_TEMPLATES = [
             'certifies_label': 'This is to certify that',
             'presented_label': 'has attained proficiency in',
             'body_template': ('{name} has completed {level_title} of the NAMETS Study Hub '
-                              'with a result of {score}, issued under certificate {number} '
-                              'on {date}.'),
+                              'with a result of {score}, issued on {date}.'),
         },
     },
     {
@@ -318,6 +419,206 @@ CERTIFICATE_TEMPLATES = [
             'body_template': ('{name} has successfully completed {level_title} of the '
                               'NAMETS Study Hub and is awarded this certificate on {date} '
                               'in recognition of sincere effort and achievement.'),
+        },
+    },
+    {
+        'id': 'girih_emerald',
+        'name': 'Girih Star Emerald',
+        'description': 'Emerald and gold geometric frame with four girih-style corner stars and a rosette seal.',
+        'design': {
+            'paper_color': '#f3f8f4', 'ink_color': '#123326', 'muted_color': '#516558',
+            'accent_color': '#0b5d3b', 'gold_color': '#c29a3a', 'border_style': 'geometric',
+            'title_font': 'display', 'body_font': 'serif', 'seal_style': 'rosette',
+            'logo_position': 'top-center', 'mssn_logo': 'none',
+            'title': 'Certificate of Achievement',
+            'subtitle': 'NAMETS STUDY HUB · GIRIH EDITION',
+            'body_template': ('This certifies that {name} has completed {level_title} '
+                              'of the NAMETS Study Hub with distinction on {date}.'),
+        },
+    },
+    {
+        'id': 'medallion_navy',
+        'name': 'Navy Medallion',
+        'description': 'Deep navy medallion laurel frame with classic Roman titling and antique gold.',
+        'design': {
+            'paper_color': '#f6f4ec', 'ink_color': '#14213d', 'muted_color': '#4f5a73',
+            'accent_color': '#16325c', 'gold_color': '#c8a24a', 'border_style': 'laurel',
+            'title_font': 'roman', 'body_font': 'serif', 'seal_style': 'rosette',
+            'logo_position': 'top-center', 'mssn_logo': 'none',
+            'title': 'Certificate of Distinction',
+            'subtitle': 'NAMETS STUDY HUB · DISTINCTION',
+            'certifies_label': 'Be it known that',
+            'presented_label': 'has attained distinction in',
+            'body_template': ('{name} is awarded this certificate of distinction for '
+                              'completing {level_title} at the NAMETS Study Hub on {date}.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'manuscript_sepia',
+        'name': 'Manuscript Sepia',
+        'description': 'Warm parchment, sepia ink and an ornate frame inspired by classical manuscripts.',
+        'design': {
+            'paper_color': '#f6eddb', 'ink_color': '#3f2d1e', 'muted_color': '#6d5a43',
+            'accent_color': '#6b4226', 'gold_color': '#a67c3d', 'border_style': 'ornate',
+            'title_font': 'serif', 'body_font': 'editorial', 'seal_style': 'classic',
+            'logo_position': 'top-left', 'mssn_logo': 'beside',
+            'title': 'Certificate of Scholarship',
+            'subtitle': 'NAMETS STUDY HUB · MANUSCRIPT SERIES',
+            'certifies_label': 'Know all people by these presents that',
+            'presented_label': 'has faithfully pursued',
+            'body_template': ('{name} has completed {level_title} of the NAMETS Study Hub '
+                              'with dedication and scholarly commitment on {date}.'),
+        },
+    },
+    {
+        'id': 'dark_emerald',
+        'name': 'Dark Emerald Luxe',
+        'description': 'Dark emerald paper, luminous gold art-deco frame and a luminous central watermark.',
+        'design': {
+            'paper_color': '#0d2a22', 'ink_color': '#f4e8c8', 'muted_color': '#c3b691',
+            'accent_color': '#d8b45a', 'gold_color': '#efd68c', 'border_style': 'art_deco',
+            'title_font': 'display', 'body_font': 'serif', 'seal_style': 'rosette',
+            'logo_position': 'top-center', 'watermark_position': 'center',
+            'watermark_asset': 'watermark', 'watermark_size': 360,
+            'title': 'Certificate of Excellence',
+            'subtitle': 'NAMETS STUDY HUB · EMERALD LUXE',
+            'certifies_label': 'Be it known that',
+            'body_template': ('{name} has successfully completed {level_title} of the '
+                              'NAMETS Study Hub and is awarded this certificate on {date}.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'mosque_cream',
+        'name': 'Cream Mosque Arch',
+        'description': 'Cream paper with arabesque frame, paired NAMETS + MSSN crests and gold accents.',
+        'design': {
+            'paper_color': '#fdf7e8', 'ink_color': '#23352a', 'muted_color': '#5b6b5e',
+            'accent_color': '#145c3c', 'gold_color': '#c39a3d', 'border_style': 'arabesque',
+            'title_font': 'display', 'body_font': 'serif', 'seal_style': 'classic',
+            'logo_position': 'top-center', 'mssn_logo': 'beside',
+            'title': 'Certificate of Achievement',
+            'subtitle': 'NAMETS STUDY HUB · MOSQUE ARCH',
+            'body_template': ('This certifies that {name} has completed {level_title} of '
+                              'the NAMETS Study Hub on {date} with a result of {score}.'),
+        },
+    },
+    {
+        'id': 'lantern_border',
+        'name': 'Lantern Border Portrait',
+        'description': 'Portrait emerald-and-gold double-rule certificate with rosette seal and lantern rhythm.',
+        'design': {
+            'orientation': 'portrait', 'paper_color': '#fff8e6',
+            'ink_color': '#233026', 'muted_color': '#626e5e',
+            'accent_color': '#0f5235', 'gold_color': '#d6a83c', 'border_style': 'double',
+            'title_font': 'display', 'body_font': 'modern', 'seal_style': 'rosette',
+            'logo_position': 'top-center', 'mssn_logo': 'top-right',
+            'title': 'Certificate of Merit',
+            'subtitle': 'NAMETS STUDY HUB · LANTERN EDITION',
+            'certifies_label': 'This certificate is awarded to',
+            'presented_label': 'in recognition of completion of',
+            'body_template': ('{name} has completed {level_title} of the NAMETS Study Hub '
+                              'on {date}, awarded with merit and distinction.'),
+        },
+    },
+    {
+        'id': 'calligraphy_band',
+        'name': 'Calligraphy Band',
+        'description': 'Navy editorial bands, Roman display lettering and warm Lora body copy.',
+        'design': {
+            'paper_color': '#f8f2e4', 'ink_color': '#17233d', 'muted_color': '#525d75',
+            'accent_color': '#14284b', 'gold_color': '#caa24c', 'border_style': 'editorial',
+            'title_font': 'roman', 'body_font': 'editorial', 'seal_style': 'classic',
+            'logo_position': 'top-left', 'mssn_logo': 'none',
+            'title': 'Certificate of Proficiency',
+            'subtitle': 'NAMETS STUDY HUB · CALLIGRAPHY SERIES',
+            'certifies_label': 'This is to certify that',
+            'presented_label': 'has demonstrated proficiency in',
+            'body_template': ('{name} has completed {level_title} of the NAMETS Study Hub '
+                              'with a result of {score}, issued on {date}.'),
+        },
+    },
+    {
+        'id': 'geometric_arch',
+        'name': 'Emerald Geometric Portrait',
+        'description': 'Portrait geometric emerald frame with a paired crest lockup and classic seal.',
+        'design': {
+            'orientation': 'portrait', 'paper_color': '#f9f5e9',
+            'ink_color': '#1d3027', 'muted_color': '#5a6b60',
+            'accent_color': '#0e5a3c', 'gold_color': '#c7a041', 'border_style': 'geometric',
+            'title_font': 'display', 'body_font': 'serif', 'seal_style': 'classic',
+            'logo_position': 'top-center', 'mssn_logo': 'beside',
+            'title': 'Certificate of Completion',
+            'subtitle': 'NAMETS STUDY HUB · PORTRAIT GEOMETRIC',
+            'body_template': ('{name} completed all requirements of {level_title} in the '
+                              'NAMETS Study Hub on {date}.'),
+        },
+    },
+    {
+        'id': 'ribbon_seal',
+        'name': 'Maroon Ribbon Seal',
+        'description': 'Parchment certificate with burgundy ornate frame, Lora body and rosette seal.',
+        'design': {
+            'paper_color': '#f7efdd', 'ink_color': '#3c2630', 'muted_color': '#6e5b60',
+            'accent_color': '#7a2030', 'gold_color': '#b88a39', 'border_style': 'ornate',
+            'title_font': 'display', 'body_font': 'editorial', 'seal_style': 'rosette',
+            'logo_position': 'top-left', 'mssn_logo': 'side-right',
+            'title': 'Certificate of Honour',
+            'subtitle': 'NAMETS STUDY HUB · RIBBON SEAL',
+            'certifies_label': 'Presented in recognition to',
+            'presented_label': 'for distinguished completion of',
+            'body_template': ('{name} is awarded this certificate of honour for completing '
+                              '{level_title} of the NAMETS Study Hub on {date}.'),
+            'signature_style': 'underline',
+        },
+    },
+    {
+        'id': 'indigo_motif',
+        'name': 'Indigo Nigerian Motif',
+        'description': 'Indigo geometric frame with gold adire-inspired geometry and a laurel seal.',
+        'design': {
+            'paper_color': '#f5f3ea', 'ink_color': '#1c2244', 'muted_color': '#575d7a',
+            'accent_color': '#1e2a5a', 'gold_color': '#cfa53f', 'border_style': 'geometric',
+            'title_font': 'display', 'body_font': 'modern', 'seal_style': 'laurel',
+            'logo_position': 'top-center', 'mssn_logo': 'top-right',
+            'title': 'Certificate of Recognition',
+            'subtitle': 'NAMETS STUDY HUB · INDIGO MOTIF',
+            'body_template': ('This certificate recognises {name} for completing '
+                              '{level_title} at the NAMETS Study Hub on {date}.'),
+        },
+    },
+    {
+        'id': 'sage_dual',
+        'name': 'Sage Dual Crest',
+        'description': 'Quiet sage minimal border, dual top crests and clean modern typography.',
+        'design': {
+            'paper_color': '#eef3ea', 'ink_color': '#2c3a33', 'muted_color': '#5c6b62',
+            'accent_color': '#3f6b52', 'gold_color': '#b59a5e', 'border_style': 'minimal',
+            'title_font': 'modern', 'body_font': 'modern', 'seal_style': 'classic',
+            'logo_position': 'top-left', 'mssn_logo': 'top-right',
+            'title': 'Certificate of Participation',
+            'subtitle': 'NAMETS STUDY HUB · SAGE EDITION',
+            'certifies_label': 'Awarded to',
+            'presented_label': 'for participating in',
+            'body_template': ('{name} completed {level_title} with the NAMETS Study Hub '
+                              'on {date}.'),
+        },
+    },
+    {
+        'id': 'sky_friendly',
+        'name': 'Friendly Sky',
+        'description': 'Airy sky-blue double-rule frame with modern display type and soft crest watermark.',
+        'design': {
+            'paper_color': '#f7fbff', 'ink_color': '#18324a', 'muted_color': '#506a82',
+            'accent_color': '#2b6cb0', 'gold_color': '#d2a84a', 'border_style': 'double',
+            'title_font': 'modern', 'body_font': 'sans', 'seal_style': 'classic',
+            'logo_position': 'top-center', 'mssn_logo': 'none',
+            'watermark_position': 'right', 'watermark_asset': 'mssn', 'watermark_size': 300,
+            'title': 'Certificate of Participation',
+            'subtitle': 'NAMETS STUDY HUB · SKY EDITION',
+            'body_template': ('This certificate is presented to {name} for successfully '
+                              'completing {level_title} on {date}.'),
         },
     },
 ]
@@ -386,6 +687,48 @@ def validate_design(raw):
         if key not in raw:
             continue
         val = raw.get(key)
+        if key == 'translations':
+            if val is None:
+                cleaned['translations'] = {}
+                continue
+            if not isinstance(val, dict):
+                errors['translations'] = 'Translations must be a language map.'
+                continue
+            out_trans = {}
+            for lang, fields in val.items():
+                lang_key = str(lang or '').strip()
+                if lang_key not in LANGUAGES:
+                    errors['translations'] = 'Choose a supported translation language.'
+                    continue
+                if not isinstance(fields, dict):
+                    errors['translations.' + lang_key] = 'Translation fields must be an object.'
+                    continue
+                clean_fields = {}
+                for fname, fval in fields.items():
+                    if fname not in LOCALIZED_FIELDS:
+                        errors['translations.' + lang_key + '.' + str(fname)] = (
+                            'Choose a translatable label field.')
+                        continue
+                    limit = DESIGN_TEXT_LIMITS.get(fname, 200)
+                    ftext = str(fval if fval is not None else '').strip()
+                    if len(ftext) > limit:
+                        errors['translations.' + lang_key + '.' + fname] = (
+                            f'Keep this under {limit} characters.')
+                    elif fname == 'body_template':
+                        err = _template_error(ftext) if ftext else None
+                        if err:
+                            errors['translations.' + lang_key + '.' + fname] = err
+                        else:
+                            clean_fields[fname] = ftext
+                    elif fname in ('title', 'subtitle', 'wakeel_title',
+                                   'secretary_general_title') and not ftext:
+                        errors['translations.' + lang_key + '.' + fname] = (
+                            'This field cannot be blank.')
+                    else:
+                        clean_fields[fname] = ftext
+                out_trans[lang_key] = clean_fields
+            cleaned['translations'] = out_trans
+            continue
         if key in DESIGN_COLORS:
             text = str(val or '').strip()
             if not _HEX_COLOR.match(text):
@@ -442,6 +785,64 @@ def validate_design(raw):
             cleaned['version'] = 2
     cleaned['version'] = 2 if cleaned.get('canvas') else 1
     return cleaned, errors
+
+
+def translatable_english_fields():
+    """English preset/default wording that built-in translations may replace."""
+    english = {field: {DEFAULT_DESIGN.get(field, '')} for field in LOCALIZED_FIELDS}
+    for preset in CERTIFICATE_TEMPLATES:
+        pdesign = preset.get('design') or {}
+        for field in LOCALIZED_FIELDS:
+            if pdesign.get(field) is not None:
+                english[field].add(pdesign.get(field))
+    # Generic award titles (e.g. “Certificate of Appreciation”) are English
+    # wording too, so built-in translations should replace them unless the
+    # designer typed a custom title or a translation override.
+    english['title'].update(value for value in AWARD_CATEGORIES.values() if value)
+    return {field: sorted(v for v in values if v) for field, values in english.items()}
+
+
+def localized_design(design, *, award=False):
+    """Return a copy with the selected language's labels applied.
+
+    Stored fields stay authoritative once a designer edits them; built-in
+    translations fill in any field that still carries English preset/default
+    wording. Explicit ``translations[language]`` values always win.
+    """
+    base = dict(design or {})
+    lang = str(base.get('language') or 'en').strip()
+    if lang == 'en' or lang not in LANGUAGES:
+        return base
+    built = DESIGN_TRANSLATIONS.get(lang) or {}
+    if not built:
+        return base
+    raw_all = base.get('translations')
+    explicit = (raw_all.get(lang) if isinstance(raw_all, dict) and
+                isinstance(raw_all.get(lang), dict) else {})
+    english = {field: set(values) for field, values in translatable_english_fields().items()}
+    for field in LOCALIZED_FIELDS:
+        if field == 'award_label':
+            if not award:
+                continue
+            if explicit.get('award_label'):
+                base['presented_label'] = explicit['award_label']
+            elif built.get('award_label'):
+                current_presented = str(base.get('presented_label') or '').strip()
+                if (not current_presented or
+                        current_presented in english.get('presented_label', set()) or
+                        current_presented == built.get('presented_label')):
+                    base['presented_label'] = built['award_label']
+            continue
+        if explicit.get(field):
+            base[field] = explicit[field]
+            continue
+        value = built.get(field)
+        if value is None:
+            continue
+        current = str(base.get(field) or '').strip()
+        if not current or current in english.get(field, set()) or current == value:
+            base[field] = value
+    return base
 
 
 def get_active_design():
@@ -1077,6 +1478,8 @@ def build_signatories_preview():
 
 def build_design_snapshot(cert):
     design = design_for_certificate(cert)
+    award_fields_preview = award_fields(cert, design)
+    design = localized_design(design, award=bool(award_fields_preview.get('category')))
     approvals = _latest_approvals(cert)
     signatories = {}
     preview = build_signatories_preview() if (
@@ -1437,6 +1840,7 @@ def certificate_context(cert_or_snapshot, *, preview=False):
     # Preview / pending certificate — build live context.
     design = design_for_certificate(cert)
     award = award_fields(cert, design)
+    design = localized_design(design, award=bool(award.get('category')))
     learner = recipient_snapshot(cert)
     learner['id'] = cert.user_id
     level = certificate_level(cert)

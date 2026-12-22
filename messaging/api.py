@@ -8,12 +8,13 @@ import json
 from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, F, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponse
 from django.utils import timezone
 from ninja import Router
 
+from accounts.models import OfficeAssignment
 from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 from ninja.security import django_auth
 
@@ -51,11 +52,26 @@ def _can_use(user):
     return bool(user and getattr(user, 'is_authenticated', False) and getattr(user, 'is_active', True))
 
 
+def _office_prefetch():
+    """Prefetch active office assignments in one query instead of N+1."""
+    return Prefetch(
+        'office_assignments',
+        queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+        to_attr='active_office_assignments',
+    )
+
+
+def _office_labels(user):
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is None:
+        rows = list(user.office_assignments.filter(is_active=True).select_related('office'))
+    return [a.display_label or a.office.name for a in rows]
+
+
 def _user_brief(user):
-    offices = [
-        a.display_label or a.office.name
-        for a in user.office_assignments.filter(is_active=True).select_related('office')
-    ]
+    if not user:
+        return None
+    offices = _office_labels(user)
     name = (user.get_full_name() or '').strip() or user.email
     initials = ''.join(w[0] for w in name.split()[:2]).upper() or '?'
     return {
@@ -97,6 +113,27 @@ def _membership(thread, user):
     return ConversationParticipant.objects.filter(conversation=thread, user=user).first()
 
 
+def _unread_annotation_filter(user):
+    return (
+        Q(conversation__messages__sender_id__isnull=False)
+        & ~Q(conversation__messages__sender_id=user.pk)
+        & (Q(last_read_at__isnull=True) |
+           Q(conversation__messages__created_at__gt=F('last_read_at')))
+    )
+
+
+def _unread_map(user, thread_ids):
+    """One aggregate query for every thread's unread count."""
+    if not thread_ids:
+        return {}
+    rows = (ConversationParticipant.objects
+            .filter(user=user, conversation_id__in=thread_ids)
+            .annotate(unread_total=Count(
+                'conversation__messages', filter=_unread_annotation_filter(user)))
+            .values_list('conversation_id', 'unread_total'))
+    return {cid: int(total or 0) for cid, total in rows}
+
+
 def _unread_for(thread, user):
     member = _membership(thread, user)
     if not member:
@@ -107,29 +144,64 @@ def _unread_for(thread, user):
     return qs.count()
 
 
-def _serialize_thread(thread, user, members=None):
-    parts = list(members if members is not None else
-                 thread.participants.select_related('user').all())
+def _threads_with_relations(queryset):
+    participant_qs = (ConversationParticipant.objects.select_related('user')
+                      .prefetch_related(Prefetch(
+                          'user__office_assignments',
+                          queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+                          to_attr='active_office_assignments')))
+    return queryset.prefetch_related(Prefetch('participants', queryset=participant_qs))
+
+
+def _latest_messages(threads):
+    """Fetch every thread's latest message in one query."""
+    last_msg_id = Subquery(
+        Message.objects.filter(conversation_id=OuterRef('pk'))
+        .order_by('-created_at', '-id').values('id')[:1])
+    ids = []
+    for thread in threads:
+        mid = getattr(thread, 'last_msg_id', None)
+        if mid:
+            ids.append(mid)
+    if not ids:
+        return {}
+    rows = (Message.objects.filter(pk__in=ids).select_related('sender')
+            .prefetch_related('attachments', Prefetch(
+                'sender__office_assignments',
+                queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+                to_attr='active_office_assignments')))
+    return {m.pk: m for m in rows}
+
+
+def _serialize_thread(thread, user, members=None, last=None, unread=None):
+    parts = list(members if members is not None else thread.participants.all())
     users = [p.user for p in parts]
+    # Users reached through select_related don't carry prefetched office attrs.
+    for u in users:
+        if not hasattr(u, 'active_office_assignments'):
+            u.active_office_assignments = list(
+                u.office_assignments.filter(is_active=True).select_related('office'))
     others = [u for u in users if u.pk != user.pk]
     if thread.kind == Conversation.KIND_DIRECT and others:
         title = (others[0].get_full_name() or '').strip() or others[0].email
-        small = ', '.join([
-            a.display_label or a.office.name
-            for a in others[0].office_assignments.filter(is_active=True).select_related('office')
-        ]) or ('Exco Member' if getattr(others[0], 'kind', '') == 'exco' else 'Member')
+        offices = _office_labels(others[0])
+        small = ', '.join(offices) or (
+            'Exco Member' if getattr(others[0], 'kind', '') == 'exco' else 'Member')
     else:
         title = thread.subject or ', '.join(
             ((u.get_full_name() or '').strip() or u.email).split()[0] for u in users[:4])
         small = f'{max(1, len(users))} participants'
-    last = (thread.messages.select_related('sender')
-            .prefetch_related('attachments').order_by('-created_at', '-id').first())
+    if last is None:
+        last = (thread.messages.select_related('sender')
+                .prefetch_related('attachments').order_by('-created_at', '-id').first())
     preview = ''
     if last:
         text = ' '.join((last.body or '').split())
         preview = text[:120] + ('…' if len(text) > 120 else '')
         if not preview and last.attachments.all():
             preview = '📎 Attachment'
+    if unread is None:
+        unread = _unread_for(thread, user)
     return {
         'id': thread.pk,
         'kind': thread.kind,
@@ -147,7 +219,7 @@ def _serialize_thread(thread, user, members=None):
             'created_at': _iso(last.created_at),
             'has_attachments': bool(last.attachments.all()),
         } if last else None,
-        'unread_count': _unread_for(thread, user),
+        'unread_count': int(unread or 0),
         'last_message_at': _iso(thread.last_message_at),
         'created_at': _iso(thread.created_at),
         'updated_at': _iso(thread.updated_at),
@@ -213,27 +285,31 @@ def _notify_message(thread, message, sender):
         preview = '📎 Attachment'
     link = f'/dashboard/messages/?thread={thread.pk}'
     title = thread.subject or 'New message'
-    recipient_ids = ConversationParticipant.objects.filter(conversation=thread) \
-        .exclude(user_id=sender.pk).exclude(is_muted=True).values_list('user_id', flat=True)
-    rows = []
-    for uid in recipient_ids:
-        rows.append(Notification(
+    recipient_ids = list(
+        ConversationParticipant.objects.filter(conversation=thread)
+        .exclude(user_id=sender.pk).exclude(is_muted=True)
+        .values_list('user_id', flat=True))
+    if not recipient_ids:
+        return
+    rows = [
+        Notification(
             recipient_id=uid, notification_type='message',
             title=f'{name}: {title}'[:255],
             message=preview, admin_link=link[:500],
-        ))
-    if rows:
-        Notification.objects.bulk_create(rows)
+        )
+        for uid in recipient_ids
+    ]
+    Notification.objects.bulk_create(rows)
 
 
 @router.get('/contacts', auth=AUTH)
 def message_contacts(request, q: str = ''):
     if not _can_use(request.user):
         return _err(request, 'Sign in to search contacts.', 401, 'unauthorised')
-    qs = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+    qs = (User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+          .prefetch_related(_office_prefetch()))
     text = (q or '').strip()
     if text:
-        from django.db.models import Q
         qs = qs.filter(
             Q(first_name__icontains=text) | Q(last_name__icontains=text) |
             Q(email__icontains=text) | Q(matric_number__icontains=text))
@@ -245,10 +321,11 @@ def message_contacts(request, q: str = ''):
 def message_unread_count(request):
     if not _can_use(request.user):
         return _err(request, 'Sign in to use messaging.', 401, 'unauthorised')
-    thread_ids = Conversation.objects.filter(participants__user=request.user).values_list('pk', flat=True)
-    threads = Conversation.objects.filter(pk__in=list(thread_ids))
-    total = sum(_unread_for(t, request.user) for t in threads)
-    return {'unread': total}
+    rows = (ConversationParticipant.objects.filter(user=request.user)
+            .annotate(unread_total=Count(
+                'conversation__messages', filter=_unread_annotation_filter(request.user)))
+            .values_list('unread_total', flat=True))
+    return {'unread': int(sum(rows or []))}
 
 
 @router.get('/threads', auth=AUTH)
@@ -256,15 +333,25 @@ def message_unread_count(request):
 def list_threads(request, q: str = ''):
     if not _can_use(request.user):
         return _err(request, 'Sign in to use messaging.', 401, 'unauthorised')
+    last_msg_id = Subquery(
+        Message.objects.filter(conversation_id=OuterRef('pk'))
+        .order_by('-created_at', '-id').values('id')[:1])
     threads = list(
-        Conversation.objects.filter(participants__user=request.user).distinct()
-        .prefetch_related('participants__user')
-        .order_by('-last_message_at', '-updated_at', '-pk')[:120])
+        _threads_with_relations(
+            Conversation.objects.filter(participants__user=request.user).distinct()
+            .annotate(last_msg_id=last_msg_id)
+            .order_by('-last_message_at', '-updated_at', '-pk'))[:120])
+    thread_ids = [t.pk for t in threads]
+    last_map = _latest_messages(threads)
+    unread_map = _unread_map(request.user, thread_ids)
     rows = []
     needle = (q or '').strip().lower()
     for thread in threads:
         members = list(thread.participants.all())
-        data = _serialize_thread(thread, request.user, members=members)
+        last = last_map.get(getattr(thread, 'last_msg_id', None))
+        data = _serialize_thread(
+            thread, request.user, members=members, last=last,
+            unread=unread_map.get(thread.pk, 0))
         if needle:
             haystack = ' '.join([
                 data['title'], data['subtitle'],
@@ -278,6 +365,8 @@ def list_threads(request, q: str = ''):
         'results': rows,
         'unread': sum(r['unread_count'] for r in rows),
         'count': len(rows),
+        'version': max(
+            [int((r.get('last_message') or {}).get('id') or 0) for r in rows] + [0]),
     }
 
 
@@ -314,7 +403,8 @@ def create_thread(request):
                 for member in (user, other):
                     ConversationParticipant.objects.get_or_create(
                         conversation=thread, user=member)
-            thread.refresh_from_db()
+            thread = _threads_with_relations(
+                Conversation.objects.filter(pk=thread.pk)).first()
             return {'saved': True, 'created': True, 'thread': _serialize_thread(thread, user)}
         raw_ids = data.get('participant_ids')
         if not isinstance(raw_ids, list):
@@ -339,13 +429,15 @@ def create_thread(request):
             for member in [user, *found]:
                 ConversationParticipant.objects.get_or_create(
                     conversation=thread, user=member)
+        thread = _threads_with_relations(
+            Conversation.objects.filter(pk=thread.pk)).first()
         return {'saved': True, 'created': True, 'thread': _serialize_thread(thread, user)}
     except MessageError as exc:
         return _err(request, exc.message, exc.status, exc.code)
 
 
 @router.get('/threads/{int:thread_id}', auth=AUTH)
-def thread_detail(request, thread_id: int):
+def thread_detail(request, thread_id: int, after: int = 0):
     if not _can_use(request.user):
         return _err(request, 'Sign in to use messaging.', 401, 'unauthorised')
     try:
@@ -355,13 +447,36 @@ def thread_detail(request, thread_id: int):
     now = timezone.now()
     ConversationParticipant.objects.filter(
         conversation=thread, user=request.user).update(last_read_at=now)
-    thread = (Conversation.objects.filter(pk=thread.pk)
-              .prefetch_related('participants__user').first())
-    messages = list(thread.messages.select_related('sender')
-                    .prefetch_related('attachments').order_by('created_at', 'id')[:400])
+    thread = _threads_with_relations(Conversation.objects.filter(pk=thread.pk)).first()
+
+    msg_prefetch = Prefetch(
+        'sender__office_assignments',
+        queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+        to_attr='active_office_assignments',
+    )
+    base = (thread.messages.select_related('sender')
+            .prefetch_related('attachments', msg_prefetch))
+    if after and after > 0:
+        messages = list(base.filter(pk__gt=after).order_by('created_at', 'id')[:200])
+    else:
+        messages = list(base.order_by('created_at', 'id')[:400])
+
+    latest_id = max([m.pk for m in messages] + [after or 0])
+    last = None
+    if messages:
+        last = messages[-1]
+    elif after and after > 0:
+        last = (Message.objects.filter(pk=after).select_related('sender')
+                .prefetch_related('attachments').first())
+    thread_rows = list(thread.participants.all())
+    unread_map = _unread_map(request.user, [thread.pk])
     return {
-        'thread': _serialize_thread(thread, request.user),
+        'thread': _serialize_thread(
+            thread, request.user, members=thread_rows, last=last,
+            unread=unread_map.get(thread.pk, 0)),
         'messages': [_serialize_message(m, request.user) for m in messages],
+        'latest_id': latest_id,
+        'unchanged': bool(after and after > 0 and not messages),
     }
 
 
@@ -404,19 +519,25 @@ def send_message(request, thread_id: int):
         with transaction.atomic():
             message = Message.objects.create(
                 conversation=thread, sender=request.user, body=body, created_at=now)
-            for filename, ctype, raw_bytes in attachments:
-                MessageAttachment.objects.create(
+            MessageAttachment.objects.bulk_create([
+                MessageAttachment(
                     message=message, uploaded_by=request.user,
                     filename=filename or 'attachment',
                     content_type=ctype or 'application/octet-stream',
                     size=len(raw_bytes), data=raw_bytes)
+                for filename, ctype, raw_bytes in attachments
+            ])
             Conversation.objects.filter(pk=thread.pk).update(
                 last_message_at=now, updated_at=now)
             ConversationParticipant.objects.filter(
                 conversation=thread, user=request.user).update(last_read_at=now)
         _notify_message(thread, message, request.user)
         message = (Message.objects.select_related('sender')
-                   .prefetch_related('attachments').get(pk=message.pk))
+                   .prefetch_related('attachments', Prefetch(
+                       'sender__office_assignments',
+                       queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+                       to_attr='active_office_assignments'))
+                   .get(pk=message.pk))
         return {'saved': True, 'message': _serialize_message(message, request.user)}
     except MessageError as exc:
         return _err(request, exc.message, exc.status, exc.code)

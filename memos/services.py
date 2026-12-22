@@ -29,7 +29,7 @@ from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.utils import timezone
 
 from .models import (
@@ -73,9 +73,26 @@ def _dt(value):
 def _roles_for_user(user):
     if not user or not getattr(user, 'pk', None):
         return []
+    cached = getattr(user, '_memo_roles_cache', None)
+    if cached is not None:
+        return cached
     from accounts import signatures
     held = set(signatures.user_office_roles(user))
-    return [r for r in ROLE_ORDER if r in held]
+    roles = [r for r in ROLE_ORDER if r in held]
+    try:
+        user._memo_roles_cache = roles
+    except Exception:
+        pass
+    return roles
+
+
+def _active_office_names(user):
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is not None:
+        return {(getattr(a.office, 'name', '') or '').strip().lower() for a in rows}
+    return {(n or '').strip().lower() for n in
+            user.office_assignments.filter(is_active=True)
+            .values_list('office__name', flat=True)}
 
 
 def _is_admin(user):
@@ -94,10 +111,40 @@ def can_use_memos(user):
 def required_roles(memo):
     if memo.kind == Memo.KIND_EXTERNAL:
         return [ROLE_WAKEEL, ROLE_SECRETARY_GENERAL]
-    from accounts import signatures
-    if signatures.user_holds_office(memo.sender, 'Secretary General'):
+    sender = memo.sender
+    if getattr(sender, 'active_office_assignments', None) is not None:
+        holds_sg = 'secretary general' in _active_office_names(sender)
+    else:
+        from accounts import signatures
+        holds_sg = signatures.user_holds_office(sender, 'Secretary General')
+    if holds_sg:
         return [ROLE_WAKEEL]
     return [ROLE_SECRETARY_GENERAL]
+
+
+def _office_prefetch(prefix=''):
+    from accounts.models import OfficeAssignment
+    return Prefetch(
+        prefix + 'office_assignments',
+        queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+        to_attr='active_office_assignments',
+    )
+
+
+def _memo_prefetches():
+    return [
+        'target_users', 'memo_recipients__user', 'attachments',
+        'approvals__approver',
+        _office_prefetch('sender__'),
+        _office_prefetch('target_users__'),
+        _office_prefetch('memo_recipients__user__'),
+        _office_prefetch('approvals__approver__'),
+    ]
+
+
+def memo_queryset():
+    return (Memo.objects.select_related('sender')
+            .prefetch_related(*_memo_prefetches()))
 
 
 def _role_holders(role):
@@ -113,10 +160,10 @@ def _role_holders(role):
 def _user_brief(user):
     if not user:
         return None
-    offices = [
-        a.display_label or a.office.name
-        for a in user.office_assignments.filter(is_active=True).select_related('office')
-    ] if getattr(user, 'pk', None) else []
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is None and getattr(user, 'pk', None):
+        rows = list(user.office_assignments.filter(is_active=True).select_related('office'))
+    offices = [a.display_label or a.office.name for a in (rows or [])]
     return {
         'id': user.pk,
         'name': (user.get_full_name() or '').strip() or user.email,
@@ -182,20 +229,21 @@ def _current_approvals(memo):
     return latest
 
 
-def _all_required_approved(memo):
-    approvals = _current_approvals(memo)
+def _all_required_approved(memo, approvals=None, req=None):
+    approvals = approvals if approvals is not None else _current_approvals(memo)
+    req = req if req is not None else required_roles(memo)
     return all(
         approvals.get(role) and approvals[role].decision == MemoApproval.DECISION_APPROVED
-        for role in required_roles(memo)
+        for role in req
     )
 
 
 # ---------------------------------------------------------------------------
 # Serialisation
 # ---------------------------------------------------------------------------
-def _approval_state(memo):
-    req = required_roles(memo)
-    current = _current_approvals(memo)
+def _approval_state(memo, current=None, req=None):
+    req = req if req is not None else required_roles(memo)
+    current = current if current is not None else _current_approvals(memo)
     state = {}
     for role in ROLE_ORDER:
         row = current.get(role)
@@ -247,7 +295,7 @@ def serialize_memo(memo, user=None, detail=False):
     req = required_roles(memo)
     held = _roles_for_user(user) if user else []
     approvals = _current_approvals(memo)
-    state = _approval_state(memo)
+    state = _approval_state(memo, current=approvals, req=req)
     recipient_rows = list(memo.memo_recipients.all())
     target_users = list(memo.target_users.all())
     attachments = list(memo.attachments.all())
@@ -261,7 +309,7 @@ def serialize_memo(memo, user=None, detail=False):
                 MemoApproval.DECISION_RETURNED,
                 MemoApproval.DECISION_REJECTED))
         ]
-    all_approved = _all_required_approved(memo)
+    all_approved = _all_required_approved(memo, approvals=approvals, req=req)
 
     if memo.is_published and memo.is_external:
         internal_recipients = []
@@ -360,26 +408,39 @@ def serialize_memo(memo, user=None, detail=False):
     if detail:
         data['body'] = memo.body
         data['approval_holders'] = {
-            role: {
-                'role': role,
-                'title': ROLE_TITLES[role],
-                'holders': [
-                    {
-                        'id': h.pk,
-                        'name': h.get_full_name() or h.email,
-                        'has_signature': _holder_has_signature(h),
-                    }
-                    for h in _role_holders(role)
-                ],
-                'has_signature': any(_holder_has_signature(h) for h in _role_holders(role)),
-            } for role in req
+            role: _holders_payload(role) for role in req
         }
     return data
 
 
 def _holder_has_signature(user):
-    from accounts import signatures
-    return signatures.active_for(user) is not None
+    cached = getattr(user, '_memo_has_signature', None)
+    if cached is None:
+        from accounts import signatures
+        cached = signatures.active_for(user) is not None
+        try:
+            user._memo_has_signature = cached
+        except Exception:
+            pass
+    return cached
+
+
+def _holders_payload(role):
+    holders = list(_role_holders(role))
+    rows = [
+        {
+            'id': h.pk,
+            'name': h.get_full_name() or h.email,
+            'has_signature': _holder_has_signature(h),
+        }
+        for h in holders
+    ]
+    return {
+        'role': role,
+        'title': ROLE_TITLES[role],
+        'holders': rows,
+        'has_signature': any(r['has_signature'] for r in rows),
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -1274,9 +1335,7 @@ def memo_document_context(memo):
 # Listing
 # ---------------------------------------------------------------------------
 def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
-    qs = (Memo.objects.select_related('sender')
-          .prefetch_related('target_users', 'memo_recipients__user',
-                            'attachments', 'approvals__approver'))
+    qs = memo_queryset()
     q = (q or '').strip()
     kind = (kind or '').strip().lower()
     status = (status or '').strip().lower()
@@ -1310,29 +1369,38 @@ def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
     qs = qs.order_by('-created_at', '-id')
 
     if box == 'approvals':
+        held = set(_roles_for_user(user))
+        if not held:
+            return []
         rows = []
         for memo in qs[:300]:
-            held = set(_roles_for_user(user))
             req = set(required_roles(memo))
-            if not (held & req):
+            needed = held & req
+            if not needed:
                 continue
             current = _current_approvals(memo)
-            if any(role not in current for role in (held & req)):
+            if any(role not in current for role in needed):
                 rows.append(memo)
-        return rows[:200]
+                if len(rows) >= 200:
+                    break
+        return rows
     if box == 'all':
         rows = [m for m in qs[:400] if can_view_memo(user, m)]
         return rows[:200]
     return list(qs[:200])
 
 
-def memo_counts(user):
-    inbox_unread = MemoRecipient.objects.filter(
-        user=user, read_at__isnull=True, is_archived=False,
-        memo__status=Memo.STATUS_PUBLISHED).count()
-    inbox_total = MemoRecipient.objects.filter(
-        user=user, is_archived=False, memo__status=Memo.STATUS_PUBLISHED).count()
-    approvals_pending = len(list_memos(user, box='approvals'))
+def memo_counts(user, approvals_pending=None):
+    from django.db.models import Count, Q
+    inbox = MemoRecipient.objects.filter(
+        user=user, is_archived=False, memo__status=Memo.STATUS_PUBLISHED).aggregate(
+        total=Count('pk'),
+        unread=Count('pk', filter=Q(read_at__isnull=True)),
+    )
+    inbox_unread = int(inbox['unread'] or 0)
+    inbox_total = int(inbox['total'] or 0)
+    if approvals_pending is None:
+        approvals_pending = len(list_memos(user, box='approvals'))
     drafts = Memo.objects.filter(
         sender=user, status__in=(Memo.STATUS_DRAFT, Memo.STATUS_RETURNED)).count()
     return {

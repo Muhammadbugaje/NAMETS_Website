@@ -22,7 +22,8 @@ MAX_LAYERS = 80
 MAX_TEXT = 700
 MAX_DATA_URL = 2_200_000
 
-FONTS = ('serif', 'sans', 'display', 'arabic')
+FONTS = ('serif', 'sans', 'display', 'arabic', 'modern', 'editorial', 'roman', 'script')
+SEAL_STYLES = ('classic', 'rosette', 'laurel')
 ALIGNMENTS = ('left', 'center', 'right')
 SHAPES = ('rect', 'round', 'ellipse', 'line', 'diamond')
 IMAGE_ASSETS = ('logo', 'mark', 'seal', 'watermark', 'mssn')
@@ -262,11 +263,16 @@ def validate_layer(raw, index, width, height):
             errors_here[f'layers.{index}.ring_color'] = 'Use a 6-digit hex colour.'
             ring_color = '#b28a3f'
         errors.update(errors_here)
+        seal_style = str(raw.get('style') or 'classic').strip().lower()
+        if seal_style not in SEAL_STYLES:
+            errors[f'layers.{index}.style'] = 'Choose a valid seal style.'
+            seal_style = 'classic'
         layer.update({
             'text': _clip(raw.get('text') or 'NAMETS', 48),
             'subtext': _clip(raw.get('subtext') or 'OFFICIAL SEAL', 60),
             'color': color,
             'ring_color': ring_color,
+            'style': seal_style,
         })
     elif layer_type == 'qr':
         fg = _hex(raw.get('fg'), '#10231a')
@@ -369,6 +375,16 @@ def _layer_style(layer, tokens):
     }
 
 
+CORNER_ORNAMENTS = {
+    'girih_emerald': 'diamond', 'medallion_navy': 'ellipse',
+    'manuscript_sepia': 'diamond', 'dark_emerald': 'rect',
+    'mosque_cream': 'ellipse', 'lantern_border': 'diamond',
+    'calligraphy_band': 'line', 'geometric_arch': 'diamond',
+    'ribbon_seal': 'round', 'indigo_motif': 'round',
+    'sage_dual': 'line', 'sky_friendly': 'ellipse',
+}
+
+
 def synthesize_layers(design, *, award=False):
     """Turn any legacy design dictionary into editable canvas layers.
 
@@ -378,9 +394,25 @@ def synthesize_layers(design, *, award=False):
     MSSN lockup or left/right/top-centre watermarks are emitted as ordinary
     draggable image layers.
     """
+    try:
+        from .certificates import localized_design
+        design = localized_design(design, award=award)
+    except Exception:
+        design = dict(design or {})
     orientation = 'portrait' if design.get('orientation') == 'portrait' else 'landscape'
     W, H = CANVAS_SIZES[orientation]
     landscape = orientation == 'landscape'
+    is_rtl = str(design.get('language') or 'en').strip() == 'ar'
+
+    def pick_font(value, fallback):
+        choice = str(value or fallback).strip().lower()
+        if choice not in FONTS:
+            choice = fallback
+        return 'arabic' if is_rtl else choice
+
+    title_font = pick_font(design.get('title_font'), 'display')
+    body_font = pick_font(design.get('body_font'), 'serif')
+    label_font = 'arabic' if is_rtl else 'sans'
     paper = design.get('paper_color') or '#fbf7ec'
     ink = design.get('ink_color') or '#17352b'
     muted = design.get('muted_color') or '#5d6d65'
@@ -409,13 +441,14 @@ def synthesize_layers(design, *, award=False):
     subtitle = (design.get('subtitle') or '').strip()
     if not subtitle or (award and 'STUDY HUB' in subtitle.upper()):
         subtitle = ('NAMETS · RECOGNITION & SERVICE' if award else 'NAMETS STUDY HUB')
+    language = str(design.get('language') or 'en').strip()
     certifies = (design.get('certifies_label') or '').strip()
-    if award and certifies in ('', 'This certifies that', 'This is to certify that'):
+    if award and language == 'en' and certifies in ('', 'This certifies that', 'This is to certify that'):
         certifies = 'This certificate is proudly presented to'
     if not certifies:
         certifies = 'This certifies that'
     presented = (design.get('presented_label') or '').strip()
-    if award:
+    if award and language == 'en':
         presented = 'in recognition of'
     elif not presented:
         presented = 'has successfully completed'
@@ -529,14 +562,14 @@ def synthesize_layers(design, *, award=False):
 
     title_y = cursor_y + (2 if landscape else 4)
     add('text', id='title', name='Certificate title', text=title_text,
-        x=90, y=title_y, w=W - 180, h=58 if landscape else 68, font='display',
+        x=90, y=title_y, w=W - 180, h=58 if landscape else 68, font=title_font,
         size=44 if landscape else 46,
         color=accent, align='center', bold=True, line_height=1.08)
     cursor_y = title_y + (62 if landscape else 72)
 
     if subtitle:
         add('text', id='subtitle', name='Subtitle', text=subtitle,
-            x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font='sans',
+            x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font=label_font,
             size=11.5 if landscape else 12.5,
             color=gold, align='center', bold=True,
             letter_spacing=2.4 if landscape else 2.6, uppercase=True)
@@ -552,13 +585,13 @@ def synthesize_layers(design, *, award=False):
     cursor_y = div_y + 26
 
     add('text', id='certifies', name='Certifies label', text=certifies,
-        x=100, y=cursor_y, w=W - 200, h=22 if landscape else 26, font='sans',
+        x=100, y=cursor_y, w=W - 200, h=22 if landscape else 26, font=label_font,
         size=11.5 if landscape else 13,
         color=muted, align='center', uppercase=True, letter_spacing=1.5)
     cursor_y += 27 if landscape else 33
 
     add('token', id='name', name='Recipient name', token='name', text='{name}',
-        x=120, y=cursor_y, w=W - 240, h=62 if landscape else 76, font='display',
+        x=120, y=cursor_y, w=W - 240, h=62 if landscape else 76, font=title_font,
         size=50 if landscape else 48,
         color=accent, align='center', bold=True, line_height=1.1)
     cursor_y += 68 if landscape else 82
@@ -569,35 +602,35 @@ def synthesize_layers(design, *, award=False):
     cursor_y += 16 if landscape else 20
 
     add('text', id='presented', name='Presented label', text=presented,
-        x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font='sans',
+        x=120, y=cursor_y, w=W - 240, h=22 if landscape else 26, font=label_font,
         size=11.5 if landscape else 13,
         color=muted, align='center')
     cursor_y += 26 if landscape else 32
 
     if award:
         add('token', id='role-title', name='Role / office', token='office', text='{role_title}',
-            x=150, y=cursor_y, w=W - 300, h=38 if landscape else 42, font='display',
+            x=150, y=cursor_y, w=W - 300, h=38 if landscape else 42, font=title_font,
             size=24 if landscape else 26,
             color=accent, align='center', bold=True, hide_if_empty=True)
         cursor_y += 42 if landscape else 48
         if '{reason}' not in body_text:
             body_text = '{reason}'
         add('text', id='body', name='Citation', text=body_text,
-            x=140, y=cursor_y, w=W - 280, h=94 if landscape else 150, font='serif',
+            x=140, y=cursor_y, w=W - 280, h=94 if landscape else 150, font=body_font,
             size=16.5 if landscape else 18,
             color=ink, align='center', line_height=1.38, hide_if_empty=True)
     else:
         add('token', id='level', name='Level title', token='level_title',
             text='{level_title}', x=150, y=cursor_y, w=W - 300, h=40 if landscape else 44,
-            font='display', size=23 if landscape else 24, color=accent, align='center', bold=True)
+            font=title_font, size=23 if landscape else 24, color=accent, align='center', bold=True)
         cursor_y += 40 if landscape else 46
         add('text', id='score', name='Exam result', text='Exam result: {score}',
-            x=150, y=cursor_y, w=W - 300, h=22 if landscape else 24, font='sans',
+            x=150, y=cursor_y, w=W - 300, h=22 if landscape else 24, font=label_font,
             size=11 if landscape else 11.5,
             color=muted, align='center', hide_if_empty=True)
         cursor_y += 24 if landscape else 28
         add('text', id='body', name='Body text', text=body_text,
-            x=150, y=cursor_y, w=W - 300, h=84 if landscape else 140, font='serif',
+            x=150, y=cursor_y, w=W - 300, h=84 if landscape else 140, font=body_font,
             size=15.5 if landscape else 17,
             color=ink, align='center', line_height=1.4, hide_if_empty=True)
 
@@ -641,22 +674,23 @@ def synthesize_layers(design, *, award=False):
         line_color=gold, text_color=ink)
 
     add('text', id='issued-date', name='Issued date', text='Issued {date}',
-        x=cx - 160, y=issued_y, w=320, h=issued_h, font='sans', size=10,
+        x=cx - 160, y=issued_y, w=320, h=issued_h, font=label_font, size=10,
         color=muted, align='center')
 
-    add('text', id='number', name='Certificate number',
-        text='Certificate No. {number}',
-        x=cx - 220, y=number_y, w=440, h=issued_h,
-        font='sans', size=10, color=muted, align='center', hide_if_empty=True)
+    # The certificate number is intentionally never drawn on the certificate
+    # face; it stays in the database and verification/details panels only.
 
     if design.get('show_qr', True):
         add('qr', id='qr', name='Verification QR', content='{verify_url}',
             x=42, y=qr_y, w=qr_size, h=qr_size,
             fg='#10231a', bg='#ffffff')
     if design.get('show_seal', True):
+        seal_style = str(design.get('seal_style') or 'classic').strip().lower()
+        if seal_style not in SEAL_STYLES:
+            seal_style = 'classic'
         add('seal', id='seal', name='Official seal emblem', text='NAMETS',
-            subtext='OFFICIAL SEAL', x=W - (42 + seal_size),
-            y=seal_y, w=seal_size, h=seal_size,
+            subtext='OFFICIAL SEAL', style=seal_style,
+            x=W - (42 + seal_size), y=seal_y, w=seal_size, h=seal_size,
             color=accent, ring_color=gold)
 
     arabic_line = (design.get('arabic_line') or '').strip()
@@ -668,15 +702,34 @@ def synthesize_layers(design, *, award=False):
     footer = (design.get('footer_text') or '').strip()
     if footer:
         add('text', id='footer', name='Footer', text=footer,
-            x=140, y=footer_y, w=W - 280, h=15, font='sans', size=9 if landscape else 9.5,
+            x=140, y=footer_y, w=W - 280, h=15, font=label_font, size=9 if landscape else 9.5,
             color=accent, align='center', bold=True)
     note = (design.get('footer_note') or '').strip()
     if award and (not note or 'course completion' in note.lower()):
         note = 'This certificate recognises outstanding service and contribution to the NAMETS community.'
     if note:
         add('text', id='footer-note', name='Footer note', text=note,
-            x=140, y=note_y, w=W - 280, h=14, font='sans', size=7.4,
+            x=140, y=note_y, w=W - 280, h=14, font=label_font, size=7.4,
             color=muted, align='center', line_height=1.2)
+
+    # Small corner ornaments give new presets a distinct silhouette while
+    # staying clear of every content lane.
+    ornament = CORNER_ORNAMENTS.get(str(design.get('template') or ''))
+    if ornament:
+        osize = 15
+        margin = 23
+        spots = ((margin, margin), (W - margin - osize, margin),
+                 (margin, H - margin - osize), (W - margin - osize, H - margin - osize))
+        for idx, (ox, oy) in enumerate(spots):
+            if ornament == 'line':
+                add('shape', id=f'ornament-{idx + 1}', name='Corner rule', shape='line',
+                    x=ox - 4, y=oy + osize / 2, w=osize + 8, h=2,
+                    fill=gold, stroke=gold, stroke_width=1.2, opacity=0.85)
+            else:
+                add('shape', id=f'ornament-{idx + 1}', name='Corner ornament',
+                    shape=ornament, x=ox, y=oy, w=osize, h=osize,
+                    fill=gold if ornament in ('diamond', 'round') else '',
+                    stroke=gold, stroke_width=1.2, radius=4, opacity=0.9)
 
     return {
         'width': W,

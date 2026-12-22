@@ -305,8 +305,10 @@ class CertificateTemplateTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         data = r.json()
         templates = data['templates']
-        self.assertEqual(len(templates), 10)
+        self.assertEqual(len(templates), len(certs.CERTIFICATE_TEMPLATES))
+        self.assertGreaterEqual(len(templates), 22)
         ids = {t['id'] for t in templates}
+        self.assertEqual(len(ids), len(templates))
         self.assertIn('midnight_gold', ids)
         self.assertIn('template', data['enums'])
         for template in templates:

@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import io
 import math
+import re
 from datetime import date, datetime
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -46,6 +47,18 @@ def _ensure_fonts():
         ('CormorantGaramond-SemiBold', 'CormorantGaramond-SemiBold.ttf'),
         ('CormorantGaramond-Italic', 'CormorantGaramond-Italic.ttf'),
         ('CormorantGaramond-SemiBoldItalic', 'CormorantGaramond-SemiBoldItalic.ttf'),
+        ('Montserrat', 'Montserrat-Regular.ttf'),
+        ('Montserrat-SemiBold', 'Montserrat-SemiBold.ttf'),
+        ('Montserrat-Bold', 'Montserrat-Bold.ttf'),
+        ('Lora', 'Lora-Regular.ttf'),
+        ('Lora-SemiBold', 'Lora-SemiBold.ttf'),
+        ('Lora-Bold', 'Lora-Bold.ttf'),
+        ('Lora-Italic', 'Lora-Italic.ttf'),
+        ('Lora-SemiBoldItalic', 'Lora-SemiBoldItalic.ttf'),
+        ('Cinzel-Regular', 'Cinzel-Regular.ttf'),
+        ('Cinzel-SemiBold', 'Cinzel-SemiBold.ttf'),
+        ('Cinzel-Bold', 'Cinzel-Bold.ttf'),
+        ('GreatVibes', 'GreatVibes-Regular.ttf'),
     )
     for name, filename in fonts:
         path = base / filename
@@ -55,6 +68,13 @@ def _ensure_fonts():
             except Exception:
                 pass
     _FONTS_READY = True
+
+
+_ARABIC_CHAR = re.compile(r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]')
+
+
+def _has_arabic(text):
+    return bool(_ARABIC_CHAR.search(str(text or '')))
 
 
 def _shape_arabic(text):
@@ -597,29 +617,82 @@ def _draw_border(c, W, H, design):
 
 
 def _draw_round_seal(c, cx, cy, r, accent_hex, gold_hex, *, text='NAMETS',
-                     subtext='OFFICIAL SEAL'):
-    """Circular official seal with curved ring text, rosette beads and star."""
+                     subtext='OFFICIAL SEAL', style='classic'):
+    """Circular official seal with curved ring text, rosette/laurel detailing
+    and a raised star emblem. Three styles share the same geometry so a seal
+    layer stays interchangeable across designs."""
     accent = _color(accent_hex, '#0f5132')
     gold = _color(gold_hex, '#b28a3f')
     text_ink = _color(_ink_on(accent_hex, '#10231a', '#ffffff'), '#ffffff')
+    style = str(style or 'classic').lower()
+    if style not in ('classic', 'rosette', 'laurel'):
+        style = 'classic'
     font_bold = 'PlayfairDisplay-Bold' if 'PlayfairDisplay-Bold' in pdfmetrics.getRegisteredFontNames() else 'Helvetica-Bold'
     font_regular = 'PlayfairDisplay' if 'PlayfairDisplay' in pdfmetrics.getRegisteredFontNames() else 'Helvetica'
 
     c.saveState()
-    # Outer ring and bead border
+    # Soft drop ring + outer rim
     c.setStrokeColor(gold)
-    c.setLineWidth(max(1.3, r * 0.075))
+    c.setFillColor(accent)
+    c.setFillAlpha(0.08 if style != 'classic' else 0.0)
+    c.circle(cx, cy, r * 1.03, stroke=0, fill=1)
+    c.setFillAlpha(1.0)
+    c.setLineWidth(max(1.3, r * 0.07))
     c.circle(cx, cy, r, stroke=1, fill=0)
     c.setLineWidth(max(0.45, r * 0.022))
     c.circle(cx, cy, r * 0.965, stroke=1, fill=0)
     c.circle(cx, cy, r * 0.705, stroke=1, fill=0)
-    beads = 36
+
+    if style == 'rosette':
+        petals = 28
+        for i in range(petals):
+            ang = 2 * math.pi * i / petals
+            px = cx + math.cos(ang) * r * 0.925
+            py = cy + math.sin(ang) * r * 0.925
+            c.setFillColor(gold if i % 2 == 0 else accent)
+            c.circle(px, py, max(0.55, r * (0.030 if i % 2 == 0 else 0.016)),
+                     stroke=0, fill=1)
+        beads = 28
+    elif style == 'laurel':
+        leaves = 20
+        for i in range(leaves):
+            ang = 2 * math.pi * i / leaves
+            lx = cx + math.cos(ang) * r * 0.79
+            ly = cy + math.sin(ang) * r * 0.79
+            c.saveState()
+            c.translate(lx, ly)
+            c.rotate(math.degrees(ang) + 90)
+            c.setFillColor(gold)
+            c.ellipse(-r * 0.028, -r * 0.052, r * 0.028, r * 0.052,
+                      stroke=0, fill=1)
+            c.restoreState()
+        beads = 12
+    else:
+        beads = 36
+
     for i in range(beads):
         ang = 2 * math.pi * i / beads
         bx = cx + math.cos(ang) * r * 0.735
         by = cy + math.sin(ang) * r * 0.735
-        c.setFillColor(gold)
-        c.circle(bx, by, max(0.45, r * 0.012), stroke=0, fill=1)
+        c.setFillColor(gold if (style != 'rosette' or i % 2 == 0) else accent)
+        c.circle(bx, by, max(0.45, r * (0.014 if style == 'classic' else 0.011)),
+                 stroke=0, fill=1)
+    if style == 'rosette':
+        for i in range(16):
+            ang = 2 * math.pi * i / 16 + math.pi / 16
+            c.setFillColor(gold)
+            c.circle(cx + math.cos(ang) * r * 0.635,
+                     cy + math.sin(ang) * r * 0.635,
+                     max(0.35, r * 0.010), stroke=0, fill=1)
+    if style == 'laurel':
+        # Two side sprigs hugging the inner disc.
+        for side in (1, -1):
+            for j in range(5):
+                ang = math.radians(180 + side * (22 + j * 17)) if side == -1 else math.radians(-(22 + j * 17))
+                c.setFillColor(gold)
+                c.circle(cx + math.cos(ang) * r * 0.585,
+                         cy + math.sin(ang) * r * 0.585,
+                         max(0.4, r * 0.013), stroke=0, fill=1)
 
     # Inner disc and centre emblem
     c.setFillColor(accent)
@@ -627,14 +700,33 @@ def _draw_round_seal(c, cx, cy, r, accent_hex, gold_hex, *, text='NAMETS',
     c.setStrokeColor(gold)
     c.setLineWidth(max(0.45, r * 0.024))
     c.circle(cx, cy, r * 0.595, stroke=1, fill=0)
-    _star(c, cx, cy + r * 0.125, r * 0.27, points=8, inner=0.44,
-          fill=gold if _luminance(accent_hex, '#0f5132') < 0.62 else text_ink)
+    if style != 'classic':
+        c.setLineWidth(max(0.3, r * 0.012))
+        c.circle(cx, cy, r * 0.545, stroke=1, fill=0)
+    star_fill = gold if _luminance(accent_hex, '#0f5132') < 0.62 else text_ink
+    points = 8
+    inner = 0.44
+    if style == 'rosette':
+        inner = 0.52
+    if style == 'laurel':
+        # small crown dots above the star
+        for dx in (-0.11, 0.0, 0.11):
+            c.setFillColor(gold)
+            c.circle(cx + dx * r, cy + r * 0.40, max(0.4, r * 0.016), stroke=0, fill=1)
+    _star(c, cx, cy + r * 0.125, r * 0.27, points=points, inner=inner,
+          fill=star_fill)
+    c.setFillColor(gold)
+    c.circle(cx, cy + r * 0.125, max(0.4, r * 0.035), stroke=0, fill=1)
     c.setFillColor(text_ink)
     c.setFont(font_regular, max(3.5, r * 0.105))
     c.drawCentredString(cx, cy - r * 0.31, 'VERIFIED')
     c.setStrokeColor(gold)
     c.setLineWidth(max(0.4, r * 0.018))
     c.line(cx - r * 0.22, cy - r * 0.17, cx + r * 0.22, cy - r * 0.17)
+    # separator diamonds left/right of the ring
+    for sign in (-1, 1):
+        c.setFillColor(gold)
+        c.circle(cx + sign * r * 0.78, cy, max(0.45, r * 0.022), stroke=0, fill=1)
 
     def arc_text(txt, radius, font_name, size, top=True, spacing=0.12):
         txt = str(txt or '').upper().strip()
@@ -683,7 +775,6 @@ def _draw_round_seal(c, cx, cy, r, accent_hex, gold_hex, *, text='NAMETS',
     arc_text(text, r * 0.835, font_bold, max(4.0, r * 0.175), top=True, spacing=0.16)
     arc_text(subtext, r * 0.835, font_regular, max(3.4, r * 0.135), top=False, spacing=0.10)
     c.restoreState()
-
 
 def _draw_seal(c, cx, cy, r, accent, gold):
     accent_hex = design_hex(accent, '#0f5132')
@@ -870,6 +961,32 @@ def _canvas_font_name(layer):
                 return 'PlayfairDisplay-Bold'
             return 'PlayfairDisplay'
         return 'Times-BoldItalic' if italic else 'Times-Bold'
+    if font == 'modern':
+        if 'Montserrat-Bold' in registered:
+            if bold:
+                return 'Montserrat-Bold'
+            if layer.get('bold') is False and not layer.get('italic'):
+                return 'Montserrat'
+            return 'Montserrat-SemiBold'
+        return 'Helvetica-Bold' if bold else 'Helvetica'
+    if font == 'editorial':
+        if 'Lora-Bold' in registered:
+            if bold and italic:
+                return 'Lora-SemiBoldItalic'
+            if italic:
+                return 'Lora-Italic'
+            if bold:
+                return 'Lora-Bold'
+            return 'Lora'
+        return 'Times-Bold' if bold else 'Times-Roman'
+    if font == 'roman':
+        if 'Cinzel-Bold' in registered:
+            return 'Cinzel-Bold' if bold else 'Cinzel-Regular'
+        return 'Times-Bold' if bold else 'Times-Roman'
+    if font == 'script':
+        if 'GreatVibes' in registered:
+            return 'GreatVibes'
+        return 'Times-Italic'
     if 'CormorantGaramond' in registered:
         if bold and italic:
             return 'CormorantGaramond-SemiBoldItalic'
@@ -895,14 +1012,19 @@ def _draw_canvas_text(c, layer, text, bw, bh, sx, sy, layer_opacity):
     if layer.get('bg_color'):
         c.setFillColor(_alpha_color(layer.get('bg_color'), 0.85 * layer_opacity))
         c.roundRect(-bw / 2, -bh / 2, bw, bh, 6 * sx, stroke=0, fill=1)
-    is_arabic = str(layer.get('font') or '').lower() == 'arabic'
+    is_arabic = str(layer.get('font') or '').lower() == 'arabic' or _has_arabic(text)
     color = _canvas_layer_color(layer, 'color', '#17352b')
     font_name = _canvas_font_name(layer)
+    if is_arabic and str(layer.get('font') or '').lower() != 'arabic':
+        reg = set(pdfmetrics.getRegisteredFontNames())
+        font_name = 'Amiri' if 'Amiri' in reg else font_name
+        if layer.get('bold') and 'Amiri-Bold' in reg:
+            font_name = 'Amiri-Bold'
     size = max(4.0, float(layer.get('size') or 20) * sx)
     align = str(layer.get('align') or 'center').lower()
     line_height = max(0.8, float(layer.get('line_height') or 1.25))
     text = str(text or '')
-    if layer.get('uppercase'):
+    if layer.get('uppercase') and not is_arabic:
         text = text.upper()
     if is_arabic:
         text = _shape_arabic(text)
@@ -1001,6 +1123,19 @@ def _draw_canvas_text_layer(c, layer, text, bw, bh, sx, sy, opacity):
 
 def _draw_canvas_layers(c, W, H, design, ctx):
     from . import canvas as canvas_lib
+    from .certificates import localized_design
+    design = localized_design(design, award=bool(ctx.get('award')))
+    # Keep signatory titles in step with the localized design wording.
+    sign_src = ctx.get('signatories') or {}
+    signatories = {}
+    for role, sig in sign_src.items():
+        sig_copy = dict(sig or {})
+        if role == 'wakeel' and design.get('wakeel_title'):
+            sig_copy['title'] = design.get('wakeel_title')
+        elif role == 'secretary_general' and design.get('secretary_general_title'):
+            sig_copy['title'] = design.get('secretary_general_title')
+        signatories[role] = sig_copy
+    ctx = {**ctx, 'design': design, 'signatories': signatories}
     canvas_cfg = design.get('canvas') or {}
     cw = float(canvas_cfg.get('width') or 1123)
     ch = float(canvas_cfg.get('height') or 794)
@@ -1022,6 +1157,11 @@ def _draw_canvas_layers(c, W, H, design, ctx):
     indexed.sort(key=lambda pair: (int(pair[1].get('z') or 0), pair[0]))
     for _idx, layer in indexed:
         ltype = str(layer.get('type') or '').lower()
+        if str(layer.get('id') or '') == 'number':
+            continue
+        raw_text = str(layer.get('text') or '').lower()
+        if ltype in ('text', 'token') and 'certificate no.' in raw_text:
+            continue
         x = float(layer.get('x') or 0) * sx
         y_top = float(layer.get('y') or 0) * sy
         bw = max(1.0, float(layer.get('w') or 10) * sx)
@@ -1035,6 +1175,18 @@ def _draw_canvas_layers(c, W, H, design, ctx):
         if rotation:
             c.rotate(-rotation)
         if ltype in ('text', 'token'):
+            lid = str(layer.get('id') or '')
+            overlay = {
+                'title': design.get('title'),
+                'subtitle': design.get('subtitle'),
+                'certifies': design.get('certifies_label'),
+                'presented': design.get('presented_label'),
+                'body': design.get('body_template'),
+                'footer': design.get('footer_text'),
+                'footer-note': design.get('footer_note'),
+            }.get(lid)
+            if overlay:
+                layer = {**layer, 'text': overlay}
             if layer.get('hide_if_empty') and _layer_has_blank_only_tokens(layer, tokens):
                 c.restoreState()
                 continue
@@ -1176,7 +1328,8 @@ def _draw_canvas_layers(c, W, H, design, ctx):
             _draw_round_seal(
                 c, 0, 0, r, color_hex, ring_hex,
                 text=str(layer.get('text') or 'NAMETS'),
-                subtext=str(layer.get('subtext') or 'OFFICIAL SEAL'))
+                subtext=str(layer.get('subtext') or 'OFFICIAL SEAL'),
+                style=str(layer.get('style') or design.get('seal_style') or 'classic'))
             c.restoreState()
         elif ltype == 'qr':
             from . import canvas as _canvas
@@ -1470,8 +1623,11 @@ def render_certificate_preview_pdf(design, *, signatories=None, learner_name=Non
     if errors:
         from .certificates import DesignValidationError
         raise DesignValidationError(errors)
+    from .certificates import localized_design
+    cleaned = localized_design(cleaned, award=True)
     if signatories is None:
         signatories = build_signatories_preview()
+    signatories = {role: dict(sig or {}) for role, sig in signatories.items()}
     # Reflect custom signatory titles from the design.
     for role in ('wakeel', 'secretary_general'):
         sig = dict(signatories.get(role) or {})

@@ -280,7 +280,7 @@ class HomeOverviewTests(TestCase):
             ['Islamiyya registration received'],
         )
         self.assertEqual(overview['unread_notifications'], 1)
-        self.assertEqual([m['id'] for m in overview['messages']], [self.conversation.pk])
+        self.assertEqual([m['id'] for m in overview['message_previews']], [self.conversation.pk])
         self.assertFalse(overview['can_view_announcements'])
         self.assertFalse(overview['can_view_events'])
         self.assertEqual(overview['recent_announcements'], [])
@@ -381,7 +381,7 @@ class HomeOverviewTests(TestCase):
             content_type='application/pdf', size=3, data=b'pdf',
         )
         overview = self.overview_for(self.bello)
-        row = next(m for m in overview['messages'] if m['id'] == attachment_conv.pk)
+        row = next(m for m in overview['message_previews'] if m['id'] == attachment_conv.pk)
         self.assertEqual(row['preview'], 'Attachment')
         self.assertNotIn('📎', row['preview'])
 

@@ -16,8 +16,8 @@ class GalleryImageInline(TabularInline):
 
 @admin.register(Gallery)
 class GalleryAdmin(ModelAdmin):
-    list_display = ('title', 'date', 'created_at', 'cover_image_thumbnail')
-    list_filter = ('date',)
+    list_display = ('title', 'category', 'date', 'created_at', 'cover_image_thumbnail')
+    list_filter = ('category', 'date')
     search_fields = ('title', 'description')
     inlines = [GalleryImageInline]
 

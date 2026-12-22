@@ -163,6 +163,11 @@
       background: rgba(200,169,81,0.12);
       border-left-color: var(--gold);
     }
+    .nav-group.has-active > .nav-group-toggle {
+      background: rgba(200,169,81,0.10);
+      border-left-color: var(--gold);
+      color: var(--text-primary);
+    }
     .nav-group-toggle i {
       font-size: 0.9rem;
       color: var(--gold);
@@ -863,32 +868,26 @@
       </a>
     </li>
 
-        {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
-        <li>
-          <a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}">
-            <i class="fas fa-mosque"></i> Islam Center Studio
-          </a>
-        </li>
-        {% endif %}
-        {% if exco_access.certificate_studio or perms.islamcenter.change_islammodule or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
-        <li>
-          <a href="{{ certificate_studio_url }}" class="{% if '/certificate-studio/' in request.path %}active{% endif %}">
-            <i class="fas fa-award"></i> Certificate Studio
-          </a>
-        </li>
-        {% endif %}
-
-        {% if user.is_superuser or perms.accounts.change_office or perms.accounts.change_officeassignment %}
-        <li>
-          <a href="{{ roles_url }}" class="{% if '/roles/' in request.path %}active{% endif %}">
-            <i class="fas fa-user-shield"></i> Roles &amp; Offices
-          </a>
+        {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or exco_access.certificate_studio or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
+        <li class="nav-group" data-nav-group="islam">
+          <button type="button" class="nav-group-toggle">
+            <i class="fas fa-mosque"></i> Islam Center
+            <i class="fas fa-chevron-down chev"></i>
+          </button>
+          <ul class="nav-group-items">
+            {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
+            <li><a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}"><i class="fas fa-book-quran"></i> Study Hub Studio</a></li>
+            {% endif %}
+            {% if exco_access.certificate_studio or perms.islamcenter.change_islammodule or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
+            <li><a href="{{ certificate_studio_url }}" class="{% if '/certificate-studio/' in request.path %}active{% endif %}"><i class="fas fa-award"></i> Certificate Studio</a></li>
+            {% endif %}
+          </ul>
         </li>
         {% endif %}
         {% if user.is_superuser or perms.community.view_executive or perms.community.change_executive %}
         <li>
           <a href="{{ executives_url }}" class="{% if '/executives/' in request.path %}active{% endif %}">
-            <i class="fas fa-user-tie"></i> Executives
+            <i class="fas fa-user-tie"></i> Executives &amp; Manifestos
           </a>
         </li>
         {% endif %}
@@ -1207,7 +1206,7 @@
             <li><a href="{% url 'community:admin_skill_list' %}" class="{% if request.path == '/community/admin/skills/' %}active{% endif %}"><i class="fas fa-tools"></i> Skills</a></li>
             {% endif %}
             {% if perms.accounts.view_user or perms.ict.view_user %}
-            <li><a href="{% url 'ict:user_list' %}" class="{% if request.path == '/ict/users/' %}active{% endif %}"><i class="fas fa-users-cog"></i> User Management</a></li>
+            <li><a href="{% url 'ict:user_list' %}" class="{% if request.path == '/ict/users/' %}active{% endif %}"><i class="fas fa-users-cog"></i> ICT Users</a></li>
             <li><a href="{% url 'ict:email_logs' %}" class="{% if request.path == '/ict/email-logs/' %}active{% endif %}"><i class="fas fa-envelope"></i> Email Logs</a></li>
             {% endif %}
           </ul>
@@ -1216,7 +1215,7 @@
 
 
         <!-- === GOVERNANCE === -->
-        {% if perms.governance.view_task or perms.governance.view_proposal or perms.governance.view_auditlog or perms.governance.view_nominationintake or perms.governance.view_selectionrecord or perms.governance.view_oathacknowledgment or perms.governance.view_graduationprofile or perms.accounts.change_office or user.is_superuser %}
+        {% if perms.governance.view_task or perms.governance.view_proposal or perms.governance.view_auditlog or perms.governance.view_nominationintake or perms.governance.view_selectionrecord or perms.governance.view_oathacknowledgment or perms.governance.view_graduationprofile or perms.accounts.change_office or perms.accounts.change_officeassignment or user.is_superuser %}
         <li class="nav-group" data-nav-group="governance">
           <button type="button" class="nav-group-toggle">
             <i class="fas fa-landmark"></i> Governance
@@ -1225,10 +1224,6 @@
           <ul class="nav-group-items">
             {% if perms.governance.view_task %}
             <li><a href="{% url 'governance:dashboard' %}" class="{% if request.path == '/governance/' %}active{% endif %}"><i class="fas fa-chart-line"></i> Overview</a></li>
-            {% endif %}
-
-            {% if perms.governance.view_task %}
-            <li><a href="{% url 'governance:task_list' %}" class="{% if '/governance/tasks/' in request.path %}active{% endif %}"><i class="fas fa-list-check"></i> Tasks</a></li>
             {% endif %}
 
             {% if perms.governance.view_proposal %}
@@ -1260,9 +1255,12 @@
             {% endif %}
 
             {% if perms.governance.view_graduationprofile %}
-            <li><a href="{% url 'governance:graduation_list' %}" class="{% if '/governance/graduation/' in request.path %}active{% endif %}"><i class="fas fa-graduation-cap"></i> Alumni</a></li>
+            <li><a href="{% url 'governance:graduation_list' %}" class="{% if '/governance/graduation/' in request.path %}active{% endif %}"><i class="fas fa-graduation-cap"></i> Graduation Profiles</a></li>
             {% endif %}
 
+            {% if user.is_superuser or perms.accounts.change_office or perms.accounts.change_officeassignment %}
+            <li><a href="{{ roles_url }}" class="{% if '/roles/' in request.path %}active{% endif %}"><i class="fas fa-user-shield"></i> Roles &amp; Offices</a></li>
+            {% endif %}
             {% if perms.accounts.change_office %}
             <li><a href="{% url 'governance:office_list' %}" class="{% if '/governance/offices/' in request.path %}active{% endif %}"><i class="fas fa-building"></i> Offices</a></li>
             <li><a href="{% url 'governance:user_office_assignment' %}" class="{% if '/governance/assignments/' in request.path %}active{% endif %}"><i class="fas fa-user-tag"></i> Assignments</a></li>
@@ -1335,14 +1333,6 @@
         {% endif %}
 
 
-        {% if perms.governance.view_graduationprofile %}
-        <li>
-          <a href="{% url 'governance:graduation_list' %}"
-            class="{% if '/governance/graduation/' in request.path %}active{% endif %}">
-            <i class="fas fa-graduation-cap"></i> Alumni
-          </a>
-        </li>
-        {% endif %}
         <li>
           <a href="{% url 'governance:session_document_list' %}"
             class="{% if '/governance/sessions/' in request.path %}active{% endif %}">
@@ -1360,13 +1350,13 @@
 
 
         <!-- === SETTINGS === -->
-        {% if perms.community.change_aboutpage or user.is_superuser or perms.core.change_sitesettings %}
         <li class="nav-group" data-nav-group="settings">
           <button type="button" class="nav-group-toggle">
             <i class="fas fa-sliders-h"></i> Settings
             <i class="fas fa-chevron-down chev"></i>
           </button>
           <ul class="nav-group-items">
+            <li><a href="{{ settings_url }}" class="{% if '/settings/' in request.path and 'settings-studio' not in request.path %}active{% endif %}"><i class="fas fa-sliders-h"></i> Workspace Settings</a></li>
             {% if perms.core.change_sitesettings or user.is_superuser %}
             <li><a href="{% url 'core:site_settings' %}" class="{% if request.path == '/core/settings/' %}active{% endif %}"><i class="fas fa-cog"></i> Site Settings</a></li>
             {% endif %}
@@ -1384,18 +1374,10 @@
             {% if user.is_superuser %}
             <li><a href="{% url 'admin:index' %}" class="{% if request.path|slice:':7' == '/admin/' %}active{% endif %}"><i class="fas fa-cogs"></i> Django Admin</a></li>
             {% endif %}
-            {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
-            <li><a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}"><i class="fas fa-mosque"></i> Islamic Center Modules</a></li>
-            {% endif %}
-            {% if exco_access.certificate_studio or perms.islamcenter.change_islammodule or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
-            <li><a href="{{ certificate_studio_url }}" class="{% if '/certificate-studio/' in request.path %}active{% endif %}"><i class="fas fa-award"></i> Certificate Studio</a></li>
-            {% endif %}
           </ul>
         </li>
-        {% endif %}
 
         <li class="nav-divider"></li>
-        <li><a href="{{ settings_url }}" class="{% if '/settings/' in request.path and 'settings-studio' not in request.path %}active{% endif %}"><i class="fas fa-sliders-h"></i> Settings</a></li>
         <li><a href="{% url 'accounts:profile_update' %}" class="{% if request.path == '/accounts/profile/' %}active{% endif %}"><i class="fas fa-user-circle"></i> Profile</a></li>
         <li><a href="{% url 'accounts:logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
       </ul>
@@ -1894,8 +1876,37 @@
     if (!content) return;
     var progress = document.getElementById('dashProgress');
     var cache = new Map();
-    var CACHE_MAX = 12;
+    var CACHE_MAX = 8;
+    var CACHE_TTL = 15000;
     var currentPath = location.pathname + location.search;
+    var loadSeq = 0;
+    var loadController = null;
+    var DYNAMIC_PREFIXES = [
+      '/dashboard/messages', '/dashboard/tasks', '/dashboard/memos',
+      '/dashboard/islam-studio', '/dashboard/certificate-studio',
+      '/dashboard/notifications', '/dashboard/settings',
+      '/dashboard/cbt-studio', '/dashboard/datahub'
+    ];
+
+    function isDynamicPath(path) {
+      var clean = String(path || '').split('?')[0].split('#')[0];
+      if (String(path || '').indexOf('?') !== -1) return true;
+      for (var i = 0; i < DYNAMIC_PREFIXES.length; i++) {
+        if (clean === DYNAMIC_PREFIXES[i] || clean.indexOf(DYNAMIC_PREFIXES[i] + '/') === 0) return true;
+      }
+      return false;
+    }
+    function clearCache(prefix) {
+      if (!prefix) { cache.clear(); return; }
+      Array.from(cache.keys()).forEach(function (key) {
+        if (key.indexOf(prefix) === 0) cache.delete(key);
+      });
+    }
+    document.addEventListener('namets:invalidate', function (e) {
+      var prefix = e && e.detail && e.detail.prefix ? e.detail.prefix : '';
+      clearCache(prefix);
+    });
+    window.addEventListener('pageshow', function () { clearCache(''); });
 
     function setProgress(pct) {
       if (!progress) return;
@@ -1915,7 +1926,9 @@
       if (tg) tg.setAttribute('aria-expanded', 'false');
     }
     function isBaseScript(script) {
-      if (script.src && script.src.indexOf('chart.js') !== -1) return true;
+      if (script.src && (script.src.indexOf('chart.js') !== -1 ||
+          script.src.indexOf('exco-core.js') !== -1 ||
+          script.src.indexOf('exco-workspace.js') !== -1)) return true;
       var t = script.textContent || '';
       return t.indexOf('updateNotificationBadge') !== -1 ||
              t.indexOf('namets-dash-sidebar-scroll') !== -1 ||
@@ -1925,36 +1938,67 @@
       scope.querySelectorAll('script').forEach(function (old) {
         if (isBaseScript(old)) return;
         var s = document.createElement('script');
-        if (old.src) { s.src = old.src; } else { s.textContent = old.textContent; }
+        if (old.src) { s.src = old.src; s.async = false; } else { s.textContent = old.textContent; }
         document.body.appendChild(s);
-        s.remove();
+        if (!old.src) s.remove();
+        else s.addEventListener('load', function () { s.remove(); });
       });
     }
-    function fetchPage(path) {
-      if (cache.has(path)) return cache.get(path);
-      var promise = fetch(path, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
-        .then(function (r) {
-          if (!r.ok) throw new Error('http ' + r.status);
-          return r.text();
-        })
-        .then(function (html) {
-          var doc = new DOMParser().parseFromString(html, 'text/html');
-          if (!doc.querySelector('.dash-content')) throw new Error('no-shell');
-          return html;
-        });
-      if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
-      cache.set(path, promise);
-      promise.catch(function () { cache.delete(path); });
+    function fetchPage(path, opts) {
+      opts = opts || {};
+      var dynamic = isDynamicPath(path);
+      if (!dynamic && !opts.fresh && cache.has(path)) {
+        var entry = cache.get(path);
+        if (Date.now() - entry.at < CACHE_TTL) return entry.promise;
+        cache.delete(path);
+      }
+      var headers = { 'X-Requested-With': 'XMLHttpRequest' };
+      if (dynamic || opts.fresh) { headers['Cache-Control'] = 'no-cache'; headers['Pragma'] = 'no-cache'; }
+      var promise = fetch(path, {
+        headers: headers, credentials: 'same-origin', cache: 'no-store'
+      }).then(function (r) {
+        if (r.redirected && /\/(login|accounts\/login)/.test(r.url || '')) {
+          var authErr = new Error('Your session has expired. Please sign in again.');
+          authErr.status = 401; authErr.authRedirect = true;
+          throw authErr;
+        }
+        if (!r.ok) {
+          var err = new Error(r.status === 403
+            ? 'You do not have permission to open that page.'
+            : (r.status === 404 ? 'That page could not be found.' : 'That page could not be loaded right now.'));
+          err.status = r.status;
+          throw err;
+        }
+        return r.text();
+      }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        if (!doc.querySelector('.dash-content')) {
+          var shellErr = new Error('That page returned an unexpected response.');
+          shellErr.noShell = true;
+          throw shellErr;
+        }
+        return html;
+      });
+      if (!dynamic && !opts.fresh) {
+        if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value);
+        cache.set(path, { at: Date.now(), promise: promise });
+        promise.catch(function () { cache.delete(path); });
+      }
       return promise;
     }
     async function loadPage(path, push, restoreScroll) {
+      var seq = ++loadSeq;
+      if (loadController) { try { loadController.abort(); } catch (e) {} }
+      loadController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
       saveScroll();
-      setProgress(45);
+      setProgress(35);
       try {
-        var html = await fetchPage(path);
-        setProgress(80);
+        var html = await fetchPage(path, { fresh: true });
+        if (seq !== loadSeq) return;
+        setProgress(75);
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var next = doc.querySelector('.dash-content');
+        if (!next) throw new Error('That page returned an unexpected response.');
         var nextAlerts = doc.querySelector('.namets-inline-alerts');
         var oldAlerts = document.querySelector('.namets-inline-alerts');
         if (oldAlerts && nextAlerts) oldAlerts.replaceWith(nextAlerts);
@@ -1966,6 +2010,10 @@
         if (nextTitle && curTitle) curTitle.textContent = nextTitle.textContent;
         var tok = document.querySelector('meta[name="csrf-token"]');
         if (tok) content.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(function (i) { i.value = tok.content; });
+        // Update URL + currentPath before page init so scripts read the new
+        // location and syncNav() inside initPage marks the right sidebar link.
+        currentPath = path;
+        if (push) history.pushState({ path: path }, '', path);
         runScripts(doc.body);
         if (window.XW && typeof window.XW.syncNav === 'function') window.XW.syncNav(path);
         else {
@@ -1973,9 +2021,8 @@
             try { a.classList.toggle('active', new URL(a.href).pathname === new URL(path, location.href).pathname); } catch (e) {}
           });
         }
-        try { window.dispatchEvent(new CustomEvent('namets:content', { detail: { path: path } })); } catch (e) {}
-        currentPath = path;
-        if (push) history.pushState({ path: path }, '', path);
+        // Dispatch on document (with bubbling) so listeners on both document and window run.
+        try { document.dispatchEvent(new CustomEvent('namets:content', { detail: { path: path }, bubbles: true })); } catch (e) {}
         if (restoreScroll) {
           var saved = 0;
           try { saved = parseInt(sessionStorage.getItem(scrollKey(path)) || '0', 10) || 0; } catch (e) {}
@@ -1987,8 +2034,25 @@
         setProgress(100);
         setTimeout(function () { setProgress(0); }, 320);
       } catch (e) {
+        if (seq !== loadSeq) return;
+        if (e && e.name === 'AbortError') return;
         setProgress(0);
-        location.href = path;
+        if (e && e.authRedirect) {
+          location.href = path;
+          return;
+        }
+        if (e && e.noShell) {
+          location.href = path;
+          return;
+        }
+        if (window.XW && typeof window.XW.errorModal === 'function') {
+          window.XW.errorModal({
+            status: (e && e.status) || 0,
+            message: (e && e.message) || 'That page could not be loaded.'
+          }, { title: 'Page could not load', autoDismiss: 6000 });
+        } else {
+          location.href = path;
+        }
       }
     }
     function portalPath(a) {
@@ -1998,6 +2062,7 @@
       if (url.pathname !== '/dashboard/' && url.pathname.indexOf('/dashboard/') !== 0) return null;
       if (a.target && a.target !== '_self') return null;
       if (a.hasAttribute('download')) return null;
+      if (a.hasAttribute('data-no-pjax')) return null;
       return url.pathname + url.search;
     }
     document.addEventListener('click', function (e) {
@@ -2006,17 +2071,11 @@
       if (!a) return;
       var path = portalPath(a);
       if (!path || path === currentPath) return;
+      // Let page-level handlers (e.g. memo cards opening blank tabs) opt out
+      if (a.getAttribute('target') === '_blank') return;
       e.preventDefault();
       loadPage(path, true, false);
     });
-    function prefetchFrom(node) {
-      var a = node && node.closest ? node.closest('a[href]') : null;
-      if (!a) return;
-      var path = portalPath(a);
-      if (path && path !== currentPath) fetchPage(path).catch(function () {});
-    }
-    document.addEventListener('mouseover', function (e) { prefetchFrom(e.target); });
-    document.addEventListener('focusin', function (e) { prefetchFrom(e.target); });
     window.addEventListener('popstate', function () {
       var path = location.pathname + location.search;
       if (path !== currentPath) loadPage(path, false, true);

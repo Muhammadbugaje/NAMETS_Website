@@ -169,7 +169,7 @@ from .models import Gallery
 class GalleryForm(forms.ModelForm):
     class Meta:
         model = Gallery
-        fields = ['title', 'description', 'date', 'cover_image']
+        fields = ['title', 'description', 'category', 'date', 'cover_image']
         widgets = {
             'title': forms.TextInput(attrs={
                 'class': 'form-control',
@@ -179,6 +179,9 @@ class GalleryForm(forms.ModelForm):
                 'class': 'form-control',
                 'rows': 4,
                 'placeholder': 'Describe this gallery...'
+            }),
+            'category': forms.Select(attrs={
+                'class': 'form-control'
             }),
             'date': forms.DateInput(attrs={
                 'class': 'form-control',

@@ -157,7 +157,7 @@ def home(request):
     featured = get_featured_events().first()
     from community.selectors import get_featured_patron  # same helper the homepage uses
     from communications.selectors import get_active_donation_campaigns
-    from gallery.selectors import get_recent_gallery_images
+    from gallery.selectors import get_recent_gallery_images, gallery_category, gallery_category_label
     patron = get_featured_patron()
     campaigns = list(get_active_donation_campaigns()[:1])
     gallery_images = list(get_recent_gallery_images(8))
@@ -206,7 +206,9 @@ def home(request):
              'goal_amount': str(c.goal_amount)} for c in campaigns],
         'recent_gallery_images': [
             {'id': g.pk, 'image': _media(g.image), 'caption': g.caption or '',
-             'gallery': g.gallery.title, 'gallery_id': g.gallery_id} for g in gallery_images],
+             'gallery': g.gallery.title, 'gallery_id': g.gallery_id,
+             'category': gallery_category(g.gallery),
+             'category_label': gallery_category_label(g.gallery)} for g in gallery_images],
         'mosque': _mosque_public_brief(),
     }
 
@@ -470,12 +472,14 @@ def questions(request):
 @api.get('/gallery', response=dict, auth=None)
 def gallery(request):
     from gallery.models import Gallery
+    from gallery.selectors import gallery_category, gallery_category_label
     qs = Gallery.objects.all().order_by('-date', '-created_at')
     out = []
     for g in qs:
         out.append({
             'id': g.pk, 'title': g.title, 'description': g.description,
             'date': g.date, 'cover_image': _media(g.cover_image),
+            'category': gallery_category(g), 'category_label': gallery_category_label(g),
             'images': [
                 {'id': i.pk, 'image': _media(i.image), 'caption': i.caption}
                 for i in g.images.all().order_by('order', 'id')],
@@ -4746,13 +4750,11 @@ def admin_islam_certificate_learners(request, q: str = ''):
         return api.create_response(
             request, {'detail': 'Forbidden', 'code': 'forbidden'}, status=403)
     q = (q or '').strip()
-    if not q:
-        return {'results': []}
     User = get_user_model()
     qs = (User.objects.filter(is_active=True)
           .exclude(DjQ(is_staff=True) | DjQ(is_superuser=True))
           .select_related('department').order_by('first_name', 'last_name', 'email'))
-    for token in q.split()[:5]:
+    for token in (q.split()[:5] if q else []):
         qs = qs.filter(
             DjQ(first_name__icontains=token) |
             DjQ(middle_name__icontains=token) |
@@ -4815,6 +4817,7 @@ def admin_islam_certificate_learners(request, q: str = ''):
 
 @api.post('/admin/islam/certificates/award', response=dict, auth=AUTH)
 def admin_islam_certificate_award(request):
+    from django.core.cache import cache
     """Manually award a Study Hub certificate; still requires dual sign-off."""
     from django.contrib.auth import get_user_model
     from islamcenter import certificates as certs
@@ -4850,6 +4853,7 @@ def admin_islam_certificate_award(request):
     except certs.CertificateError as exc:
         return api.create_response(
             request, {'detail': exc.message, 'code': exc.code}, status=exc.status)
+    cache.delete('namets:admin:islam-overview')
     return {
         'saved': True,
         'certificate': certs.serialize_certificate(
@@ -4922,6 +4926,7 @@ def admin_islam_certificate_download(request, pk: int):
 
 @api.post('/admin/islam/certificate/{pk}/decide', response=dict, auth=AUTH)
 def admin_islam_certificate_decide(request, pk: int):
+    from django.core.cache import cache
     from islamcenter import certificates as certs
     from islamcenter.models import Certificate
     if not _can_manage_certificates(request.user):
@@ -4944,6 +4949,7 @@ def admin_islam_certificate_decide(request, pk: int):
     cert = (Certificate.objects.select_related('user', 'user__department',
                                                'module', 'path')
             .prefetch_related('approvals__approver').get(pk=cert.pk))
+    cache.delete('namets:admin:islam-overview')
     return {
         'saved': True, 'status': cert.status,
         'certificate': certs.serialize_certificate(
@@ -4975,6 +4981,7 @@ def admin_certificate_design(request):
 
 @api.post('/admin/islam/certificate-design/save', response=dict, auth=AUTH)
 def admin_certificate_design_save(request):
+    from django.core.cache import cache
     from islamcenter import certificates as certs
     if not certs.can_design_certificate(request.user):
         return api.create_response(request, {
@@ -4997,6 +5004,7 @@ def admin_certificate_design_save(request):
             'detail': 'Please fix the highlighted design fields.',
             'errors': exc.errors,
         }, status=400)
+    cache.delete('namets:admin:islam-overview')
     return {
         'saved': True,
         'design': cleaned,
@@ -5007,12 +5015,14 @@ def admin_certificate_design_save(request):
 
 @api.post('/admin/islam/certificate-design/reset', response=dict, auth=AUTH)
 def admin_certificate_design_reset(request):
+    from django.core.cache import cache
     from islamcenter import certificates as certs
     if not certs.can_design_certificate(request.user):
         return api.create_response(request, {
             'detail': 'You do not have permission to change the certificate design.'},
             status=403)
     design = certs.reset_active_design(request.user)
+    cache.delete('namets:admin:islam-overview')
     return {
         'saved': True,
         'design': design,
@@ -5174,12 +5184,18 @@ def admin_certificate_studio(request):
         'default_is_saved': bool(default_row and default_row.get('is_site_default')),
         'can_set_default': bool(request.user.is_superuser),
         'defaults': certs.DEFAULT_DESIGN,
+        'user_name': (request.user.get_full_name() or request.user.email or request.user.username or '').strip(),
         'enums': {key: sorted(values) for key, values in certs.DESIGN_ENUMS.items()},
         'tokens': list(canvas_lib.TOKENS),
         'sample_tokens': canvas_lib.SAMPLE_TOKENS,
         'canvas_sizes': {k: list(v) for k, v in canvas_lib.CANVAS_SIZES.items()},
         'layer_types': list(canvas_lib.LAYER_TYPES),
         'fonts': list(canvas_lib.FONTS),
+        'seal_styles': list(canvas_lib.SEAL_STYLES),
+        'languages': [{'value': code, 'label': label}
+                      for code, label in certs.LANGUAGES.items()],
+        'translations': certs.DESIGN_TRANSLATIONS,
+        'localized_english': certs.translatable_english_fields(),
         'groups': awards.group_catalog(),
         'categories': [{'value': k, 'label': v} for k, v in certs.AWARD_CATEGORY_CHOICES],
         'signatory_status': certs.signatory_status(),
@@ -5416,6 +5432,7 @@ def admin_certificate_recipients(request, group: str = 'members', q: str = '',
 
 @api.post('/admin/islam/certificate-awards/generate', response=dict, auth=AUTH)
 def admin_certificate_awards_generate(request):
+    from django.core.cache import cache
     from islamcenter import awards
     from islamcenter import certificates as certs
     if not _can_manage_certificates(request.user):
@@ -5427,11 +5444,13 @@ def admin_certificate_awards_generate(request):
         result = awards.create_batch_awards(request.user, data)
     except certs.CertificateError as exc:
         return _award_error(request, exc)
+    cache.delete('namets:admin:islam-overview')
     return {'saved': True, **result}
 
 
 @api.post('/admin/islam/certificate-awards/verify', response=dict, auth=AUTH)
 def admin_certificate_awards_verify(request):
+    from django.core.cache import cache
     from islamcenter import awards
     from islamcenter import certificates as certs
     if not _can_manage_certificates(request.user):
@@ -5445,11 +5464,13 @@ def admin_certificate_awards_verify(request):
             data.get('decision') or data.get('action'), data.get('note') or '')
     except certs.CertificateError as exc:
         return _award_error(request, exc)
+    cache.delete('namets:admin:islam-overview')
     return {'saved': True, **result}
 
 
 @api.post('/admin/islam/certificate-awards/publish', response=dict, auth=AUTH)
 def admin_certificate_awards_publish(request):
+    from django.core.cache import cache
     from islamcenter import awards
     from islamcenter import certificates as certs
     data = _json_payload(request)
@@ -5468,6 +5489,7 @@ def admin_certificate_awards_publish(request):
         result = awards.publish_certificates(request.user, ids, published)
     except certs.CertificateError as exc:
         return _award_error(request, exc)
+    cache.delete('namets:admin:islam-overview')
     return {'saved': True, **result}
 
 

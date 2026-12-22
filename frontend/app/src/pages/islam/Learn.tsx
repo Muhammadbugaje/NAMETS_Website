@@ -15,6 +15,12 @@ import ListenButton from './ListenButton'
 import { LEVEL_CHAPTERS, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES } from './studyHubContent'
 import { assetUrl } from './storyLoader'
 
+function levelLabel(level?: string) {
+  const lv = (level || '').trim()
+  if (!lv) return 'All levels'
+  return lv.charAt(0).toUpperCase() + lv.slice(1).toLowerCase()
+}
+
 export function LearnIndex() {
   const paths = useCachedData('islam:paths', apiIslam.paths)
   const studyPaths = (paths.data?.results ?? []).filter((p) => p.slug.startsWith('study-level-'))
@@ -53,10 +59,11 @@ export function LearnIndex() {
       {paths.data?.results.map((p) => (
         <article key={p.slug} className="path-card" style={{ marginBottom: 16 }}>
           <div>
-            <span className="islam-hero-kicker">{p.level} · {p.est_weeks} weeks</span>
+            <span className="islam-hero-kicker">{p.est_weeks} weeks · {p.audience ? `${p.audience} audience` : 'open to all'}</span>
             <h2 style={{ marginTop: 8 }}>{p.title}</h2>
             <Markdown text={p.description_md} />
             <div className="path-meta">
+              <span className="islam-chip gold path-level-chip">{levelLabel(p.level)}</span>
               <span className="islam-chip accent">{p.lesson_count ?? p.modules.length} lessons</span>
               <span className="islam-chip">{p.modules.filter((m) => m.required).length} required</span>
             </div>

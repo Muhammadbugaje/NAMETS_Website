@@ -957,7 +957,7 @@ def _build_home_overview(request, office=None, assignment=None):
     # ------------------------------------------------------- notifications/messages
     overview['notifications'] = notifications_preview
     overview['unread_notifications'] = unread_notifications
-    overview['messages'] = messages_preview
+    overview['message_previews'] = messages_preview
     overview['unread_messages'] = unread_messages
 
     # ------------------------------------------------------------------ learning
@@ -1596,7 +1596,7 @@ def messages_inbox(request):
     page = Paginator(qs, 25).get_page(request.GET.get('page'))
 
     return render(request, 'dashboards/messages.html', {
-        'messages': page,
+        'inbox_messages': page,
         'page_obj': page,
         'is_paginated': page.has_other_pages(),
         'filter_type': filter_type,
@@ -1622,7 +1622,7 @@ def messages_sent(request):
     page = Paginator(qs, 25).get_page(request.GET.get('page'))
 
     return render(request, 'dashboards/messages_sent.html', {
-        'messages': page,
+        'sent_messages': page,
         'page_obj': page,
         'is_paginated': page.has_other_pages(),
         'q': q,

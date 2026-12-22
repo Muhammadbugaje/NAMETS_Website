@@ -376,7 +376,7 @@
         </form>
 
         <div class="mbx-list">
-            {% for rec in messages %}
+            {% for rec in inbox_messages %}
             <div class="mbx-row {% if not rec.is_read %}unread{% endif %}">
                 <a href="{% url 'dashboards:message_detail' rec.message.pk %}"
                    class="mbx-row-link">

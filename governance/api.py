@@ -17,7 +17,7 @@ from urllib.parse import quote
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
-from django.db.models import Count, Q
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
@@ -25,7 +25,7 @@ from ninja import Router
 from ninja.security import django_auth
 
 from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
-from accounts.models import Office
+from accounts.models import Office, OfficeAssignment
 from .models import AuditLog, Task
 
 User = get_user_model()
@@ -93,13 +93,39 @@ def _can_act(user, task):
     return bool(task.assigned_office_id and task.assigned_office_id in _office_ids(user))
 
 
+def _office_prefetch(prefix=''):
+    """Prefetch a user's active offices once instead of querying per task."""
+    return Prefetch(
+        prefix + 'office_assignments',
+        queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+        to_attr='active_office_assignments',
+    )
+
+
+def _task_prefetches():
+    return [
+        Prefetch(
+            'assigned_to__office_assignments',
+            queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+            to_attr='active_office_assignments'),
+        Prefetch(
+            'assigned_by__office_assignments',
+            queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+            to_attr='active_office_assignments'),
+        Prefetch(
+            'completed_by__office_assignments',
+            queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+            to_attr='active_office_assignments'),
+    ]
+
+
 def _user_brief(user):
     if not user:
         return None
-    offices = [
-        a.display_label or a.office.name
-        for a in user.office_assignments.filter(is_active=True).select_related('office')
-    ]
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is None:
+        rows = list(user.office_assignments.filter(is_active=True).select_related('office'))
+    offices = [a.display_label or a.office.name for a in rows]
     return {
         'id': user.pk,
         'name': (user.get_full_name() or '').strip() or user.email,
@@ -314,8 +340,9 @@ def _audit(user, action, task, changes=None):
 
 def _filtered_queryset(request, *, ignore_scope=False):
     user = request.user
-    qs = Task.objects.select_related(
-        'assigned_to', 'assigned_office', 'assigned_by', 'completed_by').all()
+    qs = (Task.objects.select_related(
+        'assigned_to', 'assigned_office', 'assigned_by', 'completed_by')
+        .prefetch_related(*_task_prefetches()).all())
     if not _can_manage_all(user):
         qs = qs.filter(
             Q(assigned_to=user) | Q(assigned_office_id__in=_office_ids(user)) |
@@ -399,23 +426,27 @@ def _options():
     }
 
 
-@router.get('/meta', auth=AUTH)
-@router.get('/meta/', auth=AUTH)
-def task_meta(request):
-    if not _auth_ok(request.user):
-        return _err(request, 'Sign in to use the Work Desk.', 401, 'unauthorised')
+def _meta_payload(user, stats=None):
     offices = [
         {'id': o.pk, 'name': o.name, 'rank': o.rank}
         for o in Office.objects.order_by('-rank', 'name')
     ]
     return {
-        'stats': _stats(request.user),
-        'can_manage': _is_manager(request.user),
-        'is_manager': _can_manage_all(request.user),
-        'can_manage_all': _can_manage_all(request.user),
+        'stats': stats if stats is not None else _stats(user),
+        'can_manage': _is_manager(user),
+        'is_manager': _can_manage_all(user),
+        'can_manage_all': _can_manage_all(user),
         'offices': offices,
         **_options(),
     }
+
+
+@router.get('/meta', auth=AUTH)
+@router.get('/meta/', auth=AUTH)
+def task_meta(request):
+    if not _auth_ok(request.user):
+        return _err(request, 'Sign in to use the Work Desk.', 401, 'unauthorised')
+    return _meta_payload(request.user)
 
 
 @router.get('/people', auth=AUTH)
@@ -430,7 +461,8 @@ def task_people(request, q: str = ''):
         qs = qs.filter(
             Q(first_name__icontains=text) | Q(last_name__icontains=text) |
             Q(email__icontains=text) | Q(matric_number__icontains=text))
-    qs = (qs.select_related().order_by('-kind', 'first_name', 'last_name', 'email')[:40])
+    qs = qs.prefetch_related(_office_prefetch()).order_by(
+        '-kind', 'first_name', 'last_name', 'email')[:40]
     return {'results': [_user_brief(u) for u in qs]}
 
 
@@ -445,13 +477,16 @@ def task_list(request):
         limit = 200
     qs = _filtered_queryset(request)[:limit]
     rows = [_serialize(t, request.user) for t in qs]
+    stats = _stats(request.user)
+    meta = _meta_payload(request.user, stats=stats)
     return {
         'results': rows,
         'count': len(rows),
-        'stats': _stats(request.user),
-        'can_manage': _is_manager(request.user),
-        'is_manager': _can_manage_all(request.user),
-        'can_manage_all': _can_manage_all(request.user),
+        'stats': stats,
+        'can_manage': meta['can_manage'],
+        'is_manager': meta['is_manager'],
+        'can_manage_all': meta['can_manage_all'],
+        'meta': meta,
     }
 
 

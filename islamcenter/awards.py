@@ -70,9 +70,21 @@ def _clean_design_config(raw):
 
 
 def ensure_default_designs():
-    """Seed the gallery with the built-in presets as editable canvas designs."""
-    if CertificateCanvasDesign.objects.exists():
-        return
+    """Seed missing built-in presets and keep preset canvases up to date.
+
+    Custom designs and the super-admin site-default pin are never modified;
+    existing preset rows keep their primary key, name and pinned status.
+    New built-in presets are appended even on databases that already have
+    designs, so existing installs receive new releases automatically.
+    """
+    existing = list(CertificateCanvasDesign.objects.all())
+    by_template = {}
+    names = set()
+    for row in existing:
+        names.add((row.name or '').strip().lower())
+        tpl = str((row.config or {}).get('template') or '') if row.is_default else ''
+        if tpl:
+            by_template.setdefault(tpl, row)
     for preset in certs.CERTIFICATE_TEMPLATES:
         base = {**certs.DEFAULT_DESIGN, **preset['design'], 'template': preset['id']}
         base['title'] = preset.get('design', {}).get('title') or 'Certificate of Appreciation'
@@ -82,17 +94,34 @@ def ensure_default_designs():
             cleaned = _clean_design_config(base)
         except certs.DesignValidationError:
             continue
+        description = preset.get('description') or ''
+        row = by_template.get(preset['id'])
+        if row is not None:
+            changed = []
+            if row.config != cleaned:
+                row.config = cleaned
+                changed.append('config')
+            if (row.description or '') != description:
+                row.description = description
+                changed.append('description')
+            if changed:
+                changed.append('updated_at')
+                row.save(update_fields=changed)
+            continue
         name = preset['name']
-        if CertificateCanvasDesign.objects.filter(name__iexact=name).exists():
+        if name.strip().lower() in names:
             name = f'{name} (Preset)'
-        CertificateCanvasDesign.objects.get_or_create(
+        if name.strip().lower() in names:
+            name = f'{name} ({preset["id"]})'
+        row = CertificateCanvasDesign.objects.create(
             name=name,
-            defaults={
-                'description': preset.get('description') or '',
-                'config': cleaned,
-                'is_default': True,
-            },
+            description=description,
+            config=cleaned,
+            is_default=True,
         )
+        names.add(name.strip().lower())
+        by_template[preset['id']] = row
+        existing.append(row)
 
 
 def design_brief(row):
@@ -884,7 +913,8 @@ def render_design_preview(design_config, *, recipient=None, learner_name=None):
     from .documents import render_certificate_pdf, render_certificate_preview_pdf
     if recipient is not None:
         cleaned = _clean_design_config(design_config)
-        signatories = certs.build_signatories_preview()
+        cleaned = certs.localized_design(cleaned, award=True)
+        signatories = {role: dict(sig or {}) for role, sig in certs.build_signatories_preview().items()}
         for role, sig in signatories.items():
             if role in certs.ROLE_ORDER:
                 sig['title'] = (cleaned.get('wakeel_title') if role == certs.ROLE_WAKEEL

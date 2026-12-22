@@ -27,6 +27,128 @@
     return getCookie('csrftoken') || (meta && meta.content) || '';
   }
 
+  function stripHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function looksTechnical(text) {
+    var t = String(text || '').trim();
+    if (!t) return true;
+    if (/<!doctype|<html|<body|<\?xml/i.test(t)) return true;
+    if (/^\s*[\[{]/.test(t)) return true;
+    if (/^(API|HTTP|Request failed|Failed to fetch|NetworkError|TypeError|SyntaxError|ReferenceError)\b/i.test(t)) return true;
+    if (/^(Internal Server Error|Server Error|Bad Gateway|Service Unavailable|Gateway Timeout|Forbidden|Not Found|Unauthorized)\b/i.test(t)) return true;
+    if (/traceback|exception|stack trace|csrf|errno|econn|sqlstate/i.test(t)) return true;
+    return false;
+  }
+
+  function collectErrorMessages(data, depth) {
+    var out = [];
+    depth = depth || 0;
+    if (data == null || depth > 4) return out;
+    if (typeof data === 'string') {
+      var clean = stripHtml(data);
+      if (clean && !looksTechnical(clean) && clean.length < 320) out.push(clean);
+      return out;
+    }
+    if (Array.isArray(data)) {
+      data.slice(0, 6).forEach(function (item) {
+        collectErrorMessages(item, depth + 1).forEach(function (m) { if (out.indexOf(m) === -1) out.push(m); });
+      });
+      return out;
+    }
+    if (typeof data === 'object') {
+      var preferred = ['detail', 'message', 'error', 'errors', 'non_field_errors', 'msg'];
+      preferred.forEach(function (key) {
+        if (data[key] == null) return;
+        collectErrorMessages(data[key], depth + 1).forEach(function (m) { if (out.indexOf(m) === -1) out.push(m); });
+      });
+      if (!out.length) {
+        Object.keys(data).slice(0, 5).forEach(function (key) {
+          collectErrorMessages(data[key], depth + 1).forEach(function (m) { if (out.indexOf(m) === -1) out.push(m); });
+        });
+      }
+    }
+    return out;
+  }
+
+  function friendlyErrorText(err) {
+    var status = 0;
+    var data = null;
+    var message = '';
+    if (err && typeof err === 'object') {
+      status = Number(err.status || 0);
+      data = err.data;
+      message = err.message || '';
+    } else {
+      message = String(err == null ? '' : err);
+    }
+    var detail = '';
+    var messages = collectErrorMessages(data);
+    if (messages.length) detail = messages[0];
+    if (!detail) {
+      var clean = stripHtml(message);
+      if (clean && !looksTechnical(clean)) detail = clean;
+    }
+    if (status === 0) {
+      if (/abort|cancel/i.test(message)) return detail || 'The request was cancelled.';
+      return detail || 'We could not reach the server. Check your connection and try again.';
+    }
+    if (status === 400 || status === 422) {
+      return detail || 'Please check the details you entered and try again.';
+    }
+    if (status === 401) {
+      return detail || 'Your session has expired. Please sign in again to continue.';
+    }
+    if (status === 403) {
+      if (detail && !/^(forbidden|permission denied)$/i.test(detail)) {
+        return detail + (/[.!?]$/.test(detail) ? '' : '.');
+      }
+      return 'You do not have permission to do that.';
+    }
+    if (status === 404) return detail || 'We could not find that item. It may have been moved or removed.';
+    if (status === 408) return 'That took too long to respond. Please try again.';
+    if (status === 409) return detail || 'That action conflicts with the current state. Refresh and try again.';
+    if (status === 413) return 'That file is too large to upload.';
+    if (status === 429) return 'Too many attempts in a short time. Please wait a moment and try again.';
+    if (status >= 500) {
+      return 'Something went wrong on our side. Please try again in a moment.';
+    }
+    return detail || 'Something went wrong. Please try again.';
+  }
+
+  function collectErrorDetails(err) {
+    var data = err && err.data;
+    if (!data || typeof data !== 'object') return [];
+    var errors = data.errors;
+    if (errors && typeof errors === 'object' && !Array.isArray(errors)) {
+      return Object.keys(errors).slice(0, 6).map(function (key) {
+        var value = errors[key];
+        var text = Array.isArray(value) ? value.join(' ') : String(value == null ? '' : value);
+        text = stripHtml(text);
+        if (!text) return '';
+        var label = key.replace(/^.*\./, '').replace(/_/g, ' ');
+        label = label.charAt(0).toUpperCase() + label.slice(1);
+        return label + ': ' + text;
+      }).filter(Boolean);
+    }
+    return [];
+  }
+
+  function normalizeError(status, data, fallback) {
+    var err = new Error(friendlyErrorText({ status: status, data: data, message: fallback || '' }));
+    err.status = status || 0;
+    err.data = data;
+    err.friendly = err.message;
+    err.details = collectErrorDetails({ data: data });
+    return err;
+  }
+
   function parseResponse(res, ct) {
     if (res.status === 204) return Promise.resolve(null);
     if (ct.indexOf('application/json') !== -1) {
@@ -56,14 +178,11 @@
     return fetch(url, {
       method: method, headers: headers, body: body,
       credentials: 'same-origin', cache: 'no-store'
+    }).catch(function () {
+      throw normalizeError(0, null, 'offline');
     }).then(function (res) {
       return parseResponse(res, res.headers.get('content-type') || '').then(function (data) {
-        if (!res.ok) {
-          var msg = (data && (data.detail || data.message)) || (typeof data === 'string' && data) || ('Request failed (' + res.status + ')');
-          var err = new Error(typeof msg === 'string' ? msg : 'Request failed');
-          err.status = res.status; err.data = data;
-          throw err;
-        }
+        if (!res.ok) throw normalizeError(res.status, data, '');
         return data;
       });
     });
@@ -83,15 +202,16 @@
       if (token) headers['X-CSRFToken'] = token;
     }
     var url = path.indexOf('/api/') === 0 ? path : API_BASE + path;
-    return fetch(url, { method: method, headers: headers, body: body, credentials: 'same-origin' }).then(function (res) {
-      if (!res.ok) {
-        return res.json().catch(function () { return {}; }).then(function (data) {
-          var err = new Error((data && data.detail) || ('Request failed (' + res.status + ')'));
-          err.status = res.status; err.data = data; throw err;
-        });
-      }
-      return res.blob();
-    });
+    return fetch(url, { method: method, headers: headers, body: body, credentials: 'same-origin', cache: 'no-store' })
+      .catch(function () { throw normalizeError(0, null, 'offline'); })
+      .then(function (res) {
+        if (!res.ok) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            throw normalizeError(res.status, data, '');
+          });
+        }
+        return res.blob();
+      });
   }
 
   function downloadUrl(path) {
@@ -216,10 +336,59 @@
       setTimeout(function () { el.remove(); }, 220);
     }, Math.max(3200, Math.min(6500, String(message || '').length * 55)));
   }
+  var activeErrorModal = null;
+  var lastErrorAt = 0;
+  function errorModal(err, opts) {
+    opts = opts || {};
+    var text = (err && err.friendly) || friendlyErrorText(err);
+    var details = (err && Array.isArray(err.details)) ? err.details : [];
+    if (opts.details && !details.length) details = opts.details;
+    var title = opts.title || 'Something needs your attention';
+    var now = Date.now();
+    if (activeErrorModal && activeErrorModal.text === text) return activeErrorModal.handle;
+    if (now - lastErrorAt < 180 && activeErrorModal && !opts.force) return activeErrorModal.handle;
+    lastErrorAt = now;
+    if (activeErrorModal) {
+      try { activeErrorModal.handle.close(); } catch (e) {}
+    }
+    var dismissMs = opts.autoDismiss === undefined ? 6000 : Number(opts.autoDismiss || 0);
+    var detailsHtml = details.length
+      ? '<ul class="xw-error-details">' + details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>'
+      : '';
+    var handle = openModal({
+      title: title,
+      subtitle: opts.subtitle || '',
+      size: 'error',
+      body: '<div class="xw-error-modal">' +
+        '<span class="xw-error-ico" aria-hidden="true"><i class="fas fa-circle-exclamation"></i></span>' +
+        '<div class="xw-error-copy"><p class="xw-error-main"></p>' + detailsHtml + '</div>' +
+        '</div>',
+      footer: '<button type="button" class="xw-btn primary" data-modal-close>OK</button>',
+      onOpen: function (h) {
+        h.overlay.classList.add('xw-error-overlay');
+        var p = h.body.querySelector('.xw-error-main');
+        if (p) p.textContent = text;
+        var ok = h.overlay.querySelector('.xw-modal-foot [data-modal-close]');
+        if (ok) setTimeout(function () { try { ok.focus({ preventScroll: true }); } catch (e) {} }, 60);
+        var timer = null;
+        if (dismissMs > 0) {
+          timer = setTimeout(function () {
+            if (document.body.contains(h.overlay)) h.close();
+          }, dismissMs);
+        }
+        h.overlay.addEventListener('click', function () { if (timer) clearTimeout(timer); });
+        var origClose = h.close;
+        h.close = function () { if (timer) clearTimeout(timer); origClose(); };
+      },
+      onClose: function () { if (activeErrorModal && activeErrorModal.handle === handle) activeErrorModal = null; }
+    });
+    handle.overlay.setAttribute('role', 'alertdialog');
+    activeErrorModal = { text: text, handle: handle };
+    return handle;
+  }
+
   function toastError(err) {
-    var msg = (err && err.message) || 'Something went wrong. Please try again.';
-    if (err && err.status === 403) msg = msg || 'You do not have permission to do that.';
-    toast(msg, 'error');
+    return errorModal(err);
   }
 
   function openModal(opts) {
@@ -242,11 +411,15 @@
     document.body.appendChild(overlay);
     requestAnimationFrame(function () { overlay.classList.add('open'); });
     var lastFocus = document.activeElement;
+    var closed = false;
     function close() {
+      if (closed) return;
+      closed = true;
       overlay.classList.remove('open');
       document.removeEventListener('keydown', onKey);
       setTimeout(function () { overlay.remove(); }, 200);
-      if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+      if (lastFocus && lastFocus.focus) { try { lastFocus.focus({ preventScroll: true }); } catch (e) {} }
+      if (typeof opts.onClose === 'function') { try { opts.onClose(); } catch (e) {} }
     }
     function onKey(e) { if (e.key === 'Escape') close(); }
     document.addEventListener('keydown', onKey);
@@ -254,7 +427,7 @@
       if (e.target === overlay || e.target.closest('[data-modal-close]')) close();
     });
     var focusable = overlay.querySelector('input:not([type=hidden]), select, textarea, button');
-    if (focusable) setTimeout(function () { try { focusable.focus(); } catch (e) {} }, 80);
+    if (focusable) setTimeout(function () { try { focusable.focus({ preventScroll: true }); } catch (e) {} }, 80);
     var handle = { overlay: overlay, body: body, foot: foot, close: close };
     if (typeof opts.onOpen === 'function') opts.onOpen(handle);
     return handle;
@@ -455,14 +628,30 @@
   }
 
   function poll(fn, ms) {
-    var id = setInterval(function () {
-      if (document.visibilityState !== 'visible') return;
-      try { fn(); } catch (e) {}
-    }, ms);
-    cleanups.push(function () { clearInterval(id); });
+    var busy = false;
+    var stopped = false;
+    function tick() {
+      if (stopped || busy) return;
+      if (document.visibilityState && document.visibilityState !== 'visible') return;
+      busy = true;
+      var release = function () { busy = false; };
+      try {
+        var result = fn();
+        if (result && typeof result.then === 'function') result.then(release, release);
+        else release();
+      } catch (e) { release(); }
+    }
+    var id = setInterval(tick, ms);
+    cleanups.push(function () { stopped = true; clearInterval(id); });
     return id;
   }
   function onCleanup(fn) { cleanups.push(fn); }
+
+  function invalidatePjax(prefix) {
+    try {
+      document.dispatchEvent(new CustomEvent('namets:invalidate', { detail: { prefix: prefix || '' } }));
+    } catch (e) {}
+  }
 
   /* ----- Appearance palette helpers ----- */
   var ACCENT_PRESETS = {
@@ -598,6 +787,15 @@
       if (target === '/dashboard/' || target === '/dashboard') match = pathname === '/dashboard/' || pathname === '/dashboard';
       a.classList.toggle('active', match);
     });
+    $all('.sidebar-nav .nav-group').forEach(function (group) {
+      var hasActive = !!group.querySelector('a.active');
+      group.classList.toggle('has-active', hasActive);
+      if (hasActive) {
+        group.classList.remove('collapsed');
+        var key = 'nametsNavGroup_' + (group.getAttribute('data-nav-group') || '');
+        try { localStorage.setItem(key, 'open'); } catch (e) {}
+      }
+    });
     $all('.xw-mobile-nav a[href]').forEach(function (a) {
       var href = (a.getAttribute('href') || '').split('?')[0];
       var active = false;
@@ -621,12 +819,9 @@
     var fn = pages[name];
     if (!fn) return;
     try { fn(root); } catch (e) {
-      // Surface a friendly error instead of failing silently
-      var box = document.createElement('div');
-      box.className = 'xw-alert';
-      box.innerHTML = '<i class="fas fa-triangle-exclamation"></i><span></span>';
-      box.querySelector('span').textContent = 'This page could not start: ' + (e && e.message ? e.message : 'unknown error');
-      root.prepend(box);
+      // Surface a friendly modal instead of a raw inline alert
+      errorModal({ status: 0, message: 'This page could not start properly. Please refresh and try again.' },
+        { title: 'Page error', autoDismiss: 7000 });
     }
   }
 
@@ -722,6 +917,21 @@
   }
 
   document.addEventListener('namets:content', function () { initPage(); });
+  window.addEventListener('error', function (e) {
+    if (e && e.target && e.target.tagName === 'IMG') return;
+    var msg = e && e.message ? String(e.message) : '';
+    if (msg && /ResizeObserver|Script error/i.test(msg)) return;
+    errorModal({ status: 0, message: msg || 'An unexpected error occurred on this page.' },
+      { title: 'Unexpected error', autoDismiss: 6500 });
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    var reason = e && e.reason;
+    if (!reason) return;
+    var msg = (reason && reason.friendly) || (reason && reason.message) || String(reason);
+    if (!msg || /AbortError|cancelled|canceled/i.test(msg)) return;
+    errorModal(reason && reason.status !== undefined ? reason : { status: 0, message: msg },
+      { title: 'Something went wrong', autoDismiss: 6500 });
+  });
   document.addEventListener('DOMContentLoaded', function () {
     hydrateUiPrefs(false);
     initPage();
@@ -742,8 +952,9 @@
     fmtSize: fmtSize, parseDate: parseDate, timeAgo: timeAgo, fmtDateTime: fmtDateTime,
     fmtDate: fmtDate, toLocalInput: toLocalInput, dayLabel: dayLabel,
     initials: initials, avatarHtml: avatarHtml, iconClass: iconClass,
-    toast: toast, toastError: toastError, openModal: openModal, confirm: confirmDialog, openPicker: openPicker,
-    setBusy: setBusy, poll: poll, onCleanup: onCleanup,
+    toast: toast, toastError: toastError, errorModal: errorModal, friendlyErrorText: friendlyErrorText,
+    stripHtml: stripHtml, openModal: openModal, confirm: confirmDialog, openPicker: openPicker,
+    setBusy: setBusy, poll: poll, onCleanup: onCleanup, invalidatePjax: invalidatePjax,
     refreshBadges: refreshBadges, refreshMessageBadges: refreshMessageBadges, refreshAllBadges: refreshAllBadges,
     applyUiPrefs: applyUiPrefs, hydrateUiPrefs: hydrateUiPrefs, rememberUiPrefs: rememberUiPrefs,
     registerPage: registerPage, syncNav: syncNav, initPage: initPage, csrfToken: csrfToken

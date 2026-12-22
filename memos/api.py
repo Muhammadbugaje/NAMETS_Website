@@ -47,10 +47,7 @@ def _require_user(request):
 
 
 def _get_memo(request, memo_id, *, need_view=True):
-    memo = (Memo.objects.select_related('sender')
-            .prefetch_related('target_users', 'memo_recipients__user',
-                              'attachments', 'approvals__approver')
-            .filter(pk=memo_id).first())
+    memo = services.memo_queryset().filter(pk=memo_id).first()
     if memo is None:
         raise services.MemoError('Memo not found.', 404, 'not_found')
     if need_view and not services.can_view_memo(request.user, memo):
@@ -59,10 +56,9 @@ def _get_memo(request, memo_id, *, need_view=True):
 
 
 def _memo_payload(memo, user):
-    memo = (Memo.objects.select_related('sender')
-            .prefetch_related('target_users', 'memo_recipients__user',
-                              'attachments', 'approvals__approver')
-            .get(pk=memo.pk))
+    # Re-read with all relations so mutations (decisions, receipts, attachments)
+    # are reflected accurately in the returned payload.
+    memo = services.memo_queryset().get(pk=memo.pk)
     return services.serialize_memo(memo, user, detail=True)
 
 
@@ -74,17 +70,21 @@ def _signatory_readiness():
         (services.ROLE_SECRETARY_GENERAL, 'Secretary General', 'Secretary General'),
     ):
         holders = list(services._role_holders(role))
-        out[role] = {
-            'role': role,
-            'title': title,
-            'holders': [{
+        holder_rows = []
+        for h in holders:
+            has_sig = signatures.active_for(h) is not None
+            holder_rows.append({
                 'id': h.pk,
                 'name': h.get_full_name() or h.email,
                 'email': h.email,
-                'has_signature': signatures.active_for(h) is not None,
-            } for h in holders],
+                'has_signature': has_sig,
+            })
+        out[role] = {
+            'role': role,
+            'title': title,
+            'holders': holder_rows,
             'has_holder': bool(holders),
-            'has_signature': any(signatures.active_for(h) is not None for h in holders),
+            'has_signature': any(r['has_signature'] for r in holder_rows),
         }
     return out
 
@@ -98,9 +98,12 @@ def memo_list(request, box: str = 'inbox', kind: str = '', status: str = '',
         rows = services.list_memos(
             request.user, box=box, kind=kind, status=status, q=q,
             archived=(archived.strip().lower() in ('1', 'true', 'yes')))
+        counts = services.memo_counts(
+            request.user,
+            approvals_pending=(len(rows) if (box or '').strip().lower() == 'approvals' else None))
         return {
             'results': [services.serialize_memo(m, request.user) for m in rows],
-            'counts': services.memo_counts(request.user),
+            'counts': counts,
         }
     except services.MemoError as exc:
         return _err(request, exc.message, exc.status, exc.code)
@@ -125,7 +128,8 @@ def memo_recipient_options(request, q: str = '', kind: str = 'internal'):
         _require_user(request)
         if (kind or 'internal').strip().lower() == 'external':
             return {'results': []}
-        qs = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+        qs = (User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+              .prefetch_related(services._office_prefetch()))
         text = (q or '').strip()
         if text:
             from django.db.models import Q

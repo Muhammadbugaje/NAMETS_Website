@@ -780,8 +780,8 @@ export default function Home() {
                 <span className="g-tile-cap">
                   <span>
                     <span>
-                      <span className="g-tile-album">{g.gallery || 'Gallery'}</span>
-                      <span>{caption}</span>
+                      <span className="g-tile-album">{g.category_label || 'Gallery'}</span>
+                      <span>{g.gallery || 'Gallery'}{caption && caption !== g.gallery ? ` — ${caption}` : ''}</span>
                     </span>
                     <span className="g-tile-view"><i className="fas fa-arrow-right"></i></span>
                   </span>

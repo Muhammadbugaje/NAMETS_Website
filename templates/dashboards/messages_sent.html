@@ -317,7 +317,7 @@
         </form>
 
         <div class="msx-list">
-            {% for m in messages %}
+            {% for m in sent_messages %}
             <div class="msx-row">
                 <a href="{% url 'dashboards:message_detail' m.pk %}" class="msx-row-link">
                     <div>
