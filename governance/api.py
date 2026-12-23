@@ -16,7 +16,7 @@ from urllib.parse import quote
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
 from django.http import HttpResponse
 from django.utils import timezone
@@ -139,6 +139,7 @@ def _serialize(task, user=None):
     assignee = task.assigned_to
     return {
         'id': task.pk,
+        'client_id': task.client_id or '',
         'title': task.title,
         'description': task.description or '',
         'assigned_to': _user_brief(assignee),
@@ -499,7 +500,17 @@ def task_save(request):
     if data is None:
         return _err(request, 'Invalid request body.', 400, 'invalid_json')
     task_id = str(data.get('id') or '').strip()
+    client_id = str(data.get('client_id') or '').strip()[:64]
     existing = Task.objects.filter(pk=int(task_id)).first() if task_id.isdigit() else None
+    if existing is None and client_id:
+        # Safe retry of a create whose response was lost: return the task the
+        # first attempt already saved instead of making a duplicate.
+        prior = (Task.objects.select_related(
+            'assigned_to', 'assigned_office', 'assigned_by', 'completed_by')
+            .filter(assigned_by=request.user, client_id=client_id).first())
+        if prior is not None:
+            return {'saved': True, 'created': False, 'retried': True,
+                    'task': _serialize(prior, request.user)}
     if existing is not None:
         if not (_can_manage_all(request.user) or existing.assigned_by_id == request.user.pk):
             return _err(request, 'You do not have permission to edit this task.', 403)
@@ -513,11 +524,23 @@ def task_save(request):
     now = timezone.now()
     with transaction.atomic():
         if existing is None:
-            task = Task.objects.create(
-                **fields, assigned_by=request.user,
-                completed_at=now if fields['status'] == 'completed' else None,
-                completed_by=request.user if fields['status'] == 'completed' else None,
-            )
+            try:
+                with transaction.atomic():
+                    task = Task.objects.create(
+                        **fields, assigned_by=request.user, client_id=client_id,
+                        completed_at=now if fields['status'] == 'completed' else None,
+                        completed_by=request.user if fields['status'] == 'completed' else None,
+                    )
+            except IntegrityError:
+                if not client_id:
+                    raise
+                prior = (Task.objects.select_related(
+                    'assigned_to', 'assigned_office', 'assigned_by', 'completed_by')
+                    .filter(assigned_by=request.user, client_id=client_id).first())
+                if prior is None:
+                    raise
+                return {'saved': True, 'created': False, 'retried': True,
+                        'task': _serialize(prior, request.user)}
             _audit(request.user, 'create', task, {
                 'kind': 'task', 'assigned_to': task.assigned_to_id,
                 'assigned_office': task.assigned_office_id,

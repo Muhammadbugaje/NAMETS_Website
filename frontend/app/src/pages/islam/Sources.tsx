@@ -114,7 +114,7 @@ const CONTENT: Row[] = [
     name: 'Islam Foundations Research Guide (Part 1)',
     what: 'NAMETS level guide (levels 1–6)',
     licence: 'NAMETS — original',
-    url: '/islam/sources',
+    url: '/app/islam/sources',
     use: 'Basis for Study Hub level descriptions and module notes.',
   },
 ]
@@ -250,7 +250,7 @@ export default function Sources() {
 
       <div className="islam-chip-row" style={{ marginTop: 16 }}>
         <span className="islam-chip accent">{stats.data?.ayahs?.toLocaleString() ?? '—'} ayahs</span>
-        <span className="islam-chip accent">{stats.data?.hadith.toLocaleString() ?? '—'} hadith</span>
+        <span className="islam-chip accent">{stats.data?.hadith?.toLocaleString() ?? '—'} hadith</span>
         <span className="islam-chip accent">{stats.data?.duas ?? '—'} duas</span>
         <span className="islam-chip">9 collections</span>
       </div>

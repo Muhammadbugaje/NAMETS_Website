@@ -164,6 +164,9 @@ class Task(models.Model):
         User, on_delete=models.SET_NULL, null=True, blank=True,
         related_name='tasks_created'
     )
+    client_id = models.CharField(
+        max_length=64, blank=True, default='', db_index=True,
+        help_text='Optional client-generated idempotency key for safe form retries.')
 
     # Scheduling
     deadline = models.DateTimeField(null=True, blank=True)
@@ -200,6 +203,12 @@ class Task(models.Model):
             models.Index(fields=['status', 'deadline']),
             models.Index(fields=['assigned_to', 'status']),
             models.Index(fields=['assigned_office', 'status']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['assigned_by', 'client_id'],
+                condition=~models.Q(client_id=''),
+                name='task_unique_client_id_per_creator'),
         ]
         verbose_name = 'Task'
 

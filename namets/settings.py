@@ -54,6 +54,15 @@ LOGO_URL = os.environ.get('LOGO_URL', 'https://res.cloudinary.com/dgkin4erd/imag
 
 # Gemini API for AI features
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', '')
+# Daily-cached complete SPA translations (core.ui_i18n). The lite Flash model
+# keeps batch translation fast and reliable; generation falls back through a
+# small chain if a model is temporarily overloaded.
+GEMINI_TRANSLATION_MODEL = os.environ.get(
+    'GEMINI_TRANSLATION_MODEL', 'gemini-3.1-flash-lite')
+UI_TRANSLATIONS_TTL_HOURS = int(os.environ.get('UI_TRANSLATIONS_TTL_HOURS', '24'))
+UI_TRANSLATIONS_WORKERS = int(os.environ.get('UI_TRANSLATIONS_WORKERS', '3'))
+UI_TRANSLATIONS_TIMEOUT_MS = int(os.environ.get('UI_TRANSLATIONS_TIMEOUT_MS', '90000'))
+UI_TRANSLATIONS_SYNC = os.environ.get('UI_TRANSLATIONS_SYNC', '').lower() in ('1', 'true', 'yes')
 
 
 # Application definition

@@ -117,6 +117,10 @@
     if (status === 413) return 'That file is too large to upload.';
     if (status === 429) return 'Too many attempts in a short time. Please wait a moment and try again.';
     if (status >= 500) {
+      if (detail && data && typeof data === 'object' && (data.detail || data.code)) {
+        var code = data.code ? ' (reference: ' + data.code + ')' : '';
+        return detail + (/[.!?]$/.test(detail) ? '' : '.') + code;
+      }
       return 'Something went wrong on our side. Please try again in a moment.';
     }
     return detail || 'Something went wrong. Please try again.';

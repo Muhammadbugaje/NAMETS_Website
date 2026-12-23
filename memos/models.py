@@ -66,6 +66,9 @@ class Memo(models.Model):
     ]
 
     reference = models.CharField(max_length=24, unique=True, db_index=True)
+    client_id = models.CharField(
+        max_length=64, blank=True, default='', db_index=True,
+        help_text='Optional client-generated idempotency key for safe form retries.')
     kind = models.CharField(max_length=10, choices=KIND_CHOICES,
                             default=KIND_INTERNAL, db_index=True)
     subject = models.CharField(max_length=255)
@@ -121,6 +124,12 @@ class Memo(models.Model):
             models.Index(fields=['status', '-created_at']),
             models.Index(fields=['sender', '-created_at']),
             models.Index(fields=['kind', '-created_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['sender', 'client_id'],
+                condition=~models.Q(client_id=''),
+                name='memo_unique_client_id_per_sender'),
         ]
 
     def __str__(self):

@@ -32,7 +32,12 @@ export default function IslamHub() {
   const daily = useCachedData('islam:daily-hadith', apiIslam.dailyHadith)
 
   const s = stats.data
+  // The API returns `{error: 'empty'}` (HTTP 200) when no daily hadith is
+  // seeded; hide the card instead of linking to /hadith/undefined/undefined.
   const d = daily.data
+    && !(daily.data as unknown as { error?: string }).error
+    && daily.data.collection && daily.data.number
+    ? daily.data : null
 
   return (
     <div className="islam-fade">

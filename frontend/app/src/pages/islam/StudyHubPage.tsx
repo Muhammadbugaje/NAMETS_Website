@@ -294,7 +294,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
             </div>
             <p className="sh-hero-source">
               <Icon name="quote" size={12} />
-              <a href="/islam/sources" className="sh-source-link">Sources &amp; citations</a>
+              <Link to="/islam/sources" className="sh-source-link">Sources &amp; citations</Link>
               · Every story and lesson claim carries its source label
             </p>
           </div>

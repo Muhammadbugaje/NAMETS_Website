@@ -86,6 +86,20 @@ def _roles_for_user(user):
     return roles
 
 
+def _roles_for_memo_user(user, memo):
+    """Roles a user may sign a specific memo as.
+
+    Actual office holders always act as their office. When a required office
+    is vacant (for example right after a handover), active administrators may
+    sign as that vacant role so memos do not get stuck awaiting approval.
+    """
+    roles = list(_roles_for_user(user))
+    if not _is_admin(user):
+        return roles
+    vacant = [r for r in required_roles(memo) if not _role_holders(r).exists()]
+    return [r for r in ROLE_ORDER if r in roles or r in vacant]
+
+
 def _active_office_names(user):
     rows = getattr(user, 'active_office_assignments', None)
     if rows is not None:
@@ -293,7 +307,7 @@ def _external_recipients(raw):
 def serialize_memo(memo, user=None, detail=False):
     sender = memo.sender
     req = required_roles(memo)
-    held = _roles_for_user(user) if user else []
+    held = _roles_for_memo_user(user, memo) if user else []
     approvals = _current_approvals(memo)
     state = _approval_state(memo, current=approvals, req=req)
     recipient_rows = list(memo.memo_recipients.all())
@@ -336,6 +350,7 @@ def serialize_memo(memo, user=None, detail=False):
 
     data = {
         'id': memo.pk,
+        'client_id': memo.client_id or '',
         'reference': memo.reference,
         'kind': memo.kind,
         'kind_label': memo.get_kind_display(),
@@ -456,7 +471,7 @@ def can_view_memo(user, memo):
     if memo.is_published and memo.kind == Memo.KIND_INTERNAL and \
             memo.visibility == Memo.VISIBILITY_ALL_EXCO and getattr(user, 'kind', '') == 'exco':
         return True
-    held = set(_roles_for_user(user))
+    held = set(_roles_for_memo_user(user, memo))
     req = set(required_roles(memo))
     if memo.status == Memo.STATUS_DRAFT:
         return False
@@ -591,12 +606,26 @@ def _next_reference(year=None):
     return f'{prefix}{seq:05d}'
 
 
+def find_by_client_id(user, client_id):
+    """Return an existing memo for a retried form submission, if any."""
+    cid = str(client_id or '').strip()[:64]
+    if not cid or not user or not getattr(user, 'pk', None):
+        return None
+    return (Memo.objects.filter(sender=user, client_id=cid)
+            .select_related('sender').first())
+
+
 @transaction.atomic
 def create_memo(user, data):
     fields = _clean_memo_fields(data)
     targets = fields.pop('target_users')
     assert_can_send(user, fields['kind'])
     assert_targets_allowed(user, fields['kind'], targets)
+    client_id = str(data.get('client_id') or '').strip()[:64]
+    if client_id:
+        existing = find_by_client_id(user, client_id)
+        if existing is not None:
+            return existing
     memo = None
     last_err = None
     for _attempt in range(8):
@@ -604,9 +633,13 @@ def create_memo(user, data):
             with transaction.atomic():
                 memo = Memo.objects.create(
                     reference=_next_reference(), sender=user,
-                    status=Memo.STATUS_DRAFT, **fields)
+                    status=Memo.STATUS_DRAFT, client_id=client_id, **fields)
             break
         except IntegrityError as exc:
+            if client_id:
+                existing = find_by_client_id(user, client_id)
+                if existing is not None:
+                    return existing
             last_err = exc
             continue
     if memo is None:
@@ -668,12 +701,23 @@ def _validate_for_submit(memo):
         raise MemoError(errors[0], 400, 'validation')
 
 
+def _fallback_admins():
+    """Active admins who can act when a signatory office has no holder."""
+    supers = list(User.objects.filter(is_active=True, is_superuser=True).order_by('pk'))
+    if supers:
+        return supers
+    return list(User.objects.filter(is_active=True, is_staff=True).order_by('pk')[:5])
+
+
 def _notify_approvers(memo, exclude_user=None):
     notified = set()
     req = required_roles(memo)
     sender_name = memo.sender.get_full_name() or memo.sender.email
     for role in req:
-        for holder in _role_holders(role):
+        holders = list(_role_holders(role))
+        if not holders:
+            holders = _fallback_admins()
+        for holder in holders:
             if exclude_user and holder.pk == exclude_user.pk:
                 continue
             if holder.pk in notified:
@@ -752,7 +796,7 @@ def decide_memo(user, memo, decision, role=None, note=''):
     note = str(note or '').strip()[:2000]
 
     req = required_roles(memo)
-    held = [r for r in _roles_for_user(user) if r in req]
+    held = [r for r in _roles_for_memo_user(user, memo) if r in req]
     if not held:
         titles = ' and '.join(ROLE_TITLES[r] for r in req)
         raise MemoError(f'Only the {titles} can act on this memo.', 403, 'forbidden')
@@ -1286,6 +1330,7 @@ def build_memo_context(memo, recipients=None, published_at=None, status_override
     return {
         'version': 1,
         'id': memo.pk,
+        'client_id': memo.client_id or '',
         'reference': memo.reference,
         'kind': memo.kind,
         'kind_label': memo.get_kind_display(),
@@ -1369,13 +1414,12 @@ def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
     qs = qs.order_by('-created_at', '-id')
 
     if box == 'approvals':
-        held = set(_roles_for_user(user))
-        if not held:
+        if not _roles_for_user(user) and not _is_admin(user):
             return []
         rows = []
         for memo in qs[:300]:
             req = set(required_roles(memo))
-            needed = held & req
+            needed = set(_roles_for_memo_user(user, memo)) & req
             if not needed:
                 continue
             current = _current_approvals(memo)

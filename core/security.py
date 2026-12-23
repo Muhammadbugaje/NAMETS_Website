@@ -23,7 +23,8 @@ def _connect_src():
 def csp_header():
     return (
         "default-src 'self'; "
-        "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org; "
+        "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org "
+        "https://images-assets.nasa.gov https://upload.wikimedia.org; "
         "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "

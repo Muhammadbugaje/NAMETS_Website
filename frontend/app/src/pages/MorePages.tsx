@@ -22,7 +22,7 @@ export function Business() {
   const matchQ = (t: string, d: string) => !q || `${t} ${d}`.toLowerCase().includes(q)
   const shopItems = (data?.shop_items ?? []).filter((x) => matchQ(x.name, x.description))
   const bookings = (data?.bookings ?? []).filter((b) => matchQ(b.title, b.description || ''))
-  const trackHref = user ? '/dashboard' : '/business/guest-lookup/'
+  const trackHref = user ? '/dashboard' : '/business/lookup/'
   const services: { icon: string; tone: string; title: string; desc: string; cta: string; href: string }[] = [
     { icon: '🛒', tone: 'green', title: 'Shop', desc: 'Browse merchandise, stationery, books, lab coats and more — pay online and collect at your convenience.', cta: 'Visit Shop', href: '#featured-shop' },
     { icon: '🎁', tone: 'teal', title: 'Free Claims', desc: 'Claim free items on a first-come basis. Reserve yours now and pick it up from any collection center.', cta: 'Claim Free Items', href: '/business/free-claims' },
@@ -50,7 +50,7 @@ export function Business() {
               <i className="fas fa-search"></i> Track Your Order
             </Link>
           ) : (
-            <a href="/business/guest-lookup/" className="hero-btn hero-btn-outline">
+            <a href="/business/lookup/" className="hero-btn hero-btn-outline">
               <i className="fas fa-search"></i> Track Your Order
             </a>
           )}
@@ -60,7 +60,7 @@ export function Business() {
       <h2 className="section-title">🧭 Explore Our Services</h2>
       <div className="services-grid">
         {services.map((svc) => (
-          svc.href.startsWith('#') || svc.href.startsWith('/business/guest') ? (
+          svc.href.startsWith('#') || svc.href.startsWith('/business/lookup') ? (
             <a key={svc.title} href={svc.href} className="service-card">
               <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
               <div className="svc-title">{svc.title}</div>
@@ -146,7 +146,7 @@ export function Business() {
           {user ? (
             <Link to="/dashboard" className="cta-btn"><i className="fas fa-search"></i> Track My Order</Link>
           ) : (
-            <a href="/business/guest-lookup/" className="cta-btn"><i className="fas fa-search"></i> Track My Order</a>
+            <a href="/business/lookup/" className="cta-btn"><i className="fas fa-search"></i> Track My Order</a>
           )}
         </div>
       </>)}

@@ -29,7 +29,10 @@ def get_dashboard_stats(user):
     if user.is_superuser or user.has_perm("community.view_tutorapplication"):
         s["tutor_pending"] = TutorApplication.objects.count()
     if user.is_superuser or user.has_perm("academics.view_islamiyyaregistration"):
-        s["islamiyya_unverified"] = IslamiyyaRegistration.objects.filter(is_verified=False).count()
+        # is_verified is a model property alias for payment_status in
+        # ('paid', 'waived'), so filter on the real field.
+        s["islamiyya_unverified"] = IslamiyyaRegistration.objects.exclude(
+            payment_status__in=['paid', 'waived']).count()
     if user.is_superuser or user.has_perm("academics.view_resource"):
         s["pending_resources"] = UserResourceSubmission.objects.filter(status='pending').count()
     if user.is_superuser or user.has_perm("lostfound.view_item"):

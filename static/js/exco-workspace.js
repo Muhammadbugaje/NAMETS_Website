@@ -53,6 +53,15 @@
     return '<span class="xw-user-line">' + XW.avatarHtml(u, 'sm') + '<span>' + esc(u.name || u.email) +
       (u.title ? '<small>' + esc(u.title) + '</small>' : '') + '</span></span>';
   }
+  function newClientId() {
+    try {
+      if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    } catch (e) {}
+    return 'cid-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+  }
+  function readFileAsDataUrlSafe(file) {
+    return XW.readFileAsDataUrl(file);
+  }
   function modalError(handle, message) {
     return XW.errorModal({ friendly: XW.stripHtml(String(message || 'Something went wrong.')) });
   }
@@ -860,6 +869,7 @@
     }
     function openTask(t) {
       var isNew = !t || !t.id;
+      var draftClientId = isNew ? newClientId() : '';
       refreshPeople().then(function () {
         var canEdit = isNew ? true : !!t.can_edit;
         var handle = XW.openModal({
@@ -907,13 +917,21 @@
               if (!data.assigned_to && !data.assigned_office) { modalError(h, 'Assign the task to a person or an office.'); return; }
               if (data.assigned_to && data.assigned_office) { modalError(h, 'Choose a person OR an office, not both.'); return; }
               if (!isNew) data.id = t.id;
+              else data.client_id = draftClientId;
               XW.setBusy(saveBtn, true, 'Saving…');
               try {
                 await api('/tasks', { method: 'POST', body: data });
                 h.close();
                 XW.toast(isNew ? 'Task created.' : 'Task updated.', 'success');
                 load(true);
-              } catch (err) { modalError(h, XW.friendlyErrorText(err)); XW.setBusy(saveBtn, false); }
+              } catch (err) {
+                var msg = XW.friendlyErrorText(err);
+                if (!err || !err.status || Number(err.status) >= 500) {
+                  msg += ' Your task details are still here — press Save task to retry safely.';
+                }
+                modalError(h, msg);
+                XW.setBusy(saveBtn, false);
+              }
             });
             var completeBtn = q('[data-task-complete]', h.foot);
             if (completeBtn) completeBtn.addEventListener('click', async function () {
@@ -1193,7 +1211,8 @@
     var memoId = root.getAttribute('data-memo-id') || '';
     var state = {
       memo: null, meta: null, contacts: [], targetIds: [], external: [],
-      files: [], removed: [], submitting: false, permissions: null
+      files: [], removed: [], submitting: false, permissions: null,
+      clientId: newClientId()
     };
     var errorBox = q('[data-memo-form-error]', form);
     var kindInputs = qa('input[name="kind"]', form);
@@ -1235,6 +1254,11 @@
       var all = q('[data-visibility-all]', form);
       if (selected) selected.hidden = value !== 'selected';
       if (all) all.hidden = value !== 'all_exco';
+      qa('[data-visibility-choice]', form).forEach(function (el) {
+        var on = el.getAttribute('data-visibility-choice') === value;
+        el.classList.toggle('active', on);
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
     }
     function renderPicked() {
       if (!pickedEl) return;
@@ -1327,6 +1351,7 @@
     }
     function fill(memo) {
       state.memo = memo;
+      if (memo.client_id) state.clientId = memo.client_id;
       var subject = q('[name="subject"]', form);
       var body = q('[name="body"]', form);
       var priority = q('[name="priority"]', form);
@@ -1376,33 +1401,52 @@
         target_user_ids: k === 'internal' && visibility() === 'selected' ? state.targetIds : [],
         external_recipients: k === 'external' ? state.external.map(function (r) {
           return { organisation: r.organisation.trim(), name: r.name.trim(), email: r.email.trim(), address: r.address.trim() };
-        }) : []
+        }) : [],
+        client_id: state.clientId || ''
       };
       state.submitting = true;
       XW.setBusy(submitAfter ? submitBtn : saveBtn, true, submitAfter ? 'Submitting…' : 'Saving…');
       try {
+        // One atomic request saves the memo, its attachments and (optionally)
+        // submits it, so a lost response can be retried safely with the same
+        // client_id instead of creating duplicates or half-saved memos.
+        var attachments = [];
+        for (var i = 0; i < state.files.length; i++) {
+          var f = state.files[i];
+          attachments.push({
+            filename: f.name,
+            content_type: f.type || 'application/octet-stream',
+            data: await XW.readFileAsDataUrl(f)
+          });
+        }
+        if (attachments.length) payload.attachments = attachments;
+        if (submitAfter) payload.submit = true;
         var res = memoId
           ? await api('/memos/' + memoId, { method: 'POST', body: payload })
           : await api('/memos', { method: 'POST', body: payload });
         var id = res.memo.id;
-        for (var i = 0; i < state.files.length; i++) {
-          var f = state.files[i];
-          await api('/memos/' + id + '/attachments', {
-            method: 'POST',
-            body: { filename: f.name, content_type: f.type || 'application/octet-stream', data: await XW.readFileAsDataUrl(f) }
-          });
-        }
-        if (submitAfter) {
-          await api('/memos/' + id + '/submit', { method: 'POST' });
-          XW.toast('Memo submitted for approval.', 'success');
-        } else {
-          XW.toast('Draft saved.', 'success');
-        }
+        state.clientId = res.memo.client_id || state.clientId;
+        XW.toast(submitAfter ? 'Memo submitted for approval.' : 'Draft saved.', 'success');
         location.href = '/dashboard/memos/' + id + '/';
       } catch (err) {
         state.submitting = false;
         XW.setBusy(submitAfter ? submitBtn : saveBtn, false);
-        XW.errorModal(err, { title: submitAfter ? 'Memo could not be submitted' : 'Memo could not be saved' });
+        if (memoId && err && Number(err.status) === 404) {
+          XW.errorModal(err, { title: submitAfter ? 'Memo could not be submitted' : 'Memo could not be saved' });
+          return;
+        }
+        var fail = err;
+        if (!err || !err.status || Number(err.status) >= 500) {
+          fail = {
+            status: err && err.status,
+            friendly: (err && err.friendly) || XW.friendlyErrorText(err) || 'The server could not complete that request.',
+            details: (err && err.details) || [],
+            data: err && err.data
+          };
+          fail.friendly += ' Your draft is safe in this form — press ' +
+            (submitAfter ? 'Save & submit for approval' : 'Save draft') + ' to retry safely.';
+        }
+        XW.errorModal(fail, { title: submitAfter ? 'Memo could not be submitted' : 'Memo could not be saved' });
       }
     }
 
@@ -2906,8 +2950,7 @@
       { value: 'overview', label: 'Overview', description: 'Counts, modules and learning paths', icon: 'fa-chart-pie' },
       { value: 'content', label: 'Content', description: 'Author modules, units and quizzes', icon: 'fa-book-quran' },
       { value: 'learners', label: 'Learners', description: 'Follow enrolled learners and progress', icon: 'fa-user-graduate' },
-      { value: 'certificates', label: 'Certificates', description: 'Review, approve and award certificates', icon: 'fa-certificate' },
-      { value: 'design', label: 'Design', description: 'Certificate template and live PDF preview', icon: 'fa-palette' }
+      { value: 'certificates', label: 'Certificates', description: 'Review, approve and award certificates', icon: 'fa-certificate' }
     ];
     function paintTrigger() {
       var meta = TAB_OPTIONS.filter(function (t) { return t.value === state.tab; })[0] || TAB_OPTIONS[0];
@@ -2917,11 +2960,12 @@
       if (ico) ico.className = 'fas ' + meta.icon;
     }
     var initialTab = readQuery('tab') || 'overview';
+    if (initialTab === 'design') { window.location.replace('/dashboard/certificate-studio/'); return; }
     if (!TAB_OPTIONS.some(function (t) { return t.value === initialTab; })) initialTab = 'overview';
     var state = {
       tab: initialTab, overview: null,
       certFilters: { status: '', kind: '', requested: '' },
-      certs: [], learners: [], design: null, moduleSlug: null
+      certs: [], learners: [], moduleSlug: null
     };
     var CERT_TONE = { pending: 'warn', approved: 'success', rejected: 'danger', revoked: 'muted' };
 
@@ -2954,7 +2998,6 @@
       else if (tab === 'content') renderContent();
       else if (tab === 'learners') renderLearners();
       else if (tab === 'certificates') renderCertificates();
-      else if (tab === 'design') renderDesign();
     }
     function loadOverview() {
       return api('/admin/islam/overview').then(function (data) {
@@ -3446,113 +3489,10 @@
       });
     }
 
-    /* -------- fallback design -------- */
-    function renderDesign() {
-      body.innerHTML = skeleton(3);
-      api('/admin/islam/certificate-design').then(function (d) {
-        if (state.tab !== 'design') return;
-        state.design = d;
-        var design = d.design || {};
-        var enums = d.enums || {};
-        var templates = d.templates || [];
-        function selectRow(name, label, values, current) {
-          return '<div class="xw-field"><label>' + esc(label) + '</label><select class="xw-select" data-design-field="' + name + '">' +
-            values.map(function (v) { return '<option value="' + esc(v) + '"' + (String(current) === String(v) ? ' selected' : '') + '>' +
-              esc(String(v).replace(/_/g, ' ')) + '</option>'; }).join('') + '</select></div>';
-        }
-        function colorRow(name, label, current) {
-          return '<div class="xw-field"><label>' + esc(label) + '</label><input class="xw-input" type="color" data-design-field="' + name +
-            '" value="' + esc(current || '#ffffff') + '"></div>';
-        }
-        function textRow(name, label, current, rows) {
-          return '<div class="xw-field span-2"><label>' + esc(label) + '</label>' +
-            (rows ? '<textarea class="xw-textarea" rows="' + rows + '" data-design-field="' + name + '">' + esc(current || '') + '</textarea>' :
-              '<input class="xw-input" data-design-field="' + name + '" value="' + esc(current || '') + '">') + '</div>';
-        }
-        var toggles = [['show_logo', 'Logo'], ['show_seal', 'Seal'], ['show_qr', 'QR code'], ['show_score', 'Score']];
-        body.innerHTML = tabHead('fa-palette', 'Certificate design',
-          'Fine-tune the fallback Study Hub design, or build freely editable canvases in the new Certificate Studio.',
-          '<button type="button" class="xw-btn subtle small" data-design-reset>' + icon('fa-rotate-left') + ' Reset to default</button>' +
-          '<button type="button" class="xw-btn ghost small" data-design-preview>' + icon('fa-eye') + ' Preview PDF</button>') +
-          '<section class="xis-cert-banner"><div class="xis-cert-banner-copy"><span class="xw-eyebrow">New · Visual designer</span>' +
-          '<h3>' + icon('fa-pen-ruler') + ' Certificate Studio</h3>' +
-          '<p>Distinct presets, drag-and-drop layers, custom image uploads, extra typography, six languages with translations, three seal styles and bulk awards.</p></div>' +
-          '<a class="xw-btn primary" href="/dashboard/certificate-studio/">Open Certificate Studio ' + icon('fa-arrow-right') + '</a></section>' +
-          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-file-signature') +
-          ' Fallback template settings</h2><p class="xw-muted">Used when a certificate is generated without a saved canvas design. Preview before saving.</p></div>' +
-          '<button type="button" class="xw-btn primary small" data-design-save>' + icon('fa-floppy-disk') + ' Save design</button></div>' +
-          '<div class="xw-form-grid">' +
-          '<div class="xw-field span-2"><label>Template preset</label><select class="xw-select" data-design-field="template">' +
-          templates.map(function (t) { return '<option value="' + esc(t.id) + '"' + (design.template === t.id ? ' selected' : '') + '>' + esc(t.name) + '</option>'; }).join('') + '</select></div>' +
-          selectRow('orientation', 'Orientation', enums.orientation || ['landscape', 'portrait'], design.orientation) +
-          selectRow('border_style', 'Border', enums.border_style || ['ornate', 'double', 'geometric', 'minimal'], design.border_style) +
-          selectRow('logo_position', 'Logo position', enums.logo_position || ['top-center', 'top-left', 'watermark'], design.logo_position) +
-          selectRow('signature_style', 'Signature style', enums.signature_style || ['line', 'underline'], design.signature_style) +
-          colorRow('paper_color', 'Paper', design.paper_color) + colorRow('ink_color', 'Ink', design.ink_color) +
-          colorRow('muted_color', 'Muted text', design.muted_color) + colorRow('accent_color', 'Accent', design.accent_color) +
-          colorRow('gold_color', 'Gold', design.gold_color) +
-          textRow('title', 'Title', design.title) + textRow('subtitle', 'Subtitle', design.subtitle) +
-          textRow('certifies_label', 'Certifies label', design.certifies_label) + textRow('presented_label', 'Presented label', design.presented_label) +
-          textRow('body_template', 'Body template', design.body_template, 3) +
-          textRow('arabic_bismillah', 'Bismillah', design.arabic_bismillah) + textRow('arabic_line', 'Arabic line', design.arabic_line) +
-          textRow('wakeel_title', 'Wakeel title', design.wakeel_title) + textRow('secretary_general_title', 'Secretary General title', design.secretary_general_title) +
-          textRow('footer_text', 'Footer', design.footer_text) + textRow('footer_note', 'Footer note', design.footer_note, 2) +
-          '</div><div class="xw-stack" style="margin-top:12px">' + toggles.map(function (t) {
-            return '<label class="xw-switch-row"><span><strong>' + t[1] + '</strong></span><input type="checkbox" data-design-field="' + t[0] +
-              '"' + (design[t[0]] ? ' checked' : '') + '><span class="xw-switch" aria-hidden="true"></span></label>';
-          }).join('') + '</div>' +
-          '<p class="xw-muted xcs-fine" style="margin-top:14px"><i class="fas fa-circle-info"></i> Certificate numbers are stored in the database and verification details — the canvas renderer keeps them off the printed certificate.</p></section>';
-        function currentConfig() {
-          var config = {};
-          qa('[data-design-field]', body).forEach(function (input) {
-            var key = input.getAttribute('data-design-field');
-            if (input.type === 'checkbox') config[key] = input.checked;
-            else config[key] = input.value;
-          });
-          return config;
-        }
-        q('[data-design-save]', body).addEventListener('click', async function (e) {
-          XW.setBusy(e.currentTarget, true, 'Saving…');
-          try {
-            await api('/admin/islam/certificate-design/save', { method: 'POST', body: { config: currentConfig() } });
-            XW.toast('Certificate design saved.', 'success');
-            XW.setBusy(e.currentTarget, false);
-          } catch (err) {
-            XW.errorModal(err, { title: 'Design could not be saved' });
-            XW.setBusy(e.currentTarget, false);
-          }
-        });
-        q('[data-design-preview]', body).addEventListener('click', function (e) {
-          var btn = e.currentTarget;
-          XW.setBusy(btn, true, 'Rendering…');
-          XW.apiBlob('/admin/islam/certificate-design/preview', { method: 'POST', body: { config: currentConfig() } }).then(function (blob) {
-            var url = URL.createObjectURL(blob);
-            XW.openModal({
-              title: 'Design preview', subtitle: 'A4 render with sample learner', size: 'wide',
-              body: '<iframe class="xw-pdf-frame" src="' + url + '" title="Design preview"></iframe>',
-              footer: '<button type="button" class="xw-btn ghost" data-modal-close>Close</button>',
-              onClose: function () { URL.revokeObjectURL(url); }
-            });
-            XW.setBusy(btn, false);
-          }).catch(function (err) { XW.errorModal(err, { title: 'Design preview could not be rendered' }); XW.setBusy(btn, false); });
-        });
-        q('[data-design-reset]', body).addEventListener('click', async function () {
-          var yes = await XW.confirm({ title: 'Reset design', message: 'Restore the default certificate design?', danger: true, confirmText: 'Reset' });
-          if (!yes) return;
-          try {
-            await api('/admin/islam/certificate-design/reset', { method: 'POST' });
-            XW.toast('Design reset.', 'success'); renderDesign();
-          } catch (err) { XW.errorModal(err, { title: 'Design could not be reset' }); }
-        });
-      }).catch(function (err) {
-        failLoad(err, 'Certificate design could not load', body, 'Design unavailable');
-      });
-    }
-
     if (pickerBtn) pickerBtn.addEventListener('click', function () {
       XW.openPicker({
         eyebrow: 'Islam Center', title: 'Choose a studio section',
-        subtitle: 'Modules, learners, certificates and design in one glass picker.',
+        subtitle: 'Modules, learners and certificates in one glass picker.',
         icon: 'fa-compass', value: state.tab, searchable: false, options: TAB_OPTIONS,
         onSelect: choose
       });

@@ -99,3 +99,16 @@ class HeroSlideAdmin(admin.ModelAdmin):
         start = obj.active_from.strftime('%b %d, %Y') if obj.active_from else '…'
         end   = obj.active_until.strftime('%b %d, %Y') if obj.active_until else '…'
         return f'{start} → {end}'
+
+from .models import UiTranslation
+
+
+@admin.register(UiTranslation)
+class UiTranslationAdmin(ModelAdmin):
+    list_display = ('lang', 'status', 'source_count', 'translated_count',
+                    'source_hash', 'generated_at', 'last_attempt_at')
+    list_filter = ('status',)
+    search_fields = ('lang', 'last_error')
+    readonly_fields = ('lang', 'source_hash', 'status', 'strings', 'source_count',
+                       'translated_count', 'generated_at', 'last_attempt_at',
+                       'last_error', 'updated_at')

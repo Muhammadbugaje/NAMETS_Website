@@ -25,7 +25,12 @@ function QuranSection() {
   const [surah, ayah] = ayahOfTheDay()
   const { data: verse, error } = useCachedData(`islam:votd:${surah}:${ayah}`, () => apiIslam.ayah(surah, ayah))
 
-  if (error) return null
+  // The API answers unknown/missing corpus rows with `{error: 'not_found'}`.
+  // Hide the card rather than rendering an empty verse and a /undefined link.
+  const validVerse = verse && !('error' in verse)
+    && Number.isFinite(Number(verse.surah)) && Number.isFinite(Number(verse.number))
+    && !!verse.text_uthmani ? verse : null
+  if (error || (verse && !validVerse)) return null
   return (
     <section className="namets-quran-section" id="nametsQuranSection">
       <div className="namets-qs-inner">
@@ -34,7 +39,7 @@ function QuranSection() {
           <h2 className="namets-qs-title">{t('Guided by the Quran')}</h2>
         </div>
         <div className="namets-qs-card">
-          {!verse ? (
+          {!validVerse ? (
             <div className="namets-qs-skeleton">
               <div className="namets-sk-line namets-sk-arabic"></div>
               <div className="namets-sk-line namets-sk-trans"></div>
@@ -44,16 +49,16 @@ function QuranSection() {
             <div className="namets-qs-content" style={{ display: 'flex' }}>
               <div className="namets-qs-ornament">❧</div>
               <div className="namets-qs-quran">
-                <div className="namets-qs-arabic" dir="rtl">{verse.text_uthmani}</div>
+                <div className="namets-qs-arabic" dir="rtl">{validVerse.text_uthmani}</div>
                 <div className="namets-qs-translation">
-                  {verse.translations?.[0]?.text ?? 'No translation available'}
+                  {validVerse.translations?.[0]?.text ?? 'No translation available'}
                 </div>
                 <div className="namets-qs-reference">
-                  Quran {verse.surah}:{verse.number}
-                  {verse.translations?.[0]?.name && ` · ${verse.translations?.[0]?.name}`}
+                  Quran {validVerse.surah}:{validVerse.number}
+                  {validVerse.translations?.[0]?.name && ` · ${validVerse.translations?.[0]?.name}`}
                 </div>
                 </div>
-                <Link to={`/islam/quran/${verse.surah}?ayah=${verse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
+                <Link to={`/islam/quran/${validVerse.surah}?ayah=${validVerse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
                   {t('Read in the Islam Center →')}
                 </Link>
               </div>
@@ -172,8 +177,9 @@ const SPA_PREFIXES = [
   '/donations', '/resources', '/competition-results', '/profile', '/settings', '/unsubscribe',
 ]
 const EXTERNAL_DJANGO = [
-  '/business/guest-lookup', '/business/shop/checkout', '/business/bookings/checkout',
-  '/business/forms/checkout', '/business/paystack', '/paystack',
+  '/business/guest-lookup', '/business/lookup', '/business/shop/checkout',
+  '/business/bookings/checkout', '/business/forms/checkout', '/business/paystack',
+  '/paystack',
 ]
 
 function certDate(value: string | null): string {
@@ -415,35 +421,6 @@ function BusinessVisual() {
       {/* ground floor shade */}
       <path d="M74 252c22 8 190 8 212 0l0 10c0 8-7 12-16 12H90c-9 0-16-4-16-12z" fill="#062018" opacity=".65" />
     </svg>
-  )
-}
-
-function HomeEngage() {
-  const { t } = useI18n()
-  const items = [
-    ['fa-user-plus', 'Become a member', 'Join a community of students growing in faith, knowledge and service at ABU Zaria.', 'Join NAMETS →', '/signup'],
-    ['fa-hand-holding-heart', 'Volunteer with us', 'Lend a hand at events, media, welfare and the Islam Center. Every skill matters.', 'Volunteer →', '/contact'],
-    ['fa-comments', 'Ask a question', 'Puzzles about faith, study or life? Send them to our executives and scholars.', 'Ask a question →', '/ask'],
-    ['fa-handshake', 'Partner with NAMETS', 'Advertise, sponsor a programme, or offer a service to the NAMETS community.', 'Partner with us →', '/contact'],
-  ] as const
-  return (
-    <section className="home-engage reveal" aria-labelledby="home-engage-title">
-      <div className="home-engage-head">
-        <span className="home-engage-eyebrow"><i className="fas fa-people-group" aria-hidden="true" /> {t('Get involved')}</span>
-        <h2 id="home-engage-title">{t('Ways to belong and serve')}</h2>
-        <p>{t('Learning, worship, business and community — every part of the association, one click away.')}</p>
-      </div>
-      <div className="home-engage-grid">
-        {items.map(([icon, title, body, cta, to]) => (
-          <Link key={title} to={to} className="home-engage-card">
-            <span className="home-engage-ico"><i className={`fas ${icon}`} aria-hidden="true" /></span>
-            <strong>{t(title)}</strong>
-            <p>{t(body)}</p>
-            <em>{t(cta)} <i className="fas fa-arrow-right" aria-hidden="true" /></em>
-          </Link>
-        ))}
-      </div>
-    </section>
   )
 }
 
@@ -861,9 +838,9 @@ export default function Home() {
             ['🛒', 'gold', 'Business', 'Shop · Forms · Bookings', '/business'],
             ['📅', 'blue', 'Events', 'Workshops · Lectures', '/events'],
             ['👥', 'purple', 'Community', 'Executives · Patrons', '/about'],
-            ['🔍', 'red', 'Track Order', 'Look up · Download QR', '/business/guest-lookup/'],
+            ['🔍', 'red', 'Track Order', 'Look up · Download QR', '/business/lookup/'],
           ].map(([icon, tone, title, sub, href]) => (
-            href === '/business/guest-lookup/' ? (
+            href === '/business/lookup/' ? (
             <a key={title} href={href} className="explore-mini">
               <div className={`em-icon ${tone}`}>{icon}</div>
               <div className="em-body">
@@ -915,8 +892,6 @@ export default function Home() {
           <div className="text-center mt-md"><Link to="/gallery" className="btn btn-secondary">{t('View Full Gallery →')}</Link></div>
         </section>
       )}
-
-      <HomeEngage />
 
       <SubscribeCard />
 

@@ -8,7 +8,7 @@ import Icon from './Icon'
  * centuries later. Presented as reflection (tadabbur), with sources named.
  */
 
-function Starfield() {
+export function Starfield() {
   const ref = useRef<HTMLCanvasElement | null>(null)
   useEffect(() => {
     const canvas = ref.current
@@ -54,7 +54,7 @@ function Starfield() {
   return <canvas ref={ref} className="science-sky" aria-hidden="true" />
 }
 
-interface Topic {
+export interface Topic {
   title: string
   ref: string
   verse: string
@@ -65,7 +65,7 @@ interface Topic {
   imgCredit?: string
 }
 
-const TOPICS: Topic[] = [
+export const TOPICS: Topic[] = [
   {
     title: 'The expanding heaven',
     ref: '51:47',
@@ -143,7 +143,7 @@ const TOPICS: Topic[] = [
   },
 ]
 
-const SOURCES = [
+export const SOURCES = [
   'NASA Image Library — images.nasa.gov (deep field PIA12110 · Orion PIA04227 · Crab Nebula PIA03606)',
   'NASA / ESA Hubble imagery — Sirius A & B (Wikimedia Commons, Hubble photo)',
   'Edwin Hubble’s velocity–distance relation (1929); COBE/WMAP/Planck mission results on cosmic expansion',
@@ -174,40 +174,52 @@ export default function QuranScience() {
         <Link to="/islam/quran/history" className="islam-btn ghost">How the Quran came to us</Link>
       </div>
 
-      <div className="science-grid">
-        {TOPICS.map((topic) => (
-          <article key={topic.title} className="islam-card science-card">
-            {topic.img && (
-              <figure className="science-fig">
-                <img src={topic.img} alt={topic.imgAlt || ''} loading="lazy"
-                     onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none' }} />
-                {topic.imgCredit && <figcaption>{topic.imgCredit}</figcaption>}
-              </figure>
-            )}
-            <div className="science-card-body">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
-                <h3 style={{ margin: 0 }}>{topic.title}</h3>
-                <span className="islam-chip gold">Quran {topic.ref}</span>
-              </div>
-              <p className="science-verse">{topic.verse}</p>
-              <p>{topic.body}</p>
-              <p className="science-later"><Icon name="sparkle" size={13} /> {topic.later}</p>
-            </div>
-          </article>
-        ))}
-      </div>
+      <ScienceTopicCards />
 
-      <section className="islam-card" style={{ padding: '22px 24px', marginTop: 22 }}>
-        <h3 style={{ marginTop: 0 }}>Sources &amp; images</h3>
-        <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13, lineHeight: 1.65, color: 'var(--is-muted)' }}>
-          {SOURCES.map((s) => <li key={s}>{s}</li>)}
-        </ul>
-        <p style={{ fontSize: 12.5, color: 'var(--is-faint)', marginBottom: 0, marginTop: 14 }}>
-          A note on method: classical commentaries explain these verses in their own terms;
-          the scientific notes above record where later observation resonates with the text.
-          NAMETS presents both, and leaves judgement to the reader’s reflection.
-        </p>
-      </section>
+      <ScienceSourcesNote />
     </div>
+  )
+}
+
+export function ScienceTopicCards() {
+  return (
+    <div className="science-grid">
+      {TOPICS.map((topic) => (
+        <article key={topic.title} className="islam-card science-card">
+          {topic.img && (
+            <figure className="science-fig">
+              <img src={topic.img} alt={topic.imgAlt || ''} loading="lazy"
+                   onError={(e) => { (e.currentTarget.parentElement as HTMLElement).style.display = 'none' }} />
+              {topic.imgCredit && <figcaption>{topic.imgCredit}</figcaption>}
+            </figure>
+          )}
+          <div className="science-card-body">
+            <div className="science-card-title">
+              <h3>{topic.title}</h3>
+              <span className="islam-chip gold">Quran {topic.ref}</span>
+            </div>
+            <p className="science-verse">{topic.verse}</p>
+            <p>{topic.body}</p>
+            <p className="science-later"><Icon name="sparkle" size={13} /> {topic.later}</p>
+          </div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+export function ScienceSourcesNote() {
+  return (
+    <section className="islam-card science-sources-note">
+      <h3>Sources &amp; images</h3>
+      <ul>
+        {SOURCES.map((s) => <li key={s}>{s}</li>)}
+      </ul>
+      <p className="science-sources-method">
+        A note on method: classical commentaries explain these verses in their own terms;
+        the scientific notes above record where later observation resonates with the text.
+        NAMETS presents both, and leaves judgement to the reader’s reflection.
+      </p>
+    </section>
   )
 }

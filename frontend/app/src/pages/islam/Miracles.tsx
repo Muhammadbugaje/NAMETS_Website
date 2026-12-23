@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
+import { ScienceTopicCards, ScienceSourcesNote, Starfield } from './QuranScience'
 import './miracles.css'
 
 /**
@@ -237,6 +238,61 @@ export default function Miracles() {
 
   return (
     <div className="islam-fade miracles-page">
+      <section className="miracle-science" aria-labelledby="miracle-science-title">
+        <div className="science-hero miracle-science-hero">
+          <Starfield />
+          <div className="science-hero-text">
+            <span className="islam-eyebrow">NAMETS · Islam Center · Quran &amp; Science</span>
+            <h2 id="miracle-science-title">Signs in the heavens and the earth</h2>
+            <p>
+              “Indeed, in the creation of the heavens and the earth and the alternation of
+              night and day are signs for people of understanding” (3:190). These cards set
+              verses beside what observatories and laboratories later measured — offered as
+              reflection, with sources named, not as claims beyond their evidence.
+            </p>
+            <div className="miracle-science-actions">
+              <Link to="/islam/quran" className="islam-btn primary">
+                <Icon name="book-open" size={15} /> Read the verses
+              </Link>
+              <Link to="/islam/quran/history" className="islam-btn ghost light">
+                <Icon name="clock" size={15} /> How the Qur’an came to us
+              </Link>
+              <a href="#miracle-gallery" className="islam-btn ghost light">
+                <Icon name="sparkle" size={15} /> Explore the miracles
+              </a>
+            </div>
+          </div>
+          <div className="miracle-science-orbit" aria-hidden="true">
+            <span className="orbit-ring ring-a" />
+            <span className="orbit-ring ring-b" />
+            <span className="orbit-star star-a">✦</span>
+            <span className="orbit-star star-b">✧</span>
+            <span className="orbit-star star-c">✦</span>
+          </div>
+        </div>
+
+        <div className="miracle-science-head">
+          <div>
+            <span className="islam-eyebrow">Verses &amp; observations</span>
+            <h3>Where revelation invites us to look</h3>
+          </div>
+          <p>
+            Nine short reflections pairing a Qur’anic verse with a later scientific
+            observation — each one sourced, and each one offered for study rather than
+            as a proof that compels faith.
+          </p>
+        </div>
+
+        <ScienceTopicCards />
+        <ScienceSourcesNote />
+      </section>
+
+      <div className="miracle-divider" aria-hidden="true">
+        <span />
+        <strong>۞</strong>
+        <span />
+      </div>
+
       <section className="miracle-hero">
         <span className="miracle-hero-star" aria-hidden="true">۞</span>
         <div className="miracle-hero-copy">

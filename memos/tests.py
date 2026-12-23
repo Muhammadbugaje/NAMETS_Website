@@ -470,3 +470,109 @@ class MemoWorkflowTests(TestCase):
         docx = sc.get(f'/api/v1/memos/{r1.json()["memo"]["id"]}/docx')
         self.assertEqual(docx.status_code, 200)
         self.assertTrue(bytes(docx.content).startswith(b'PK'))
+
+    def test_atomic_memo_save_submit_attachments_and_idempotent_retry(self):
+        import base64 as b64
+        pdf = b'%PDF-1.4 atomic compose attachment'
+        payload = self._internal_payload(
+            client_id='compose-atomic-001',
+            submit=True,
+            attachments=[
+                {'filename': 'brief.pdf', 'content_type': 'application/pdf',
+                 'data': 'data:application/pdf;base64,' + b64.b64encode(pdf).decode()},
+                # Duplicate filenames inside the same request are ignored.
+                {'filename': 'brief.pdf', 'content_type': 'application/pdf',
+                 'data': 'data:application/pdf;base64,' + b64.b64encode(pdf).decode()},
+            ])
+        r = self._create(self.sender, payload)
+        self.assertEqual(r.status_code, 200, r.content)
+        body = r.json()
+        self.assertTrue(body['created'])
+        memo = body['memo']
+        self.assertEqual(memo['status'], 'awaiting')
+        self.assertEqual(memo['client_id'], 'compose-atomic-001')
+        self.assertEqual([a['filename'] for a in memo['attachments']], ['brief.pdf'])
+        mid = memo['id']
+        self.assertEqual(Memo.objects.filter(sender=self.sender).count(), 1)
+
+        # A retried request (lost response) returns the same memo; no duplicate
+        # memo, no duplicate attachment, and it does not re-submit.
+        r = self._create(self.sender, payload)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertFalse(r.json()['created'])
+        self.assertEqual(r.json()['memo']['id'], mid)
+        self.assertEqual(r.json()['memo']['status'], 'awaiting')
+        self.assertEqual(Memo.objects.filter(sender=self.sender).count(), 1)
+        self.assertEqual(MemoAttachment.objects.filter(memo_id=mid).count(), 1)
+
+        # Returned memos can be edited + re-attached + resubmitted in one go.
+        r = self._act(self.sg, mid, 'return', note='Add the appendix too')
+        self.assertEqual(r.status_code, 200, r.content)
+        revised = self._internal_payload(
+            subject='Monthly Exco meeting (revised)',
+            body='Updated body with appendix.', submit=True,
+            attachments=[{'filename': 'appendix.txt', 'content_type': 'text/plain',
+                          'data': b64.b64encode(b'appendix').decode()}])
+        r = self._client(self.sender).post(
+            f'/api/v1/memos/{mid}', data=json.dumps(revised),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        memo = r.json()['memo']
+        self.assertEqual(memo['status'], 'awaiting')
+        self.assertEqual(memo['revision'], 2)
+        self.assertEqual([a['filename'] for a in memo['attachments']],
+                         ['brief.pdf', 'appendix.txt'])
+        # Retrying the same returned-memo save & submit is a no-op.
+        r = self._client(self.sender).post(
+            f'/api/v1/memos/{mid}', data=json.dumps(revised),
+            content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['memo']['revision'], 2)
+        self.assertEqual(MemoAttachment.objects.filter(memo_id=mid).count(), 2)
+        r = self._act(self.sg, mid, 'approve')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['memo']['status'], 'published')
+
+    def test_vacant_signatory_office_admin_fallback_is_scoped(self):
+        # With the Secretary General office occupied, a staff admin who holds
+        # no office cannot approve.
+        r = self._create(self.sender, self._internal_payload(subject='Occupied office'))
+        mid = r.json()['memo']['id']
+        self.assertEqual(self._submit(self.sender, mid).status_code, 200)
+        self.assertEqual(self._act(self.admin, mid, 'approve').status_code, 403)
+        self.assertEqual(self._act(self.sg, mid, 'approve').status_code, 200)
+
+        # Now vacate the Secretary General office: fallback admins may cover it.
+        OfficeAssignment.objects.filter(office=self.sg_office).delete()
+        self.sender._memo_roles_cache = None
+        r = self._create(self.sender, self._internal_payload(subject='Vacant SG office'))
+        self.assertEqual(r.status_code, 200, r.content)
+        mid = r.json()['memo']['id']
+        self.assertEqual(self._submit(self.sender, mid).status_code, 200)
+        detail = self._client(self.admin).get(f'/api/v1/memos/{mid}').json()['memo']
+        self.assertEqual(detail['my_roles'], ['secretary_general'])
+        self.assertTrue(detail['can_approve'])
+        approvals = self._client(self.admin).get('/api/v1/memos', {'box': 'approvals'}).json()
+        self.assertIn(mid, [m['id'] for m in approvals['results']])
+        r = self._act(self.admin, mid, 'approve')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['memo']['status'], 'published')
+        approval = MemoApproval.objects.get(memo_id=mid, role='secretary_general')
+        self.assertEqual(approval.approver_id, self.admin.pk)
+
+        # Vacant external offices still require an active profile signature for
+        # external sign-off, and the admin must choose which office they act as.
+        OfficeAssignment.objects.filter(office=self.wakeel_office).delete()
+        r = self._create(self.sender, self._external_payload(subject='Vacant external'))
+        mid = r.json()['memo']['id']
+        self.assertEqual(self._submit(self.sender, mid).status_code, 200)
+        r = self._act(self.admin, mid, 'approve', role='wakeel')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json()['code'], 'signature_required')
+        self._give_signature(self.admin)
+        r = self._act(self.admin, mid, 'approve')
+        self.assertEqual(r.status_code, 400, r.content)
+        self.assertEqual(r.json()['code'], 'role_required')
+        self.assertEqual(self._act(self.admin, mid, 'approve', role='wakeel').status_code, 200)
+        self.assertEqual(self._act(self.admin, mid, 'approve', role='secretary_general').status_code, 200)
+        self.assertEqual(Memo.objects.get(pk=mid).status, Memo.STATUS_PUBLISHED)

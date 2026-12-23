@@ -1,6 +1,7 @@
 # business/urls.py
 
 from django.urls import path
+from django.views.generic import RedirectView
 from . import views
 
 app_name = 'business'
@@ -35,6 +36,10 @@ urlpatterns = [
     
     # --- Guest Lookup ---
     path('lookup/', views.guest_lookup, name='guest_lookup'),
+    # Legacy URL used by earlier SPA bundles/bookmarks; keep it working.
+    path('guest-lookup/', RedirectView.as_view(
+        pattern_name='business:guest_lookup', permanent=True,
+        query_string=True)),
     path('cancel/<str:item_type>/<int:item_id>/', views.public_cancel_item, name='public_cancel_item'),
     
     # ============================================================

@@ -65,6 +65,7 @@ def _memo_payload(memo, user):
 def _signatory_readiness():
     from accounts import signatures
     out = {}
+    admins = services._fallback_admins()
     for role, title, office in (
         (services.ROLE_WAKEEL, 'Wakeel', 'Wakeel'),
         (services.ROLE_SECRETARY_GENERAL, 'Secretary General', 'Secretary General'),
@@ -79,12 +80,30 @@ def _signatory_readiness():
                 'email': h.email,
                 'has_signature': has_sig,
             })
+        has_signature = any(r['has_signature'] for r in holder_rows)
+        if holders:
+            message = ''
+            if not has_signature:
+                names = ', '.join(r['name'] for r in holder_rows)
+                message = (f'{title} ({names}) has no signature on file. '
+                           f'Add a signature in Profile so it can approve promptly.')
+        elif admins:
+            admin_names = ', '.join(
+                (a.get_full_name() or a.email) for a in admins[:2])
+            message = (f'No one holds the {title} office yet. '
+                       f'An administrator ({admin_names}) can sign off until '
+                       f'the office is assigned.')
+        else:
+            message = (f'No one holds the {title} office yet. Assign the office '
+                       f'in Roles before submitting for approval.')
         out[role] = {
             'role': role,
             'title': title,
             'holders': holder_rows,
             'has_holder': bool(holders),
-            'has_signature': any(r['has_signature'] for r in holder_rows),
+            'has_signature': has_signature,
+            'admin_fallback': bool(admins) and not holders,
+            'message': message,
         }
     return out
 
@@ -143,6 +162,39 @@ def memo_recipient_options(request, q: str = '', kind: str = 'internal'):
         return _err(request, exc.message, exc.status, exc.code)
 
 
+def _wants_submit(data):
+    value = data.get('submit')
+    if isinstance(value, bool):
+        return value
+    return str(value or '').strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _apply_memo_extras(user, memo, data):
+    """Attach inline files and optionally submit, as one atomic form action.
+
+    Mirrors the NBTE compose form: pressing "Send for approval" saves the
+    memo, its attachments and the routing state in one server request. The
+    ``client_id`` makes a retry after a network timeout return the same memo
+    instead of creating a duplicate.
+    """
+    attachments = data.get('attachments')
+    if isinstance(attachments, list) and memo.is_editable:
+        existing_names = set(memo.attachments.values_list('filename', flat=True))
+        for item in attachments[:services.MAX_ATTACHMENTS_PER_MEMO]:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get('filename') or '').strip()
+            if name and name in existing_names:
+                continue
+            services.add_attachment(user, memo, item)
+            if name:
+                existing_names.add(name)
+    if _wants_submit(data) and memo.status in (
+            Memo.STATUS_DRAFT, Memo.STATUS_RETURNED):
+        memo = services.submit_memo(user, memo)
+    return memo
+
+
 @router.post('', auth=AUTH)
 @router.post('/', auth=AUTH)
 def memo_create(request):
@@ -151,8 +203,19 @@ def memo_create(request):
         return _err(request, 'Invalid JSON body.', 400, 'invalid_json')
     try:
         _require_user(request)
-        memo = services.create_memo(request.user, data)
-        return {'saved': True, 'memo': _memo_payload(memo, request.user)}
+        from django.db import transaction
+        client_id = str(data.get('client_id') or '').strip()[:64]
+        with transaction.atomic():
+            existing = services.find_by_client_id(request.user, client_id)
+            if existing is not None:
+                memo = existing
+                if memo.is_editable:
+                    memo = _apply_memo_extras(request.user, memo, data)
+            else:
+                memo = services.create_memo(request.user, data)
+                memo = _apply_memo_extras(request.user, memo, data)
+        return {'saved': True, 'created': existing is None,
+                'memo': _memo_payload(memo, request.user)}
     except services.MemoError as exc:
         return _err(request, exc.message, exc.status, exc.code)
 
@@ -175,8 +238,15 @@ def memo_update(request, memo_id: int):
         return _err(request, 'Invalid JSON body.', 400, 'invalid_json')
     try:
         _require_user(request)
-        memo = _get_memo(request, memo_id)
-        memo = services.update_memo(request.user, memo, data)
+        from django.db import transaction
+        with transaction.atomic():
+            memo = _get_memo(request, memo_id)
+            if not memo.is_editable and _wants_submit(data):
+                # A retried "save & submit" whose first response was lost:
+                # the memo is already submitted — answer with current state.
+                return {'saved': True, 'memo': _memo_payload(memo, request.user)}
+            memo = services.update_memo(request.user, memo, data)
+            memo = _apply_memo_extras(request.user, memo, data)
         return {'saved': True, 'memo': _memo_payload(memo, request.user)}
     except services.MemoError as exc:
         return _err(request, exc.message, exc.status, exc.code)

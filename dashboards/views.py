@@ -330,6 +330,258 @@ def _get_mini_stats(user, office=None):
     return stats
 
 
+
+# ============================================================
+#  HELPER: Full set of permission-gated workspace stat cards
+# ============================================================
+
+def _get_legacy_stat_cards(user):
+    """Every stat that used to live in the bottom KPI/Quick Stats grids,
+    expressed as ``xh-stat`` cards for the unified top grid."""
+    from governance.models import Task as GovTask, Proposal, NominationIntake
+
+    cards = []
+    now = timezone.now()
+
+    def can(perm):
+        return _home_can(user, perm)
+
+    def add(key, label, value, icon, tone, url, hint=''):
+        cards.append({
+            'key': key, 'label': label, 'value': value, 'icon': icon,
+            'tone': tone, 'url': url, 'hint': hint,
+        })
+
+    def url(name, default):
+        return _home_url(name, default=default)
+
+    if can('communications.view_magazineissue'):
+        add('magazines', 'Magazine Issues',
+            MagazineIssue.objects.filter(is_active=True).count(),
+            'fa-book-open', 'teal',
+            url('communications:admin_magazine_list', '/communications/admin/magazines/'),
+            'Active issues')
+    if can('communications.view_article'):
+        add('articles', 'Articles',
+            Article.objects.filter(is_active=True).count(),
+            'fa-pen-to-square', 'purple',
+            url('communications:admin_article_list', '/communications/admin/articles/'),
+            'Published')
+    if can('events.view_event'):
+        add('events_all', 'Events',
+            Event.objects.filter(is_active=True).count(),
+            'fa-calendar-days', 'blue',
+            url('events:event_admin_list', '/events/admin/'),
+            'All active events')
+    if can('community.view_patron'):
+        add('patrons', 'Patrons',
+            Patron.objects.filter(is_active=True).count(),
+            'fa-user', 'purple',
+            url('community:admin_patron_list', '/community/admin/patrons/'),
+            'Supporters')
+    if can('community.view_executive'):
+        add('executives', 'Executives',
+            Executive.objects.filter(is_active=True).count(),
+            'fa-landmark', 'orange',
+            url('community:admin_executive_list', '/community/admin/executives/'),
+            'Leadership')
+    if can('community.view_developer'):
+        add('developers', 'Developers',
+            Developer.objects.filter(is_active=True).count(),
+            'fa-laptop-code', 'pink',
+            url('community:admin_developer_list', '/community/admin/developers/'),
+            'Builders')
+    if can('community.view_question'):
+        add('pending_questions', 'Questions (Pending)',
+            Question.objects.filter(is_public=False).count(),
+            'fa-circle-question', 'orange',
+            url('community:admin_question_list', '/community/admin/questions/') + '?status=pending',
+            'Awaiting answers')
+    if can('community.view_tutorapplication'):
+        add('pending_tutor_applications', 'Tutor Apps (Pending)',
+            TutorApplication.objects.filter(is_processed=False).count(),
+            'fa-chalkboard-user', 'purple',
+            url('community:admin_tutor_application_list', '/community/admin/tutor-applications/') + '?status=pending',
+            'Applications')
+    if can('community.view_membershipapplication'):
+        add('pending_membership_applications', 'Membership Apps (Pending)',
+            MembershipApplication.objects.filter(is_processed=False).count(),
+            'fa-user-check', 'pink',
+            url('community:admin_membership_application_list', '/community/admin/membership-applications/') + '?status=pending',
+            'Applications')
+    if can('communications.view_subscriber'):
+        add('subscribers', 'Subscribers',
+            Subscriber.objects.filter(is_active=True).count(),
+            'fa-envelope', 'green',
+            url('communications:admin_subscriber_list', '/communications/admin/subscribers/'),
+            'Newsletter')
+    if can('communications.view_prayerschedule'):
+        add('prayer_schedules', 'Prayer Schedules',
+            PrayerSchedule.objects.filter(is_active=True).count(),
+            'fa-mosque', 'blue',
+            url('communications:admin_prayer_list', '/communications/admin/prayer/'),
+            'Active timetables')
+    if can('communications.view_donationcampaign'):
+        add('donation_campaigns', 'Donation Campaigns',
+            DonationCampaign.objects.filter(is_active=True).count(),
+            'fa-hands-praying', 'gold',
+            url('communications:admin_donation_list', '/communications/admin/donations/'),
+            'Active campaigns')
+    if can('community.view_socialmedialink'):
+        add('social_links', 'Social Links',
+            SocialMediaLink.objects.filter(is_active=True).count(),
+            'fa-globe', 'blue',
+            url('community:admin_social_link_list', '/community/admin/social-links/'),
+            'Connected profiles')
+    if can('community.view_nametsdocument'):
+        add('documents', 'Documents',
+            NAMETSDocument.objects.filter(is_active=True).count(),
+            'fa-file-lines', 'red',
+            url('community:admin_document_list', '/community/admin/documents/'),
+            'Library files')
+    if can('business.view_transaction'):
+        add('transactions', 'Transactions',
+            Transaction.objects.count(),
+            'fa-coins', 'green',
+            url('business:admin_transaction_list', '/business/admin/transactions/'),
+            'Payments')
+    if can('business.view_shoporder'):
+        add('pending_orders', 'Pending Orders',
+            ShopOrder.objects.filter(status='pending').count(),
+            'fa-cart-shopping', 'orange',
+            url('business:admin_shop_order_list', '/business/admin/shop-orders/') + '?status=pending',
+            'Shop')
+    if can('business.view_equipmentborrow'):
+        add('overdue_equipment', 'Overdue Equipment',
+            EquipmentBorrow.objects.filter(
+                status='borrowed', expected_return_date__lt=now,
+            ).count(),
+            'fa-clock', 'red',
+            url('business:admin_equipment_borrow_list', '/business/admin/equipment-borrows/') + '?status=overdue',
+            'Needs return')
+    if can('business.view_booking'):
+        add('pending_bookings', 'Pending Bookings',
+            Booking.objects.filter(status='pending').count(),
+            'fa-ticket', 'purple',
+            url('business:admin_booking_list', '/business/admin/bookings/') + '?status=pending',
+            'Requests')
+    if can('business.view_freeclaim'):
+        add('pending_claims', 'Pending Claims',
+            FreeClaim.objects.filter(status='pending').count(),
+            'fa-gift', 'teal',
+            url('business:admin_free_claim_list', '/business/admin/free-claims/') + '?status=pending',
+            'Giveaways')
+    if can('academics.view_course'):
+        add('courses', 'Courses',
+            Course.objects.filter(is_active=True).count(),
+            'fa-book-quran', 'green',
+            url('academics:admin_course_list', '/academics/admin/courses/'),
+            'Active courses')
+    if can('academics.view_tutor'):
+        add('tutors', 'Tutors',
+            Tutor.objects.filter(is_active=True).count(),
+            'fa-chalkboard-user', 'purple',
+            url('academics:admin_tutor_list', '/academics/admin/tutors/'),
+            'Teaching staff')
+    if can('academics.view_session'):
+        add('upcoming_sessions', 'Upcoming Sessions',
+            Session.objects.filter(is_active=True, date__gte=now.date()).count(),
+            'fa-calendar-days', 'blue',
+            url('academics:admin_session_list', '/academics/admin/sessions/'),
+            'Scheduled')
+    if can('academics.view_islamiyyaregistration'):
+        add('islamiyya_pending', 'Islamiyya Pending',
+            IslamiyyaRegistration.objects.filter(payment_status='pending').count(),
+            'fa-hourglass-half', 'orange',
+            url('academics:admin_islamiyya_verification_queue', '/academics/admin/islamiyya/queue/'),
+            'Verification queue')
+        add('islamiyya_paid', 'Islamiyya Paid',
+            IslamiyyaRegistration.objects.filter(payment_status='paid').count(),
+            'fa-mosque', 'teal',
+            url('academics:admin_islamiyya_registration_list', '/academics/admin/islamiyya/') + '?status=paid',
+            'Confirmed')
+    if can('academics.view_userresourcesubmission'):
+        add('pending_resources', 'Pending Resources',
+            UserResourceSubmission.objects.filter(status='pending').count(),
+            'fa-inbox', 'red',
+            url('academics:admin_resource_list', '/academics/admin/resources/') + '?status=pending',
+            'Review queue')
+    if can('academics.view_tutorevaluation'):
+        add('tutor_evaluations', 'Tutor Evaluations',
+            TutorEvaluation.objects.count(),
+            'fa-star', 'gold',
+            url('academics:admin_tutor_evaluation_list', '/academics/admin/tutor-evaluations/'),
+            'Feedback')
+    if can('academics.view_competitionresult'):
+        add('competition_results', 'Competition Results',
+            CompetitionResult.objects.filter(is_active=True).count(),
+            'fa-trophy', 'pink',
+            url('academics:admin_competition_list', '/academics/admin/competition/'),
+            'Published')
+    if can('academics.view_cbtcourse'):
+        add('cbt_courses', 'CBT Courses',
+            CBTCourse.objects.filter(is_active=True).count(),
+            'fa-book', 'teal',
+            url('academics:admin_cbt_course_list', '/academics/admin/cbt/courses/'),
+            'Active courses')
+    if can('academics.view_questionbank'):
+        qs_active = QuestionBank.objects.filter(is_active=True)
+        add('cbt_questions', 'CBT Questions',
+            qs_active.count(),
+            'fa-circle-question', 'blue',
+            url('academics:admin_question_list', '/academics/admin/cbt/questions/'),
+            'Question bank')
+        add('cbt_low_quality', 'CBT Qs — Needs Review',
+            qs_active.filter(
+                times_answered__gte=5,
+                times_correct__lt=F('times_answered') * 0.4,
+            ).count(),
+            'fa-magnifying-glass-chart', 'red',
+            url('academics:admin_question_list', '/academics/admin/cbt/questions/') + '?quality=low',
+            'Low accuracy')
+        agg = QuestionBank.objects.aggregate(total=Sum('times_answered'))
+        add('cbt_attempts', 'CBT Total Attempts',
+            agg['total'] or 0,
+            'fa-brain', 'purple',
+            url('academics:admin_cbt_dashboard', '/academics/admin/cbt/'),
+            'Attempts')
+    if can('governance.view_task'):
+        my_open = GovTask.for_user(user, include_office=True).filter(
+            status__in=['pending', 'in_progress'])
+        add('open_tasks', 'My Open Tasks', my_open.count(),
+            'fa-circle-check', 'blue',
+            url('governance:task_list', '/governance/tasks/') + '?assignee=me',
+            'Assigned to you')
+        add('overdue_tasks', 'My Overdue Tasks',
+            my_open.filter(deadline__lt=now, deadline__isnull=False).count(),
+            'fa-clock', 'red',
+            url('governance:task_list', '/governance/tasks/') + '?overdue=1',
+            'Past deadline')
+    if can('governance.view_proposal'):
+        active = Proposal.objects.filter(status='voting')
+        add('active_proposals', 'Active Proposals', active.count(),
+            'fa-square-poll-vertical', 'green',
+            url('governance:proposal_list', '/governance/proposals/') + '?status=voting',
+            'Open voting')
+        add('awaiting_vote', 'Awaiting My Vote',
+            sum(1 for p in active if p.user_can_vote(user)),
+            'fa-hourglass-half', 'gold',
+            url('governance:proposal_list', '/governance/proposals/') + '?pending_vote=1',
+            'Your ballot')
+    if can('governance.view_nominationintake'):
+        add('pending_nominations', 'Pending Nominations',
+            NominationIntake.objects.filter(status__in=['pending', 'shortlisted']).count(),
+            'fa-user-check', 'orange',
+            url('governance:nomination_list', '/governance/nominations/') + '?status=pending',
+            'Nominations')
+    if can('lostfound.view_item'):
+        add('lost_items', 'Lost Items',
+            Item.objects.filter(is_active=True, status='lost').count(),
+            'fa-magnifying-glass', 'blue',
+            url('lostfound:admin_item_list', '/lostfound/admin/'),
+            'Reported lost')
+    return cards
+
 # ============================================================
 #  HELPER: Office-wide task aggregation
 # ============================================================
@@ -703,42 +955,42 @@ def _build_home_overview(request, office=None, assignment=None):
 
     # -------------------------------------------------------------- stats cards
     stats_cards = [
-        {'label': 'Unread alerts', 'value': unread_notifications, 'icon': 'fa-bell',
+        {'key': 'unread_notifications', 'label': 'Unread alerts', 'value': unread_notifications, 'icon': 'fa-bell',
          'tone': 'gold', 'url': _home_url('dashboards:notifications', default='/dashboard/notifications/'),
          'hint': 'Notifications'},
-        {'label': 'Unread messages', 'value': unread_messages, 'icon': 'fa-comment-dots',
+        {'key': 'unread_messages', 'label': 'Unread messages', 'value': unread_messages, 'icon': 'fa-comment-dots',
          'tone': 'blue', 'url': _home_url('dashboards:messages', default='/dashboard/messages/'),
          'hint': 'Conversations'},
-        {'label': 'My open tasks', 'value': my_open_tasks, 'icon': 'fa-list-check',
+        {'key': 'open_tasks', 'label': 'My open tasks', 'value': my_open_tasks, 'icon': 'fa-list-check',
          'tone': 'green', 'url': _home_url('dashboards:tasks', default='/dashboard/tasks/'),
          'hint': 'Tasks desk'},
-        {'label': 'Overdue tasks', 'value': my_overdue_tasks, 'icon': 'fa-clock',
+        {'key': 'overdue_tasks', 'label': 'Overdue tasks', 'value': my_overdue_tasks, 'icon': 'fa-clock',
          'tone': 'red' if my_overdue_tasks else 'gray',
          'url': _home_url('dashboards:tasks', default='/dashboard/tasks/'),
          'hint': 'Needs attention'},
     ]
     if can_use_memos:
         stats_cards.append({
-            'label': 'Memos to approve', 'value': memo_counts.get('approvals_pending', 0),
+            'key': 'memos_approve', 'label': 'Memos to approve', 'value': memo_counts.get('approvals_pending', 0),
             'icon': 'fa-file-signature', 'tone': 'purple',
             'url': _home_url('dashboards:memos', default='/dashboard/memos/'), 'hint': 'Memos',
         })
     if can_view_users:
         stats_cards.append({
-            'label': 'Users', 'value': User.objects.filter(is_active=True).count(),
+            'key': 'users', 'label': 'Users', 'value': User.objects.filter(is_active=True).count(),
             'icon': 'fa-users', 'tone': 'purple',
             'url': _home_url('ict:user_list', default='/ict/users/'), 'hint': 'All accounts',
         })
     if can_view_tutorial_enrollments:
         stats_cards.append({
-            'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count(),
+            'key': 'tutorial_enrollments', 'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count(),
             'icon': 'fa-graduation-cap', 'tone': 'green',
             'url': _home_url('academics:admin_course_list', default='/academics/admin/courses/'),
             'hint': 'All learners',
         })
     if can_view_islamiyya:
         stats_cards.append({
-            'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count(),
+            'key': 'islamiyya_total', 'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count(),
             'icon': 'fa-book-quran', 'tone': 'orange',
             'url': _home_url('academics:admin_islamiyya_registration_list', default='/academics/admin/islamiyya/'),
             'hint': 'Registrations',
@@ -750,32 +1002,40 @@ def _build_home_overview(request, office=None, assignment=None):
         except Exception:
             islam_learners = 0
         stats_cards.append({
-            'label': 'Islam Center learners', 'value': islam_learners,
+            'key': 'islam_learners', 'label': 'Islam Center learners', 'value': islam_learners,
             'icon': 'fa-mosque', 'tone': 'teal',
             'url': _home_url('dashboards:islam_studio', default='/dashboard/islam-studio/'),
             'hint': 'Enrolled paths',
         })
     if can_view_announcements:
         stats_cards.append({
-            'label': 'Announcements', 'value': Announcement.objects.filter(is_active=True).count(),
+            'key': 'announcements', 'label': 'Announcements', 'value': Announcement.objects.filter(is_active=True).count(),
             'icon': 'fa-bullhorn', 'tone': 'blue',
             'url': _home_url('communications:announcement_admin_list', default='/communications/admin/announcements/'),
             'hint': 'Active notices',
         })
     if can_view_events:
         stats_cards.append({
-            'label': 'Upcoming events', 'value': Event.objects.filter(is_active=True, start_datetime__gte=now).count(),
+            'key': 'upcoming_events', 'label': 'Upcoming events', 'value': Event.objects.filter(is_active=True, start_datetime__gte=now).count(),
             'icon': 'fa-calendar-days', 'tone': 'orange',
             'url': _home_url('events:event_admin_list', default='/events/admin/'),
             'hint': 'On the calendar',
         })
     if can_view_gallery:
         stats_cards.append({
-            'label': 'Galleries', 'value': Gallery.objects.count(),
+            'key': 'galleries', 'label': 'Galleries', 'value': Gallery.objects.count(),
             'icon': 'fa-images', 'tone': 'teal',
             'url': _home_url('gallery:admin_gallery_list', default='/gallery/admin/'),
             'hint': 'Photo albums',
         })
+    # Fold in every permission-gated stat from the former lower KPI/Quick
+    # Stats grids, skipping anything already represented above.
+    seen_keys = {card.get('key') for card in stats_cards}
+    for card in _get_legacy_stat_cards(user):
+        if card.get('key') in seen_keys:
+            continue
+        stats_cards.append(card)
+        seen_keys.add(card.get('key'))
     overview['stats_cards'] = stats_cards
 
     # ------------------------------------------------------------------- charts
@@ -1138,9 +1398,6 @@ def _render_office_dashboard(request, assignment):
 
     widgets = widgets_for_permissions(permission_codenames)
 
-    kpi_stats = _get_kpi_stats(user)
-    mini_stats = _get_mini_stats(user, office)
-
     # --- Office-wide task aggregation ---
     office_task_stats = _get_office_task_stats(office)
     office_tasks = _get_office_tasks(office, limit=15)
@@ -1153,8 +1410,6 @@ def _render_office_dashboard(request, assignment):
         'greeting_title': greeting_title,
         'widgets': widgets,
         'can_manage_permissions': can_manage_permissions,
-        'kpi_stats': kpi_stats,
-        'stats': mini_stats,
         'office': office,
         'office_task_stats': office_task_stats,
         'office_tasks': office_tasks,
@@ -1180,7 +1435,6 @@ def dashboard(request):
             for p in request.user.user_permissions.all()
         }
         widgets = widgets_for_permissions(permission_codenames)
-        kpi_stats = _get_kpi_stats(request.user)
         overview = _build_home_overview(request)
         context = {
             'assignment': None,
@@ -1188,8 +1442,6 @@ def dashboard(request):
             'greeting_title': None,
             'widgets': widgets,
             'can_manage_permissions': False,
-            'kpi_stats': kpi_stats,
-            'stats': [],
             'office': None,
         }
         context.update(overview)

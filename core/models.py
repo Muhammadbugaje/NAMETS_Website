@@ -499,3 +499,41 @@ class DataJob(models.Model):
             'rows_failed': self.rows_failed,
             'message': self.message,
         }
+
+
+class UiTranslation(models.Model):
+    """Cached, daily-refreshed complete SPA translation bundle per language.
+
+    Generated server-side with Gemini from the build-time UI string catalogue
+    (core/data/ui_catalog.json). Serving translations from this table keeps the
+    Gemini key off the client and ensures one refresh per language per day.
+    """
+
+    STATUS_MISSING = 'missing'
+    STATUS_REFRESHING = 'refreshing'
+    STATUS_READY = 'ready'
+    STATUS_ERROR = 'error'
+    STATUS_CHOICES = [
+        (STATUS_MISSING, 'Missing'),
+        (STATUS_REFRESHING, 'Refreshing'),
+        (STATUS_READY, 'Ready'),
+        (STATUS_ERROR, 'Error'),
+    ]
+
+    lang = models.CharField(max_length=8, unique=True)
+    source_hash = models.CharField(max_length=64, blank=True, default='')
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES,
+                              default=STATUS_MISSING, db_index=True)
+    strings = models.JSONField(default=dict, blank=True)
+    source_count = models.PositiveIntegerField(default=0)
+    translated_count = models.PositiveIntegerField(default=0)
+    generated_at = models.DateTimeField(null=True, blank=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['lang']
+
+    def __str__(self):
+        return f'UI translations · {self.lang} · {self.status}'

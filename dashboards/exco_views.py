@@ -122,6 +122,8 @@ def executives_page(request):
 
 @login_required
 def islam_studio_page(request):
+    if (request.GET.get('tab') or '').strip().lower() == 'design':
+        return redirect('/dashboard/certificate-studio/')
     return _render(request, 'islam_studio')
 
 

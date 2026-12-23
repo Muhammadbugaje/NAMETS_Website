@@ -51,6 +51,10 @@ api.add_router('/messages', messaging_router)
 from governance.api import router as tasks_router  # noqa: E402
 api.add_router('/tasks', tasks_router)
 
+# Daily-cached complete SPA translations (core.ui_i18n).
+from .i18n_api import router as i18n_router  # noqa: E402
+api.add_router('/i18n', i18n_router)
+
 
 def _page(qs, request, limit: int = 50, offset: int = 0):
     limit = max(1, min(limit, 100))

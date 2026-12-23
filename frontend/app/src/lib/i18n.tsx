@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 
 /**
  * Lightweight site-wide language layer.
@@ -768,8 +768,266 @@ interface I18nValue {
 
 const I18nContext = createContext<I18nValue | null>(null)
 
+/* --------------------------------------------------------------------------
+ * Complete daily-cached server translations
+ * --------------------------------------------------------------------------
+ * Every UI string in the SPA is extracted into core/data/ui_catalog.json.
+ * The backend generates a full dictionary per language once per day with
+ * Gemini and serves it at /api/v1/i18n/<lang>. The browser caches the bundle
+ * in localStorage for 24h (one request per day), hot-swaps refreshed bundles
+ * and falls back to the built-in hand-written strings if anything is offline.
+ * -------------------------------------------------------------------------- */
+const SERVER_CACHE_PREFIX = 'namets.i18n.'
+const SERVER_CACHE_VERSION = 1
+const SERVER_CACHE_MAX_AGE_MS = 24 * 60 * 60 * 1000
+const POLL_INTERVAL_MS = 8000
+const POLL_MAX_ATTEMPTS = 100
+
+interface CachedBundle {
+  v: number
+  hash: string
+  generatedAt: string | null
+  fetchedAt: number
+  strings: Dict
+}
+
+function sanitizeStrings(value: unknown): Dict {
+  const out: Dict = {}
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out
+  for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof key === 'string' && key && typeof raw === 'string' && raw) out[key] = raw
+  }
+  return out
+}
+
+function readCachedBundle(lang: LangCode): CachedBundle | null {
+  if (lang === 'en') return null
+  try {
+    const raw = localStorage.getItem(SERVER_CACHE_PREFIX + lang)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<CachedBundle>
+    if (!parsed || parsed.v !== SERVER_CACHE_VERSION) return null
+    const strings = sanitizeStrings(parsed.strings)
+    if (!Object.keys(strings).length) return null
+    return {
+      v: SERVER_CACHE_VERSION,
+      hash: typeof parsed.hash === 'string' ? parsed.hash : '',
+      generatedAt: typeof parsed.generatedAt === 'string' ? parsed.generatedAt : null,
+      fetchedAt: typeof parsed.fetchedAt === 'number' ? parsed.fetchedAt : 0,
+      strings,
+    }
+  } catch {
+    return null
+  }
+}
+
+function writeCachedBundle(lang: LangCode, bundle: CachedBundle): void {
+  if (lang === 'en') return
+  try {
+    localStorage.setItem(SERVER_CACHE_PREFIX + lang, JSON.stringify(bundle))
+  } catch {
+    /* storage full or disabled — memory dictionary still works */
+  }
+}
+
+function buildLookup(lang: LangCode, serverDict: Dict): Dict {
+  if (lang === 'en') return {}
+  const builtIn = DICTS[lang]
+  if (!builtIn) return serverDict
+  if (!serverDict || !Object.keys(serverDict).length) return builtIn
+  return { ...builtIn, ...serverDict }
+}
+
+/* --------------------------------------------------------------------------
+ * Global DOM translation for pages that do not call t() manually.
+ * Only exact catalogue strings are translated, so user/database content is
+ * never altered. Originals are retained so switching languages is reversible.
+ * -------------------------------------------------------------------------- */
+const SKIP_SELECTOR = 'script,style,noscript,textarea,code,pre,[contenteditable="true"],[data-i18n-skip],.notranslate'
+const TEXT_ATTRIBUTES = ['placeholder', 'title', 'aria-label', 'alt'] as const
+const originalText = new WeakMap<Text, string>()
+const lastText = new WeakMap<Text, string>()
+const originalAttr = new WeakMap<Element, Map<string, string>>()
+const lastAttr = new WeakMap<Element, Map<string, string>>()
+
+function normalizeSource(text: string): string {
+  return text.replace(/\s+/g, ' ').trim()
+}
+
+function isSkippedNode(node: Node): boolean {
+  const el = node.nodeType === 1 ? node as Element : node.parentElement
+  if (!el) return true
+  try {
+    return !!el.closest(SKIP_SELECTOR)
+  } catch {
+    return false
+  }
+}
+
+function lookupTranslation(dict: Dict, source: string): string | undefined {
+  if (!source) return undefined
+  if (Object.prototype.hasOwnProperty.call(dict, source)) return dict[source]
+  const normalized = normalizeSource(source)
+  if (normalized !== source && Object.prototype.hasOwnProperty.call(dict, normalized)) {
+    return dict[normalized]
+  }
+  return undefined
+}
+
+function translateTextNode(node: Text, dict: Dict): void {
+  if (isSkippedNode(node)) return
+  const current = node.nodeValue || ''
+  if (!current) return
+  let original = originalText.get(node)
+  const last = lastText.get(node)
+  if (original === undefined) {
+    original = current
+    originalText.set(node, original)
+  } else if (last !== undefined && current !== last && current !== original) {
+    // The app re-rendered this node with fresh source text.
+    original = current
+    originalText.set(node, original)
+  }
+  const trimmed = original.trim()
+  if (!trimmed) {
+    lastText.set(node, current)
+    return
+  }
+  const hit = lookupTranslation(dict, trimmed)
+  let output = original
+  if (hit !== undefined) {
+    const leading = original.match(/^\s*/)?.[0] ?? ''
+    const trailing = original.match(/\s*$/)?.[0] ?? ''
+    output = leading + hit + trailing
+  }
+  if (current !== output) node.nodeValue = output
+  lastText.set(node, output)
+}
+
+function translateElementAttrs(el: Element, dict: Dict): void {
+  if (isSkippedNode(el)) return
+  let origMap = originalAttr.get(el)
+  let lastMap = lastAttr.get(el)
+  for (const attr of TEXT_ATTRIBUTES) {
+    const current = el.getAttribute(attr)
+    if (current == null) continue
+    if (!origMap) { origMap = new Map(); originalAttr.set(el, origMap) }
+    if (!lastMap) { lastMap = new Map(); lastAttr.set(el, lastMap) }
+    let original = origMap.get(attr)
+    const last = lastMap.get(attr)
+    if (original === undefined) {
+      original = current
+      origMap.set(attr, original)
+    } else if (last !== undefined && current !== last && current !== original) {
+      original = current
+      origMap.set(attr, original)
+    }
+    const trimmed = original.trim()
+    const hit = lookupTranslation(dict, trimmed)
+    const output = hit !== undefined ? hit : original
+    if (current !== output) el.setAttribute(attr, output)
+    lastMap.set(attr, output)
+  }
+}
+
+function translateTree(root: Node, dict: Dict): void {
+  if (root.nodeType === 3) {
+    translateTextNode(root as Text, dict)
+    return
+  }
+  if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return
+  if (root.nodeType === 1) {
+    translateElementAttrs(root as Element, dict)
+    const el = root as Element
+    el.querySelectorAll(TEXT_ATTRIBUTES.map((a) => `[${a}]`).join(',')).forEach((child) => {
+      translateElementAttrs(child, dict)
+    })
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+    let text = walker.nextNode()
+    while (text) {
+      translateTextNode(text as Text, dict)
+      text = walker.nextNode()
+    }
+    return
+  }
+  // Document/fragment root: walk its element children.
+  root.childNodes.forEach((child) => translateTree(child, dict))
+}
+
+function useDomTranslation(lang: LangCode, dict: Dict): void {
+  useEffect(() => {
+    const root = document.documentElement
+    // Re-walk the existing tree so a language change restores/re-translates
+    // everything from the retained source strings.
+    if (document.body) translateTree(document.body, dict)
+    const titleEl = document.querySelector('title')
+    if (titleEl) translateTree(titleEl, dict)
+    if (lang === 'en' && !Object.keys(dict).length) return
+    let scheduled = false
+    const applyMutations = (mutations: MutationRecord[]) => {
+      for (const m of mutations) {
+        if (m.type === 'characterData' && m.target.nodeType === 3) {
+          translateTextNode(m.target as Text, dict)
+        } else if (m.type === 'childList') {
+          m.addedNodes.forEach((node) => translateTree(node, dict))
+          if (m.target.nodeType === 3) translateTextNode(m.target as Text, dict)
+        } else if (m.type === 'attributes' && m.target.nodeType === 1) {
+          translateElementAttrs(m.target as Element, dict)
+        }
+      }
+    }
+    let observer: MutationObserver | null = null
+    const start = () => {
+      if (observer) return
+      observer = new MutationObserver((mutations) => {
+        // Ignore the records our own translation writes just queued.
+        if (!mutations.length) return
+        observer?.disconnect()
+        try {
+          applyMutations(mutations)
+        } finally {
+          observer?.observe(root, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: [...TEXT_ATTRIBUTES],
+          })
+        }
+      })
+      observer.observe(root, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [...TEXT_ATTRIBUTES],
+      })
+    }
+    if (!scheduled) {
+      scheduled = true
+      start()
+    }
+    return () => {
+      observer?.disconnect()
+      observer = null
+    }
+  }, [lang, dict])
+}
+
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<LangCode>(initialLanguage)
+  const [serverState, setServerState] = useState<{ lang: LangCode; dict: Dict }>(() => ({
+    lang: initialLanguage(),
+    dict: readCachedBundle(initialLanguage())?.strings ?? {},
+  }))
+  const bundleSignature = useRef<string>('')
+
+  const setLang = useCallback((code: LangCode) => {
+    setLangState(code)
+    const cached = readCachedBundle(code)
+    setServerState({ lang: code, dict: cached?.strings ?? {} })
+    bundleSignature.current = cached ? `${code}:${cached.generatedAt}:${Object.keys(cached.strings).length}` : ''
+  }, [])
 
   useEffect(() => {
     const opt = LANGUAGES.find((l) => l.code === lang) || LANGUAGES[0]
@@ -779,11 +1037,76 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     document.documentElement.classList.toggle('rtl', !!opt.rtl)
   }, [lang])
 
-  const setLang = useCallback((code: LangCode) => setLangState(code), [])
+  useEffect(() => {
+    if (lang === 'en') {
+      setServerState({ lang, dict: {} })
+      return
+    }
+    const cached = readCachedBundle(lang)
+    setServerState((prev) => (prev.lang === lang && Object.keys(prev.dict).length
+      ? prev : { lang, dict: cached?.strings ?? {} }))
+    const fresh = !!cached && cached.fetchedAt > 0 && (Date.now() - cached.fetchedAt) < SERVER_CACHE_MAX_AGE_MS
+    if (fresh) return
+    let cancelled = false
+    const controller = new AbortController()
+    let timer: number | undefined
+    let attempts = 0
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/v1/i18n/${lang}`, {
+          signal: controller.signal,
+          headers: { accept: 'application/json' },
+        })
+        if (!res.ok) throw new Error('HTTP ' + res.status)
+        const data = await res.json()
+        if (cancelled) return
+        const strings = sanitizeStrings(data?.strings)
+        const now = Date.now()
+        const refreshing = !!data?.refreshing || data?.status === 'refreshing'
+        const freshNow = !refreshing && data?.status === 'ready' && data?.stale === false
+        if (Object.keys(strings).length) {
+          const signature = `${lang}:${data?.generated_at || ''}:${Object.keys(strings).length}`
+          if (bundleSignature.current !== signature) {
+            bundleSignature.current = signature
+            setServerState({ lang, dict: strings })
+          }
+          writeCachedBundle(lang, {
+            v: SERVER_CACHE_VERSION,
+            hash: typeof data?.hash === 'string' ? data.hash : '',
+            generatedAt: typeof data?.generated_at === 'string' ? data.generated_at : null,
+            fetchedAt: freshNow ? now : 0,
+            strings,
+          })
+        }
+        if (refreshing && attempts < POLL_MAX_ATTEMPTS) {
+          attempts += 1
+          timer = window.setTimeout(load, POLL_INTERVAL_MS)
+        }
+      } catch (err) {
+        if (cancelled || (err as any)?.name === 'AbortError') return
+        // Offline / server error: keep cached or built-in fallback quietly.
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+      controller.abort()
+      if (timer) window.clearTimeout(timer)
+    }
+  }, [lang])
+
+  const dict = useMemo<Dict>(() => buildLookup(
+    lang,
+    serverState.lang === lang ? serverState.dict : {},
+  ), [lang, serverState])
+
+  useDomTranslation(lang, dict)
+
   const t = useCallback((text: string) => {
     if (lang === 'en') return text
-    return DICTS[lang]?.[text] ?? text
-  }, [lang])
+    if (Object.prototype.hasOwnProperty.call(dict, text)) return dict[text]
+    return text
+  }, [lang, dict])
 
   const value = useMemo<I18nValue>(() => ({
     lang,
