@@ -105,3 +105,44 @@ class MessagingApiTests(TestCase):
         anon = Client()
         self.assertEqual(anon.get('/api/v1/messages/threads').status_code, 401)
         self.assertEqual(anon.get('/api/v1/messages/unread-count').status_code, 401)
+
+    def test_client_id_makes_send_idempotent_on_retry(self):
+        a = self._client(self.alice)
+        r = self._post(a, '/api/v1/messages/threads',
+                       {'kind': 'direct', 'user_id': self.bob.pk})
+        tid = r.json()['thread']['id']
+        payload = {'body': 'Only once', 'client_id': 'tmp-retry-1'}
+        first = self._post(a, f'/api/v1/messages/threads/{tid}/messages', payload)
+        self.assertEqual(first.status_code, 200, first.content)
+        first_msg = first.json()['message']
+        self.assertEqual(first_msg['client_id'], 'tmp-retry-1')
+        # Same client id (browser retry after a timeout) returns the same row.
+        second = self._post(a, f'/api/v1/messages/threads/{tid}/messages', payload)
+        self.assertEqual(second.status_code, 200, second.content)
+        data = second.json()
+        self.assertTrue(data.get('saved'))
+        self.assertTrue(data.get('duplicate'))
+        self.assertEqual(data['message']['id'], first_msg['id'])
+        self.assertEqual(Message.objects.filter(conversation_id=tid).count(), 1)
+        self.assertEqual(Notification.objects.filter(
+            recipient=self.bob, notification_type='message').count(), 1)
+        # Invalid client ids are ignored rather than rejected.
+        r = self._post(a, f'/api/v1/messages/threads/{tid}/messages',
+                       {'body': 'Second', 'client_id': 'bad id with spaces'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(Message.objects.filter(conversation_id=tid).count(), 2)
+
+    def test_notification_failure_never_fails_message_send(self):
+        a = self._client(self.alice)
+        r = self._post(a, '/api/v1/messages/threads',
+                       {'kind': 'direct', 'user_id': self.bob.pk})
+        tid = r.json()['thread']['id']
+        from unittest import mock
+        with mock.patch('namets_notifications.models.Notification.objects.bulk_create',
+                        side_effect=RuntimeError('notifications down')):
+            r = self._post(a, f'/api/v1/messages/threads/{tid}/messages',
+                           {'body': 'Still delivered'})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()['saved'])
+        self.assertTrue(Message.objects.filter(body='Still delivered').exists())
+

@@ -55,6 +55,9 @@ export default function IslamHub() {
             <Link to="/islam/hadith" className="islam-btn ghost">
               <Icon name="scroll" size={17} /> Hadith
             </Link>
+            <Link to="/islam/miracles" className="islam-btn ghost">
+              <Icon name="sparkle" size={17} /> Miracles
+            </Link>
           </div>
         </div>
 

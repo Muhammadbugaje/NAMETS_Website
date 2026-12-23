@@ -4702,7 +4702,11 @@ def admin_islam_certificates(request, status: str = '', kind: str = '',
     if status in dict(Certificate.STATUS_CHOICES):
         qs = qs.filter(status=status)
     kind = (kind or '').strip().lower()
-    if kind in dict(Certificate.KIND_CHOICES):
+    if kind in ('study', 'studyhub', 'study_hub'):
+        # Group every Study Hub certificate (module, path and final) so the
+        # "Study Hub" admin filter matches what staff expect to see.
+        qs = qs.exclude(kind=Certificate.KIND_AWARD)
+    elif kind in dict(Certificate.KIND_CHOICES):
         qs = qs.filter(kind=kind)
     level = str(level or '').strip()
     if level.isdigit():
@@ -4724,7 +4728,8 @@ def admin_islam_certificates(request, status: str = '', kind: str = '',
         qs = qs.filter(is_published=True)
     elif published in ('0', 'false', 'no', 'unpublished'):
         qs = qs.filter(is_published=False)
-    rows = [certs.serialize_certificate(c, admin=True, include_signatories=True)
+    rows = [certs.serialize_certificate(c, admin=True, include_signatories=True,
+                                         actor=request.user)
             for c in qs.order_by('-created_at', '-id')[:200]]
     return {
         'results': rows,

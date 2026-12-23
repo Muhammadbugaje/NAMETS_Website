@@ -104,6 +104,7 @@ def _serialize_message(message, user):
         'body': message.body,
         'is_mine': bool(user and message.sender_id == user.pk),
         'attachments': [_attachment_meta(a) for a in message.attachments.all()],
+        'client_id': message.client_id or '',
         'created_at': _iso(message.created_at),
         'edited_at': _iso(message.edited_at),
     }
@@ -275,31 +276,33 @@ def _json_or_none(request):
 
 
 def _notify_message(thread, message, sender):
+    """Best-effort inbox notification — never allowed to fail the send."""
     try:
         from namets_notifications.models import Notification
+        name = (sender.get_full_name() or '').strip() or sender.email
+        preview = ' '.join((message.body or '').split())[:160]
+        if not preview:
+            preview = '📎 Attachment'
+        link = f'/dashboard/messages/?thread={thread.pk}'
+        title = thread.subject or 'New message'
+        recipient_ids = list(
+            ConversationParticipant.objects.filter(conversation=thread)
+            .exclude(user_id=sender.pk).exclude(is_muted=True)
+            .values_list('user_id', flat=True))
+        if not recipient_ids:
+            return
+        rows = [
+            Notification(
+                recipient_id=uid, notification_type='message',
+                title=f'{name}: {title}'[:255],
+                message=preview, admin_link=link[:500],
+            )
+            for uid in recipient_ids
+        ]
+        Notification.objects.bulk_create(rows)
     except Exception:
+        # A notification hiccup must never make a saved message look failed.
         return
-    name = (sender.get_full_name() or '').strip() or sender.email
-    preview = ' '.join((message.body or '').split())[:160]
-    if not preview:
-        preview = '📎 Attachment'
-    link = f'/dashboard/messages/?thread={thread.pk}'
-    title = thread.subject or 'New message'
-    recipient_ids = list(
-        ConversationParticipant.objects.filter(conversation=thread)
-        .exclude(user_id=sender.pk).exclude(is_muted=True)
-        .values_list('user_id', flat=True))
-    if not recipient_ids:
-        return
-    rows = [
-        Notification(
-            recipient_id=uid, notification_type='message',
-            title=f'{name}: {title}'[:255],
-            message=preview, admin_link=link[:500],
-        )
-        for uid in recipient_ids
-    ]
-    Notification.objects.bulk_create(rows)
 
 
 @router.get('/contacts', auth=AUTH)
@@ -490,6 +493,28 @@ def send_message(request, thread_id: int):
         if data is None:
             raise MessageError('Invalid JSON body.', 400, 'invalid_json')
         body = str(data.get('body') or request.POST.get('body') or '').strip()
+        client_id = str(data.get('client_id') or request.POST.get('client_id') or '').strip()[:80]
+        if client_id and not all(ch.isalnum() or ch in '-_.:' for ch in client_id):
+            client_id = ''
+
+        def _serialized(pk):
+            msg = (Message.objects.select_related('sender')
+                   .prefetch_related('attachments', Prefetch(
+                       'sender__office_assignments',
+                       queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
+                       to_attr='active_office_assignments'))
+                   .get(pk=pk))
+            return _serialize_message(msg, request.user)
+
+        # Idempotent retry: if this client id already saved, return that
+        # message instead of creating a duplicate.
+        if client_id:
+            existing = (Message.objects
+                        .filter(conversation=thread, sender=request.user, client_id=client_id)
+                        .values_list('pk', flat=True).first())
+            if existing:
+                return {'saved': True, 'duplicate': True, 'message': _serialized(existing)}
+
         if len(body) > MAX_BODY_CHARS:
             raise MessageError(f'Keep messages under {MAX_BODY_CHARS} characters.', 400, 'validation')
         if not body and not request.FILES and not data.get('attachments'):
@@ -516,29 +541,35 @@ def send_message(request, thread_id: int):
             raise MessageError('Attachments exceed the 20 MB message limit.', 400, 'validation')
 
         now = timezone.now()
-        with transaction.atomic():
-            message = Message.objects.create(
-                conversation=thread, sender=request.user, body=body, created_at=now)
-            MessageAttachment.objects.bulk_create([
-                MessageAttachment(
-                    message=message, uploaded_by=request.user,
-                    filename=filename or 'attachment',
-                    content_type=ctype or 'application/octet-stream',
-                    size=len(raw_bytes), data=raw_bytes)
-                for filename, ctype, raw_bytes in attachments
-            ])
-            Conversation.objects.filter(pk=thread.pk).update(
-                last_message_at=now, updated_at=now)
-            ConversationParticipant.objects.filter(
-                conversation=thread, user=request.user).update(last_read_at=now)
+        try:
+            with transaction.atomic():
+                message = Message.objects.create(
+                    conversation=thread, sender=request.user, body=body,
+                    client_id=client_id, created_at=now)
+                MessageAttachment.objects.bulk_create([
+                    MessageAttachment(
+                        message=message, uploaded_by=request.user,
+                        filename=filename or 'attachment',
+                        content_type=ctype or 'application/octet-stream',
+                        size=len(raw_bytes), data=raw_bytes)
+                    for filename, ctype, raw_bytes in attachments
+                ])
+                Conversation.objects.filter(pk=thread.pk).update(
+                    last_message_at=now, updated_at=now)
+                ConversationParticipant.objects.filter(
+                    conversation=thread, user=request.user).update(last_read_at=now)
+        except Exception:
+            # A concurrent retry with the same client id can race the unique
+            # constraint — return the winner instead of surfacing an error.
+            if client_id:
+                existing = (Message.objects
+                            .filter(conversation=thread, sender=request.user, client_id=client_id)
+                            .values_list('pk', flat=True).first())
+                if existing:
+                    return {'saved': True, 'duplicate': True, 'message': _serialized(existing)}
+            raise
         _notify_message(thread, message, request.user)
-        message = (Message.objects.select_related('sender')
-                   .prefetch_related('attachments', Prefetch(
-                       'sender__office_assignments',
-                       queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
-                       to_attr='active_office_assignments'))
-                   .get(pk=message.pk))
-        return {'saved': True, 'message': _serialize_message(message, request.user)}
+        return {'saved': True, 'message': _serialized(message.pk)}
     except MessageError as exc:
         return _err(request, exc.message, exc.status, exc.code)
 

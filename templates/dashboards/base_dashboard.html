@@ -867,6 +867,11 @@
         <i class="fas fa-file-signature"></i> Memos
       </a>
     </li>
+    <li>
+      <a href="/app/islam/" class="xw-islam-hub-link">
+        <i class="fas fa-mosque"></i> Islam Center
+      </a>
+    </li>
 
         {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or exco_access.certificate_studio or perms.islamcenter.manage_certificate_design or perms.islamcenter.publish_certificate or user.is_superuser %}
         <li class="nav-group" data-nav-group="islam">
@@ -875,6 +880,7 @@
             <i class="fas fa-chevron-down chev"></i>
           </button>
           <ul class="nav-group-items">
+            <li><a href="/app/islam/"><i class="fas fa-mosque"></i> Islam Center Hub</a></li>
             {% if perms.islamcenter.change_islammodule or perms.islamcenter.change_islamunit or user.is_superuser %}
             <li><a href="{{ islam_studio_url }}" class="{% if '/islam-studio/' in request.path %}active{% endif %}"><i class="fas fa-book-quran"></i> Study Hub Studio</a></li>
             {% endif %}
@@ -1481,6 +1487,12 @@
     </div>
 
     <footer class="dash-footer" style="margin-top:2rem;padding-top:1rem;border-top:1px solid rgba(0,0,0,0.04);text-align:center;font-size:0.8rem;color:var(--text-muted);">
+      <p class="dash-footer-links" style="margin:0 0 6px;display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;">
+        <a href="/app/islam/"><i class="fas fa-mosque"></i> Islam Center</a>
+        <a href="/app/islam/miracles/"><i class="fas fa-star-and-crescent"></i> Miracles of the Quran</a>
+        <a href="/app/islam/studyhub/"><i class="fas fa-graduation-cap"></i> Study Hub</a>
+        <a href="/app/islam/quran/"><i class="fas fa-book-quran"></i> Quran</a>
+      </p>
       <p>&copy; {% now "Y" %} NAMETS — Technology for Creative Islamic Life</p>
     </footer>
   </main>
@@ -1499,6 +1511,9 @@
   </a>
   <a href="{{ memos_url }}" class="" aria-label="Memos">
     <span class="xw-mob-ico"><i class="fas fa-file-signature"></i></span><span class="xw-mob-txt">Memos</span>
+  </a>
+  <a href="/app/islam/" class="" aria-label="Islam Center">
+    <span class="xw-mob-ico"><i class="fas fa-mosque"></i></span><span class="xw-mob-txt">Islam</span>
   </a>
   <a href="{{ notifications_url }}" class="" aria-label="Alerts">
     <span class="xw-mob-ico"><i class="fas fa-bell"></i><span class="xw-mob-badge" id="xwMobBellBadge"></span></span><span class="xw-mob-txt">Alerts</span>

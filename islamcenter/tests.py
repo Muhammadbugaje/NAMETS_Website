@@ -815,6 +815,64 @@ class CertificateWorkflowTests(TestCase):
         self.assertEqual(award({'user_id': self.other.pk, 'level': 9}).status_code, 400)
         self.assertEqual(award({'user_id': 999999, 'level': 1}).status_code, 404)
 
+    def test_certificate_list_exposes_safe_decide_options_for_awards_and_study(self):
+        from django.utils import timezone
+        from .models import Certificate
+        # An award pending verification is decidable by a certificate manager
+        # through the one-step award endpoint and never offers dual sign-off.
+        award = Certificate.objects.create(
+            user=self.learner, kind=Certificate.KIND_AWARD,
+            number='NAMETS-AWD-OPT001', status=Certificate.STATUS_PENDING,
+            metadata={'award_title': 'Certificate of Appreciation'})
+        ac = Client()
+        ac.force_login(self.admin)
+        rows = ac.get('/api/v1/admin/islam/certificates?kind=award').json()['results']
+        row = next(x for x in rows if x['id'] == award.pk)
+        self.assertTrue(row['is_award'])
+        self.assertTrue(row['can_decide'])
+        self.assertEqual(row['decision_options'], ['approved', 'rejected'])
+        self.assertEqual(row['sign_roles'], [])
+        # The dual sign-off endpoint refuses awards, so the UI must never send
+        # them there; the award verify endpoint succeeds and then offers revoke.
+        self.assertIn(self._decide(self.wakeel, award.pk, 'approve').status_code, (400, 403))
+        r = ac.post('/api/v1/admin/islam/certificate-awards/verify',
+                    data=json.dumps({'ids': [award.pk], 'decision': 'approved', 'note': 'ok'}),
+                    content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 1)
+        rows = ac.get('/api/v1/admin/islam/certificates?kind=award').json()['results']
+        row = next(x for x in rows if x['id'] == award.pk)
+        self.assertEqual(row['status'], 'approved')
+        self.assertEqual(row['decision_options'], ['revoked'])
+        self.assertTrue(row['can_decide'])
+
+        # Study certificates need a learner request and a Wakeel / SG role for
+        # approval; managers without a signing office only see reject.
+        study = Certificate.objects.create(
+            user=self.learner, kind=Certificate.KIND_PATH,
+            number='NAMETS-L4-OPT001', status=Certificate.STATUS_PENDING,
+            requested_at=timezone.now(), metadata={'study_level': 4})
+        rows = ac.get('/api/v1/admin/islam/certificates?kind=path').json()['results']
+        row = next(x for x in rows if x['id'] == study.pk)
+        self.assertEqual(row['decision_options'], ['rejected'])
+        self.assertTrue(row['can_decide'])
+        wc = Client()
+        wc.force_login(self.wakeel)
+        rows = wc.get('/api/v1/admin/islam/certificates?kind=path').json()['results']
+        row = next(x for x in rows if x['id'] == study.pk)
+        self.assertEqual(row['decision_options'], ['approved', 'rejected'])
+        self.assertEqual(row['sign_roles'], ['wakeel'])
+        # The "Study Hub" group filter includes Study Hub kinds (module/path/
+        # final) but never awards; the concrete kind still narrows further.
+        grouped = ac.get('/api/v1/admin/islam/certificates?kind=study').json()['results']
+        ids = {x['id'] for x in grouped}
+        self.assertIn(study.pk, ids)
+        self.assertNotIn(award.pk, ids)
+        self.assertTrue(all(not x['is_award'] for x in grouped))
+        self.assertEqual(
+            {x['id'] for x in ac.get('/api/v1/admin/islam/certificates?kind=path').json()['results']},
+            {study.pk})
+
     def test_signature_profile_lifecycle_and_capabilities(self):
         from accounts import signatures
         from django.core.cache import cache

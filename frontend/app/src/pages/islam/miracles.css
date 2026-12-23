@@ -1,0 +1,302 @@
+/* Miracles of the Qur'an & Islam — NAMETS Islam Center */
+
+.miracles-page {
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.miracle-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  padding: clamp(28px, 4.4vw, 54px);
+  background:
+    radial-gradient(circle at 82% 12%, rgba(200, 169, 81, .28), transparent 42%),
+    linear-gradient(135deg, #071f16 0%, #0f3d2e 52%, #123f33 100%);
+  color: #f7fbf8;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr);
+  gap: 30px;
+  align-items: center;
+  box-shadow: 0 24px 60px rgba(8, 35, 25, .26);
+}
+.miracle-hero::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image: radial-gradient(rgba(255, 255, 255, .1) 1px, transparent 1px);
+  background-size: 22px 22px;
+  opacity: .5;
+  pointer-events: none;
+}
+.miracle-hero-star {
+  position: absolute; right: 4%; bottom: -46px;
+  font-size: 15rem; line-height: 1;
+  color: rgba(227, 197, 126, .09);
+  pointer-events: none;
+}
+.miracle-hero-copy, .miracle-hero-ayah { position: relative; z-index: 1; }
+.miracle-hero-copy .islam-eyebrow { color: #e3c57e; letter-spacing: .12em; }
+.miracle-hero-copy h2 {
+  margin: 12px 0 14px;
+  font-size: clamp(2rem, 4.4vw, 3.35rem);
+  line-height: 1.06;
+  letter-spacing: -.035em;
+  font-family: 'Merriweather', serif;
+  color: #fff;
+}
+.miracle-hero-copy h2 em { font-style: italic; color: #e9d49b; }
+.miracle-hero-copy > p {
+  max-width: 62ch; margin: 0;
+  font-size: clamp(14.5px, 1.4vw, 16.5px);
+  line-height: 1.72; color: rgba(240, 248, 243, .82);
+}
+.miracle-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.miracle-hero-ayah {
+  border-radius: 22px;
+  padding: 26px 24px;
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(227, 197, 126, .32);
+  backdrop-filter: blur(8px);
+  text-align: center;
+}
+.miracle-hero-ayah > span {
+  display: block;
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: clamp(1.6rem, 3vw, 2.35rem);
+  line-height: 1.7;
+  color: #f4e6bd;
+}
+.miracle-hero-ayah small {
+  display: block;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: rgba(240, 248, 243, .74);
+}
+
+.miracle-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.miracle-pillar {
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 22px 20px;
+  border-radius: 22px;
+  background: rgba(250, 252, 250, .74);
+  border: 1px solid rgba(15, 61, 46, .1);
+  box-shadow: 0 10px 28px rgba(15, 61, 46, .06);
+}
+.miracle-pillar-ico {
+  width: 42px; height: 42px; border-radius: 14px;
+  display: grid; place-items: center;
+  background: rgba(15, 61, 46, .09); color: #0f3d2e;
+}
+.miracle-pillar h3 { margin: 0; font-size: 16.5px; color: #0f3d2e; letter-spacing: -.015em; }
+.miracle-pillar p { margin: 0; font-size: 13.6px; line-height: 1.62; color: #57685e; flex: 1; }
+.miracle-pillar-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12.5px; font-weight: 800; color: #8a6a1f;
+  text-decoration: none;
+}
+.miracle-pillar-link:hover { color: #0f3d2e; }
+
+.miracle-featured {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  gap: 24px;
+  align-items: center;
+  padding: clamp(22px, 3vw, 34px);
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 10% 20%, rgba(200, 169, 81, .18), transparent 50%),
+    linear-gradient(135deg, rgba(15, 61, 46, .06), rgba(200, 169, 81, .1));
+  border: 1px solid rgba(15, 61, 46, .12);
+}
+.miracle-featured-ar {
+  border-radius: 20px;
+  padding: 26px 22px;
+  background: #0f3d2e;
+  color: #f4e6bd;
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: clamp(1.4rem, 2.5vw, 1.95rem);
+  line-height: 2;
+  text-align: center;
+  box-shadow: 0 16px 34px rgba(15, 61, 46, .22);
+}
+.miracle-featured-copy h3 { margin: 12px 0 8px; font-size: clamp(1.35rem, 2.4vw, 1.8rem); color: #0f3d2e; letter-spacing: -.02em; }
+.miracle-featured-verse { font-size: 15px; line-height: 1.7; color: #2a4a3c; font-style: italic; margin: 0 0 10px; }
+.miracle-featured-copy > p { font-size: 14px; line-height: 1.68; color: #57685e; margin: 0 0 10px; }
+.miracle-featured-reflect { padding-top: 10px; border-top: 1px dashed rgba(15, 61, 46, .2); color: #3c5046 !important; }
+.miracle-featured-reflect strong { color: #8a6a1f; }
+
+.miracle-toolbar {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+  gap: 14px;
+  margin-top: 6px;
+}
+.miracle-toolbar-head h3 { margin: 4px 0 0; font-size: clamp(1.35rem, 2.3vw, 1.75rem); color: #0f3d2e; letter-spacing: -.02em; }
+.miracle-filters { display: flex; flex-wrap: wrap; gap: 7px; }
+.miracle-filter {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 61, 46, .16);
+  background: rgba(255, 255, 255, .7);
+  color: #345046;
+  font-size: 12.5px; font-weight: 700; cursor: pointer;
+  font-family: inherit;
+  transition: background .18s ease, color .18s ease, border-color .18s ease;
+}
+.miracle-filter small {
+  font-size: 10.5px; font-weight: 800; opacity: .65;
+  background: rgba(15, 61, 46, .08); border-radius: 999px; padding: 1px 6px;
+}
+.miracle-filter:hover { border-color: rgba(200, 169, 81, .6); }
+.miracle-filter.active {
+  background: #0f3d2e; color: #f6efd8; border-color: #0f3d2e;
+}
+.miracle-filter.active small { background: rgba(255, 255, 255, .16); }
+
+.miracle-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.miracle-card {
+  border-radius: 22px;
+  background: rgba(250, 252, 250, .86);
+  border: 1px solid rgba(15, 61, 46, .1);
+  box-shadow: 0 10px 28px rgba(15, 61, 46, .06);
+  overflow: hidden;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.miracle-card.open { border-color: rgba(200, 169, 81, .55); box-shadow: 0 16px 38px rgba(15, 61, 46, .11); }
+.miracle-card-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  padding: 18px 20px 14px;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  color: inherit;
+}
+.miracle-card-tag {
+  grid-column: 1 / -1;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase;
+  color: #8a6a1f;
+}
+.miracle-card-head h3 { margin: 0; font-size: 17px; color: #0f3d2e; letter-spacing: -.015em; }
+.miracle-card-ref { grid-column: 1; font-size: 12px; color: #6a7b70; font-weight: 600; }
+.miracle-card-toggle {
+  grid-column: 2; grid-row: 2 / span 2; align-self: center;
+  width: 32px; height: 32px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(15, 61, 46, .08); color: #0f3d2e;
+}
+.miracle-card-ar {
+  margin: 0 20px 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #0f3d2e;
+  color: #f4e6bd;
+  font-family: 'Amiri', 'Noto Naskh Arabic', serif;
+  font-size: 1.35rem;
+  line-height: 1.9;
+  text-align: right;
+}
+.miracle-card-body { padding: 0 20px 20px; }
+.miracle-card-body p { margin: 0 0 10px; font-size: 13.8px; line-height: 1.66; color: #4e6158; }
+.miracle-card-verse {
+  padding: 12px 14px;
+  border-left: 3px solid #c8a951;
+  border-radius: 0 12px 12px 0;
+  background: rgba(200, 169, 81, .1);
+  color: #2e463a !important;
+  font-style: italic;
+}
+.miracle-card-reflect strong { color: #8a6a1f; }
+.miracle-card-source {
+  display: flex; gap: 6px; align-items: flex-start;
+  font-size: 11.8px !important; color: #7b8a81 !important;
+  padding-top: 8px; border-top: 1px dashed rgba(15, 61, 46, .16);
+}
+.miracle-card-source svg { flex: 0 0 auto; margin-top: 2px; }
+
+.miracle-note {
+  border-radius: 26px;
+  padding: clamp(22px, 3vw, 32px);
+  background: rgba(250, 252, 250, .74);
+  border: 1px solid rgba(15, 61, 46, .1);
+}
+.miracle-note-head { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.miracle-note-ico {
+  width: 46px; height: 46px; border-radius: 15px; flex: 0 0 46px;
+  display: grid; place-items: center;
+  background: #0f3d2e; color: #e3c57e;
+}
+.miracle-note-head h3 { margin: 0 0 3px; font-size: 19px; color: #0f3d2e; }
+.miracle-note-head p { margin: 0; font-size: 13.5px; color: #63746a; }
+.miracle-note-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.miracle-note-grid article {
+  padding: 16px 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, .7);
+  border: 1px solid rgba(15, 61, 46, .08);
+}
+.miracle-note-grid strong { display: block; font-size: 13.5px; color: #0f3d2e; margin-bottom: 6px; }
+.miracle-note-grid p { margin: 0; font-size: 13px; line-height: 1.6; color: #5a6c62; }
+
+.miracle-sources {
+  border-radius: 26px;
+  padding: clamp(22px, 3vw, 30px);
+  background: linear-gradient(135deg, #0f3d2e, #174b3a);
+  color: #eef6f1;
+}
+.miracle-sources h3 { margin: 0 0 12px; font-size: 18px; color: #f4e6bd; letter-spacing: -.01em; }
+.miracle-sources ul { margin: 0 0 18px; padding-left: 18px; display: grid; gap: 7px; }
+.miracle-sources li { font-size: 13px; line-height: 1.55; color: rgba(238, 246, 241, .82); }
+.miracle-sources-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.miracle-sources .islam-btn.ghost { color: #f4e6bd; border-color: rgba(244, 230, 189, .4); }
+.miracle-sources .islam-btn.ghost:hover { background: rgba(255, 255, 255, .1); }
+
+html[data-theme='dark'] .miracle-pillar,
+html[data-theme='dark'] .miracle-card,
+html[data-theme='dark'] .miracle-note {
+  background: rgba(22, 34, 28, .86);
+  border-color: rgba(255, 255, 255, .1);
+}
+html[data-theme='dark'] .miracle-pillar h3,
+html[data-theme='dark'] .miracle-card-head h3,
+html[data-theme='dark'] .miracle-featured-copy h3,
+html[data-theme='dark'] .miracle-toolbar-head h3,
+html[data-theme='dark'] .miracle-note-head h3 { color: #f2f8f4; }
+html[data-theme='dark'] .miracle-pillar p,
+html[data-theme='dark'] .miracle-featured-copy > p,
+html[data-theme='dark'] .miracle-card-body p,
+html[data-theme='dark'] .miracle-note-head p,
+html[data-theme='dark'] .miracle-note-grid p { color: rgba(232, 241, 235, .72); }
+html[data-theme='dark'] .miracle-featured { background: rgba(22, 34, 28, .7); border-color: rgba(255, 255, 255, .1); }
+html[data-theme='dark'] .miracle-featured-verse { color: #e5efe9; }
+html[data-theme='dark'] .miracle-featured-reflect { color: rgba(232, 241, 235, .78) !important; }
+html[data-theme='dark'] .miracle-filter { background: rgba(22, 34, 28, .86); color: #dfeae3; border-color: rgba(255, 255, 255, .14); }
+html[data-theme='dark'] .miracle-filter.active { background: #c8a951; color: #14231c; border-color: #c8a951; }
+html[data-theme='dark'] .miracle-card-verse { color: #eef5f0 !important; }
+html[data-theme='dark'] .miracle-note-grid article { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .08); }
+html[data-theme='dark'] .miracle-note-grid strong { color: #f2f8f4; }
+html[data-theme='dark'] .miracle-pillar-ico { background: rgba(227, 197, 126, .16); color: #e3c57e; }
+html[data-theme='dark'] .miracle-card-toggle { background: rgba(255, 255, 255, .1); color: #f2f8f4; }
+
+@media (max-width: 980px) {
+  .miracle-hero { grid-template-columns: 1fr; }
+  .miracle-pillars { grid-template-columns: 1fr; }
+  .miracle-featured { grid-template-columns: 1fr; }
+  .miracle-note-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .miracle-grid { grid-template-columns: 1fr; }
+  .miracle-hero { padding: 26px 20px; border-radius: 22px; }
+  .miracle-hero-actions .islam-btn { flex: 1 1 160px; justify-content: center; }
+  .miracle-toolbar { align-items: flex-start; }
+}

@@ -64,6 +64,10 @@ class Message(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
         related_name='workspace_messages')
     body = models.TextField(blank=True, default='')
+    # Client-generated idempotency key. The composer reuses the same id when
+    # a send is retried, so a response lost in transit can never create a
+    # duplicate message on the server (or a false "failed" bubble).
+    client_id = models.CharField(max_length=80, blank=True, default='', db_index=True)
     edited_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 
@@ -71,6 +75,13 @@ class Message(models.Model):
         ordering = ['created_at', 'id']
         indexes = [
             models.Index(fields=['conversation', '-created_at']),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['conversation', 'sender', 'client_id'],
+                condition=~models.Q(client_id=''),
+                name='unique_message_client_id',
+            ),
         ]
 
     def __str__(self):

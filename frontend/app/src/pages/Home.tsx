@@ -6,6 +6,7 @@ import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
 import PageLoading from '../components/PageSkeleton'
 import PdfPreviewModal from '../components/PdfPreviewModal'
+import { useI18n } from '../lib/i18n'
 
 /* A small, deterministic Quran card. The ayah comes from our own imported
    corpus (same origin, same citation as the reader) rather than a third-party
@@ -20,6 +21,7 @@ function ayahOfTheDay() {
 }
 
 function QuranSection() {
+  const { t } = useI18n()
   const [surah, ayah] = ayahOfTheDay()
   const { data: verse, error } = useCachedData(`islam:votd:${surah}:${ayah}`, () => apiIslam.ayah(surah, ayah))
 
@@ -28,8 +30,8 @@ function QuranSection() {
     <section className="namets-quran-section" id="nametsQuranSection">
       <div className="namets-qs-inner">
         <div className="namets-qs-header">
-          <span className="namets-qs-eyebrow">Verse of the Day</span>
-          <h2 className="namets-qs-title">Guided by the Quran</h2>
+          <span className="namets-qs-eyebrow">{t('Verse of the Day')}</span>
+          <h2 className="namets-qs-title">{t('Guided by the Quran')}</h2>
         </div>
         <div className="namets-qs-card">
           {!verse ? (
@@ -52,7 +54,7 @@ function QuranSection() {
                 </div>
                 </div>
                 <Link to={`/islam/quran/${verse.surah}?ayah=${verse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
-                  Read in the Islam Center →
+                  {t('Read in the Islam Center →')}
                 </Link>
               </div>
           )}
@@ -63,6 +65,7 @@ function QuranSection() {
 }
 
 function SubscribeCard() {
+  const { t } = useI18n()
   const [email, setEmail] = useState('')
   const [prefs, setPrefs] = useState({ notify_announcements: true, notify_events: true, notify_prayer_changes: false })
   const [message, setMessage] = useState('')
@@ -95,32 +98,32 @@ function SubscribeCard() {
   return (
     <div className="home-subscription reveal">
       <div className="glass-card subscription-card">
-        <h2 className="section-title">Stay Updated</h2>
-        <p className="subscription-intro">Subscribe to receive notifications about announcements, events, and prayer time changes.</p>
+        <h2 className="section-title">{t('Stay Updated')}</h2>
+        <p className="subscription-intro">{t('Subscribe to receive notifications about announcements, events, and prayer time changes.')}</p>
         <form onSubmit={submit} className="subscription-form" id="homeSubscribeForm">
           <div className="form-row">
-            <input type="email" name="email" placeholder="Your email address" required
+            <input type="email" name="email" placeholder={t('Your email address')} required
                    className="subscription-input" value={email}
                    onChange={(e) => setEmail(e.target.value)} />
-            <button type="submit" className="btn btn-primary">Subscribe</button>
+            <button type="submit" className="btn btn-primary">{t('Subscribe')}</button>
           </div>
           <div className="preferences">
             <label className="checkbox-label">
               <input type="checkbox" checked={prefs.notify_announcements}
-                     onChange={(e) => setPrefs({ ...prefs, notify_announcements: e.target.checked })} /> Announcements
+                     onChange={(e) => setPrefs({ ...prefs, notify_announcements: e.target.checked })} /> {t('Announcements')}
             </label>
             <label className="checkbox-label">
               <input type="checkbox" checked={prefs.notify_events}
-                     onChange={(e) => setPrefs({ ...prefs, notify_events: e.target.checked })} /> Events
+                     onChange={(e) => setPrefs({ ...prefs, notify_events: e.target.checked })} /> {t('Events')}
             </label>
             <label className="checkbox-label">
               <input type="checkbox" checked={prefs.notify_prayer_changes}
-                     onChange={(e) => setPrefs({ ...prefs, notify_prayer_changes: e.target.checked })} /> Prayer time changes
+                     onChange={(e) => setPrefs({ ...prefs, notify_prayer_changes: e.target.checked })} /> {t('Prayer time changes')}
             </label>
           </div>
         </form>
         {message && <p className="subscription-note">{message}</p>}
-        <p className="subscription-note">We respect your privacy. <Link to="/unsubscribe" style={{ color: '#a89008', textDecoration: 'underline' }}><b>Unsubscribe</b></Link> at any time.</p>
+        <p className="subscription-note">{t('We respect your privacy.')} <Link to="/unsubscribe" style={{ color: '#a89008', textDecoration: 'underline' }}><b>{t('Unsubscribe')}</b></Link> {t('at any time.')}</p>
       </div>
     </div>
   )
@@ -342,7 +345,110 @@ function HeroButton({ url, className, children }: {
   return null
 }
 
+function BusinessVisual() {
+  return (
+    <svg className="biz-visual-art" viewBox="0 0 360 300" role="img" aria-label="NAMETS shop, bookings, forms and donations illustration">
+      <defs>
+        <linearGradient id="bizBag" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1b644c" />
+          <stop offset="1" stopColor="#08251b" />
+        </linearGradient>
+        <linearGradient id="bizGold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#fff1bf" />
+          <stop offset="1" stopColor="#d3a93e" />
+        </linearGradient>
+        <linearGradient id="bizPaper" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#fffdf6" />
+          <stop offset="1" stopColor="#f1e6c8" />
+        </linearGradient>
+      </defs>
+      <ellipse cx="180" cy="272" rx="124" ry="13" fill="rgba(35,22,0,.24)" />
+
+      {/* flying cards and coins */}
+      <g transform="rotate(-10 102 86)">
+        <rect x="66" y="48" width="72" height="84" rx="10" fill="url(#bizPaper)" stroke="#c8a951" strokeWidth="1.5" />
+        <rect x="78" y="64" width="48" height="5" rx="2.5" fill="#0f3d2e" opacity=".8" />
+        <rect x="78" y="78" width="36" height="4" rx="2" fill="#8a9b95" />
+        <rect x="78" y="89" width="42" height="4" rx="2" fill="#8a9b95" />
+        <rect x="78" y="107" width="26" height="10" rx="5" fill="#c8a951" />
+      </g>
+      <g transform="rotate(9 264 78)">
+        <rect x="232" y="38" width="64" height="76" rx="10" fill="url(#bizPaper)" stroke="#0f3d2e" strokeWidth="1.5" />
+        <circle cx="264" cy="62" r="13" fill="#0f3d2e" />
+        <path d="M264 54l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#e3c57e" />
+        <rect x="245" y="84" width="38" height="5" rx="2.5" fill="#0f3d2e" opacity=".75" />
+        <rect x="251" y="96" width="26" height="4" rx="2" fill="#8a9b95" />
+      </g>
+      <g>
+        <circle cx="48" cy="146" r="16" fill="url(#bizGold)" stroke="#a8801f" strokeWidth="1.5" />
+        <circle cx="48" cy="146" r="11" fill="none" stroke="#a8801f" strokeWidth="1.2" opacity=".55" />
+        <text x="48" y="151" textAnchor="middle" fontSize="14" fontWeight="800" fill="#7a5a10">₦</text>
+        <circle cx="318" cy="132" r="12" fill="url(#bizGold)" stroke="#a8801f" strokeWidth="1.5" />
+        <text x="318" y="136.5" textAnchor="middle" fontSize="11" fontWeight="800" fill="#7a5a10">₦</text>
+      </g>
+      <path d="M40 94l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="#fff1bf" opacity=".85" />
+      <path d="M326 72l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#fff1bf" opacity=".8" />
+
+      {/* handles */}
+      <path d="M126 132C126 82 154 60 180 60s54 22 54 72" fill="none" stroke="#0b3325" strokeWidth="12" strokeLinecap="round" />
+      <path d="M126 132C126 82 154 60 180 60s54 22 54 72" fill="none" stroke="#1f6b52" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+
+      {/* gifts peeking out */}
+      <rect x="146" y="86" width="64" height="58" rx="8" fill="#f7ecd0" stroke="#c8a951" strokeWidth="1.5" />
+      <rect x="174" y="86" width="10" height="58" fill="#c8a951" />
+      <rect x="146" y="108" width="64" height="10" fill="#c8a951" />
+      <path d="M180 86c-8-18-24-18-24-6 0 8 12 9 24 6zm0 0c8-18 24-18 24-6 0 8-12 9-24 6z" fill="#e3c57e" stroke="#a8801f" strokeWidth="1.2" />
+
+      {/* bag body */}
+      <path d="M88 128h184l14 126c1 10-6 18-16 18H90c-10 0-17-8-16-18z" fill="url(#bizBag)" stroke="#0a2e22" strokeWidth="2" />
+      <path d="M88 128h184l3 28H85z" fill="#0f3d2e" />
+      <path d="M104 168h152" stroke="#c8a951" strokeWidth="2" strokeDasharray="5 7" opacity=".6" />
+
+      {/* emblem */}
+      <g transform="translate(180 210)">
+        <circle r="46" fill="rgba(255,255,255,.07)" stroke="#c8a951" strokeWidth="1.5" strokeDasharray="4 5" />
+        <circle r="34" fill="#0a2a1f" stroke="#e3c57e" strokeWidth="1.4" />
+        <path d="M-6 1a16 16 0 1 0 17-21 13 13 0 1 1-17 21z" fill="#e3c57e" />
+        <path d="M12-13l3.8 7.8 8.6 1.2-6.2 6 1.5 8.5-7.7-4-7.7 4 1.5-8.5-6.2-6 8.6-1.2z" fill="#e3c57e" transform="translate(7 -5) scale(.72)" />
+      </g>
+
+      {/* ground floor shade */}
+      <path d="M74 252c22 8 190 8 212 0l0 10c0 8-7 12-16 12H90c-9 0-16-4-16-12z" fill="#062018" opacity=".65" />
+    </svg>
+  )
+}
+
+function HomeEngage() {
+  const { t } = useI18n()
+  const items = [
+    ['fa-user-plus', 'Become a member', 'Join a community of students growing in faith, knowledge and service at ABU Zaria.', 'Join NAMETS →', '/signup'],
+    ['fa-hand-holding-heart', 'Volunteer with us', 'Lend a hand at events, media, welfare and the Islam Center. Every skill matters.', 'Volunteer →', '/contact'],
+    ['fa-comments', 'Ask a question', 'Puzzles about faith, study or life? Send them to our executives and scholars.', 'Ask a question →', '/ask'],
+    ['fa-handshake', 'Partner with NAMETS', 'Advertise, sponsor a programme, or offer a service to the NAMETS community.', 'Partner with us →', '/contact'],
+  ] as const
+  return (
+    <section className="home-engage reveal" aria-labelledby="home-engage-title">
+      <div className="home-engage-head">
+        <span className="home-engage-eyebrow"><i className="fas fa-people-group" aria-hidden="true" /> {t('Get involved')}</span>
+        <h2 id="home-engage-title">{t('Ways to belong and serve')}</h2>
+        <p>{t('Learning, worship, business and community — every part of the association, one click away.')}</p>
+      </div>
+      <div className="home-engage-grid">
+        {items.map(([icon, title, body, cta, to]) => (
+          <Link key={title} to={to} className="home-engage-card">
+            <span className="home-engage-ico"><i className={`fas ${icon}`} aria-hidden="true" /></span>
+            <strong>{t(title)}</strong>
+            <p>{t(body)}</p>
+            <em>{t(cta)} <i className="fas fa-arrow-right" aria-hidden="true" /></em>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
+  const { t } = useI18n()
   const slides = (() => {
     const list: { id: string; url: string; caption: string }[] = []
     const seen = new Set<string>()
@@ -377,8 +483,8 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
   return (
     <section className="home-mosque-showcase" aria-labelledby="home-mosque-title">
       <div className="home-mosque-copy">
-        <span className="home-mosque-eyebrow"><i className="fas fa-mosque" aria-hidden="true" /> Engineering Mosque</span>
-        <h2 id="home-mosque-title">A place of worship, learning and community</h2>
+        <span className="home-mosque-eyebrow"><i className="fas fa-mosque" aria-hidden="true" /> {t('Mosque')}</span>
+        <h2 id="home-mosque-title">{t('A place of worship, learning and community')}</h2>
         <p>
           {shortExcerpt || 'The NAMETS Engineering Mosque hosts daily prayers, Jumu‘ah, Ramadan and community programmes for students and staff.'}
         </p>
@@ -391,7 +497,7 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
           )}
         </div>
         <Link to={href} className="home-mosque-cta">
-          Visit the mosque page <i className="fas fa-arrow-right" aria-hidden="true" />
+          {t('Visit the mosque page')} <i className="fas fa-arrow-right" aria-hidden="true" />
         </Link>
       </div>
 
@@ -446,7 +552,7 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
         <Link to={href} className="home-mosque-body">
           <strong>Engineering Mosque</strong>
           <span>{mosque.location || 'Ahmadu Bello University, Zaria'}</span>
-          <em>View mosque details <i className="fas fa-arrow-right" aria-hidden="true" /></em>
+          <em>{t('View mosque details')} <i className="fas fa-arrow-right" aria-hidden="true" /></em>
         </Link>
       </article>
     </section>
@@ -454,6 +560,7 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
 }
 
 export default function Home() {
+  const { t } = useI18n()
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
@@ -544,15 +651,13 @@ export default function Home() {
         </section>
       )}
 
-      {data?.mosque && <HomeMosque mosque={data.mosque} />}
-
       {loading && <PageLoading label="Loading the latest from NAMETS…" />}
 
       {error && <p className="text-danger">{error}</p>}
 
       {!!data?.pinned_announcements?.length && (
         <>
-          <div className="section-heading reveal"><h2>Announcements</h2><div className="section-heading-line"></div></div>
+          <div className="section-heading reveal"><h2>{t('Announcements')}</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-1">
             {data.pinned_announcements.map((a) => (
               <div key={a.id} className="glass-card hover-lift card-reveal">
@@ -565,18 +670,18 @@ export default function Home() {
                   <p className="card-desc">{a.content.replace(/<[^>]+>/g, ' ').slice(0, 180)}</p>
                 </div>
                 <div className="card-footer">
-                  <Link to={`/announcements/${a.slug}`} className="btn btn-primary btn-sm">Read More</Link>
+                  <Link to={`/announcements/${a.slug}`} className="btn btn-primary btn-sm">{t('Read More')}</Link>
                 </div>
               </div>
             ))}
           </div>
-          <div className="mt-md"><Link to="/announcements" className="btn btn-link">View All Announcements →</Link></div>
+          <div className="mt-md"><Link to="/announcements" className="btn btn-link">{t('View All Announcements →')}</Link></div>
         </>
       )}
 
       {!!data?.upcoming_events?.length && (
         <>
-          <div className="section-heading reveal"><h2>Upcoming Events</h2><div className="section-heading-line"></div></div>
+          <div className="section-heading reveal"><h2>{t('Upcoming Events')}</h2><div className="section-heading-line"></div></div>
           <div className="card-grid-2">
             {data.upcoming_events.map((e) => (
               <div key={e.id} className="glass-card hover-lift card-reveal-s">
@@ -588,7 +693,7 @@ export default function Home() {
               </div>
             ))}
           </div>
-          <div className="mt-md"><Link to="/events" className="btn btn-link">View All Events →</Link></div>
+          <div className="mt-md"><Link to="/events" className="btn btn-link">{t('View All Events →')}</Link></div>
         </>
       )}
 
@@ -599,9 +704,9 @@ export default function Home() {
       <section className="split-banner academic">
         <div className="split-inner">
           <div className="split-text" data-emoji="📚">
-            <span className="split-eyebrow">📚 Academic Excellence</span>
-            <h2 className="split-title">Balance University Success<br />with Spiritual Growth</h2>
-            <p className="split-desc">Peer-led tutorials, structured Islamiyya classes, practice tests, an e-library, and competition results.</p>
+            <span className="split-eyebrow"><i className="fas fa-graduation-cap" aria-hidden="true" /> {t('Academic Excellence')}</span>
+            <h2 className="split-title">{t('Balance University Success')}<br />{t('with Spiritual Growth')}</h2>
+            <p className="split-desc">{t('Peer-led tutorials, structured Islamiyya classes, practice tests, an e-library, and competition results.')}</p>
             <div className="split-pills">
               <span className="split-pill"><i className="fas fa-book"></i> Tutorials</span>
               <span className="split-pill"><i className="fas fa-mosque"></i> Islamiyya</span>
@@ -609,7 +714,7 @@ export default function Home() {
               <span className="split-pill"><i className="fas fa-trophy"></i> Competitions</span>
               <span className="split-pill"><i className="fas fa-book-open"></i> Library</span>
             </div>
-            <Link to="/academics" className="split-cta">Explore Academics <i className="fas fa-arrow-right"></i></Link>
+            <Link to="/academics" className="split-cta">{t('Explore Academics')} <i className="fas fa-arrow-right"></i></Link>
           </div>
           <div className="split-visual"><span className="visual-emoji">📚</span></div>
         </div>
@@ -621,18 +726,22 @@ export default function Home() {
 
       <section className="split-banner business">
         <div className="split-inner">
-          <div className="split-visual"><span className="visual-emoji">🛒</span></div>
+          <div className="split-visual">
+            <span className="biz-visual-glow" aria-hidden="true" />
+            <span className="biz-visual-badge"><i className="fas fa-bolt" aria-hidden="true" /> Shop · Book · Give</span>
+            <BusinessVisual />
+          </div>
           <div className="split-text" data-emoji="🛒">
-            <span className="split-eyebrow">🛒 Business &amp; Services</span>
-            <h2 className="split-title">Everything NAMETS Offers,<br />In One Place</h2>
-            <p className="split-desc">Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.</p>
+            <span className="split-eyebrow"><i className="fas fa-store" aria-hidden="true" /> {t('Business & Services')}</span>
+            <h2 className="split-title">{t('Everything NAMETS Offers,')}<br />{t('In One Place')}</h2>
+            <p className="split-desc">{t('Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.')}</p>
             <div className="split-pills">
               <span className="split-pill"><i className="fas fa-shopping-bag"></i> Shop</span>
               <span className="split-pill"><i className="fas fa-gift"></i> Free Claims</span>
               <span className="split-pill"><i className="fas fa-ticket-alt"></i> Bookings</span>
               <span className="split-pill"><i className="fas fa-hand-holding-heart"></i> Donations</span>
             </div>
-            <Link to="/business" className="split-cta">Visit Business Hub <i className="fas fa-arrow-right"></i></Link>
+            <Link to="/business" className="split-cta">{t('Visit Business Hub')} <i className="fas fa-arrow-right"></i></Link>
           </div>
         </div>
       </section>
@@ -640,8 +749,8 @@ export default function Home() {
       <section className="split-banner academic" style={{ ['--accent' as string]: '#0d7a6b' }}>
         <div className="split-inner">
           <div className="split-text" data-emoji="📖">
-            <span className="split-eyebrow">📖 NAMETS E-Library</span>
-            <h2 className="split-title">Books, References<br />&amp; Digital Resources</h2>
+            <span className="split-eyebrow"><i className="fas fa-book-open" aria-hidden="true" /> {t('NAMETS E-Library')}</span>
+            <h2 className="split-title">{t('Books, References')}<br />{t('& Digital Resources')}</h2>
             <p className="split-desc">
               Browse our growing collection of academic books, Islamic references,
               and study materials. Download instantly — free and open to all.
@@ -652,7 +761,7 @@ export default function Home() {
               <span className="split-pill"><i className="fas fa-quran"></i> Islamic References</span>
               <span className="split-pill"><i className="fas fa-cloud"></i> Digital Copies</span>
             </div>
-            <Link to="/academics/library" className="split-cta">Enter Library <i className="fas fa-arrow-right"></i></Link>
+            <Link to="/academics/library" className="split-cta">{t('Enter Library')} <i className="fas fa-arrow-right"></i></Link>
           </div>
           <div className="split-visual"><span className="visual-emoji">📖</span></div>
         </div>
@@ -696,27 +805,9 @@ export default function Home() {
         </>
       )}
 
-      {!!data?.active_campaigns?.length && (
-        <>
-          <div className="section-heading reveal"><h2>Support Our Causes</h2><div className="section-heading-line"></div></div>
-          <div className="card-grid-1">
-            {data.active_campaigns.map((c) => (
-              <div key={c.id} className="fr-donation-card glass-card hover-lift card-reveal" style={{ maxWidth: 300 }}>
-                <div className="card-body">
-                  <h3 className="card-title">{c.title}</h3>
-                  <p className="card-desc">{c.description?.slice(0, 120)}</p>
-                  <Link to="/donations" className="btn btn-primary btn-sm">Learn More</Link>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="mt-md"><Link to="/donations" className="btn btn-link">View All Donations →</Link></div>
-        </>
-      )}
-
       {data?.featured_patron && (
         <>
-          <div className="section-heading reveal"><h2>Our Patrons</h2><div className="section-heading-line"></div></div>
+          <div className="section-heading reveal"><h2>{t('Our Patrons')}</h2><div className="section-heading-line"></div></div>
           <div className="glass-card hover-lift card-reveal" style={{ maxWidth: 480 }}>
             {data.featured_patron.image && (
               <img className="card-img" src={data.featured_patron.image} alt={data.featured_patron.name} style={{ borderRadius: '14px 14px 0 0' }} onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
@@ -725,16 +816,46 @@ export default function Home() {
               <h3 className="card-title">{data.featured_patron.name}</h3>
               <p className="card-meta" style={{ marginBottom: 8 }}>{data.featured_patron.designation}</p>
               <p className="card-desc">{data.featured_patron.bio?.slice(0, 140)}</p>
-              <div style={{ marginTop: 16 }}><Link to="/patrons" className="btn btn-primary btn-sm">View All Patrons</Link></div>
+              <div style={{ marginTop: 16 }}><Link to="/patrons" className="btn btn-primary btn-sm">{t('View All Patrons')}</Link></div>
             </div>
           </div>
         </>
       )}
 
+      {!!data?.active_campaigns?.length ? (
+        <>
+          <div className="section-heading reveal"><h2>{t('Support Our Causes')}</h2><div className="section-heading-line"></div></div>
+          <div className="card-grid-1">
+            {data.active_campaigns.map((c) => (
+              <div key={c.id} className="fr-donation-card glass-card hover-lift card-reveal" style={{ maxWidth: 300 }}>
+                <div className="card-body">
+                  <h3 className="card-title">{c.title}</h3>
+                  <p className="card-desc">{c.description?.slice(0, 120)}</p>
+                  <Link to="/donations" className="btn btn-primary btn-sm">{t('Learn More')}</Link>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-md"><Link to="/donations" className="btn btn-link">{t('View All Donations →')}</Link></div>
+        </>
+      ) : (!loading && !error && (
+        <section className="home-donate-fallback reveal" aria-labelledby="home-donate-title">
+          <div className="glass-card">
+            <div className="section-heading"><h2 id="home-donate-title">{t('Support Our Causes')}</h2><div className="section-heading-line"></div></div>
+            <p>{t('Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.')}</p>
+            <Link to="/donations" className="btn btn-primary btn-sm">{t('Learn More')}</Link>
+          </div>
+        </section>
+      ))}
+
+      {data?.mosque && <HomeMosque mosque={data.mosque} />}
+
       <div className="explore-strip-bottom">
-        <div className="explore-label">Explore NAMETS</div>
+        <div className="explore-label">{t('Explore NAMETS')}</div>
         <div className="explore-mini-grid">
           {[
+            ['🕌', 'green', 'Islam Center', 'Qur’an · Hadith · Study Hub', '/islam'],
+            ['✨', 'gold', 'Miracles', 'Signs, wonders & prophecies', '/islam/miracles'],
             ['📚', 'green', 'Academics', 'Tutorials · Islamiyya · CBT', '/academics'],
             ['📖', 'teal', 'Library', 'Books · References · Digital', '/academics/library'],
             ['🛒', 'gold', 'Business', 'Shop · Forms · Bookings', '/business'],
@@ -746,7 +867,7 @@ export default function Home() {
             <a key={title} href={href} className="explore-mini">
               <div className={`em-icon ${tone}`}>{icon}</div>
               <div className="em-body">
-                <div className="em-title">{title}</div>
+                <div className="em-title">{t(title)}</div>
                 <div className="em-sub">{sub}</div>
               </div>
               <i className="fas fa-arrow-right em-arrow"></i>
@@ -755,7 +876,7 @@ export default function Home() {
             <Link key={title} to={href} className="explore-mini">
               <div className={`em-icon ${tone}`}>{icon}</div>
               <div className="em-body">
-                <div className="em-title">{title}</div>
+                <div className="em-title">{t(title)}</div>
                 <div className="em-sub">{sub}</div>
               </div>
               <i className="fas fa-arrow-right em-arrow"></i>
@@ -767,7 +888,7 @@ export default function Home() {
 
       {!!data?.recent_gallery_images?.length && (
         <section className="home-gallery reveal">
-          <div className="section-heading reveal"><h2>Recent Moments</h2><div className="section-heading-line"></div></div>
+          <div className="section-heading reveal"><h2>{t('Recent Moments')}</h2><div className="section-heading-line"></div></div>
           <div className="g-grid">
             {data.recent_gallery_images.slice(0, 7).map((g) => {
               const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
@@ -791,9 +912,11 @@ export default function Home() {
               )
             })}
           </div>
-          <div className="text-center mt-md"><Link to="/gallery" className="btn btn-secondary">View Full Gallery →</Link></div>
+          <div className="text-center mt-md"><Link to="/gallery" className="btn btn-secondary">{t('View Full Gallery →')}</Link></div>
         </section>
       )}
+
+      <HomeEngage />
 
       <SubscribeCard />
 

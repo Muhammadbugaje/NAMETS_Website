@@ -13,7 +13,7 @@ const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
   { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
   { to: '/islam/duas', label: 'Duas', icon: 'hands' },
   { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
-  { to: '/islam/learn', label: 'Paths', icon: 'compass' },
+  { to: '/islam/miracles', label: 'Miracles', icon: 'sparkle' },
   { to: '/islam/sources', label: 'Sources', icon: 'info' },
 ]
 

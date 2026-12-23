@@ -1706,8 +1706,49 @@ def is_download_ready(cert):
     )
 
 
+def decision_options_for(cert, user):
+    """Which decision buttons the given user may act on for this certificate.
+
+    Awards are verified in one step by certificate managers; Study Hub
+    certificates use the dual Wakeel / Secretary General sign-off and the
+    learner must have requested the certificate first.
+    """
+    if not user or not getattr(user, 'is_authenticated', False):
+        return {'options': [], 'roles': []}
+    if cert.kind == Certificate.KIND_AWARD:
+        if not can_manage_certificates(user):
+            return {'options': [], 'roles': []}
+        if cert.status == Certificate.STATUS_PENDING:
+            return {'options': ['approved', 'rejected'], 'roles': []}
+        if cert.status == Certificate.STATUS_APPROVED:
+            return {'options': ['revoked'], 'roles': []}
+        return {'options': [], 'roles': []}
+    held = roles_for_user(user)
+    manager = can_manage_certificates(user)
+    if cert.status == Certificate.STATUS_APPROVED:
+        return {'options': ['revoked'] if (manager or held) else [], 'roles': []}
+    if cert.status != Certificate.STATUS_PENDING:
+        return {'options': [], 'roles': []}
+    approvals = _latest_approvals(cert)
+    pending_roles = [
+        r for r in held
+        if not (approvals.get(r) and
+                approvals[r].decision == CertificateApproval.DECISION_APPROVED)
+    ]
+    options = []
+    if cert.requested_at is not None and pending_roles:
+        options.append('approved')
+    if manager or held:
+        options.append('rejected')
+    return {
+        'options': options,
+        'roles': pending_roles if cert.requested_at is not None else [],
+    }
+
+
 def serialize_certificate(cert, *, admin=False, design=False,
-                          include_approvals=True, include_signatories=False):
+                          include_approvals=True, include_signatories=False,
+                          actor=None):
     state = approval_state(cert)
     level = certificate_level(cert)
     award_design = design_for_certificate(cert) if cert.kind == Certificate.KIND_AWARD else None
@@ -1759,6 +1800,11 @@ def serialize_certificate(cert, *, admin=False, design=False,
             'role_title': recipient.get('role_title', ''),
         },
     }
+    if actor is not None:
+        decisions = decision_options_for(cert, actor)
+        data['can_decide'] = bool(decisions['options'])
+        data['decision_options'] = decisions['options']
+        data['sign_roles'] = decisions['roles']
     if include_approvals:
         data['approvals'] = state
     if include_signatories:

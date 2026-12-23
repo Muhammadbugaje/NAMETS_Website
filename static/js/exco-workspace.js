@@ -191,8 +191,15 @@
       var pending = activeOutbox();
       if (!pending.length) return rows;
       var seen = {};
-      rows.forEach(function (m) { seen[m.id] = true; });
-      return rows.concat(pending.filter(function (m) { return !seen[m.id]; }));
+      var seenClient = {};
+      rows.forEach(function (m) {
+        if (m.id != null) seen[m.id] = true;
+        if (m.client_id) seenClient[m.client_id] = true;
+        if (m.clientId) seenClient[m.clientId] = true;
+      });
+      return rows.concat(pending.filter(function (m) {
+        return !seen[m.id] && !(m.clientId && seenClient[m.clientId]);
+      }));
     }
     function renderMessages(forceBottom) {
       if (!scroll) return;
@@ -227,14 +234,28 @@
       }
     }
     function mergeMessages(base, incoming) {
+      var list = [];
       var byId = {};
+      var byClient = {};
       (base || []).concat(incoming || []).forEach(function (m) {
-        if (m && (m.id != null)) {
-          if (typeof m.id === 'string' && m.clientId) return;
-          byId[m.id] = m;
+        if (!m) return;
+        // Optimistic bubbles live in state.outbox until the server echoes a
+        // real numeric message (matched by client_id), never in the cache.
+        if (typeof m.id === 'string') return;
+        var cid = m.client_id || m.clientId || '';
+        if (cid && byClient[cid] != null) {
+          list[byClient[cid]] = Object.assign({}, list[byClient[cid]], m);
+          return;
         }
+        if (m.id != null && byId[m.id] != null) {
+          list[byId[m.id]] = Object.assign({}, list[byId[m.id]], m);
+          return;
+        }
+        var idx = list.length;
+        list.push(m);
+        if (m.id != null) byId[m.id] = idx;
+        if (cid) byClient[cid] = idx;
       });
-      var list = Object.keys(byId).map(function (k) { return byId[k]; });
       list.sort(function (a, b) {
         var at = String(a.created_at || '');
         var bt = String(b.created_at || '');
@@ -296,6 +317,14 @@
         var incoming = data.messages || [];
         var base = full ? [] : ((state.cache[id] && state.cache[id].messages) || []);
         var merged = mergeMessages(base, incoming);
+        // If the live poller echoed a message that was previously in the
+        // outbox (e.g. the POST response was lost), clear that optimistic row
+        // so it never shows twice.
+        if (incoming.length && (state.outbox[id] || []).length) {
+          var echoed = {};
+          incoming.forEach(function (m) { if (m.client_id) echoed[m.client_id] = true; });
+          state.outbox[id] = state.outbox[id].filter(function (m) { return !echoed[m.clientId]; });
+        }
         var latest = Math.max(Number(data.latest_id || 0), maxMessageId(merged));
         cacheThread(id, data.thread, merged, latest);
         if (state.active === id) {
@@ -372,16 +401,18 @@
       optimistic.failed = false;
       if (state.active === threadId) renderMessages(false);
       try {
-        var payload = { body: body, attachments: [] };
+        // client_id makes retries idempotent: a timeout after the server
+        // saved the message simply returns the existing row on retry.
+        var payload = { body: body, attachments: [], client_id: optimistic.clientId || '' };
         if (files && files.length) {
           var urls = await Promise.all(files.map(function (f) { return XW.readFileAsDataUrl(f); }));
           payload.attachments = files.map(function (f, i) {
             return { filename: f.name, data_url: urls[i] };
           });
         }
-        // Mark attachments ready before the POST resolves (still uploading)
         var res = await api('/messages/threads/' + threadId + '/messages', { method: 'POST', body: payload });
         var msg = res.message;
+        if (msg && !msg.client_id && optimistic.clientId) msg.client_id = optimistic.clientId;
         var outbox = state.outbox[threadId] || [];
         state.outbox[threadId] = outbox.filter(function (m) { return m.clientId !== optimistic.clientId; });
         var cached = state.cache[threadId];
@@ -3206,8 +3237,9 @@
         esc(c.number || '') + ' · ' + esc(c.level_title || c.kind_label || '') + '</span></div>' +
         badge(status, CERT_TONE[status] || 'muted') + (c.requested ? badge('Requested', 'gold') : '') +
         '<div class="xw-cert-actions">' +
-        (status === 'pending' && c.can_decide !== false ? '<button type="button" class="xw-btn ghost small" data-cert-decide="' + c.id + '">' +
-          icon('fa-gavel') + ' Decide</button>' : '') +
+        ((c.can_decide != null ? c.can_decide : (status === 'pending' && c.can_decide !== false)) ? '<button type="button" class="xw-btn ghost small" data-cert-decide="' + c.id + '">' +
+          icon('fa-gavel') + ' Decide</button>' :
+          (status === 'pending' ? '<span class="xw-muted small xw-cert-wait">' + esc(c.requested ? 'Awaiting sign-off' : 'Waiting for learner request') + '</span>' : '')) +
         '<button type="button" class="xw-btn ghost small" data-cert-preview="' + c.id + '" title="Preview" aria-label="Preview">' + icon('fa-eye') + '</button>' +
         (c.ready_to_download ? '<button type="button" class="xw-btn subtle small" data-cert-download="' + c.id + '" title="Download" aria-label="Download">' + icon('fa-download') + '</button>' : '') +
         '</div></article>';
@@ -3230,8 +3262,11 @@
           ' Recent certificates</h2><p class="xw-muted">Filter by status or kind, then preview or download.</p></div></div>' +
           '<div class="xw-toolbar xis-toolbar"><select class="xw-select sm" data-cert-status><option value="">All statuses</option>' +
           ['pending', 'approved', 'rejected', 'revoked'].map(function (s) { return '<option value="' + s + '"' + (state.certFilters.status === s ? ' selected' : '') + '>' + s + '</option>'; }).join('') +
-          '</select><select class="xw-select sm" data-cert-kind><option value="">All kinds</option><option value="study">Study</option>' +
-          '<option value="memorization">Memorization</option></select><label class="xw-check"><input type="checkbox" data-cert-requested' +
+          '</select><select class="xw-select sm" data-cert-kind><option value="">All kinds</option>' +
+          [['study', 'Study Hub (all)'], ['module', 'Module'], ['path', 'Path'], ['final', 'Final assessment'], ['award', 'Award / appreciation']].map(function (k) {
+            return '<option value="' + k[0] + '"' + (state.certFilters.kind === k[0] ? ' selected' : '') + '>' + k[1] + '</option>';
+          }).join('') +
+          '</select><label class="xw-check"><input type="checkbox" data-cert-requested' +
           (state.certFilters.requested ? ' checked' : '') + '> Requested only</label></div>' +
           '<div class="xw-cert-rows">' + (state.certs.length ? state.certs.map(certRow).join('') :
             empty('fa-certificate', 'No certificates yet', 'Award one manually or wait for learner requests.')) + '</div></section>';
@@ -3263,23 +3298,64 @@
     function openDecide(id) {
       var cert = state.certs.find(function (c) { return c.id === Number(id); });
       if (!cert) return;
+      var isAward = cert.is_award || cert.kind === 'award';
+      var labels = { approved: 'Approve', rejected: 'Reject', revoked: 'Revoke', approve: 'Approve', reject: 'Reject', revoke: 'Revoke' };
+      var options = (cert.decision_options && cert.decision_options.length)
+        ? cert.decision_options
+        : (isAward ? (cert.status === 'approved' ? ['revoked'] : ['approved', 'rejected'])
+                   : (cert.status === 'approved' ? ['revoked'] : ['approved', 'rejected']));
+      var roleLabels = { wakeel: 'Wakeel', secretary_general: 'Secretary General' };
+      var roles = cert.sign_roles || [];
+      function roleLabel(r) { return roleLabels[r] || String(r || '').replace(/_/g, ' '); }
+      var roleField = roles.length > 1 ? '<div class="xw-field" data-cert-role-field><label>Sign as</label>' +
+        '<select class="xw-select" data-cert-role>' + roles.map(function (r) {
+          return '<option value="' + esc(r) + '">' + esc(roleLabel(r)) + '</option>';
+        }).join('') + '</select></div>' : '';
       XW.openModal({
-        title: 'Certificate decision', subtitle: cert.number,
+        title: isAward ? 'Verify award certificate' : 'Certificate sign-off',
+        subtitle: cert.number + (cert.kind_label ? ' · ' + cert.kind_label : ''),
         body: '<div class="xw-field"><label>Decision</label><select class="xw-select" data-cert-decision>' +
-          '<option value="approved">Approve</option><option value="rejected">Reject</option><option value="revoked">Revoke</option></select></div>' +
+          options.map(function (o) {
+            return '<option value="' + esc(o) + '">' + esc(labels[o] || o) + '</option>';
+          }).join('') + '</select></div>' + roleField +
           '<div class="xw-field"><label>Note</label><textarea class="xw-textarea" rows="3" data-cert-note placeholder="Optional note for the record"></textarea></div>',
         footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
           '<button type="button" class="xw-btn primary" data-cert-decide-save>Record decision</button>',
         onOpen: function (handle) {
+          var decisionSel = q('[data-cert-decision]', handle.body);
+          var roleWrap = q('[data-cert-role-field]', handle.body);
+          function syncRole() {
+            if (roleWrap) roleWrap.hidden = String(decisionSel.value || '').indexOf('approv') !== 0;
+          }
+          if (decisionSel) decisionSel.addEventListener('change', syncRole);
+          syncRole();
           q('[data-cert-decide-save]', handle.foot).addEventListener('click', async function (e) {
-            XW.setBusy(e.currentTarget, true, 'Saving…');
+            var btn = e.currentTarget;
+            XW.setBusy(btn, true, 'Saving…');
             try {
-              await api('/admin/islam/certificate/' + id + '/decide', { method: 'POST', body: {
-                decision: q('[data-cert-decision]', handle.body).value,
-                note: q('[data-cert-note]', handle.body).value.trim()
-              } });
+              var decision = decisionSel ? decisionSel.value : 'approved';
+              var note = q('[data-cert-note]', handle.body).value.trim();
+              var roleEl = q('[data-cert-role]', handle.body);
+              var payload = { decision: decision, note: note };
+              if (roleEl && String(decision).indexOf('approv') === 0) payload.role = roleEl.value;
+              if (isAward) {
+                // Awards are verified in one step; the dual sign-off endpoint
+                // is only for Study Hub certificates and rejects awards.
+                var res = await api('/admin/islam/certificate-awards/verify', { method: 'POST', body: {
+                  ids: [Number(id)], decision: decision, note: note
+                } });
+                if (!res.updated) {
+                  var skipped = (res.skipped_rows || [])[0];
+                  throw new Error((skipped && skipped.reason) || 'That decision could not be recorded for this certificate.');
+                }
+              } else {
+                await api('/admin/islam/certificate/' + id + '/decide', { method: 'POST', body: payload });
+              }
               handle.close(); XW.toast('Decision recorded.', 'success'); renderCertificates();
-            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(e.currentTarget, false); }
+            } catch (err) {
+              modalError(handle, XW.friendlyErrorText(err));
+              XW.setBusy(btn, false);
+            }
           });
         }
       });

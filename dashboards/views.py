@@ -890,20 +890,35 @@ def _build_home_overview(request, office=None, assignment=None):
 
     if can_view_gallery:
         try:
-            for gal in Gallery.objects.order_by('-date', '-created_at')[:3]:
-                cover = _home_image_url(gal.cover_image)
-                if cover:
-                    visual_sources.add('gallery')
-                    add_visual(gal.title, gal.description or 'Gallery', cover,
-                               _home_url('gallery:detail', gal.pk, default='/gallery/'),
-                               'Gallery', 'teal')
-                for img in gal.images.all()[:2]:
-                    url = _home_image_url(img.image)
-                    if url:
-                        visual_sources.add('gallery')
-                        add_visual(img.caption or gal.title, gal.title, url,
-                                   _home_url('gallery:detail', gal.pk, default='/gallery/'),
-                                   'Gallery', 'teal')
+            from gallery.selectors import gallery_category, gallery_category_label
+            # One photo per gallery category/series — albums in the same
+            # category are skipped so the grid never repeats a group.
+            seen_categories = set()
+            seen_galleries = set()
+            galleries = list(
+                Gallery.objects.order_by('-date', '-created_at')
+                .prefetch_related('images')[:40])
+            for gal in galleries:
+                if len(visuals) >= 3:
+                    break
+                category = gallery_category(gal)
+                if category in seen_categories or gal.pk in seen_galleries:
+                    continue
+                url = _home_image_url(gal.cover_image)
+                if not url:
+                    for img in gal.images.all()[:1]:
+                        url = _home_image_url(img.image)
+                        if url:
+                            break
+                if not url:
+                    continue
+                seen_categories.add(category)
+                seen_galleries.add(gal.pk)
+                visual_sources.add('gallery')
+                add_visual(
+                    gal.title, gallery_category_label(gal) + ' · Gallery',
+                    url, _home_url('gallery:detail', gal.pk, default='/gallery/'),
+                    'Gallery · ' + gallery_category_label(gal), 'teal')
         except Exception:
             pass
     if can_view_events:

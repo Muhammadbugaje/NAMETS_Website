@@ -57,6 +57,7 @@ const HadithDetailPage = lazy(() => import('./pages/islam/Hadith').then((m) => (
 const ProphetsIndex = lazy(() => import('./pages/islam/ProphetLanding').then((m) => ({ default: m.ProphetsIndex })))
 const ProphetStoryPage = lazy(() => import('./pages/islam/StoryReader').then((m) => ({ default: m.ProphetStoryPage })))
 const SirahPage = lazy(() => import('./pages/islam/SirahPage'))
+const Miracles = lazy(() => import('./pages/islam/Miracles'))
 const StudyHubPage = lazy(() => import('./pages/islam/StudyHubPage').then((m) => ({ default: m.StudyHubPage })))
 const Duas = lazy(() => import('./pages/islam/Duas'))
 const LearnIndex = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnIndex })))
@@ -214,6 +215,7 @@ export default function App() {
           <Route path="prophets" element={<ProphetsIndex />} />
           <Route path="prophets/:slug" element={<ProphetStoryPage />} />
           <Route path="sirah" element={<SirahPage />} />
+          <Route path="miracles" element={<Miracles />} />
           <Route path="studyhub" element={<StudyHubPage />} />
           <Route path="duas" element={<Duas />} />
           <Route path="learn" element={<LearnIndex />} />

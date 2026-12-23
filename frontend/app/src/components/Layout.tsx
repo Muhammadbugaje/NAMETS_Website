@@ -10,6 +10,7 @@ import {
   apiWorkspaceProfile, SettingsPayload, WorkspaceProfile,
 } from '../lib/api'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
+import { I18nProvider, LANGUAGES, LangCode, useI18n } from '../lib/i18n'
 import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
 import GuideDock from './GuideDock'
@@ -228,9 +229,11 @@ const NAV: (NavGroup | NavLink)[] = [
     to: '/islam',
     children: [
       { label: 'Islam Hub', to: '/islam' },
+      { label: 'Quran', to: '/islam/quran' },
       { label: 'Hadith', to: '/islam/hadith' },
+      { label: 'Study Hub', to: '/islam/studyhub' },
+      { label: 'Miracles', to: '/islam/miracles' },
       { label: 'Duas & Dhikr', to: '/islam/duas' },
-      { label: 'Learning Paths', to: '/islam/learn' },
       { label: 'Sirah & History', to: '/islam/sirah' },
       { label: 'The Prophets', to: '/islam/prophets' },
       { label: 'Sources & Credits', to: '/islam/sources' },
@@ -244,6 +247,7 @@ const NAV: (NavGroup | NavLink)[] = [
 
 const DRAWER: NavLink[] = [
   { label: 'Home', to: '/' },
+  { label: 'Islam Center', to: '/islam' },
   { label: 'Events', to: '/events' },
   { label: 'Announcements', to: '/announcements' },
   { label: 'Academics', to: '/academics' },
@@ -260,13 +264,14 @@ const DRAWER: NavLink[] = [
 function NavLinkItem({ item, className, onNavigate }: {
   item: NavLink; className?: string; onNavigate?: () => void
 }) {
+  const { t } = useI18n()
   if (item.to) {
     const warm = PREFETCH[item.to]
     return <Link to={item.to} className={className} onClick={onNavigate}
       onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
-      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{item.label}</Link>
+      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
   }
-  return <a href={item.href} className={className} onClick={onNavigate}>{item.label}</a>
+  return <a href={item.href} className={className} onClick={onNavigate}>{t(item.label)}</a>
 }
 
 function NavItem({ item }: { item: NavGroup | NavLink }) {
@@ -283,7 +288,82 @@ function NavItem({ item }: { item: NavGroup | NavLink }) {
   return <NavLinkItem item={item as NavLink} />
 }
 
-export default function Layout({ children }: { children: ReactNode }) {
+function GlobeIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.5 2.5 3.9 5.7 3.9 9s-1.4 6.5-3.9 9c-2.5-2.5-3.9-5.7-3.9-9S9.5 5.5 12 3Z" />
+    </svg>
+  )
+}
+
+function LanguageMenu({ variant = 'header' }: { variant?: 'header' | 'drawer' | 'footer' }) {
+  const { lang, setLang, t } = useI18n()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  function choose(code: LangCode) {
+    setLang(code)
+    setOpen(false)
+  }
+
+  return (
+    <div className={`lang-menu lang-menu-${variant}${open ? ' open' : ''}`} ref={ref}>
+      <button
+        type="button"
+        className={variant === 'footer' ? 'lang-footer-btn' : 'icon-btn lang-trigger'}
+        aria-label={`${t('Language')}: ${t('Choose a language')}`}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        title={t('Choose a language')}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <GlobeIcon size={variant === 'footer' ? 16 : 18} />
+        {variant === 'footer' && <span>{LANGUAGES.find((l) => l.code === lang)?.label}</span>}
+      </button>
+      {open && (
+        <div className="lang-pop" role="listbox" aria-label={t('Choose a language')}>
+          <span className="lang-pop-head"><GlobeIcon size={14} /> {t('Choose a language')}</span>
+          <div className="lang-grid">
+            {LANGUAGES.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                role="option"
+                aria-selected={l.code === lang}
+                lang={l.code}
+                className={`lang-option${l.code === lang ? ' active' : ''}`}
+                onClick={() => choose(l.code)}
+              >
+                <span className="lang-flag" aria-hidden="true">{l.flag}</span>
+                <span className="lang-names"><strong dir="auto">{l.label}</strong><small>{l.english}</small></span>
+                {l.code === lang && <i className="fas fa-check" aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function LayoutInner({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
   const [drawer, setDrawer] = useState(false)
   const location = useLocation()
   const navigate = useNavigate()
@@ -455,17 +535,19 @@ export default function Layout({ children }: { children: ReactNode }) {
             {NAV.map((item) => <NavItem key={item.label} item={item} />)}
             {ready && (user ? (
               <span className="auth-nav">
+                <LanguageMenu />
                 <ThemeToggle />
                 <NotificationBell />
-                <Link to="/dashboard" className="header-dash-btn">Dashboard</Link>
+                <Link to="/dashboard" className="header-dash-btn">{t('Dashboard')}</Link>
                 <UserMenu profile={profileMini} email={user.email || ''} onSignOut={signOut} />
               </span>
             ) : (
               <span className="auth-nav">
+                <LanguageMenu />
                 <ThemeToggle />
-                <Link to="/signup" className="header-join-btn">Join NAMETS</Link>
+                <Link to="/signup" className="header-join-btn">{t('Join NAMETS')}</Link>
                 <button type="button" className="header-signin-btn" onClick={openSignIn}>
-                  Sign in
+                  {t('Sign in')}
                 </button>
               </span>
             ))}
@@ -489,6 +571,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <span className="drawer-brand-text">NAMETS</span>
           </span>
           <span className="drawer-header-actions">
+            <span className="drawer-lang-mini"><LanguageMenu variant="drawer" /></span>
             <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>
             <button type="button" className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -505,20 +588,20 @@ export default function Layout({ children }: { children: ReactNode }) {
               </span>
             </span>
             <span className="drawer-account-actions">
-              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>Dashboard</Link>
-              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>Profile</Link>
+              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
+              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
             </span>
           </>) : (<>
             <span className="drawer-account-id">
               <span className="drawer-account-text">
-                <strong>Assalamu Alaikum</strong>
-                <span>Sign in for your dashboard, results &amp; reminders</span>
+                <strong>{t('Assalamu Alaikum')}</strong>
+                <span>{t('Sign in for your dashboard, results & reminders')}</span>
               </span>
             </span>
             <span className="drawer-account-actions">
               <button type="button" className="btn btn-primary btn-sm"
-                      onClick={() => { setDrawer(false); openSignIn() }}>Sign in</button>
-              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>Create account</Link>
+                      onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
+              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
             </span>
           </>)}
         </div>
@@ -529,16 +612,16 @@ export default function Layout({ children }: { children: ReactNode }) {
           ))}
           {user && (
             <Link to="/settings" className={pathname === '/settings' ? 'active' : undefined}
-                  onClick={() => setDrawer(false)}>Settings</Link>
+                  onClick={() => setDrawer(false)}>{t('Settings')}</Link>
           )}
         </nav>
         <div className="drawer-footer">
-          <p>Assalamu Alaikum</p>
+          <p>{t('Assalamu Alaikum')}</p>
           {user && (
             <button type="button" className="drawer-signout"
                     onClick={() => { setDrawer(false); signOut() }}>
               <MenuIcon kind="logout" />
-              <span>Sign out</span>
+              <span>{t('Sign out')}</span>
             </button>
           )}
         </div>
@@ -554,7 +637,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
               <h3 className="footer-heading">NAMETS</h3>
             </div>
-            <p className="footer-about">The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.</p>
+            <p className="footer-about">{t('The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.')}</p>
             <div className="footer-socials">
               <a href="mailto:nametsabu@gmail.com" aria-label="Email NAMETS"><i className="fas fa-envelope"></i></a>
               <a href="https://www.nametsabu.com.ng" target="_blank" rel="noreferrer" aria-label="Official NAMETS website"><i className="fas fa-globe"></i></a>
@@ -563,43 +646,54 @@ export default function Layout({ children }: { children: ReactNode }) {
             </div>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">Explore</h3>
+            <h3 className="footer-heading">{t('Explore')}</h3>
             <ul>
-              <li><Link to="/">Home</Link></li>
-              <li><Link to="/about">About</Link></li>
-              <li><Link to="/events">Events</Link></li>
-              <li><Link to="/announcements">Announcements</Link></li>
-              <li><Link to="/gallery">Gallery</Link></li>
-              <li><Link to="/mosque">Mosque</Link></li>
-              <li><Link to="/prayer-times">Prayer Times</Link></li>
-              <li><Link to="/business">Business Hub</Link></li>
-
-              <li><Link to="/lostfound">Lost &amp; Found</Link></li>
+              <li><Link to="/">{t('Home')}</Link></li>
+              <li><Link to="/about">{t('About')}</Link></li>
+              <li><Link to="/events">{t('Events')}</Link></li>
+              <li><Link to="/announcements">{t('Announcements')}</Link></li>
+              <li><Link to="/gallery">{t('Gallery')}</Link></li>
+              <li><Link to="/mosque">{t('Mosque')}</Link></li>
+              <li><Link to="/prayer-times">{t('Prayer Times')}</Link></li>
+              <li><Link to="/business">{t('Business')}</Link></li>
+              <li><Link to="/lostfound">{t('Lost & Found')}</Link></li>
             </ul>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">Students</h3>
+            <h3 className="footer-heading">{t('Islam Center')}</h3>
             <ul>
-              <li><Link to="/academics">Academics</Link></li>
-              <li><Link to="/academics/tutorials">Tutorials</Link></li>
-              <li><Link to="/academics/islamiyya">Islamiyya</Link></li>
-              <li><Link to="/academics/cbt">CBT Practice</Link></li>
-              <li><Link to="/academics/exams">Exam Centre</Link></li>
-              <li><Link to="/academics/library">Library</Link></li>
+              <li><Link to="/islam">{t('Islam Hub')}</Link></li>
+              <li><Link to="/islam/quran">Qur’an</Link></li>
+              <li><Link to="/islam/hadith">{t('Hadith')}</Link></li>
+              <li><Link to="/islam/studyhub">{t('Study Hub')}</Link></li>
+              <li><Link to="/islam/miracles">{t('Miracles of the Quran')}</Link></li>
+              <li><Link to="/islam/duas">{t('Duas & Dhikr')}</Link></li>
+              <li><Link to="/islam/prophets">{t('The Prophets')}</Link></li>
             </ul>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">Account</h3>
+            <h3 className="footer-heading">{t('Students')}</h3>
             <ul>
-              <li><Link to="/login">Sign In</Link></li>
-              <li><Link to="/signup">Register</Link></li>
-              <li><Link to="/dashboard">My Dashboard</Link></li>
-              <li><Link to="/profile">Complete Profile</Link></li>
-              <li><Link to="/guide">Student Guide</Link></li>
+              <li><Link to="/academics">{t('Academics')}</Link></li>
+              <li><Link to="/academics/tutorials">{t('Tutorials')}</Link></li>
+              <li><Link to="/academics/islamiyya">{t('Islamiyya')}</Link></li>
+              <li><Link to="/academics/cbt">CBT</Link></li>
+              <li><Link to="/academics/library">{t('Library')}</Link></li>
+              <li><Link to="/islam/learn">{t('Learning Paths')}</Link></li>
             </ul>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">Contact</h3>
+            <h3 className="footer-heading">{t('Account')}</h3>
+            <ul>
+              <li><Link to="/login">{t('Sign In')}</Link></li>
+              <li><Link to="/signup">{t('Register')}</Link></li>
+              <li><Link to="/dashboard">{t('My Dashboard')}</Link></li>
+              <li><Link to="/profile">{t('Complete Profile')}</Link></li>
+              <li><Link to="/guide">{t('Student Guide')}</Link></li>
+            </ul>
+          </div>
+          <div className="footer-col">
+            <h3 className="footer-heading">{t('Contact')}</h3>
             <p>Faculty of Engineering, Main Campus<br />Ahmadu Bello University, Zaria</p>
             <p>
               <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a><br />
@@ -610,12 +704,21 @@ export default function Layout({ children }: { children: ReactNode }) {
         </div>
         <div className="footer-bottom">
           <div className="container footer-bottom-inner">
-            <p>&copy; {new Date().getFullYear()} NAMETS. All rights reserved.</p>
-            <p className="footer-motto">“Technology for Creative Islamic Life”</p>
+            <p>&copy; {new Date().getFullYear()} NAMETS. {t('All rights reserved.')}</p>
+            <p className="footer-motto">“{t('Technology for Creative Islamic Life')}”</p>
+            <div className="footer-lang"><LanguageMenu variant="footer" /></div>
           </div>
         </div>
       </footer>
       <GuideDock />
     </>
+  )
+}
+
+export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <I18nProvider>
+      <LayoutInner>{children}</LayoutInner>
+    </I18nProvider>
   )
 }
