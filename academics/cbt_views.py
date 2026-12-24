@@ -289,17 +289,25 @@ def admin_cbt_dashboard(request):
         return redirect('academics:admin_dashboard')
 
     from django.db.models import Sum, Avg
+    from core.querystats import batch_queryset_counts
 
-    total_courses = CBTCourse.objects.count()
-    active_courses = CBTCourse.objects.filter(is_active=True).count()
-    total_questions = QuestionBank.objects.count()
-    active_questions = QuestionBank.objects.filter(is_active=True).count()
-
-    # Difficulty counts (for doughnut)
     qs_active = QuestionBank.objects.filter(is_active=True)
-    easy_count = qs_active.filter(difficulty='easy').count()
-    medium_count = qs_active.filter(difficulty='medium').count()
-    hard_count = qs_active.filter(difficulty='hard').count()
+    counts = batch_queryset_counts({
+        'total_courses': CBTCourse.objects.all(),
+        'active_courses': CBTCourse.objects.filter(is_active=True),
+        'total_questions': QuestionBank.objects.all(),
+        'active_questions': qs_active,
+        'easy_count': qs_active.filter(difficulty='easy'),
+        'medium_count': qs_active.filter(difficulty='medium'),
+        'hard_count': qs_active.filter(difficulty='hard'),
+    })
+    total_courses = int(counts.get('total_courses', 0) or 0)
+    active_courses = int(counts.get('active_courses', 0) or 0)
+    total_questions = int(counts.get('total_questions', 0) or 0)
+    active_questions = int(counts.get('active_questions', 0) or 0)
+    easy_count = int(counts.get('easy_count', 0) or 0)
+    medium_count = int(counts.get('medium_count', 0) or 0)
+    hard_count = int(counts.get('hard_count', 0) or 0)
 
     # Per-course counts (for bar chart) — top 8 courses
     all_courses = CBTCourse.objects.filter(is_active=True).annotate(
@@ -341,6 +349,7 @@ def admin_cbt_dashboard(request):
     )
 
     settings_obj = _site_settings()
+    cbt_enabled = bool(settings_obj and settings_obj.cbt_enabled)
 
     return render(request, 'academics/admin/cbt/dashboard.html', {
         'total_courses': total_courses,
@@ -357,7 +366,7 @@ def admin_cbt_dashboard(request):
         'low_performers': low_performers,
         'recent': recent,
         'settings': settings_obj,
-        'cbt_enabled': _cbt_enabled(),
+        'cbt_enabled': cbt_enabled,
     })
 
 # ---------- CBT Course CRUD ----------
@@ -372,6 +381,12 @@ def admin_cbt_course_list(request):
         CBTCourse.objects
         .annotate(
             q_total=Count('questions', filter=Q(questions__is_active=True)),
+            easy_total=Count('questions', filter=Q(
+                questions__is_active=True, questions__difficulty='easy')),
+            medium_total=Count('questions', filter=Q(
+                questions__is_active=True, questions__difficulty='medium')),
+            hard_total=Count('questions', filter=Q(
+                questions__is_active=True, questions__difficulty='hard')),
         )
         .order_by('order', 'name')
     )

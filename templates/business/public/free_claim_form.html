@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Claim {{ item.name }} | NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -80,7 +81,7 @@ form input:focus { border-color: #C8A951; outline: none; box-shadow: 0 0 0 3px r
         <div class="item-summary">
             <div class="thumb">
                 {% if item.image %}
-                <img src="{{ item.image.url }}" alt="{{ item.name }}">
+                <img src="{{ item.image|media_url:"700" }}" alt="{{ item.name }}">
                 {% else %}
                 <div class="no-image">🎁</div>
                 {% endif %}

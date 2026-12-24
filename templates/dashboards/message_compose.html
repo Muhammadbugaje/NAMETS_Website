@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}New Message · NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -395,7 +396,7 @@
                                {% if u.pk in preselected_user_ids %}checked{% endif %}>
                         <div class="mcx-pic">
                             {% if u.profile_picture %}
-                                <img src="{{ u.profile_picture.url }}" alt="">
+                                <img src="{{ u.profile_picture|media_url:"96" }}" alt="">
                             {% else %}
                                 {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
                             {% endif %}

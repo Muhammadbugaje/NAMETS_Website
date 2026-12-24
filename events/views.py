@@ -115,7 +115,9 @@ def event_admin_list(request):
     category_filter = request.GET.get('category', '')
     status_filter = request.GET.get('status', '')
 
-    events = Event.objects.all().order_by('-is_featured', 'start_datetime')
+    events = (Event.objects.select_related('category')
+              .prefetch_related('links')
+              .order_by('-is_featured', 'start_datetime'))
 
     if query:
         events = events.filter(

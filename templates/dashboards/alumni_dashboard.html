@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Alumni Home · NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -465,7 +466,7 @@
         <div class="alu-profile">
             <div class="alu-avatar">
                 {% if request.user.profile_picture %}
-                    <img src="{{ request.user.profile_picture.url }}" alt="">
+                    <img src="{{ request.user.profile_picture|media_url:"120" }}" alt="">
                 {% else %}
                     {{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}
                 {% endif %}
@@ -603,7 +604,7 @@
             <a href="mailto:{{ person.email }}" class="alu-person">
                 <div class="alu-person-avatar">
                     {% if person.profile_picture %}
-                        <img src="{{ person.profile_picture.url }}" alt="">
+                        <img src="{{ person.profile_picture|media_url:"120" }}" alt="">
                     {% else %}
                         {{ person.first_name|first|upper }}{{ person.last_name|first|upper }}
                     {% endif %}

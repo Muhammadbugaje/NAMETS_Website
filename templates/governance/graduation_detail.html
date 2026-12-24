@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}{{ profile.display_name }} · NAMETS Alumni{% endblock %}
 
 {% block extra_css %}
@@ -280,7 +281,7 @@
         <div class="profile-hero-inner">
             <div class="profile-avatar">
                 {% if profile.profile_photo %}
-                    <img src="{{ profile.profile_photo.url }}" alt="{{ profile.display_name }}">
+                    <img src="{{ profile.profile_photo|media_url:"420" }}" alt="{{ profile.display_name }}">
                 {% else %}
                     {{ profile.initials }}
                 {% endif %}

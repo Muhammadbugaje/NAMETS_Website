@@ -33,7 +33,9 @@ def user_list(request):
     alumni_filter = request.GET.get('alumni', '')
     view_mode = request.GET.get('view', 'cards')
 
-    users = User.objects.all().order_by('-date_joined')
+    users = (User.objects.all()
+             .prefetch_related('office_assignments__office')
+             .order_by('-date_joined'))
 
     if query:
         users = users.filter(
@@ -63,9 +65,15 @@ def user_list(request):
             office_assignments__is_active=True,
         ).distinct()
 
-    total_users = User.objects.count()
-    active_users = User.objects.filter(is_active=True).count()
-    alumni_count = User.objects.filter(is_alumni=True).count()
+    from django.db.models import Count
+    user_stats = User.objects.aggregate(
+        total=Count('id'),
+        active=Count('id', filter=Q(is_active=True)),
+        alumni=Count('id', filter=Q(is_alumni=True)),
+    )
+    total_users = user_stats['total'] or 0
+    active_users = user_stats['active'] or 0
+    alumni_count = user_stats['alumni'] or 0
     exco_count = User.objects.filter(office_assignments__is_active=True).distinct().count()
 
     paginator = Paginator(users, 20)

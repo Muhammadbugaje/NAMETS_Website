@@ -123,12 +123,18 @@ def _unread_annotation_filter(user):
     )
 
 
-def _unread_map(user, thread_ids):
-    """One aggregate query for every thread's unread count."""
-    if not thread_ids:
+def _unread_map(user, thread_ids=None):
+    """One aggregate query for thread unread counts.
+
+    When ``thread_ids`` is omitted the map covers every conversation the user
+    participates in (used by the dashboard for both its previews and total).
+    """
+    if thread_ids is not None and not thread_ids:
         return {}
-    rows = (ConversationParticipant.objects
-            .filter(user=user, conversation_id__in=thread_ids)
+    qs = ConversationParticipant.objects.filter(user=user)
+    if thread_ids is not None:
+        qs = qs.filter(conversation_id__in=thread_ids)
+    rows = (qs
             .annotate(unread_total=Count(
                 'conversation__messages', filter=_unread_annotation_filter(user)))
             .values_list('conversation_id', 'unread_total'))
@@ -167,14 +173,14 @@ def _latest_messages(threads):
     if not ids:
         return {}
     rows = (Message.objects.filter(pk__in=ids).select_related('sender')
-            .prefetch_related('attachments', Prefetch(
-                'sender__office_assignments',
-                queryset=OfficeAssignment.objects.filter(is_active=True).select_related('office'),
-                to_attr='active_office_assignments')))
+            .prefetch_related('attachments'))
     return {m.pk: m for m in rows}
 
 
-def _serialize_thread(thread, user, members=None, last=None, unread=None):
+_UNSET = object()
+
+
+def _serialize_thread(thread, user, members=None, last=_UNSET, unread=None):
     parts = list(members if members is not None else thread.participants.all())
     users = [p.user for p in parts]
     # Users reached through select_related don't carry prefetched office attrs.
@@ -192,7 +198,7 @@ def _serialize_thread(thread, user, members=None, last=None, unread=None):
         title = thread.subject or ', '.join(
             ((u.get_full_name() or '').strip() or u.email).split()[0] for u in users[:4])
         small = f'{max(1, len(users))} participants'
-    if last is None:
+    if last is _UNSET:
         last = (thread.messages.select_related('sender')
                 .prefetch_related('attachments').order_by('-created_at', '-id').first())
     preview = ''

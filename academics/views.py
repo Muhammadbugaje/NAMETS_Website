@@ -667,21 +667,35 @@ def admin_dashboard(request):
         return redirect('dashboards:dashboard')
 
     from django.db.models import Sum, F
+    from core.querystats import batch_queryset_counts
 
-    # ---------- Core KPIs ----------
-    total_courses = Course.objects.filter(is_active=True).count()
-    total_tutors = Tutor.objects.filter(is_active=True).count()
-    upcoming_sessions = Session.objects.filter(
-        is_active=True, date__gte=timezone.now().date()
-    ).count()
-    pending_resources = UserResourceSubmission.objects.filter(status='pending').count()
+    # ---------- Core KPIs (single batched count query) ----------
+    simple_specs = {
+        'courses': Course.objects.filter(is_active=True),
+        'tutors': Tutor.objects.filter(is_active=True),
+        'sessions': Session.objects.filter(
+            is_active=True, date__gte=timezone.now().date()),
+        'resources': UserResourceSubmission.objects.filter(status='pending'),
+    }
+    if request.user.has_perm('academics.view_cbtcourse'):
+        simple_specs['cbt_courses'] = CBTCourse.objects.filter(is_active=True)
+    simple_counts = batch_queryset_counts(simple_specs)
+    total_courses = simple_counts.get('courses', 0)
+    total_tutors = simple_counts.get('tutors', 0)
+    upcoming_sessions = simple_counts.get('sessions', 0)
+    pending_resources = simple_counts.get('resources', 0)
 
-    # ---------- Islamiyya snapshot ----------
+    # ---------- Islamiyya snapshot (one aggregate) ----------
     current_islamiyya = _get_current_islamiyya_settings()
     if current_islamiyya:
-        islamiyya_paid = current_islamiyya.paid_count
-        islamiyya_pending = current_islamiyya.pending_count
-        islamiyya_collected = current_islamiyya.total_collected
+        isl = current_islamiyya.registrations.aggregate(
+            paid=Count('id', filter=Q(payment_status='paid')),
+            pending=Count('id', filter=Q(payment_status='pending')),
+            collected=Sum('amount_paid', filter=Q(payment_status='paid')),
+        )
+        islamiyya_paid = isl['paid'] or 0
+        islamiyya_pending = isl['pending'] or 0
+        islamiyya_collected = isl['collected'] or 0
         islamiyya_fee = current_islamiyya.registration_fee
     else:
         islamiyya_paid = islamiyya_pending = islamiyya_collected = islamiyya_fee = 0
@@ -695,30 +709,33 @@ def admin_dashboard(request):
     except Exception:
         cbt_enabled = False
 
-    cbt_courses = 0
-    if request.user.has_perm('academics.view_cbtcourse'):
-        cbt_courses = CBTCourse.objects.filter(is_active=True).count()
+    cbt_courses = simple_counts.get('cbt_courses', 0)
 
     cbt_questions_total = 0
     cbt_questions_active = 0
     cbt_low_quality = 0
     cbt_attempts_total = 0
     if request.user.has_perm('academics.view_questionbank'):
-        qs_all = QuestionBank.objects.all()
-        qs_active = qs_all.filter(is_active=True)
-        cbt_questions_total = qs_all.count()
-        cbt_questions_active = qs_active.count()
-        cbt_low_quality = qs_active.filter(
-            times_answered__gte=5,
-            times_correct__lt=F('times_answered') * 0.4,
-        ).count()
-        agg = QuestionBank.objects.aggregate(t=Sum('times_answered'))
-        cbt_attempts_total = agg['t'] or 0
+        cbt = QuestionBank.objects.aggregate(
+            total=Count('id'),
+            active=Count('id', filter=Q(is_active=True)),
+            low=Count('id', filter=Q(
+                is_active=True,
+                times_answered__gte=5,
+                times_correct__lt=F('times_answered') * 0.4,
+            )),
+            attempts=Sum('times_answered'),
+        )
+        cbt_questions_total = cbt['total'] or 0
+        cbt_questions_active = cbt['active'] or 0
+        cbt_low_quality = cbt['low'] or 0
+        cbt_attempts_total = cbt['attempts'] or 0
 
     # ---------- Recent activity ----------
     recent_registrations = IslamiyyaRegistration.objects.all().order_by('-submitted_at')[:5]
     recent_submissions = UserResourceSubmission.objects.all().order_by('-submitted_at')[:5]
-    recent_evaluations = TutorEvaluation.objects.all().order_by('-submitted_at')[:5]
+    recent_evaluations = (TutorEvaluation.objects.select_related('tutor')
+                          .all().order_by('-submitted_at')[:5])
 
     return render(request, 'academics/admin/dashboard.html', {
         # Core
@@ -759,7 +776,7 @@ def admin_course_list(request):
     type_filter = request.GET.get('type', '')
     status_filter = request.GET.get('status', '')
 
-    qs = Course.objects.all().order_by('name')
+    qs = Course.objects.annotate(tutor_count=Count('tutors', distinct=True)).order_by('name')
     if query:
         qs = qs.filter(Q(name__icontains=query) | Q(description__icontains=query))
     if type_filter:
@@ -1069,7 +1086,8 @@ def admin_evaluation_list(request):
         messages.error(request, "Permission denied.")
         return redirect('academics:admin_dashboard')
 
-    qs = Evaluation.objects.select_related('course').order_by('-date')
+    qs = (Evaluation.objects.select_related('course')
+          .annotate(result_count=Count('results')).order_by('-date'))
     course_filter = request.GET.get('course', '')
     if course_filter:
         qs = qs.filter(course_id=course_filter)
@@ -1332,7 +1350,9 @@ def admin_islamiyya_course_list(request):
         messages.error(request, "Permission denied.")
         return redirect('academics:admin_dashboard')
 
-    qs = IslamiyyaCourse.objects.all().order_by('name')
+    qs = (IslamiyyaCourse.objects
+          .annotate(registration_count=Count('islamiyyaregistration'))
+          .order_by('name'))
     page = Paginator(qs, 30).get_page(request.GET.get('page'))
     return render(request, 'academics/admin/islamiyya_course_list.html', {
         'courses': page, 'page_obj': page, 'is_paginated': page.has_other_pages(),
@@ -1890,13 +1910,20 @@ def admin_islamiyya_analytics(request):
     if session_filter:
         qs = qs.filter(session_settings_id=session_filter)
 
-    total = qs.count()
-    paid = qs.filter(payment_status='paid').count()
-    pending = qs.filter(payment_status='pending').count()
-    refunded = qs.filter(payment_status='refunded').count()
-    waived = qs.filter(payment_status='waived').count()
-
-    total_collected = qs.filter(payment_status='paid').aggregate(t=Sum('amount_paid'))['t'] or 0
+    agg = qs.aggregate(
+        total=Count('id'),
+        paid=Count('id', filter=Q(payment_status='paid')),
+        pending=Count('id', filter=Q(payment_status='pending')),
+        refunded=Count('id', filter=Q(payment_status='refunded')),
+        waived=Count('id', filter=Q(payment_status='waived')),
+        total_collected=Sum('amount_paid', filter=Q(payment_status='paid')),
+    )
+    total = int(agg['total'] or 0)
+    paid = int(agg['paid'] or 0)
+    pending = int(agg['pending'] or 0)
+    refunded = int(agg['refunded'] or 0)
+    waived = int(agg['waived'] or 0)
+    total_collected = agg['total_collected'] or 0
 
     # By level
     by_level = qs.values('level').annotate(count=Count('id')).order_by()
@@ -2231,9 +2258,15 @@ def admin_attendance_list(request):
         return redirect('academics:admin_dashboard')
 
     # ---- Base queryset (filtered) ----
+    from core.querystats import batch_queryset_counts
+
     qs = (
         AttendanceSession.objects
         .select_related('course', 'taken_by', 'islamiyya_settings')
+        .annotate(
+            records_total=Count('records'),
+            records_present=Count('records', filter=Q(records__present=True)),
+        )
         .order_by('-date')
     )
     type_filter = request.GET.get('type', '')
@@ -2242,13 +2275,15 @@ def admin_attendance_list(request):
 
     # ---- Summary stats (always unfiltered so tab counts stay accurate) ----
     all_sessions = AttendanceSession.objects.all()
-    summary = {
-        'total_sessions': all_sessions.count(),
-        'tutorials':      all_sessions.filter(session_type='tutorial').count(),
-        'islamiyya':      all_sessions.filter(session_type='islamiyyah').count(),
-        'exco':           all_sessions.filter(session_type='exco_meeting').count(),
-        'events':         all_sessions.filter(session_type='event').count(),
-    }
+    counts = batch_queryset_counts({
+        'total_sessions': all_sessions,
+        'tutorials': all_sessions.filter(session_type='tutorial'),
+        'islamiyya': all_sessions.filter(session_type='islamiyyah'),
+        'exco': all_sessions.filter(session_type='exco_meeting'),
+        'events': all_sessions.filter(session_type='event'),
+    })
+    summary = {key: int(counts.get(key, 0) or 0) for key in (
+        'total_sessions', 'tutorials', 'islamiyya', 'exco', 'events')}
 
     # ---- Paginate the filtered queryset ----
     page = Paginator(qs, 30).get_page(request.GET.get('page'))

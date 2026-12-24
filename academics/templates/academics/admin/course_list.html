@@ -267,7 +267,7 @@
                 </td>
                 <td><span class="type-chip {{ course.course_type }}">{{ course.get_course_type_display }}</span></td>
                 <td class="hide-sm">
-                    {% with tcount=course.tutors.count %}
+                    {% with tcount=course.tutor_count %}
                     {{ tcount }} tutor{{ tcount|pluralize }}
                     {% endwith %}
                 </td>

@@ -201,7 +201,7 @@
         <div class="course-icon">📖</div>
         <div class="course-name">{{ c.name }}</div>
         <div class="course-meta">
-            {{ c.islamiyyaregistration_set.count|default:0 }} registration{{ c.islamiyyaregistration_set.count|pluralize }}
+            {{ c.registration_count|default:0 }} registration{{ c.registration_count|pluralize }}
         </div>
         {% if c.is_active %}
         <span class="badge-status active">Active</span>

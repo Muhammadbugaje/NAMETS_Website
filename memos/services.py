@@ -1399,7 +1399,23 @@ def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
     elif box == 'sent':
         qs = qs.filter(sender=user)
     elif box == 'approvals':
-        qs = qs.filter(status=Memo.STATUS_AWAITING).distinct()
+        from accounts.models import OfficeAssignment
+        qs = (Memo.objects.filter(status=Memo.STATUS_AWAITING)
+              .select_related('sender')
+              .prefetch_related(
+                  Prefetch(
+                      'sender__office_assignments',
+                      queryset=OfficeAssignment.objects.filter(is_active=True)
+                      .select_related('office'),
+                      to_attr='active_office_assignments',
+                  ),
+                  Prefetch(
+                      'approvals',
+                      queryset=MemoApproval.objects.only(
+                          'id', 'memo_id', 'role', 'decision', 'round',
+                          'decided_at', 'approver_name'),
+                  ))
+              .distinct())
     else:
         qs = qs.all()
 
@@ -1414,12 +1430,24 @@ def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
     qs = qs.order_by('-created_at', '-id')
 
     if box == 'approvals':
-        if not _roles_for_user(user) and not _is_admin(user):
+        user_roles = set(_roles_for_user(user))
+        is_admin = _is_admin(user)
+        if not user_roles and not is_admin:
             return []
+        # Resolve holder availability lazily (at most once per role) instead
+        # of issuing an EXISTS query for every awaiting memo when an admin
+        # may cover a vacant signatory office.
+        vacant = {}
         rows = []
         for memo in qs[:300]:
             req = set(required_roles(memo))
-            needed = set(_roles_for_memo_user(user, memo)) & req
+            if is_admin:
+                for role in req:
+                    if role not in vacant:
+                        vacant[role] = not _role_holders(role).exists()
+                needed = {r for r in req if r in user_roles or vacant.get(r)}
+            else:
+                needed = req & user_roles
             if not needed:
                 continue
             current = _current_approvals(memo)
@@ -1435,18 +1463,22 @@ def list_memos(user, *, box='inbox', kind='', status='', q='', archived=None):
 
 
 def memo_counts(user, approvals_pending=None):
-    from django.db.models import Count, Q
-    inbox = MemoRecipient.objects.filter(
-        user=user, is_archived=False, memo__status=Memo.STATUS_PUBLISHED).aggregate(
-        total=Count('pk'),
-        unread=Count('pk', filter=Q(read_at__isnull=True)),
-    )
-    inbox_unread = int(inbox['unread'] or 0)
-    inbox_total = int(inbox['total'] or 0)
+    from core.querystats import batch_queryset_counts
+    inbox_qs = MemoRecipient.objects.filter(
+        user=user, is_archived=False, memo__status=Memo.STATUS_PUBLISHED)
+    # One UNION ALL query resolves the inbox total, unread and draft counts
+    # instead of one aggregate + one COUNT round trip per request.
+    counts = batch_queryset_counts({
+        'inbox_total': inbox_qs,
+        'inbox_unread': inbox_qs.filter(read_at__isnull=True),
+        'drafts': Memo.objects.filter(
+            sender=user, status__in=(Memo.STATUS_DRAFT, Memo.STATUS_RETURNED)),
+    })
+    inbox_unread = int(counts.get('inbox_unread', 0) or 0)
+    inbox_total = int(counts.get('inbox_total', 0) or 0)
+    drafts = int(counts.get('drafts', 0) or 0)
     if approvals_pending is None:
         approvals_pending = len(list_memos(user, box='approvals'))
-    drafts = Memo.objects.filter(
-        sender=user, status__in=(Memo.STATUS_DRAFT, Memo.STATUS_RETURNED)).count()
     return {
         'inbox_unread': inbox_unread,
         'inbox_total': inbox_total,

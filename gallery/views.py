@@ -1,7 +1,7 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.forms import inlineformset_factory
 from django import forms
@@ -30,7 +30,8 @@ def admin_gallery_list(request):
         return redirect('dashboards:dashboard')
 
     query = request.GET.get('q', '')
-    galleries = Gallery.objects.all().order_by('-date', '-created_at')
+    galleries = (Gallery.objects.annotate(image_count=Count('images'))
+                 .order_by('-date', '-created_at'))
 
     if query:
         galleries = galleries.filter(

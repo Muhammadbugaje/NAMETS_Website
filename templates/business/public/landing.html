@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Business & Services | NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -343,7 +344,7 @@
         <a href="{% url 'business:shop_item_detail' item.id %}" class="featured-card">
             <div class="fc-image">
                 {% if item.image %}
-                <img src="{{ item.image.url }}" alt="{{ item.name }}">
+                <img src="{{ item.image|media_url:"400" }}" alt="{{ item.name }}">
                 {% else %}
                 🛍️
                 {% endif %}
@@ -371,7 +372,7 @@
         <a href="{% url 'business:booking_detail' listing.id %}" class="featured-card">
             <div class="fc-image">
                 {% if listing.image %}
-                <img src="{{ listing.image.url }}" alt="{{ listing.title }}">
+                <img src="{{ listing.image|media_url:"400" }}" alt="{{ listing.title }}">
                 {% else %}
                 🎟️
                 {% endif %}

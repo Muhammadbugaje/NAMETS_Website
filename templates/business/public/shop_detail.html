@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}{{ item.name }} | NAMETS Shop{% endblock %}
 
 {% block extra_css %}
@@ -96,7 +97,7 @@
     <div class="detail-card">
         <div class="detail-image">
             {% if item.image %}
-            <img src="{{ item.image.url }}" alt="{{ item.name }}">
+            <img src="{{ item.image|media_url:"900" }}" alt="{{ item.name }}">
             {% else %}
             <div class="no-image">🛍️</div>
             {% endif %}

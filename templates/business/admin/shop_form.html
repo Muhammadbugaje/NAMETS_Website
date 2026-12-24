@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}{{ title }} · Business Office{% endblock %}
 
 {% block extra_css %}
@@ -184,7 +185,7 @@
                 {% if form.image.errors %}<div class="error-text">{{ form.image.errors }}</div>{% endif %}
                 {% if form.instance.image %}
                 <div class="image-preview">
-                    <img src="{{ form.instance.image.url }}" alt="Current image">
+                    <img src="{{ form.instance.image|media_url:"400" }}" alt="Current image">
                     <div class="help-text" style="padding:0.2rem 0.4rem;">Current image</div>
                 </div>
                 {% endif %}

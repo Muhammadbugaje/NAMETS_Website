@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.urls import reverse
 from django.utils.timesince import timesince
 from django.db import models, transaction
-from django.db.models import Count, Q, Sum, F
+from django.db.models import Count, Q, Sum, F, OuterRef, Subquery
 from django.utils import timezone
 from django.core.paginator import Paginator
 from django.contrib.auth.models import Permission
@@ -19,6 +19,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import OfficeAssignment, Office, User
 from core.dashboard_widgets import widgets_for_permissions
+from core.querystats import batch_queryset_counts as _batch_queryset_counts
 from namets_notifications.models import Notification
 
 # --- Model imports for stats ---
@@ -335,13 +336,21 @@ def _get_mini_stats(user, office=None):
 #  HELPER: Full set of permission-gated workspace stat cards
 # ============================================================
 
-def _get_legacy_stat_cards(user):
+def _get_legacy_stat_cards(user, skip_keys=None, counts=None):
     """Every stat that used to live in the bottom KPI/Quick Stats grids,
-    expressed as ``xh-stat`` cards for the unified top grid."""
+    expressed as ``xh-stat`` cards for the unified top grid.
+
+    ``counts`` reuses aggregates already computed by the home overview
+    (users, Islamiyya, applications, events, ...), while all remaining
+    single-table counts are fetched together in one batched query. Task
+    cards skipped by the overview are not recomputed.
+    """
     from governance.models import Task as GovTask, Proposal, NominationIntake
 
     cards = []
     now = timezone.now()
+    skip_keys = set(skip_keys or ())
+    resolved = dict(counts or {})
 
     def can(perm):
         return _home_can(user, perm)
@@ -355,211 +364,269 @@ def _get_legacy_stat_cards(user):
     def url(name, default):
         return _home_url(name, default=default)
 
+    # Single-table stats that can all be resolved by one UNION ALL query.
+    pending_specs = {}
+
+    def need(perm, key, queryset_factory):
+        if can(perm) and key not in resolved:
+            pending_specs[key] = queryset_factory()
+
+    need('communications.view_magazineissue', 'magazines',
+         lambda: MagazineIssue.objects.filter(is_active=True))
+    need('communications.view_article', 'articles',
+         lambda: Article.objects.filter(is_active=True))
+    need('events.view_event', 'events_total',
+         lambda: Event.objects.filter(is_active=True))
+    need('community.view_patron', 'patrons',
+         lambda: Patron.objects.filter(is_active=True))
+    need('community.view_executive', 'executives',
+         lambda: Executive.objects.filter(is_active=True))
+    need('community.view_developer', 'developers',
+         lambda: Developer.objects.filter(is_active=True))
+    need('community.view_question', 'pending_questions',
+         lambda: Question.objects.filter(is_public=False))
+    need('community.view_tutorapplication', 'tutor_apps_pending',
+         lambda: TutorApplication.objects.filter(is_processed=False))
+    need('community.view_membershipapplication', 'membership_apps_pending',
+         lambda: MembershipApplication.objects.filter(is_processed=False))
+    need('communications.view_subscriber', 'subscribers',
+         lambda: Subscriber.objects.filter(is_active=True))
+    need('communications.view_prayerschedule', 'prayer_schedules',
+         lambda: PrayerSchedule.objects.filter(is_active=True))
+    need('communications.view_donationcampaign', 'donation_campaigns',
+         lambda: DonationCampaign.objects.filter(is_active=True))
+    need('community.view_socialmedialink', 'social_links',
+         lambda: SocialMediaLink.objects.filter(is_active=True))
+    need('community.view_nametsdocument', 'documents',
+         lambda: NAMETSDocument.objects.filter(is_active=True))
+    need('business.view_transaction', 'transactions',
+         lambda: Transaction.objects.all())
+    need('business.view_shoporder', 'pending_orders',
+         lambda: ShopOrder.objects.filter(status='pending'))
+    need('business.view_equipmentborrow', 'overdue_equipment',
+         lambda: EquipmentBorrow.objects.filter(
+             status='borrowed', expected_return_date__lt=now))
+    need('business.view_booking', 'pending_bookings',
+         lambda: Booking.objects.filter(status='pending'))
+    need('business.view_freeclaim', 'pending_claims',
+         lambda: FreeClaim.objects.filter(status='pending'))
+    need('academics.view_course', 'courses',
+         lambda: Course.objects.filter(is_active=True))
+    need('academics.view_tutor', 'tutors',
+         lambda: Tutor.objects.filter(is_active=True))
+    need('academics.view_session', 'upcoming_sessions',
+         lambda: Session.objects.filter(is_active=True, date__gte=now.date()))
+    need('academics.view_islamiyyaregistration', 'islamiyya_pending',
+         lambda: IslamiyyaRegistration.objects.filter(payment_status='pending'))
+    need('academics.view_islamiyyaregistration', 'islamiyya_paid',
+         lambda: IslamiyyaRegistration.objects.filter(payment_status='paid'))
+    need('academics.view_userresourcesubmission', 'pending_resources',
+         lambda: UserResourceSubmission.objects.filter(status='pending'))
+    need('academics.view_tutorevaluation', 'tutor_evaluations',
+         lambda: TutorEvaluation.objects.all())
+    need('academics.view_competitionresult', 'competition_results',
+         lambda: CompetitionResult.objects.filter(is_active=True))
+    need('academics.view_cbtcourse', 'cbt_courses',
+         lambda: CBTCourse.objects.filter(is_active=True))
+    need('governance.view_nominationintake', 'pending_nominations',
+         lambda: NominationIntake.objects.filter(status__in=['pending', 'shortlisted']))
+    need('lostfound.view_item', 'lost_items',
+         lambda: Item.objects.filter(is_active=True, status='lost'))
+
+    resolved.update(_batch_queryset_counts(pending_specs))
+
+    def n(key):
+        return resolved.get(key, 0)
+
     if can('communications.view_magazineissue'):
-        add('magazines', 'Magazine Issues',
-            MagazineIssue.objects.filter(is_active=True).count(),
+        add('magazines', 'Magazine Issues', n('magazines'),
             'fa-book-open', 'teal',
             url('communications:admin_magazine_list', '/communications/admin/magazines/'),
             'Active issues')
     if can('communications.view_article'):
-        add('articles', 'Articles',
-            Article.objects.filter(is_active=True).count(),
+        add('articles', 'Articles', n('articles'),
             'fa-pen-to-square', 'purple',
             url('communications:admin_article_list', '/communications/admin/articles/'),
             'Published')
     if can('events.view_event'):
-        add('events_all', 'Events',
-            Event.objects.filter(is_active=True).count(),
+        add('events_all', 'Events', n('events_total'),
             'fa-calendar-days', 'blue',
             url('events:event_admin_list', '/events/admin/'),
             'All active events')
     if can('community.view_patron'):
-        add('patrons', 'Patrons',
-            Patron.objects.filter(is_active=True).count(),
+        add('patrons', 'Patrons', n('patrons'),
             'fa-user', 'purple',
             url('community:admin_patron_list', '/community/admin/patrons/'),
             'Supporters')
     if can('community.view_executive'):
-        add('executives', 'Executives',
-            Executive.objects.filter(is_active=True).count(),
+        add('executives', 'Executives', n('executives'),
             'fa-landmark', 'orange',
             url('community:admin_executive_list', '/community/admin/executives/'),
             'Leadership')
     if can('community.view_developer'):
-        add('developers', 'Developers',
-            Developer.objects.filter(is_active=True).count(),
+        add('developers', 'Developers', n('developers'),
             'fa-laptop-code', 'pink',
             url('community:admin_developer_list', '/community/admin/developers/'),
             'Builders')
     if can('community.view_question'):
-        add('pending_questions', 'Questions (Pending)',
-            Question.objects.filter(is_public=False).count(),
+        add('pending_questions', 'Questions (Pending)', n('pending_questions'),
             'fa-circle-question', 'orange',
             url('community:admin_question_list', '/community/admin/questions/') + '?status=pending',
             'Awaiting answers')
     if can('community.view_tutorapplication'):
         add('pending_tutor_applications', 'Tutor Apps (Pending)',
-            TutorApplication.objects.filter(is_processed=False).count(),
+            n('tutor_apps_pending'),
             'fa-chalkboard-user', 'purple',
             url('community:admin_tutor_application_list', '/community/admin/tutor-applications/') + '?status=pending',
             'Applications')
     if can('community.view_membershipapplication'):
         add('pending_membership_applications', 'Membership Apps (Pending)',
-            MembershipApplication.objects.filter(is_processed=False).count(),
+            n('membership_apps_pending'),
             'fa-user-check', 'pink',
             url('community:admin_membership_application_list', '/community/admin/membership-applications/') + '?status=pending',
             'Applications')
     if can('communications.view_subscriber'):
-        add('subscribers', 'Subscribers',
-            Subscriber.objects.filter(is_active=True).count(),
+        add('subscribers', 'Subscribers', n('subscribers'),
             'fa-envelope', 'green',
             url('communications:admin_subscriber_list', '/communications/admin/subscribers/'),
             'Newsletter')
     if can('communications.view_prayerschedule'):
-        add('prayer_schedules', 'Prayer Schedules',
-            PrayerSchedule.objects.filter(is_active=True).count(),
+        add('prayer_schedules', 'Prayer Schedules', n('prayer_schedules'),
             'fa-mosque', 'blue',
             url('communications:admin_prayer_list', '/communications/admin/prayer/'),
             'Active timetables')
     if can('communications.view_donationcampaign'):
-        add('donation_campaigns', 'Donation Campaigns',
-            DonationCampaign.objects.filter(is_active=True).count(),
+        add('donation_campaigns', 'Donation Campaigns', n('donation_campaigns'),
             'fa-hands-praying', 'gold',
             url('communications:admin_donation_list', '/communications/admin/donations/'),
             'Active campaigns')
     if can('community.view_socialmedialink'):
-        add('social_links', 'Social Links',
-            SocialMediaLink.objects.filter(is_active=True).count(),
+        add('social_links', 'Social Links', n('social_links'),
             'fa-globe', 'blue',
             url('community:admin_social_link_list', '/community/admin/social-links/'),
             'Connected profiles')
     if can('community.view_nametsdocument'):
-        add('documents', 'Documents',
-            NAMETSDocument.objects.filter(is_active=True).count(),
+        add('documents', 'Documents', n('documents'),
             'fa-file-lines', 'red',
             url('community:admin_document_list', '/community/admin/documents/'),
             'Library files')
     if can('business.view_transaction'):
-        add('transactions', 'Transactions',
-            Transaction.objects.count(),
+        add('transactions', 'Transactions', n('transactions'),
             'fa-coins', 'green',
             url('business:admin_transaction_list', '/business/admin/transactions/'),
             'Payments')
     if can('business.view_shoporder'):
-        add('pending_orders', 'Pending Orders',
-            ShopOrder.objects.filter(status='pending').count(),
+        add('pending_orders', 'Pending Orders', n('pending_orders'),
             'fa-cart-shopping', 'orange',
             url('business:admin_shop_order_list', '/business/admin/shop-orders/') + '?status=pending',
             'Shop')
     if can('business.view_equipmentborrow'):
-        add('overdue_equipment', 'Overdue Equipment',
-            EquipmentBorrow.objects.filter(
-                status='borrowed', expected_return_date__lt=now,
-            ).count(),
+        add('overdue_equipment', 'Overdue Equipment', n('overdue_equipment'),
             'fa-clock', 'red',
             url('business:admin_equipment_borrow_list', '/business/admin/equipment-borrows/') + '?status=overdue',
             'Needs return')
     if can('business.view_booking'):
-        add('pending_bookings', 'Pending Bookings',
-            Booking.objects.filter(status='pending').count(),
+        add('pending_bookings', 'Pending Bookings', n('pending_bookings'),
             'fa-ticket', 'purple',
             url('business:admin_booking_list', '/business/admin/bookings/') + '?status=pending',
             'Requests')
     if can('business.view_freeclaim'):
-        add('pending_claims', 'Pending Claims',
-            FreeClaim.objects.filter(status='pending').count(),
+        add('pending_claims', 'Pending Claims', n('pending_claims'),
             'fa-gift', 'teal',
             url('business:admin_free_claim_list', '/business/admin/free-claims/') + '?status=pending',
             'Giveaways')
     if can('academics.view_course'):
-        add('courses', 'Courses',
-            Course.objects.filter(is_active=True).count(),
+        add('courses', 'Courses', n('courses'),
             'fa-book-quran', 'green',
             url('academics:admin_course_list', '/academics/admin/courses/'),
             'Active courses')
     if can('academics.view_tutor'):
-        add('tutors', 'Tutors',
-            Tutor.objects.filter(is_active=True).count(),
+        add('tutors', 'Tutors', n('tutors'),
             'fa-chalkboard-user', 'purple',
             url('academics:admin_tutor_list', '/academics/admin/tutors/'),
             'Teaching staff')
     if can('academics.view_session'):
-        add('upcoming_sessions', 'Upcoming Sessions',
-            Session.objects.filter(is_active=True, date__gte=now.date()).count(),
+        add('upcoming_sessions', 'Upcoming Sessions', n('upcoming_sessions'),
             'fa-calendar-days', 'blue',
             url('academics:admin_session_list', '/academics/admin/sessions/'),
             'Scheduled')
     if can('academics.view_islamiyyaregistration'):
-        add('islamiyya_pending', 'Islamiyya Pending',
-            IslamiyyaRegistration.objects.filter(payment_status='pending').count(),
+        add('islamiyya_pending', 'Islamiyya Pending', n('islamiyya_pending'),
             'fa-hourglass-half', 'orange',
             url('academics:admin_islamiyya_verification_queue', '/academics/admin/islamiyya/queue/'),
             'Verification queue')
-        add('islamiyya_paid', 'Islamiyya Paid',
-            IslamiyyaRegistration.objects.filter(payment_status='paid').count(),
+        add('islamiyya_paid', 'Islamiyya Paid', n('islamiyya_paid'),
             'fa-mosque', 'teal',
             url('academics:admin_islamiyya_registration_list', '/academics/admin/islamiyya/') + '?status=paid',
             'Confirmed')
     if can('academics.view_userresourcesubmission'):
-        add('pending_resources', 'Pending Resources',
-            UserResourceSubmission.objects.filter(status='pending').count(),
+        add('pending_resources', 'Pending Resources', n('pending_resources'),
             'fa-inbox', 'red',
             url('academics:admin_resource_list', '/academics/admin/resources/') + '?status=pending',
             'Review queue')
     if can('academics.view_tutorevaluation'):
-        add('tutor_evaluations', 'Tutor Evaluations',
-            TutorEvaluation.objects.count(),
+        add('tutor_evaluations', 'Tutor Evaluations', n('tutor_evaluations'),
             'fa-star', 'gold',
             url('academics:admin_tutor_evaluation_list', '/academics/admin/tutor-evaluations/'),
             'Feedback')
     if can('academics.view_competitionresult'):
-        add('competition_results', 'Competition Results',
-            CompetitionResult.objects.filter(is_active=True).count(),
+        add('competition_results', 'Competition Results', n('competition_results'),
             'fa-trophy', 'pink',
             url('academics:admin_competition_list', '/academics/admin/competition/'),
             'Published')
     if can('academics.view_cbtcourse'):
-        add('cbt_courses', 'CBT Courses',
-            CBTCourse.objects.filter(is_active=True).count(),
+        add('cbt_courses', 'CBT Courses', n('cbt_courses'),
             'fa-book', 'teal',
             url('academics:admin_cbt_course_list', '/academics/admin/cbt/courses/'),
             'Active courses')
     if can('academics.view_questionbank'):
-        qs_active = QuestionBank.objects.filter(is_active=True)
+        cbt = QuestionBank.objects.aggregate(
+            total=Count('id', filter=Q(is_active=True)),
+            low=Count('id', filter=Q(
+                is_active=True,
+                times_answered__gte=5,
+                times_correct__lt=F('times_answered') * 0.4,
+            )),
+            attempts=Sum('times_answered'),
+        )
         add('cbt_questions', 'CBT Questions',
-            qs_active.count(),
+            cbt['total'] or 0,
             'fa-circle-question', 'blue',
             url('academics:admin_question_list', '/academics/admin/cbt/questions/'),
             'Question bank')
         add('cbt_low_quality', 'CBT Qs — Needs Review',
-            qs_active.filter(
-                times_answered__gte=5,
-                times_correct__lt=F('times_answered') * 0.4,
-            ).count(),
+            cbt['low'] or 0,
             'fa-magnifying-glass-chart', 'red',
             url('academics:admin_question_list', '/academics/admin/cbt/questions/') + '?quality=low',
             'Low accuracy')
-        agg = QuestionBank.objects.aggregate(total=Sum('times_answered'))
         add('cbt_attempts', 'CBT Total Attempts',
-            agg['total'] or 0,
+            cbt['attempts'] or 0,
             'fa-brain', 'purple',
             url('academics:admin_cbt_dashboard', '/academics/admin/cbt/'),
             'Attempts')
     if can('governance.view_task'):
-        my_open = GovTask.for_user(user, include_office=True).filter(
-            status__in=['pending', 'in_progress'])
-        add('open_tasks', 'My Open Tasks', my_open.count(),
-            'fa-circle-check', 'blue',
-            url('governance:task_list', '/governance/tasks/') + '?assignee=me',
-            'Assigned to you')
-        add('overdue_tasks', 'My Overdue Tasks',
-            my_open.filter(deadline__lt=now, deadline__isnull=False).count(),
-            'fa-clock', 'red',
-            url('governance:task_list', '/governance/tasks/') + '?overdue=1',
-            'Past deadline')
+        need_open = 'open_tasks' not in skip_keys
+        need_overdue = 'overdue_tasks' not in skip_keys
+        if need_open or need_overdue:
+            agg = GovTask.for_user(user, include_office=True).aggregate(
+                open=Count('id', filter=Q(status__in=['pending', 'in_progress'])),
+                overdue=Count('id', filter=Q(
+                    status__in=['pending', 'in_progress'],
+                    deadline__lt=now, deadline__isnull=False)),
+            )
+            if need_open:
+                add('open_tasks', 'My Open Tasks', agg['open'] or 0,
+                    'fa-circle-check', 'blue',
+                    url('governance:task_list', '/governance/tasks/') + '?assignee=me',
+                    'Assigned to you')
+            if need_overdue:
+                add('overdue_tasks', 'My Overdue Tasks', agg['overdue'] or 0,
+                    'fa-clock', 'red',
+                    url('governance:task_list', '/governance/tasks/') + '?overdue=1',
+                    'Past deadline')
     if can('governance.view_proposal'):
-        active = Proposal.objects.filter(status='voting')
-        add('active_proposals', 'Active Proposals', active.count(),
+        active = list(Proposal.objects.filter(status='voting'))
+        add('active_proposals', 'Active Proposals', len(active),
             'fa-square-poll-vertical', 'green',
             url('governance:proposal_list', '/governance/proposals/') + '?status=voting',
             'Open voting')
@@ -569,14 +636,12 @@ def _get_legacy_stat_cards(user):
             url('governance:proposal_list', '/governance/proposals/') + '?pending_vote=1',
             'Your ballot')
     if can('governance.view_nominationintake'):
-        add('pending_nominations', 'Pending Nominations',
-            NominationIntake.objects.filter(status__in=['pending', 'shortlisted']).count(),
+        add('pending_nominations', 'Pending Nominations', n('pending_nominations'),
             'fa-user-check', 'orange',
             url('governance:nomination_list', '/governance/nominations/') + '?status=pending',
             'Nominations')
     if can('lostfound.view_item'):
-        add('lost_items', 'Lost Items',
-            Item.objects.filter(is_active=True, status='lost').count(),
+        add('lost_items', 'Lost Items', n('lost_items'),
             'fa-magnifying-glass', 'blue',
             url('lostfound:admin_item_list', '/lostfound/admin/'),
             'Reported lost')
@@ -590,56 +655,58 @@ def _get_legacy_stat_cards(user):
 #   • assigned_to is an active member of this office
 # ============================================================
 
-def _get_office_task_stats(office):
-    """Return counts of tasks related to this office."""
+def _office_member_ids(office):
+    if not office:
+        return []
+    return list(
+        OfficeAssignment.objects.filter(
+            office=office, is_active=True
+        ).values_list('user_id', flat=True)
+    )
+
+
+def _get_office_task_stats(office, member_ids=None):
+    """Return counts of tasks related to this office in one aggregate query."""
     empty = {'total': 0, 'open': 0, 'overdue': 0, 'completed': 0, 'cancelled': 0}
     if not office:
         return empty
 
     from governance.models import Task
 
-    member_ids = list(
-        OfficeAssignment.objects.filter(
-            office=office, is_active=True
-        ).values_list('user_id', flat=True)
-    )
+    if member_ids is None:
+        member_ids = _office_member_ids(office)
 
     qs = Task.objects.filter(
         Q(assigned_office=office) | Q(assigned_to_id__in=member_ids)
-    ).distinct()
-
-    open_qs = qs.filter(status__in=['pending', 'in_progress'])
-    overdue_qs = open_qs.filter(
-        deadline__lt=timezone.now(), deadline__isnull=False
     )
+    now = timezone.now()
+    agg = qs.aggregate(
+        total=Count('id'),
+        open=Count('id', filter=Q(status__in=['pending', 'in_progress'])),
+        overdue=Count('id', filter=Q(
+            status__in=['pending', 'in_progress'],
+            deadline__lt=now, deadline__isnull=False,
+        )),
+        completed=Count('id', filter=Q(status='completed')),
+        cancelled=Count('id', filter=Q(status='cancelled')),
+    )
+    return {key: int(agg.get(key) or 0) for key in empty}
 
-    return {
-        'total': qs.count(),
-        'open': open_qs.count(),
-        'overdue': overdue_qs.count(),
-        'completed': qs.filter(status='completed').count(),
-        'cancelled': qs.filter(status='cancelled').count(),
-    }
 
-
-def _get_office_tasks(office, limit=15):
+def _get_office_tasks(office, limit=15, member_ids=None):
     """Return the most relevant tasks for this office (active first)."""
     if not office:
         return []
 
     from governance.models import Task
 
-    member_ids = list(
-        OfficeAssignment.objects.filter(
-            office=office, is_active=True
-        ).values_list('user_id', flat=True)
-    )
+    if member_ids is None:
+        member_ids = _office_member_ids(office)
 
     return list(
         Task.objects.filter(
             Q(assigned_office=office) | Q(assigned_to_id__in=member_ids)
         )
-        .distinct()
         .select_related('assigned_to', 'assigned_office', 'assigned_by')
         .order_by('status', 'deadline', '-priority', '-created_at')[:limit]
     )
@@ -706,25 +773,81 @@ HOME_FALLBACK_VISUALS = (
 def _home_can(user, permission):
     """True when a user holds a permission directly, via a group, or via an
     active office. Superusers always pass. Keeps the home dashboard aligned
-    with the API/workspace permission rules."""
+    with the API/workspace permission rules.
+
+    Results (and the user's active-office permission set) are memoised on the
+    request's user instance so the many dashboard checks cost at most one
+    office-permission query instead of one existence query per permission.
+    """
     if not user or not getattr(user, 'is_authenticated', False):
         return False
     if getattr(user, 'is_superuser', False):
         return True
+    cache = getattr(user, '_home_can_cache', None)
+    if cache is None:
+        cache = {}
+        try:
+            user._home_can_cache = cache
+        except Exception:
+            cache = None
+    if cache is not None and permission in cache:
+        return cache[permission]
+    result = False
     try:
         if user.has_perm(permission):
-            return True
+            result = True
+    except Exception:
+        pass
+    if not result:
+        try:
+            app_label, codename = permission.split('.', 1)
+        except (ValueError, AttributeError):
+            app_label = codename = None
+        if app_label is not None:
+            office_perms = getattr(user, '_home_office_perms_cache', None)
+            if office_perms is None:
+                office_perms = set()
+                try:
+                    rows = (OfficeAssignment.objects.filter(
+                        user=user, is_active=True,
+                        office__permissions__isnull=False,
+                    ).values_list(
+                        'office__permissions__content_type__app_label',
+                        'office__permissions__codename',
+                    ).distinct())
+                    office_perms = {f'{app}.{code}' for app, code in rows}
+                except Exception:
+                    office_perms = set()
+                try:
+                    user._home_office_perms_cache = office_perms
+                except Exception:
+                    pass
+            result = f'{app_label}.{codename}' in office_perms
+    if cache is not None:
+        cache[permission] = result
+    return result
+
+
+def _active_office_assignments(request):
+    """Return (and memoise per request) the user's active office assignments."""
+    cached = getattr(request, '_active_office_assignments_cache', None)
+    if cached is not None:
+        return cached
+    try:
+        cached = list(
+            request.user.office_assignments.filter(is_active=True)
+            .select_related('office'))
+    except Exception:
+        cached = []
+    try:
+        request._active_office_assignments_cache = cached
     except Exception:
         pass
     try:
-        app_label, codename = permission.split('.', 1)
-    except ValueError:
-        return False
-    return OfficeAssignment.objects.filter(
-        user=user, is_active=True,
-        office__permissions__codename=codename,
-        office__permissions__content_type__app_label=app_label,
-    ).exists()
+        request.user.active_office_assignments = cached
+    except Exception:
+        pass
+    return cached
 
 
 def _home_url(name, *args, default='#'):
@@ -748,9 +871,13 @@ def _home_initials(user):
     return ''.join(p[0].upper() for p in parts[:2])
 
 
-def _home_image_url(field):
+def _home_image_url(field, width=520):
     """Resolve a Cloudinary/ImageField URL, preferring committed local static
-    copies when present (keeps proof/demo media working offline)."""
+    copies when present (keeps proof/demo media working offline).
+
+    Cloudinary uploads are resized to the compact visual-card width so the
+    dashboard grid does not download full-resolution gallery photos.
+    """
     name = getattr(field, 'name', '') or getattr(field, 'public_id', '') or ''
     if not name and field:
         try:
@@ -776,7 +903,8 @@ def _home_image_url(field):
                 if os.path.exists(candidate):
                     return f'/static/images/{sub}/{candidate_base}'
     try:
-        return field.url or ''
+        from core.media import field_media_url
+        return field_media_url(field, width=width)
     except Exception:
         return ''
 
@@ -805,7 +933,7 @@ def _build_home_overview(request, office=None, assignment=None):
     # ------------------------------------------------------------------ profile
     offices = [
         a.display_label or a.office.name
-        for a in user.office_assignments.filter(is_active=True).select_related('office')
+        for a in _active_office_assignments(request)
     ]
     primary_office = None
     if assignment is not None:
@@ -823,7 +951,8 @@ def _build_home_overview(request, office=None, assignment=None):
     pic = getattr(user, 'profile_picture', None)
     if pic and getattr(pic, 'name', ''):
         try:
-            avatar_url = pic.url or ''
+            from core.media import field_media_url
+            avatar_url = field_media_url(pic, width=160)
         except Exception:
             avatar_url = ''
     overview['profile'] = {
@@ -873,13 +1002,20 @@ def _build_home_overview(request, office=None, assignment=None):
 
     # -------------------------------------------------- notifications (own only)
     notif_base = Notification.objects.filter(recipient=user)
-    unread_notifications = notif_base.filter(is_read=False).count()
+    # Fetch the preview rows and annotate the unread total via a correlated
+    # aggregate so the dashboard does not need a second COUNT round trip.
+    unread_sq = (notif_base.filter(is_read=False)
+                 .values('recipient_id').annotate(c=Count('pk')).values('c')[:1])
+    notif_rows = list(
+        notif_base.annotate(_unread_total=Subquery(unread_sq))
+        .order_by('-created_at')[:5])
+    unread_notifications = int(getattr(notif_rows[0], '_unread_total', 0) or 0) if notif_rows else 0
     try:
         from api.api import _notification_link
     except Exception:
         _notification_link = None
     notifications_preview = []
-    for n in notif_base.order_by('-created_at')[:5]:
+    for n in notif_rows:
         try:
             link = _notification_link(n) if _notification_link else (n.admin_link or _home_url('dashboards:notifications'))
         except Exception:
@@ -899,19 +1035,34 @@ def _build_home_overview(request, office=None, assignment=None):
     messages_preview = []
     unread_messages = 0
     try:
-        from messaging.models import Conversation
-        from messaging.api import _serialize_thread, _unread_for
-        conversations = list(
-            Conversation.objects.filter(participants__user=user).distinct()
-            .order_by('-last_message_at', '-updated_at')[:6]
+        from messaging.models import Conversation, Message
+        from messaging.api import (
+            _serialize_thread, _unread_map, _threads_with_relations,
+            _latest_messages,
         )
-        for idx, conv in enumerate(conversations):
-            serialized = _serialize_thread(conv, user)
-            last = serialized.get('last_message') or {}
+        last_msg_id = Subquery(
+            Message.objects.filter(conversation_id=OuterRef('pk'))
+            .order_by('-created_at', '-id').values('id')[:1])
+        conversations = list(
+            _threads_with_relations(
+                Conversation.objects.filter(participants__user=user).distinct()
+                .annotate(last_msg_id=last_msg_id)
+                .order_by('-last_message_at', '-updated_at', '-pk'))[:6]
+        )
+        unread_map = _unread_map(user)
+        unread_messages = sum(unread_map.values())
+        last_map = _latest_messages(conversations)
+        for conv in conversations:
+            members = list(conv.participants.all())
+            last = last_map.get(getattr(conv, 'last_msg_id', None))
+            serialized = _serialize_thread(
+                conv, user, members=members, last=last,
+                unread=unread_map.get(conv.pk, 0))
+            last_data = serialized.get('last_message') or {}
             title = serialized.get('title') or 'Conversation'
             parts = [p for p in title.replace('@', ' ').split() if p]
             initials = ''.join(p[0].upper() for p in parts[:2]) or '?'
-            preview_body = last.get('body') or 'No messages yet.'
+            preview_body = last_data.get('body') or 'No messages yet.'
             preview_body = ' '.join(preview_body.split()).replace('📎', '').strip() or 'Attachment'
             messages_preview.append({
                 'id': conv.pk,
@@ -919,15 +1070,12 @@ def _build_home_overview(request, office=None, assignment=None):
                 'subtitle': serialized.get('subtitle') or '',
                 'initials': initials,
                 'preview': preview_body[:110] + ('…' if len(preview_body) > 110 else ''),
-                'sender_name': last.get('sender_name') or '',
+                'sender_name': last_data.get('sender_name') or '',
                 'time_label': _home_ago(conv.last_message_at or conv.updated_at),
                 'unread_count': serialized.get('unread_count') or 0,
-                'has_attachments': bool(last.get('has_attachments')),
+                'has_attachments': bool(last_data.get('has_attachments')),
                 'url': f"{_home_url('dashboards:messages', default='/dashboard/messages/')}?thread={conv.pk}",
             })
-        all_convs = Conversation.objects.filter(participants__user=user).distinct()
-        for conv in all_convs:
-            unread_messages += _unread_for(conv, user)
     except Exception:
         unread_messages = 0
 
@@ -943,15 +1091,91 @@ def _build_home_overview(request, office=None, assignment=None):
             in_progress=Count('id', filter=Q(status='in_progress')),
             completed=Count('id', filter=Q(status='completed')),
             cancelled=Count('id', filter=Q(status='cancelled')),
+            overdue=Count('id', filter=Q(
+                status__in=['pending', 'in_progress'],
+                deadline__lt=now, deadline__isnull=False,
+            )),
         )
-        task_counts.update({k: (v or 0) for k, v in counts.items()})
+        overdue = int(counts.pop('overdue', 0) or 0)
+        task_counts.update({k: int(v or 0) for k, v in counts.items()})
         my_open_tasks = task_counts['pending'] + task_counts['in_progress']
-        my_overdue_tasks = my_tasks_qs.filter(
-            status__in=['pending', 'in_progress'],
-            deadline__lt=now, deadline__isnull=False,
-        ).count()
+        my_overdue_tasks = overdue
     except Exception:
         my_tasks_qs = None
+
+    # ------------------------------------------------- batched stat aggregates
+    stat_counts = {}
+    if can_view_users:
+        ua = User.objects.filter(is_active=True).aggregate(
+            total=Count('id'),
+            student=Count('id', filter=Q(kind='student')),
+            exco=Count('id', filter=Q(kind='exco')),
+            tutor=Count('id', filter=Q(kind='tutor')),
+            alumni=Count('id', filter=Q(kind='alumni')),
+        )
+        stat_counts['users_total'] = int(ua['total'] or 0)
+        stat_counts['users_by_kind'] = [
+            int(ua[k] or 0) for k in ('student', 'exco', 'tutor', 'alumni')]
+    if can_view_tutorial_enrollments:
+        ta = TutorialEnrollment.objects.aggregate(
+            total=Count('id'),
+            enrolled=Count('id', filter=Q(status='enrolled')),
+            completed=Count('id', filter=Q(status='completed')),
+            cancelled=Count('id', filter=Q(status='cancelled')),
+        )
+        stat_counts['tutorial_total'] = int(ta['total'] or 0)
+        stat_counts['tutorial_status'] = [
+            int(ta[k] or 0) for k in ('enrolled', 'completed', 'cancelled')]
+    if can_view_islamiyya:
+        ia = IslamiyyaRegistration.objects.aggregate(
+            total=Count('id'),
+            pending=Count('id', filter=Q(payment_status='pending')),
+            paid=Count('id', filter=Q(payment_status='paid')),
+        )
+        stat_counts['islamiyya_total'] = int(ia['total'] or 0)
+        stat_counts['islamiyya_pending'] = int(ia['pending'] or 0)
+        stat_counts['islamiyya_paid'] = int(ia['paid'] or 0)
+    if can_view_islam_learners:
+        try:
+            from islamcenter.models import Enrollment
+            ea = Enrollment.objects.aggregate(
+                learners=Count('user_id', distinct=True),
+                active=Count('id', filter=Q(status='active')),
+                completed=Count('id', filter=Q(status='completed')),
+            )
+            stat_counts['islam_learners'] = int(ea['learners'] or 0)
+            stat_counts['islam_status'] = [
+                int(ea['active'] or 0), int(ea['completed'] or 0)]
+        except Exception:
+            stat_counts['islam_learners'] = 0
+            stat_counts['islam_status'] = [0, 0]
+    simple_specs = {}
+    if _home_can(user, 'community.view_tutorapplication'):
+        simple_specs['tutor_apps_pending'] = TutorApplication.objects.filter(
+            is_processed=False)
+    if _home_can(user, 'community.view_membershipapplication'):
+        simple_specs['membership_apps_pending'] = MembershipApplication.objects.filter(
+            is_processed=False)
+    if can_view_announcements:
+        simple_specs['announcements_total'] = Announcement.objects.filter(
+            is_active=True)
+    if can_view_gallery:
+        simple_specs['galleries_total'] = Gallery.objects.all()
+    if can_view_lessons:
+        try:
+            from islamcenter.models import LearningPath
+            simple_specs['learning_paths_published'] = LearningPath.objects.filter(
+                is_published=True)
+        except Exception:
+            pass
+    stat_counts.update(_batch_queryset_counts(simple_specs))
+    if can_view_events:
+        eva = Event.objects.filter(is_active=True).aggregate(
+            total=Count('id'),
+            upcoming=Count('id', filter=Q(start_datetime__gte=now)),
+        )
+        stat_counts['events_total'] = int(eva['total'] or 0)
+        stat_counts['events_upcoming'] = int(eva['upcoming'] or 0)
 
     # -------------------------------------------------------------- stats cards
     stats_cards = [
@@ -977,53 +1201,48 @@ def _build_home_overview(request, office=None, assignment=None):
         })
     if can_view_users:
         stats_cards.append({
-            'key': 'users', 'label': 'Users', 'value': User.objects.filter(is_active=True).count(),
+            'key': 'users', 'label': 'Users', 'value': stat_counts.get('users_total', 0),
             'icon': 'fa-users', 'tone': 'purple',
             'url': _home_url('ict:user_list', default='/ict/users/'), 'hint': 'All accounts',
         })
     if can_view_tutorial_enrollments:
         stats_cards.append({
-            'key': 'tutorial_enrollments', 'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count(),
+            'key': 'tutorial_enrollments', 'label': 'Tutorial enrollments', 'value': stat_counts.get('tutorial_total', 0),
             'icon': 'fa-graduation-cap', 'tone': 'green',
             'url': _home_url('academics:admin_course_list', default='/academics/admin/courses/'),
             'hint': 'All learners',
         })
     if can_view_islamiyya:
         stats_cards.append({
-            'key': 'islamiyya_total', 'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count(),
+            'key': 'islamiyya_total', 'label': 'Islamiyya registrations', 'value': stat_counts.get('islamiyya_total', 0),
             'icon': 'fa-book-quran', 'tone': 'orange',
             'url': _home_url('academics:admin_islamiyya_registration_list', default='/academics/admin/islamiyya/'),
             'hint': 'Registrations',
         })
     if can_view_islam_learners:
-        try:
-            from islamcenter.models import Enrollment
-            islam_learners = Enrollment.objects.values('user_id').distinct().count()
-        except Exception:
-            islam_learners = 0
         stats_cards.append({
-            'key': 'islam_learners', 'label': 'Islam Center learners', 'value': islam_learners,
+            'key': 'islam_learners', 'label': 'Islam Center learners', 'value': stat_counts.get('islam_learners', 0),
             'icon': 'fa-mosque', 'tone': 'teal',
             'url': _home_url('dashboards:islam_studio', default='/dashboard/islam-studio/'),
             'hint': 'Enrolled paths',
         })
     if can_view_announcements:
         stats_cards.append({
-            'key': 'announcements', 'label': 'Announcements', 'value': Announcement.objects.filter(is_active=True).count(),
+            'key': 'announcements', 'label': 'Announcements', 'value': stat_counts.get('announcements_total', 0),
             'icon': 'fa-bullhorn', 'tone': 'blue',
             'url': _home_url('communications:announcement_admin_list', default='/communications/admin/announcements/'),
             'hint': 'Active notices',
         })
     if can_view_events:
         stats_cards.append({
-            'key': 'upcoming_events', 'label': 'Upcoming events', 'value': Event.objects.filter(is_active=True, start_datetime__gte=now).count(),
+            'key': 'upcoming_events', 'label': 'Upcoming events', 'value': stat_counts.get('events_upcoming', 0),
             'icon': 'fa-calendar-days', 'tone': 'orange',
             'url': _home_url('events:event_admin_list', default='/events/admin/'),
             'hint': 'On the calendar',
         })
     if can_view_gallery:
         stats_cards.append({
-            'key': 'galleries', 'label': 'Galleries', 'value': Gallery.objects.count(),
+            'key': 'galleries', 'label': 'Galleries', 'value': stat_counts.get('galleries_total', 0),
             'icon': 'fa-images', 'tone': 'teal',
             'url': _home_url('gallery:admin_gallery_list', default='/gallery/admin/'),
             'hint': 'Photo albums',
@@ -1031,7 +1250,8 @@ def _build_home_overview(request, office=None, assignment=None):
     # Fold in every permission-gated stat from the former lower KPI/Quick
     # Stats grids, skipping anything already represented above.
     seen_keys = {card.get('key') for card in stats_cards}
-    for card in _get_legacy_stat_cards(user):
+    for card in _get_legacy_stat_cards(
+            user, skip_keys=seen_keys, counts=stat_counts):
         if card.get('key') in seen_keys:
             continue
         stats_cards.append(card)
@@ -1055,23 +1275,18 @@ def _build_home_overview(request, office=None, assignment=None):
             'subtitle': 'Active accounts across NAMETS',
             'type': 'doughnut',
             'labels': ['Students', 'Executives', 'Tutors', 'Alumni'],
-            'data': [
-                User.objects.filter(is_active=True, kind='student').count(),
-                User.objects.filter(is_active=True, kind='exco').count(),
-                User.objects.filter(is_active=True, kind='tutor').count(),
-                User.objects.filter(is_active=True, kind='alumni').count(),
-            ],
+            'data': stat_counts.get('users_by_kind', [0, 0, 0, 0]),
         })
     app_labels, app_data = [], []
     if _home_can(user, 'community.view_tutorapplication'):
         app_labels.append('Tutor apps')
-        app_data.append(TutorApplication.objects.filter(is_processed=False).count())
+        app_data.append(stat_counts.get('tutor_apps_pending', 0))
     if _home_can(user, 'community.view_membershipapplication'):
         app_labels.append('Membership')
-        app_data.append(MembershipApplication.objects.filter(is_processed=False).count())
+        app_data.append(stat_counts.get('membership_apps_pending', 0))
     if can_view_islamiyya:
         app_labels.append('Islamiyya')
-        app_data.append(IslamiyyaRegistration.objects.filter(payment_status='pending').count())
+        app_data.append(stat_counts.get('islamiyya_pending', 0))
     if app_labels:
         charts.append({
             'key': 'applications',
@@ -1084,27 +1299,16 @@ def _build_home_overview(request, office=None, assignment=None):
     learn_labels, learn_data = [], []
     if can_view_tutorial_enrollments:
         learn_labels += ['Tutorial · Enrolled', 'Tutorial · Completed', 'Tutorial · Cancelled']
-        learn_data += [
-            TutorialEnrollment.objects.filter(status='enrolled').count(),
-            TutorialEnrollment.objects.filter(status='completed').count(),
-            TutorialEnrollment.objects.filter(status='cancelled').count(),
-        ]
+        learn_data += stat_counts.get('tutorial_status', [0, 0, 0])
     if can_view_islamiyya:
         learn_labels += ['Islamiyya · Pending', 'Islamiyya · Paid']
         learn_data += [
-            IslamiyyaRegistration.objects.filter(payment_status='pending').count(),
-            IslamiyyaRegistration.objects.filter(payment_status='paid').count(),
+            stat_counts.get('islamiyya_pending', 0),
+            stat_counts.get('islamiyya_paid', 0),
         ]
     if can_view_islam_learners:
-        try:
-            from islamcenter.models import Enrollment
-            learn_labels += ['Islam Center · Active', 'Islam Center · Completed']
-            learn_data += [
-                Enrollment.objects.filter(status='active').count(),
-                Enrollment.objects.filter(status='completed').count(),
-            ]
-        except Exception:
-            pass
+        learn_labels += ['Islam Center · Active', 'Islam Center · Completed']
+        learn_data += stat_counts.get('islam_status', [0, 0])
     if learn_labels:
         charts.append({
             'key': 'learning',
@@ -1117,7 +1321,11 @@ def _build_home_overview(request, office=None, assignment=None):
         })
     if can_view_lessons:
         try:
-            from islamcenter.models import IslamUnit, LearningPath
+            from islamcenter.models import IslamUnit
+            ua = IslamUnit.objects.aggregate(
+                published=Count('id', filter=Q(is_published=True)),
+                draft=Count('id', filter=Q(is_published=False)),
+            )
             charts.append({
                 'key': 'lessons',
                 'title': 'Islam Center library',
@@ -1125,9 +1333,9 @@ def _build_home_overview(request, office=None, assignment=None):
                 'type': 'bar',
                 'labels': ['Published lessons', 'Draft lessons', 'Learning paths'],
                 'data': [
-                    IslamUnit.objects.filter(is_published=True).count(),
-                    IslamUnit.objects.filter(is_published=False).count(),
-                    LearningPath.objects.filter(is_published=True).count(),
+                    int(ua['published'] or 0),
+                    int(ua['draft'] or 0),
+                    stat_counts.get('learning_paths_published', 0),
                 ],
             })
         except Exception:
@@ -1157,7 +1365,18 @@ def _build_home_overview(request, office=None, assignment=None):
             seen_galleries = set()
             galleries = list(
                 Gallery.objects.order_by('-date', '-created_at')
-                .prefetch_related('images')[:40])
+                .only('pk', 'title', 'description', 'category', 'date', 'cover_image')[:40])
+            # Only albums without a cover need their first photo fetched; pull
+            # those first images in one query instead of prefetching every
+            # image of all 40 galleries.
+            missing_cover = [g.pk for g in galleries if not _home_image_url(g.cover_image)]
+            first_images = {}
+            if missing_cover:
+                from gallery.models import GalleryImage
+                for img in (GalleryImage.objects.filter(gallery_id__in=missing_cover)
+                            .order_by('gallery_id', 'order', 'id')
+                            .only('gallery_id', 'image')):
+                    first_images.setdefault(img.gallery_id, img)
             for gal in galleries:
                 if len(visuals) >= 3:
                     break
@@ -1166,10 +1385,9 @@ def _build_home_overview(request, office=None, assignment=None):
                     continue
                 url = _home_image_url(gal.cover_image)
                 if not url:
-                    for img in gal.images.all()[:1]:
+                    img = first_images.get(gal.pk)
+                    if img is not None:
                         url = _home_image_url(img.image)
-                        if url:
-                            break
                 if not url:
                     continue
                 seen_categories.add(category)
@@ -1181,10 +1399,15 @@ def _build_home_overview(request, office=None, assignment=None):
                     'Gallery · ' + gallery_category_label(gal), 'teal')
         except Exception:
             pass
+    event_visual_pool = []
+    event_visual_loaded = False
     if can_view_events:
         try:
-            events_with_media = Event.objects.filter(is_active=True, start_datetime__gte=now).order_by('start_datetime')[:8]
-            for ev in events_with_media:
+            event_visual_pool = list(
+                Event.objects.filter(is_active=True, start_datetime__gte=now)
+                .order_by('start_datetime')[:8])
+            event_visual_loaded = True
+            for ev in event_visual_pool:
                 url = _home_image_url(ev.image)
                 if url:
                     visual_sources.add('events')
@@ -1192,11 +1415,17 @@ def _build_home_overview(request, office=None, assignment=None):
                                _home_url('events:detail', ev.slug, default='/events/'),
                                'Event', 'blue')
         except Exception:
+            event_visual_pool = []
             pass
+    announcement_pool = []
     if can_view_announcements:
         try:
-            anns = Announcement.objects.filter(is_active=True).order_by('-publish_at')[:8]
-            for ann in anns:
+            announcement_pool = list(
+                Announcement.objects.filter(is_active=True)
+                .filter(Q(expire_at__isnull=True) | Q(expire_at__gte=now))
+                .order_by('-publish_at')[:8]
+            )
+            for ann in announcement_pool:
                 url = _home_image_url(ann.image)
                 if url:
                     visual_sources.add('announcements')
@@ -1204,7 +1433,7 @@ def _build_home_overview(request, office=None, assignment=None):
                                _home_url('communications:announcement_detail', ann.slug, default='/announcements/'),
                                'Announcement', 'gold')
         except Exception:
-            pass
+            announcement_pool = []
     if len(visuals) < 6:
         try:
             from core.models import HeroSlide
@@ -1239,9 +1468,15 @@ def _build_home_overview(request, office=None, assignment=None):
     learning_rows = []
     try:
         if can_view_tutorial_enrollments:
-            t_rows = TutorialEnrollment.objects.select_related('user', 'course').order_by('-created_at')[:28]
+            t_rows = (TutorialEnrollment.objects.select_related('user', 'course')
+                      .only('status', 'created_at', 'user__first_name', 'user__last_name',
+                            'user__email', 'course__name')
+                      .order_by('-created_at')[:28])
         else:
-            t_rows = TutorialEnrollment.objects.select_related('user', 'course').filter(user=user).order_by('-created_at')[:10]
+            t_rows = (TutorialEnrollment.objects.select_related('user', 'course')
+                      .only('status', 'created_at', 'user__first_name', 'user__last_name',
+                            'user__email', 'course__name')
+                      .filter(user=user).order_by('-created_at')[:10])
         for e in t_rows:
             learning_rows.append({
                 'kind': 'Tutorial', 'icon': 'fa-graduation-cap', 'tone': 'green',
@@ -1254,10 +1489,13 @@ def _build_home_overview(request, office=None, assignment=None):
                 'url': _home_url('academics:admin_course_list', default='/academics/admin/courses/')
                        if can_view_tutorial_enrollments else _home_url('academics:tutorial_list', default='/academics/tutorials/'),
             })
+        islamiyya_fields = ('name', 'email', 'level', 'payment_status', 'submitted_at')
         if can_view_islamiyya:
-            i_rows = IslamiyyaRegistration.objects.all().order_by('-submitted_at')[:28]
+            i_rows = (IslamiyyaRegistration.objects.only(*islamiyya_fields)
+                      .order_by('-submitted_at')[:28])
         else:
-            i_rows = IslamiyyaRegistration.objects.filter(email__iexact=user.email).order_by('-submitted_at')[:10]
+            i_rows = (IslamiyyaRegistration.objects.only(*islamiyya_fields)
+                      .filter(email__iexact=user.email).order_by('-submitted_at')[:10])
         for reg in i_rows:
             learning_rows.append({
                 'kind': 'Islamiyya', 'icon': 'fa-book-quran', 'tone': 'orange',
@@ -1272,9 +1510,15 @@ def _build_home_overview(request, office=None, assignment=None):
             })
         from islamcenter.models import Enrollment
         if can_view_islam_learners:
-            enr_rows = Enrollment.objects.select_related('user', 'path').order_by('-started_at')[:28]
+            enr_rows = (Enrollment.objects.select_related('user', 'path')
+                        .only('status', 'started_at', 'user__first_name', 'user__last_name',
+                              'user__email', 'path__title')
+                        .order_by('-started_at')[:28])
         else:
-            enr_rows = Enrollment.objects.select_related('user', 'path').filter(user=user).order_by('-started_at')[:10]
+            enr_rows = (Enrollment.objects.select_related('user', 'path')
+                        .only('status', 'started_at', 'user__first_name', 'user__last_name',
+                              'user__email', 'path__title')
+                        .filter(user=user).order_by('-started_at')[:10])
         for enr in enr_rows:
             learning_rows.append({
                 'kind': 'Islam Center', 'icon': 'fa-mosque', 'tone': 'teal',
@@ -1297,18 +1541,14 @@ def _build_home_overview(request, office=None, assignment=None):
                       else 'Your registrations')
     learning_chips = []
     if can_view_tutorial_enrollments:
-        learning_chips.append({'label': 'Tutorial enrollments', 'value': TutorialEnrollment.objects.count()})
+        learning_chips.append({'label': 'Tutorial enrollments', 'value': stat_counts.get('tutorial_total', 0)})
     if can_view_islamiyya:
-        learning_chips.append({'label': 'Islamiyya registrations', 'value': IslamiyyaRegistration.objects.count()})
+        learning_chips.append({'label': 'Islamiyya registrations', 'value': stat_counts.get('islamiyya_total', 0)})
     if can_view_islam_learners:
-        try:
-            from islamcenter.models import Enrollment
-            learning_chips.append({
-                'label': 'Islam Center learners',
-                'value': Enrollment.objects.values('user_id').distinct().count(),
-            })
-        except Exception:
-            pass
+        learning_chips.append({
+            'label': 'Islam Center learners',
+            'value': stat_counts.get('islam_learners', 0),
+        })
     if not learning_admin:
         own_counts = {}
         for row in learning_rows:
@@ -1330,23 +1570,17 @@ def _build_home_overview(request, office=None, assignment=None):
     # --------------------------------------------------- events & announcements
     upcoming_events = []
     if can_view_events:
-        try:
-            upcoming_events = list(
-                Event.objects.filter(is_active=True, start_datetime__gte=now)
-                .order_by('start_datetime')[:4]
-            )
-        except Exception:
-            upcoming_events = []
-    recent_announcements = []
-    if can_view_announcements:
-        try:
-            recent_announcements = list(
-                Announcement.objects.filter(is_active=True)
-                .filter(Q(expire_at__isnull=True) | Q(expire_at__gte=now))
-                .order_by('-publish_at')[:4]
-            )
-        except Exception:
-            recent_announcements = []
+        if event_visual_loaded:
+            upcoming_events = event_visual_pool[:4]
+        else:
+            try:
+                upcoming_events = list(
+                    Event.objects.filter(is_active=True, start_datetime__gte=now)
+                    .order_by('start_datetime')[:4]
+                )
+            except Exception:
+                upcoming_events = []
+    recent_announcements = list(announcement_pool[:4]) if can_view_announcements else []
     overview['upcoming_events'] = upcoming_events
     overview['recent_announcements'] = recent_announcements
     overview['can_view_announcements'] = can_view_announcements
@@ -1399,14 +1633,15 @@ def _render_office_dashboard(request, assignment):
     widgets = widgets_for_permissions(permission_codenames)
 
     # --- Office-wide task aggregation ---
-    office_task_stats = _get_office_task_stats(office)
-    office_tasks = _get_office_tasks(office, limit=15)
+    member_ids = _office_member_ids(office)
+    office_task_stats = _get_office_task_stats(office, member_ids=member_ids)
+    office_tasks = _get_office_tasks(office, limit=15, member_ids=member_ids)
 
     overview = _build_home_overview(request, office=office, assignment=assignment)
 
     context = {
         'assignment': assignment,
-        'all_assignments': request.user.office_assignments.filter(is_active=True),
+        'all_assignments': _active_office_assignments(request),
         'greeting_title': greeting_title,
         'widgets': widgets,
         'can_manage_permissions': can_manage_permissions,
@@ -1427,12 +1662,12 @@ def dashboard(request):
     if getattr(request.user, 'is_alumni', False):
         return redirect('dashboards:alumni_dashboard')
 
-    assignments = request.user.office_assignments.filter(is_active=True)
+    assignments = _active_office_assignments(request)
 
-    if not assignments.exists():
+    if not assignments:
         permission_codenames = {
             f"{p.content_type.app_label}.{p.codename}"
-            for p in request.user.user_permissions.all()
+            for p in request.user.user_permissions.select_related('content_type')
         }
         widgets = widgets_for_permissions(permission_codenames)
         overview = _build_home_overview(request)
@@ -1448,13 +1683,19 @@ def dashboard(request):
         return render(request, 'dashboards/office_dashboard.html', context)
 
     active_office_id = request.session.get('active_office_id')
-    if assignments.count() == 1:
-        assignment = assignments.first()
-        request.session['active_office_id'] = assignment.office_id
+    if len(assignments) == 1:
+        assignment = assignments[0]
+        if request.session.get('active_office_id') != assignment.office_id:
+            request.session['active_office_id'] = assignment.office_id
         return _render_office_dashboard(request, assignment)
 
     if active_office_id:
-        assignment = assignments.filter(office_id=active_office_id).first()
+        try:
+            target_office_id = int(active_office_id)
+        except (TypeError, ValueError):
+            target_office_id = None
+        assignment = next(
+            (a for a in assignments if a.office_id == target_office_id), None)
         if assignment:
             return _render_office_dashboard(request, assignment)
         else:
@@ -1584,7 +1825,13 @@ def reassign_office(request):
 # ============================================================
 
 def office_directory(request):
-    offices = Office.objects.all().order_by('name')
+    from django.db.models import Prefetch
+    offices = (Office.objects.all().order_by('name').prefetch_related(Prefetch(
+        'officeassignment_set',
+        queryset=OfficeAssignment.objects.filter(is_active=True)
+        .select_related('user', 'office'),
+        to_attr='active_assignments_list',
+    )))
     return render(request, 'dashboards/offices_directory.html', {'offices': offices})
 
 
@@ -1748,7 +1995,10 @@ def alumni_directory(request):
     from django.contrib.auth import get_user_model
     AuthUser = get_user_model()
 
-    qs = AuthUser.objects.filter(is_active=True).order_by('first_name', 'last_name')
+    qs = (AuthUser.objects.filter(is_active=True)
+          .select_related('department')
+          .prefetch_related('office_assignments__office')
+          .order_by('first_name', 'last_name'))
 
     q = request.GET.get('q', '').strip()
     filter_type = request.GET.get('type', '')
@@ -1778,8 +2028,12 @@ def alumni_directory(request):
 
     departments = Department.objects.all().order_by('name')
 
-    total_people = AuthUser.objects.filter(is_active=True).count()
-    alumni_count = AuthUser.objects.filter(is_alumni=True, is_active=True).count()
+    people_stats = AuthUser.objects.filter(is_active=True).aggregate(
+        total=Count('id'),
+        alumni=Count('id', filter=Q(is_alumni=True)),
+    )
+    total_people = people_stats['total'] or 0
+    alumni_count = people_stats['alumni'] or 0
     exco_count = AuthUser.objects.filter(
         is_alumni=False, is_active=True,
         office_assignments__is_active=True,

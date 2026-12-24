@@ -268,6 +268,10 @@ class Office(models.Model):
         return 'dashboards/offices/dynamic.html'
 
     def current_holders(self):
+        # Reuse prefetched active assignments when the caller provided them.
+        rows = getattr(self, 'active_assignments_list', None)
+        if rows is not None:
+            return [a.user for a in rows]
         # Local import to avoid circular dependency
         return User.objects.filter(
             office_assignments__office=self,

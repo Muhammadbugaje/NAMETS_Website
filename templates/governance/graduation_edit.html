@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Edit {{ profile.display_name }} · NAMETS Alumni{% endblock %}
 
 {% block extra_css %}
@@ -190,7 +191,7 @@
             <div class="photo-row">
                 <div class="photo-preview">
                     {% if profile.profile_photo %}
-                        <img src="{{ profile.profile_photo.url }}" alt="{{ profile.display_name }}">
+                        <img src="{{ profile.profile_photo|media_url:"360" }}" alt="{{ profile.display_name }}">
                     {% else %}
                         {{ profile.initials }}
                     {% endif %}

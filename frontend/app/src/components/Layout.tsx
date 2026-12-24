@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
-import { cacheAge, prefetch, prefetchWhenIdle, readCache, userCacheKey, writeCache } from '../lib/cache'
+import { cacheAge, prefetch, readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
   api, apiAbout, apiBusiness, apiCompetitionResults, apiDonations,
   apiContact, apiExecutives, apiGallery, apiHome, apiLostFound, apiMosque, apiPatrons,
@@ -392,11 +392,10 @@ function LayoutInner({ children }: { children: ReactNode }) {
     return () => { alive = false }
   }, [user])
 
-  // After first paint, warm every main page so navigation is instant.
-  useEffect(() => {
-    prefetchWhenIdle(Object.values(PREFETCH).map(
-      (t) => () => prefetch(t.key, t.load)))
-  }, [])
+  // Data for routes is warmed on hover/touch (and read from the persistent
+  // cache on repeat visits). Warming all 18 routes after first paint caused a
+  // burst of background requests that competed with the visible page, so the
+  // visible page always goes first.
 
   // Remember where the reader was on every URL; browser Back/Forward
   // (POP) returns to that exact spot, fresh navigations land at the top,

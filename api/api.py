@@ -11,7 +11,7 @@ Conventions:
 from datetime import datetime, timezone
 
 from django.db import connection
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse
 from ninja import NinjaAPI
 from ninja.security import django_auth
@@ -98,7 +98,7 @@ def events(request, when: str = 'upcoming', limit: int = 50, offset: int = 0):
     out = []
     for e in page['results']:
         data = schemas.EventOut.model_validate(e).model_dump()
-        data['image'] = _media(e.image)
+        data['image'] = _media(e.image, width=900)
         data['description'] = clean_html(e.description or '')
         data['category'] = e.category.name if e.category else ''
         out.append(data)
@@ -116,7 +116,7 @@ def announcements(request, limit: int = 20, offset: int = 0):
         {
             'id': a.id, 'title': a.title, 'slug': a.slug,
             'category': a.category, 'publish_at': a.publish_at,
-            'image': _media(a.image),
+            'image': _media(a.image, width=700),
             'content': clean_html(a.content or ''),
         }
         for a in page['results']
@@ -176,7 +176,7 @@ def home(request):
         'prayer': prayer,
         'pinned_announcements': [
             {'id': a.id, 'title': a.title, 'slug': a.slug,
-             'category': a.category, 'image': _media(a.image),
+             'category': a.category, 'image': _media(a.image, width=700),
              'content': clean_html(a.content or '')}
             for a in get_pinned_announcements()[:3]
         ],
@@ -196,7 +196,7 @@ def home(request):
         ],
         'recent_lost_found': [
             {'id': i.id, 'title': i.title, 
-             'description': i.description, 'image': _media(i.image),
+             'description': i.description, 'image': _media(i.image, width=500),
              'status': i.status,
              'status_display': i.get_status_display()}
             for i in get_recent_unclaimed(limit=1)
@@ -204,12 +204,12 @@ def home(request):
         'featured_patron': (
             {'id': patron.pk, 'name': patron.name,
              'designation': patron.designation, 'bio': patron.bio,
-             'image': _media(patron.image)} if patron else None),
+             'image': _media(patron.image, width=500)} if patron else None),
         'active_campaigns': [
             {'id': c.pk, 'title': c.title, 'description': c.description,
              'goal_amount': str(c.goal_amount)} for c in campaigns],
         'recent_gallery_images': [
-            {'id': g.pk, 'image': _media(g.image), 'caption': g.caption or '',
+            {'id': g.pk, 'image': _media(g.image, width=700), 'caption': g.caption or '',
              'gallery': g.gallery.title, 'gallery_id': g.gallery_id,
              'category': gallery_category(g.gallery),
              'category_label': gallery_category_label(g.gallery)} for g in gallery_images],
@@ -217,12 +217,23 @@ def home(request):
     }
 
 
-def _media(field):
-    """URL for an ImageField/CloudinaryField value ('' when empty)."""
+def _media(field, width=None):
+    """URL for an ImageField/CloudinaryField value ('' when empty).
+
+    Cloudinary URLs get `f_auto,q_auto` (and a width cap when provided) so
+    browsers fetch right-sized WebP/AVIF instead of multi-megabyte originals.
+    """
     try:
-        return field.url if field else ''
+        if not field:
+            return ''
+        url = field.url or ''
     except Exception:
         return ''
+    try:
+        from core.media import optimize_cloudinary_url
+        return optimize_cloudinary_url(url, width=width)
+    except Exception:
+        return url
 
 
 @api.get('/announcements/{slug}', response=dict, auth=None)
@@ -232,7 +243,7 @@ def announcement_detail(request, slug):
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     return {
         'id': a.id, 'title': a.title, 'slug': a.slug, 'category': a.category,
-        'publish_at': a.publish_at, 'image': _media(a.image),
+        'publish_at': a.publish_at, 'image': _media(a.image, width=1200),
         'content': clean_html(a.content or ''),
     }
 
@@ -246,7 +257,7 @@ def event_detail(request, slug):
         'id': e.id, 'title': e.title, 'slug': e.slug,
         'description': clean_html(e.description or ''),
         'start_datetime': e.start_datetime, 'end_datetime': e.end_datetime,
-        'location': e.location, 'image': _media(e.image),
+        'location': e.location, 'image': _media(e.image, width=1600),
         'category': e.category.name if e.category else '',
         'hero_layout': getattr(e, 'hero_layout', 'overlay') or 'overlay',
     }
@@ -261,7 +272,7 @@ def course_detail(request, slug):
         'id': c.id, 'name': c.name, 'slug': c.slug,
         'description': c.description, 'course_type': c.course_type,
         'tutors': [{'id': t.id, 'name': t.name, 'bio': t.bio,
-                    'photo': _media(t.photo)} for t in c.tutors.all()],
+                    'photo': _media(t.photo, width=240)} for t in c.tutors.all()],
         'materials': [
             {'id': m.id, 'title': m.title, 'file': _media(m.file),
              'description': getattr(m, 'description', '')}
@@ -386,7 +397,7 @@ def patrons(request):
     return {'results': [
         {'id': x.pk, 'name': x.name, 'slug': x.slug,
          'designation': x.designation, 'bio': x.bio,
-         'image': _media(x.image)} for x in qs]}
+         'image': _media(x.image, width=700)} for x in qs]}
 
 
 @api.get('/executives', response=dict, auth=None)
@@ -398,7 +409,7 @@ def executives(request):
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role,
          'slug': getattr(x, 'slug', '') or '',
-         'photo': _media(x.photo),
+         'photo': _media(x.photo, width=600),
          'year': x.year.year_label if x.year else '',
          'bio': getattr(x, 'bio', '') or '',
          'manifesto': getattr(x, 'manifesto', '') or '',
@@ -415,7 +426,7 @@ def developers(request):
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
          'slug': getattr(x, 'slug', '') or '',
-         'photo': _media(x.photo), 'github_link': x.github_link,
+         'photo': _media(x.photo, width=500), 'github_link': x.github_link,
          'linkedin_link': x.linkedin_link} for x in qs]}
 
 
@@ -425,7 +436,7 @@ def contributors(request):
     qs = WebsiteContributor.objects.filter(is_active=True).order_by('display_order', 'name')
     return {'results': [
         {'id': x.pk, 'name': x.name, 'role': x.role, 'contribution': x.contribution,
-         'bio': x.bio, 'photo': _media(x.photo),
+         'bio': x.bio, 'photo': _media(x.photo, width=500),
          'github_link': x.github_link, 'linkedin_link': x.linkedin_link} for x in qs]}
 
 
@@ -441,7 +452,7 @@ def about(request):
         'developers': [
             {'id': x.pk, 'name': x.name, 'role': x.role, 'bio': x.bio,
              'slug': getattr(x, 'slug', '') or '',
-             'photo': _media(x.photo), 'github_link': x.github_link,
+             'photo': _media(x.photo, width=500), 'github_link': x.github_link,
              'linkedin_link': x.linkedin_link}
             for x in Developer.objects.filter(is_active=True).order_by('display_order', 'name')
         ],
@@ -477,16 +488,20 @@ def questions(request):
 def gallery(request):
     from gallery.models import Gallery
     from gallery.selectors import gallery_category, gallery_category_label
-    qs = Gallery.objects.all().order_by('-date', '-created_at')
+    from gallery.models import GalleryImage
+    qs = (Gallery.objects.all().order_by('-date', '-created_at')
+          .prefetch_related(Prefetch(
+              'images',
+              queryset=GalleryImage.objects.order_by('order', 'id'))))
     out = []
     for g in qs:
         out.append({
             'id': g.pk, 'title': g.title, 'description': g.description,
-            'date': g.date, 'cover_image': _media(g.cover_image),
+            'date': g.date, 'cover_image': _media(g.cover_image, width=1000),
             'category': gallery_category(g), 'category_label': gallery_category_label(g),
             'images': [
-                {'id': i.pk, 'image': _media(i.image), 'caption': i.caption}
-                for i in g.images.all().order_by('order', 'id')],
+                {'id': i.pk, 'image': _media(i.image, width=1200), 'caption': i.caption}
+                for i in g.images.all()],
         })
     return {'results': out}
 
@@ -497,7 +512,7 @@ def lostfound(request):
     qs = Item.objects.filter(is_active=True).order_by('-reported_at')[:200]
     return {'results': [
         {'id': x.pk, 'title': x.title, 'description': x.description,
-         'image': _media(x.image), 'status': x.status, 'category': x.category,
+         'image': _media(x.image, width=700), 'status': x.status, 'category': x.category,
          'reported_at': x.reported_at} for x in qs]}
 
 
@@ -507,11 +522,13 @@ def _mosque_public_brief():
     from core.models import HeroSlide
     m = MosqueInfo.objects.first()
     cover = (MosquePhoto.objects.filter(kind=MosquePhoto.KIND_COVER, is_active=True)
+             .defer('image')
              .order_by('order', '-created_at', '-pk').first())
     slides = list(MosquePhoto.objects.filter(kind=MosquePhoto.KIND_SLIDE, is_active=True)
+                  .defer('image')
                   .order_by('order', '-created_at', '-pk'))
     hero = HeroSlide.active().first()
-    cloud_photo = _media(m.photo) if m and getattr(m, 'photo', None) else ''
+    cloud_photo = _media(m.photo, width=1400) if m and getattr(m, 'photo', None) else ''
     cover_url = cover.url if cover else (cloud_photo or (hero.desktop_url if hero else ''))
     photos = [{
         'id': s.pk, 'url': s.url, 'caption': s.caption or '',
@@ -544,15 +561,83 @@ def mosque(request):
     return brief
 
 
+def _optimized_mosque_image(pk, raw, content_type):
+    """Return a right-sized WebP for large uploads, cached per photo row.
+
+    Small images (including the upload test fixture) are returned untouched so
+    byte-for-byte expectations keep holding. Large camera photos are resized
+    to 1280px and re-encoded once (WebP q72, JPEG fallback), then reused from
+    cache on every request.
+    """
+    if len(raw) <= 200_000 or content_type not in ('image/jpeg', 'image/png', 'image/webp'):
+        return raw, content_type
+    from django.core.cache import cache
+    key = f'mosque_photo_opt:{pk}:{len(raw)}:v2'
+    cached = cache.get(key)
+    if isinstance(cached, tuple) and len(cached) == 2:
+        return cached[0], cached[1]
+    try:
+        import io
+        from PIL import Image, ImageOps
+        with Image.open(io.BytesIO(raw)) as img:
+            img.load()
+            if getattr(img, 'is_animated', False):
+                return raw, content_type
+            img = ImageOps.exif_transpose(img)
+            has_alpha = img.mode in ('RGBA', 'LA') or (
+                img.mode == 'P' and 'transparency' in img.info)
+            if has_alpha:
+                rgba = img.convert('RGBA')
+                bg = Image.new('RGB', rgba.size, (255, 255, 255))
+                bg.paste(rgba, mask=rgba.split()[-1])
+                out = bg
+            else:
+                out = img.convert('RGB')
+            out.thumbnail((1280, 1280), Image.LANCZOS)
+            data = b''
+            out_type = 'image/jpeg'
+            try:
+                buf = io.BytesIO()
+                out.save(buf, format='WEBP', quality=72, method=4)
+                webp_data = buf.getvalue()
+                if webp_data:
+                    data = webp_data
+                    out_type = 'image/webp'
+            except Exception:
+                data = b''
+            if not data:
+                buf = io.BytesIO()
+                out.save(buf, format='JPEG', quality=74, optimize=True, progressive=True)
+                data = buf.getvalue()
+                out_type = 'image/jpeg'
+        if data and len(data) < len(raw):
+            cache.set(key, (data, out_type), 86400 * 7)
+            return data, out_type
+    except Exception:
+        pass
+    return raw, content_type
+
+
 @api.get('/mosque/photos/{int:photo_id}', auth=None)
 def mosque_photo(request, photo_id: int):
     from communications.models import MosquePhoto
     photo = MosquePhoto.objects.filter(pk=photo_id).first()
     if photo is None:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
-    response = HttpResponse(bytes(photo.image), content_type=photo.content_type or 'image/jpeg')
-    response['Cache-Control'] = 'public, max-age=300'
-    response['Content-Length'] = str(photo.size or len(photo.image))
+    size = photo.size or len(photo.image)
+    etag = f'"{photo.pk}-{size}-v2"'
+    if etag in [tag.strip() for tag in request.headers.get('If-None-Match', '').split(',')]:
+        response = HttpResponse(status=304)
+        response['ETag'] = etag
+        response['Cache-Control'] = 'public, max-age=31536000, immutable'
+        return response
+    raw = bytes(photo.image)
+    content_type = photo.content_type or 'image/jpeg'
+    raw, content_type = _optimized_mosque_image(photo.pk, raw, content_type)
+    response = HttpResponse(raw, content_type=content_type)
+    response['Cache-Control'] = 'public, max-age=31536000, immutable'
+    response['Content-Length'] = str(len(raw))
+    response['ETag'] = etag
     response['X-Content-Type-Options'] = 'nosniff'
     return response
 
@@ -608,7 +693,7 @@ def articles(request):
     return {'results': [
         {'id': a.pk, 'title': a.title, 'slug': a.slug, 'category': a.category,
          'author': a.author, 'content': clean_html(a.content or ''),
-         'image': _media(a.image), 'published_at': a.published_at}
+         'image': _media(a.image, width=900), 'published_at': a.published_at}
         for a in qs]}
 
 
@@ -618,7 +703,7 @@ def magazines(request):
     qs = MagazineIssue.objects.filter(is_active=True).order_by('-published_date')
     return {'results': [
         {'id': m.pk, 'title': m.title, 'slug': m.slug,
-         'description': m.description, 'cover_image': _media(m.cover_image),
+         'description': m.description, 'cover_image': _media(m.cover_image, width=600),
          'pdf': _media(m.pdf_file), 'published_date': m.published_date}
         for m in qs]}
 
@@ -697,7 +782,7 @@ def library(request, q: str = '', category: int = 0, sort: str = 'title'):
         return {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
                 'category': b.category.name if getattr(b, 'category_id', None) else '',
                 'category_icon': getattr(b.category, 'icon', '') if getattr(b, 'category_id', None) else '',
-                'cover': getattr(b, 'cover_url', '') or _media(getattr(b, 'cover_image', None)),
+                'cover': getattr(b, 'cover_url', '') or _media(getattr(b, 'cover_image', None), width=500),
                 'file': getattr(b, 'download_url', '') or _media(getattr(b, 'file', None)),
                 'file_extension': getattr(b, 'file_extension', '') or '',
                 'is_featured': bool(getattr(b, 'is_featured', False))}
@@ -735,7 +820,7 @@ def business_hub(request):
         return {'id': x.pk, 'name': x.name,
                 'description': getattr(x, 'description', ''),
                 'price': str(x.price), 'is_free': x.is_free,
-                'image': _media(getattr(x, 'image', None)),
+                'image': _media(getattr(x, 'image', None), width=700),
                 'stock': x.available_quantity}
 
     return {
@@ -752,7 +837,7 @@ def business_hub(request):
              'category_display': b.get_category_display() if hasattr(b, 'get_category_display') else '',
              'instructions': getattr(b, 'instructions', ''),
              'available': b.quantity_available,
-             'image': _media(getattr(b, 'image', None))}
+             'image': _media(getattr(b, 'image', None), width=800)}
             for b in bookings],
     }
 
@@ -807,7 +892,7 @@ def lostfound_detail(request, item_id: int):
     if not i:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     return {'id': i.pk, 'title': i.title, 'description': i.description,
-            'image': _media(i.image), 'status': i.status,
+            'image': _media(i.image, width=1200), 'status': i.status,
             'status_display': i.get_status_display(), 'category': i.category,
             'category_display': i.get_category_display(),
             'reported_at': i.reported_at,
@@ -824,7 +909,7 @@ def library_detail(request, book_id: int):
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     return {'id': b.pk, 'title': b.title, 'author': getattr(b, 'author', ''),
             'description': getattr(b, 'description', ''),
-            'cover': _media(getattr(b, 'cover', None)),
+            'cover': _media(getattr(b, 'cover', None), width=500),
             'file': _media(getattr(b, 'file', None)),
             'category': b.category.name if getattr(b, 'category_id', None) else ''}
 
@@ -884,7 +969,7 @@ def shop_item(request, item_id: int):
         return api.create_response(request, {'detail': 'Not found'}, status=404)
     return {'id': x.pk, 'name': x.name, 'description': x.description,
             'price': str(x.price), 'is_free': x.is_free,
-            'image': _media(getattr(x, 'image', None)),
+            'image': _media(getattr(x, 'image', None), width=700),
             'stock': x.available_quantity}
 
 
@@ -895,7 +980,7 @@ def free_claims(request):
                                   available_quantity__gt=0).order_by('-created_at')
     return {'results': [
         {'id': x.pk, 'name': x.name, 'description': x.description,
-         'image': _media(getattr(x, 'image', None)),
+         'image': _media(getattr(x, 'image', None), width=700),
          'stock': x.available_quantity} for x in qs]}
 
 
@@ -915,7 +1000,7 @@ def bookings(request):
          'category_display': x.get_category_display() if hasattr(x, 'get_category_display') else '',
          'instructions': getattr(x, 'instructions', ''),
          'collection_center': x.collection_center.name if getattr(x, 'collection_center', None) else '',
-         'image': _media(getattr(x, 'image', None)),
+         'image': _media(getattr(x, 'image', None), width=800),
          'available': x.quantity_available} for x in qs]}
 
 
@@ -935,7 +1020,7 @@ def booking_detail(request, booking_id: int):
             'category_display': x.get_category_display() if hasattr(x, 'get_category_display') else '',
             'instructions': getattr(x, 'instructions', ''),
             'collection_center': x.collection_center.name if getattr(x, 'collection_center', None) else '',
-            'image': _media(getattr(x, 'image', None)),
+            'image': _media(getattr(x, 'image', None), width=1000),
             'available': x.quantity_available}
 
 
@@ -947,7 +1032,7 @@ def sellable_forms(request):
         {'id': x.pk, 'title': x.title,
          'description': getattr(x, 'description', ''),
          'price': str(getattr(x, 'price', '')),
-         'image': _media(getattr(x, 'image', None))} for x in qs]}
+         'image': _media(getattr(x, 'image', None), width=700)} for x in qs]}
 
 
 # ---------------------------------------------------------------------------
@@ -4160,7 +4245,7 @@ def _json_payload(request):
 def _exec_admin_dict(x):
     return {
         'id': x.pk, 'name': x.name, 'role': x.role, 'slug': x.slug,
-        'photo': _media(x.photo), 'year_id': x.year_id,
+        'photo': _media(x.photo, width=400), 'year_id': x.year_id,
         'year': x.year.year_label if x.year_id else '',
         'bio': x.bio, 'manifesto': x.manifesto,
         'contributions': x.contributions,
@@ -5968,7 +6053,7 @@ def _mosque_admin_payload():
     from communications.models import MosqueInfo, MosquePhoto, MosqueRule
     m = MosqueInfo.objects.first()
     photos = [_mosque_photo_dict(p) for p in
-              MosquePhoto.objects.select_related('uploaded_by')
+              MosquePhoto.objects.select_related('uploaded_by').defer('image')
               .order_by('kind', 'order', '-created_at', '-pk')]
     brief = _mosque_public_brief()
     return {

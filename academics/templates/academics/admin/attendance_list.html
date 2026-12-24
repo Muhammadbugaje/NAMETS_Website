@@ -331,14 +331,14 @@
                     {% endif %}
                 </td>
                 <td>
-                    {% if s.total_count %}
+                    {% if s.records_total %}
                     <div class="present-bar">
                         <div class="bar-wrap">
-                            {% widthratio s.present_count s.total_count 100 as pct %}
+                            {% widthratio s.records_present s.records_total 100 as pct %}
                             <div class="bar {% if pct >= 75 %}high{% elif pct >= 50 %}mid{% else %}low{% endif %}"
                                  style="width: {{ pct }}%;"></div>
                         </div>
-                        <div class="count">{{ s.present_count }}/{{ s.total_count }}</div>
+                        <div class="count">{{ s.records_present }}/{{ s.records_total }}</div>
                     </div>
                     {% else %}
                     <span style="font-size:0.78rem; color:#8a9b95;">No records</span>

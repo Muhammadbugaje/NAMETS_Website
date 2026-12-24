@@ -216,7 +216,7 @@
                 <td class="hide-sm">{{ e.course.name }}</td>
                 <td>{{ e.date|date:"M d, Y" }}</td>
                 <td>{{ e.total_marks }}</td>
-                <td class="hide-sm">{{ e.results.count }} result{{ e.results.count|pluralize }}</td>
+                <td class="hide-sm">{{ e.result_count }} result{{ e.result_count|pluralize }}</td>
                 <td>
                     {% if e.is_featured %}<span class="status-chip featured">⭐ Featured</span>{% endif %}
                     {% if e.is_active %}<span class="status-chip active">Active</span>

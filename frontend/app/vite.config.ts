@@ -18,7 +18,7 @@ function precacheManifest(): Plugin {
       // the prophet world engine, draco decoders) stay on-demand so a slow
       // connection does not download them just to install the worker.
       const files = Object.keys(bundle)
-        .filter((name) => /\.(js|css)$/.test(name) && !name.includes('/') && !name.endsWith('.map'))
+        .filter((name) => /\.(js|css)$/.test(name) && !name.endsWith('.map'))
         .sort()
       writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify({ files }, null, 2))
     },
@@ -33,8 +33,9 @@ export default defineConfig({
   build: {
     outDir: '../../static/spa',
     emptyOutDir: true,
-    // One stylesheet keeps the fixed `app.css` filename the Django shell loads.
-    cssCodeSplit: false,
+    // Split route-level CSS: Islam Center's styles stay in its lazy chunks
+    // instead of bloating the initial app.css on every page.
+    cssCodeSplit: true,
     rollupOptions: {
       output: {
         entryFileNames: 'app.js',
@@ -47,7 +48,11 @@ export default defineConfig({
           const name = String(info.name || 'asset')
           const dot = name.lastIndexOf('.')
           const ext = (dot >= 0 ? name.slice(dot + 1) : '').toLowerCase()
-          if (ext === 'css') return 'app.css'
+          if (ext === 'css') {
+            // Entry stylesheet keeps the fixed name + ?v= the shell loads.
+            if (name === 'style.css' || name === 'app.css' || name === 'index.css') return 'app.css'
+            return 'assets/[name]-[hash][extname]'
+          }
           return 'assets/[name].[ext]'
         },
         // Keep React and the router in one stable vendor chunk. Without this,
@@ -59,7 +64,9 @@ export default defineConfig({
             // Only the shared UI libraries go in the stable vendor chunk.
             // three.js is dynamically imported with the 3D world, so it must
             // land in its own lazy chunk instead of bloating the vendor bundle.
-            if (/(^|\/)(react|react-dom|react-router|react-router-dom|scheduler|framer-motion|gsap)(\/|$)/.test(id)) return 'vendor'
+            // framer-motion/gsap are only used by lazy Islam routes and stay
+            // in those lazy chunks too, keeping them off the first paint.
+            if (/(^|\/)(react|react-dom|react-router|react-router-dom|scheduler)(\/|$)/.test(id)) return 'vendor'
             return undefined
           }
           // Shared client helpers (api, cache, islam, auth, prefs) and the

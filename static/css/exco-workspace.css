@@ -3,27 +3,27 @@
    Desktop + mobile variants, light + dark, accent + density aware.
    ========================================================================== */
 /* Certificate typography — mirrors the PDF renderer's registered TTFs */
-@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-BoldItalic.ttf') format('truetype'); font-weight: 700 900; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Medium.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-weight: 400 500; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBoldItalic.ttf') format('truetype'); font-weight: 600 700; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Italic.ttf') format('truetype'); font-weight: 400 500; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-SemiBoldItalic.ttf') format('truetype'); font-weight: 600; font-style: italic; font-display: swap; }
-@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
-@font-face { font-family: 'Great Vibes'; src: url('/static/fonts/GreatVibes-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.woff2') format('woff2'), url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-SemiBold.woff2') format('woff2'), url('/static/fonts/PlayfairDisplay-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Bold.woff2') format('woff2'), url('/static/fonts/PlayfairDisplay-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-Italic.woff2') format('woff2'), url('/static/fonts/PlayfairDisplay-Italic.ttf') format('truetype'); font-weight: 400; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Playfair Display'; src: url('/static/fonts/PlayfairDisplay-BoldItalic.woff2') format('woff2'), url('/static/fonts/PlayfairDisplay-BoldItalic.ttf') format('truetype'); font-weight: 700 900; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Medium.woff2') format('woff2'), url('/static/fonts/CormorantGaramond-Medium.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBold.woff2') format('woff2'), url('/static/fonts/CormorantGaramond-SemiBold.ttf') format('truetype'); font-weight: 600 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-Italic.woff2') format('woff2'), url('/static/fonts/CormorantGaramond-Italic.ttf') format('truetype'); font-weight: 400 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/static/fonts/CormorantGaramond-SemiBoldItalic.woff2') format('woff2'), url('/static/fonts/CormorantGaramond-SemiBoldItalic.ttf') format('truetype'); font-weight: 600 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-Regular.woff2') format('woff2'), url('/static/fonts/Montserrat-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-SemiBold.woff2') format('woff2'), url('/static/fonts/Montserrat-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Montserrat'; src: url('/static/fonts/Montserrat-Bold.woff2') format('woff2'), url('/static/fonts/Montserrat-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Regular.woff2') format('woff2'), url('/static/fonts/Lora-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-SemiBold.woff2') format('woff2'), url('/static/fonts/Lora-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Bold.woff2') format('woff2'), url('/static/fonts/Lora-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-Italic.woff2') format('woff2'), url('/static/fonts/Lora-Italic.ttf') format('truetype'); font-weight: 400 500; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Lora'; src: url('/static/fonts/Lora-SemiBoldItalic.woff2') format('woff2'), url('/static/fonts/Lora-SemiBoldItalic.ttf') format('truetype'); font-weight: 600; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-Regular.woff2') format('woff2'), url('/static/fonts/Cinzel-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-SemiBold.woff2') format('woff2'), url('/static/fonts/Cinzel-SemiBold.ttf') format('truetype'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cinzel'; src: url('/static/fonts/Cinzel-Bold.woff2') format('woff2'), url('/static/fonts/Cinzel-Bold.ttf') format('truetype'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Great Vibes'; src: url('/static/fonts/GreatVibes-Regular.woff2') format('woff2'), url('/static/fonts/GreatVibes-Regular.ttf') format('truetype'); font-weight: 400 500; font-style: normal; font-display: swap; }
 :root {
   --xw-accent: #0F3D2E;
   --xw-accent-600: #166e4e;

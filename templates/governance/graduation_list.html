@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Alumni Directory · NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -255,7 +256,7 @@
     <a href="{% url 'governance:graduation_detail' p.pk %}" class="alum-card">
         <div class="alum-avatar">
             {% if p.profile_photo %}
-                <img src="{{ p.profile_photo.url }}" alt="{{ p.display_name }}">
+                <img src="{{ p.profile_photo|media_url:"200" }}" alt="{{ p.display_name }}">
             {% else %}
                 {{ p.initials }}
             {% endif %}

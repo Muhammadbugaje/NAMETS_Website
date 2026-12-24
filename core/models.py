@@ -388,7 +388,9 @@ class HeroSlide(models.Model):
             if media_root and os.path.exists(os.path.join(media_root, name)):
                 return f"{getattr(settings, 'MEDIA_URL', '/media/')}{name}"
         try:
-            return field.url
+            from core.media import optimize_cloudinary_url
+            width = 1920 if kind == 'desktop' else 900
+            return optimize_cloudinary_url(field.url or '', width=width)
         except Exception:
             return ''
 

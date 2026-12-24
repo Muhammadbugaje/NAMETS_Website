@@ -97,15 +97,24 @@ for _key, _label, _icon, _tables in CATEGORIES:
 
 
 def category_counts():
-    """[(key, label, icon, total_rows)] for the picker UI."""
-    out = []
-    for key, label, icon, tables in CATEGORIES:
-        total = 0
+    """[(key, label, icon, total_rows)] for the picker UI.
+
+    All table counts are resolved in one batched UNION query instead of one
+    query per model (~45 categories/tables on the DataHub landing page).
+    """
+    from core.querystats import batch_queryset_counts
+    specs = {}
+    for _key, _label, _icon, tables in CATEGORIES:
         for model_label, _n, _e in tables:
             try:
-                total += apps.get_model(*model_label.split('.')).objects.count()
+                specs[model_label] = apps.get_model(*model_label.split('.')).objects.all()
             except Exception:
                 pass
+    counts = batch_queryset_counts(specs)
+    out = []
+    for key, label, icon, tables in CATEGORIES:
+        total = sum(counts.get(model_label, 0)
+                    for model_label, _n, _e in tables)
         out.append((key, label, icon, total))
     return out
 

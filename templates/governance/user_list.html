@@ -305,7 +305,6 @@
                         {% if u.is_active %}<span class="badge active">✓ Active</span>
                         {% else %}<span class="badge inactive">✕ Inactive</span>{% endif %}
                         {% if u.is_alumni %}<span class="badge alumni">🎓 Alumni</span>{% endif %}
-                        {% if u.office_assignments.filter %}{% endif %}
                         {% for a in u.office_assignments.all|slice:":1" %}
                             {% if a.is_active %}<span class="badge exco">{{ a.office.name }}</span>{% endif %}
                         {% endfor %}

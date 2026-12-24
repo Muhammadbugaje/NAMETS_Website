@@ -281,7 +281,7 @@
             {% else %}
                 <div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#f0f4f2;font-size:3rem;color:#c0c8c5;">🖼️</div>
             {% endif %}
-            <span class="image-count">{{ gallery.images.count }} image{{ gallery.images.count|pluralize }}</span>
+            <span class="image-count">{{ gallery.image_count }} image{{ gallery.image_count|pluralize }}</span>
         </div>
         <div class="card-body">
             <div class="title">
@@ -296,7 +296,7 @@
             <div class="desc">{{ gallery.description|truncatechars:80 }}</div>
             <div class="footer">
                 <span style="font-size:0.7rem; color:var(--text-muted);">
-                    <i class="fas fa-images"></i> {{ gallery.images.count }} photos
+                    <i class="fas fa-images"></i> {{ gallery.image_count }} photos
                 </span>
                 <div style="display:flex; gap:0.3rem;">
                     <a href="{% url 'gallery:admin_gallery_edit' gallery.pk %}" class="btn-sm btn-sm-gold" onclick="event.stopPropagation();">

@@ -1042,7 +1042,8 @@ def admin_transaction_list(request):
     date_to = request.GET.get('date_to', '')
     correction_filter = request.GET.get('correction', '')
     
-    transactions = Transaction.objects.all().order_by('-date')
+    transactions = (Transaction.objects.select_related('account')
+                    .order_by('-date'))
     
     if query:
         transactions = transactions.filter(Q(description__icontains=query) | Q(internal_note__icontains=query))
@@ -1701,7 +1702,8 @@ def admin_shop_order_list(request):
     status_filter = request.GET.get('status', '')
     item_filter = request.GET.get('item', '')
     
-    orders = ShopOrder.objects.all().order_by('-created_at')
+    orders = (ShopOrder.objects.select_related('item')
+              .order_by('-created_at'))
     if query:
         orders = orders.filter(
             Q(buyer_name__icontains=query) |
@@ -2103,7 +2105,8 @@ def admin_booking_list(request):
     status_filter = request.GET.get('status', '')
     listing_filter = request.GET.get('listing', '')
     
-    bookings = Booking.objects.all().order_by('-created_at')
+    bookings = (Booking.objects.select_related('listing')
+                .order_by('-created_at'))
     if query:
         bookings = bookings.filter(
             Q(booker_name__icontains=query) |
@@ -2388,30 +2391,53 @@ def admin_shop_export(request):
 @login_required
 def dashboard(request):
     """Business EXCO dashboard with stats and recent activity."""
-    # Stats
-    total_items = EquipmentItem.objects.filter(is_active=True).count()
-    borrowed_items = EquipmentBorrow.objects.filter(status__in=['borrowed', 'overdue']).count()
-    overdue_items = EquipmentBorrow.objects.filter(
-        status='borrowed',
-        expected_return_date__lt=timezone.now()
-    ).count()
-    available_venues = CollectionCenter.objects.filter(is_active=True).count()
+    from core.querystats import batch_queryset_counts
 
-    # Financial stats
-    total_income = Transaction.objects.filter(
-        category__in=[c[0] for c in Transaction.INCOME_CATEGORIES]
-    ).aggregate(total=Sum('amount'))['total'] or 0
+    now = timezone.now()
+    since = now - timedelta(days=30)
 
-    total_expenses = Transaction.objects.filter(
-        category__in=[c[0] for c in Transaction.EXPENSE_CATEGORIES]
-    ).aggregate(total=Sum('amount'))['total'] or 0
+    # One UNION ALL query for every counter shown on the dashboard.
+    counts = batch_queryset_counts({
+        'total_items': EquipmentItem.objects.filter(is_active=True),
+        'borrowed_items': EquipmentBorrow.objects.filter(
+            status__in=['borrowed', 'overdue']),
+        'overdue_items': EquipmentBorrow.objects.filter(
+            status='borrowed', expected_return_date__lt=now),
+        'available_venues': CollectionCenter.objects.filter(is_active=True),
+        'pending_shop_orders': ShopOrder.objects.filter(status='pending'),
+        'pending_free_claims': FreeClaim.objects.filter(status='pending'),
+        'pending_bookings': Booking.objects.filter(status='pending'),
+    })
+    total_items = int(counts.get('total_items', 0) or 0)
+    borrowed_items = int(counts.get('borrowed_items', 0) or 0)
+    overdue_items = int(counts.get('overdue_items', 0) or 0)
+    available_venues = int(counts.get('available_venues', 0) or 0)
+    pending_shop_orders = int(counts.get('pending_shop_orders', 0) or 0)
+    pending_free_claims = int(counts.get('pending_free_claims', 0) or 0)
+    pending_bookings = int(counts.get('pending_bookings', 0) or 0)
 
+    # All income/expense/revenue totals resolved in a single aggregate query.
+    revenue_categories = ['shop_sales', 'booking_revenue', 'form_revenue']
+    income_q = Q(category__in=[c[0] for c in Transaction.INCOME_CATEGORIES])
+    expense_q = Q(category__in=[c[0] for c in Transaction.EXPENSE_CATEGORIES])
+    revenue_q = Q(category__in=revenue_categories) & Q(date__gte=since)
+    totals = Transaction.objects.aggregate(
+        total_income=Sum('amount', filter=income_q),
+        total_expenses=Sum('amount', filter=expense_q),
+        all_time_revenue=Sum('amount', filter=Q(category__in=revenue_categories)),
+        revenue_total=Sum('amount', filter=revenue_q),
+        revenue_shop=Sum('amount', filter=revenue_q & Q(category='shop_sales')),
+        revenue_bookings=Sum('amount', filter=revenue_q & Q(category='booking_revenue')),
+        revenue_forms=Sum('amount', filter=revenue_q & Q(category='form_revenue')),
+    )
+    total_income = totals['total_income'] or 0
+    total_expenses = totals['total_expenses'] or 0
     net_balance = total_income - total_expenses
-
-    # Pending counts
-    pending_shop_orders = ShopOrder.objects.filter(status='pending').count()
-    pending_free_claims = FreeClaim.objects.filter(status='pending').count()
-    pending_bookings = Booking.objects.filter(status='pending').count()
+    revenue_total = totals['revenue_total'] or 0
+    revenue_shop = totals['revenue_shop'] or 0
+    revenue_bookings = totals['revenue_bookings'] or 0
+    revenue_forms = totals['revenue_forms'] or 0
+    all_time_revenue = totals['all_time_revenue'] or 0
 
     # Recent activity
     recent_transactions = Transaction.objects.all().order_by('-date')[:5]
@@ -2420,23 +2446,6 @@ def dashboard(request):
 
     # Bank account balances
     bank_accounts = BankAccount.objects.filter(is_active=True)
-
-    # Revenue stats (last 30 days)
-    since = timezone.now() - timedelta(days=30)
-    revenue_qs = Transaction.objects.filter(
-        category__in=['shop_sales', 'booking_revenue', 'form_revenue'],
-        date__gte=since
-    )
-
-    revenue_total = revenue_qs.aggregate(total=Sum('amount'))['total'] or 0
-    revenue_shop = revenue_qs.filter(category='shop_sales').aggregate(total=Sum('amount'))['total'] or 0
-    revenue_bookings = revenue_qs.filter(category='booking_revenue').aggregate(total=Sum('amount'))['total'] or 0
-    revenue_forms = revenue_qs.filter(category='form_revenue').aggregate(total=Sum('amount'))['total'] or 0
-
-    # All-time revenue
-    all_time_revenue = Transaction.objects.filter(
-        category__in=['shop_sales', 'booking_revenue', 'form_revenue']
-    ).aggregate(total=Sum('amount'))['total'] or 0
 
     context = {
         'total_items': total_items,
@@ -2453,7 +2462,7 @@ def dashboard(request):
         'recent_borrows': recent_borrows,
         'recent_orders': recent_orders,
         'bank_accounts': bank_accounts,
-        'now': timezone.now(),
+        'now': now,
         'revenue_total': revenue_total,
         'revenue_shop': revenue_shop,
         'revenue_bookings': revenue_bookings,
@@ -2688,11 +2697,17 @@ def admin_revenue_report(request):
     if date_to:
         tx_qs = tx_qs.filter(date__lte=date_to)
 
-    # Totals
-    totals = tx_qs.aggregate(total=Sum('amount'))['total'] or 0
-    shop_total = tx_qs.filter(category='shop_sales').aggregate(total=Sum('amount'))['total'] or 0
-    booking_total = tx_qs.filter(category='booking_revenue').aggregate(total=Sum('amount'))['total'] or 0
-    form_total = tx_qs.filter(category='form_revenue').aggregate(total=Sum('amount'))['total'] or 0
+    # Totals — one aggregate instead of four SUM round trips.
+    agg = tx_qs.aggregate(
+        total=Sum('amount'),
+        shop_total=Sum('amount', filter=Q(category='shop_sales')),
+        booking_total=Sum('amount', filter=Q(category='booking_revenue')),
+        form_total=Sum('amount', filter=Q(category='form_revenue')),
+    )
+    totals = agg['total'] or 0
+    shop_total = agg['shop_total'] or 0
+    booking_total = agg['booking_total'] or 0
+    form_total = agg['form_total'] or 0
 
     # Per-account breakdown
     per_account = (

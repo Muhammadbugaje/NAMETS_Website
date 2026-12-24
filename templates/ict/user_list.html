@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}User Management · NAMETS EXCO{% endblock %}
 
 {% block extra_css %}
@@ -518,7 +519,7 @@
         <div class="user-card {% if not u.is_active %}inactive{% endif %}">
             <div class="user-card-avatar" style="--av-color-1: var(--av-color-1, #0F3D2E); --av-color-2: var(--av-color-2, #2D7D5A);">
                 {% if u.profile_picture %}
-                    <img src="{{ u.profile_picture.url }}" alt="{{ u.get_full_name }}">
+                    <img src="{{ u.profile_picture|media_url:"96" }}" alt="{{ u.get_full_name }}">
                 {% else %}
                     <span class="avatar-initials" data-avatar-seed="{{ u.get_full_name|default:u.username }}">
                         {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
@@ -584,7 +585,7 @@
                     <td>
                         <div class="table-name-cell">
                             {% if u.profile_picture %}
-                            <span class="avatar-mini"><img src="{{ u.profile_picture.url }}" alt="{{ u.get_full_name }}"></span>
+                            <span class="avatar-mini"><img src="{{ u.profile_picture|media_url:"96" }}" alt="{{ u.get_full_name }}"></span>
                             {% else %}
                             <span class="avatar-mini" data-avatar-seed="{{ u.get_full_name|default:u.username }}">
                                 {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block extra_css %}
 <style>
     .profile-container {
@@ -277,7 +278,7 @@
         <div class="avatar-section">
             <div class="avatar-wrapper">
                 {% if user.profile_picture %}
-                    <img src="{{ user.profile_picture.url }}" alt="{{ user.get_full_name }}" id="avatarPreview">
+                    <img src="{{ user.profile_picture|media_url:"220" }}" alt="{{ user.get_full_name }}" id="avatarPreview">
                 {% else %}
                     <div class="avatar-placeholder" id="avatarPlaceholder">
                         {{ user.first_name|first }}{{ user.last_name|first }}

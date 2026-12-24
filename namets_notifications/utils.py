@@ -10,38 +10,43 @@ def unread_count_badge(request):
 
 
 def get_dashboard_stats(user):
+    from core.querystats import batch_queryset_counts
     from communications.models import Announcement
     from events.models import Event
     from community.models import MembershipApplication, TutorApplication, Question
     from academics.models import IslamiyyaRegistration, UserResourceSubmission
     from lostfound.models import Item
-    from gallery.models import Gallery, GalleryImage
+    from gallery.models import GalleryImage
+    from django.db.models import Q
 
-    s = {}
-    s["unread_notifications"] = user.namets_notifications.filter(is_read=False).count()
-
+    specs = {
+        'unread_notifications': user.namets_notifications.filter(is_read=False),
+    }
     if user.is_superuser or user.has_perm("communications.view_announcement"):
-        s["announcements"] = Announcement.objects.count()
+        specs["announcements"] = Announcement.objects.all()
     if user.is_superuser or user.has_perm("events.view_event"):
-        s["events"] = Event.objects.filter(start_datetime__date__gte=timezone.now().date()).count()
+        specs["events"] = Event.objects.filter(
+            start_datetime__date__gte=timezone.now().date())
     if user.is_superuser or user.has_perm("community.view_membershipapplication"):
-        s["membership_pending"] = MembershipApplication.objects.count()
+        specs["membership_pending"] = MembershipApplication.objects.all()
     if user.is_superuser or user.has_perm("community.view_tutorapplication"):
-        s["tutor_pending"] = TutorApplication.objects.count()
+        specs["tutor_pending"] = TutorApplication.objects.all()
     if user.is_superuser or user.has_perm("academics.view_islamiyyaregistration"):
         # is_verified is a model property alias for payment_status in
         # ('paid', 'waived'), so filter on the real field.
-        s["islamiyya_unverified"] = IslamiyyaRegistration.objects.exclude(
-            payment_status__in=['paid', 'waived']).count()
+        specs["islamiyya_unverified"] = IslamiyyaRegistration.objects.exclude(
+            payment_status__in=['paid', 'waived'])
     if user.is_superuser or user.has_perm("academics.view_resource"):
-        s["pending_resources"] = UserResourceSubmission.objects.filter(status='pending').count()
+        specs["pending_resources"] = UserResourceSubmission.objects.filter(status='pending')
     if user.is_superuser or user.has_perm("lostfound.view_item"):
-        s["lost_items"] = Item.objects.count()
+        specs["lost_items"] = Item.objects.all()
     if user.is_superuser or user.has_perm("gallery.view_gallery"):
-        s["gallery_photos"] = GalleryImage.objects.count()
+        specs["gallery_photos"] = GalleryImage.objects.all()
     if user.is_superuser or user.has_perm("community.view_question"):
-        s["qa_questions"] = Question.objects.filter(is_public=False).count()
-    return s
+        specs["qa_questions"] = Question.objects.filter(is_public=False)
+
+    counts = batch_queryset_counts(specs)
+    return {key: int(counts.get(key, 0) or 0) for key in specs}
 
 
 def get_chart_data(user):

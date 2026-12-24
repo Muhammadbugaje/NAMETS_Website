@@ -420,7 +420,7 @@ def admin_executive_list(request):
 
     query = request.GET.get('q', '')
     year_filter = request.GET.get('year', '')
-    executives = Executive.objects.all().order_by('display_order', 'name')
+    executives = Executive.objects.select_related('year').order_by('display_order', 'name')
 
     if query:
         executives = executives.filter(Q(name__icontains=query) | Q(role__icontains=query))

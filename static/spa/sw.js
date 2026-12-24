@@ -61,7 +61,9 @@ self.addEventListener('install', (event) => {
         const files = Array.isArray(manifest.files) ? manifest.files : [];
         for (const name of files) {
           if (typeof name === 'string' && /\.(js|css)$/.test(name)
-              && !name.includes('/') && !SKIP_PRECACHE.test(name)) {
+              && (name.indexOf('/') === -1
+                  || (name.indexOf('assets/') === 0 && name.indexOf('..') === -1))
+              && !SKIP_PRECACHE.test(name)) {
             urls.add(`/static/spa/${name}`);
           }
         }

@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}{{ listing.title }} | NAMETS Bookings{% endblock %}
 
 {% block extra_css %}
@@ -90,7 +91,7 @@
     <div class="detail-card">
         <div class="detail-image">
             {% if listing.image %}
-            <img src="{{ listing.image.url }}" alt="{{ listing.title }}">
+            <img src="{{ listing.image|media_url:"900" }}" alt="{{ listing.title }}">
             {% else %}
             <div class="no-image">🎟️</div>
             {% endif %}

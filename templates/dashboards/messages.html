@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Messages · NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -382,7 +383,7 @@
                    class="mbx-row-link">
                     <div class="mbx-avatar">
                         {% if rec.message.sender.profile_picture %}
-                            <img src="{{ rec.message.sender.profile_picture.url }}" alt="">
+                            <img src="{{ rec.message.sender.profile_picture|media_url:"96" }}" alt="">
                         {% else %}
                             {{ rec.message.sender.first_name|first|upper }}{{ rec.message.sender.last_name|first|upper }}
                         {% endif %}

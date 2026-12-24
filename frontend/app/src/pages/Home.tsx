@@ -541,6 +541,7 @@ export default function Home() {
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
+  const [preloadNext, setPreloadNext] = useState(false)
 
   useEffect(() => {
     const n = data?.hero_slides?.length ?? 0
@@ -551,6 +552,15 @@ export default function Home() {
     return () => clearInterval(t)
   }, [data?.hero_slides?.length, heroPaused])
 
+  // Only the active slide downloads for the first paint. Queue the next
+  // slide shortly after so the carousel stays seamless without blocking LCP.
+  useEffect(() => {
+    if (!data?.hero_slides?.length) return
+    setPreloadNext(false)
+    const t = window.setTimeout(() => setPreloadNext(true), 1200)
+    return () => window.clearTimeout(t)
+  }, [data?.hero_slides?.length, heroIdx])
+
   return (
     <>
       {data?.hero_slides?.length ? (
@@ -560,16 +570,19 @@ export default function Home() {
                  onFocus={() => setHeroPaused(true)} onBlur={() => setHeroPaused(false)}>
           <div className="hero-track">
             <img className="hero-crest-img" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
-            {data.hero_slides.map((slide, idx) => (
+            {data.hero_slides.map((slide, idx) => {
+              const nextIdx = (heroIdx + 1) % data.hero_slides!.length
+              const loadSlide = idx === 0 || idx === heroIdx || (preloadNext && idx === nextIdx)
+              return (
             <div key={slide.id} className={`hero-slide ${idx === heroIdx ? 'active' : ''}`}>
-              {slide.desktop_image && (
+              {slide.desktop_image && loadSlide && (
                 <img className="hero-bg"
                      src={slide.desktop_image}
                      srcSet={slide.mobile_image
                        ? `${slide.mobile_image} 828w, ${slide.desktop_image} 1600w`
                        : undefined}
                      sizes="100vw" alt={slide.title || 'Hero slide'}
-                     fetchPriority={idx === 0 ? 'high' : 'auto'}
+                     fetchPriority={idx === heroIdx ? 'high' : 'low'}
                      decoding="async"
                      onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
               )}
@@ -595,7 +608,8 @@ export default function Home() {
                 </div>
               </div>
             </div>
-            ))}
+              )
+            })}
           </div>
           <div className="hero-dots-wrap">
             <div className="hero-dots">

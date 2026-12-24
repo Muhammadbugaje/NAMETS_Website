@@ -277,9 +277,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-
-# STATICFILES_STORAGE = 'django.contrib.staticfiles.storage.StaticFilesStorage'
+# Static files are served compressed + content-hashed by WhiteNoise (STORAGES below).
 
 # MEDIA_URL = '/media/'
 # MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
@@ -411,8 +409,35 @@ R2_PUBLIC_DOMAIN = os.environ.get('R2_PUBLIC_DOMAIN', '')
 STORAGES = {
     'default': {'BACKEND': 'core.storage.MediaRouter'},
     'staticfiles': {
-        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+        'BACKEND':
+            'whitenoise.storage.CompressedManifestStaticFilesStorage'},
 }
+
+# WhiteNoise: content-hashed static files are immutable for a year; everything
+# else (SPA entry bundles carry a ?v= query, raw public art) revalidates hourly
+# in production. Local DEBUG keeps max-age at 0 so edits show up immediately.
+WHITENOISE_MAX_AGE = 0 if DEBUG else 3600
+WHITENOISE_COMPRESS_LEVEL = 7
+WHITENOISE_SKIP_COMPRESS_EXTENSIONS = (
+    'br', 'gz', 'tgz', 'zip', 'webp', 'png', 'jpg', 'jpeg', 'gif', 'ico',
+    'woff', 'woff2', 'ttf', 'eot', 'otf', 'mp4', 'webm', 'mp3', 'ogg', 'wav',
+    'pdf', 'glb', 'gltf', 'wasm',
+)
+
+import re as _re
+_HASHED_ASSET_RE = _re.compile(
+    r'(?:\.[0-9a-f]{12}\.[^/]+$'                     # Django ManifestStaticFilesStorage
+    r'|/spa/chunk-[^/]+-[A-Za-z0-9_-]{8}\.js$'       # Vite hashed JS chunks
+    r'|/spa/assets/[^/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$)' # Vite hashed CSS/assets
+)
+
+
+def _whitenoise_immutable(path, url):
+    """Content-hashed Django assets + Vite chunk assets can be cached forever."""
+    return bool(_HASHED_ASSET_RE.search(url.split('?', 1)[0]))
+
+
+WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
 
 CACHES = {
     'default': {

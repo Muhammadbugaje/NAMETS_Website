@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}Contact Directory · NAMETS{% endblock %}
 
 {% block extra_css %}
@@ -313,7 +314,7 @@
                     <div class="dir-cell">
                         <div class="dir-avatar {% if u.is_alumni %}alumni{% endif %}">
                             {% if u.profile_picture %}
-                                <img src="{{ u.profile_picture.url }}" alt="">
+                                <img src="{{ u.profile_picture|media_url:"120" }}" alt="">
                             {% else %}
                                 {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
                             {% endif %}

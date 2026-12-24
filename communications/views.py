@@ -266,7 +266,9 @@ def announcement_admin_list(request):
     category_filter = request.GET.get('category', '')
     status_filter = request.GET.get('status', '')
 
-    announcements = Announcement.objects.all().order_by('-is_pinned', '-publish_at')
+    announcements = (Announcement.objects.select_related('created_by')
+                     .prefetch_related('links')
+                     .order_by('-is_pinned', '-publish_at'))
 
     if query:
         announcements = announcements.filter(

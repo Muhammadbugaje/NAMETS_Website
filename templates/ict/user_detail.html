@@ -1,6 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
+{% load media_extras %}
 {% block title %}{{ target_user.get_full_name }} · User Detail{% endblock %}
 
 {% block extra_css %}
@@ -976,7 +977,7 @@
                 {% if target_user.profile_picture %}
 
                     <img
-                        src="{{ target_user.profile_picture.url }}"
+                        src="{{ target_user.profile_picture|media_url:"220" }}"
                         alt="{{ target_user.get_full_name }}"
                     >
 

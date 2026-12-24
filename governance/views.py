@@ -233,18 +233,26 @@ def governance_dashboard(request):
         status__in=['pending', 'shortlisted']
     ).order_by('-created_at')[:5] if can_see_all else []
 
+    from core.querystats import batch_queryset_counts
+    task_counts = batch_queryset_counts({
+        'open_tasks_count': open_tasks,
+        'overdue_tasks_count': overdue_tasks,
+        'completed_this_week': completed_this_week,
+    })
+
     return render(request, 'governance/dashboard.html', {
         'office': office,
-        'open_tasks_count': open_tasks.count(),
-        'overdue_tasks_count': overdue_tasks.count(),
-        'completed_this_week': completed_this_week.count(),
+        'open_tasks_count': int(task_counts.get('open_tasks_count', 0) or 0),
+        'overdue_tasks_count': int(task_counts.get('overdue_tasks_count', 0) or 0),
+        'completed_this_week': int(task_counts.get('completed_this_week', 0) or 0),
         'active_proposals_count': active_proposals.count(),
         'pending_votes_count': len(pending_votes),
         'pending_votes': pending_votes[:3],
         'my_proposals': my_proposals,
         'recent_audit': recent_audit,
         'recent_nominations': recent_nominations,
-        'recent_tasks': open_tasks.order_by('deadline', '-priority')[:5],
+        'recent_tasks': (open_tasks.select_related('assigned_to', 'assigned_office')
+                         .order_by('deadline', '-priority')[:5]),
         'can_see_all_audit': can_see_all,
         'is_wakeel_or_ict': _is_wakeel_or_ict(user),
     })
@@ -2082,7 +2090,9 @@ def user_list(request):
         messages.error(request, "Only a super admin can manage all users.")
         return redirect('governance:dashboard')
 
-    qs = AuthUser.objects.all().order_by('-is_active', 'first_name', 'last_name')
+    qs = (AuthUser.objects.all()
+          .prefetch_related('office_assignments__office', 'groups')
+          .order_by('-is_active', 'first_name', 'last_name'))
 
     q = request.GET.get('q', '').strip()
     status = request.GET.get('status', '')
@@ -2113,6 +2123,11 @@ def user_list(request):
         qs = qs.exclude(office_assignments__is_active=True)
 
     page = Paginator(qs, 40).get_page(request.GET.get('page'))
+    user_stats = AuthUser.objects.aggregate(
+        total=Count('id'),
+        active=Count('id', filter=Q(is_active=True)),
+        staff=Count('id', filter=Q(is_staff=True)),
+    )
 
     return render(request, 'governance/user_list.html', {
         'users': page,
@@ -2121,9 +2136,9 @@ def user_list(request):
         'q': q,
         'status': status,
         'role': role,
-        'total_users': AuthUser.objects.count(),
-        'active_users': AuthUser.objects.filter(is_active=True).count(),
-        'staff_users': AuthUser.objects.filter(is_staff=True).count(),
+        'total_users': user_stats['total'] or 0,
+        'active_users': user_stats['active'] or 0,
+        'staff_users': user_stats['staff'] or 0,
     })
 
 
@@ -2428,20 +2443,31 @@ def delegation_home(request):
     # ---------- SUPER ADMIN MODE ----------
     if can_manage_all:
         # Show ALL active users, grouped by office + unassigned
-        all_users = AuthUser.objects.filter(is_active=True).order_by(
-            'first_name', 'last_name'
+        from django.db.models import Prefetch
+        active_assignments = Prefetch(
+            'office_assignments',
+            queryset=OfficeAssignment.objects.filter(is_active=True),
+            to_attr='active_assignments_list',
+        )
+        all_users = list(
+            AuthUser.objects.filter(is_active=True)
+            .prefetch_related(active_assignments)
+            .order_by('first_name', 'last_name')
         )
 
         # Users with active offices
+        assignments = list(
+            OfficeAssignment.objects.filter(is_active=True)
+            .select_related('user', 'office')
+            .order_by('office__name', 'user__first_name')
+        )
         office_members = {}
-        for a in OfficeAssignment.objects.filter(
-            is_active=True
-        ).select_related('user', 'office').order_by('office__name', 'user__first_name'):
+        for a in assignments:
             office_members.setdefault(a.office, []).append(a)
 
         unassigned = [
             u for u in all_users
-            if not u.office_assignments.filter(is_active=True).exists()
+            if not getattr(u, 'active_assignments_list', None)
         ]
 
         return render(request, 'governance/delegation_super.html', {
@@ -2449,7 +2475,7 @@ def delegation_home(request):
             'can_manage_all': True,
             'office_members': office_members.items(),
             'unassigned_users': unassigned,
-            'total_users': all_users.count(),
+            'total_users': len(all_users),
             'total_groups': Group.objects.count(),
         })
 
@@ -2873,8 +2899,8 @@ def session_document_list(request):
     # Featured first, then the model's default ordering
     qs = qs.order_by('-is_featured', '-session_year', 'order', '-uploaded_at')
 
-    # Available years for the filter dropdown
-    years = (
+    # Available years for the filter dropdown (also powers the session count)
+    years = list(
         SessionDocument.objects
         .filter(is_published=True)
         .values_list('session_year', flat=True)
@@ -2889,16 +2915,18 @@ def session_document_list(request):
     for doc in page:
         grouped.setdefault(doc.session_label, []).append(doc)
 
+    from core.querystats import batch_queryset_counts
+    published = SessionDocument.objects.filter(is_published=True)
+    doc_counts = batch_queryset_counts({
+        'total_documents': published,
+        'total_magazines': published.filter(document_type=SessionDocument.TYPE_MAGAZINE),
+        'total_photos': published.filter(document_type=SessionDocument.TYPE_PHOTO_ALBUM),
+    })
     stats = {
-        'total_documents': SessionDocument.objects.filter(is_published=True).count(),
-        'total_sessions': SessionDocument.objects.filter(is_published=True)
-                          .values('session_year').distinct().count(),
-        'total_magazines': SessionDocument.objects.filter(
-            is_published=True, document_type=SessionDocument.TYPE_MAGAZINE
-        ).count(),
-        'total_photos': SessionDocument.objects.filter(
-            is_published=True, document_type=SessionDocument.TYPE_PHOTO_ALBUM
-        ).count(),
+        'total_documents': int(doc_counts.get('total_documents', 0) or 0),
+        'total_sessions': len(years),
+        'total_magazines': int(doc_counts.get('total_magazines', 0) or 0),
+        'total_photos': int(doc_counts.get('total_photos', 0) or 0),
     }
 
     return render(request, 'governance/session_document_list.html', {

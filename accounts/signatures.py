@@ -72,6 +72,13 @@ def role_holders(role):
 def user_holds_office(user, office_name):
     if not user or not getattr(user, 'pk', None):
         return False
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is not None:
+        target = (office_name or '').strip().lower()
+        return any(
+            ((getattr(getattr(a, 'office', None), 'name', '') or '').strip().lower()
+             == target)
+            for a in rows if getattr(a, 'is_active', True))
     return user.office_assignments.filter(
         is_active=True, office__name__iexact=office_name).exists()
 
@@ -80,8 +87,15 @@ def user_office_roles(user):
     """Return the signatory roles (wakeel / secretary_general) a user holds."""
     if not user or not getattr(user, 'pk', None):
         return []
-    names = set(user.office_assignments.filter(is_active=True)
-                .values_list('office__name', flat=True))
+    rows = getattr(user, 'active_office_assignments', None)
+    if rows is not None:
+        names = {
+            (getattr(getattr(a, 'office', None), 'name', '') or '')
+            for a in rows if getattr(a, 'is_active', True)
+        }
+    else:
+        names = set(user.office_assignments.filter(is_active=True)
+                    .values_list('office__name', flat=True))
     roles = []
     for name in names:
         role = OFFICE_ROLE.get((name or '').strip().lower())
