@@ -1353,6 +1353,50 @@ class CertificateAwardsStudioTests(TestCase):
                                                      'decision': 'approve'}),
                                     content_type='application/json').status_code, 403)
 
+    def test_award_approval_locks_without_nullable_outer_join(self):
+        """Award approval must not select nullable relations under FOR UPDATE.
+
+        Regression: ``select_for_update().select_related('user__department')``
+        crashed on PostgreSQL with "FOR UPDATE cannot be applied to the
+        nullable side of an outer join", breaking certificate approval in
+        production while SQLite tests stayed green.
+        """
+        from unittest.mock import patch
+        from django.db.models import QuerySet
+        from .models import Certificate
+
+        award = Certificate.objects.create(
+            user=self.learner, kind=Certificate.KIND_AWARD,
+            number='NAMETS-AWD-LOCK001', status=Certificate.STATUS_PENDING,
+            metadata={'award_title': 'Certificate of Appreciation'})
+        cl = self._client_for(self.manager)
+
+        captured = {}
+        original = QuerySet.select_related
+
+        def spy(qs, *args, **kwargs):
+            if (qs.model._meta.label == 'islamcenter.Certificate'
+                    and qs.query.select_for_update):
+                captured.setdefault('args', []).append(args)
+            return original(qs, *args, **kwargs)
+
+        with patch.object(QuerySet, 'select_related', spy):
+            r = cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                        data=json.dumps({'ids': [award.pk],
+                                         'decision': 'approve', 'note': 'ok'}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 1)
+        award.refresh_from_db()
+        self.assertEqual(award.status, Certificate.STATUS_APPROVED)
+
+        # The known-bad nullable join must not appear; only the non-null
+        # certificate owner relation is safe to select under the lock.
+        self.assertTrue(captured.get('args'))
+        for args in captured['args']:
+            self.assertNotIn('user__department', args)
+            self.assertIn('user', args)
+
     # ---- publish flow / public surfaces ----------------------------------
     def test_publish_permission_public_home_and_profile_visibility(self):
         from .models import Certificate

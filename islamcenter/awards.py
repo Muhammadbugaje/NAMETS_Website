@@ -694,8 +694,12 @@ def verify_certificates(actor, ids, decision, note=''):
                 skipped.append({'id': pk, 'reason': f'cannot approve a {cert.status} certificate'})
                 continue
             with transaction.atomic():
+                # Lock only the certificate row; selecting the nullable
+                # user__department join under FOR UPDATE is rejected by
+                # PostgreSQL ("FOR UPDATE cannot be applied to the nullable
+                # side of an outer join").
                 cert = (Certificate.objects.select_for_update()
-                        .select_related('user', 'user__department').get(pk=pk))
+                        .select_related('user').get(pk=pk))
                 cert.status = Certificate.STATUS_APPROVED
                 cert.approved_by = actor
                 cert.approved_at = now

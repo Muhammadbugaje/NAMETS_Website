@@ -1,8 +1,10 @@
 import json
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase
+from django.urls import reverse
 from django.utils import timezone
 
 from accounts.models import Office, OfficeAssignment
@@ -94,3 +96,38 @@ class TaskApiTests(TestCase):
             first_name='Plain', last_name='Member', kind='student')
         r = self._post(plain, {'title': 'Self assigned'})
         self.assertEqual(r.status_code, 403)
+
+
+class LegacyTaskFormTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_superuser(
+            email='task-admin-no-office@example.com', password='pw123456',
+            first_name='Office', last_name='Less')
+
+    def test_task_create_page_works_for_manager_without_office(self):
+        """The legacy create form must include the current user in its
+        assignee choices even when they hold no office assignment.
+
+        Regression: combining the distinct office-scoped queryset with a
+        plain self queryset raised TypeError on every render.
+        """
+        self.client.force_login(self.admin)
+        url = reverse('governance:task_create')
+
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200, r.content[:500])
+        self.assertContains(r, 'Create Task')
+
+        with patch('governance.views._send_email', return_value=True):
+            r = self.client.post(url, {
+                'title': 'Office-less legacy task',
+                'description': 'Created from the legacy form.',
+                'assigned_to': str(self.admin.pk),
+                'assigned_office': '',
+                'deadline': '',
+                'priority': 'medium',
+            })
+        self.assertEqual(r.status_code, 302, r.content[:500])
+        task = Task.objects.get(title='Office-less legacy task')
+        self.assertEqual(task.assigned_to_id, self.admin.pk)
+        self.assertEqual(task.assigned_by_id, self.admin.pk)

@@ -13,6 +13,7 @@ import json
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import Office, OfficeAssignment, Committee
@@ -120,9 +121,14 @@ class TaskForm(forms.ModelForm):
                     office_assignments__office_id__in=office_ids,
                 ).distinct().order_by('first_name', 'last_name')
 
-            # Always allow assigning to self
+            # Always allow assigning to self. Avoid combining this distinct
+            # queryset with a plain (non-distinct) one — Django rejects that
+            # combination, and the resulting TypeError broke the task form for
+            # anyone not already in the scoped list (e.g. office-less users).
             if user.pk and not qs.filter(pk=user.pk).exists():
-                qs = (qs | User.objects.filter(pk=user.pk)).distinct()
+                qs = User.objects.filter(
+                    Q(pk__in=qs.order_by().values('pk')) | Q(pk=user.pk)
+                ).order_by('first_name', 'last_name')
 
             self.fields['assigned_to'].queryset = qs
 
