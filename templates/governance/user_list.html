@@ -152,7 +152,8 @@
 
 .badge-row { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 
-.row-actions { display: flex; gap: 0.35rem; }
+.row-actions { display: flex; gap: 0.35rem; align-items: center; }
+.row-act-form { display: inline-flex; margin: 0; }
 .action-btn {
     width: 32px; height: 32px; border-radius: 8px;
     display: inline-flex; align-items: center; justify-content: center;
@@ -162,6 +163,8 @@
 }
 .action-btn.edit { background: #f5e9c8; color: #8a6a1a; }
 .action-btn.edit:hover { background: var(--gold); color: #fff; transform: scale(1.08); }
+.action-btn.actas { background: #e6f0fb; color: #185fa5; }
+.action-btn.actas:hover { background: #4299e1; color: #fff; transform: scale(1.08); }
 .action-btn.del { background: #fdecea; color: #9b2c2c; }
 .action-btn.del:hover { background: #f5c2bc; }
 
@@ -325,6 +328,16 @@
                         <a href="{% url 'governance:user_edit' u.pk %}" class="action-btn edit" title="Edit">
                             <i class="fas fa-pen"></i>
                         </a>
+                        {% if request.user.is_superuser and not request.is_impersonating and u.is_active and u.pk != request.user.pk %}
+                        <form method="post" action="{% url 'core:impersonate_start' u.pk %}" class="row-act-form">
+                            {% csrf_token %}
+                            <button type="submit" class="action-btn actas"
+                                    title="Act as {{ u.get_full_name|default:u.email }}"
+                                    aria-label="Act as {{ u.get_full_name|default:u.email }}">
+                                <i class="fas fa-user-secret"></i>
+                            </button>
+                        </form>
+                        {% endif %}
                         {% if request.user.is_superuser and u.pk != request.user.pk and not u.is_superuser %}
                         <button type="button" class="action-btn del" title="Delete"
                                 onclick="confirmDelete('{{ u.pk }}', '{{ u.get_full_name|default:u.email|escapejs }}')">

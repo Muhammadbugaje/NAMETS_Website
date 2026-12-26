@@ -27,6 +27,22 @@ from ninja.security import django_auth
 from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 from accounts.models import Office, OfficeAssignment
 from .models import AuditLog, Task
+from .visibility import (
+    active_office_ids,
+    assignable_office_ids,
+    assignable_offices_qs,
+    assignable_user_ids,
+    assignable_users_qs,
+    can_act,
+    can_assign_to_office,
+    can_assign_to_user,
+    can_delete,
+    can_manage_all,
+    can_see,
+    can_use_workdesk,
+    managed_office_ids,
+    visible_qs,
+)
 
 User = get_user_model()
 router = Router(tags=['tasks'])
@@ -58,39 +74,24 @@ def _auth_ok(user):
 
 def _can_manage_all(user):
     """Exco members and staff see and administer every task in the desk."""
-    if not _auth_ok(user):
-        return False
-    return bool(user.is_superuser or user.is_staff or getattr(user, 'kind', '') == 'exco')
+    return can_manage_all(user)
 
 
 def _is_manager(user):
     """Anyone who may use the desk tools: Exco/staff or an active office holder."""
-    if _can_manage_all(user):
-        return True
-    if not _auth_ok(user):
-        return False
-    return user.office_assignments.filter(is_active=True).exists()
+    return can_use_workdesk(user)
 
 
 def _office_ids(user):
-    return list(user.office_assignments.filter(is_active=True)
-                .values_list('office_id', flat=True))
+    return active_office_ids(user)
 
 
 def _can_see(user, task):
-    if _can_manage_all(user):
-        return True
-    if task.assigned_to_id == user.pk or task.assigned_by_id == user.pk:
-        return True
-    return bool(task.assigned_office_id and task.assigned_office_id in _office_ids(user))
+    return can_see(user, task)
 
 
 def _can_act(user, task):
-    if _can_manage_all(user):
-        return True
-    if task.assigned_to_id == user.pk or task.assigned_by_id == user.pk:
-        return True
-    return bool(task.assigned_office_id and task.assigned_office_id in _office_ids(user))
+    return can_act(user, task)
 
 
 def _office_prefetch(prefix=''):
@@ -172,8 +173,7 @@ def _serialize(task, user=None):
         'can_edit': bool(user and _can_act(user, task)),
         'can_complete': bool(
             user and task.status in ('pending', 'in_progress') and _can_act(user, task)),
-        'can_delete': bool(
-            user and (_can_manage_all(user) or task.assigned_by_id == user.pk)),
+        'can_delete': bool(user and can_delete(user, task)),
     }
 
 
@@ -210,7 +210,7 @@ def _truthy(value):
     return str(value or '').strip().lower() in ('1', 'true', 'yes', 'on')
 
 
-def _clean_task_fields(data, task=None):
+def _clean_task_fields(data, task=None, actor=None):
     errors = {}
     title = str(data.get('title', task.title if task else '') or '').strip()
     if not title:
@@ -222,6 +222,8 @@ def _clean_task_fields(data, task=None):
     # Assignment: one of user or office.
     raw_user = data.get('assigned_to', data.get('assigned_to_id', ''))
     raw_office = data.get('assigned_office', data.get('assigned_office_id', ''))
+    previous_to = task.assigned_to if task is not None else None
+    previous_office = task.assigned_office if task is not None else None
     if task is not None and 'assigned_to' not in data and 'assigned_to_id' not in data \
             and 'assigned_office' not in data and 'assigned_office_id' not in data:
         assigned_to = task.assigned_to
@@ -239,6 +241,12 @@ def _clean_task_fields(data, task=None):
                 assigned_to = User.objects.filter(pk=uid, is_active=True).first()
                 if assigned_to is None:
                     errors['assigned_to'] = 'That person could not be found.'
+                elif (
+                    actor is not None
+                    and assigned_to != previous_to
+                    and not can_assign_to_user(actor, assigned_to)
+                ):
+                    errors['assigned_to'] = 'You cannot assign tasks to that member.'
         if raw_office not in (None, '', 0, '0'):
             try:
                 oid = int(raw_office)
@@ -249,6 +257,12 @@ def _clean_task_fields(data, task=None):
                 assigned_office = Office.objects.filter(pk=oid).first()
                 if assigned_office is None:
                     errors['assigned_office'] = 'That office could not be found.'
+                elif (
+                    actor is not None
+                    and assigned_office != previous_office
+                    and not can_assign_to_office(actor, assigned_office)
+                ):
+                    errors['assigned_office'] = 'You cannot assign tasks to that office.'
         if assigned_to and assigned_office:
             errors['assigned_to'] = 'Assign to a person OR an office, not both.'
         elif not assigned_to and not assigned_office and 'assigned_to' not in errors \
@@ -305,6 +319,8 @@ def _clean_task_fields(data, task=None):
 def _notify(user, title, message, link):
     if not user or not getattr(user, 'pk', None):
         return
+    if not getattr(user, 'is_active', True):
+        return
     try:
         from namets_notifications.models import Notification
         Notification.objects.create(
@@ -344,10 +360,7 @@ def _filtered_queryset(request, *, ignore_scope=False):
     qs = (Task.objects.select_related(
         'assigned_to', 'assigned_office', 'assigned_by', 'completed_by')
         .prefetch_related(*_task_prefetches()).all())
-    if not _can_manage_all(user):
-        qs = qs.filter(
-            Q(assigned_to=user) | Q(assigned_office_id__in=_office_ids(user)) |
-            Q(assigned_by=user))
+    qs = visible_qs(user, qs)
     status = str(request.GET.get('status') or '').strip().lower()
     priority = str(request.GET.get('priority') or '').strip().lower()
     category = str(request.GET.get('category') or '').strip().lower()
@@ -362,7 +375,9 @@ def _filtered_queryset(request, *, ignore_scope=False):
     if category in CATEGORY_VALUES:
         qs = qs.filter(category=category)
     if scope == 'mine':
-        qs = qs.filter(Q(assigned_to=user) | Q(assigned_office_id__in=_office_ids(user)))
+        qs = qs.filter(
+            Q(assigned_to=user)
+            | Q(assigned_office_id__in=managed_office_ids(user)))
     elif scope == 'created':
         qs = qs.filter(assigned_by=user)
     elif scope == 'overdue':
@@ -395,11 +410,7 @@ def _filtered_queryset(request, *, ignore_scope=False):
 
 
 def _visible_base(user):
-    if _can_manage_all(user):
-        return Task.objects.all()
-    return Task.objects.filter(
-        Q(assigned_to=user) | Q(assigned_office_id__in=_office_ids(user)) |
-        Q(assigned_by=user)).distinct()
+    return visible_qs(user)
 
 
 def _stats(user):
@@ -428,9 +439,15 @@ def _options():
 
 
 def _meta_payload(user, stats=None):
+    if can_manage_all(user):
+        office_qs = Office.objects.order_by('-rank', 'name')
+    elif can_use_workdesk(user):
+        office_qs = assignable_offices_qs(user).order_by('-rank', 'name')
+    else:
+        office_qs = Office.objects.none()
     offices = [
         {'id': o.pk, 'name': o.name, 'rank': o.rank}
-        for o in Office.objects.order_by('-rank', 'name')
+        for o in office_qs
     ]
     return {
         'stats': stats if stats is not None else _stats(user),
@@ -456,7 +473,7 @@ def task_people(request, q: str = ''):
         return _err(request, 'Sign in to use the Work Desk.', 401, 'unauthorised')
     if not _is_manager(request.user):
         return _err(request, 'Only Exco members and office holders can assign tasks.', 403)
-    qs = User.objects.filter(is_active=True).exclude(pk=request.user.pk)
+    qs = assignable_users_qs(request.user, exclude_self=True)
     text = (q or '').strip()
     if text:
         qs = qs.filter(
@@ -512,13 +529,13 @@ def task_save(request):
             return {'saved': True, 'created': False, 'retried': True,
                     'task': _serialize(prior, request.user)}
     if existing is not None:
-        if not (_can_manage_all(request.user) or existing.assigned_by_id == request.user.pk):
+        if not can_act(request.user, existing):
             return _err(request, 'You do not have permission to edit this task.', 403)
     else:
         if not _is_manager(request.user):
             return _err(request, 'Only Exco members and office holders can create tasks.', 403)
     try:
-        fields = _clean_task_fields(data, task=existing)
+        fields = _clean_task_fields(data, task=existing, actor=request.user)
     except ValueError as exc:
         return _err(request, str(exc), 400, 'validation')
     now = timezone.now()
@@ -662,7 +679,7 @@ def task_delete(request, task_id: int):
     task = Task.objects.filter(pk=task_id).first()
     if task is None:
         return _err(request, 'Task not found.', 404, 'not_found')
-    if not (_can_manage_all(request.user) or task.assigned_by_id == request.user.pk):
+    if not can_delete(request.user, task):
         return _err(request, 'You do not have permission to delete this task.', 403)
     title = task.title
     _audit(request.user, 'delete', task, {'title': title, 'status': task.status})
@@ -696,10 +713,12 @@ def task_proof_download(request, task_id: int):
     if not _auth_ok(request.user):
         return _err(request, 'Sign in to use the Work Desk.', 401, 'unauthorised')
     task = Task.objects.filter(pk=task_id).first()
-    if task is None or not task.completion_proof:
-        return _err(request, 'Proof not found.', 404, 'not_found')
+    if task is None:
+        return _err(request, 'Task not found.', 404, 'not_found')
     if not _can_see(request.user, task):
         return _err(request, 'You do not have access to this proof.', 403)
+    if not task.completion_proof:
+        return _err(request, 'Proof not found.', 404, 'not_found')
     try:
         with task.completion_proof.open('rb') as fh:
             data = fh.read()
@@ -785,7 +804,7 @@ def task_import_template(request):
     return _csv_response('namets-tasks-import-template.csv', IMPORT_HEADERS, rows)
 
 
-def _parse_csv_file(uploaded):
+def _parse_csv_file(uploaded, actor=None):
     raw = uploaded.read()
     for encoding in ('utf-8-sig', 'utf-8', 'latin-1'):
         try:
@@ -803,12 +822,16 @@ def _parse_csv_file(uploaded):
         raise ValueError('The CSV needs a "title" column.')
     rows = []
     errors = []
+    user_qs = (assignable_users_qs(actor) if actor is not None
+               else User.objects.filter(is_active=True))
+    office_qs = (assignable_offices_qs(actor) if actor is not None
+                 else Office.objects.all())
     users_by_email = {
         (u.email or '').strip().lower(): u
-        for u in User.objects.filter(is_active=True).exclude(email='')
+        for u in user_qs.exclude(email='')
     }
     offices_by_name = {
-        o.name.strip().lower(): o for o in Office.objects.all()
+        o.name.strip().lower(): o for o in office_qs
     }
     for index, raw_row in enumerate(reader, start=2):
         if len(rows) + len(errors) >= MAX_IMPORT_ROWS:
@@ -885,7 +908,7 @@ def task_import_preview(request):
     if upload.size > 4 * 1024 * 1024:
         return _err(request, 'The CSV file must be 4 MB or smaller.', 400, 'validation')
     try:
-        rows, errors = _parse_csv_file(upload)
+        rows, errors = _parse_csv_file(upload, actor=request.user)
     except ValueError as exc:
         return _err(request, str(exc), 400, 'validation')
     token = secrets.token_hex(12)
@@ -923,9 +946,9 @@ def task_import_confirm(request):
     rows = staged.get('rows') or []
     if not rows:
         return _err(request, 'The preview has no valid rows to import.', 400, 'validation')
-    users = {u.pk: u for u in User.objects.filter(
+    users = {u.pk: u for u in assignable_users_qs(request.user).filter(
         pk__in=[r['assigned_to_id'] for r in rows if r.get('assigned_to_id')])}
-    offices = {o.pk: o for o in Office.objects.filter(
+    offices = {o.pk: o for o in assignable_offices_qs(request.user).filter(
         pk__in=[r['assigned_office_id'] for r in rows if r.get('assigned_office_id')])}
     now = timezone.now()
     inserted = skipped = failed = 0

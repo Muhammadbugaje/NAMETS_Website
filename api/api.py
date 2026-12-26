@@ -3874,12 +3874,9 @@ def _can_manage_mosque(user):
 
 
 def _can_manage_tasks(user):
-    """Exco members, office holders and staff run the Work Desk."""
-    if not user or not getattr(user, 'is_authenticated', False):
-        return False
-    if user.is_superuser or user.is_staff or getattr(user, 'kind', '') == 'exco':
-        return True
-    return user.office_assignments.filter(is_active=True).exists()
+    """Exco members, active office holders and staff run the Work Desk."""
+    from governance.visibility import can_use_workdesk
+    return can_use_workdesk(user)
 
 
 def _member_card(u):

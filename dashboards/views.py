@@ -660,18 +660,19 @@ def _office_member_ids(office):
         return []
     return list(
         OfficeAssignment.objects.filter(
-            office=office, is_active=True
+            office=office, is_active=True, user__is_active=True
         ).values_list('user_id', flat=True)
     )
 
 
-def _get_office_task_stats(office, member_ids=None):
+def _get_office_task_stats(office, member_ids=None, user=None):
     """Return counts of tasks related to this office in one aggregate query."""
     empty = {'total': 0, 'open': 0, 'overdue': 0, 'completed': 0, 'cancelled': 0}
     if not office:
         return empty
 
     from governance.models import Task
+    from governance.visibility import visible_qs
 
     if member_ids is None:
         member_ids = _office_member_ids(office)
@@ -679,6 +680,8 @@ def _get_office_task_stats(office, member_ids=None):
     qs = Task.objects.filter(
         Q(assigned_office=office) | Q(assigned_to_id__in=member_ids)
     )
+    if user is not None:
+        qs = visible_qs(user, qs)
     now = timezone.now()
     agg = qs.aggregate(
         total=Count('id'),
@@ -693,21 +696,24 @@ def _get_office_task_stats(office, member_ids=None):
     return {key: int(agg.get(key) or 0) for key in empty}
 
 
-def _get_office_tasks(office, limit=15, member_ids=None):
+def _get_office_tasks(office, limit=15, member_ids=None, user=None):
     """Return the most relevant tasks for this office (active first)."""
     if not office:
         return []
 
     from governance.models import Task
+    from governance.visibility import visible_qs
 
     if member_ids is None:
         member_ids = _office_member_ids(office)
 
+    qs = Task.objects.filter(
+        Q(assigned_office=office) | Q(assigned_to_id__in=member_ids)
+    )
+    if user is not None:
+        qs = visible_qs(user, qs)
     return list(
-        Task.objects.filter(
-            Q(assigned_office=office) | Q(assigned_to_id__in=member_ids)
-        )
-        .select_related('assigned_to', 'assigned_office', 'assigned_by')
+        qs.select_related('assigned_to', 'assigned_office', 'assigned_by')
         .order_by('status', 'deadline', '-priority', '-created_at')[:limit]
     )
 
@@ -1634,8 +1640,8 @@ def _render_office_dashboard(request, assignment):
 
     # --- Office-wide task aggregation ---
     member_ids = _office_member_ids(office)
-    office_task_stats = _get_office_task_stats(office, member_ids=member_ids)
-    office_tasks = _get_office_tasks(office, limit=15, member_ids=member_ids)
+    office_task_stats = _get_office_task_stats(office, member_ids=member_ids, user=user)
+    office_tasks = _get_office_tasks(office, limit=15, member_ids=member_ids, user=user)
 
     overview = _build_home_overview(request, office=office, assignment=assignment)
 

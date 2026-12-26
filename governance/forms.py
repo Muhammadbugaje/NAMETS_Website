@@ -18,6 +18,13 @@ from django.utils import timezone
 
 from accounts.models import Office, OfficeAssignment, Committee
 from .models import Task, Proposal, NominationIntake, SelectionRecord
+from .visibility import (
+    assignable_offices_qs,
+    assignable_users_qs,
+    can_assign_to_office,
+    can_assign_to_user,
+    can_manage_all,
+)
 
 User = get_user_model()
 
@@ -28,20 +35,10 @@ User = get_user_model()
 
 def _is_high_privilege(user):
     """
-    Wakeel, ICT Head, or superuser — can assign tasks to anyone.
-    Everyone else is scoped to their own office members.
+    Legacy helper retained for callers that imported it. TaskForm now uses
+    the central visibility helpers so assignment scope matches the Work Desk.
     """
-    if not user or not user.is_authenticated:
-        return False
-    if user.is_superuser:
-        return True
-    if user.office_assignments.filter(
-        is_active=True, office__is_protected=True
-    ).exists():
-        return True  # ICT Head
-    return user.office_assignments.filter(
-        is_active=True, office__name__icontains='wakeel'
-    ).exists()  # Wakeel / Wakeelah
+    return can_manage_all(user)
 
 
 # ============================================================
@@ -52,10 +49,15 @@ class TaskForm(forms.ModelForm):
     """
     Create/edit a task.
 
-    Scope rules for `assigned_to`:
-      - Wakeel / ICT / superuser → all active EXCO members
-      - Anyone else             → only members of their own office(s)
-                                  (plus themselves)
+    Assignment choices follow ``governance.visibility`` so the legacy form
+    cannot offer members or offices the Work Desk API would reject:
+
+      - Global managers (superuser / staff / Exco) → every active account
+        and every office.
+      - Active office holders → active members and offices they can manage,
+        including their own office.
+      - Existing assignments stay selectable when editing a task so an
+        unchanged field does not fail validation after a member leaves office.
 
     The view MUST pass `user=request.user`.
     """
@@ -104,36 +106,22 @@ class TaskForm(forms.ModelForm):
             '%Y-%m-%dT%H:%M', '%Y-%m-%d %H:%M',
         ]
 
-        # ---- Scope the assigned_to queryset ----
+        # ---- Scope assignment choices with the central rules ----
         if user:
-            if _is_high_privilege(user):
-                qs = User.objects.filter(
-                    is_active=True,
-                    office_assignments__is_active=True,
-                ).distinct().order_by('first_name', 'last_name')
-            else:
-                office_ids = user.office_assignments.filter(
-                    is_active=True
-                ).values_list('office_id', flat=True)
-                qs = User.objects.filter(
-                    is_active=True,
-                    office_assignments__is_active=True,
-                    office_assignments__office_id__in=office_ids,
-                ).distinct().order_by('first_name', 'last_name')
-
-            # Always allow assigning to self. Avoid combining this distinct
-            # queryset with a plain (non-distinct) one — Django rejects that
-            # combination, and the resulting TypeError broke the task form for
-            # anyone not already in the scoped list (e.g. office-less users).
-            if user.pk and not qs.filter(pk=user.pk).exists():
-                qs = User.objects.filter(
-                    Q(pk__in=qs.order_by().values('pk')) | Q(pk=user.pk)
-                ).order_by('first_name', 'last_name')
-
-            self.fields['assigned_to'].queryset = qs
-
-        # ---- assigned_office — all offices ----
-        self.fields['assigned_office'].queryset = Office.objects.all().order_by('name')
+            users_qs = assignable_users_qs(user)
+            offices_qs = assignable_offices_qs(user)
+            if self.instance and self.instance.pk:
+                if self.instance.assigned_to_id:
+                    users_qs = users_qs | User.objects.filter(
+                        pk=self.instance.assigned_to_id)
+                if self.instance.assigned_office_id:
+                    offices_qs = offices_qs | Office.objects.filter(
+                        pk=self.instance.assigned_office_id)
+            self.fields['assigned_to'].queryset = users_qs.order_by(
+                'first_name', 'last_name')
+            self.fields['assigned_office'].queryset = offices_qs.order_by('name')
+        else:
+            self.fields['assigned_office'].queryset = Office.objects.all().order_by('name')
 
         # ---- Not strictly required — clean() enforces exactly-one ----
         self.fields['assigned_to'].required = False
@@ -157,6 +145,20 @@ class TaskForm(forms.ModelForm):
             raise ValidationError(
                 "Assign the task to a person OR an office — not both."
             )
+
+        if self.user:
+            original = self.instance if self.instance and self.instance.pk else None
+            if assigned_to and (
+                original is None or original.assigned_to_id != assigned_to.pk
+            ) and not can_assign_to_user(self.user, assigned_to):
+                self.add_error(
+                    'assigned_to', "You cannot assign tasks to that member.")
+            if assigned_office and (
+                original is None
+                or original.assigned_office_id != assigned_office.pk
+            ) and not can_assign_to_office(self.user, assigned_office):
+                self.add_error(
+                    'assigned_office', "You cannot assign tasks to that office.")
 
         return cleaned
 

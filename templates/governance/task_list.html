@@ -281,7 +281,7 @@
             <p>Assign, track, and complete work across the EXCO.</p>
         </div>
         <div class="gov-head-actions">
-            {% if perms.governance.add_task %}
+            {% if can_create %}
             <a href="{% url 'governance:task_create' %}" class="hbtn hbtn-gold">
                 <i class="fas fa-plus"></i> New Task
             </a>
@@ -358,7 +358,7 @@
 </div>
 
 <!-- BULK BAR -->
-{% if perms.governance.change_task %}
+{% if can_bulk %}
 <div class="bulk-bar" id="bulkBar">
     <span class="bulk-count" id="bulkCount">0 selected</span>
     <select id="bulkAction">
@@ -366,7 +366,7 @@
         <option value="complete">✅ Mark completed</option>
         <option value="in_progress">🔄 Set to in progress</option>
         <option value="cancel">❌ Cancel</option>
-        {% if perms.governance.delete_task %}
+        {% if can_bulk_delete %}
         <option value="delete">🗑 Delete</option>
         {% endif %}
     </select>
@@ -389,7 +389,7 @@
 <div class="task-list">
     {% for t in tasks %}
     <div class="task-item {% if t.is_overdue %}overdue{% endif %} {% if t.status == 'completed' %}completed{% endif %}">
-        {% if perms.governance.change_task %}
+        {% if t.can_edit or t.can_complete %}
         <input type="checkbox" class="task-check row-select" value="{{ t.pk }}">
         {% endif %}
         <div class="task-body">
@@ -411,7 +411,7 @@
             </div>
         </div>
         <div class="task-actions">
-            {% if t.status != 'completed' %}
+            {% if t.can_complete %}
             <form method="post" action="{% url 'governance:task_mark_complete' t.pk %}" style="display:inline;">
                 {% csrf_token %}
                 <button type="submit" class="task-btn complete" title="Mark complete"
@@ -420,12 +420,12 @@
                 </button>
             </form>
             {% endif %}
-            {% if perms.governance.change_task %}
+            {% if t.can_edit %}
             <a href="{% url 'governance:task_edit' t.pk %}" class="task-btn edit" title="Edit">
                 <i class="fas fa-pen"></i>
             </a>
             {% endif %}
-            {% if perms.governance.delete_task %}
+            {% if t.can_delete %}
             <button type="button" class="task-btn del" title="Delete"
                     onclick="confirmTaskDelete('{{ t.pk }}', '{{ t.title|escapejs }}')">
                 <i class="fas fa-trash"></i>
@@ -438,7 +438,7 @@
         <span class="ic">✅</span>
         <h3>No tasks found</h3>
         <p>{% if query or status_filter or priority_filter %}Try adjusting the filters.{% else %}No tasks have been created yet.{% endif %}</p>
-        {% if perms.governance.add_task %}
+        {% if can_create %}
         <a href="{% url 'governance:task_create' %}" class="hbtn hbtn-gold" style="display:inline-flex;">
             <i class="fas fa-plus"></i> Create the first task
         </a>

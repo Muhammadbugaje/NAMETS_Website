@@ -242,6 +242,8 @@ class Office(models.Model):
     can_manage_all_offices = models.BooleanField(default=False)
 
     def can_manage(self, target_office):
+        if target_office is None:
+            return False
         if self.is_protected:
             return True
         if target_office.is_protected:
@@ -250,8 +252,12 @@ class Office(models.Model):
             return True
         if (
             self.head_of_committee
+            and self.committee_id is not None
             and self.committee_id == target_office.committee_id
         ):
+            return True
+        # Seniority hierarchy: higher rank (more senior) manages lower ranks.
+        if (self.rank or 0) > (target_office.rank or 0):
             return True
         return False
 

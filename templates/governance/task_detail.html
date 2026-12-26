@@ -245,7 +245,7 @@
 
             <!-- Complete section (only if assigned to you and not done) -->
             {% if task.status != 'completed' and task.status != 'cancelled' %}
-                {% if task.assigned_to == request.user or task.assigned_office in request.user.office_assignments.all|slice:":0" or perms.governance.change_task %}
+                {% if can_complete %}
                 <div class="complete-card">
                     <h3><i class="fas fa-check-circle"></i> Ready to finish?</h3>
                     <p>Mark this task complete. Optionally attach a photo or document as proof.</p>
@@ -331,7 +331,7 @@
             <div class="td-card">
                 <h3 class="td-card-title"><i class="fas fa-cogs"></i> Actions</h3>
                 <div class="action-grid">
-                    {% if perms.governance.change_task %}
+                    {% if can_edit %}
                     <a href="{% url 'governance:task_edit' task.pk %}" class="act-btn gold">
                         <i class="fas fa-pen"></i> Edit
                     </a>
@@ -339,7 +339,7 @@
                     <a href="{% url 'governance:task_list' %}" class="act-btn ghost">
                         <i class="fas fa-list"></i> All Tasks
                     </a>
-                    {% if perms.governance.delete_task %}
+                    {% if can_delete %}
                     <button type="button" class="act-btn danger" onclick="confirmDelete()">
                         <i class="fas fa-trash"></i> Delete
                     </button>
@@ -351,9 +351,11 @@
 </div>
 
 <!-- Delete form -->
+{% if can_delete %}
 <form method="post" action="{% url 'governance:task_delete' task.pk %}" id="deleteForm" style="display:none;">
     {% csrf_token %}
 </form>
+{% endif %}
 
 <script>
 function onFileChange(input) {

@@ -112,6 +112,7 @@ MIDDLEWARE = [
     'core.security.TokenApiCsrfMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.ImpersonationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # A-04 K1: CSP (report-only until CSP_ENFORCE), Permissions-Policy, private-page cache rules

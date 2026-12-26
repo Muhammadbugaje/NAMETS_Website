@@ -1,0 +1,199 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Act as user · NAMETS{% endblock %}
+{% block topbar_title %}Act as user{% endblock %}
+
+{% block extra_css %}
+<style>
+.imp-page-head {
+  background: linear-gradient(135deg, #0F3D2E 0%, #1a5a44 100%);
+  border-radius: 22px; padding: 1.6rem 2rem; margin-bottom: 1.25rem;
+  color: #fff; position: relative; overflow: hidden;
+  box-shadow: 0 10px 30px rgba(15,61,46,0.22);
+}
+.imp-page-head::before {
+  content: "\f507"; font-family: "Font Awesome 6 Free"; font-weight: 900;
+  font-size: 6rem; position: absolute; right: 1.5rem; bottom: -1.4rem;
+  opacity: 0.08;
+}
+.imp-page-head .imp-eyebrow {
+  display: inline-block; font-size: 0.62rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.12em;
+  color: #C8A951; background: rgba(200,169,81,0.18);
+  padding: 0.25rem 0.8rem; border-radius: 20px; margin-bottom: 0.5rem;
+}
+.imp-page-head h1 { font-size: 1.45rem; font-weight: 800; margin: 0 0 0.3rem; }
+.imp-page-head p { margin: 0; font-size: 0.88rem; color: rgba(255,255,255,0.8); max-width: 680px; }
+.imp-filters {
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e2e8e4);
+  border-radius: 14px; padding: 1rem 1.15rem; margin-bottom: 1rem;
+  display: grid; grid-template-columns: 2fr repeat(3, 1fr) auto; gap: 0.55rem;
+  align-items: center;
+}
+.imp-filters input, .imp-filters select {
+  width: 100%; padding: 0.55rem 0.8rem; border: 1px solid #d0d9d6;
+  border-radius: 8px; font-size: 0.84rem; font-family: inherit; background: #fff;
+  color: #123;
+}
+.imp-filters input:focus, .imp-filters select:focus {
+  outline: none; border-color: #C8A951; box-shadow: 0 0 0 3px rgba(200,169,81,0.14);
+}
+.imp-filters .imp-search-btn {
+  border: 0; border-radius: 8px; padding: 0.55rem 1.1rem; cursor: pointer;
+  background: #0F3D2E; color: #fff; font-weight: 700; font-size: 0.82rem;
+  white-space: nowrap;
+}
+.imp-filters .imp-clear-link {
+  font-size: 0.78rem; color: #5c6b66; text-decoration: none; justify-self: start;
+}
+.imp-filters .imp-clear-link:hover { color: #0F3D2E; text-decoration: underline; }
+.imp-table-wrap {
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e2e8e4);
+  border-radius: 14px; overflow-x: auto; box-shadow: 0 3px 12px rgba(0,0,0,0.04);
+}
+.imp-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.imp-table th {
+  background: #0F3D2E; color: #fff; text-align: left; padding: 0.72rem 0.95rem;
+  font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 800;
+}
+.imp-table td { padding: 0.75rem 0.95rem; border-bottom: 1px solid rgba(0,0,0,0.05); vertical-align: middle; }
+.imp-table tr:last-child td { border-bottom: 0; }
+.imp-table tr:hover td { background: rgba(200,169,81,0.05); }
+.imp-user-cell { display: flex; align-items: center; gap: 0.7rem; }
+.imp-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #0F3D2E, #2D7D5A); color: #C8A951;
+  font-size: 0.78rem; font-weight: 800; border: 2px solid #C8A951;
+}
+.imp-user-name { font-weight: 700; color: #0F3D2E; }
+.imp-user-email { font-size: 0.72rem; color: #7c8b86; }
+.imp-chip {
+  display: inline-flex; align-items: center; padding: 0.2rem 0.6rem;
+  border-radius: 20px; font-size: 0.66rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: 0.04em;
+  background: #eef4f1; color: #0F3D2E;
+}
+.imp-chip + .imp-chip { margin-left: 0.25rem; margin-top: 0.2rem; }
+.imp-act-form { margin: 0; }
+.imp-act-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  padding: 0.45rem 0.9rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: #C8A951; color: #0F3D2E; font-weight: 800; font-size: 0.76rem;
+  font-family: inherit; white-space: nowrap;
+}
+.imp-act-btn:hover { background: #E0C96E; }
+.imp-count { font-size: 0.8rem; color: #6b7a75; margin: 0 0 0.7rem; }
+.imp-empty { text-align: center; padding: 2.4rem 1rem; color: #6b7a75; }
+.imp-empty i { font-size: 2rem; color: #C8A951; margin-bottom: 0.5rem; display: block; }
+@media (max-width: 860px) {
+  .imp-filters { grid-template-columns: 1fr 1fr; }
+  .imp-filters .imp-search-btn, .imp-filters .imp-clear-link { width: 100%; text-align: center; }
+  .imp-page-head { padding: 1.25rem 1.2rem; }
+}
+</style>
+{% endblock %}
+
+{% block dash_content %}
+<div class="imp-page-head">
+  <span class="imp-eyebrow"><i class="fas fa-user-secret"></i> Administration · Act as user</span>
+  <h1>Act as another user</h1>
+  <p>Sign in as any active member to test or support them. While acting as someone else the workspace is read-only; every start and stop is recorded in the audit log. Use the amber banner at the top to return.</p>
+</div>
+
+<form method="get" action="{% url 'core:impersonate_pick' %}" class="imp-filters" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, email or matric number…" aria-label="Search users">
+  <select name="kind" aria-label="Filter by account kind">
+    <option value="">All kinds</option>
+    {% for value, label in kinds %}
+    <option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <select name="department" aria-label="Filter by department">
+    <option value="">All departments</option>
+    {% for d in departments %}
+    <option value="{{ d.pk }}" {% if department == d.pk|stringformat:"s" %}selected{% endif %}>{{ d.name }}</option>
+    {% endfor %}
+  </select>
+  <select name="office" aria-label="Filter by active office">
+    <option value="">All offices</option>
+    {% for o in offices %}
+    <option value="{{ o.pk }}" {% if office == o.pk|stringformat:"s" %}selected{% endif %}>{{ o.name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="imp-search-btn"><i class="fas fa-search"></i> Filter</button>
+  {% if q or kind or department or office %}
+  <a href="{% url 'core:impersonate_pick' %}" class="imp-clear-link">Clear filters</a>
+  {% endif %}
+</form>
+
+<p class="imp-count" aria-live="polite">{{ total_users }} active user{{ total_users|pluralize }}{% if q or kind or department or office %} match{{ total_users|pluralize:"es," }} your filters{% endif %}.</p>
+
+{% if page.object_list %}
+<div class="imp-table-wrap" role="region" aria-label="Accounts (scrolls sideways)" tabindex="0">
+  <table class="imp-table">
+    <thead>
+      <tr>
+        <th scope="col">Name</th>
+        <th scope="col">Account kind</th>
+        <th scope="col">Department</th>
+        <th scope="col">Active offices</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for u in page.object_list %}
+      <tr>
+        <td>
+          <div class="imp-user-cell">
+            <span class="imp-avatar" aria-hidden="true">{{ u.first_name|slice:":1"|upper }}{{ u.last_name|slice:":1"|upper }}</span>
+            <span>
+              <span class="imp-user-name">{{ u.get_full_name|default:u.email }}</span>
+              <span class="imp-user-email" style="display:block;">{{ u.email }}</span>
+            </span>
+          </div>
+        </td>
+        <td><span class="imp-chip">{{ u.get_kind_display }}</span></td>
+        <td>{{ u.department.name|default:"—" }}</td>
+        <td>
+          {% for a in u.active_assignments %}
+            <span class="imp-chip">{{ a.display_label|default:a.office.name }}</span>
+          {% empty %}
+            <span style="color:#8a9b95;">—</span>
+          {% endfor %}
+        </td>
+        <td>
+          <form method="post" action="{% url 'core:impersonate_start' u.pk %}" class="imp-act-form">
+            {% csrf_token %}
+            <button type="submit" class="imp-act-btn">
+              <i class="fas fa-user-secret"></i> Act as
+            </button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="imp-empty">
+  <i class="fas fa-user-slash"></i>
+  <h3>Nobody matches</h3>
+  <p>Try another name or clear the filters.</p>
+  <a href="{% url 'core:impersonate_pick' %}" class="imp-act-btn" style="text-decoration:none;margin-top:0.4rem;">Clear filters</a>
+</div>
+{% endif %}
+
+{% if is_paginated %}
+<div class="pagination">
+  {% if page.has_previous %}
+  <a href="?page={{ page.previous_page_number }}{% if pages_query %}&{{ pages_query }}{% endif %}">‹</a>
+  {% endif %}
+  <span class="current">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}
+  <a href="?page={{ page.next_page_number }}{% if pages_query %}&{{ pages_query }}{% endif %}">›</a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

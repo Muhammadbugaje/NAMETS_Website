@@ -1,0 +1,36 @@
+{% if request.is_impersonating %}
+<div class="impersonation-banner" id="impersonation-banner" role="status" aria-live="polite">
+  <button type="button"
+          class="imp-tag"
+          aria-label="Toggle impersonation banner"
+          data-impersonation-toggle>
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span class="imp-tag-text">Acting as</span>
+  </button>
+
+  <span class="imp-name">
+    <span class="imp-name-full">{{ request.user.get_full_name|default:request.user.email }}</span>
+    <span class="imp-name-short">{{ request.user.first_name|default:request.user.email }}</span>
+    {% if request.user.kind %}<span class="imp-meta imp-meta-role">· {{ request.user.get_kind_display }}</span>{% endif %}
+    {% if request.user.department %}<span class="imp-meta imp-meta-dept">· {{ request.user.department.name }}</span>{% endif %}
+  </span>
+
+  <div class="imp-actions">
+    <form method="post" action="{% url 'core:impersonate_stop' %}" class="imp-return">
+      {% csrf_token %}
+      <button type="submit" class="impersonation-return">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+        <span class="impersonation-return-text">Return to {{ request.impersonator.get_full_name|default:request.impersonator.email }}</span>
+      </button>
+    </form>
+
+    <button type="button"
+            class="imp-toggle"
+            aria-label="Collapse banner"
+            aria-expanded="true"
+            data-impersonation-toggle>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+    </button>
+  </div>
+</div>
+{% endif %}

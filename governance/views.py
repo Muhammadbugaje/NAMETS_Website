@@ -23,6 +23,9 @@ from .models import (
     NominationIntake, SelectionRecord, OathAcknowledgment,
     HandoverLog, GraduationProfile, SessionDocument
 )
+from .visibility import (
+    can_act, can_delete, can_manage_all, can_see, visible_qs,
+)
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -94,6 +97,8 @@ def _notify(user, notification_type, title, message, admin_link=''):
     Never raises — notification failure should never break a view.
     """
     if not user or not getattr(user, 'is_authenticated', True):
+        return
+    if not getattr(user, 'is_active', True):
         return
     try:
         from namets_notifications.models import Notification
@@ -202,7 +207,7 @@ def governance_dashboard(request):
     can_see_all = _can_view_all_audit(user)
 
     # ---- Tasks ----
-    my_tasks_qs = Task.for_user(user, include_office=True)
+    my_tasks_qs = visible_qs(user)
     open_tasks = my_tasks_qs.filter(status__in=['pending', 'in_progress'])
     overdue_tasks = open_tasks.filter(
         deadline__lt=timezone.now(),
@@ -255,6 +260,7 @@ def governance_dashboard(request):
                          .order_by('deadline', '-priority')[:5]),
         'can_see_all_audit': can_see_all,
         'is_wakeel_or_ict': _is_wakeel_or_ict(user),
+        'can_create': user.has_perm('governance.add_task'),
     })
 
 
@@ -270,14 +276,11 @@ def task_list(request):
         return redirect('dashboards:dashboard')
 
     user = request.user
-    can_see_all = _is_wakeel_or_ict(user)
+    can_see_all = can_manage_all(user)
 
-    if can_see_all:
-        qs = Task.objects.select_related('assigned_to', 'assigned_office', 'assigned_by')
-    else:
-        qs = Task.for_user(user, include_office=True).select_related(
-            'assigned_to', 'assigned_office', 'assigned_by'
-        )
+    qs = visible_qs(user).select_related(
+        'assigned_to', 'assigned_office', 'assigned_by'
+    )
 
     # Filters
     status_filter = request.GET.get('status', '')
@@ -307,6 +310,16 @@ def task_list(request):
     qs = qs.order_by('status', 'deadline', '-priority', '-created_at')
     page = Paginator(qs, 30).get_page(request.GET.get('page'))
 
+    can_change = user.has_perm('governance.change_task')
+    can_remove = user.has_perm('governance.delete_task')
+    for task_row in page:
+        task_row.can_edit = bool(can_change and can_act(user, task_row))
+        task_row.can_complete = bool(
+            task_row.status in ('pending', 'in_progress')
+            and can_act(user, task_row)
+        )
+        task_row.can_delete = bool(can_remove and can_delete(user, task_row))
+
     # Counts for the top stats
     stats = {
         'total': qs.count(),
@@ -328,6 +341,9 @@ def task_list(request):
         'stats': stats,
         'can_see_all': can_see_all,
         'show_overdue_only': request.GET.get('overdue') == '1',
+        'can_create': user.has_perm('governance.add_task'),
+        'can_bulk': can_change,
+        'can_bulk_delete': can_remove,
     })
 
 
@@ -342,18 +358,23 @@ def task_detail(request, pk):
         pk=pk
     )
 
-    # Visibility check
-    if not _is_wakeel_or_ict(request.user):
-        visible = (
-            task.assigned_to_id == request.user.id
-            or task.assigned_office_id in _user_offices(request.user).values_list('id', flat=True)
-            or task.assigned_by_id == request.user.id
-        )
-        if not visible:
-            messages.error(request, "You don't have access to this task.")
-            return redirect('governance:task_list')
+    # Visibility check (central rules)
+    if not can_see(request.user, task):
+        messages.error(request, "You don't have access to this task.")
+        return redirect('governance:task_list')
 
-    return render(request, 'governance/task_detail.html', {'task': task})
+    user = request.user
+    return render(request, 'governance/task_detail.html', {
+        'task': task,
+        'can_edit': bool(user.has_perm('governance.change_task') and can_act(user, task)),
+        'can_complete': bool(
+            task.status in ('pending', 'in_progress')
+            and can_act(user, task)
+        ),
+        'can_delete': bool(
+            user.has_perm('governance.delete_task') and can_delete(user, task)
+        ),
+    })
 
 
 @login_required
@@ -435,6 +456,9 @@ def task_edit(request, pk):
         return redirect('governance:task_list')
 
     task = get_object_or_404(Task, pk=pk)
+    if not can_act(request.user, task):
+        messages.error(request, "You don't have permission to edit this task.")
+        return redirect('governance:task_list')
     from .forms import TaskForm
 
     if request.method == 'POST':
@@ -466,6 +490,9 @@ def task_delete(request, pk):
         return redirect('governance:task_list')
 
     task = get_object_or_404(Task, pk=pk)
+    if not can_delete(request.user, task):
+        messages.error(request, "You don't have permission to delete this task.")
+        return redirect('governance:task_list')
     title = task.title
     task.delete()
     log_audit(request, 'delete', target_model='Task',
@@ -480,13 +507,7 @@ def task_mark_complete(request, pk):
     """Mark a task complete (with optional proof)."""
     task = get_object_or_404(Task, pk=pk)
 
-    can_complete = (
-        task.assigned_to_id == request.user.id
-        or task.assigned_office_id in _user_offices(request.user).values_list('id', flat=True)
-        or _is_wakeel_or_ict(request.user)
-        or request.user.has_perm('governance.change_task')
-    )
-    if not can_complete:
+    if not can_act(request.user, task):
         messages.error(request, "You can't complete this task.")
         return redirect('governance:task_list')
 
@@ -528,39 +549,56 @@ def task_bulk_action(request):
         messages.warning(request, "No tasks selected.")
         return redirect('governance:task_list')
 
-    qs = Task.objects.filter(id__in=ids)
+    user = request.user
+    # Only tasks visible to the actor are in scope.
+    visible = visible_qs(user).filter(id__in=ids)
+    processed = 0
 
     if action == 'complete':
         n = 0
-        for t in qs:
+        for t in visible.select_related('assigned_by'):
+            if not can_act(user, t):
+                continue
             if t.status != 'completed':
-                t.mark_completed(request.user)
+                t.mark_completed(user)
                 # ---- Notification ----
-                if t.assigned_by and t.assigned_by_id != request.user.id:
+                if t.assigned_by and t.assigned_by_id != user.id:
                     _notify(
                         t.assigned_by,
                         'task',
                         f"Task completed: {t.title}",
-                        f"Marked complete by {request.user.get_full_name() or request.user.email}.",
+                        f"Marked complete by {user.get_full_name() or user.email}.",
                         reverse('governance:task_detail', args=[t.pk]),
                     )
                 n += 1
+        processed = n
         messages.success(request, f"✅ {n} task(s) completed.")
     elif action == 'in_progress':
-        n = qs.update(status='in_progress', updated_at=timezone.now())
-        messages.success(request, f"{n} task(s) set to In Progress.")
+        targets = [t for t in visible if can_act(user, t)]
+        for t in targets:
+            t.status = 'in_progress'
+            t.save(update_fields=['status', 'updated_at'])
+        processed = len(targets)
+        messages.success(request, f"{processed} task(s) set to In Progress.")
     elif action == 'cancel':
-        n = qs.update(status='cancelled', updated_at=timezone.now())
-        messages.success(request, f"{n} task(s) cancelled.")
-    elif action == 'delete' and request.user.has_perm('governance.delete_task'):
-        n, _ = qs.delete()
-        messages.success(request, f"🗑️ {n} task(s) deleted.")
+        targets = [t for t in visible if can_act(user, t)]
+        for t in targets:
+            t.status = 'cancelled'
+            t.save(update_fields=['status', 'updated_at'])
+        processed = len(targets)
+        messages.success(request, f"{processed} task(s) cancelled.")
+    elif action == 'delete' and user.has_perm('governance.delete_task'):
+        targets = [t for t in visible if can_delete(user, t)]
+        for t in targets:
+            t.delete()
+        processed = len(targets)
+        messages.success(request, f"🗑️ {processed} task(s) deleted.")
     else:
         messages.error(request, "Invalid action.")
         return redirect('governance:task_list')
 
     log_audit(request, 'update', target_model='Task', object_repr=f'Bulk {action}',
-              changes={'count': len(ids)})
+              changes={'count': processed})
     return redirect('governance:task_list')
 
 # ============================================================

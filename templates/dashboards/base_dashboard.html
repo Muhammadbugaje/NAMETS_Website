@@ -55,6 +55,7 @@
   <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"></noscript>
 
   <link rel="stylesheet" href="{% static 'css/dashboard-shell.css' %}">
+  <link rel="stylesheet" href="{% static 'css/impersonation.css' %}">
 
   <link rel="stylesheet" href="{% static 'css/exco-workspace.css' %}">
   <script src="{% static 'js/exco-core.js' %}" defer></script>
@@ -63,7 +64,8 @@
   <script src="{% static 'js/exco-workspace.js' %}" defer></script>
   {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body class="{% if request.is_impersonating %}impersonating{% endif %}">
+{% include 'core/_impersonation_banner.html' %}
 <div id="dashProgress" aria-hidden="true"></div>
 
 <div class="dash-app">
@@ -635,6 +637,24 @@
         </li>
 
         <li class="nav-divider"></li>
+        {% if request.is_impersonating %}
+        <li>
+          <div class="sidebar-imp-note">
+            <i class="fas fa-user-secret" aria-hidden="true"></i>
+            <span><strong>Impersonating</strong><br>{{ request.user.get_full_name|default:request.user.email }}</span>
+          </div>
+        </li>
+        <li>
+          <form method="post" action="{% url 'core:impersonate_stop' %}" class="sidebar-imp-form">
+            {% csrf_token %}
+            <button type="submit" class="sidebar-imp-btn">
+              <i class="fas fa-undo"></i> Return to my account
+            </button>
+          </form>
+        </li>
+        {% elif request.user.is_superuser %}
+        <li><a href="{% url 'core:impersonate_pick' %}"><i class="fas fa-user-secret"></i> Act as another user</a></li>
+        {% endif %}
         <li><a href="{% url 'accounts:profile_update' %}" class="{% if request.path == '/accounts/profile/' %}active{% endif %}"><i class="fas fa-user-circle"></i> Profile</a></li>
         <li><a href="{% url 'accounts:logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
       </ul>
@@ -689,6 +709,22 @@
           <i class="fas fa-envelope"></i>
           <span class="dash-bell-badge" id="msgBadge" style="display:none;">0</span>
         </a>
+
+        {% if request.is_impersonating %}
+        <form method="post" action="{% url 'core:impersonate_stop' %}" class="dash-imp-form">
+          {% csrf_token %}
+          <button type="submit" class="dash-imp-stop" title="Return to your own account">
+            <span>
+              <span class="dash-imp-eyebrow">Impersonating</span>
+              Return to my account
+            </span>
+          </button>
+        </form>
+        {% elif request.user.is_superuser %}
+        <a href="{% url 'core:impersonate_pick' %}" class="dash-imp-link">
+          <i class="fas fa-user-secret"></i> Act as another user
+        </a>
+        {% endif %}
 
         <div class="dash-user" title="{{ request.user.get_full_name|default:request.user.username }}">
           <span class="dash-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
@@ -788,6 +824,7 @@
 <script src="{% static 'js/dashboard-shell.js' %}"></script>
 
 <script src="{% static 'js/dashboard-pjax.js' %}"></script>
+<script src="{% static 'js/impersonation.js' %}"></script>
 {% block extra_js %}{% endblock %}
   {% include 'dashboards/includes/exco_guide_dock.html' %}
 </body>

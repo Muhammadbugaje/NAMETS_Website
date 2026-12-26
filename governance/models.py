@@ -273,14 +273,20 @@ class Task(models.Model):
 
     @classmethod
     def for_user(cls, user, include_office=True):
-        """Return tasks assigned to this user (direct + optionally office-wide)."""
-        q = models.Q(assigned_to=user)
+        """Return tasks visible to this user under the central rules."""
+        from .visibility import can_manage_all, is_active_user, visible_qs
+
         if include_office:
-            office_ids = user.office_assignments.filter(
-                is_active=True
-            ).values_list('office_id', flat=True)
-            q |= models.Q(assigned_office_id__in=office_ids)
-        return cls.objects.filter(q).distinct()
+            return visible_qs(user, cls.objects.all())
+        if not is_active_user(user):
+            return cls.objects.none()
+        if can_manage_all(user):
+            return cls.objects.all()
+        return cls.objects.filter(
+            models.Q(assigned_to=user)
+            | models.Q(assigned_by=user)
+            | models.Q(completed_by=user)
+        ).distinct()
 
 
 # ============================================================

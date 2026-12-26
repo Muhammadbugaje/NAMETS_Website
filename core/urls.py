@@ -2,6 +2,7 @@ from django.urls import path
 from django.views.generic import RedirectView
 from . import views
 from . import views_hero
+from . import impersonation_views
 
 app_name = 'core'
 
@@ -24,4 +25,10 @@ urlpatterns = [
     path('admin/hero-slides/<int:pk>/toggle/', views_hero.hero_slide_toggle, name='hero_slide_toggle'),
     path('terms/', views.terms, name='terms'),
     path('privacy/', views.privacy, name='privacy'),
+    # ============================================================
+    # SUPERUSER IMPERSONATION
+    # ============================================================
+    path('impersonate/', impersonation_views.pick_user, name='impersonate_pick'),
+    path('impersonate/<int:pk>/start/', impersonation_views.start, name='impersonate_start'),
+    path('impersonate/stop/', impersonation_views.stop, name='impersonate_stop'),
 ]

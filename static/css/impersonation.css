@@ -1,0 +1,225 @@
+/* Superuser impersonation banner + account-menu affordances.
+   Adapted from the NBTE reference with self-contained fallback values so the
+   banner renders correctly regardless of which design tokens load. */
+:root {
+  --imp-amber-500: #F59E0B;
+  --imp-amber-ink: #3B2600;
+  --imp-white: #ffffff;
+  --imp-radius-pill: 999px;
+  --imp-radius-round: 999px;
+  --imp-fs-xs: 0.75rem;
+  --imp-fw-medium: 500;
+  --imp-fw-semibold: 600;
+  --imp-fw-bold: 700;
+  --imp-dur: 0.2s;
+  --imp-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.impersonation-banner {
+  position: relative;
+  z-index: 4000;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  overflow: hidden;
+  border-block-end: 1px solid rgba(0, 0, 0, 0.12);
+  background: var(--imp-amber-500);
+  color: var(--imp-amber-ink);
+  font-family: "Inter", "DM Sans", system-ui, -apple-system, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: var(--imp-fw-medium);
+  line-height: 1.2;
+  text-align: left;
+}
+.impersonation-banner * { box-sizing: border-box; }
+.impersonation-banner button {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: background-color var(--imp-dur) var(--imp-ease), color var(--imp-dur) var(--imp-ease);
+}
+.impersonation-banner .imp-tag {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--imp-radius-pill);
+  background: rgba(255, 255, 255, 0.42);
+  color: inherit;
+  font-size: 0.65625rem;
+  font-weight: var(--imp-fw-bold);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.impersonation-banner .imp-tag:hover { background: rgba(255, 255, 255, 0.6); }
+.impersonation-banner .imp-name {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.impersonation-banner .imp-name-full { font-weight: var(--imp-fw-semibold); }
+.impersonation-banner .imp-name-short { display: none; }
+.impersonation-banner .imp-meta {
+  color: var(--imp-amber-ink);
+  opacity: 0.75;
+  font-size: var(--imp-fs-xs);
+}
+.impersonation-banner .imp-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+.impersonation-banner .imp-return { margin: 0; }
+.impersonation-banner .impersonation-return {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--imp-radius-pill);
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--imp-amber-ink);
+  font-size: var(--imp-fs-xs);
+  font-weight: var(--imp-fw-semibold);
+  white-space: nowrap;
+}
+.impersonation-banner .impersonation-return:hover { background: var(--imp-white); }
+.impersonation-banner .imp-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--imp-radius-round);
+  background: rgba(255, 255, 255, 0.42);
+  color: var(--imp-amber-ink);
+}
+.impersonation-banner .imp-toggle:hover { background: rgba(255, 255, 255, 0.6); }
+.impersonation-banner .imp-toggle svg {
+  transform: rotate(180deg);
+  transition: transform var(--imp-dur) var(--imp-ease);
+}
+.impersonation-banner.is-collapsed { gap: 6px; padding: 4px 10px; font-size: var(--imp-fs-xs); }
+.impersonation-banner.is-collapsed .imp-tag { gap: 0; padding: 3px 6px; font-size: 0; }
+.impersonation-banner.is-collapsed .imp-name-full,
+.impersonation-banner.is-collapsed .imp-meta,
+.impersonation-banner.is-collapsed .impersonation-return-text { display: none; }
+.impersonation-banner.is-collapsed .imp-name-short { display: inline; font-weight: var(--imp-fw-semibold); }
+.impersonation-banner.is-collapsed .impersonation-return {
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: var(--imp-radius-round);
+}
+.impersonation-banner.is-collapsed .imp-toggle svg { transform: rotate(0deg); }
+
+@media (max-width: 719px) {
+  .impersonation-banner { gap: 6px; padding: 5px 10px; font-size: var(--imp-fs-xs); }
+  .impersonation-banner .imp-meta-dept { display: none; }
+}
+@media (max-width: 359px) {
+  .impersonation-banner .imp-meta-role,
+  .impersonation-banner .imp-tag-text { display: none; }
+}
+
+/* Header / drawer entries on the public shell */
+.dj-actas-link,
+.dj-actas-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(15, 61, 46, 0.08);
+  color: #0F3D2E;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dj-actas-link:hover,
+.dj-actas-btn:hover { background: rgba(15, 61, 46, 0.16); }
+html[data-theme="dark"] .dj-actas-link,
+html[data-theme="dark"] .dj-actas-btn { background: rgba(255, 255, 255, 0.12); color: #e8f1eb; }
+.dj-actas-form { display: inline-flex; margin: 0; }
+
+/* Dashboard sidebar + topbar entries */
+.dash-imp-form { display: inline-flex; margin: 0; }
+.dash-imp-link,
+.dash-imp-stop {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid rgba(15, 61, 46, 0.14);
+  border-radius: 999px;
+  background: rgba(200, 169, 81, 0.14);
+  color: inherit;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.dash-imp-link:hover,
+.dash-imp-stop:hover { background: rgba(200, 169, 81, 0.28); }
+.dash-imp-eyebrow {
+  display: block;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.sidebar-imp-form { margin: 0; }
+.sidebar-imp-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sidebar-imp-btn:hover { background: rgba(200, 169, 81, 0.14); }
+.sidebar-imp-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 14px 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.14);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+@media (max-width: 860px) {
+  .dash-topbar-right .dash-imp-link,
+  .dash-topbar-right .dash-imp-stop { display: none; }
+}
