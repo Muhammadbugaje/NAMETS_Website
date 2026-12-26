@@ -1530,6 +1530,7 @@
     var memoId = root.getAttribute('data-memo-id');
     var state = { memo: null, loading: true, busy: '' };
     var feedback = q('[data-memo-feedback]', root);
+    var initialMarkup = wrap.innerHTML;
 
     function notice(text, tone) {
       if (!feedback) return;
@@ -1567,14 +1568,14 @@
           esc(XW.fmtSize(a.size)) + '</span></a>';
       }).join('');
       var external = (m.external_recipients || []).map(function (r) {
-        return '<div class="xw-external-row"><strong>' + esc(r.organisation || '') + '</strong><span>' +
+        return '<div class="xw-external-row xw-external-view"><strong>' + esc(r.organisation || '') + '</strong><span>' +
           esc(r.name || '') + (r.email ? ' · ' + esc(r.email) : '') + '</span><span class="xw-muted">' +
           esc(r.address || '') + '</span></div>';
       }).join('');
-      body.innerHTML = '<article class="xw-card"><div class="xw-memo-body">' +
-        esc(m.body || '').replace(/\n/g, '<br>') + '</div>' +
+      body.innerHTML = '<article class="xw-card xw-memo-card-body"><div class="xw-memo-body">' +
+        esc(m.body || '') + '</div>' +
         (atts ? '<div class="xw-attach-list"><h3 class="xw-panel-title">' + icon('fa-paperclip') + ' Attachments</h3>' + atts + '</div>' : '') +
-        (external ? '<div class="xw-attach-list"><h3 class="xw-panel-title">' + icon('fa-globe') + ' External recipients</h3>' + external + '</div>' : '') +
+        (external ? '<div class="xw-attach-list xw-external-list"><h3 class="xw-panel-title">' + icon('fa-globe') + ' External recipients</h3>' + external + '</div>' : '') +
         '</article>';
     }
     function renderMeta(m) {
@@ -1589,6 +1590,7 @@
         ['Read', String(m.read_count || 0)],
         ['Acknowledged', String(m.acknowledged_count || 0)]
       ];
+      meta.classList.add('xw-meta-rows');
       meta.innerHTML = rows.map(function (r) {
         return '<div class="xw-meta-row"><span>' + esc(r[0]) + '</span><strong>' + esc(r[1]) + '</strong></div>';
       }).join('');
@@ -1635,8 +1637,11 @@
           '<button type="button" class="xw-btn subtle" data-memo-decision="returned">' + icon('fa-rotate-left') + ' Return for revision</button>' +
           '<button type="button" class="xw-btn danger" data-memo-decision="rejected">' + icon('fa-times') + ' Reject</button></div></div>';
       }
-      box.innerHTML = '<div class="xw-card"><h3 class="xw-panel-title">' + icon('fa-signature') + ' Sign-off trail</h3>' +
-        (rolesHtml || '<p class="xw-muted">No signatories required for this memo.</p>') +
+      var signOff = rolesHtml
+        ? '<div class="xw-signoff-list">' + rolesHtml + '</div>'
+        : '<p class="xw-muted small xw-signoff-none">No signatories required for this memo.</p>';
+      box.innerHTML = '<div class="xw-card xw-signoff-card"><h3 class="xw-panel-title">' + icon('fa-signature') + ' Sign-off trail</h3>' +
+        signOff +
         (timeline ? '<div class="xw-timeline">' + timeline + '</div>' : '') + '</div>' + decisionBox;
     }
     function renderActions(m) {
@@ -1670,10 +1675,11 @@
         }
       }).catch(function (err) {
         if (!state.memo) {
-          wrap.innerHTML = '<div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
+          wrap.classList.add('is-error');
+          wrap.innerHTML = '<div class="xw-card xw-memo-error-card"><div class="xw-empty"><span class="ico">' + icon('fa-triangle-exclamation') +
             '</span><strong>Memo could not load</strong><span>' + esc(XW.friendlyErrorText(err)) +
             '</span><button type="button" class="xw-btn subtle small" data-memo-detail-retry>' +
-            icon('fa-rotate-right') + ' Try again</button></div>';
+            icon('fa-rotate-right') + ' Try again</button></div></div>';
         }
         if (!silent) XW.errorModal(err, { title: 'Memo could not load' });
       });
@@ -1737,7 +1743,8 @@
     }
     root.addEventListener('click', function (e) {
       if (e.target.closest('[data-memo-detail-retry]')) {
-        wrap.innerHTML = skeleton(4);
+        wrap.classList.remove('is-error');
+        wrap.innerHTML = initialMarkup;
         load(false);
         return;
       }

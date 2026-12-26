@@ -170,10 +170,19 @@
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var next = doc.querySelector('.dash-content');
         if (!next) throw new Error('That page returned an unexpected response.');
-        var nextAlerts = doc.querySelector('.namets-inline-alerts');
-        var oldAlerts = document.querySelector('.namets-inline-alerts');
-        if (oldAlerts && nextAlerts) oldAlerts.replaceWith(nextAlerts);
-        else if (nextAlerts) content.before(nextAlerts);
+        var nextFlash = doc.querySelector('[data-namets-flash-layer]');
+        var oldFlash = document.querySelector('[data-namets-flash-layer]');
+        var hasNewFlash = !!(nextFlash && nextFlash.querySelector('[data-namets-flash-toast], [data-namets-flash-modal]'));
+        if (hasNewFlash && oldFlash) {
+          oldFlash.replaceWith(nextFlash);
+          if (window.NametsFlash) window.NametsFlash.init(nextFlash);
+        } else if (hasNewFlash) {
+          content.before(nextFlash);
+          if (window.NametsFlash) window.NametsFlash.init(nextFlash);
+        } else if (oldFlash) {
+          // Drop stale toasts from the previous page when the next page has none.
+          oldFlash.querySelectorAll('[data-namets-flash-toast], .namets-inline-alerts').forEach(function (el) { el.remove(); });
+        }
         content.innerHTML = next.innerHTML;
         if (doc.title) document.title = doc.title;
         var nextTitle = doc.querySelector('.dash-topbar-title strong');

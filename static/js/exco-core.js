@@ -323,22 +323,35 @@
 
   function toast(message, type) {
     type = type || 'info';
+    if (type === 'error' || type === 'danger') {
+      return errorModal({ friendly: String(message || 'Something went wrong.') });
+    }
     if (!toastsEl || !document.body.contains(toastsEl)) {
       toastsEl = document.createElement('div');
       toastsEl.id = 'xwToasts';
+      toastsEl.setAttribute('aria-live', 'polite');
       document.body.appendChild(toastsEl);
     }
     var icons = { success: 'fa-circle-check', error: 'fa-circle-exclamation', warn: 'fa-triangle-exclamation', info: 'fa-circle-info' };
     var el = document.createElement('div');
     el.className = 'xw-toast ' + type;
     el.setAttribute('role', 'status');
-    el.innerHTML = '<i class="fas ' + (icons[type] || icons.info) + '"></i><span></span>';
+    el.innerHTML = '<i class="fas ' + (icons[type] || icons.info) + '" aria-hidden="true"></i><span></span>' +
+      '<button type="button" class="xw-toast-x" aria-label="Dismiss"><i class="fas fa-times" aria-hidden="true"></i></button>';
     el.querySelector('span').textContent = String(message || '');
     toastsEl.appendChild(el);
-    setTimeout(function () {
-      el.style.opacity = '0'; el.style.transform = 'translateY(6px)';
+    var dismissed = false;
+    function dismiss() {
+      if (dismissed) return;
+      dismissed = true;
+      el.style.opacity = '0'; el.style.transform = 'translateX(12px)';
       setTimeout(function () { el.remove(); }, 220);
-    }, Math.max(3200, Math.min(6500, String(message || '').length * 55)));
+    }
+    var timer = setTimeout(dismiss, 7000);
+    el.querySelector('.xw-toast-x').addEventListener('click', function () {
+      clearTimeout(timer);
+      dismiss();
+    });
   }
   var activeErrorModal = null;
   var lastErrorAt = 0;
@@ -355,7 +368,7 @@
     if (activeErrorModal) {
       try { activeErrorModal.handle.close(); } catch (e) {}
     }
-    var dismissMs = opts.autoDismiss === undefined ? 6000 : Number(opts.autoDismiss || 0);
+    var dismissMs = opts.autoDismiss === undefined ? 7000 : Number(opts.autoDismiss || 0);
     var detailsHtml = details.length
       ? '<ul class="xw-error-details">' + details.map(function (d) { return '<li>' + esc(d) + '</li>'; }).join('') + '</ul>'
       : '';

@@ -1,86 +1,6 @@
 
   (function() {
     // ============================================================
-    // INLINE ALERTS — show once per session, auto-dismiss in 4s
-    // ============================================================
-    const ALERTS_STORAGE_KEY = 'namets_shown_alerts_v1';
-    const ALERT_LIFETIME_MS = 4000;
-    const MAX_REMEMBERED = 100;
-
-    // Load fingerprints we've already shown this session
-    let shownFingerprints = [];
-    try {
-      shownFingerprints = JSON.parse(sessionStorage.getItem(ALERTS_STORAGE_KEY) || '[]');
-      if (!Array.isArray(shownFingerprints)) shownFingerprints = [];
-    } catch (e) {
-      shownFingerprints = [];
-    }
-
-    function rememberFingerprint(fp) {
-      if (!fp) return;
-      shownFingerprints.push(fp);
-      // Keep only the last N to avoid unbounded growth
-      if (shownFingerprints.length > MAX_REMEMBERED) {
-        shownFingerprints = shownFingerprints.slice(-MAX_REMEMBERED);
-      }
-      try {
-        sessionStorage.setItem(ALERTS_STORAGE_KEY, JSON.stringify(shownFingerprints));
-      } catch (e) { /* quota errors — ignore */ }
-    }
-
-    function fingerprintFor(el) {
-      // Prefer explicit data-fp from server; fall back to building one
-      let fp = el.getAttribute('data-fp');
-      if (fp) return fp.trim();
-
-      const text = (el.querySelector('.namets-alert-text')?.textContent || '').trim();
-      const tagClass = Array.from(el.classList).find(
-        c => c.startsWith('namets-alert-') && c !== 'namets-alert-close'
-      ) || 'namets-alert-info';
-      return tagClass + '::' + text.slice(0, 200);
-    }
-
-    function fadeOutAlert(el) {
-      if (!el || el.dataset.fading === '1') return;
-      el.dataset.fading = '1';
-      el.style.transition = 'opacity 0.35s, transform 0.35s, max-height 0.35s, margin 0.35s, padding 0.35s';
-      el.style.opacity = '0';
-      el.style.transform = 'translateY(-6px)';
-      el.style.maxHeight = '0';
-      el.style.marginTop = '0';
-      el.style.marginBottom = '0';
-      el.style.paddingTop = '0';
-      el.style.paddingBottom = '0';
-      setTimeout(() => el.remove(), 400);
-    }
-
-    function handleAlert(el) {
-      const fp = fingerprintFor(el);
-
-      // Already shown in this session? Remove immediately, no flash
-      if (shownFingerprints.includes(fp)) {
-        el.remove();
-        return;
-      }
-
-      // Mark as shown and start the 4-second dismiss timer
-      rememberFingerprint(fp);
-      setTimeout(() => fadeOutAlert(el), ALERT_LIFETIME_MS);
-    }
-
-    // Process server-rendered alerts on load
-    document.querySelectorAll('.namets-alert').forEach(handleAlert);
-
-    // Click anywhere on the banner dismisses it (bigger hit target than just the ✕)
-    document.addEventListener('click', function(e) {
-      const alertEl = e.target.closest('.namets-alert');
-      if (!alertEl) return;
-      // Ignore if user clicked a link inside (future-proofing)
-      if (e.target.closest('a')) return;
-      fadeOutAlert(alertEl);
-    });
-
-    // ============================================================
     // GLOBAL CONFIRM MODAL
     // ============================================================
     const cModal   = document.getElementById('nametsConfirmModal');
@@ -113,44 +33,38 @@
     // ============================================================
     window.NAMETS = window.NAMETS || {};
 
-    // NAMETS.notify('Saved!', 'success') — inline banner, once, 4s lifetime
+    // NAMETS.notify('Saved!', 'success') — shared top-right toast (7s) or
+    // modal popup for errors; powered by impersonation.js when available.
     window.NAMETS.notify = function(text, type) {
-      let container = document.querySelector('.namets-inline-alerts');
+      if (window.NametsFlash && typeof window.NametsFlash.notify === 'function') {
+        return window.NametsFlash.notify(text, type);
+      }
+      const tag = String(type || 'info').split(' ')[0];
+      let container = document.querySelector('[data-namets-flash-toasts]');
       if (!container) {
         container = document.createElement('div');
         container.className = 'namets-inline-alerts';
-        const content = document.querySelector('.dash-content');
-        if (content && content.parentNode) {
-          content.parentNode.insertBefore(container, content);
-        } else {
-          document.body.prepend(container);
-        }
+        container.setAttribute('data-namets-flash-toasts', '');
+        document.body.appendChild(container);
       }
-
-      const tag = (type || 'info').split(' ')[0];
-      const fp = tag + '::' + String(text).slice(0, 200);
-
-      // If we've already shown this exact message this session, skip silently
-      if (shownFingerprints.includes(fp)) return;
-
       const el = document.createElement('div');
       el.className = 'namets-alert namets-alert-' + tag;
-      el.setAttribute('data-fp', fp);
-      el.setAttribute('role', 'alert');
+      el.setAttribute('role', 'status');
       el.innerHTML =
-        '<div class="namets-alert-icon">' +
+        '<div class="namets-alert-icon" aria-hidden="true">' +
           (tag === 'success' ? '<i class="fas fa-check-circle"></i>' :
            tag === 'error'   ? '<i class="fas fa-times-circle"></i>' :
            tag === 'warning' ? '<i class="fas fa-exclamation-triangle"></i>' :
                                '<i class="fas fa-info-circle"></i>') +
         '</div>' +
         '<div class="namets-alert-text"></div>' +
-        '<button type="button" class="namets-alert-close" aria-label="Dismiss"><i class="fas fa-times"></i></button>';
-
+        '<button type="button" class="namets-alert-close" data-namets-flash-dismiss aria-label="Dismiss"><i class="fas fa-times"></i></button>';
       el.querySelector('.namets-alert-text').textContent = text;
       container.appendChild(el);
-
-      handleAlert(el);
+      setTimeout(function () {
+        el.classList.add('is-leaving');
+        setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+      }, 7000);
     };
 
     // NAMETS.confirm({ title, message, danger, ... })

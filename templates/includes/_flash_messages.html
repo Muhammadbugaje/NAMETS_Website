@@ -1,0 +1,37 @@
+{% load static %}
+<div class="namets-flash-layer" data-namets-flash-layer>
+  {% if messages %}
+    {% for message in messages %}
+      {% if 'error' in message.tags or 'danger' in message.tags %}
+      <div class="namets-flash-modal" data-namets-flash-modal role="alertdialog" aria-modal="true" aria-label="Error" hidden>
+        <div class="namets-flash-modal-card">
+          <div class="namets-flash-modal-icon" aria-hidden="true"><i class="fas fa-times-circle"></i></div>
+          <h3>Something needs your attention</h3>
+          <p class="namets-flash-modal-text">{{ message }}</p>
+          <button type="button" class="namets-btn namets-btn-primary" data-namets-flash-close>OK</button>
+        </div>
+      </div>
+      {% endif %}
+    {% endfor %}
+    <div class="namets-inline-alerts" data-namets-flash-toasts aria-live="polite">
+      {% for message in messages %}
+        {% if 'error' not in message.tags and 'danger' not in message.tags %}
+        {% with tag=message.tags|default:'info' %}
+        <div class="namets-alert namets-alert-{{ tag|cut:' ' }}" role="status" data-namets-flash-toast>
+          <div class="namets-alert-icon" aria-hidden="true">
+            {% if 'success' in tag %}<i class="fas fa-check-circle"></i>
+            {% elif 'warning' in tag %}<i class="fas fa-exclamation-triangle"></i>
+            {% else %}<i class="fas fa-info-circle"></i>
+            {% endif %}
+          </div>
+          <div class="namets-alert-text">{{ message }}</div>
+          <button type="button" class="namets-alert-close" data-namets-flash-dismiss aria-label="Dismiss">
+            <i class="fas fa-times"></i>
+          </button>
+        </div>
+        {% endwith %}
+        {% endif %}
+      {% endfor %}
+    </div>
+  {% endif %}
+</div>

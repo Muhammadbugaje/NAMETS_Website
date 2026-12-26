@@ -637,26 +637,13 @@
         </li>
 
         <li class="nav-divider"></li>
-        {% if request.is_impersonating %}
+        <li><a href="{% url 'accounts:profile_update' %}" class="{% if request.path == '/accounts/profile/' %}active{% endif %}"><i class="fas fa-user-circle"></i> Profile</a></li>
         <li>
-          <div class="sidebar-imp-note">
-            <i class="fas fa-user-secret" aria-hidden="true"></i>
-            <span><strong>Impersonating</strong><br>{{ request.user.get_full_name|default:request.user.email }}</span>
-          </div>
-        </li>
-        <li>
-          <form method="post" action="{% url 'core:impersonate_stop' %}" class="sidebar-imp-form">
+          <form method="post" action="{% url 'accounts:logout' %}" class="sidebar-logout-form">
             {% csrf_token %}
-            <button type="submit" class="sidebar-imp-btn">
-              <i class="fas fa-undo"></i> Return to my account
-            </button>
+            <button type="submit" class="sidebar-logout-btn"><i class="fas fa-sign-out-alt"></i> Logout</button>
           </form>
         </li>
-        {% elif request.user.is_superuser %}
-        <li><a href="{% url 'core:impersonate_pick' %}"><i class="fas fa-user-secret"></i> Act as another user</a></li>
-        {% endif %}
-        <li><a href="{% url 'accounts:profile_update' %}" class="{% if request.path == '/accounts/profile/' %}active{% endif %}"><i class="fas fa-user-circle"></i> Profile</a></li>
-        <li><a href="{% url 'accounts:logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
       </ul>
     </nav>
 
@@ -710,63 +697,33 @@
           <span class="dash-bell-badge" id="msgBadge" style="display:none;">0</span>
         </a>
 
-        {% if request.is_impersonating %}
-        <form method="post" action="{% url 'core:impersonate_stop' %}" class="dash-imp-form">
-          {% csrf_token %}
-          <button type="submit" class="dash-imp-stop" title="Return to your own account">
-            <span>
-              <span class="dash-imp-eyebrow">Impersonating</span>
-              Return to my account
+        {% if request.user.is_authenticated %}
+        <div class="namets-profile-menu dash-profile-menu" data-profile-menu>
+          <button type="button" class="dash-account-btn" data-profile-toggle
+                  aria-haspopup="menu" aria-expanded="false" aria-controls="dashProfileMenu"
+                  title="{{ request.user.get_full_name|default:request.user.username }}">
+            <span class="dash-account-txt">
+              <span class="dash-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
+              <span class="dash-user-role">
+                {% if assignment %}
+                  {{ assignment.display_label|default:assignment.office.name }}
+                {% else %}
+                  Member
+                {% endif %}
+              </span>
             </span>
+            <span class="dash-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}{% else %}{% firstof request.user.username request.user.email "NA" as profile_initials %}{{ profile_initials|slice:":2"|upper }}{% endif %}</span>
+            <i class="fas fa-chevron-down dash-account-chev" aria-hidden="true"></i>
           </button>
-        </form>
-        {% elif request.user.is_superuser %}
-        <a href="{% url 'core:impersonate_pick' %}" class="dash-imp-link">
-          <i class="fas fa-user-secret"></i> Act as another user
-        </a>
-        {% endif %}
-
-        <div class="dash-user" title="{{ request.user.get_full_name|default:request.user.username }}">
-          <span class="dash-user-name">{{ request.user.get_full_name|default:request.user.username }}</span>
-          <span class="dash-user-role">
-            {% if assignment %}
-              {{ assignment.display_label|default:assignment.office.name }}
-            {% else %}
-              Member
-            {% endif %}
-          </span>
-          <div class="dash-avatar">
-            {{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}
-          </div>
+          {% include 'includes/_profile_menu_popup.html' with pop_id='dashProfileMenu' pop_class='dj-account-pop dash-account-pop' %}
         </div>
+        {% else %}
+        <a href="/app/login" class="dash-bell" title="Sign in" aria-label="Sign in"><i class="fas fa-right-to-bracket"></i></a>
+        {% endif %}
       </div>
     </header>
 
-    {# ============ INLINE ALERTS ============ #}
-    {# Each alert carries a data-fingerprint so JS can ensure it only shows once per session. #}
-    {% if messages %}
-    <div class="namets-inline-alerts">
-        {% for message in messages %}
-        {% with tag=message.tags|default:'info' %}
-        <div class="namets-alert namets-alert-{{ tag|cut:' ' }}"
-             data-fp="{{ tag|cut:' ' }}::{{ message|escapejs }}"
-             role="alert">
-            <div class="namets-alert-icon">
-                {% if 'success' in tag %}<i class="fas fa-check-circle"></i>
-                {% elif 'error' in tag %}<i class="fas fa-times-circle"></i>
-                {% elif 'warning' in tag %}<i class="fas fa-exclamation-triangle"></i>
-                {% else %}<i class="fas fa-info-circle"></i>
-                {% endif %}
-            </div>
-            <div class="namets-alert-text">{{ message }}</div>
-            <button type="button" class="namets-alert-close" aria-label="Dismiss">
-                <i class="fas fa-times"></i>
-            </button>
-        </div>
-        {% endwith %}
-        {% endfor %}
-    </div>
-    {% endif %}
+    {% include 'includes/_flash_messages.html' %}
 
     <!-- ====== PAGE CONTENT ====== -->
     <div class="dash-content">

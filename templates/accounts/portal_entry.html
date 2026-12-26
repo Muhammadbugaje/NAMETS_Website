@@ -5,16 +5,6 @@
     <h2>🔐 Welcome Back</h2>
     <p class="sub">Enter your credentials to access the NAMETS platform.</p>
 
-    {% if messages %}
-        <div class="messages">
-            {% for message in messages %}
-                <div class="{% if message.tags == 'error' %}error{% else %}success{% endif %}">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
     <form method="post" id="loginForm">
         {% csrf_token %}
         <div class="form-group">

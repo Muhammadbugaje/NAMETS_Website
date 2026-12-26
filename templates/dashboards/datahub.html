@@ -28,12 +28,6 @@
     <p>Export whole categories of NAMETS data as one ZIP archive — or import an archive with a full preview before anything changes. Super administrators only.</p>
   </div>
 
-  {% if messages %}
-    {% for message in messages %}
-      <div class="dh-card" style="border-left:4px solid {% if message.tags == 'error' %}#b3423b{% else %}#2f9e63{% endif %}">{{ message }}</div>
-    {% endfor %}
-  {% endif %}
-
   <form method="post" action="{% url 'dashboards:datahub_export' %}">
     {% csrf_token %}
     <div class="dh-card">

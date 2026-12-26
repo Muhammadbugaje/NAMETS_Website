@@ -1,0 +1,36 @@
+{% firstof request.user.get_full_name request.user.username request.user.email as profile_display_name %}
+<div class="namets-profile-pop {{ pop_class|default:'dj-account-pop' }}" id="{{ pop_id }}" data-profile-pop role="menu" aria-label="Account menu" hidden>
+  <div class="namets-profile-head">
+    <span class="namets-profile-avatar" aria-hidden="true">{% if request.user.first_name or request.user.last_name %}{{ request.user.first_name|first|upper }}{{ request.user.last_name|first|upper }}{% else %}{% firstof request.user.username request.user.email "NA" as profile_initials %}{{ profile_initials|slice:":2"|upper }}{% endif %}</span>
+    <div class="namets-profile-id">
+      <strong>{{ profile_display_name }}</strong>
+      {% if request.user.email %}<small>{{ request.user.email }}</small>{% endif %}
+    </div>
+  </div>
+  <div class="namets-profile-links">
+    {% if show_dashboard %}
+    <a role="menuitem" href="/app/dashboard" class="namets-profile-link"><i class="fas fa-gauge-high"></i> Dashboard</a>
+    {% endif %}
+    <a role="menuitem" href="{% url 'accounts:profile_update' %}" class="namets-profile-link"><i class="fas fa-user-circle"></i> Profile</a>
+    <form method="post" action="{% url 'accounts:logout' %}" class="namets-profile-form" role="none">
+      {% csrf_token %}
+      <button type="submit" role="menuitem" class="namets-profile-link"><i class="fas fa-sign-out-alt"></i> Logout</button>
+    </form>
+  </div>
+  {% if request.is_impersonating %}
+  <div class="namets-profile-imp">
+    <div class="namets-profile-note">
+      <i class="fas fa-user-secret" aria-hidden="true"></i>
+      <span><strong>Impersonating</strong><small>{{ profile_display_name }}</small></span>
+    </div>
+    <form method="post" action="{% url 'core:impersonate_stop' %}" class="namets-profile-form" role="none">
+      {% csrf_token %}
+      <button type="submit" role="menuitem" class="namets-profile-link is-return" title="Return to your own account"><i class="fas fa-undo"></i> Return to my account</button>
+    </form>
+  </div>
+  {% elif request.user.is_superuser %}
+  <div class="namets-profile-imp">
+    <a role="menuitem" href="{% url 'core:impersonate_pick' %}" class="namets-profile-link is-actas"><i class="fas fa-user-secret"></i> Act as another user</a>
+  </div>
+  {% endif %}
+</div>
