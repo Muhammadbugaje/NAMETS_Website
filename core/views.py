@@ -53,7 +53,11 @@ def _spa_preloads():
             (f for f in files if isinstance(f, str) and f.startswith('chunk-vendor-')),
             '',
         )
-        return {'spa_vendor_chunk': vendor}
+        vendor_css = next(
+            (f for f in files if isinstance(f, str) and f.startswith('assets/vendor-') and f.endswith('.css')),
+            '',
+        )
+        return {'spa_vendor_chunk': vendor, 'spa_vendor_css': vendor_css}
 
     return get_cached('spa_preloads', build, 30)
 

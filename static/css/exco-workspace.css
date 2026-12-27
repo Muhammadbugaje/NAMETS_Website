@@ -3282,3 +3282,59 @@ html[data-device="mobile"] .td-page .xw-card { padding: 16px 15px; border-radius
   .td-page .xw-card { padding: 16px 15px; }
   .td-complete-btn { width: 100%; }
 }
+
+/* ==========================================================================
+   Certificate Studio — responsive repair (tablet & phone)
+   Editing mode keeps its 3-column workspace only above 1080px; below that
+   it must collapse to one column like the gallery/generate/verify sections.
+   ========================================================================== */
+@media (max-width: 1080px) {
+  .xw-cert-studio.xcs-editing .xcs-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px; padding: 10px;
+  }
+  .xw-cert-studio.xcs-editing .xcs-side.xcs-layers-pane,
+  .xw-cert-studio.xcs-editing .xcs-side.xcs-props-pane {
+    position: static; top: auto; max-height: none; overflow: visible;
+  }
+  .xw-cert-studio.xcs-editing .xcs-stage-pane { order: 1; }
+  .xw-cert-studio.xcs-editing .xcs-props-pane { order: 2; }
+  .xw-cert-studio.xcs-editing .xcs-layers-pane { order: 3; }
+  .xw-cert-studio.xcs-editing .xcs-stage-scroll {
+    min-height: min(52vh, 420px);
+    max-height: min(64vh, 560px);
+  }
+}
+@media (max-width: 720px) {
+  .xcs-pick-row { gap: 7px; }
+  .xcs-pick-row .xcs-pick { flex: 1 1 100%; min-width: 0; }
+  .xcs-pick .txt { min-width: 0; }
+  .xcs-pick .txt strong {
+    display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* Editor header: keep identity row on top, action buttons in a tidy grid */
+  .xcs-bar { position: static; }
+  .xcs-bar-main { flex: 1 1 100%; }
+  .xcs-bar-actions { width: 100%; justify-content: flex-start; gap: 6px; }
+  .xcs-bar-actions .xcs-bar-sep { display: none; }
+  .xcs-bar-actions [data-cs-bar-actions] {
+    flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }
+  .xcs-bar-actions [data-cs-bar-actions] .xw-btn {
+    width: 100%; min-width: 0; min-height: 38px; padding: 0 10px; font-size: .74rem;
+  }
+  .xcs-bar-actions [data-cs-bar-actions] > [data-head-action="save"] { grid-column: 1 / -1; }
+  .xcs-bar-actions .xw-btn.small.icon { width: 38px; flex: 0 0 38px; }
+  .xcs-zoom { flex-wrap: nowrap; }
+}
+
+@media (min-width: 381px) and (max-width: 720px) {
+  .xcs-ver-filters > [data-ver-filter="published"] { grid-column: 1 / -1; }
+  .xcs-ver-filters > .xw-btn.icon {
+    grid-column: 2; grid-row: 2; width: 46px; height: 46px; align-self: center; justify-self: end;
+  }
+}
+@media (max-width: 380px) {
+  .xcs-ver-filters > [data-ver-filter="published"] { grid-column: 1 / -1; }
+}

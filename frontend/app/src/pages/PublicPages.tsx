@@ -1,4 +1,4 @@
-import { SyntheticEvent, useEffect, useState } from 'react'
+import { FormEvent, SyntheticEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import {
@@ -10,6 +10,7 @@ import {
 import { useCachedData } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
+import { useI18n } from '../lib/i18n'
 
 function useData<T>(key: string, load: () => Promise<T>) {
   // Cache-backed: revisits paint instantly from sessionStorage, then refresh.
@@ -371,6 +372,86 @@ function Paras({ text }: { text: string }) {
     : <p>{text}</p>}</>
 }
 
+function SubscribePanel() {
+  const { t } = useI18n()
+  const [email, setEmail] = useState('')
+  const [prefs, setPrefs] = useState({ notify_announcements: true, notify_events: true, notify_prayer_changes: false })
+  const [message, setMessage] = useState('')
+
+  function cookie(name: string): string {
+    const m = document.cookie.match(new RegExp('(^|; )' + name + '=([^;]*)'))
+    return m ? decodeURIComponent(m[2]) : ''
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    const body = new URLSearchParams({
+      email,
+      notify_announcements: String(prefs.notify_announcements),
+      notify_events: String(prefs.notify_events),
+      notify_prayer_changes: String(prefs.notify_prayer_changes),
+    })
+    const res = await fetch('/communications/subscribe/', {
+      method: 'POST',
+      headers: { 'X-CSRFToken': cookie('csrftoken') },
+      body,
+      redirect: 'manual',
+    })
+    setMessage(res.status === 429
+      ? 'Too many attempts. Please wait a few minutes and try again.'
+      : 'Thanks! Check your inbox to confirm your subscription.')
+    setEmail('')
+  }
+
+  return (
+    <section className="about-subscribe" aria-labelledby="about-subscribe-title">
+      <div className="about-subscribe-card">
+        <div className="about-subscribe-head">
+          <span className="about-subscribe-icon" aria-hidden="true"><i className="far fa-bell" /></span>
+          <div>
+            <h2 id="about-subscribe-title">{t('Stay Updated')}</h2>
+            <p>{t('Subscribe to receive notifications about announcements, events, and prayer time changes.')}</p>
+          </div>
+        </div>
+        <form onSubmit={submit} className="about-subscribe-form" id="aboutSubscribeForm">
+          <div className="about-subscribe-row">
+            <label className="about-subscribe-field">
+              <span className="about-subscribe-label">{t('Your email address')}</span>
+              <input type="email" name="email" placeholder={t('Your email address')} required
+                     value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" />
+            </label>
+            <button type="submit" className="btn btn-primary about-subscribe-btn">{t('Subscribe')}</button>
+          </div>
+          <fieldset className="about-subscribe-prefs">
+            <legend>{t('Notify me about')}</legend>
+            <div className="about-subscribe-chips">
+              <label className="about-subscribe-chip">
+                <input type="checkbox" checked={prefs.notify_announcements}
+                       onChange={(e) => setPrefs({ ...prefs, notify_announcements: e.target.checked })} />
+                <span>{t('Announcements')}</span>
+              </label>
+              <label className="about-subscribe-chip">
+                <input type="checkbox" checked={prefs.notify_events}
+                       onChange={(e) => setPrefs({ ...prefs, notify_events: e.target.checked })} />
+                <span>{t('Events')}</span>
+              </label>
+              <label className="about-subscribe-chip">
+                <input type="checkbox" checked={prefs.notify_prayer_changes}
+                       onChange={(e) => setPrefs({ ...prefs, notify_prayer_changes: e.target.checked })} />
+                <span>{t('Prayer time changes')}</span>
+              </label>
+            </div>
+          </fieldset>
+        </form>
+        {message && <p className="about-subscribe-message" role="status">{message}</p>}
+        <p className="about-subscribe-note">
+          {t('We respect your privacy.')} <Link to="/unsubscribe"><b>{t('Unsubscribe')}</b></Link> {t('at any time.')}
+        </p>
+      </div>
+    </section>
+  )
+}
+
 export function About() {
   const { data, error } = useData('about', apiAbout)
   const a = data as AboutInfo | null
@@ -533,6 +614,7 @@ export function About() {
       </div>
       </>
     )}
+    <SubscribePanel />
   </>)
 }
 

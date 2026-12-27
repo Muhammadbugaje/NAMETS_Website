@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
@@ -86,8 +86,8 @@ function UserMenu({ profile, email, onSignOut }: {
   const close = () => setOpen(false)
 
   return (
-    <span className={`menu-wrap user-menu-wrap${open ? ' is-open' : ''}`} ref={wrapRef}>
-      <button type="button" className="avatar-btn" aria-label="Your account menu"
+    <span className={`menu-wrap user-menu-wrap topbar-menu-wrap${open ? ' is-open' : ''}`} ref={wrapRef}>
+      <button type="button" className="avatar-btn topbar-avatar" aria-label="Your account menu"
               aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
               title={name}>
         {initials(name, email)}
@@ -133,7 +133,7 @@ function UserMenu({ profile, email, onSignOut }: {
   )
 }
 
-function ThemeToggle() {
+function ThemeToggle({ className = '' }: { className?: string }) {
   const { user } = useAuth()
   const [dark, setDark] = useState(
     () => document.documentElement.getAttribute('data-theme') === 'dark')
@@ -155,7 +155,7 @@ function ThemeToggle() {
   }
 
   return (
-    <button type="button" className="icon-btn theme-toggle-btn" onClick={toggle}
+    <button type="button" className={`icon-btn theme-toggle-btn${className ? ' ' + className : ''}`} onClick={toggle}
             aria-label={dark ? 'Switch to light theme' : 'Switch to dark theme'}
             title={dark ? 'Light theme' : 'Dark theme'}>
       {dark ? (
@@ -194,8 +194,8 @@ const PREFETCH: Record<string, { key: string; load: () => Promise<unknown> }> = 
   '/resources': { key: 'resources', load: () => apiResources('') },
 }
 
-type NavLink = { label: string; to?: string; href?: string }
-type NavGroup = { label: string; to?: string; children: NavLink[] }
+type NavLink = { label: string; to?: string; href?: string; compact?: boolean }
+type NavGroup = { label: string; to?: string; children: NavLink[]; compact?: boolean }
 
 const NAV: (NavGroup | NavLink)[] = [
   { label: 'Home', to: '/' },
@@ -210,7 +210,7 @@ const NAV: (NavGroup | NavLink)[] = [
       { label: 'Developers', to: '/developers' },
     ],
   },
-  { label: 'Announcements', to: '/announcements' },
+  { label: 'Announcements', to: '/announcements', compact: false },
   { label: 'Events', to: '/events' },
   {
     label: 'Academics',
@@ -239,53 +239,170 @@ const NAV: (NavGroup | NavLink)[] = [
       { label: 'Sources & Credits', to: '/islam/sources' },
     ],
   },
-  { label: 'Lost & Found', to: '/lostfound' },
+  { label: 'Lost & Found', to: '/lostfound', compact: false },
   { label: 'Business', to: '/business' },
-  { label: 'Gallery', to: '/gallery' },
-  { label: 'Mosque', to: '/mosque' },
+  { label: 'Gallery', to: '/gallery', compact: false },
+  { label: 'Mosque', to: '/mosque', compact: false },
 ]
 
-const DRAWER: NavLink[] = [
-  { label: 'Home', to: '/' },
-  { label: 'Islam Center', to: '/islam' },
-  { label: 'Events', to: '/events' },
-  { label: 'Announcements', to: '/announcements' },
-  { label: 'Academics', to: '/academics' },
-  { label: 'Business', to: '/business' },
-  { label: 'Prayer Times', to: '/prayer-times' },
-  { label: 'Gallery', to: '/gallery' },
-  { label: 'About', to: '/about' },
-  { label: 'Mosque', to: '/mosque' },
-  { label: 'Contact', to: '/contact' },
-  { label: 'Developers', to: '/developers' },
-  { label: 'Student Guide', to: '/guide' },
-]
+/** Secondary destinations fold into a "More" menu on narrower desktops. */
+const MORE_NAV: NavLink[] = NAV.flatMap((item): NavLink[] => {
+  if (item.compact !== false) return []
+  if ('children' in item && item.children) return [{ label: item.label, to: item.to }]
+  return [item as NavLink]
+})
 
-function NavLinkItem({ item, className, onNavigate }: {
-  item: NavLink; className?: string; onNavigate?: () => void
-}) {
-  const { t } = useI18n()
-  if (item.to) {
-    const warm = PREFETCH[item.to]
-    return <Link to={item.to} className={className} onClick={onNavigate}
-      onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
-      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
-  }
-  return <a href={item.href} className={className} onClick={onNavigate}>{t(item.label)}</a>
+function isActivePath(pathname: string, to?: string): boolean {
+  if (!to) return false
+  if (to === '/') return pathname === '/'
+  return pathname === to || pathname.startsWith(to + '/')
 }
 
-function NavItem({ item }: { item: NavGroup | NavLink }) {
-  if ('children' in item && item.children) {
+function TopNavLink({ item, className = '', onNavigate, active: forceActive }: {
+  item: NavLink; className?: string; onNavigate?: () => void; active?: boolean
+}) {
+  const { t } = useI18n()
+  const { pathname } = useLocation()
+  const exactActive = isActivePath(pathname, item.to)
+  const active = forceActive ?? exactActive
+  const warm = item.to ? PREFETCH[item.to] : undefined
+  const cls = `${className}${active ? ' is-active' : ''}`.trim()
+  if (item.to) {
     return (
-      <div className="dropdown">
-        <NavLinkItem item={{ label: item.label, to: item.to }} className="dropbtn" />
-        <div className="dropdown-content">
-          {item.children.map((c) => <NavLinkItem key={c.label} item={c} />)}
-        </div>
+      <Link to={item.to} className={cls} onClick={onNavigate}
+            aria-current={exactActive ? 'page' : undefined}
+            onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
+            onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
+    )
+  }
+  return <a href={item.href} className={cls} onClick={onNavigate}>{t(item.label)}</a>
+}
+
+function NavGroupItem({ item, variant = 'bar', className = '', onNavigate }: {
+  item: NavGroup; variant?: 'bar' | 'more'; className?: string; onNavigate?: () => void
+}) {
+  const { t } = useI18n()
+  const { pathname } = useLocation()
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const hoverOpened = useRef(false)
+  const selfActive = isActivePath(pathname, item.to)
+  const childActive = item.children.some((c) => isActivePath(pathname, c.to))
+  const active = selfActive || childActive
+  const wide = item.children.length > 5
+
+  useEffect(() => { setOpen(false) }, [pathname])
+
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpen(false)
+        ref.current?.querySelector<HTMLElement>('.topbar-group-main, .topbar-more-btn')?.focus()
+      }
+    }
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+
+  const closeAndNavigate = () => { setOpen(false); onNavigate?.() }
+  const hoverProps = {
+    onPointerEnter: (e: ReactPointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      hoverOpened.current = true
+      setOpen(true)
+    },
+    onPointerLeave: (e: ReactPointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      hoverOpened.current = false
+      setOpen(false)
+    },
+  }
+  const toggleOpen = () => {
+    // The first click on a menu already opened by hover should keep it open
+    // instead of immediately closing it; a second click (or moving away) closes.
+    if (hoverOpened.current) {
+      hoverOpened.current = false
+      setOpen(true)
+      return
+    }
+    setOpen((v) => !v)
+  }
+
+  if (variant === 'more') {
+    return (
+      <div ref={ref}
+           className={`topbar-group topbar-group--more${open ? ' is-open' : ''}${active ? ' is-active' : ''} ${className}`.trim()}
+           {...hoverProps}>
+        <button type="button" className="topbar-link topbar-more-btn" aria-haspopup="menu"
+                aria-expanded={open} onClick={toggleOpen}>
+          {t(item.label)}
+          <svg className="topbar-caret-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+        {open && (
+          <div className="topbar-pop topbar-pop--more" role="menu" aria-label={t(item.label)}>
+            {item.children.map((c) => (
+              <TopNavLink key={c.label} item={c} className="topbar-pop-link" onNavigate={closeAndNavigate} />
+            ))}
+          </div>
+        )}
       </div>
     )
   }
-  return <NavLinkItem item={item as NavLink} />
+
+  return (
+    <div ref={ref}
+         className={`topbar-group${open ? ' is-open' : ''}${active ? ' is-active' : ''} ${className}`.trim()}
+         {...hoverProps}>
+      <div className="topbar-group-trigger">
+        {item.to ? (
+          <TopNavLink item={{ label: item.label, to: item.to }} className="topbar-link topbar-group-main"
+                      active={active} onNavigate={closeAndNavigate} />
+        ) : (
+          <button type="button" className="topbar-link topbar-group-main" onClick={() => setOpen((v) => !v)}>
+            {t(item.label)}
+          </button>
+        )}
+        <button type="button" className={`topbar-caret${open ? ' is-open' : ''}`}
+                aria-label={`${t(item.label)} menu`} aria-haspopup="menu" aria-expanded={open}
+                onClick={toggleOpen}>
+          <svg className="topbar-caret-ico" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        </button>
+      </div>
+      {open && (
+        <div className={`topbar-pop${wide ? ' topbar-pop--wide' : ''}`} role="menu" aria-label={t(item.label)}>
+          {item.children.map((c) => (
+            <TopNavLink key={c.label} item={c} className="topbar-pop-link" onNavigate={closeAndNavigate} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PanelNavLink({ item, className = 'nav-panel-link', onNavigate }: {
+  item: NavLink; className?: string; onNavigate: () => void
+}) {
+  const { t } = useI18n()
+  const { pathname } = useLocation()
+  const active = isActivePath(pathname, item.to)
+  const warm = item.to ? PREFETCH[item.to] : undefined
+  if (item.to) {
+    return (
+      <Link to={item.to} className={`${className}${active ? ' is-active' : ''}`} onClick={onNavigate}
+            aria-current={active ? 'page' : undefined}
+            onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
+            onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
+    )
+  }
+  return <a href={item.href} className={className} onClick={onNavigate}>{t(item.label)}</a>
 }
 
 function GlobeIcon({ size = 18 }: { size?: number }) {
@@ -326,7 +443,7 @@ function LanguageMenu({ variant = 'header' }: { variant?: 'header' | 'drawer' | 
     <div className={`lang-menu lang-menu-${variant}${open ? ' open' : ''}`} ref={ref}>
       <button
         type="button"
-        className={variant === 'footer' ? 'lang-footer-btn' : 'icon-btn lang-trigger'}
+        className={variant === 'footer' ? 'lang-footer-btn' : variant === 'header' ? 'icon-btn topbar-icon lang-trigger' : 'icon-btn lang-trigger'}
         aria-label={`${t('Language')}: ${t('Choose a language')}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -522,102 +639,165 @@ function LayoutInner({ children }: { children: ReactNode }) {
       <TopLoader />
       <div id="scroll-progress" aria-hidden="true"></div>
       {pathname === '/' && <PrayerBar />}
-      <header className="site-header">
-        <div className="container header-inner">
-          <div>
-            <Link to="/" className="logo">
-              <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
-              <span className="logo-text">NAMETS</span>
-            </Link>
-          </div>
-          <nav className={`desktop-nav ${user ? 'signed-in' : ''}`} aria-label="Main navigation">
-            {NAV.map((item) => <NavItem key={item.label} item={item} />)}
-            {ready && (user ? (
-              <span className="auth-nav">
-                <LanguageMenu />
-                <ThemeToggle />
+      <header className="site-header namets-topbar">
+        <div className="topbar-inner">
+          <Link to="/" className="topbar-brand" aria-label="NAMETS home">
+            <span className="brand-logo has-dark topbar-brand-mark">
+              <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
+              <img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark" alt="" />
+            </span>
+            <span className="topbar-brand-text">
+              <strong>NAMETS</strong>
+              <small>Ahmadu Bello University</small>
+            </span>
+          </Link>
+
+          <nav className="topbar-nav" aria-label="Main navigation">
+            {NAV.map((item) => {
+              if ('children' in item && item.children) {
+                return (
+                  <NavGroupItem key={item.label} item={item}
+                    className={`topbar-item${item.compact === false ? ' topbar-item--extra' : ''}`} />
+                )
+              }
+              const link = item as NavLink
+              return (
+                <TopNavLink key={link.label} item={link}
+                  className={`topbar-link topbar-item${link.compact === false ? ' topbar-item--extra' : ''}`} />
+              )
+            })}
+            <NavGroupItem item={{ label: 'More', children: MORE_NAV }} variant="more" className="topbar-more" />
+          </nav>
+
+          <div className="topbar-actions">
+            <LanguageMenu variant="header" />
+            <ThemeToggle className="topbar-icon" />
+            {ready && user && (
+              <>
                 <NotificationBell />
-                <Link to="/dashboard" className="header-dash-btn">{t('Dashboard')}</Link>
+                <span className="topbar-divider" aria-hidden="true" />
+                <Link to="/dashboard" className="topbar-cta topbar-cta--gold">{t('Dashboard')}</Link>
                 <UserMenu profile={profileMini} email={user.email || ''} onSignOut={signOut} />
-              </span>
-            ) : (
-              <span className="auth-nav">
-                <LanguageMenu />
-                <ThemeToggle />
-                <Link to="/signup" className="header-join-btn">{t('Join NAMETS')}</Link>
-                <button type="button" className="header-signin-btn" onClick={openSignIn}>
+              </>
+            )}
+            {ready && !user && (
+              <>
+                <span className="topbar-divider" aria-hidden="true" />
+                <Link to="/signup" className="topbar-cta topbar-cta--ghost">{t('Join NAMETS')}</Link>
+                <button type="button" className="topbar-cta topbar-cta--primary" onClick={openSignIn}>
                   {t('Sign in')}
                 </button>
-              </span>
-            ))}
-          </nav>
-          <button type="button" className={`menu-btn hamburger${drawer ? ' open' : ''}`}
+              </>
+            )}
+          </div>
+
+          <button type="button" className={`topbar-burger${drawer ? ' is-open' : ''}`}
                   aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer}
-                  onClick={() => setDrawer((v) => !v)}>
-            <span className="hamburger-line" aria-hidden="true" />
-            <span className="hamburger-line" aria-hidden="true" />
-            <span className="hamburger-line" aria-hidden="true" />
+                  aria-controls="topbar-panel" onClick={() => setDrawer((v) => !v)}>
+            <span className="topbar-burger-line" aria-hidden="true" />
+            <span className="topbar-burger-line" aria-hidden="true" />
+            <span className="topbar-burger-line" aria-hidden="true" />
           </button>
         </div>
       </header>
 
-      <div className={`drawer-overlay ${drawer ? 'open' : ''}`}
-           onClick={() => setDrawer(false)} aria-hidden="true"></div>
-      <aside className={`drawer${drawer ? ' open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
-        <div className="drawer-header">
-          <span className="logo">
-            <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
-            <span className="drawer-brand-text">NAMETS</span>
-          </span>
-          <span className="drawer-header-actions">
-            <span className="drawer-lang-mini"><LanguageMenu variant="drawer" /></span>
-            <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>
-            <button type="button" className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
+      <div className={`nav-scrim${drawer ? ' is-open' : ''}`} onClick={() => setDrawer(false)} aria-hidden="true" />
+      <aside id="topbar-panel" className={`nav-panel${drawer ? ' is-open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="nav-panel-head">
+          <Link to="/" className="nav-panel-brand" onClick={() => setDrawer(false)}>
+            <span className="brand-logo has-dark nav-panel-mark">
+              <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
+              <img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark" alt="" />
+            </span>
+            <span className="nav-panel-brand-text">
+              <strong>NAMETS</strong>
+              <small>Ahmadu Bello University</small>
+            </span>
+          </Link>
+          <span className="nav-panel-tools">
+            <LanguageMenu variant="drawer" />
+            <ThemeToggle />
+            <button type="button" className="nav-panel-close" onClick={() => setDrawer(false)} aria-label="Close menu">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
           </span>
         </div>
-        <div className="drawer-account">
-          {user ? (<>
-            <span className="drawer-account-id">
-              <span className="avatar-btn avatar-static">{initials(profileMini?.full_name || user.email || '', user.email || '')}</span>
-              <span className="drawer-account-text">
-                <strong>{profileMini?.full_name || user.email}</strong>
-                <span>{user.email}</span>
+
+        <div className="nav-panel-account">
+          {user ? (
+            <>
+              <span className="nav-panel-account-id">
+                <span className="avatar-btn avatar-static">{initials(profileMini?.full_name || user.email || '', user.email || '')}</span>
+                <span className="nav-panel-account-text">
+                  <strong>{profileMini?.full_name || user.email}</strong>
+                  <span>{user.email}</span>
+                </span>
               </span>
-            </span>
-            <span className="drawer-account-actions">
-              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
-              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
-            </span>
-          </>) : (<>
-            <span className="drawer-account-id">
-              <span className="drawer-account-text">
-                <strong>{t('Assalamu Alaikum')}</strong>
-                <span>{t('Sign in for your dashboard, results & reminders')}</span>
+              <span className="nav-panel-account-actions">
+                <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
+                <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
               </span>
-            </span>
-            <span className="drawer-account-actions">
-              <button type="button" className="btn btn-primary btn-sm"
-                      onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
-              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
-            </span>
-          </>)}
-        </div>
-        <nav className="drawer-nav" aria-label="Mobile navigation">
-          {DRAWER.map((d) => (
-            <NavLinkItem key={d.label} item={d} className={pathname === d.to ? 'active' : undefined}
-                         onNavigate={() => setDrawer(false)} />
-          ))}
-          {user && (
-            <Link to="/settings" className={pathname === '/settings' ? 'active' : undefined}
-                  onClick={() => setDrawer(false)}>{t('Settings')}</Link>
+            </>
+          ) : (
+            <>
+              <span className="nav-panel-account-id">
+                <span className="nav-panel-account-text">
+                  <strong>{t('Assalamu Alaikum')}</strong>
+                  <span>{t('Sign in for your dashboard, results & reminders')}</span>
+                </span>
+              </span>
+              <span className="nav-panel-account-actions">
+                <button type="button" className="btn btn-primary btn-sm"
+                        onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
+                <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
+              </span>
+            </>
           )}
+        </div>
+
+        <nav className="nav-panel-nav" aria-label="Mobile navigation">
+          {NAV.map((item) => {
+            if ('children' in item && item.children) {
+              const childActive = isActivePath(pathname, item.to)
+                || item.children.some((c) => isActivePath(pathname, c.to))
+              return (
+                <details key={`${item.label}-${childActive ? 'active' : 'idle'}`}
+                         className={`nav-panel-group${childActive ? ' has-active' : ''}`}
+                         ref={(el) => { if (el) el.open = childActive }}>
+                  <summary>
+                    <span>{t(item.label)}</span>
+                    <svg className="nav-panel-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                  </summary>
+                  <div className="nav-panel-sub">
+                    {item.to && (
+                      <PanelNavLink item={{ label: 'Overview', to: item.to }} className="nav-panel-sublink"
+                                    onNavigate={() => setDrawer(false)} />
+                    )}
+                    {item.children.filter((c) => c.to !== item.to).map((c) => (
+                      <PanelNavLink key={c.label} item={c} className="nav-panel-sublink"
+                                    onNavigate={() => setDrawer(false)} />
+                    ))}
+                  </div>
+                </details>
+              )
+            }
+            const link = item as NavLink
+            return <PanelNavLink key={link.label} item={link} onNavigate={() => setDrawer(false)} />
+          })}
+          {user && (
+            <>
+              <PanelNavLink item={{ label: 'Notifications', to: '/notifications' }} onNavigate={() => setDrawer(false)} />
+              <PanelNavLink item={{ label: 'Settings', to: '/settings' }} onNavigate={() => setDrawer(false)} />
+            </>
+          )}
+          <PanelNavLink item={{ label: 'Prayer Times', to: '/prayer-times' }} onNavigate={() => setDrawer(false)} />
+          <PanelNavLink item={{ label: 'Contact', to: '/contact' }} onNavigate={() => setDrawer(false)} />
         </nav>
-        <div className="drawer-footer">
+
+        <div className="nav-panel-foot">
           <p>{t('Assalamu Alaikum')}</p>
           {user && (
-            <button type="button" className="drawer-signout"
+            <button type="button" className="nav-panel-signout"
                     onClick={() => { setDrawer(false); signOut() }}>
               <MenuIcon kind="logout" />
               <span>{t('Sign out')}</span>
