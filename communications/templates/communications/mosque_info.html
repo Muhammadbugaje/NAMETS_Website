@@ -141,15 +141,29 @@
                     <span class="value">{{ info.description|linebreaksbr }}</span>
                 </div>
                 {% endif %}
-                {% if info.imam_name %}
+                {% if info.imam_name or info.imam_phone or info.imam_email %}
                 <div class="info-item">
                     <strong>Imam:</strong>
-                    <span class="value">{{ info.imam_name }}</span>
+                    <span class="value">
+                        {% if info.imam_name %}{{ info.imam_name }}{% endif %}
+                        {% if info.imam_phone %}{% if info.imam_name %} · {% endif %}{{ info.imam_phone }}{% endif %}
+                        {% if info.imam_email %}{% if info.imam_name or info.imam_phone %} · {% endif %}{{ info.imam_email }}{% endif %}
+                    </span>
+                </div>
+                {% endif %}
+                {% if info.chairman_name or info.chairman_phone or info.chairman_email %}
+                <div class="info-item">
+                    <strong>Masjid Chairman:</strong>
+                    <span class="value">
+                        {% if info.chairman_name %}{{ info.chairman_name }}{% endif %}
+                        {% if info.chairman_phone %}{% if info.chairman_name %} · {% endif %}{{ info.chairman_phone }}{% endif %}
+                        {% if info.chairman_email %}{% if info.chairman_name or info.chairman_phone %} · {% endif %}{{ info.chairman_email }}{% endif %}
+                    </span>
                 </div>
                 {% endif %}
                 {% if info.contact_email or info.contact_phone %}
                 <div class="info-item">
-                    <strong>Contact:</strong>
+                    <strong>Mosque Office:</strong>
                     <span class="value">
                         {% if info.contact_email %}{{ info.contact_email }}{% endif %}
                         {% if info.contact_phone %}{% if info.contact_email %} | {% endif %}{{ info.contact_phone }}{% endif %}

@@ -405,13 +405,32 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           </div>
 
           {!isLogin && (
-            <div className="auth-field" style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
-              <input id="auth-terms" type="checkbox" required
-                     checked={terms} onChange={(e) => setTerms(e.target.checked)} />
-              <label htmlFor="auth-terms" className="auth-hint" style={{ margin: 0, lineHeight: 1.5 }}>
-                I agree to the <a href="/terms/" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
-                {' '}and <a href="/privacy/" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
+            <div className={`auth-legal auth-legal--consent${terms ? ' is-checked' : ''}`}>
+              <input
+                id="auth-terms"
+                className="auth-legal-input"
+                type="checkbox"
+                required
+                checked={terms}
+                onChange={(e) => setTerms(e.target.checked)}
+              />
+              <label htmlFor="auth-terms" className="auth-legal-label">
+                <span className="auth-legal-box" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path d="M2.2 6.2 4.8 8.8 9.8 3.4" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </span>
+                <span className="auth-legal-copy">
+                  <strong>I agree to the Terms of Service &amp; Privacy Policy</strong>
+                  <small>Required before creating your NAMETS account.</small>
+                </span>
               </label>
+              <p className="auth-legal-note">
+                By creating an account you accept our{' '}
+                <a href="/terms/" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+                {' '}and confirm you have read our{' '}
+                <a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+              </p>
             </div>
           )}
 
@@ -424,12 +443,20 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
           )}
 
           {isLogin && (
-            <p className="auth-hint" style={{ margin: '2px 0 0', lineHeight: 1.6, textAlign: 'center' }}>
-              By signing in, you agree to our{' '}
-              <a href="/terms/" style={{ color: 'inherit', textDecoration: 'underline' }}>Terms of Service</a>
-              {' '}and{' '}
-              <a href="/privacy/" style={{ color: 'inherit', textDecoration: 'underline' }}>Privacy Policy</a>.
-            </p>
+            <div className="auth-legal auth-legal--notice" role="note">
+              <span className="auth-legal-shield" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 3 20 6v5c0 5.25-3.4 8.74-8 10-4.6-1.26-8-4.75-8-10V6l8-3Z" />
+                  <path d="m9 12 2 2 4-5" />
+                </svg>
+              </span>
+              <p>
+                By signing in, you agree to our{' '}
+                <a href="/terms/" target="_blank" rel="noopener noreferrer">Terms of Service</a>
+                {' '}and acknowledge our{' '}
+                <a href="/privacy/" target="_blank" rel="noopener noreferrer">Privacy Policy</a>.
+              </p>
+            </div>
           )}
 
           <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>

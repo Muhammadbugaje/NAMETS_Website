@@ -1077,7 +1077,10 @@ function MosqueSlideshow({ mosque }: { mosque: MosqueInfo }) {
 export function Mosque() {
   const { data, error } = useData('mosque', apiMosque)
   const m = data as MosqueInfo | null
-  const hasInfo = Boolean(m && (m.location || m.description || m.imam_name || m.contact_email || m.contact_phone))
+  const hasInfo = Boolean(m && (
+    m.location || m.description || m.imam_name || m.imam_phone || m.imam_email ||
+    m.chairman_name || m.chairman_phone || m.chairman_email || m.contact_email || m.contact_phone
+  ))
   const rules = m?.rules ?? []
   return (<>
     <div className="mosque-page">
@@ -1099,19 +1102,43 @@ export function Mosque() {
                 <span className="value">{m.description}</span>
               </div>
             )}
-            {m.imam_name && (
+            {(m.imam_name || m.imam_phone || m.imam_email) && (
               <div className="info-item">
                 <strong>Imam:</strong>
-                <span className="value">{m.imam_name}</span>
+                <span className="value">
+                  {m.imam_name}
+                  {m.imam_phone && (
+                    <> · <a href={`tel:${m.imam_phone.replace(/\s+/g, '')}`}>{m.imam_phone}</a></>
+                  )}
+                  {m.imam_email && (
+                    <> · <a href={`mailto:${m.imam_email}`}>{m.imam_email}</a></>
+                  )}
+                </span>
+              </div>
+            )}
+            {(m.chairman_name || m.chairman_phone || m.chairman_email) && (
+              <div className="info-item">
+                <strong>Masjid Chairman:</strong>
+                <span className="value">
+                  {m.chairman_name}
+                  {m.chairman_phone && (
+                    <> · <a href={`tel:${m.chairman_phone.replace(/\s+/g, '')}`}>{m.chairman_phone}</a></>
+                  )}
+                  {m.chairman_email && (
+                    <> · <a href={`mailto:${m.chairman_email}`}>{m.chairman_email}</a></>
+                  )}
+                </span>
               </div>
             )}
             {(m.contact_email || m.contact_phone) && (
               <div className="info-item">
-                <strong>Contact:</strong>
+                <strong>Mosque Office:</strong>
                 <span className="value">
-                  {m.contact_email}
+                  {m.contact_email && <a href={`mailto:${m.contact_email}`}>{m.contact_email}</a>}
                   {m.contact_email && m.contact_phone ? ' | ' : ''}
-                  {m.contact_phone}
+                  {m.contact_phone && (
+                    <a href={`tel:${m.contact_phone.replace(/\s+/g, '')}`}>{m.contact_phone}</a>
+                  )}
                 </span>
               </div>
             )}

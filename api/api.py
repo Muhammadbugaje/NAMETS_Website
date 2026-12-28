@@ -159,12 +159,21 @@ def home(request):
     ]
 
     featured = get_featured_events().first()
-    from community.selectors import get_featured_patron  # same helper the homepage uses
+    from community.selectors import get_featured_patron, get_featured_patrons
     from communications.selectors import get_active_donation_campaigns
-    from gallery.selectors import get_recent_gallery_images, gallery_category, gallery_category_label
+    from gallery.selectors import (get_recent_gallery_images, get_gallery_category_groups,
+                                   gallery_category, gallery_category_label)
     patron = get_featured_patron()
+    patrons = list(get_featured_patrons(3))
     campaigns = list(get_active_donation_campaigns()[:1])
     gallery_images = list(get_recent_gallery_images(8))
+    gallery_groups = get_gallery_category_groups(images_per_category=7, max_categories=8)
+
+    def _gallery_item(g):
+        return {'id': g.pk, 'image': _media(g.image, width=700), 'caption': g.caption or '',
+                'gallery': g.gallery.title, 'gallery_id': g.gallery_id,
+                'category': gallery_category(g.gallery),
+                'category_label': gallery_category_label(g.gallery)}
     try:
         from islamcenter import awards as cert_awards
         published_certificates = cert_awards.published_certificates(24)
@@ -199,20 +208,24 @@ def home(request):
              'description': i.description, 'image': _media(i.image, width=500),
              'status': i.status,
              'status_display': i.get_status_display()}
-            for i in get_recent_unclaimed(limit=1)
+            for i in get_recent_unclaimed(limit=4)
         ],
         'featured_patron': (
             {'id': patron.pk, 'name': patron.name,
              'designation': patron.designation, 'bio': patron.bio,
              'image': _media(patron.image, width=500)} if patron else None),
+        'featured_patrons': [
+            {'id': p.pk, 'name': p.name,
+             'designation': p.designation, 'bio': p.bio,
+             'image': _media(p.image, width=500)} for p in patrons],
         'active_campaigns': [
             {'id': c.pk, 'title': c.title, 'description': c.description,
              'goal_amount': str(c.goal_amount)} for c in campaigns],
-        'recent_gallery_images': [
-            {'id': g.pk, 'image': _media(g.image, width=700), 'caption': g.caption or '',
-             'gallery': g.gallery.title, 'gallery_id': g.gallery_id,
-             'category': gallery_category(g.gallery),
-             'category_label': gallery_category_label(g.gallery)} for g in gallery_images],
+        'recent_gallery_images': [_gallery_item(g) for g in gallery_images],
+        'gallery_categories': [
+            {'category': grp['category'], 'label': grp['label'],
+             'images': [_gallery_item(g) for g in grp['images']]}
+            for grp in gallery_groups],
         'mosque': _mosque_public_brief(),
     }
 
@@ -539,6 +552,11 @@ def _mosque_public_brief():
         'location': m.location if m else '',
         'description': m.description if m else '',
         'imam_name': m.imam_name if m else '',
+        'imam_phone': m.imam_phone if m else '',
+        'imam_email': m.imam_email if m else '',
+        'chairman_name': m.chairman_name if m else '',
+        'chairman_phone': m.chairman_phone if m else '',
+        'chairman_email': m.chairman_email if m else '',
         'contact_email': m.contact_email if m else '',
         'contact_phone': m.contact_phone if m else '',
         'photo': cover_url,
@@ -665,6 +683,11 @@ def contact(request):
         'mosque': {
             'location': m.location if m else '',
             'imam_name': m.imam_name if m else '',
+            'imam_phone': m.imam_phone if m else '',
+            'imam_email': m.imam_email if m else '',
+            'chairman_name': m.chairman_name if m else '',
+            'chairman_phone': m.chairman_phone if m else '',
+            'chairman_email': m.chairman_email if m else '',
             'contact_email': m.contact_email if m else '',
             'contact_phone': m.contact_phone if m else '',
         },
@@ -1153,40 +1176,11 @@ def forgot_password(request):
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.filter(email__iexact=email).first()
         if user is not None:
-            link = None
-            service_key = (getattr(__import__('django.conf', fromlist=['settings']).settings,
-                                   'SUPABASE_SERVICE_ROLE_KEY', '') or '')
-            if service_key:
-                try:
-                    import requests as _rq
-                    from django.conf import settings as _s
-                    resp = _rq.post(
-                        f"{_s.SUPABASE_URL.rstrip('/')}/auth/v1/admin/generate_link",
-                        headers={'apikey': service_key, 'Authorization': f'Bearer {service_key}',
-                                 'Content-Type': 'application/json'},
-                        json={'type': 'recovery', 'email': email,
-                              'options': {'redirect_to': f"{_public_origin()}/app/reset-password"}},
-                        timeout=15,
-                    )
-                    if resp.ok:
-                        link = (resp.json().get('properties') or {}).get('action_link')
-                except Exception as exc:  # fall through to NAMETS link
-                    logger.warning('Supabase generate_link failed: %s', exc)
-            if not link:
-                from django.contrib.auth.tokens import PasswordResetTokenGenerator
-                from django.utils.encoding import force_str
-                from django.utils.http import urlsafe_base64_encode
-                token = PasswordResetTokenGenerator().make_token(user)
-                uid = urlsafe_base64_encode(force_str(user.pk).encode())
-                link = f"{_public_origin()}/app/reset-password?uid={uid}&token={token}"
-            _send_account_email(
-                user,
-                'Reset your NAMETS password',
-                'Reset your password',
-                'Assalamu Alaikum. We received a request to reset your NAMETS password. '
-                'Tap below to choose a new password. If you did not request this, ignore this email.',
-                'Reset my password', link, category='reset',
-            )
+            from ict.services import send_password_reset_email
+            try:
+                send_password_reset_email(user)
+            except Exception as exc:  # enumeration-safe: never leak delivery errors
+                logger.warning('Password reset email failed: %s', exc)
     return {'ok': True}
 
 
@@ -1215,6 +1209,54 @@ def reset_password_django(request):
     user.email_verified = True
     user.save(update_fields=['password', 'email_verified'])
     return {'ok': True}
+
+
+@api.post('/support', response=dict, auth=None)
+def support_request_create(request):
+    """Public ICT support/complaint submission (email + identifying details)."""
+    from django.core.validators import validate_email
+    from django.core.exceptions import ValidationError
+    from ict.models import SupportRequest
+    from ict.services import support_request_dict
+
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    email = str(data.get('email') or '').strip().lower()
+    try:
+        validate_email(email)
+    except ValidationError:
+        return api.create_response(request, {'detail': 'Enter a valid email address.'}, status=400)
+    full_name = str(data.get('full_name') or data.get('name') or '').strip()[:160]
+    identifier = str(data.get('identifier') or data.get('matric_number') or '').strip()[:160]
+    category = str(data.get('category') or 'other').strip().lower()
+    valid_categories = {key for key, _ in SupportRequest.CATEGORY_CHOICES}
+    if category not in valid_categories:
+        category = 'other'
+    subject = str(data.get('subject') or '').strip()[:180]
+    details = str(data.get('details') or data.get('message') or '').strip()[:4000]
+    if not (identifier or details):
+        return api.create_response(request, {
+            'detail': 'Add your matric number, username, phone number or a short description so ICT can find your account.'},
+            status=400)
+
+    from core.security import client_ip
+    from django.core.cache import cache as _cache
+    throttle_key = f'support-create:{client_ip(request)}'
+    try:
+        hits = int(_cache.get(throttle_key, 0) or 0)
+        if hits >= 12:
+            return api.create_response(request, {
+                'detail': 'Too many support requests — please wait a little before trying again.'}, status=429)
+        _cache.set(throttle_key, hits + 1, 3600)
+    except Exception:
+        pass
+
+    obj = SupportRequest.objects.create(
+        email=email, full_name=full_name, identifier=identifier,
+        category=category, subject=subject, details=details,
+    )
+    return {'ok': True, 'request': support_request_dict(obj)}
 
 
 @api.get('/me', response=schemas.MeOut, auth=AUTH)
@@ -3408,6 +3450,7 @@ def _workspace_mini(u):
         'can_manage_settings': _can_manage_site_settings(u),
         'can_manage_memo_policy': _can_manage_memo_policy(u),
         'can_manage_mosque': _can_manage_mosque(u),
+        'can_manage_support': _can_manage_support(u),
         'can_manage_tasks': _can_manage_tasks(u),
         'can_use_datahub': _can_use_datahub(u),
         'can_use_memos': _can_use_memos(u),
@@ -3532,6 +3575,7 @@ def _member_dashboard_build(request):
             'can_manage_community': _can_manage_community(u),
             'can_manage_islam': _can_manage_islam(u),
             'can_manage_settings': _can_manage_site_settings(u),
+            'can_manage_support': _can_manage_support(u),
             'can_use_datahub': _can_use_datahub(u),
             'email_verified': _is_verified_account(u),
             'permissions': account_permissions(u),
@@ -3871,6 +3915,11 @@ def _can_manage_memo_policy(user):
 def _can_manage_mosque(user):
     return (_has_office_permission(user, 'communications.change_mosqueinfo')
             or _can_manage_site_settings(user))
+
+
+def _can_manage_support(user):
+    from ict.services import can_manage_support
+    return can_manage_support(user)
 
 
 def _can_manage_tasks(user):
@@ -6025,6 +6074,178 @@ def admin_office_rank_save(request):
 
 
 # ---------------------------------------------------------------------------
+# ICT Support / complaints inbox (staff, ICT officers and admins)
+# ---------------------------------------------------------------------------
+@api.get('/admin/support', response=dict, auth=AUTH)
+def admin_support_list(request, status: str = '', q: str = ''):
+    if not _can_manage_support(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.db.models import Count
+    from ict.models import SupportRequest
+    from ict.services import support_request_dict
+    qs = SupportRequest.objects.select_related('handled_by').all()
+    status = (status or '').strip().lower()
+    valid_statuses = {key for key, _ in SupportRequest.STATUS_CHOICES}
+    if status and status in valid_statuses:
+        qs = qs.filter(status=status)
+    query = (q or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(email__icontains=query) | Q(full_name__icontains=query) |
+            Q(identifier__icontains=query) | Q(subject__icontains=query) |
+            Q(details__icontains=query) | Q(admin_notes__icontains=query))
+    raw_counts = dict(SupportRequest.objects.values_list('status').annotate(n=Count('pk')))
+    counts = {'all': sum(raw_counts.values())}
+    for key in valid_statuses:
+        counts[key] = raw_counts.get(key, 0)
+    return {
+        'results': [support_request_dict(obj) for obj in qs[:200]],
+        'counts': counts,
+        'status_choices': [
+            {'value': key, 'label': label} for key, label in SupportRequest.STATUS_CHOICES],
+    }
+
+
+@api.post('/admin/support/{request_id}/update', response=dict, auth=AUTH)
+def admin_support_update(request, request_id: int):
+    if not _can_manage_support(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from ict.models import SupportRequest
+    from ict.services import support_request_dict
+    obj = SupportRequest.objects.filter(pk=request_id).first()
+    if obj is None:
+        return api.create_response(request, {'detail': 'Support request not found.'}, status=404)
+    data = _json_payload(request)
+    if data is None:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    valid_statuses = {key for key, _ in SupportRequest.STATUS_CHOICES}
+    if 'status' in data:
+        new_status = str(data.get('status') or '').strip().lower()
+        if new_status not in valid_statuses:
+            return api.create_response(request, {'detail': 'Choose a valid status.'}, status=400)
+        obj.status = new_status
+        if new_status in ('resolved', 'closed'):
+            from django.utils import timezone as _tz
+            obj.resolved_at = obj.resolved_at or _tz.now()
+        else:
+            obj.resolved_at = None
+    if 'admin_notes' in data:
+        obj.admin_notes = str(data.get('admin_notes') or '').strip()[:6000]
+    note = str(data.get('append_note') or '').strip()[:1000]
+    if note:
+        from django.utils import timezone as _tz
+        stamp = _tz.localtime().strftime('%d %b %Y, %H:%M')
+        line = f'[{stamp}] {note}'
+        obj.admin_notes = f'{obj.admin_notes}\n{line}'.strip() if obj.admin_notes else line
+    obj.handled_by = request.user
+    obj.save()
+    _audit_admin(request.user, 'update', 'SupportRequest', obj.pk, str(obj), {
+        'status': obj.status, 'notified': False})
+    return {'saved': True, 'request': support_request_dict(obj)}
+
+
+@api.post('/admin/support/{request_id}/notify', response=dict, auth=AUTH)
+def admin_support_notify(request, request_id: int):
+    if not _can_manage_support(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.utils import timezone as _tz
+    from ict.models import SupportRequest
+    from ict.services import send_support_update_email, support_request_dict
+    obj = SupportRequest.objects.filter(pk=request_id).first()
+    if obj is None:
+        return api.create_response(request, {'detail': 'Support request not found.'}, status=404)
+    data = _json_payload(request) or {}
+    subject = str(data.get('subject') or '').strip()[:200]
+    message = str(data.get('message') or '').strip()[:4000]
+    try:
+        sent = send_support_update_email(obj, subject, message)
+    except Exception:
+        sent = False
+    if not sent:
+        return api.create_response(request, {
+            'detail': 'The notification email could not be sent right now. Please try again.'}, status=502)
+    obj.notified_at = _tz.now()
+    if obj.status == 'open':
+        obj.status = 'in_review'
+    obj.handled_by = request.user
+    obj.save(update_fields=['notified_at', 'status', 'handled_by', 'updated_at'])
+    _audit_admin(request.user, 'update', 'SupportRequest', obj.pk, str(obj), {
+        'notification_sent': True, 'subject': subject or 'Support update'})
+    return {'sent': True, 'request': support_request_dict(obj)}
+
+
+@api.post('/admin/support/{request_id}/reset-password', response=dict, auth=AUTH)
+def admin_support_reset_password(request, request_id: int):
+    if not _can_manage_support(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone as _tz
+    from ict.models import SupportRequest
+    from ict.services import send_password_reset_email, support_request_dict
+    obj = SupportRequest.objects.filter(pk=request_id).first()
+    if obj is None:
+        return api.create_response(request, {'detail': 'Support request not found.'}, status=404)
+    user = get_user_model().objects.filter(email__iexact=obj.email).first()
+    if user is None:
+        return api.create_response(request, {
+            'detail': f'No NAMETS account is registered with {obj.email}.'}, status=404)
+    try:
+        sent = send_password_reset_email(user)
+    except Exception:
+        sent = False
+    if not sent:
+        return api.create_response(request, {
+            'detail': 'The password reset email could not be sent right now. Please try again.'}, status=502)
+    obj.notified_at = _tz.now()
+    if obj.status == 'open':
+        obj.status = 'in_review'
+    obj.handled_by = request.user
+    obj.save(update_fields=['notified_at', 'status', 'handled_by', 'updated_at'])
+    _audit_admin(request.user, 'update', 'SupportRequest', obj.pk, str(obj), {
+        'password_reset_email': True, 'target_user_id': user.pk})
+    return {'sent': True, 'detail': f'Password reset email sent to {obj.email}.',
+            'request': support_request_dict(obj)}
+
+
+@api.post('/admin/support/{request_id}/verify-email', response=dict, auth=AUTH)
+def admin_support_verify_email(request, request_id: int):
+    if not _can_manage_support(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone as _tz
+    from ict.models import SupportRequest
+    from ict.services import send_verification_approved_email, support_request_dict
+    obj = SupportRequest.objects.filter(pk=request_id).first()
+    if obj is None:
+        return api.create_response(request, {'detail': 'Support request not found.'}, status=404)
+    user = get_user_model().objects.filter(email__iexact=obj.email).first()
+    if user is None:
+        return api.create_response(request, {
+            'detail': f'No NAMETS account is registered with {obj.email}.'}, status=404)
+    if not getattr(user, 'email_verified', False):
+        user.email_verified = True
+        user.save(update_fields=['email_verified'])
+    try:
+        sent = send_verification_approved_email(user)
+    except Exception:
+        sent = False
+    if sent:
+        obj.notified_at = _tz.now()
+    obj.status = 'resolved'
+    obj.resolved_at = obj.resolved_at or _tz.now()
+    obj.handled_by = request.user
+    obj.save(update_fields=['notified_at', 'status', 'resolved_at', 'handled_by', 'updated_at'])
+    _audit_admin(request.user, 'update', 'SupportRequest', obj.pk, str(obj), {
+        'email_verified': True, 'notification_sent': sent, 'target_user_id': user.pk})
+    return {
+        'verified': True, 'sent': bool(sent),
+        'detail': ('Email verified and confirmation sent to ' + obj.email + '.') if sent
+                  else 'Email verified, but the confirmation email could not be sent.',
+        'request': support_request_dict(obj),
+    }
+
+
+# ---------------------------------------------------------------------------
 # Mosque showcase: info, cover photo & slideshow photos (DB-backed)
 # ---------------------------------------------------------------------------
 def _mosque_photo_dict(photo):
@@ -6058,6 +6279,11 @@ def _mosque_admin_payload():
             'location': m.location if m else '',
             'description': m.description if m else '',
             'imam_name': m.imam_name if m else '',
+            'imam_phone': m.imam_phone if m else '',
+            'imam_email': m.imam_email if m else '',
+            'chairman_name': m.chairman_name if m else '',
+            'chairman_phone': m.chairman_phone if m else '',
+            'chairman_email': m.chairman_email if m else '',
             'contact_email': m.contact_email if m else '',
             'contact_phone': m.contact_phone if m else '',
         },
@@ -6100,11 +6326,16 @@ def admin_mosque_info_save(request):
     if data is None:
         return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
     info = MosqueInfo.objects.first() or MosqueInfo()
-    before = {f: getattr(info, f, '') for f in (
-        'location', 'description', 'imam_name', 'contact_email', 'contact_phone')}
+    info_fields = (
+        'location', 'description', 'imam_name', 'imam_phone', 'imam_email',
+        'chairman_name', 'chairman_phone', 'chairman_email',
+        'contact_email', 'contact_phone')
+    before = {f: getattr(info, f, '') for f in info_fields}
     for field, limit in (
-        ('location', 200), ('description', 3000), ('imam_name', 160),
-        ('contact_email', 254), ('contact_phone', 80),
+        ('location', 200), ('description', 3000), ('imam_name', 120),
+        ('imam_phone', 40), ('imam_email', 254),
+        ('chairman_name', 120), ('chairman_phone', 40), ('chairman_email', 254),
+        ('contact_email', 254), ('contact_phone', 40),
     ):
         if field in data:
             setattr(info, field, str(data.get(field) or '').strip()[:limit])

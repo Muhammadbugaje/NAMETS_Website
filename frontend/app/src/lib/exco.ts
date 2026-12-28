@@ -531,6 +531,8 @@ export interface MosquePhotoAdmin {
 export interface MosqueAdminPayload {
   info: {
     location: string; description: string; imam_name: string
+    imam_phone: string; imam_email: string
+    chairman_name: string; chairman_phone: string; chairman_email: string
     contact_email: string; contact_phone: string
   }
   photos: MosquePhotoAdmin[]

@@ -20,4 +20,8 @@ urlpatterns = [
 
     path('users/import-exco/', views.import_exco, name='import_exco'),
 
+    # Support / complaint requests
+    path('support/', views.support_requests, name='support_requests'),
+    path('support/<int:pk>/update/', views.support_request_update, name='support_request_update'),
+    path('support/<int:pk>/action/', views.support_request_action, name='support_request_action'),
 ]

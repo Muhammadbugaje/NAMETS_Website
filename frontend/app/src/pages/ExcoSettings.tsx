@@ -1493,18 +1493,62 @@ function MosqueTab() {
               <textarea rows={4} value={info.description} maxLength={3000}
                         onChange={(e) => setInfo({ ...info, description: e.target.value })} />
             </label>
-            <label className="span-2">Imam
-              <input value={info.imam_name} maxLength={160}
-                     onChange={(e) => setInfo({ ...info, imam_name: e.target.value })} />
-            </label>
-            <label>Contact email
-              <input type="email" value={info.contact_email} maxLength={254}
-                     onChange={(e) => setInfo({ ...info, contact_email: e.target.value })} />
-            </label>
-            <label>Contact phone
-              <input value={info.contact_phone} maxLength={80}
-                     onChange={(e) => setInfo({ ...info, contact_phone: e.target.value })} />
-            </label>
+          </div>
+
+          <div className="mosque-info-group">
+            <h4><i className="fas fa-user-tie" aria-hidden="true" /> Imam</h4>
+            <div className="exco-form-grid">
+              <label className="span-2">Imam name
+                <input value={info.imam_name} maxLength={160}
+                       placeholder="e.g. Sheikh Ahmad Musa"
+                       onChange={(e) => setInfo({ ...info, imam_name: e.target.value })} />
+              </label>
+              <label>Imam phone
+                <input type="tel" value={info.imam_phone} maxLength={80}
+                       placeholder="+234 800 000 0000"
+                       onChange={(e) => setInfo({ ...info, imam_phone: e.target.value })} />
+              </label>
+              <label>Imam email
+                <input type="email" value={info.imam_email} maxLength={254}
+                       placeholder="imam@example.com"
+                       onChange={(e) => setInfo({ ...info, imam_email: e.target.value })} />
+              </label>
+            </div>
+          </div>
+
+          <div className="mosque-info-group">
+            <h4><i className="fas fa-user-shield" aria-hidden="true" /> Masjid Chairman</h4>
+            <div className="exco-form-grid">
+              <label className="span-2">Chairman name
+                <input value={info.chairman_name} maxLength={160}
+                       placeholder="e.g. Engr. Ibrahim Sani"
+                       onChange={(e) => setInfo({ ...info, chairman_name: e.target.value })} />
+              </label>
+              <label>Chairman phone
+                <input type="tel" value={info.chairman_phone} maxLength={80}
+                       placeholder="+234 800 000 0000"
+                       onChange={(e) => setInfo({ ...info, chairman_phone: e.target.value })} />
+              </label>
+              <label>Chairman email
+                <input type="email" value={info.chairman_email} maxLength={254}
+                       placeholder="chairman@example.com"
+                       onChange={(e) => setInfo({ ...info, chairman_email: e.target.value })} />
+              </label>
+            </div>
+          </div>
+
+          <div className="mosque-info-group">
+            <h4><i className="fas fa-phone" aria-hidden="true" /> Mosque office contact</h4>
+            <div className="exco-form-grid">
+              <label>Office email
+                <input type="email" value={info.contact_email} maxLength={254}
+                       onChange={(e) => setInfo({ ...info, contact_email: e.target.value })} />
+              </label>
+              <label>Office phone
+                <input type="tel" value={info.contact_phone} maxLength={80}
+                       onChange={(e) => setInfo({ ...info, contact_phone: e.target.value })} />
+              </label>
+            </div>
           </div>
           <div className="exco-panel-foot">
             <span className="exco-muted small">{infoDirty ? 'Unsaved changes' : 'All changes saved'}</span>

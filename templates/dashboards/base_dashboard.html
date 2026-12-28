@@ -1,4 +1,4 @@
-{% load static %}
+{% load static ict_extras %}
 <!DOCTYPE html>
 <html lang="en" data-device="{{ device_variant|default:'' }}">
 <head>
@@ -463,6 +463,9 @@
             {% endif %}
             {% if perms.community.view_skill %}
             <li><a href="{% url 'community:admin_skill_list' %}" class="{% if request.path == '/community/admin/skills/' %}active{% endif %}"><i class="fas fa-tools"></i> Skills</a></li>
+            {% endif %}
+            {% if user.is_staff or user.is_superuser or user.office_assignments.exists %}
+            <li><a href="{% url 'ict:support_requests' %}" class="{% if '/ict/support/' in request.path %}active{% endif %}"><i class="fas fa-life-ring"></i> ICT Support</a></li>
             {% endif %}
             {% if perms.accounts.view_user or perms.ict.view_user %}
             <li><a href="{% url 'ict:user_list' %}" class="{% if request.path == '/ict/users/' %}active{% endif %}"><i class="fas fa-users-cog"></i> ICT Users</a></li>

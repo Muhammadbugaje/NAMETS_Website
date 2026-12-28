@@ -87,9 +87,23 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const initials = (name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('') || '?').toUpperCase()
   const pct = profile?.profile_completion ?? 0
   const isAdmin = Boolean(profile?.can_assign_offices)
+  const canSupport = Boolean(profile?.can_manage_support)
   const isExco = Boolean(profile?.is_exco || isAdmin)
 
   const groups = [...GROUPS]
+  if (canSupport || isAdmin) {
+    groups.push({
+      label: 'Administration',
+      links: [
+        ...(canSupport ? [{ to: '/admin/support', icon: 'fas fa-headset', label: 'ICT Support' }] : []),
+        ...(isAdmin ? [
+          { to: '/admin/members', icon: 'fas fa-users-gear', label: 'Members & offices' },
+          { to: '/admin/tutorials', icon: 'fas fa-clipboard-list', label: 'Tutorial rosters' },
+          { to: '/admin/data', icon: 'fas fa-database', label: 'Data centre' },
+        ] : []),
+      ],
+    })
+  }
   async function handleSignOut() {
     await signOut()
     navigate('/login')

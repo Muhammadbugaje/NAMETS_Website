@@ -64,3 +64,52 @@ def get_recent_gallery_images(limit=8):
         if len(picked) >= limit:
             break
     return picked
+
+def get_gallery_category_groups(images_per_category=7, max_categories=8):
+    """Return recent showcase photos grouped by gallery category.
+
+    The homepage rotates one category at a time. Each group carries enough
+    varied photos for the mosaic (preferring different albums first, then
+    filling remaining slots from the same category).
+    """
+    qs = (GalleryImage.objects.select_related('gallery')
+          .exclude(image__isnull=True).exclude(image='')
+          .order_by('-gallery__date', '-gallery__created_at', 'order', 'pk'))
+    buckets = {}
+    order = []
+    for img in qs:
+        gallery = img.gallery
+        if not gallery:
+            continue
+        category = gallery_category(gallery)
+        bucket = buckets.get(category)
+        if bucket is None:
+            bucket = {'category': category, 'label': gallery_category_label(gallery),
+                      'images': [], 'seen_albums': set(), 'seen_ids': set()}
+            if len(order) >= max_categories:
+                continue
+            buckets[category] = bucket
+            order.append(category)
+        if len(bucket['images']) >= images_per_category:
+            continue
+        if gallery.pk in bucket['seen_albums'] or img.pk in bucket['seen_ids']:
+            continue
+        bucket['seen_albums'].add(gallery.pk)
+        bucket['seen_ids'].add(img.pk)
+        bucket['images'].append(img)
+    # Fill under-populated groups with additional photos from the same category.
+    for img in qs:
+        if not img.gallery:
+            continue
+        category = gallery_category(img.gallery)
+        bucket = buckets.get(category)
+        if bucket is None or len(bucket['images']) >= images_per_category:
+            continue
+        if img.pk in bucket['seen_ids']:
+            continue
+        bucket['seen_ids'].add(img.pk)
+        bucket['images'].append(img)
+    return [
+        {'category': c, 'label': buckets[c]['label'], 'images': buckets[c]['images']}
+        for c in order if buckets[c]['images']
+    ]

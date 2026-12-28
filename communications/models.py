@@ -178,9 +178,14 @@ class MosqueInfo(models.Model):
     """General information about the Engineering Mosque."""
     location = models.CharField(max_length=200, help_text="Building/area where mosque is located")
     description = models.TextField(blank=True, help_text="Brief description or history")
-    imam_name = models.CharField(max_length=100, blank=True)
+    imam_name = models.CharField(max_length=120, blank=True)
+    imam_phone = models.CharField(max_length=40, blank=True)
+    imam_email = models.EmailField(blank=True)
+    chairman_name = models.CharField(max_length=120, blank=True)
+    chairman_phone = models.CharField(max_length=40, blank=True)
+    chairman_email = models.EmailField(blank=True)
     contact_email = models.EmailField(blank=True)
-    contact_phone = models.CharField(max_length=20, blank=True)
+    contact_phone = models.CharField(max_length=40, blank=True)
     photo = CloudinaryField('image', folder='mosque/', blank=True, null=True,
                             help_text='Optional mosque picture. If empty, the homepage showcase picture is used.')
 

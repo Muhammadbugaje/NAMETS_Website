@@ -170,14 +170,45 @@
                 {% if form.imam_name.errors %}<div class="error-text">{{ form.imam_name.errors }}</div>{% endif %}
             </div>
             <div class="form-group">
-                <label for="id_contact_phone">Contact Phone</label>
-                {{ form.contact_phone }}
-                {% if form.contact_phone.errors %}<div class="error-text">{{ form.contact_phone.errors }}</div>{% endif %}
+                <label for="id_imam_phone">Imam Phone / Contact</label>
+                {{ form.imam_phone }}
+                {% if form.imam_phone.errors %}<div class="error-text">{{ form.imam_phone.errors }}</div>{% endif %}
             </div>
         </div>
         <div class="form-row">
             <div class="form-group full">
-                <label for="id_contact_email">Contact Email</label>
+                <label for="id_imam_email">Imam Email</label>
+                {{ form.imam_email }}
+                {% if form.imam_email.errors %}<div class="error-text">{{ form.imam_email.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_chairman_name">Masjid Chairman Name</label>
+                {{ form.chairman_name }}
+                {% if form.chairman_name.errors %}<div class="error-text">{{ form.chairman_name.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="id_chairman_phone">Chairman Phone / Contact</label>
+                {{ form.chairman_phone }}
+                {% if form.chairman_phone.errors %}<div class="error-text">{{ form.chairman_phone.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group full">
+                <label for="id_chairman_email">Chairman Email</label>
+                {{ form.chairman_email }}
+                {% if form.chairman_email.errors %}<div class="error-text">{{ form.chairman_email.errors }}</div>{% endif %}
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label for="id_contact_phone">Mosque Office Phone</label>
+                {{ form.contact_phone }}
+                {% if form.contact_phone.errors %}<div class="error-text">{{ form.contact_phone.errors }}</div>{% endif %}
+            </div>
+            <div class="form-group">
+                <label for="id_contact_email">Mosque Office Email</label>
                 {{ form.contact_email }}
                 {% if form.contact_email.errors %}<div class="error-text">{{ form.contact_email.errors }}</div>{% endif %}
             </div>

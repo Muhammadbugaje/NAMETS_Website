@@ -119,6 +119,7 @@ function UserMenu({ profile, email, onSignOut }: {
             {isAdmin && <Link to="/admin/members" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>Manage Members</span></Link>}
             {isAdmin && <Link to="/admin/tutorials" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="book" /></span><span>Tutorial Rosters</span></Link>}
             {isAdmin && <Link to="/admin/data" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="data" /></span><span>Data Centre</span></Link>}
+            {profile?.can_manage_support && <Link to="/admin/support" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>ICT Support</span></Link>}
             {isExco && <a href="/dashboard/" className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="building" /></span><span>NAMETS Exco Dashboard</span></a>}
           </nav>
           <div className="user-pop-footer">
@@ -494,6 +495,18 @@ function LayoutInner({ children }: { children: ReactNode }) {
   const { user, ready, signOut } = useAuth()
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
+  const isHome = pathname === '/'
+  const [homeScrolled, setHomeScrolled] = useState(false)
+
+  // Homepage topbar floats over the hero; once the page scrolls it condenses
+  // into a frosted light/dark bar so it stays readable over light sections.
+  useEffect(() => {
+    if (!isHome) { setHomeScrolled(false); return }
+    const onScroll = () => setHomeScrolled(window.scrollY > 24)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [isHome])
 
   // Lightweight identity for the avatar menu (name, completeness, admin flags).
   useEffect(() => {
@@ -638,7 +651,10 @@ function LayoutInner({ children }: { children: ReactNode }) {
     <>
       <TopLoader />
       <div id="scroll-progress" aria-hidden="true"></div>
-      {pathname === '/' && <PrayerBar />}
+      <div className={isHome
+        ? `home-top-chrome${homeScrolled ? ' is-scrolled' : ''}`
+        : 'site-top-chrome-passthrough'}>
+      {isHome && <PrayerBar />}
       <header className="site-header namets-topbar">
         <div className="topbar-inner">
           <Link to="/" className="topbar-brand" aria-label="NAMETS home">
@@ -700,6 +716,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
           </button>
         </div>
       </header>
+      </div>
 
       <div className={`nav-scrim${drawer ? ' is-open' : ''}`} onClick={() => setDrawer(false)} aria-hidden="true" />
       <aside id="topbar-panel" className={`nav-panel${drawer ? ' is-open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
@@ -792,6 +809,10 @@ function LayoutInner({ children }: { children: ReactNode }) {
           )}
           <PanelNavLink item={{ label: 'Prayer Times', to: '/prayer-times' }} onNavigate={() => setDrawer(false)} />
           <PanelNavLink item={{ label: 'Contact', to: '/contact' }} onNavigate={() => setDrawer(false)} />
+          <PanelNavLink item={{ label: 'ICT Support', to: '/support' }} onNavigate={() => setDrawer(false)} />
+          {user && profileMini?.can_manage_support && (
+            <PanelNavLink item={{ label: 'Support Inbox', to: '/admin/support' }} onNavigate={() => setDrawer(false)} />
+          )}
         </nav>
 
         <div className="nav-panel-foot">
@@ -806,7 +827,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className="main-content"><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
+      <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
 
       <footer className="site-footer card-reveal">
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
@@ -869,6 +890,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/dashboard">{t('My Dashboard')}</Link></li>
               <li><Link to="/profile">{t('Complete Profile')}</Link></li>
               <li><Link to="/guide">{t('Student Guide')}</Link></li>
+              <li><Link to="/support">{t('ICT Support')}</Link></li>
             </ul>
           </div>
           <div className="footer-col">

@@ -1,0 +1,185 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% load static ict_extras %}
+
+{% block title %}ICT Support · NAMETS EXCO{% endblock %}
+
+{% block extra_css %}
+<style>
+.sup-hero {
+    background: linear-gradient(135deg, #0F3D2E 0%, #1a5a44 100%);
+    border-radius: 24px; padding: 1.6rem 1.9rem; margin-bottom: 1.4rem;
+    color: #fff; position: relative; overflow: hidden;
+}
+.sup-hero h1 { margin: 0 0 .25rem; font-size: 1.55rem; }
+.sup-hero p { margin: 0; opacity: .82; font-size: .9rem; }
+.sup-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; margin-bottom: 1.2rem; }
+.sup-stat {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px;
+    padding: .8rem 1rem; text-align: center; text-decoration: none; color: inherit;
+}
+.sup-stat.active { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(200,169,81,.18); }
+.sup-stat strong { display: block; font-size: 1.5rem; color: var(--text-primary); }
+.sup-stat span { font-size: .72rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: .05em; }
+.sup-filter { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1.2rem; }
+.sup-filter input, .sup-filter select {
+    padding: .55rem .85rem; border: 1px solid #d0d9d6; border-radius: 10px; background: var(--card-bg);
+}
+.sup-filter input { flex: 1 1 220px; }
+.sup-filter button {
+    background: var(--primary); color: #fff; border: 0; border-radius: 10px;
+    padding: .55rem 1.1rem; font-weight: 600; cursor: pointer;
+}
+.sup-grid { display: grid; gap: 1rem; }
+.sup-card {
+    background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px;
+    padding: 1.15rem 1.25rem; box-shadow: 0 6px 22px rgba(15,61,46,.06);
+}
+.sup-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .7rem; margin-bottom: .65rem; }
+.sup-ticket { font-size: .72rem; font-weight: 800; letter-spacing: .08em; color: var(--gold-dark, #8a6a1f); text-transform: uppercase; }
+.sup-card h3 { margin: .15rem 0 .2rem; font-size: 1.08rem; color: var(--text-primary); }
+.sup-meta { display: flex; flex-wrap: wrap; gap: .35rem .9rem; font-size: .8rem; color: var(--text-muted); }
+.sup-badge { display: inline-flex; padding: .18rem .65rem; border-radius: 999px; font-size: .7rem; font-weight: 700; }
+.sup-badge.open { background: #fdf1d8; color: #8a5a00; }
+.sup-badge.in_review { background: #e2eefb; color: #1d4f87; }
+.sup-badge.resolved { background: #e2f3e9; color: #14613f; }
+.sup-badge.closed { background: #eceaea; color: #5d5d5d; }
+.sup-body { font-size: .88rem; line-height: 1.6; color: var(--text-primary); margin: .5rem 0 .8rem; white-space: pre-wrap; }
+.sup-actions { display: grid; gap: .75rem; margin-top: .9rem; border-top: 1px solid var(--card-border); padding-top: .9rem; }
+.sup-action-row { display: flex; flex-wrap: wrap; gap: .55rem; }
+.sup-form { display: grid; gap: .5rem; }
+.sup-form label { font-size: .76rem; font-weight: 700; color: var(--text-muted); display: grid; gap: .25rem; }
+.sup-form input, .sup-form select, .sup-form textarea {
+    width: 100%; padding: .5rem .7rem; border: 1px solid #d0d9d6; border-radius: 10px;
+    background: var(--card-bg); color: var(--text-primary); font: inherit; font-size: .85rem;
+}
+.sup-form textarea { min-height: 62px; resize: vertical; }
+.sup-btn {
+    border: 0; border-radius: 999px; padding: .48rem 1rem; font-size: .78rem; font-weight: 700;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: .4rem;
+}
+.sup-btn.primary { background: var(--primary); color: #fff; }
+.sup-btn.gold { background: var(--gold); color: #1b1b1b; }
+.sup-btn.ghost { background: rgba(15,61,46,.08); color: var(--text-primary); }
+.sup-pager { display: flex; gap: .5rem; align-items: center; justify-content: center; margin-top: 1.2rem; font-size: .85rem; }
+@media (max-width: 720px) {
+    .sup-hero { padding: 1.2rem 1.15rem; border-radius: 18px; }
+    .sup-card { padding: 1rem; }
+}
+</style>
+{% endblock %}
+
+{% block dash_content %}
+<div class="sup-hero">
+    <h1>🛟 ICT Support &amp; Complaints</h1>
+    <p>Review member support requests, reset passwords, verify emails and send follow-up notifications.</p>
+</div>
+
+<div class="sup-stats">
+    <a class="sup-stat {% if not status %}active{% endif %}" href="{% url 'ict:support_requests' %}{% if query %}?q={{ query|urlencode }}{% endif %}">
+        <strong>{{ counts.all }}</strong><span>All requests</span>
+    </a>
+    {% for key, label in status_choices %}
+    <a class="sup-stat {% if status == key %}active{% endif %}" href="?status={{ key }}{% if query %}&q={{ query|urlencode }}{% endif %}">
+        <strong>{{ counts|get_item:key }}</strong><span>{{ label }}</span>
+    </a>
+    {% endfor %}
+</div>
+
+<form method="get" class="sup-filter">
+    {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+    <input type="search" name="q" value="{{ query }}" placeholder="Search email, matric number, details…" aria-label="Search support requests">
+    <button type="submit"><i class="fas fa-magnifying-glass"></i> Search</button>
+    {% if query or status %}<a href="{% url 'ict:support_requests' %}" class="sup-btn ghost">Clear</a>{% endif %}
+</form>
+
+{% if requests %}
+<div class="sup-grid">
+    {% for r in requests %}
+    <article class="sup-card" id="request-{{ r.id }}">
+        <div class="sup-card-head">
+            <div>
+                <div class="sup-ticket">{{ r.ticket }} · {{ r.category_label }}</div>
+                <h3>{{ r.subject|default:"Support request" }}</h3>
+                <div class="sup-meta">
+                    <span><i class="fas fa-envelope"></i> {{ r.email }}</span>
+                    {% if r.full_name %}<span><i class="fas fa-user"></i> {{ r.full_name }}</span>{% endif %}
+                    {% if r.identifier %}<span><i class="fas fa-id-card"></i> {{ r.identifier }}</span>{% endif %}
+                    <span><i class="far fa-clock"></i> {{ r.created_at|slice:":16"|cut:"T" }}</span>
+                </div>
+            </div>
+            <span class="sup-badge {{ r.status }}">{{ r.status_label }}</span>
+        </div>
+        {% if r.details %}<div class="sup-body">{{ r.details }}</div>{% endif %}
+        {% if r.matched_user %}
+        <div class="sup-meta">
+            <span><i class="fas fa-circle-check"></i> Account: {{ r.matched_user.full_name }} ({{ r.matched_user.email }})</span>
+            <span>Email {% if r.matched_user.email_verified %}verified{% else %}not verified{% endif %}</span>
+            <span>{% if r.matched_user.is_active %}Active{% else %}Inactive{% endif %}</span>
+        </div>
+        {% else %}
+        <div class="sup-meta"><span><i class="fas fa-circle-info"></i> No NAMETS account matches this email yet.</span></div>
+        {% endif %}
+        {% if r.admin_notes %}<div class="sup-body" style="background:rgba(200,169,81,.08);padding:.6rem .8rem;border-radius:10px">{{ r.admin_notes }}</div>{% endif %}
+
+        <div class="sup-actions">
+            <form method="post" action="{% url 'ict:support_request_update' r.id %}" class="sup-form">
+                {% csrf_token %}
+                <div class="sup-action-row">
+                    <label style="flex:0 0 170px">Status
+                        <select name="status">
+                            {% for key, label in status_choices %}
+                            <option value="{{ key }}" {% if r.status == key %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </label>
+                    <label style="flex:1 1 240px">Internal notes
+                        <textarea name="admin_notes" placeholder="Notes for the ICT team…">{{ r.admin_notes }}</textarea>
+                    </label>
+                </div>
+                <div><button class="sup-btn primary" type="submit"><i class="fas fa-floppy-disk"></i> Save status &amp; notes</button></div>
+            </form>
+
+            {% if r.matched_user %}
+            <div class="sup-action-row">
+                <form method="post" action="{% url 'ict:support_request_action' r.id %}">
+                    {% csrf_token %}<input type="hidden" name="action" value="reset_password">
+                    <button class="sup-btn gold" type="submit"><i class="fas fa-key"></i> Send password reset</button>
+                </form>
+                <form method="post" action="{% url 'ict:support_request_action' r.id %}">
+                    {% csrf_token %}<input type="hidden" name="action" value="verify_email">
+                    <button class="sup-btn gold" type="submit"><i class="fas fa-envelope-circle-check"></i> Verify email &amp; notify</button>
+                </form>
+            </div>
+            {% else %}
+            <p class="sup-meta" style="margin:0"><i class="fas fa-lock"></i> Account actions unlock once a NAMETS account matches this email.</p>
+            {% endif %}
+
+            <form method="post" action="{% url 'ict:support_request_action' r.id %}" class="sup-form">
+                {% csrf_token %}<input type="hidden" name="action" value="notify">
+                <div class="sup-action-row">
+                    <label style="flex:1 1 200px">Email subject (optional)
+                        <input name="subject" placeholder="Update on your NAMETS support request">
+                    </label>
+                    <label style="flex:2 1 280px">Message
+                        <textarea name="message" placeholder="Write a short update for the member…"></textarea>
+                    </label>
+                </div>
+                <div><button class="sup-btn ghost" type="submit"><i class="fas fa-paper-plane"></i> Send email notification</button></div>
+            </form>
+        </div>
+    </article>
+    {% endfor %}
+</div>
+{% if page_obj.has_other_pages %}
+<div class="sup-pager">
+    {% if page_obj.has_previous %}<a class="sup-btn ghost" href="?page={{ page_obj.previous_page_number }}{% if status %}&status={{ status }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}">← Previous</a>{% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}<a class="sup-btn ghost" href="?page={{ page_obj.next_page_number }}{% if status %}&status={{ status }}{% endif %}{% if query %}&q={{ query|urlencode }}{% endif %}">Next →</a>{% endif %}
+</div>
+{% endif %}
+{% else %}
+<div class="sup-card" style="text-align:center;padding:2.2rem">
+    <p style="margin:0;color:var(--text-muted)">No support requests match this view.</p>
+</div>
+{% endif %}
+{% endblock %}

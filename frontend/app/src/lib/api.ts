@@ -305,6 +305,8 @@ export interface MosquePhotoItem {
 }
 export interface MosqueBrief {
   location: string; description: string; imam_name: string
+  imam_phone: string; imam_email: string
+  chairman_name: string; chairman_phone: string; chairman_email: string
   contact_email: string; contact_phone: string
   photo: string; cover_url: string; has_custom_cover: boolean
   photos: MosquePhotoItem[]; slideshow: MosquePhotoItem[]; url: string
@@ -340,9 +342,16 @@ export interface HomePayload {
   upcoming_sessions: { id: number; title: string; course: string; date: string; start_time: string; location: string }[]
   recent_lost_found: { id: number; title: string; description: string; image: string; status: string; status_display: string }[]
   featured_patron: { id: number; name: string; designation: string; bio: string; image: string } | null
+  featured_patrons?: { id: number; name: string; designation: string; bio: string; image: string }[]
   active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
-  recent_gallery_images: { id: number; image: string; caption: string; gallery: string; gallery_id?: number; category?: string; category_label?: string }[]
+  recent_gallery_images: HomeGalleryImage[]
+  gallery_categories?: { category: string; label: string; images: HomeGalleryImage[] }[]
   published_certificates?: PublishedCertificate[]
+}
+
+export interface HomeGalleryImage {
+  id: number; image: string; caption: string; gallery: string
+  gallery_id?: number; category?: string; category_label?: string
 }
 
 export const apiHome = () => get<HomePayload>('/home')
@@ -402,7 +411,11 @@ export interface ContactPayload {
   general_emails: string[]
   phones: { id: number; label: string; phone_number: string }[]
   socials: { id: number; platform: string; label: string; url: string }[]
-  mosque: { location: string; imam_name: string; contact_email: string; contact_phone: string }
+  mosque: {
+    location: string; imam_name: string; imam_phone?: string; imam_email?: string
+    chairman_name?: string; chairman_phone?: string; chairman_email?: string
+    contact_email: string; contact_phone: string
+  }
 }
 export interface GalleryItem { id: number; title: string; description: string; date: string; cover_image: string; category?: string; category_label?: string; images: { id: number; image: string; caption: string }[] }
 export interface LostFoundItem { id: number; title: string; description: string; image: string; status: string; category: string; reported_at: string }
@@ -541,6 +554,7 @@ export interface WorkspaceProfile {
   can_manage_certificates: boolean
   can_manage_memo_policy?: boolean
   can_manage_mosque?: boolean
+  can_manage_support?: boolean
   can_manage_tasks?: boolean
   can_use_memos: boolean
   signature_roles: string[]
@@ -599,7 +613,7 @@ export const apiWorkspaceProfile = (): Promise<WorkspacePayload> => {
 }
 
 export interface DashboardPayload {
-  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; is_superuser?: boolean; is_staff?: boolean; can_manage_community?: boolean; can_manage_islam?: boolean; can_manage_settings?: boolean; can_use_datahub?: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; is_tutor?: boolean; tutor_course_count?: number; offices: { id: number; name: string; label: string }[] }
+  profile: { id: number; email: string; full_name: string; kind: string; is_exco: boolean; is_superuser?: boolean; is_staff?: boolean; can_manage_community?: boolean; can_manage_islam?: boolean; can_manage_settings?: boolean; can_manage_support?: boolean; can_use_datahub?: boolean; email_verified?: boolean; permissions?: { subscribe: boolean; ask: boolean; tutorial: boolean; apply: boolean }; matric_number: string; level: string; department: string; profile_completion: number; missing: string[]; complete: boolean; can_assign_offices: boolean; is_tutor?: boolean; tutor_course_count?: number; offices: { id: number; name: string; label: string }[] }
   notifications: { unread: number; items: { id: number; title: string; message: string; type: string; is_read: boolean; created_at: string }[] }
   subscription: Subscription | null
   pinned_events: { pin_id: number; event_id: number; title: string; slug: string; start: string; end: string; location: string }[]
@@ -901,6 +915,58 @@ export const apiSendVerification = () => post<{ ok: boolean; sent?: boolean; alr
 export const apiForgotPassword = (email: string) => post<{ ok: boolean }>('/auth/forgot-password', { email })
 export const apiResetPasswordDjango = (uid: string, token: string, password: string) =>
   post<{ ok: boolean }>('/auth/reset-password', { uid, token, password })
+
+// ---- ICT support / complaints ----
+export interface SupportRequestItem {
+  id: number
+  ticket: string
+  email: string
+  full_name: string
+  identifier: string
+  category: string
+  category_label: string
+  subject: string
+  details: string
+  status: string
+  status_label: string
+  admin_notes: string
+  handled_by: string
+  notified_at: string | null
+  resolved_at: string | null
+  created_at: string | null
+  updated_at: string | null
+  matched_user: {
+    id: number; email: string; full_name: string
+    email_verified: boolean; is_active: boolean
+  } | null
+}
+export interface SupportAdminPayload {
+  results: SupportRequestItem[]
+  counts: Record<string, number>
+  status_choices: { value: string; label: string }[]
+}
+export const apiSubmitSupport = (body: {
+  email: string; full_name?: string; identifier?: string
+  category?: string; subject?: string; details?: string
+}) => post<{ ok: boolean; request: SupportRequestItem }>('/support', body)
+export const apiAdminSupport = (status = '', q = '') => {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (q) params.set('q', q)
+  const qs = params.toString()
+  return get<SupportAdminPayload>(`/admin/support${qs ? `?${qs}` : ''}`, true)
+}
+export const apiAdminSupportUpdate = (id: number, body: {
+  status?: string; admin_notes?: string; append_note?: string
+}) => post<{ saved: boolean; request: SupportRequestItem }>(`/admin/support/${id}/update`, body)
+export const apiAdminSupportNotify = (id: number, body: { subject?: string; message?: string }) =>
+  post<{ sent: boolean; request: SupportRequestItem }>(`/admin/support/${id}/notify`, body)
+export const apiAdminSupportReset = (id: number) =>
+  post<{ sent: boolean; detail: string; request: SupportRequestItem }>(
+    `/admin/support/${id}/reset-password`, {})
+export const apiAdminSupportVerify = (id: number) =>
+  post<{ verified: boolean; sent: boolean; detail: string; request: SupportRequestItem }>(
+    `/admin/support/${id}/verify-email`, {})
 
 export const apiTutorialRoster = (q = '') =>
   get<{ total: number; courses: TutorialRosterCourse[] }>(

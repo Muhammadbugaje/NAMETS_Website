@@ -73,11 +73,24 @@ export default function Contact() {
             <div className="card-body">
               <h2 className="contact-card-title"><i className="fas fa-mosque"></i> Mosque &amp; Visit</h2>
               {mosque?.location && <p className="contact-row"><i className="fas fa-map-marker-alt"></i> {mosque.location}</p>}
-              {mosque?.imam_name && <p className="contact-row"><strong>Imam:</strong> {mosque.imam_name}</p>}
-              {mosque?.contact_email && (
-                <p className="contact-row"><strong>Mosque Email:</strong> <a href={`mailto:${mosque.contact_email}`}>{mosque.contact_email}</a></p>
+              {mosque?.imam_name && (
+                <p className="contact-row">
+                  <strong>Imam:</strong> {mosque.imam_name}
+                  {mosque.imam_phone && <> · <a href={`tel:${mosque.imam_phone.replace(/\s+/g, '')}`}>{mosque.imam_phone}</a></>}
+                  {mosque.imam_email && <> · <a href={`mailto:${mosque.imam_email}`}>{mosque.imam_email}</a></>}
+                </p>
               )}
-              {!mosque?.location && !mosque?.imam_name && (
+              {mosque?.chairman_name && (
+                <p className="contact-row">
+                  <strong>Masjid Chairman:</strong> {mosque.chairman_name}
+                  {mosque.chairman_phone && <> · <a href={`tel:${mosque.chairman_phone.replace(/\s+/g, '')}`}>{mosque.chairman_phone}</a></>}
+                  {mosque.chairman_email && <> · <a href={`mailto:${mosque.chairman_email}`}>{mosque.chairman_email}</a></>}
+                </p>
+              )}
+              {mosque?.contact_email && (
+                <p className="contact-row"><strong>Mosque Office Email:</strong> <a href={`mailto:${mosque.contact_email}`}>{mosque.contact_email}</a></p>
+              )}
+              {!mosque?.location && !mosque?.imam_name && !mosque?.chairman_name && (
                 <p className="card-desc">Faculty of Engineering, Main Campus, Ahmadu Bello University, Zaria.</p>
               )}
               <div className="btn-row" style={{ marginTop: 10 }}>

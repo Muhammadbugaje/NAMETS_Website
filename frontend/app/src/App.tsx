@@ -33,6 +33,11 @@ import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Contact from './pages/Contact'
+import Support from './pages/Support'
+import AdminSupport from './pages/AdminSupport'
+import AdminMembers from './pages/AdminMembers'
+import AdminTutorials from './pages/AdminTutorials'
+import AdminData from './pages/AdminData'
 import SubmitResource from './pages/SubmitResource'
 import Signup from './pages/Signup'
 import {
@@ -144,6 +149,11 @@ export default function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/support" element={<Support />} />
+        <Route path="/admin/support" element={<AdminSupport />} />
+        <Route path="/admin/members" element={<AdminMembers />} />
+        <Route path="/admin/tutorials" element={<AdminTutorials />} />
+        <Route path="/admin/data" element={<AdminData />} />
         {/* Exco workspace lives only inside the Django /dashboard/ shell. */}
         <Route path="/memos" element={<StudioRedirect />} />
         <Route path="/memos/*" element={<StudioRedirect />} />

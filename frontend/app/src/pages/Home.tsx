@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome, certificateDownloadUrl, downloadBlob } from '../lib/api'
+import { HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome, certificateDownloadUrl, downloadBlob } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
@@ -108,6 +108,7 @@ const SPA_PREFIXES = [
   '/magazines', '/patrons', '/executives', '/developers', '/contact', '/guide',
   '/dashboard', '/login', '/signup', '/forgot-password', '/reset-password',
   '/donations', '/resources', '/competition-results', '/profile', '/settings', '/unsubscribe',
+  '/support',
 ]
 const EXTERNAL_DJANGO = [
   '/business/guest-lookup', '/business/lookup', '/business/shop/checkout',
@@ -203,28 +204,36 @@ function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
                 ['--cert-ink' as string]: c.swatch?.ink || '#17352b',
               }}
             >
-              <div className="home-cert-paper">
-                <span className="home-cert-seal" aria-hidden="true"><i className="fas fa-award" /></span>
-                <span className="home-cert-kind">{c.category_label || 'Certificate'}</span>
-                <h3>{c.title || c.award_title || 'Certificate of Honour'}</h3>
-                <p className="home-cert-name">presented to</p>
-                <p className="home-cert-recipient">{c.name}</p>
-                {c.reason && <p className="home-cert-reason">“{c.reason}”</p>}
-              </div>
-              <div className="home-cert-meta">
-                <span><i className="fas fa-certificate" aria-hidden="true" /> {c.number}</span>
-                {c.issued_at && <span><i className="fas fa-calendar-day" aria-hidden="true" /> {certDate(c.issued_at)}</span>}
-                {c.group_label && <span><i className="fas fa-users" aria-hidden="true" /> {c.group_label}</span>}
-              </div>
-              <div className="home-cert-actions">
-                <button type="button" className="home-cert-btn primary" disabled={busy === `view:${c.id}`}
-                        onClick={() => void openPreview(c)}>
-                  <i className="fas fa-eye" aria-hidden="true" /> {busy === `view:${c.id}` ? 'Opening…' : 'View certificate'}
-                </button>
-                <button type="button" className="home-cert-btn" disabled={busy === `dl:${c.id}`}
-                        onClick={() => void download(c)} aria-label={`Download ${c.name}'s certificate PDF`}>
-                  <i className="fas fa-download" aria-hidden="true" /> {busy === `dl:${c.id}` ? 'Preparing…' : 'Download'}
-                </button>
+              <div className="home-cert-frame">
+                <div className="home-cert-paper">
+                  <span className="home-cert-paper-glow" aria-hidden="true" />
+                  <span className="home-cert-corner home-cert-corner--tl" aria-hidden="true" />
+                  <span className="home-cert-corner home-cert-corner--tr" aria-hidden="true" />
+                  <span className="home-cert-corner home-cert-corner--bl" aria-hidden="true" />
+                  <span className="home-cert-corner home-cert-corner--br" aria-hidden="true" />
+                  <span className="home-cert-seal" aria-hidden="true"><i className="fas fa-award" /></span>
+                  <span className="home-cert-kind">{c.category_label || 'Certificate'}</span>
+                  <h3>{c.title || c.award_title || 'Certificate of Honour'}</h3>
+                  <span className="home-cert-rule" aria-hidden="true"><i /></span>
+                  <p className="home-cert-name">presented to</p>
+                  <p className="home-cert-recipient">{c.name}</p>
+                  {c.reason && <p className="home-cert-reason">“{c.reason}”</p>}
+                </div>
+                <div className="home-cert-meta">
+                  <span><i className="fas fa-certificate" aria-hidden="true" /> {c.number}</span>
+                  {c.issued_at && <span><i className="fas fa-calendar-day" aria-hidden="true" /> {certDate(c.issued_at)}</span>}
+                  {c.group_label && <span><i className="fas fa-users" aria-hidden="true" /> {c.group_label}</span>}
+                </div>
+                <div className="home-cert-actions">
+                  <button type="button" className="home-cert-btn primary" disabled={busy === `view:${c.id}`}
+                          onClick={() => void openPreview(c)}>
+                    <i className="fas fa-eye" aria-hidden="true" /> {busy === `view:${c.id}` ? 'Opening…' : 'View certificate'}
+                  </button>
+                  <button type="button" className="home-cert-btn" disabled={busy === `dl:${c.id}`}
+                          onClick={() => void download(c)} aria-label={`Download ${c.name}'s certificate PDF`}>
+                    <i className="fas fa-download" aria-hidden="true" /> {busy === `dl:${c.id}` ? 'Preparing…' : 'Download'}
+                  </button>
+                </div>
               </div>
             </article>
           ))}
@@ -286,76 +295,206 @@ function HeroButton({ url, className, children }: {
   return null
 }
 
-function BusinessVisual() {
+/** Premium editorial panel for Business & Services (no cartoon artwork).
+ *  Deep emerald + gold foil lines, serif headline and quiet service rows. */
+function BusinessPremiumPanel() {
+  const rows = [
+    { icon: 'fas fa-bag-shopping', title: 'NAMETS Shop', desc: 'Books, merchandise & essentials' },
+    { icon: 'fas fa-ticket', title: 'Bookings', desc: 'Events, forms & reservations' },
+    { icon: 'fas fa-hand-holding-heart', title: 'Donations', desc: 'Support causes that matter' },
+  ]
   return (
-    <svg className="biz-visual-art" viewBox="0 0 360 300" role="img" aria-label="NAMETS shop, bookings, forms and donations illustration">
-      <defs>
-        <linearGradient id="bizBag" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#1b644c" />
-          <stop offset="1" stopColor="#08251b" />
-        </linearGradient>
-        <linearGradient id="bizGold" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fff1bf" />
-          <stop offset="1" stopColor="#d3a93e" />
-        </linearGradient>
-        <linearGradient id="bizPaper" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fffdf6" />
-          <stop offset="1" stopColor="#f1e6c8" />
-        </linearGradient>
-      </defs>
-      <ellipse cx="180" cy="272" rx="124" ry="13" fill="rgba(35,22,0,.24)" />
+    <div className="biz-premium" aria-label="NAMETS Business and Services">
+      <span className="biz-premium-shine" aria-hidden="true" />
+      <div className="biz-premium-top">
+        <span className="biz-premium-kicker">Member Services</span>
+        <span className="biz-premium-mark" aria-hidden="true"><i className="fas fa-certificate" /></span>
+      </div>
+      <div className="biz-premium-copy">
+        <strong>One community.<br />Every service in reach.</strong>
+        <span>Thoughtfully built for NAMETS members, from study materials to giving back.</span>
+      </div>
+      <div className="biz-premium-rows">
+        {rows.map((r) => (
+          <div key={r.title} className="biz-premium-row">
+            <span className="biz-premium-ico" aria-hidden="true"><i className={r.icon} /></span>
+            <span className="biz-premium-row-text">
+              <b>{r.title}</b>
+              <small>{r.desc}</small>
+            </span>
+            <i className="fas fa-arrow-right biz-premium-arrow" aria-hidden="true" />
+          </div>
+        ))}
+      </div>
+      <div className="biz-premium-foot">
+        <span><i className="fas fa-lock" aria-hidden="true" /> Secure checkout</span>
+        <span><i className="fas fa-circle-check" aria-hidden="true" /> Verified by NAMETS</span>
+      </div>
+    </div>
+  )
+}
 
-      {/* flying cards and coins */}
-      <g transform="rotate(-10 102 86)">
-        <rect x="66" y="48" width="72" height="84" rx="10" fill="url(#bizPaper)" stroke="#c8a951" strokeWidth="1.5" />
-        <rect x="78" y="64" width="48" height="5" rx="2.5" fill="#0f3d2e" opacity=".8" />
-        <rect x="78" y="78" width="36" height="4" rx="2" fill="#8a9b95" />
-        <rect x="78" y="89" width="42" height="4" rx="2" fill="#8a9b95" />
-        <rect x="78" y="107" width="26" height="10" rx="5" fill="#c8a951" />
-      </g>
-      <g transform="rotate(9 264 78)">
-        <rect x="232" y="38" width="64" height="76" rx="10" fill="url(#bizPaper)" stroke="#0f3d2e" strokeWidth="1.5" />
-        <circle cx="264" cy="62" r="13" fill="#0f3d2e" />
-        <path d="M264 54l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#e3c57e" />
-        <rect x="245" y="84" width="38" height="5" rx="2.5" fill="#0f3d2e" opacity=".75" />
-        <rect x="251" y="96" width="26" height="4" rx="2" fill="#8a9b95" />
-      </g>
-      <g>
-        <circle cx="48" cy="146" r="16" fill="url(#bizGold)" stroke="#a8801f" strokeWidth="1.5" />
-        <circle cx="48" cy="146" r="11" fill="none" stroke="#a8801f" strokeWidth="1.2" opacity=".55" />
-        <text x="48" y="151" textAnchor="middle" fontSize="14" fontWeight="800" fill="#7a5a10">₦</text>
-        <circle cx="318" cy="132" r="12" fill="url(#bizGold)" stroke="#a8801f" strokeWidth="1.5" />
-        <text x="318" y="136.5" textAnchor="middle" fontSize="11" fontWeight="800" fill="#7a5a10">₦</text>
-      </g>
-      <path d="M40 94l3.2 6.6 7.3 1-5.3 5.1 1.3 7.2-6.5-3.4-6.5 3.4 1.3-7.2-5.3-5.1 7.3-1z" fill="#fff1bf" opacity=".85" />
-      <path d="M326 72l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z" fill="#fff1bf" opacity=".8" />
+type GalleryGroup = { key: string; label: string; images: HomeGalleryImage[] }
 
-      {/* handles */}
-      <path d="M126 132C126 82 154 60 180 60s54 22 54 72" fill="none" stroke="#0b3325" strokeWidth="12" strokeLinecap="round" />
-      <path d="M126 132C126 82 154 60 180 60s54 22 54 72" fill="none" stroke="#1f6b52" strokeWidth="3" strokeLinecap="round" opacity=".7" />
+function buildGalleryGroups(data: HomePayload | null): GalleryGroup[] {
+  if (!data) return []
+  const grouped: GalleryGroup[] = []
+  const seenGroups = new Set<string>()
+  for (const [index, group] of (data.gallery_categories || []).entries()) {
+    const images = (group.images || []).filter(Boolean).slice(0, 7)
+    if (!images.length) continue
+    const key = group.category || `category-${index}`
+    if (seenGroups.has(key)) continue
+    seenGroups.add(key)
+    grouped.push({ key, label: group.label || group.category || 'Gallery', images })
+  }
+  if (grouped.length) return grouped
 
-      {/* gifts peeking out */}
-      <rect x="146" y="86" width="64" height="58" rx="8" fill="#f7ecd0" stroke="#c8a951" strokeWidth="1.5" />
-      <rect x="174" y="86" width="10" height="58" fill="#c8a951" />
-      <rect x="146" y="108" width="64" height="10" fill="#c8a951" />
-      <path d="M180 86c-8-18-24-18-24-6 0 8 12 9 24 6zm0 0c8-18 24-18 24-6 0 8-12 9-24 6z" fill="#e3c57e" stroke="#a8801f" strokeWidth="1.2" />
+  // Fallback for older payloads: group recent images by category/gallery.
+  const fallback = new Map<string, GalleryGroup>()
+  for (const img of data.recent_gallery_images || []) {
+    const key = img.category || img.gallery || 'gallery'
+    let group = fallback.get(key)
+    if (!group) {
+      group = { key, label: img.category_label || img.category || 'Gallery', images: [] }
+      fallback.set(key, group)
+    }
+    if (group.images.length < 7) group.images.push(img)
+  }
+  return [...fallback.values()]
+}
 
-      {/* bag body */}
-      <path d="M88 128h184l14 126c1 10-6 18-16 18H90c-10 0-17-8-16-18z" fill="url(#bizBag)" stroke="#0a2e22" strokeWidth="2" />
-      <path d="M88 128h184l3 28H85z" fill="#0f3d2e" />
-      <path d="M104 168h152" stroke="#c8a951" strokeWidth="2" strokeDasharray="5 7" opacity=".6" />
+function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
+  const { t } = useI18n()
+  const [active, setActive] = useState(0)
+  const [switching, setSwitching] = useState(false)
+  const [paused, setPaused] = useState(false)
 
-      {/* emblem */}
-      <g transform="translate(180 210)">
-        <circle r="46" fill="rgba(255,255,255,.07)" stroke="#c8a951" strokeWidth="1.5" strokeDasharray="4 5" />
-        <circle r="34" fill="#0a2a1f" stroke="#e3c57e" strokeWidth="1.4" />
-        <path d="M-6 1a16 16 0 1 0 17-21 13 13 0 1 1-17 21z" fill="#e3c57e" />
-        <path d="M12-13l3.8 7.8 8.6 1.2-6.2 6 1.5 8.5-7.7-4-7.7 4 1.5-8.5-6.2-6 8.6-1.2z" fill="#e3c57e" transform="translate(7 -5) scale(.72)" />
-      </g>
+  const safeActive = active % groups.length
+  const current = groups[safeActive]
+  const next = groups.length > 1 ? groups[(safeActive + 1) % groups.length] : null
 
-      {/* ground floor shade */}
-      <path d="M74 252c22 8 190 8 212 0l0 10c0 8-7 12-16 12H90c-9 0-16-4-16-12z" fill="#062018" opacity=".65" />
-    </svg>
+  useEffect(() => {
+    setActive(0)
+    setSwitching(false)
+  }, [groups.length])
+
+  // Warm the next category's images while the current one is on screen so
+  // the 3-second cross-fade never reveals half-loaded tiles.
+  useEffect(() => {
+    if (!next || typeof window === 'undefined') return
+    for (const img of next.images) {
+      const pre = new window.Image()
+      pre.decoding = 'async'
+      pre.src = img.image
+    }
+  }, [next?.key])
+
+  useEffect(() => {
+    if (groups.length < 2 || paused) return
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+    let swapTimer: number | undefined
+    // Hold the current category for ~6s, then cross-fade into the next over ~3s.
+    const holdTimer = window.setTimeout(() => {
+      setSwitching(true)
+      swapTimer = window.setTimeout(() => {
+        setActive((i) => (i + 1) % groups.length)
+        setSwitching(false)
+      }, 3000)
+    }, 6000)
+    return () => {
+      window.clearTimeout(holdTimer)
+      if (swapTimer) window.clearTimeout(swapTimer)
+    }
+  }, [active, groups.length, paused])
+
+  function chooseCategory(index: number) {
+    if (index === safeActive) return
+    setSwitching(false)
+    setActive(index)
+  }
+
+  function renderGrid(group: GalleryGroup, hidden = false) {
+    return (
+      <div className="g-grid" aria-hidden={hidden || undefined}>
+        {group.images.map((g) => {
+          const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
+          return (
+            <Link
+              key={`${group.key}-${g.id}`}
+              to={g.gallery_id ? `/gallery/${g.gallery_id}` : '/gallery'}
+              className="g-tile"
+              tabIndex={hidden ? -1 : undefined}
+              aria-label={`View album: ${g.gallery || 'NAMETS gallery'}`}
+            >
+              <img
+                src={g.image}
+                alt={caption}
+                loading="lazy"
+                decoding="async"
+                onError={(ev) => { ev.currentTarget.style.display = 'none' }}
+              />
+              <span className="g-tile-cap">
+                <span>
+                  <span className="g-tile-copy">
+                    <span className="g-tile-album">{g.category_label || group.label || 'Gallery'}</span>
+                    <span className="g-tile-desc">
+                      {g.gallery || 'Gallery'}{caption && caption !== g.gallery ? ` — ${caption}` : ''}
+                    </span>
+                  </span>
+                  <span className="g-tile-view"><i className="fas fa-arrow-right" /></span>
+                </span>
+                <span className="g-tile-cta"><i className="fas fa-folder-open" /> View album</span>
+              </span>
+            </Link>
+          )
+        })}
+      </div>
+    )
+  }
+
+  return (
+    <section className="home-block home-gallery" aria-labelledby="home-gallery-title"
+             onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
+             onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <header className="home-block-head">
+        <div className="home-block-title">
+          <span className="home-block-eyebrow">
+            <i className="far fa-images" aria-hidden="true" /> {t('Life at NAMETS')}
+            <span className="home-gallery-current">· {current.label}</span>
+          </span>
+          <h2 id="home-gallery-title">{t('Recent Moments')}</h2>
+        </div>
+        <Link to="/gallery" className="home-block-more">{t('View Full Gallery →')}</Link>
+      </header>
+      <div className={`home-gallery-stage${switching ? ' is-switching' : ''}`}>
+        <div className="home-gallery-layer home-gallery-layer--current" key={`current-${current.key}`}>
+          {renderGrid(current)}
+        </div>
+        {next && (
+          <div className="home-gallery-layer home-gallery-layer--next" aria-hidden="true" key={`next-${next.key}`}>
+            {renderGrid(next, true)}
+          </div>
+        )}
+      </div>
+      {groups.length > 1 && (
+        <div className="home-gallery-tabs" role="tablist" aria-label="Gallery categories">
+          {groups.map((group, index) => (
+            <button
+              key={group.key}
+              type="button"
+              role="tab"
+              aria-selected={index === safeActive}
+              className={`home-gallery-tab${index === safeActive ? ' is-active' : ''}`}
+              onClick={() => chooseCategory(index)}
+            >
+              <span>{group.label}</span>
+              <small>{group.images.length}</small>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 
@@ -406,6 +545,24 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
           )}
           {mosque.imam_name && (
             <span><i className="fas fa-user-tie" aria-hidden="true" /> Imam: {mosque.imam_name}</span>
+          )}
+          {mosque.chairman_name && (
+            <span><i className="fas fa-user-shield" aria-hidden="true" /> Masjid Chairman: {mosque.chairman_name}</span>
+          )}
+          {mosque.imam_phone && (
+            <a href={`tel:${mosque.imam_phone.replace(/\s+/g, '')}`}>
+              <i className="fas fa-phone" aria-hidden="true" /> Imam: {mosque.imam_phone}
+            </a>
+          )}
+          {mosque.chairman_phone && (
+            <a href={`tel:${mosque.chairman_phone.replace(/\s+/g, '')}`}>
+              <i className="fas fa-phone" aria-hidden="true" /> Chairman: {mosque.chairman_phone}
+            </a>
+          )}
+          {mosque.contact_email && (
+            <a href={`mailto:${mosque.contact_email}`}>
+              <i className="fas fa-envelope" aria-hidden="true" /> {mosque.contact_email}
+            </a>
           )}
         </div>
         <Link to={href} className="home-mosque-cta">
@@ -477,6 +634,11 @@ export default function Home() {
   const [heroIdx, setHeroIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
   const [preloadNext, setPreloadNext] = useState(false)
+  const galleryGroups = useMemo(() => buildGalleryGroups(data), [data])
+  const patrons = useMemo(() => {
+    if (data?.featured_patrons?.length) return data.featured_patrons.slice(0, 3)
+    return data?.featured_patron ? [data.featured_patron] : []
+  }, [data])
 
   useEffect(() => {
     const n = data?.hero_slides?.length ?? 0
@@ -590,7 +752,7 @@ export default function Home() {
             </div>
             <Link to="/announcements" className="home-block-more">{t('View All Announcements →')}</Link>
           </header>
-          <div className={`home-cards home-cards--news${data.pinned_announcements.length === 1 ? ' home-cards--single' : ''}`}>
+          <div className="home-cards home-cards--news">
             {data.pinned_announcements.map((a) => (
               <article key={a.id} className="home-card home-card--news">
                 {a.image ? (
@@ -686,12 +848,10 @@ export default function Home() {
 
       <section className="split-banner business">
         <div className="split-inner">
-          <div className="split-visual">
-            <span className="biz-visual-glow" aria-hidden="true" />
-            <span className="biz-visual-badge"><i className="fas fa-bolt" aria-hidden="true" /> Shop · Book · Give</span>
-            <BusinessVisual />
+          <div className="split-visual biz-premium-visual">
+            <BusinessPremiumPanel />
           </div>
-          <div className="split-text" data-emoji="🛒">
+          <div className="split-text">
             <span className="split-eyebrow"><i className="fas fa-store" aria-hidden="true" /> {t('Business & Services')}</span>
             <h2 className="split-title">{t('Everything NAMETS Offers,')}<br />{t('In One Place')}</h2>
             <p className="split-desc">{t('Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.')}</p>
@@ -762,7 +922,7 @@ export default function Home() {
             </div>
             <Link to="/lostfound" className="home-block-more">{t('View All Items →')}</Link>
           </header>
-          <div className={`home-cards home-cards--lost${data.recent_lost_found.length === 1 ? ' home-cards--single' : ''}`}>
+          <div className="home-cards home-cards--lost">
             {data.recent_lost_found.map((i) => (
               <article key={i.id} className="home-card home-card--lost">
                 <div className="home-card-media">
@@ -789,32 +949,36 @@ export default function Home() {
         </section>
       )}
 
-      {data?.featured_patron && (
-        <section className="home-block" aria-labelledby="home-patrons-title">
+      {!!patrons.length && (
+        <section className="home-block home-patrons" aria-labelledby="home-patrons-title">
           <header className="home-block-head">
             <div className="home-block-title">
               <span className="home-block-eyebrow"><i className="fas fa-handshake-angle" aria-hidden="true" /> {t('Guidance & support')}</span>
               <h2 id="home-patrons-title">{t('Our Patrons')}</h2>
             </div>
           </header>
-          <article className="home-feature home-feature--patron">
-            <div className="home-feature-media">
-              {data.featured_patron.image
-                ? <img src={data.featured_patron.image} alt={data.featured_patron.name} loading="lazy"
-                       onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
-                : <span className="home-feature-initial" aria-hidden="true">{data.featured_patron.name.charAt(0)}</span>}
-            </div>
-            <div className="home-feature-body">
-              {data.featured_patron.designation && <span className="home-feature-role">{data.featured_patron.designation}</span>}
-              <h3>{data.featured_patron.name}</h3>
-              <p>{data.featured_patron.bio?.slice(0, 220)}</p>
-              <div className="home-feature-actions">
-                <Link to="/patrons" className="home-feature-cta">
-                  {t('View All Patrons')} <i className="fas fa-arrow-right" aria-hidden="true" />
-                </Link>
-              </div>
-            </div>
-          </article>
+          <div className="home-patrons-grid">
+            {patrons.map((patron, index) => (
+              <article key={patron.id ?? index} className="home-patron-card">
+                <div className="home-patron-media">
+                  {patron.image
+                    ? <img src={patron.image} alt={patron.name} loading="lazy"
+                           onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
+                    : <span className="home-patron-initial" aria-hidden="true">{patron.name.charAt(0)}</span>}
+                </div>
+                <div className="home-patron-body">
+                  {patron.designation && <span className="home-patron-role">{patron.designation}</span>}
+                  <h3>{patron.name}</h3>
+                  {patron.bio && <p>{patron.bio.slice(0, 170)}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="home-patrons-foot">
+            <Link to="/patrons" className="home-feature-cta home-feature-cta--patrons">
+              {t('View All Patrons')} <i className="fas fa-arrow-right" aria-hidden="true" />
+            </Link>
+          </div>
         </section>
       )}
 
@@ -871,40 +1035,7 @@ export default function Home() {
 
       {data?.mosque && <HomeMosque mosque={data.mosque} />}
 
-      {!!data?.recent_gallery_images?.length && (
-        <section className="home-block home-gallery" aria-labelledby="home-gallery-title">
-          <header className="home-block-head">
-            <div className="home-block-title">
-              <span className="home-block-eyebrow"><i className="far fa-images" aria-hidden="true" /> {t('Life at NAMETS')}</span>
-              <h2 id="home-gallery-title">{t('Recent Moments')}</h2>
-            </div>
-            <Link to="/gallery" className="home-block-more">{t('View Full Gallery →')}</Link>
-          </header>
-          <div className="g-grid">
-            {data.recent_gallery_images.slice(0, 7).map((g) => {
-              const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
-              return (
-              <Link key={g.id} to={g.gallery_id ? `/gallery/${g.gallery_id}` : '/gallery'}
-                      className="g-tile"
-                      aria-label={`View album: ${g.gallery || 'NAMETS gallery'}`}>
-                <img src={g.image} alt={caption} loading="lazy"
-                     onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
-                <span className="g-tile-cap">
-                  <span>
-                    <span className="g-tile-copy">
-                      <span className="g-tile-album">{g.category_label || 'Gallery'}</span>
-                      <span className="g-tile-desc">{g.gallery || 'Gallery'}{caption && caption !== g.gallery ? ` — ${caption}` : ''}</span>
-                    </span>
-                    <span className="g-tile-view"><i className="fas fa-arrow-right"></i></span>
-                  </span>
-                  <span className="g-tile-cta"><i className="fas fa-folder-open"></i> View album</span>
-                </span>
-              </Link>
-              )
-            })}
-          </div>
-        </section>
-      )}
+      {galleryGroups.length > 0 && <HomeGallery groups={galleryGroups} />}
 
       {!!data?.published_certificates?.length && (
         <PublicCertificates items={data.published_certificates} />

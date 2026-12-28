@@ -847,3 +847,115 @@ class TutorHostedCbtTests(TestCase):
         r = self.c.post('/api/v1/tutor/cbt/import/preview',
                         data={'course_id': str(self.other_course.id), 'file': upload})
         self.assertEqual(r.status_code, 403)
+
+
+class HomePayloadTests(TestCase):
+    """Homepage selectors and mosque leader contact fields."""
+
+    def test_home_patrons_limited_ordered_and_active(self):
+        from community.models import Patron
+        p1 = Patron.objects.create(name='First Patron', designation='A', hierarchy_order=1)
+        p2 = Patron.objects.create(name='Second Patron', designation='B', hierarchy_order=2)
+        p3 = Patron.objects.create(name='Third Patron', designation='C', hierarchy_order=3)
+        Patron.objects.create(name='Fourth Patron', designation='D', hierarchy_order=4)
+        Patron.objects.create(name='Hidden Patron', designation='E', hierarchy_order=0,
+                              is_active=False)
+        data = Client().get('/api/v1/home').json()
+        names = [p['name'] for p in data['featured_patrons']]
+        self.assertEqual(names, [p1.name, p2.name, p3.name])
+        self.assertEqual(data['featured_patron']['name'], p1.name)
+
+    def test_home_gallery_groups_by_category(self):
+        from gallery.models import Gallery, GalleryImage
+        from django.utils import timezone
+        c1 = Gallery.objects.create(title='Community Day', category='community',
+                                    date=timezone.localdate())
+        c2 = Gallery.objects.create(title='Islamiyya Class', category='islamiyya',
+                                    date=timezone.localdate())
+        for i in range(2):
+            GalleryImage.objects.create(gallery=c1, image=f'gallery/c{i}', caption=f'C{i}')
+        GalleryImage.objects.create(gallery=c2, image='gallery/i0', caption='I0')
+        Gallery.objects.create(title='Empty gallery', category='events')
+        data = Client().get('/api/v1/home').json()
+        groups = {g['category']: g for g in data['gallery_categories']}
+        self.assertIn('community', groups)
+        self.assertIn('islamiyya', groups)
+        self.assertEqual(len(groups['community']['images']), 2)
+        self.assertEqual(groups['islamiyya']['label'], 'Islamiyya')
+        self.assertEqual(data['recent_gallery_images'][0]['caption'], 'I0')
+
+    def test_home_includes_mosque_leadership_and_admin_can_save(self):
+        from communications.models import MosqueInfo
+        from core.models import SiteSettings
+        staff = User.objects.create_user(
+            email='mosque-admin@namets.test', password='StrongPass123!', is_staff=True)
+        MosqueInfo.objects.create(location='Engineering Mosque',
+                                  contact_email='mosque@abu.edu.ng')
+        c = Client()
+        c.force_login(staff)
+        payload = {
+            'location': 'Engineering Mosque, ABU',
+            'description': 'Masjid al-Engineering',
+            'imam_name': 'Ustaz Ibrahim Musa',
+            'imam_phone': '+2348011112222',
+            'imam_email': 'imam@abu.edu.ng',
+            'chairman_name': 'Alhaji Sani Bello',
+            'chairman_phone': '+2348033334444',
+            'chairman_email': 'chairman@abu.edu.ng',
+            'contact_email': 'office@abu.edu.ng',
+            'contact_phone': '+2348055556666',
+        }
+        r = c.post('/api/v1/admin/mosque/info', data=json.dumps(payload),
+                   content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()['saved'])
+        info = r.json()['info']
+        self.assertEqual(info['imam_name'], 'Ustaz Ibrahim Musa')
+        self.assertEqual(info['imam_phone'], '+2348011112222')
+        self.assertEqual(info['imam_email'], 'imam@abu.edu.ng')
+        self.assertEqual(info['chairman_name'], 'Alhaji Sani Bello')
+        self.assertEqual(info['chairman_phone'], '+2348033334444')
+        self.assertEqual(info['chairman_email'], 'chairman@abu.edu.ng')
+
+        brief = Client().get('/api/v1/mosque').json()
+        church = brief.get('info', brief)
+        self.assertEqual(church['imam_name'], 'Ustaz Ibrahim Musa')
+        self.assertEqual(church['chairman_name'], 'Alhaji Sani Bello')
+        home = Client().get('/api/v1/home').json()['mosque']
+        self.assertEqual(home['imam_email'], 'imam@abu.edu.ng')
+        self.assertEqual(home['chairman_phone'], '+2348033334444')
+        self.assertEqual(home['contact_email'], 'office@abu.edu.ng')
+
+
+class ForgotPasswordFlowTests(TestCase):
+    def test_forgot_password_sends_reset_for_known_email(self):
+        from unittest import mock
+        User.objects.create_user(email='known@namets.test', password='StrongPass123!')
+        c = Client()
+        with mock.patch('ict.services.send_password_reset_email', return_value=True) as send:
+            r = c.post('/api/v1/auth/forgot-password',
+                       data=json.dumps({'email': 'known@namets.test'}),
+                       content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'ok': True})
+        send.assert_called_once()
+
+    def test_forgot_password_enumeration_safe_and_error_safe(self):
+        from unittest import mock
+        c = Client()
+        with mock.patch('ict.services.send_password_reset_email') as send:
+            r = c.post('/api/v1/auth/forgot-password',
+                       data=json.dumps({'email': 'nobody@namets.test'}),
+                       content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'ok': True})
+        send.assert_not_called()
+
+        User.objects.create_user(email='known2@namets.test', password='StrongPass123!')
+        with mock.patch('ict.services.send_password_reset_email',
+                        side_effect=RuntimeError('smtp down')):
+            r = c.post('/api/v1/auth/forgot-password',
+                       data=json.dumps({'email': 'known2@namets.test'}),
+                       content_type='application/json')
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json(), {'ok': True})

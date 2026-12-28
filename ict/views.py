@@ -840,3 +840,152 @@ def import_exco(request):
     )
 
     return redirect('ict:import_exco')
+
+# ============================================================
+# ICT SUPPORT / COMPLAINTS INBOX
+# ============================================================
+
+def _support_guard(request):
+    from .services import can_manage_support
+    if not can_manage_support(request.user):
+        messages.error(request, "You don't have access to ICT support requests.")
+        return False
+    return True
+
+
+@login_required
+def support_requests(request):
+    if not _support_guard(request):
+        return redirect('dashboards:dashboard')
+    from django.db.models import Count
+    from .models import SupportRequest
+    from .services import support_request_dict
+
+    qs = SupportRequest.objects.select_related('handled_by').all()
+    status = (request.GET.get('status') or '').strip().lower()
+    valid = {key for key, _ in SupportRequest.STATUS_CHOICES}
+    if status and status in valid:
+        qs = qs.filter(status=status)
+    else:
+        status = ''
+    query = (request.GET.get('q') or '').strip()
+    if query:
+        qs = qs.filter(
+            Q(email__icontains=query) | Q(full_name__icontains=query) |
+            Q(identifier__icontains=query) | Q(subject__icontains=query) |
+            Q(details__icontains=query) | Q(admin_notes__icontains=query))
+    raw_counts = dict(SupportRequest.objects.values_list('status').annotate(n=Count('pk')))
+    counts = {'all': sum(raw_counts.values())}
+    for key in valid:
+        counts[key] = raw_counts.get(key, 0)
+    paginator = Paginator(qs, 25)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    return render(request, 'ict/support_requests.html', {
+        'requests': [support_request_dict(o) for o in page_obj.object_list],
+        'page_obj': page_obj,
+        'counts': counts,
+        'status': status,
+        'query': query,
+        'status_choices': SupportRequest.STATUS_CHOICES,
+        'category_choices': SupportRequest.CATEGORY_CHOICES,
+    })
+
+
+@login_required
+def support_request_update(request, pk):
+    if not _support_guard(request):
+        return redirect('dashboards:dashboard')
+    from django.views.decorators.http import require_POST
+    from .models import SupportRequest
+    if request.method != 'POST':
+        return redirect('ict:support_requests')
+    obj = get_object_or_404(SupportRequest, pk=pk)
+    new_status = (request.POST.get('status') or '').strip().lower()
+    valid = {key for key, _ in SupportRequest.STATUS_CHOICES}
+    if new_status in valid:
+        obj.status = new_status
+        if new_status in ('resolved', 'closed'):
+            obj.resolved_at = obj.resolved_at or timezone.now()
+        else:
+            obj.resolved_at = None
+    if 'admin_notes' in request.POST:
+        obj.admin_notes = (request.POST.get('admin_notes') or '').strip()[:6000]
+    note = (request.POST.get('append_note') or '').strip()[:1000]
+    if note:
+        stamp = timezone.localtime().strftime('%d %b %Y, %H:%M')
+        line = f'[{stamp}] {note}'
+        obj.admin_notes = f'{obj.admin_notes}\n{line}'.strip() if obj.admin_notes else line
+    obj.handled_by = request.user
+    obj.save()
+    messages.success(request, f"Support request {obj.ticket} updated.")
+    return redirect('ict:support_requests')
+
+
+@login_required
+def support_request_action(request, pk):
+    if not _support_guard(request):
+        return redirect('dashboards:dashboard')
+    from .models import SupportRequest
+    from .services import (send_password_reset_email, send_support_update_email,
+                           send_verification_approved_email)
+    if request.method != 'POST':
+        return redirect('ict:support_requests')
+    obj = get_object_or_404(SupportRequest, pk=pk)
+    action = (request.POST.get('action') or '').strip().lower()
+    user = User.objects.filter(email__iexact=obj.email).first()
+
+    if action == 'reset_password':
+        if user is None:
+            messages.error(request, f"No NAMETS account uses {obj.email}.")
+            return redirect('ict:support_requests')
+        try:
+            sent = send_password_reset_email(user)
+        except Exception:
+            sent = False
+        if sent:
+            obj.notified_at = timezone.now()
+            if obj.status == 'open':
+                obj.status = 'in_review'
+            messages.success(request, f"Password reset email sent to {obj.email}.")
+        else:
+            messages.error(request, "The password reset email could not be sent right now.")
+    elif action == 'verify_email':
+        if user is None:
+            messages.error(request, f"No NAMETS account uses {obj.email}.")
+            return redirect('ict:support_requests')
+        if not getattr(user, 'email_verified', False):
+            user.email_verified = True
+            user.save(update_fields=['email_verified'])
+        try:
+            sent = send_verification_approved_email(user)
+        except Exception:
+            sent = False
+        if sent:
+            obj.notified_at = timezone.now()
+            messages.success(request, f"Email verified for {obj.email}; confirmation email sent.")
+        else:
+            messages.warning(request, f"Email verified for {obj.email}, but the confirmation email failed.")
+        obj.status = 'resolved'
+        obj.resolved_at = obj.resolved_at or timezone.now()
+    elif action == 'notify':
+        subject = (request.POST.get('subject') or '').strip()[:200]
+        message = (request.POST.get('message') or '').strip()[:4000]
+        try:
+            sent = send_support_update_email(obj, subject, message)
+        except Exception:
+            sent = False
+        if sent:
+            obj.notified_at = timezone.now()
+            if obj.status == 'open':
+                obj.status = 'in_review'
+            messages.success(request, f"Notification email sent to {obj.email}.")
+        else:
+            messages.error(request, "The notification email could not be sent right now.")
+            return redirect('ict:support_requests')
+    else:
+        messages.error(request, "Unknown support action.")
+        return redirect('ict:support_requests')
+
+    obj.handled_by = request.user
+    obj.save()
+    return redirect('ict:support_requests')

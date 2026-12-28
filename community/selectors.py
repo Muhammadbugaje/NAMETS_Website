@@ -22,7 +22,13 @@ def get_about_info():
 def get_featured_patron():
     """Return a featured patron (first active by hierarchy)."""
     from .models import Patron
-    return Patron.objects.filter(is_active=True).order_by('hierarchy_order').first()
+    return Patron.objects.filter(is_active=True).order_by('hierarchy_order', 'pk').first()
+
+
+def get_featured_patrons(limit=3):
+    """Return a few active patrons, ordered by hierarchy for the homepage grid."""
+    from .models import Patron
+    return Patron.objects.filter(is_active=True).order_by('hierarchy_order', 'pk')[:max(1, limit)]
 
 def get_executives_for_current_year():
     """Return executives for the current active year."""

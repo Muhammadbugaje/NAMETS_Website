@@ -81,6 +81,7 @@ INSTALLED_APPS = [
     # my local apps
     'django.contrib.staticfiles',
     'core',
+    'ict.apps.IctConfig',
     'communications.apps.CommunicationsConfig',
     'events',
     'academics',

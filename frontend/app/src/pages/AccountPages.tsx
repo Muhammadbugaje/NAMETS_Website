@@ -17,18 +17,15 @@ export function ForgotPassword() {
   const [message, setMessage] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [fallbackBusy, setFallbackBusy] = useState(false)
 
   async function sendNametsEmail() {
-    setFallbackBusy(true); setMessage('')
+    setMessage('')
     try {
       await apiForgotPassword(email.trim())
       setSent(true)
       setMessage('If an account exists for that email, a NAMETS reset email is on its way. Check your inbox (and spam folder).')
     } catch {
-      setMessage('We could not send that email right now. Please wait a few minutes and try again.')
-    } finally {
-      setFallbackBusy(false)
+      setMessage('We could not send that email right now. Please wait a few minutes and try again, or contact ICT Support below.')
     }
   }
 
@@ -73,12 +70,15 @@ export function ForgotPassword() {
           </button>
         </form>
         {message && <p className={sent ? 'auth-ok' : 'auth-error'} role={sent ? 'status' : 'alert'}>{message}</p>}
-        <p className="auth-hint" style={{ marginTop: 10 }}>
-          Not receiving the email?{' '}
-          <button type="button" className="linklike" onClick={sendNametsEmail} disabled={fallbackBusy || !email.trim()}>
-            {fallbackBusy ? 'Sending…' : 'Send a NAMETS reset email instead'}
-          </button>
-        </p>
+        <div className="auth-support-fallback">
+          <span>Not receiving the email?</span>
+          <Link
+            to={`/support${email.trim() ? `?email=${encodeURIComponent(email.trim())}` : ''}`}
+            className="auth-support-link"
+          >
+            <i className="fas fa-headset" aria-hidden="true" /> Contact ICT Support
+          </Link>
+        </div>
         <p className="auth-switch">Remembered it? <Link to="/login">Sign in</Link></p>
       </div>
     </AuthShell>
@@ -213,20 +213,31 @@ export function Unsubscribe() {
 
   return (
     <AuthShell>
-      <div className="auth-form">
+      <div className="auth-form unsubscribe-form">
         <div className="auth-form-head">
           <h2>Unsubscribe</h2>
           <p>You will stop receiving NAMETS notification emails. You can resubscribe anytime from your dashboard.</p>
         </div>
-      <form onSubmit={submit}>
-        <div className="auth-field" style={{ marginBottom: 0 }}>
-          <label htmlFor="unsub-email">Email address</label>
-          <input id="unsub-email" type="email" autoComplete="email" placeholder="Your subscribed email" required
-                 value={email} onChange={(e) => setEmail(e.target.value)} />
-        </div>
-        <button type="submit" className="btn btn-secondary auth-submit" disabled={done}>Unsubscribe</button>
-        {message && <p className="subscription-note">{message}</p>}
-      </form>
+        <form onSubmit={submit} className="unsubscribe-form-body">
+          <div className="auth-field unsubscribe-field">
+            <label htmlFor="unsub-email">Email address</label>
+            <input id="unsub-email" type="email" autoComplete="email" placeholder="Your subscribed email" required
+                   value={email} onChange={(e) => setEmail(e.target.value)}
+                   aria-describedby="unsub-helper" />
+            <p id="unsub-helper" className="auth-hint unsubscribe-hint">
+              Enter the exact address that receives NAMETS emails. Unsubscribing stops announcement, event and prayer-time notifications.
+            </p>
+          </div>
+          <div className="unsubscribe-actions">
+            <button type="submit" className="btn btn-secondary auth-submit" disabled={done}>
+              <i className="fas fa-envelope-circle-check" aria-hidden="true" /> {done ? 'Unsubscribed' : 'Unsubscribe'}
+            </button>
+          </div>
+          {message && <p className="subscription-note" role="status">{message}</p>}
+        </form>
+        <p className="auth-switch">
+          Changed your mind? <Link to="/dashboard">Back to dashboard</Link>
+        </p>
       </div>
     </AuthShell>
   )
