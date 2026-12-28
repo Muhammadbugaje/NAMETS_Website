@@ -1208,6 +1208,45 @@ def reset_password_django(request):
     user.set_password(password)
     user.email_verified = True
     user.save(update_fields=['password', 'email_verified'])
+    from django.core.cache import cache as _cache
+    _cache.delete(f'namets:dashboard:{user.pk}')
+    _cache.delete(f'namets:workspace:{user.pk}')
+    return {'ok': True}
+
+
+@api.post('/auth/change-password', response=dict, auth=AUTH)
+def change_password(request):
+    """Change the password of the signed-in NAMETS account.
+
+    Requires the current password so a borrowed session cannot silently take
+    over the account. All new passwords pass Django's configured validators.
+    """
+    try:
+        payload = json.loads(request.body or '{}')
+    except ValueError:
+        return api.create_response(request, {'detail': 'Invalid JSON'}, status=400)
+    current = str(payload.get('current_password') or payload.get('current') or '')
+    new_password = str(payload.get('new_password') or payload.get('password') or '')
+    user = request.user
+    if not user.check_password(current):
+        return api.create_response(
+            request, {'detail': 'Your current password is not correct.'}, status=400)
+    if len(new_password) < 8:
+        return api.create_response(
+            request, {'detail': 'New password must be at least 8 characters.'}, status=400)
+    from django.contrib.auth.password_validation import validate_password
+    from django.core.exceptions import ValidationError
+    try:
+        validate_password(new_password, user)
+    except ValidationError as exc:
+        return api.create_response(
+            request, {'detail': ' '.join(str(m) for m in exc.messages)}, status=400)
+    user.set_password(new_password)
+    user.must_change_password = False
+    user.save(update_fields=['password', 'must_change_password'])
+    from django.core.cache import cache as _cache
+    _cache.delete(f'namets:dashboard:{user.pk}')
+    _cache.delete(f'namets:workspace:{user.pk}')
     return {'ok': True}
 
 
@@ -3827,8 +3866,8 @@ def _block_unverified(request, capability: str):
 
 
 def _public_origin() -> str:
-    from django.conf import settings as dj_settings
-    return (getattr(dj_settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+    from core.site_urls import public_origin as canonical_public_origin
+    return canonical_public_origin()
 
 
 def _send_account_email(user, subject, heading, intro, button_label, link, category='credentials'):

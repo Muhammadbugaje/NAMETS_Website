@@ -65,7 +65,7 @@ function UserMenu({ profile, email, onSignOut }: {
   const name = profile?.full_name || email
   const pct = profile?.profile_completion ?? 0
   const isAdmin = Boolean(profile?.can_assign_offices)
-  const isExco = Boolean(profile?.is_exco || isAdmin)
+  const isExco = Boolean(profile?.is_exco || isAdmin || profile?.can_manage_support)
 
   useEffect(() => {
     function onDoc(e: MouseEvent) {
@@ -119,7 +119,6 @@ function UserMenu({ profile, email, onSignOut }: {
             {isAdmin && <Link to="/admin/members" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>Manage Members</span></Link>}
             {isAdmin && <Link to="/admin/tutorials" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="book" /></span><span>Tutorial Rosters</span></Link>}
             {isAdmin && <Link to="/admin/data" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="data" /></span><span>Data Centre</span></Link>}
-            {profile?.can_manage_support && <Link to="/admin/support" onClick={close} className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="shield" /></span><span>ICT Support</span></Link>}
             {isExco && <a href="/dashboard/" className="user-pop-item"><span className="user-pop-ico"><MenuIcon kind="building" /></span><span>NAMETS Exco Dashboard</span></a>}
           </nav>
           <div className="user-pop-footer">
@@ -810,9 +809,6 @@ function LayoutInner({ children }: { children: ReactNode }) {
           <PanelNavLink item={{ label: 'Prayer Times', to: '/prayer-times' }} onNavigate={() => setDrawer(false)} />
           <PanelNavLink item={{ label: 'Contact', to: '/contact' }} onNavigate={() => setDrawer(false)} />
           <PanelNavLink item={{ label: 'ICT Support', to: '/support' }} onNavigate={() => setDrawer(false)} />
-          {user && profileMini?.can_manage_support && (
-            <PanelNavLink item={{ label: 'Support Inbox', to: '/admin/support' }} onNavigate={() => setDrawer(false)} />
-          )}
         </nav>
 
         <div className="nav-panel-foot">

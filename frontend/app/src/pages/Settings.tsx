@@ -3,7 +3,7 @@ import DashboardShell from '../components/DashboardShell'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
-import { apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
+import { apiChangePassword, apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
   loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
@@ -22,16 +22,41 @@ const LABELS: Record<string, string> = {
 }
 
 function PasswordCard() {
+  const { user } = useAuth()
+  const [currentPw, setCurrentPw] = useState('')
   const [pw, setPw] = useState('')
+  const [confirmPw, setConfirmPw] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const [ok, setOk] = useState(false)
 
-  if (!supabase) return null
+  const isNametsAccount = (() => {
+    try { if (localStorage.getItem('namets.djangoToken')) return true } catch { /* noop */ }
+    return user?.app_metadata?.provider === 'namets'
+  })()
+
+  if (!isNametsAccount && !supabase) return null
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    setBusy(true); setMsg('')
+    setMsg('')
+    if (isNametsAccount) {
+      if (!currentPw) { setOk(false); setMsg('Enter your current password.'); return }
+      if (pw.length < 8) { setOk(false); setMsg('New password must be at least 8 characters.'); return }
+      if (pw !== confirmPw) { setOk(false); setMsg('New passwords do not match.'); return }
+      setBusy(true)
+      try {
+        await apiChangePassword(currentPw, pw)
+        setOk(true); setMsg('Password changed. Use it next time you sign in.')
+        setCurrentPw(''); setPw(''); setConfirmPw('')
+      } catch (err) {
+        setOk(false); setMsg(err instanceof Error ? err.message : 'Could not change password.')
+      } finally {
+        setBusy(false)
+      }
+      return
+    }
+    setBusy(true)
     const { error } = await supabase!.auth.updateUser({ password: pw })
     setBusy(false)
     if (error) { setOk(false); setMsg(error.message) }
@@ -42,12 +67,28 @@ function PasswordCard() {
     <form onSubmit={submit} className="mt-lg" style={{ maxWidth: 420 }}>
       <h3 className="card-title" style={{ marginTop: 0 }}>Change password</h3>
       <p className="card-desc">For email accounts. Google sign-in accounts manage their password with Google.</p>
+      {isNametsAccount && (
+        <div className="auth-field">
+          <label htmlFor="settings-current-password">Current password</label>
+          <input id="settings-current-password" type="password" autoComplete="current-password"
+                 required placeholder="Your current password"
+                 value={currentPw} onChange={(e) => setCurrentPw(e.target.value)} />
+        </div>
+      )}
       <div className="auth-field">
         <label htmlFor="settings-new-password">New password</label>
         <input id="settings-new-password" type="password" autoComplete="new-password"
                required minLength={8} placeholder="At least 8 characters"
                value={pw} onChange={(e) => setPw(e.target.value)} />
       </div>
+      {isNametsAccount && (
+        <div className="auth-field">
+          <label htmlFor="settings-confirm-password">Confirm new password</label>
+          <input id="settings-confirm-password" type="password" autoComplete="new-password"
+                 required minLength={8} placeholder="Repeat new password"
+                 value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+        </div>
+      )}
       <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
         {busy ? 'Changing…' : 'Change password'}
       </button>

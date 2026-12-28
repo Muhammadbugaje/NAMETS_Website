@@ -34,7 +34,6 @@ import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
 import Contact from './pages/Contact'
 import Support from './pages/Support'
-import AdminSupport from './pages/AdminSupport'
 import AdminMembers from './pages/AdminMembers'
 import AdminTutorials from './pages/AdminTutorials'
 import AdminData from './pages/AdminData'
@@ -80,6 +79,7 @@ const TutorCbt = lazy(() => import('./pages/TutorCbt'))
 function studioTarget(pathname: string): string {
   const base = pathname.replace(/\/+$/, '') || '/'
   if (base === '/exco') return '/dashboard/'
+  if (base === '/admin/support') return '/ict/support/'
   if (base === '/notifications') return '/dashboard/notifications/'
   if (base === '/messages') return '/dashboard/messages/'
   if (base === '/tasks') return '/dashboard/tasks/'
@@ -150,7 +150,6 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/support" element={<Support />} />
-        <Route path="/admin/support" element={<AdminSupport />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/tutorials" element={<AdminTutorials />} />
         <Route path="/admin/data" element={<AdminData />} />

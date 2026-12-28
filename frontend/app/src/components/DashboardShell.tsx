@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useRef } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { apiDashboard, DashboardPayload } from '../lib/api'
@@ -34,6 +34,10 @@ const GROUPS: { label: string; links: { to: string; icon: string; label: string 
  * content area. Wraps every signed-in page (Dashboard, Profile, Settings,
  * admin tools).
  *
+ * On phones the sidebar becomes an animated liquid-glass off-canvas drawer
+ * opened from the top bar. ICT support management lives on the Exco
+ * dashboard (/dashboard/), never in this member portal.
+ *
  * The profile snapshot comes from the same user-scoped cache key as the
  * Dashboard page (`user:<email>:dashboard`), so opening a page does not make
  * a second request, and moving between routes does not refetch at all inside
@@ -44,7 +48,11 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const sideNavRef = useRef<HTMLElement | null>(null)
+  const sideRef = useRef<HTMLElement | null>(null)
+  const toggleRef = useRef<HTMLButtonElement | null>(null)
+  const closeRef = useRef<HTMLButtonElement | null>(null)
   const sideScrollRaf = useRef(0)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // Sidebar scroll memory: stay where you were in the menu after navigating.
   useEffect(() => {
@@ -76,6 +84,70 @@ export default function DashboardShell({ title, children }: { title: string; chi
     }
   }, [])
 
+  // Close the mobile menu whenever the route changes.
+  useEffect(() => { setMenuOpen(false) }, [pathname])
+
+  // Close the mobile menu if the viewport grows back to desktop.
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 921px)')
+    const onChange = () => { if (mq.matches) setMenuOpen(false) }
+    onChange()
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+
+  // Escape to close, lock page scroll, move focus into the drawer and trap Tab.
+  useEffect(() => {
+    if (!menuOpen) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    document.body.classList.add('dash-menu-open')
+
+    const focusFirst = window.setTimeout(() => {
+      const focusable = sideRef.current?.querySelector<HTMLElement>(
+        'button, [href], [tabindex]:not([tabindex="-1"])')
+      ;(closeRef.current || focusable || sideRef.current)?.focus?.()
+    }, 80)
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMenuOpen(false)
+        toggleRef.current?.focus()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const root = sideRef.current
+      if (!root) return
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+        .filter((el) => el.offsetParent !== null || el === document.activeElement)
+      if (!focusable.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.clearTimeout(focusFirst)
+      document.body.style.overflow = previousOverflow
+      document.body.classList.remove('dash-menu-open')
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
+  function closeMenu(restoreFocus = true) {
+    setMenuOpen(false)
+    if (restoreFocus) toggleRef.current?.focus()
+  }
+
   const cacheKey = userCacheKey(user?.email, 'dashboard')
   const { data } = useCachedData<DashboardPayload>(
     cacheKey,
@@ -91,16 +163,13 @@ export default function DashboardShell({ title, children }: { title: string; chi
   const isExco = Boolean(profile?.is_exco || isAdmin)
 
   const groups = [...GROUPS]
-  if (canSupport || isAdmin) {
+  if (isAdmin) {
     groups.push({
       label: 'Administration',
       links: [
-        ...(canSupport ? [{ to: '/admin/support', icon: 'fas fa-headset', label: 'ICT Support' }] : []),
-        ...(isAdmin ? [
-          { to: '/admin/members', icon: 'fas fa-users-gear', label: 'Members & offices' },
-          { to: '/admin/tutorials', icon: 'fas fa-clipboard-list', label: 'Tutorial rosters' },
-          { to: '/admin/data', icon: 'fas fa-database', label: 'Data centre' },
-        ] : []),
+        { to: '/admin/members', icon: 'fas fa-users-gear', label: 'Members & offices' },
+        { to: '/admin/tutorials', icon: 'fas fa-clipboard-list', label: 'Tutorial rosters' },
+        { to: '/admin/data', icon: 'fas fa-database', label: 'Data centre' },
       ],
     })
   }
@@ -110,8 +179,12 @@ export default function DashboardShell({ title, children }: { title: string; chi
   }
 
   return (
-    <div className="dash-shell">
-      <aside className="dash-side" aria-label="Dashboard menu">
+    <div className={`dash-shell${menuOpen ? ' dash-menu-open' : ''}`}>
+      <div className={`dash-side-overlay${menuOpen ? ' is-open' : ''}`}
+           onClick={() => closeMenu()} aria-hidden="true" />
+      <aside id="dash-sidebar" ref={sideRef}
+             className={`dash-side${menuOpen ? ' is-open' : ''}`}
+             aria-label="Dashboard menu">
         <div className="dash-side-brand">
           <span className="brand-logo has-dark">
             <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
@@ -121,6 +194,10 @@ export default function DashboardShell({ title, children }: { title: string; chi
             <strong>NAMETS</strong>
             <small>MEMBER PORTAL</small>
           </span>
+          <button ref={closeRef} type="button" className="dash-side-close"
+                  aria-label="Close dashboard menu" onClick={() => closeMenu()}>
+            <i className="fas fa-xmark" aria-hidden="true" />
+          </button>
         </div>
 
         {user && (
@@ -139,6 +216,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
               <span className="dash-side-group-label">{g.label}</span>
               {g.links.map((l) => (
                 <Link key={l.to} to={l.to}
+                      onClick={() => setMenuOpen(false)}
                       aria-current={pathname === l.to ? 'page' : undefined}
                       className={`dash-side-link${pathname === l.to ? ' active' : ''}`}>
                   <span className="dash-side-icon" aria-hidden="true"><i className={l.icon} /></span>
@@ -147,7 +225,7 @@ export default function DashboardShell({ title, children }: { title: string; chi
               ))}
             </div>
           ))}
-          {isExco && (
+          {(isExco || canSupport) && (
             <div className="dash-side-group">
               <span className="dash-side-group-label">Executives</span>
               <a className="dash-side-link" href="/dashboard/">
@@ -167,9 +245,18 @@ export default function DashboardShell({ title, children }: { title: string; chi
 
       <div className="dash-body">
         <div className="dash-topbar">
-          <div className="dash-topbar-title">
-            <small>Member Portal</small>
-            <strong>{title}</strong>
+          <div className="dash-topbar-lead">
+            <button ref={toggleRef} type="button" className="dash-menu-toggle"
+                    aria-label="Open dashboard menu" aria-controls="dash-sidebar"
+                    aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}>
+              <span className="dash-menu-bars" aria-hidden="true">
+                <span /><span /><span />
+              </span>
+            </button>
+            <div className="dash-topbar-title">
+              <small>Member Portal</small>
+              <strong>{title}</strong>
+            </div>
           </div>
           {user && (
             <Link to="/profile" className="dash-topbar-user">

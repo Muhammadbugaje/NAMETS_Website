@@ -915,6 +915,8 @@ export const apiSendVerification = () => post<{ ok: boolean; sent?: boolean; alr
 export const apiForgotPassword = (email: string) => post<{ ok: boolean }>('/auth/forgot-password', { email })
 export const apiResetPasswordDjango = (uid: string, token: string, password: string) =>
   post<{ ok: boolean }>('/auth/reset-password', { uid, token, password })
+export const apiChangePassword = (current_password: string, new_password: string) =>
+  post<{ ok: boolean }>('/auth/change-password', { current_password, new_password })
 
 // ---- ICT support / complaints ----
 export interface SupportRequestItem {

@@ -834,6 +834,117 @@ class BrevoEmailTests(TestCase):
         self.assertFalse(send_email_with_fallback(
             'S', 'm', [], html_message='<p>h</p>'))
 
+    def test_brevo_is_primary_for_non_critical_categories(self):
+        from core.email_utils import send_email_with_fallback
+        from core.models import EmailLog
+        resp = mock.Mock(status_code=201, text='{}')
+        with override_settings(
+            BREVO_API_KEY='real-key',
+            GMAIL_EMAIL_USER='namets.notifications@gmail.com',
+            GMAIL_APP_PASSWORD='real-app-password',
+            DEFAULT_FROM_EMAIL='NAMETS <namets.notifications@gmail.com>',
+        ):
+            with mock.patch('core.email_utils.requests.post',
+                            return_value=resp) as post, \
+                 mock.patch('core.email_utils._send_via_gmail') as gmail:
+                ok = send_email_with_fallback(
+                    'S', 'm', ['x@b.co'], html_message='<p>h</p>',
+                    category='announcement')
+        self.assertTrue(ok)
+        post.assert_called_once()
+        gmail.assert_not_called()
+        payload = post.call_args.kwargs['json']
+        self.assertEqual(payload['sender'],
+                         {'name': 'NAMETS',
+                          'email': 'namets.notifications@gmail.com'})
+        self.assertEqual(EmailLog.objects.get(recipient_email='x@b.co').provider,
+                         'Brevo')
+
+    def test_brevo_failure_falls_back_to_configured_gmail(self):
+        from core.email_utils import send_email_with_fallback
+        from core.models import EmailLog
+        resp = mock.Mock(status_code=500, text='boom')
+        with override_settings(
+            BREVO_API_KEY='real-key',
+            GMAIL_EMAIL_USER='namets.notifications@gmail.com',
+            GMAIL_APP_PASSWORD='real-app-password',
+        ):
+            with mock.patch('core.email_utils.requests.post',
+                            return_value=resp), \
+                 mock.patch('core.email_utils._send_via_gmail',
+                            return_value=True) as gmail:
+                ok = send_email_with_fallback(
+                    'S', 'm', ['y@b.co'], html_message='<p>h</p>',
+                    category='general')
+        self.assertTrue(ok)
+        gmail.assert_called_once()
+        providers = list(EmailLog.objects.filter(
+            recipient_email='y@b.co').order_by('pk').values_list(
+                'provider', 'status'))
+        self.assertEqual(providers, [('Brevo', 'failed'), ('Gmail', 'sent')])
+
+    def test_placeholder_gmail_is_skipped_quietly(self):
+        from core.email_utils import send_email_with_fallback
+        from core.models import EmailLog
+        resp = mock.Mock(status_code=500, text='boom')
+        with override_settings(
+            BREVO_API_KEY='real-key',
+            GMAIL_EMAIL_USER='your-email@gmail.com',
+            GMAIL_APP_PASSWORD='your-app-password',
+        ):
+            with mock.patch('core.email_utils.requests.post',
+                            return_value=resp), \
+                 mock.patch('core.email_utils._send_via_gmail') as gmail:
+                ok = send_email_with_fallback(
+                    'S', 'm', ['z2@b.co'], html_message='<p>h</p>',
+                    category='general')
+        self.assertFalse(ok)
+        gmail.assert_not_called()
+        self.assertFalse(EmailLog.objects.filter(
+            recipient_email='z2@b.co', provider='Gmail').exists())
+
+    def test_parse_from_address_variants(self):
+        from core.email_utils import _parse_from_address
+        self.assertEqual(
+            _parse_from_address('NAMETS <namets.notifications@gmail.com>'),
+            ('NAMETS', 'namets.notifications@gmail.com'))
+        self.assertEqual(
+            _parse_from_address('no-reply@namets.org'),
+            ('NAMETS', 'no-reply@namets.org'))
+        self.assertEqual(
+            _parse_from_address('"NAMETS ICT"\n<ops@namets.org>'),
+            ('NAMETS ICT', 'ops@namets.org'))
+        # Missing or malformed values fall back to the verified NAMETS sender.
+        self.assertEqual(
+            _parse_from_address(''),
+            ('NAMETS', 'namets.notifications@gmail.com'))
+        self.assertEqual(
+            _parse_from_address('<not-an-email>'),
+            ('NAMETS', 'namets.notifications@gmail.com'))
+
+    def test_rendered_email_links_use_canonical_public_origin(self):
+        from core.email_utils import render_email_template
+        origin = 'https://namets.example.org'
+        with override_settings(PUBLIC_SITE_URL=origin + '/',
+                               SITE_URL=origin + '/'):
+            with mock.patch('core.email_utils.get_logo_url',
+                            return_value='https://cdn.example/logo.png'):
+                html = render_email_template('emails/welcome.html', {
+                    'preferences': {
+                        'notify_announcements': True,
+                        'notify_events': False,
+                        'notify_prayer_changes': False,
+                    },
+                })
+                unsubscribe = render_email_template(
+                    'emails/unsubscribe_confirm.html',
+                    {'email': 'member@example.com'})
+        self.assertIn(f'{origin}/communications/subscribe/', html)
+        self.assertIn(f'{origin}/communications/unsubscribe/', html)
+        self.assertIn('https://namets.example.org', unsubscribe)
+        self.assertNotIn('onrender.com', html + unsubscribe)
+        self.assertNotIn('localhost', html + unsubscribe)
+
 
 class PaystackCheckoutTests(TestCase):
     def test_checkout_fail_closed_without_keys(self):

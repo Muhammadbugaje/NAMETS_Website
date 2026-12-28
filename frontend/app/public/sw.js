@@ -15,10 +15,10 @@
  * 4) Offline Quran audio and `/api/tts` narration remain cache-first.
  * 5) Notification clicks focus an open tab (and navigate it) or open a fresh one.
  */
-const SHELL_CACHE = 'namets-shell-v5';
-const STATIC_CACHE = 'namets-static-v5';
-const API_CACHE = 'namets-api-v1';
-const STUDY_CACHE = 'namets-study-json-v1';
+const SHELL_CACHE = 'namets-shell-v6';
+const STATIC_CACHE = 'namets-static-v6';
+const API_CACHE = 'namets-api-v2';
+const STUDY_CACHE = 'namets-study-json-v2';
 const AUDIO_CACHE = 'namets-quran-audio-v1';
 const NARRATION_CACHE = 'namets-audio-store-v1';
 const SHELL_URL = '/app/';
@@ -89,6 +89,7 @@ self.addEventListener('activate', (event) => {
           || (k.startsWith('namets-shell-') && k !== SHELL_CACHE)
           || (k.startsWith('namets-static-') && k !== STATIC_CACHE)
           || (k.startsWith('namets-api-') && k !== API_CACHE)
+          || (k.startsWith('namets-study-json-') && k !== STUDY_CACHE)
         )).map((k) => caches.delete(k)),
       ))
       .then(() => self.clients.claim()),
@@ -201,12 +202,37 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static SPA assets are content-hashed; cache-first is safe and cheap.
+  // Static SPA assets. Content-hashed chunks are safe to serve cache-first
+  // by their exact URL. The fixed-name entry shell (app.js / app.css) is
+  // NOT content-hashed, so it must always revalidate over the network and
+  // only fall back to cache when offline. Caching it by path and ignoring
+  // the ?v= query pinned old bundles in browsers across deploys.
   if (url.origin === self.location.origin && url.pathname.startsWith('/static/spa/')) {
     if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/precache.json')) return;
+    const pathname = url.pathname;
+    const isFixedEntry = pathname === '/static/spa/app.js' || pathname === '/static/spa/app.css';
+    if (isFixedEntry) {
+      event.respondWith((async () => {
+        const cache = await caches.open(STATIC_CACHE);
+        try {
+          const response = await fetch(request, { cache: 'no-cache' });
+          if (response.ok) {
+            // Store under the canonical path; ?v= changes every deploy and
+            // must not create an unbounded set of stale copies.
+            cache.put(pathname, response.clone()).catch(() => {});
+          }
+          return response;
+        } catch (error) {
+          const fallback = await cache.match(pathname, { ignoreVary: true });
+          if (fallback) return fallback;
+          throw error;
+        }
+      })());
+      return;
+    }
     event.respondWith((async () => {
       const cache = await caches.open(STATIC_CACHE);
-      const hit = await cache.match(request, { ignoreVary: true, ignoreSearch: true });
+      const hit = await cache.match(request, { ignoreVary: true });
       if (hit) return hit;
       const response = await fetch(request);
       if (response.ok) cache.put(request, response.clone()).catch(() => {});

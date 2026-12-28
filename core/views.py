@@ -75,10 +75,11 @@ def spa(request, rest=None):
         except OSError:
             return '1'
 
+    from core.site_urls import public_origin
     return render(request, 'spa.html', {
         'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
         'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
-        'public_origin': getattr(dj_settings, 'PUBLIC_SITE_URL', ''),
+        'public_origin': public_origin(),
         'spa_js_version': asset_version('app.js'),
         'spa_css_version': asset_version('app.css'),
         **_spa_preloads(),

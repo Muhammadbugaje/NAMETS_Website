@@ -18,7 +18,8 @@ def verify_email(request, uidb64, token):
     from django.contrib.auth import get_user_model
     from django.utils.http import urlsafe_base64_decode
     from core.security import email_verification_token
-    public = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+    from core.site_urls import public_origin
+    public = public_origin()
     ok = False
     try:
         uid = urlsafe_base64_decode(uidb64).decode('utf-8')
@@ -28,6 +29,9 @@ def verify_email(request, uidb64, token):
             if not user.email_verified:
                 user.email_verified = True
                 user.save(update_fields=['email_verified'])
+                from django.core.cache import cache
+                cache.delete(f'namets:dashboard:{user.pk}')
+                cache.delete(f'namets:workspace:{user.pk}')
     except Exception:
         ok = False
     target = '/app/dashboard?verified=1' if ok else '/app/login?verify=invalid'
@@ -115,7 +119,8 @@ def signup_view(request):
                     from django.utils.encoding import force_str
                     from django.utils.http import urlsafe_base64_encode
                     from core.security import email_verification_token
-                    public = (getattr(settings, 'PUBLIC_SITE_URL', '') or '').rstrip('/')
+                    from core.site_urls import public_origin
+                    public = public_origin()
                     token = email_verification_token.make_token(user)
                     uid = urlsafe_base64_encode(force_str(user.pk).encode())
                     link = f"{public}/accounts/verify-email/{uid}/{token}/"

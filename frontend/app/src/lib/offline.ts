@@ -12,7 +12,22 @@ export const AUDIO_CACHE = 'namets-quran-audio-v1';
 
 export function registerOfflineWorker(): void {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('/sw.js').catch(() => { /* offline is best-effort */ });
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  void navigator.serviceWorker
+    .register('/sw.js', { updateViaCache: 'none' })
+    .then((registration) => {
+      // Ask for a fresh worker check on every load so a deploy is picked up
+      // even if the browser's own update timer has not fired yet.
+      registration.update().catch(() => { /* offline is best-effort */ });
+    })
+    .catch(() => { /* offline is best-effort */ });
+  if (!hadController) return;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
 }
 
 export async function cachedAudioCount(urls: string[]): Promise<number> {

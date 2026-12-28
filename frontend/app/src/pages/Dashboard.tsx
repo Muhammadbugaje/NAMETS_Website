@@ -771,27 +771,20 @@ function DashboardContent() {
               </Section>
             )}
 
-            {(p.can_assign_offices || p.can_manage_support) && (
+            {p.can_assign_offices && (
               <Section title="Administration" icon="fas fa-shield-halved">
                 <div className="glass-card dash-card admin-strip"><div className="card-body">
                   <div>
                     <h3 className="card-title">Administration</h3>
                     <p className="card-desc">
-                      {p.can_assign_offices
-                        ? 'Search an existing member and grant or detach an office.'
-                        : 'Review and resolve ICT support requests and complaints.'}
+                      Search an existing member and grant or detach an office.
                     </p>
                   </div>
                   <div className="dash-card-actions">
-                    {p.can_manage_support && (
-                      <Link to="/admin/support" className="btn btn-primary btn-sm">ICT Support queue</Link>
-                    )}
-                    {p.can_assign_offices && <>
-                      <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
-                      <Link to="/admin/tutorials" className="btn btn-secondary btn-sm">Tutorial rosters</Link>
-                      <Link to="/admin/data" className="btn btn-secondary btn-sm">Data centre</Link>
-                      <a href="/accounts/namets-exco/" className="btn btn-primary btn-sm">Exco Panel</a>
-                    </>}
+                    <Link to="/admin/members" className="btn btn-primary btn-sm">Manage members</Link>
+                    <Link to="/admin/tutorials" className="btn btn-secondary btn-sm">Tutorial rosters</Link>
+                    <Link to="/admin/data" className="btn btn-secondary btn-sm">Data centre</Link>
+                    <a href="/accounts/namets-exco/" className="btn btn-primary btn-sm">Exco Panel</a>
                   </div>
                 </div></div>
               </Section>

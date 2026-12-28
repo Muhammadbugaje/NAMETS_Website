@@ -26,7 +26,7 @@ services:
       - key: CSRF_TRUSTED_ORIGINS
         value: https://namets-website.onrender.com,https://namets-web.muhammad-iliyasu2348.workers.dev
       - key: SITE_BASE_URL
-        value: https://namets-website.onrender.com/
+        value: https://namets-web.muhammad-iliyasu2348.workers.dev/
       - key: DATABASE_URL
         sync: false
       - key: CLOUDINARY_CLOUD_NAME

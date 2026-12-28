@@ -46,7 +46,7 @@ DEBUG = os.environ.get('DEBUG', 'False') == 'True'
 #DEBUG = True
 # SITE_BASE_URL = 'http://127.0.0.1:8000'  # Change to https://yourdomain.com in production
 
-SITE_BASE_URL = os.environ.get('SITE_BASE_URL', 'https://namets-website.onrender.com/')
+SITE_BASE_URL = os.environ.get('SITE_BASE_URL', 'https://namets-web.muhammad-iliyasu2348.workers.dev/')
 
 # Logo URL for emails — stored on Cloudinary so it doesn't depend on the website domain
 LOGO_URL = os.environ.get('LOGO_URL', 'https://res.cloudinary.com/dgkin4erd/image/upload/v1788637376/Namets_oaapzr.jpg')
@@ -351,6 +351,11 @@ PUBLIC_SITE_URL = (
     os.environ.get('PUBLIC_SITE_URL', '').rstrip('/')
     or 'https://namets-web.muhammad-iliyasu2348.workers.dev'
 )
+# Canonical public origin used by emailed links, templates and branding.
+# PUBLIC_SITE_URL is the single source of truth; SITE_URL and UNSUBSCRIBE_URL
+# are kept as aliases for older call sites and third-party email templates.
+SITE_URL = PUBLIC_SITE_URL
+UNSUBSCRIBE_URL = f'{PUBLIC_SITE_URL}/communications/unsubscribe/'
 # Public project URL + anon (publishable) key: safe defaults so the SPA
 # config is never empty even if the host's env vars were left blank.
 # The anon key is protected by RLS; the service-role key below stays secret.
@@ -366,11 +371,20 @@ SUPABASE_JWT_ISSUER = os.environ.get(
 WEBHOOK_SECRET = os.environ.get('WEBHOOK_SECRET', '')
 
 
-# Brevo — direct email sending (replaces n8n)
+# Brevo — direct email sending (replaces n8n). Brevo is the primary sender for
+# every category; Gmail is only a fallback when explicitly configured.
 BREVO_API_KEY = os.environ.get('BREVO_API_KEY', '')
 GMAIL_EMAIL_USER = os.environ.get('GMAIL_EMAIL_USER', '')
 GMAIL_APP_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '')
-DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '<namets.notifications@gmail.com>')
+DEFAULT_FROM_EMAIL = (
+    os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+    or 'NAMETS <namets.notifications@gmail.com>'
+)
+# Never send real email (or hit Brevo with a developer key) during tests.
+if 'test' in _sys.argv:
+    BREVO_API_KEY = ''
+    GMAIL_EMAIL_USER = ''
+    GMAIL_APP_PASSWORD = ''
 
 LOGIN_URL = '/accounts/namets-exco/'
 

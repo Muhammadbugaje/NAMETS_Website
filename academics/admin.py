@@ -15,6 +15,7 @@ from openpyxl.styles import PatternFill, Font
 from openpyxl.utils import get_column_letter
 
 from core.email_utils import send_templated_email
+from core.site_urls import public_url
 from .forms import ExcelUploadForm
 from .views import upload_timetable_excel
 from .models import (
@@ -560,7 +561,7 @@ class UserResourceSubmissionAdmin(ModelAdmin):
                         context={
                             'name': submitter_name,
                             'title': obj.title,
-                            'resources_url': getattr(settings, 'SITE_URL', 'https://namets.org') + '/academics/resources/',
+                            'resources_url': public_url('/academics/resources/'),
                         },
                     )
                     obj.email_sent = True

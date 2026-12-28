@@ -29,7 +29,8 @@ def can_manage_support(user) -> bool:
 
 
 def public_origin() -> str:
-    return (getattr(settings, 'PUBLIC_SITE_URL', '') or 'https://namets-website.onrender.com').rstrip('/')
+    from core.site_urls import public_origin as canonical_public_origin
+    return canonical_public_origin()
 
 
 def send_branded_email(recipient_email, subject, heading, intro, button_label, link,

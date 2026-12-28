@@ -28,6 +28,7 @@ from .forms import (
 )
 from core.models import SiteSettings
 from core.email_utils import send_templated_email
+from core.site_urls import public_origin
 
 import logging
 from django.conf import settings
@@ -1486,8 +1487,8 @@ def admin_tutor_application_list(request):
             emails = list(apps.values_list('email', flat=True))
             subject = request.POST.get('email_subject', '').strip()
             body = request.POST.get('email_body', '').strip()
-            site_url = getattr(settings, 'SITE_BASE_URL', 'https://namets.org.ng')
-            unsubscribe_url = f"{site_url}/unsubscribe/"
+            site_url = public_origin()
+            unsubscribe_url = f"{site_url}/communications/unsubscribe/"
 
             if not subject or not body:
                 messages.error(request, "Subject and body are required for email.")
@@ -1500,6 +1501,8 @@ def admin_tutor_application_list(request):
                         context={
                             'subject': subject,
                             'body': body,
+                            'site_url': site_url,
+                            'unsubscribe_url': unsubscribe_url,
                         }
                     )
                 messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")
@@ -1695,8 +1698,8 @@ def admin_membership_application_list(request):
             emails = list(apps.values_list('email', flat=True))
             subject = request.POST.get('email_subject', '').strip()
             body = request.POST.get('email_body', '').strip()
-            site_url = getattr(settings, 'SITE_BASE_URL', 'https://namets.org.ng')
-            unsubscribe_url = f"{site_url}/unsubscribe/"
+            site_url = public_origin()
+            unsubscribe_url = f"{site_url}/communications/unsubscribe/"
 
             if not subject or not body:
                 messages.error(request, "Subject and body are required for email.")
@@ -1709,6 +1712,8 @@ def admin_membership_application_list(request):
                         context={
                             'subject': subject,
                             'body': body,
+                            'site_url': site_url,
+                            'unsubscribe_url': unsubscribe_url,
                         }
                     )
                 messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")

@@ -27,6 +27,7 @@ from cloudinary.utils import cloudinary_url
 
 from core.models import SiteSettings
 from core.email_utils import send_templated_email
+from core.site_urls import public_url
 from core.importers.spec import ColumnSpec, ImportSpec
 from core.importers.excel_io import build_export_xlsx
 
@@ -2020,7 +2021,7 @@ def admin_resource_approve(request, pk):
                 context={
                     'name': resource.submitted_by or 'User',
                     'title': resource.title,
-                    'resources_url': getattr(settings, 'SITE_URL', '') + '/academics/resources/',
+                    'resources_url': public_url('/academics/resources/'),
                 },
             )
             resource.email_sent = True
