@@ -154,6 +154,7 @@ export default function App() {
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/tutorials" element={<AdminTutorials />} />
         <Route path="/admin/data" element={<AdminData />} />
+        <Route path="/admin/support" element={<StudioRedirect />} />
         {/* Exco workspace lives only inside the Django /dashboard/ shell. */}
         <Route path="/memos" element={<StudioRedirect />} />
         <Route path="/memos/*" element={<StudioRedirect />} />
