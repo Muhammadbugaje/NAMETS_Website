@@ -32,6 +32,7 @@ import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
 import Profile from './pages/Profile'
+import Settings from './pages/Settings'
 import Contact from './pages/Contact'
 import Support from './pages/Support'
 import AdminMembers from './pages/AdminMembers'
@@ -83,7 +84,7 @@ function studioTarget(pathname: string): string {
   if (base === '/notifications') return '/dashboard/notifications/'
   if (base === '/messages') return '/dashboard/messages/'
   if (base === '/tasks') return '/dashboard/tasks/'
-  if (base === '/settings' || base === '/settings-studio') return '/dashboard/settings/'
+  if (base === '/settings-studio') return '/dashboard/settings/'
   if (base === '/islam-studio') return '/dashboard/islam-studio/'
   if (base === '/islam-studio/studyhub') return '/dashboard/islam-studio/?tab=studyhub'
   if (base.startsWith('/islam-studio/')) return '/dashboard/islam-studio/'
@@ -157,7 +158,7 @@ export default function App() {
         <Route path="/memos" element={<StudioRedirect />} />
         <Route path="/memos/*" element={<StudioRedirect />} />
         <Route path="/notifications" element={<StudioRedirect />} />
-        <Route path="/settings" element={<StudioRedirect />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/exco" element={<StudioRedirect />} />
         <Route path="/exco/*" element={<StudioRedirect />} />
         <Route path="/messages" element={<StudioRedirect />} />
