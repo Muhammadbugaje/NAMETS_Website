@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome, certificateDownloadUrl, downloadBlob } from '../lib/api'
+import { HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
 import PageLoading from '../components/PageSkeleton'
 import PdfPreviewModal from '../components/PdfPreviewModal'
+import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
 
 /* A small, deterministic Quran card. The ayah comes from our own imported
@@ -108,7 +109,7 @@ const SPA_PREFIXES = [
   '/magazines', '/patrons', '/executives', '/developers', '/contact', '/guide',
   '/dashboard', '/login', '/signup', '/forgot-password', '/reset-password',
   '/donations', '/resources', '/competition-results', '/profile', '/settings', '/unsubscribe',
-  '/support',
+  '/support', '/awards', '/terms', '/privacy',
 ]
 const EXTERNAL_DJANGO = [
   '/business/guest-lookup', '/business/lookup', '/business/shop/checkout',
@@ -116,17 +117,11 @@ const EXTERNAL_DJANGO = [
   '/paystack',
 ]
 
-function certDate(value: string | null): string {
-  if (!value) return ''
-  const d = new Date(value)
-  if (Number.isNaN(d.getTime())) return ''
-  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 /* Public showcase: only approved certificates published by the ICT Officer
-   appear here (see /api/v1/home published_certificates). */
+   appear here (see /api/v1/home published_certificates). Compact preview
+   tiles link through to the full Awards page for search, filters and pages. */
 function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
-  const [expanded, setExpanded] = useState(false)
+  const { t } = useI18n()
   const [preview, setPreview] = useState<{ url: string; title: string } | null>(null)
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -152,7 +147,10 @@ function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
       const blob = await apiBlob(item.preview_url)
       if (urlRef.current) URL.revokeObjectURL(urlRef.current)
       urlRef.current = URL.createObjectURL(blob)
-      setPreview({ url: urlRef.current, title: `${item.title || 'Certificate'} — ${item.name}` })
+      setPreview({
+        url: urlRef.current,
+        title: `${item.title || item.award_title || 'Certificate'} — ${item.name}`,
+      })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not open this certificate.')
     } finally {
@@ -160,20 +158,7 @@ function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
     }
   }
 
-  async function download(item: PublishedCertificate) {
-    if (busy) return
-    setError('')
-    setBusy(`dl:${item.id}`)
-    try {
-      downloadBlob(await apiBlob(certificateDownloadUrl(item.preview_url)), `${item.number}-certificate.pdf`)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not download this certificate.')
-    } finally {
-      setBusy('')
-    }
-  }
-
-  const shown = expanded ? items : items.slice(0, 6)
+  const shown = items.slice(0, 6)
   return (
     <>
       <section className="home-block home-certs" aria-labelledby="home-certs-title">
@@ -182,6 +167,7 @@ function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
             <span className="home-block-eyebrow"><i className="fas fa-award" aria-hidden="true" /> Recognition</span>
             <h2 id="home-certs-title">Certificates of Honour</h2>
           </div>
+          <Link to="/awards" className="home-block-more">{t('View All Awards →')}</Link>
         </header>
         <p className="home-certs-lead">
           Verified certificates of appreciation, service and leadership awarded by NAMETS to
@@ -192,59 +178,24 @@ function PublicCertificates({ items }: { items: PublishedCertificate[] }) {
             <i className="fas fa-triangle-exclamation" aria-hidden="true" /> {error}
           </p>
         )}
-        <div className="home-certs-grid">
+        <div className="home-certs-grid home-certs-grid--compact">
           {shown.map((c) => (
-            <article
+            <CertificateCard
               key={c.id}
-              className="home-cert-card"
-              style={{
-                ['--cert-paper' as string]: c.swatch?.paper || '#fbf7ec',
-                ['--cert-accent' as string]: c.swatch?.accent || '#0f5132',
-                ['--cert-gold' as string]: c.swatch?.gold || '#b28a3f',
-                ['--cert-ink' as string]: c.swatch?.ink || '#17352b',
-              }}
-            >
-              <div className="home-cert-frame">
-                <div className="home-cert-paper">
-                  <span className="home-cert-paper-glow" aria-hidden="true" />
-                  <span className="home-cert-corner home-cert-corner--tl" aria-hidden="true" />
-                  <span className="home-cert-corner home-cert-corner--tr" aria-hidden="true" />
-                  <span className="home-cert-corner home-cert-corner--bl" aria-hidden="true" />
-                  <span className="home-cert-corner home-cert-corner--br" aria-hidden="true" />
-                  <span className="home-cert-seal" aria-hidden="true"><i className="fas fa-award" /></span>
-                  <span className="home-cert-kind">{c.category_label || 'Certificate'}</span>
-                  <h3>{c.title || c.award_title || 'Certificate of Honour'}</h3>
-                  <span className="home-cert-rule" aria-hidden="true"><i /></span>
-                  <p className="home-cert-name">presented to</p>
-                  <p className="home-cert-recipient">{c.name}</p>
-                  {c.reason && <p className="home-cert-reason">“{c.reason}”</p>}
-                </div>
-                <div className="home-cert-meta">
-                  <span><i className="fas fa-certificate" aria-hidden="true" /> {c.number}</span>
-                  {c.issued_at && <span><i className="fas fa-calendar-day" aria-hidden="true" /> {certDate(c.issued_at)}</span>}
-                  {c.group_label && <span><i className="fas fa-users" aria-hidden="true" /> {c.group_label}</span>}
-                </div>
-                <div className="home-cert-actions">
-                  <button type="button" className="home-cert-btn primary" disabled={busy === `view:${c.id}`}
-                          onClick={() => void openPreview(c)}>
-                    <i className="fas fa-eye" aria-hidden="true" /> {busy === `view:${c.id}` ? 'Opening…' : 'View certificate'}
-                  </button>
-                  <button type="button" className="home-cert-btn" disabled={busy === `dl:${c.id}`}
-                          onClick={() => void download(c)} aria-label={`Download ${c.name}'s certificate PDF`}>
-                    <i className="fas fa-download" aria-hidden="true" /> {busy === `dl:${c.id}` ? 'Preparing…' : 'Download'}
-                  </button>
-                </div>
-              </div>
-            </article>
+              item={c}
+              previewOnly
+              onPreview={(item) => void openPreview(item)}
+              previewBusy={busy === `view:${c.id}`}
+            />
           ))}
         </div>
-        {items.length > 6 && (
-          <div className="home-certs-more">
-            <button type="button" className="btn btn-link" onClick={() => setExpanded((v) => !v)}>
-              {expanded ? 'Show fewer certificates' : `Show all ${items.length} published certificates`}
-            </button>
-          </div>
-        )}
+        <div className="home-certs-more">
+          <Link to="/awards" className="home-certs-all-btn">
+            <i className="fas fa-award" aria-hidden="true" />
+            <span>{t('View All Awards')}</span>
+            <i className="fas fa-arrow-right" aria-hidden="true" />
+          </Link>
+        </div>
       </section>
       {preview && (
         <PdfPreviewModal
@@ -798,6 +749,39 @@ export default function Home() {
             {data.upcoming_events.map((e) => {
               const dt = new Date(e.start_datetime)
               const valid = !Number.isNaN(dt.getTime())
+              if (e.image) {
+                return (
+                  <article key={e.id} className="home-card home-card--news home-card--event-news">
+                    <Link to={`/events/${e.slug}`} className="home-card-media" tabIndex={-1} aria-hidden="true">
+                      <img src={e.image} alt="" loading="lazy"
+                           onError={(ev) => { const box = ev.currentTarget.parentElement; if (box) box.style.display = 'none' }} />
+                    </Link>
+                    <div className="home-card-content">
+                      <div className="home-card-body">
+                        <span className="home-card-meta">{t('Event')}</span>
+                        <h3 className="home-card-title"><Link to={`/events/${e.slug}`}>{e.title}</Link></h3>
+                        <div className="home-event-meta">
+                          {valid && (
+                            <span>
+                              <i className="far fa-calendar" aria-hidden="true" />
+                              {dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                            </span>
+                          )}
+                          {valid && (
+                            <span><i className="far fa-clock" aria-hidden="true" /> {dt.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}</span>
+                          )}
+                          {e.location && <span><i className="fas fa-location-dot" aria-hidden="true" /> {e.location}</span>}
+                        </div>
+                      </div>
+                      <div className="home-card-foot">
+                        <Link to={`/events/${e.slug}`} className="home-card-link">
+                          {t('View Event')} <i className="fas fa-arrow-right" aria-hidden="true" />
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                )
+              }
               return (
                 <article key={e.id} className="home-card home-card--event">
                   <div className="home-event-date" aria-hidden="true">
@@ -863,27 +847,6 @@ export default function Home() {
             </div>
             <Link to="/business" className="split-cta">{t('Visit Business Hub')} <i className="fas fa-arrow-right"></i></Link>
           </div>
-        </div>
-      </section>
-
-      <section className="split-banner academic" style={{ ['--accent' as string]: '#0d7a6b' }}>
-        <div className="split-inner">
-          <div className="split-text" data-emoji="📖">
-            <span className="split-eyebrow"><i className="fas fa-book-open" aria-hidden="true" /> {t('NAMETS E-Library')}</span>
-            <h2 className="split-title">{t('Books, References')}<br />{t('& Digital Resources')}</h2>
-            <p className="split-desc">
-              Browse our growing collection of academic books, Islamic references,
-              and study materials. Download instantly — free and open to all.
-            </p>
-            <div className="split-pills">
-              <span className="split-pill"><i className="fas fa-download"></i> Instant Download</span>
-              <span className="split-pill"><i className="fas fa-graduation-cap"></i> Academic Books</span>
-              <span className="split-pill"><i className="fas fa-quran"></i> Islamic References</span>
-              <span className="split-pill"><i className="fas fa-cloud"></i> Digital Copies</span>
-            </div>
-            <Link to="/academics/library" className="split-cta">{t('Enter Library')} <i className="fas fa-arrow-right"></i></Link>
-          </div>
-          <div className="split-visual"><span className="visual-emoji">📖</span></div>
         </div>
       </section>
 

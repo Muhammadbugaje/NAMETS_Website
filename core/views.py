@@ -200,11 +200,11 @@ def edge_cache_stub(request, key):
 
 
 def terms(request):
-    """Terms of Service page (reuses base.html shell, no new styling)."""
-    return render(request, 'accounts/terms.html')
+    """Legacy entry point — serve the redesigned SPA Terms of Service page."""
+    return redirect('/app/terms')
 
 
 def privacy(request):
-    """Privacy Policy page (reuses base.html shell, no new styling)."""
-    return render(request, 'accounts/privacy.html')
+    """Legacy entry point — serve the redesigned SPA Privacy Policy page."""
+    return redirect('/app/privacy')
 

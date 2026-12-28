@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
-import { recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
+import { cancelSmoothScroll, recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
 import { cacheAge, prefetch, readCache, userCacheKey, writeCache } from '../lib/cache'
 import {
@@ -204,6 +204,7 @@ const NAV: (NavGroup | NavLink)[] = [
     to: '/about',
     children: [
       { label: 'About NAMETS', to: '/about' },
+      { label: 'Awards & Certificates', to: '/awards' },
       { label: 'Student Guide', to: '/guide' },
       { label: 'Executives', to: '/executives' },
       { label: 'Patrons', to: '/patrons' },
@@ -251,6 +252,24 @@ const MORE_NAV: NavLink[] = NAV.flatMap((item): NavLink[] => {
   if ('children' in item && item.children) return [{ label: item.label, to: item.to }]
   return [item as NavLink]
 })
+
+/** Flat mobile drawer navigation (restored pre-redesign layout). */
+const DRAWER: NavLink[] = [
+  { label: 'Home', to: '/' },
+  { label: 'Islam Center', to: '/islam' },
+  { label: 'Events', to: '/events' },
+  { label: 'Announcements', to: '/announcements' },
+  { label: 'Awards', to: '/awards' },
+  { label: 'Academics', to: '/academics' },
+  { label: 'Business', to: '/business' },
+  { label: 'Prayer Times', to: '/prayer-times' },
+  { label: 'Gallery', to: '/gallery' },
+  { label: 'About', to: '/about' },
+  { label: 'Mosque', to: '/mosque' },
+  { label: 'Contact', to: '/contact' },
+  { label: 'Developers', to: '/developers' },
+  { label: 'Student Guide', to: '/guide' },
+]
 
 function isActivePath(pathname: string, to?: string): boolean {
   if (!to) return false
@@ -387,20 +406,15 @@ function NavGroupItem({ item, variant = 'bar', className = '', onNavigate }: {
   )
 }
 
-function PanelNavLink({ item, className = 'nav-panel-link', onNavigate }: {
-  item: NavLink; className?: string; onNavigate: () => void
+function NavLinkItem({ item, className, onNavigate }: {
+  item: NavLink; className?: string; onNavigate?: () => void
 }) {
   const { t } = useI18n()
-  const { pathname } = useLocation()
-  const active = isActivePath(pathname, item.to)
-  const warm = item.to ? PREFETCH[item.to] : undefined
   if (item.to) {
-    return (
-      <Link to={item.to} className={`${className}${active ? ' is-active' : ''}`} onClick={onNavigate}
-            aria-current={active ? 'page' : undefined}
-            onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
-            onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
-    )
+    const warm = PREFETCH[item.to]
+    return <Link to={item.to} className={className} onClick={onNavigate}
+      onMouseEnter={() => warm && prefetch(warm.key, warm.load)}
+      onTouchStart={() => warm && prefetch(warm.key, warm.load)}>{t(item.label)}</Link>
   }
   return <a href={item.href} className={className} onClick={onNavigate}>{t(item.label)}</a>
 }
@@ -489,8 +503,9 @@ function LayoutInner({ children }: { children: ReactNode }) {
   const urlNow = `${pathname}${search}`
   const urlRef = useRef(urlNow)
   urlRef.current = urlNow
-  /** Suppress automatic navigation scroll resets from being recorded as user scroll. */
-  const scrollSuppressUntil = useRef(0)
+  /** True while an eased restore is gliding; during that window scroll events
+      are the animation's own and must not overwrite the remembered offset. */
+  const restoringRef = useRef(false)
   const { user, ready, signOut } = useAuth()
   const { openSignIn } = useAuthModal()
   const [profileMini, setProfileMini] = useState<ProfileMini | null>(null)
@@ -534,7 +549,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
 
     let raf = 0
     const rememberNow = () => {
-      if (Date.now() < scrollSuppressUntil.current) return
+      if (restoringRef.current) return
       rememberScroll(urlRef.current, window.scrollY)
     }
     const onScroll = () => {
@@ -584,35 +599,43 @@ function LayoutInner({ children }: { children: ReactNode }) {
 
     window.addEventListener('scroll', onScroll, { passive: true })
     document.addEventListener('click', onDocClick, true)
-    const onPopState = () => { scrollSuppressUntil.current = Date.now() + 4500 }
-    window.addEventListener('popstate', onPopState, true)
     return () => {
       window.removeEventListener('scroll', onScroll)
       document.removeEventListener('click', onDocClick, true)
-      window.removeEventListener('popstate', onPopState, true)
       cancelAnimationFrame(raf)
     }
   }, [navigate])
 
+  // Restore positions on Back/Forward (POP) or explicit "back to list" links.
+  // A short eased glide replaces the old retry loop, and it yields instantly
+  // to any tap, scroll or keypress so the page never fights the reader.
   useEffect(() => {
     setDrawer(false)
     if (window.location.hash) return
     const url = `${pathname}${search}`
     const state = (location.state ?? null) as { restoreScroll?: boolean; restoreScrollY?: number } | null
-    if (navigationType === 'POP') {
-      const remembered = recallScroll(url)
-      scrollSuppressUntil.current = Date.now() + 4500
-      restoreScroll(remembered, () => { scrollSuppressUntil.current = Date.now() + 80 })
-    } else if (navigationType === 'PUSH' && state?.restoreScroll === true) {
-      const remembered = typeof state.restoreScrollY === 'number' ? state.restoreScrollY : recallScroll(url)
-      scrollSuppressUntil.current = Date.now() + 4500
-      restoreScroll(remembered, () => { scrollSuppressUntil.current = Date.now() + 80 })
-    } else if (navigationType === 'PUSH') {
-      // Route resets are navigation, not user scrolling; don't erase the
-      // remembered offsets for either side of the transition.
-      scrollSuppressUntil.current = Date.now() + 250
+    const jumpTop = () => {
       try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior }) }
       catch { window.scrollTo(0, 0) }
+    }
+    const startRestore = (y: number) => {
+      if (y <= 0) { jumpTop(); return }
+      restoringRef.current = true
+      restoreScroll(y, () => { restoringRef.current = false }, () => { restoringRef.current = false })
+    }
+    cancelSmoothScroll()
+    restoringRef.current = false
+    if (navigationType === 'POP') {
+      startRestore(recallScroll(url))
+    } else if (navigationType === 'PUSH' && state?.restoreScroll === true) {
+      const remembered = typeof state.restoreScrollY === 'number' ? state.restoreScrollY : recallScroll(url)
+      startRestore(remembered)
+    } else if (navigationType === 'PUSH') {
+      jumpTop()
+    }
+    return () => {
+      cancelSmoothScroll()
+      restoringRef.current = false
     }
   }, [pathname, search, navigationType, location.state])
 
@@ -706,115 +729,74 @@ function LayoutInner({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          <button type="button" className={`topbar-burger${drawer ? ' is-open' : ''}`}
+          <button type="button" className={`menu-btn hamburger${drawer ? ' open' : ''}`}
                   aria-label={drawer ? 'Close menu' : 'Open menu'} aria-expanded={drawer}
-                  aria-controls="topbar-panel" onClick={() => setDrawer((v) => !v)}>
-            <span className="topbar-burger-line" aria-hidden="true" />
-            <span className="topbar-burger-line" aria-hidden="true" />
-            <span className="topbar-burger-line" aria-hidden="true" />
+                  aria-controls="namets-drawer" onClick={() => setDrawer((v) => !v)}>
+            <span className="hamburger-line" aria-hidden="true" />
+            <span className="hamburger-line" aria-hidden="true" />
+            <span className="hamburger-line" aria-hidden="true" />
           </button>
         </div>
       </header>
       </div>
 
-      <div className={`nav-scrim${drawer ? ' is-open' : ''}`} onClick={() => setDrawer(false)} aria-hidden="true" />
-      <aside id="topbar-panel" className={`nav-panel${drawer ? ' is-open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
-        <div className="nav-panel-head">
-          <Link to="/" className="nav-panel-brand" onClick={() => setDrawer(false)}>
-            <span className="brand-logo has-dark nav-panel-mark">
-              <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
-              <img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark" alt="" />
-            </span>
-            <span className="nav-panel-brand-text">
-              <strong>NAMETS</strong>
-              <small>Ahmadu Bello University</small>
-            </span>
-          </Link>
-          <span className="nav-panel-tools">
-            <LanguageMenu variant="drawer" />
-            <ThemeToggle />
-            <button type="button" className="nav-panel-close" onClick={() => setDrawer(false)} aria-label="Close menu">
+      <div className={`drawer-overlay ${drawer ? 'open' : ''}`}
+           onClick={() => setDrawer(false)} aria-hidden="true"></div>
+      <aside id="namets-drawer" className={`drawer${drawer ? ' open' : ''}`} role="dialog" aria-modal="true" aria-label="Menu">
+        <div className="drawer-header">
+          <span className="logo">
+            <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
+            <span className="drawer-brand-text">NAMETS</span>
+          </span>
+          <span className="drawer-header-actions">
+            <span className="drawer-lang-mini"><LanguageMenu variant="drawer" /></span>
+            <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>
+            <button type="button" className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
             </button>
           </span>
         </div>
-
-        <div className="nav-panel-account">
-          {user ? (
-            <>
-              <span className="nav-panel-account-id">
-                <span className="avatar-btn avatar-static">{initials(profileMini?.full_name || user.email || '', user.email || '')}</span>
-                <span className="nav-panel-account-text">
-                  <strong>{profileMini?.full_name || user.email}</strong>
-                  <span>{user.email}</span>
-                </span>
+        <div className="drawer-account">
+          {user ? (<>
+            <span className="drawer-account-id">
+              <span className="avatar-btn avatar-static">{initials(profileMini?.full_name || user.email || '', user.email || '')}</span>
+              <span className="drawer-account-text">
+                <strong>{profileMini?.full_name || user.email}</strong>
+                <span>{user.email}</span>
               </span>
-              <span className="nav-panel-account-actions">
-                <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
-                <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
+            </span>
+            <span className="drawer-account-actions">
+              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
+              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
+            </span>
+          </>) : (<>
+            <span className="drawer-account-id">
+              <span className="drawer-account-text">
+                <strong>{t('Assalamu Alaikum')}</strong>
+                <span>{t('Sign in for your dashboard, results & reminders')}</span>
               </span>
-            </>
-          ) : (
-            <>
-              <span className="nav-panel-account-id">
-                <span className="nav-panel-account-text">
-                  <strong>{t('Assalamu Alaikum')}</strong>
-                  <span>{t('Sign in for your dashboard, results & reminders')}</span>
-                </span>
-              </span>
-              <span className="nav-panel-account-actions">
-                <button type="button" className="btn btn-primary btn-sm"
-                        onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
-                <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
-              </span>
-            </>
-          )}
+            </span>
+            <span className="drawer-account-actions">
+              <button type="button" className="btn btn-primary btn-sm"
+                      onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
+              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
+            </span>
+          </>)}
         </div>
-
-        <nav className="nav-panel-nav" aria-label="Mobile navigation">
-          {NAV.map((item) => {
-            if ('children' in item && item.children) {
-              const childActive = isActivePath(pathname, item.to)
-                || item.children.some((c) => isActivePath(pathname, c.to))
-              return (
-                <details key={`${item.label}-${childActive ? 'active' : 'idle'}`}
-                         className={`nav-panel-group${childActive ? ' has-active' : ''}`}
-                         ref={(el) => { if (el) el.open = childActive }}>
-                  <summary>
-                    <span>{t(item.label)}</span>
-                    <svg className="nav-panel-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                  </summary>
-                  <div className="nav-panel-sub">
-                    {item.to && (
-                      <PanelNavLink item={{ label: 'Overview', to: item.to }} className="nav-panel-sublink"
-                                    onNavigate={() => setDrawer(false)} />
-                    )}
-                    {item.children.filter((c) => c.to !== item.to).map((c) => (
-                      <PanelNavLink key={c.label} item={c} className="nav-panel-sublink"
-                                    onNavigate={() => setDrawer(false)} />
-                    ))}
-                  </div>
-                </details>
-              )
-            }
-            const link = item as NavLink
-            return <PanelNavLink key={link.label} item={link} onNavigate={() => setDrawer(false)} />
-          })}
+        <nav className="drawer-nav" aria-label="Mobile navigation">
+          {DRAWER.map((d) => (
+            <NavLinkItem key={d.label} item={d} className={pathname === d.to ? 'active' : undefined}
+                         onNavigate={() => setDrawer(false)} />
+          ))}
           {user && (
-            <>
-              <PanelNavLink item={{ label: 'Notifications', to: '/notifications' }} onNavigate={() => setDrawer(false)} />
-              <PanelNavLink item={{ label: 'Settings', to: '/settings' }} onNavigate={() => setDrawer(false)} />
-            </>
+            <Link to="/settings" className={pathname === '/settings' ? 'active' : undefined}
+                  onClick={() => setDrawer(false)}>{t('Settings')}</Link>
           )}
-          <PanelNavLink item={{ label: 'Prayer Times', to: '/prayer-times' }} onNavigate={() => setDrawer(false)} />
-          <PanelNavLink item={{ label: 'Contact', to: '/contact' }} onNavigate={() => setDrawer(false)} />
-          <PanelNavLink item={{ label: 'ICT Support', to: '/support' }} onNavigate={() => setDrawer(false)} />
         </nav>
-
-        <div className="nav-panel-foot">
+        <div className="drawer-footer">
           <p>{t('Assalamu Alaikum')}</p>
           {user && (
-            <button type="button" className="nav-panel-signout"
+            <button type="button" className="drawer-signout"
                     onClick={() => { setDrawer(false); signOut() }}>
               <MenuIcon kind="logout" />
               <span>{t('Sign out')}</span>
@@ -848,6 +830,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/about">{t('About')}</Link></li>
               <li><Link to="/events">{t('Events')}</Link></li>
               <li><Link to="/announcements">{t('Announcements')}</Link></li>
+              <li><Link to="/awards">{t('Awards & Certificates')}</Link></li>
               <li><Link to="/gallery">{t('Gallery')}</Link></li>
               <li><Link to="/mosque">{t('Mosque')}</Link></li>
               <li><Link to="/prayer-times">{t('Prayer Times')}</Link></li>
@@ -902,6 +885,11 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <div className="footer-bottom">
           <div className="container footer-bottom-inner">
             <p>&copy; {new Date().getFullYear()} NAMETS. {t('All rights reserved.')}</p>
+            <p className="footer-legal">
+              <Link to="/terms">{t('Terms of Service')}</Link>
+              <span aria-hidden="true">·</span>
+              <Link to="/privacy">{t('Privacy Policy')}</Link>
+            </p>
             <p className="footer-motto">“{t('Technology for Creative Islamic Life')}”</p>
             <div className="footer-lang"><LanguageMenu variant="footer" /></div>
           </div>

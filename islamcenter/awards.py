@@ -855,6 +855,87 @@ def published_certificates(limit=60):
     return [public_certificate_row(c) for c in qs]
 
 
+def published_certificates_page(page=1, page_size=12, query='', category='',
+                                viewer=None):
+    """Paginated/filterable published certificates for the Awards page.
+
+    Filtering happens in Python because the award category lives inside the
+    certificate metadata/design snapshot. The public dataset is small, and the
+    response preserves the row shape used by the homepage showcase.
+    """
+    from collections import Counter
+    from . import certificates as certs
+
+    try:
+        page = int(page or 1)
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        page_size = int(page_size or 12)
+    except (TypeError, ValueError):
+        page_size = 12
+    page = max(1, page)
+    page_size = max(1, min(page_size, 60))
+
+    qs = (Certificate.objects
+          .filter(status=Certificate.STATUS_APPROVED, is_published=True)
+          .select_related('user', 'user__department')
+          .order_by('-published_at', '-issued_at', '-id'))
+    cert_rows = list(qs)
+    owner_by_id = {c.pk: c.user_id for c in cert_rows}
+    all_rows = [public_certificate_row(c) for c in cert_rows]
+
+    counts = Counter((row.get('category') or '') for row in all_rows)
+    categories = [
+        {'value': value, 'label': label, 'count': counts.get(value, 0)}
+        for value, label in certs.AWARD_CATEGORY_CHOICES
+    ]
+
+    cat = (category or '').strip().lower()
+    rows = all_rows
+    if cat and cat not in ('all', '*'):
+        rows = [r for r in rows if (r.get('category') or '').lower() == cat]
+
+    tokens = [t for t in (query or '').strip().lower().split() if t]
+    if tokens:
+        def _matches(row):
+            haystack = ' '.join(str(row.get(k) or '') for k in (
+                'name', 'title', 'award_title', 'number', 'category_label',
+                'group_label', 'reason', 'design_name')).lower()
+            return all(token in haystack for token in tokens)
+        rows = [r for r in rows if _matches(r)]
+
+    total = len(rows)
+    pages = max(1, (total + page_size - 1) // page_size)
+    if page > pages:
+        page = pages
+    start = (page - 1) * page_size
+    items = rows[start:start + page_size]
+
+    user = viewer if getattr(viewer, 'is_authenticated', False) else None
+    privileged = bool(user and (
+        certs.is_ict_officer(user) or getattr(user, 'is_superuser', False)))
+    for item in items:
+        uid = owner_by_id.get(item.get('id'))
+        item['can_download'] = bool(
+            privileged or (user is not None and uid == user.pk))
+
+    return {
+        'results': items,
+        'count': total,
+        'total': total,
+        'page': page,
+        'page_size': page_size,
+        'pages': pages,
+        'has_next': page < pages,
+        'has_previous': page > 1,
+        'next_page': page + 1 if page < pages else None,
+        'previous_page': page - 1 if page > 1 else None,
+        'categories': categories,
+        'filters': {'q': (query or '').strip(), 'category': cat},
+    }
+
+
 def owner_certificates(user):
     if not user or not getattr(user, 'pk', None):
         return {'count': 0, 'published_count': 0, 'total': 0, 'items': []}

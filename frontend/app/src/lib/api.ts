@@ -328,9 +328,35 @@ export interface PublishedCertificate {
   orientation: string
   swatch: { paper: string; accent: string; gold: string; ink: string }
   preview_url: string
+  /** True only for the certificate owner, ICT head/officer or super admins. */
+  can_download?: boolean
+}
+export interface PublishedCertificatesPage {
+  results: PublishedCertificate[]
+  count: number
+  total: number
+  page: number
+  page_size: number
+  pages: number
+  has_next: boolean
+  has_previous: boolean
+  next_page: number | null
+  previous_page: number | null
+  categories: { value: string; label: string; count: number }[]
+  filters: { q?: string; category?: string }
 }
 export const certificateDownloadUrl = (previewUrl: string) =>
   previewUrl.replace(/\/preview$/, '/download')
+export const apiPublishedCertificates = (opts: {
+  page?: number; pageSize?: number; q?: string; category?: string
+} = {}) => {
+  const qs = new URLSearchParams()
+  qs.set('page', String(Math.max(1, opts.page ?? 1)))
+  qs.set('page_size', String(opts.pageSize ?? 12))
+  if (opts.q) qs.set('q', opts.q)
+  if (opts.category) qs.set('category', opts.category)
+  return get<PublishedCertificatesPage>(`/certificates/published?${qs.toString()}`, true)
+}
 
 export interface HomePayload {
   hero_slides: HeroSlide[]
@@ -552,6 +578,10 @@ export interface WorkspaceProfile {
   can_manage_settings: boolean
   can_use_datahub: boolean
   can_manage_certificates: boolean
+  can_design_certificates?: boolean
+  can_publish_certificates?: boolean
+  can_access_certificate_studio?: boolean
+  is_ict_officer?: boolean
   can_manage_memo_policy?: boolean
   can_manage_mosque?: boolean
   can_manage_support?: boolean

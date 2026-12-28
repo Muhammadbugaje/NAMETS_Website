@@ -6,6 +6,7 @@ import { readCache, useCachedData, writeCache } from '../../lib/cache'
 import { apiIslam, lastSurah, rememberPosition, rememberSurah, savedPosition, type Surah, type SurahDetail } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import { cachedAudioCount, downloadAyahsAudio, uncachedAudioUrls } from '../../lib/offline'
+import { scrollElementIntoView } from '../../lib/scrollMemory'
 import Icon from './Icon'
 
 const pad3 = (n: number) => String(Math.max(0, Number(n) || 0)).padStart(3, '0')
@@ -1273,10 +1274,12 @@ export function QuranReader() {
     return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [detail.data, number, prefs.viewMode, prefs.layout])
 
-  // Follow the recitation: keep the playing ayah centred on screen.
+  // Follow the recitation: keep the playing ayah centred on screen. The glide
+  // yields immediately to any tap, touch, wheel or key press.
   useEffect(() => {
     if (nowPlaying == null || paused) return
-    document.querySelector(`[data-ayah="${nowPlaying}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    const el = document.querySelector(`[data-ayah="${nowPlaying}"]`)
+    if (el) scrollElementIntoView(el, { block: 'center' })
   }, [nowPlaying, paused])
 
   /* Surah picker: focus + scroll-lock + Esc */

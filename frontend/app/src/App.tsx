@@ -31,6 +31,8 @@ import Events from './pages/Events'
 import EventDetail from './pages/EventDetail'
 import Announcements from './pages/Announcements'
 import AnnouncementDetail from './pages/AnnouncementDetail'
+import Awards from './pages/Awards'
+import { Privacy, Terms } from './pages/LegalPages'
 import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Contact from './pages/Contact'
@@ -147,6 +149,9 @@ export default function App() {
         <Route path="/events/:slug" element={<EventDetail />} />
         <Route path="/announcements" element={<Announcements />} />
         <Route path="/announcements/:slug" element={<AnnouncementDetail />} />
+        <Route path="/awards" element={<Awards />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />

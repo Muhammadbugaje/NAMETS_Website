@@ -12,6 +12,7 @@ import {
 import { speakHadith, stopHadithAudio, chunkSpansOf, narrationUrls, ENGLISH_VOICES, type NarrationVoice } from '../../lib/hadithAudio'
 import { prefetchAudio } from '../../lib/audioStore'
 import { flushPlayback, loadPlayback, savePlayback } from '../../lib/playback'
+import { scrollElementIntoView } from '../../lib/scrollMemory'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import Icon from './Icon'
 import Markdown from './Markdown'
@@ -248,7 +249,7 @@ export function UnitPage() {
 
   const jumpToSection = useCallback((id: string) => {
     const el = document.getElementById(id)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (el) scrollElementIntoView(el, { block: 'start' })
   }, [])
 
   /* The reading cursor is a section anchor plus a percent, not a pixel
@@ -391,7 +392,7 @@ export function UnitPage() {
   const scrollToBlock = useCallback((id: string, force = false) => {
     if (!force && userTouchingRef.current) return
     const el = narrateRefs.current.get(id)
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    if (el) scrollElementIntoView(el, { block: 'center' })
   }, [])
 
   // The speech queue chunks with the selected voice's own limit (Aura 320,
@@ -587,7 +588,7 @@ export function UnitPage() {
     if (!target || lastFollowElRef.current === target) return
     if (userTouchingRef.current) return
     lastFollowElRef.current = target
-    target.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    scrollElementIntoView(target, { block: 'center' })
   }, [narratingBlock, narratingText])
 
   const startNarrateAt = useCallback((chunkIndex: number, opts?: {

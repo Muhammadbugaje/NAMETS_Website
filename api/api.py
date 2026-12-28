@@ -195,7 +195,8 @@ def home(request):
              'location': featured.location} if featured else None),
         'upcoming_events': [
             {'id': e.id, 'title': e.title, 'slug': e.slug,
-             'start_datetime': e.start_datetime, 'location': e.location}
+             'start_datetime': e.start_datetime, 'location': e.location,
+             'image': _media(e.image, width=900)}
             for e in get_upcoming_events()[:3]
         ],
         'upcoming_sessions': [
@@ -5262,11 +5263,25 @@ def _cert_pdf_response(pdf, filename, *, inline=True, extra=None):
 
 
 @api.get('/certificates/published', response=dict, auth=None)
-def public_published_certificates(request, limit: int = 60):
-    """Public showcase: only approved certificates published by the ICT Officer."""
+def public_published_certificates(request, limit: int = 0, page: int = 0,
+                                  page_size: int = 0, q: str = '',
+                                  search: str = '', category: str = ''):
+    """Public showcase: only approved certificates published by the ICT Officer.
+
+    Backwards compatible: `limit` returns a capped list; `page` + `page_size`
+    enable the dedicated Awards page (with server-side search/category filters).
+    """
     from islamcenter import awards
-    rows = awards.published_certificates(limit)
-    return {'results': rows, 'count': len(rows)}
+    query = (q or search or '').strip()
+    if limit and not page_size:
+        page_size = limit
+    if not page_size:
+        page_size = 60 if limit and not page else 12
+    return awards.published_certificates_page(
+        page=max(1, int(page or 1)),
+        page_size=max(1, min(int(page_size), 60)),
+        query=query, category=(category or '').strip(),
+        viewer=_cbt_detect_user(request))
 
 
 @api.get('/certificates/published/{number}/preview', auth=None)
@@ -5290,6 +5305,12 @@ def public_published_certificate_preview(request, number: str):
 
 @api.get('/certificates/published/{number}/download', auth=None)
 def public_published_certificate_download(request, number: str):
+    """Download a published certificate PDF.
+
+    Restricted to the certificate owner, ICT Head/Officer and super admins.
+    Previews stay public; downloads are private and never cached publicly.
+    """
+    from islamcenter import certificates as certs
     from islamcenter.models import Certificate
     from islamcenter.documents import render_certificate_pdf
     cert = (Certificate.objects.select_related('user', 'user__department', 'module', 'path')
@@ -5297,13 +5318,30 @@ def public_published_certificate_download(request, number: str):
             .filter(number=number, status=Certificate.STATUS_APPROVED,
                     is_published=True).first())
     if cert is None:
-        return api.create_response(request, {'detail': 'Not found'}, status=404)
+        response = api.create_response(request, {'detail': 'Not found'}, status=404)
+        response['Cache-Control'] = 'private, no-store'
+        return response
+    user = _cbt_detect_user(request)
+    allowed = bool(
+        user and getattr(user, 'is_authenticated', False) and (
+            cert.user_id == user.pk
+            or certs.is_ict_officer(user)
+            or getattr(user, 'is_superuser', False)
+        )
+    )
+    if not allowed:
+        response = api.create_response(request, {
+            'detail': 'Only the certificate owner, ICT Head/Officer or a super admin can download this certificate.',
+            'code': 'forbidden',
+        }, status=403)
+        response['Cache-Control'] = 'private, no-store'
+        return response
     try:
         pdf = render_certificate_pdf(cert)
     except Exception:
         return api.create_response(
             request, {'detail': 'Could not render the certificate PDF.'}, status=500)
-    return _cert_pdf_response(pdf, f'{cert.number}-certificate.pdf', inline=False, extra='public')
+    return _cert_pdf_response(pdf, f'{cert.number}-certificate.pdf', inline=False)
 
 
 @api.get('/certificates/mine', response=dict, auth=AUTH)

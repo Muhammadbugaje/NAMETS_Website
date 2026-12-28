@@ -1465,23 +1465,50 @@ class CertificateAwardsStudioTests(TestCase):
         self.assertEqual(r.status_code, 200, r.content)
         self.assertEqual(r.json()['updated'], 1)
 
-        # Now visible on public lists and homepage with preview + download.
+        # Now visible on public lists and homepage with preview.
         pub = self.c.get('/api/v1/certificates/published').json()
         row = next(x for x in pub['results'] if x['number'] == cert.number)
         self.assertEqual(row['name'], 'Amina Bello')
         self.assertEqual(row['title'], 'Certificate of Service')
         self.assertTrue(row['preview_url'].startswith('/api/v1/certificates/published/'))
+        self.assertFalse(row['can_download'])
         home = self.c.get('/api/v1/home').json()
         self.assertIn(cert.number, [x['number'] for x in home['published_certificates']])
         prev = self.c.get(f'/api/v1/certificates/published/{cert.number}/preview')
         self.assertEqual(prev.status_code, 200)
         self.assertTrue(bytes(prev.content).startswith(b'%PDF'))
-        dl = self.c.get(f'/api/v1/certificates/published/{cert.number}/download')
-        self.assertEqual(dl.status_code, 200)
-        self.assertIn('attachment', dl['Content-Disposition'])
+        self.assertIn('public', prev['Cache-Control'])
+
+        # Downloads are gated: anonymous and unrelated members are refused.
+        dl_url = f'/api/v1/certificates/published/{cert.number}/download'
+        anon = self.c.get(dl_url)
+        self.assertEqual(anon.status_code, 403)
+        self.assertEqual(anon.json().get('code'), 'forbidden')
+        self.assertNotIn('public', self.c.get(dl_url).get('Cache-Control', ''))
+        other = self._client_for(self.plain)
+        self.assertEqual(other.get(dl_url).status_code, 403)
+
+        # The owner, ICT Head/Officer and a super admin can download.
+        lc = self._client_for(self.learner)
+        owner_dl = lc.get(dl_url)
+        self.assertEqual(owner_dl.status_code, 200)
+        self.assertIn('attachment', owner_dl['Content-Disposition'])
+        self.assertEqual(owner_dl['Cache-Control'], 'private, no-store')
+        ict_dl = ict_cl.get(dl_url)
+        self.assertEqual(ict_dl.status_code, 200)
+        self.assertIn('attachment', ict_dl['Content-Disposition'])
+        boss = User.objects.create_superuser(
+            email='aw-boss@example.com', password='pw123456')
+        boss_cl = self._client_for(boss)
+        boss_dl = boss_cl.get(dl_url)
+        self.assertEqual(boss_dl.status_code, 200)
+        self.assertIn('attachment', boss_dl['Content-Disposition'])
+        # Signed-in owners also see can_download on the listing.
+        lc_pub = lc.get('/api/v1/certificates/published').json()
+        owner_row = next(x for x in lc_pub['results'] if x['number'] == cert.number)
+        self.assertTrue(owner_row['can_download'])
 
         # Profile marks the certificate as published.
-        lc = self._client_for(self.learner)
         profile = lc.get('/api/v1/profile').json()
         item = next(x for x in profile['certificates']['items'] if x['id'] == cert_id)
         self.assertTrue(item['is_published'])
@@ -1498,6 +1525,61 @@ class CertificateAwardsStudioTests(TestCase):
         self.assertNotIn(cert.number, [x['number'] for x in pub['results']])
         self.assertEqual(self.c.get(
             f'/api/v1/certificates/published/{cert.number}/preview').status_code, 404)
+
+    def test_public_published_certificates_pagination_filters_and_search(self):
+        from .models import Certificate
+        cl = self._client_for(self.manager)
+        boot = cl.get('/api/v1/admin/islam/certificate-studio').json()
+        rows = []
+        for idx, (category, title) in enumerate([
+            ('service', 'Certificate of Service'),
+            ('leadership', 'Certificate of Leadership'),
+            ('excellence', 'Certificate of Excellence'),
+        ]):
+            r = cl.post('/api/v1/admin/islam/certificate-awards/generate',
+                        data=json.dumps({'user_ids': [self.learner.pk],
+                                         'group': 'custom',
+                                         'design_id': boot['design_id'],
+                                         'category': category,
+                                         'title': title,
+                                         'reason': f'Programme {idx}'}),
+                        content_type='application/json')
+            self.assertEqual(r.status_code, 200, r.content)
+            rows.append(r.json()['certificates'][0])
+        ids = [row['id'] for row in rows]
+        cl.post('/api/v1/admin/islam/certificate-awards/verify',
+                data=json.dumps({'ids': ids, 'decision': 'approve'}),
+                content_type='application/json')
+        ict_cl = self._client_for(self.ict_user)
+        r = ict_cl.post('/api/v1/admin/islam/certificate-awards/publish',
+                        data=json.dumps({'ids': ids, 'published': True}),
+                        content_type='application/json')
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()['updated'], 3)
+
+        page1 = self.c.get('/api/v1/certificates/published?page=1&page_size=2').json()
+        self.assertEqual(len(page1['results']), 2)
+        self.assertEqual(page1['total'], 3)
+        self.assertEqual(page1['pages'], 2)
+        self.assertTrue(page1['has_next'])
+        self.assertFalse(page1['has_previous'])
+        page2 = self.c.get('/api/v1/certificates/published?page=2&page_size=2').json()
+        self.assertEqual(len(page2['results']), 1)
+        self.assertEqual(page2['page'], 2)
+        self.assertTrue(page2['has_previous'])
+
+        service = self.c.get('/api/v1/certificates/published?category=service').json()
+        self.assertGreaterEqual(service['total'], 1)
+        self.assertTrue(all(r['category'] == 'service' for r in service['results']))
+
+        found = self.c.get('/api/v1/certificates/published?q=Leadership').json()
+        self.assertEqual(found['total'], 1)
+        self.assertEqual(found['results'][0]['title'], 'Certificate of Leadership')
+
+        # Existing `limit` compatibility shape.
+        limited = self.c.get('/api/v1/certificates/published?limit=1').json()
+        self.assertEqual(len(limited['results']), 1)
+        self.assertIn('count', limited)
 
     def test_bulk_export_pdf_zip_csv_and_permissions(self):
         cl = self._client_for(self.manager)

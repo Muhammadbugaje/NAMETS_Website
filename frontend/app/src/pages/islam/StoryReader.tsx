@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
-import gsap from 'gsap'
 import { Link, useParams } from 'react-router-dom'
 import {
   ENGLISH_VOICES, chunkSpansOf, narrationUrls, speakHadith, stopHadithAudio,
@@ -16,6 +15,7 @@ import {
 import { assetUrl } from './storyLoader'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import NarrationProgressRing from './NarrationProgressRing'
+import { scrollElementIntoView, scrollToY } from '../../lib/scrollMemory'
 import Icon from './Icon'
 
 /* ============================================================ helpers */
@@ -269,12 +269,11 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   useEffect(() => {
     if (prevChapterRef.current !== chapterIdx) {
       prevChapterRef.current = chapterIdx
-      const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+      scrollToY(0)
     }
   }, [chapterIdx])
 
-  // auto-scroll to the passage being narrated (GSAP glide)
+  // auto-scroll to the passage being narrated — cancellable on any tap/scroll
   const lastScrollRef = useRef({ chapter: -1, para: -1 })
   useEffect(() => {
     if (!autoScroll || !para) return
@@ -285,8 +284,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     if (last.chapter === -1 && paraIdx === 0) return
     const el = document.getElementById(`p-${chapterIdx}-${paraIdx}`)
     if (!el) return
-    const y = el.getBoundingClientRect().top + window.scrollY - 110
-    gsap.to(window, { scrollTop: y, duration: 0.55, ease: 'power3.out' })
+    scrollElementIntoView(el, { block: 'start', offset: -110 })
   }, [chapterIdx, paraIdx, autoScroll, para])
 
   const clearAdvance = () => {
