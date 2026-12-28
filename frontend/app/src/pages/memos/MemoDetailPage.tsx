@@ -694,7 +694,7 @@ export default function MemoDetailPage() {
                     {externalList.map((r, i) => (
                       <li key={i} className="memo-person">
                         <span className="memo-person-avatar" aria-hidden="true">
-                          <i className="fas fa-building-columns" />
+                          <i className="fas fa-landmark" />
                         </span>
                         <span>
                           <strong>{r.organisation || 'Organisation'}</strong>

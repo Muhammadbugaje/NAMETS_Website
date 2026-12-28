@@ -104,7 +104,7 @@ const ALL_TABS: { id: TabId; label: string; icon: string; note: string }[] = [
   { id: 'appearance', label: 'Appearance', icon: 'fa-palette', note: 'Theme, accent, density & motion' },
   { id: 'site', label: 'Site & rules', icon: 'fa-globe', note: 'Identity, application windows, hero & print' },
   { id: 'roles', label: 'Roles & access', icon: 'fa-key', note: 'Office ranks and who may do what' },
-  { id: 'memo', label: 'Memo routing', icon: 'fa-shield-halved', note: 'Sender rank/role rules for memos' },
+  { id: 'memo', label: 'Memo routing', icon: 'fa-shield-alt', note: 'Sender rank/role rules for memos' },
   { id: 'mosque', label: 'Mosque showcase', icon: 'fa-mosque', note: 'Cover, slideshow and mosque info' },
   { id: 'notifications', label: 'Notifications', icon: 'fa-bell', note: 'Browser alerts & site-wide switches' },
   { id: 'data', label: 'Import & export', icon: 'fa-database', note: 'Tasks CSV, Data Hub exports & audit' },
@@ -1840,7 +1840,7 @@ function DataTab({ canData }: { canData: boolean }) {
               <i className="fas fa-download" aria-hidden="true" />
             </button>
             <button type="button" className="exco-download-card" disabled={!canData || busy === 'template'} onClick={() => void download('template')}>
-              <span className="exco-tool-icon"><i className="fas fa-file-circle-plus" aria-hidden="true" /></span>
+              <span className="exco-tool-icon"><i className="fas fa-plus-circle" aria-hidden="true" /></span>
               <span><strong>{busy === 'template' ? 'Downloading…' : 'Download import template'}</strong><small>Starter CSV with the exact columns the importer expects (assigned_to_email OR assigned_office).</small></span>
               <i className="fas fa-download" aria-hidden="true" />
             </button>

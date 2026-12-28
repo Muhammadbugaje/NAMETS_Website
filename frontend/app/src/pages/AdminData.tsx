@@ -179,7 +179,7 @@ export default function AdminData() {
           <p>Export any dataset to Excel, preview imports before they touch the database, and keep a record of every run.</p>
         </div>
         <div className="exco-head-actions">
-          <span className="exco-chip accent"><i className="fas fa-shield-halved" aria-hidden="true" /> Audit logged</span>
+          <span className="exco-chip accent"><i className="fas fa-shield-alt" aria-hidden="true" /> Audit logged</span>
         </div>
       </div>
 

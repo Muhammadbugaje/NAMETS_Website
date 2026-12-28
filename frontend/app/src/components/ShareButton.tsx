@@ -42,7 +42,7 @@ export default function ShareButton({ title, text }: { title: string; text?: str
   const t = encodeURIComponent(text || title)
   const links = [
     { label: 'WhatsApp', icon: 'fab fa-whatsapp', cls: 'wa', href: `https://wa.me/?text=${t}%20${u}` },
-    { label: 'X (Twitter)', icon: 'fab fa-x-twitter', cls: 'tw', href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
+    { label: 'X (Twitter)', icon: 'fab fa-twitter', cls: 'tw', href: `https://twitter.com/intent/tweet?text=${t}&url=${u}` },
     { label: 'Facebook', icon: 'fab fa-facebook-f', cls: 'fb', href: `https://www.facebook.com/sharer/sharer.php?u=${u}` },
     { label: 'Telegram', icon: 'fab fa-telegram-plane', cls: 'tg', href: `https://t.me/share/url?url=${u}&text=${t}` },
     { label: 'LinkedIn', icon: 'fab fa-linkedin-in', cls: 'li', href: `https://www.linkedin.com/shareArticle?mini=true&url=${u}&title=${t}` },

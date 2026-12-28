@@ -145,7 +145,7 @@ export default function ExcoHome() {
       tag: pendingMemos ? `${pendingMemos} awaiting` : undefined,
     },
     {
-      to: '/settings-studio?tab=memo', icon: 'fa-shield-halved', tint: 'lilac',
+      to: '/settings-studio?tab=memo', icon: 'fa-shield-alt', tint: 'lilac',
       title: 'Memo routing rules',
       desc: 'Rank and role policy deciding who sends internal or external memos.',
       show: canMemoPolicy,
@@ -232,7 +232,7 @@ export default function ExcoHome() {
           <img className="exco-hero-bg" src={backdrop} alt="" aria-hidden="true" />
           <div className="exco-hero-shade" aria-hidden="true" />
           <div className="exco-hero-main">
-            <span className="exco-eyebrow"><i className="fas fa-shield-halved" aria-hidden="true" /> Executive workspace</span>
+            <span className="exco-eyebrow"><i className="fas fa-shield-alt" aria-hidden="true" /> Executive workspace</span>
             <h1>{greeting()}, {firstName}</h1>
             <p>{[roleLabel, p?.department, p?.level ? `Level ${p.level}` : ''].filter(Boolean).join(' · ') || mini?.email || ''}</p>
             <div className="exco-hero-pills">

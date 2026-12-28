@@ -858,7 +858,7 @@ export default function TasksPage() {
                   </button>
                   <button type="button" className={`exco-tab${draft.mode === 'office' ? ' active' : ''}`}
                           onClick={() => setDraft({ ...draft, mode: 'office' })}>
-                    <i className="fas fa-building-columns" aria-hidden="true" /> An office
+                    <i className="fas fa-landmark" aria-hidden="true" /> An office
                   </button>
                 </div>
 

@@ -53,10 +53,10 @@ export default function ExcoRoles() {
         </div>
         <div className="exco-head-actions">
           <Link to="/settings-studio?tab=roles" className="exco-btn ghost small">
-            <i className="fas fa-ranking-star" aria-hidden="true" /> Ranks &amp; access
+            <i className="fas fa-medal" aria-hidden="true" /> Ranks &amp; access
           </Link>
           <Link to="/settings-studio?tab=memo" className="exco-btn ghost small">
-            <i className="fas fa-shield-halved" aria-hidden="true" /> Memo routing
+            <i className="fas fa-shield-alt" aria-hidden="true" /> Memo routing
           </Link>
           <a href="/dashboard/offices/" className="exco-btn primary">
             <i className="fas fa-user-shield" aria-hidden="true" /> Assign offices
@@ -167,7 +167,7 @@ function RoleCard({ office, open, onToggle }: { office: RoleOffice; open: boolea
 
       <div className="exco-role-foot">
         <span className="exco-rank-chip" title="Seniority rank — higher ranks are more senior for memo routing">
-          <i className="fas fa-ranking-star" aria-hidden="true" /> Rank {office.rank ?? 0}
+          <i className="fas fa-medal" aria-hidden="true" /> Rank {office.rank ?? 0}
         </span>
         <span>{office.permissions.length} permission{office.permissions.length === 1 ? '' : 's'}</span>
         <button type="button" className="exco-chip-btn" aria-expanded={open} onClick={onToggle}>

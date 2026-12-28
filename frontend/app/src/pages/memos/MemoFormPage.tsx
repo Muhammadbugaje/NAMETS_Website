@@ -448,7 +448,7 @@ export default function MemoFormPage() {
 
           {perms && (!perms.can_send_internal || !perms.can_send_external) && (
             <div className="memo-policy-banner" role="status">
-              <i className="fas fa-shield-halved" aria-hidden="true" />
+              <i className="fas fa-shield-alt" aria-hidden="true" />
               <div>
                 <strong>Memo routing policy</strong>
                 {!perms.can_send_internal && (
@@ -471,7 +471,7 @@ export default function MemoFormPage() {
                 perms && !perms.can_send_internal ? ' is-locked' : ''}`}
               onClick={() => chooseKind('internal')}
             >
-              <span className="memo-kind-icon"><i className="fas fa-building-columns" aria-hidden="true" /></span>
+              <span className="memo-kind-icon"><i className="fas fa-landmark" aria-hidden="true" /></span>
               <span>
                 <strong>Internal memo</strong>
                 <small>To Exco members · signed by the Secretary General (or the Wakeel when the SG is the sender)</small>

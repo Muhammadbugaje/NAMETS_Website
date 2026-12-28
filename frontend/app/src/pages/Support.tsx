@@ -20,7 +20,7 @@ const HELPS = [
     text: 'ICT can trigger a secure password reset email after confirming your identity.',
   },
   {
-    icon: 'fas fa-envelope-circle-check',
+    icon: 'fas fa-envelope-open-text',
     title: 'Email verification',
     text: 'If your verification email never arrived, ICT can verify your account and notify you.',
   },

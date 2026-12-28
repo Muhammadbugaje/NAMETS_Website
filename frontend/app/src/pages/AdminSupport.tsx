@@ -225,7 +225,7 @@ export default function AdminSupport() {
   const stats = [
     { key: '', label: 'All requests', value: counts.all ?? 0, icon: 'fas fa-inbox' },
     { key: 'open', label: 'Open', value: counts.open ?? 0, icon: 'fas fa-envelope-open-text' },
-    { key: 'in_review', label: 'In review', value: counts.in_review ?? 0, icon: 'fas fa-magnifying-glass-chart' },
+    { key: 'in_review', label: 'In review', value: counts.in_review ?? 0, icon: 'fas fa-chart-line' },
     { key: 'resolved', label: 'Resolved', value: counts.resolved ?? 0, icon: 'fas fa-circle-check' },
     { key: 'closed', label: 'Closed', value: counts.closed ?? 0, icon: 'fas fa-box-archive' },
   ]
@@ -536,7 +536,7 @@ export default function AdminSupport() {
                           </button>
                         </div>
                         <div className="support-admin-action-card">
-                          <span className="support-admin-action-icon" aria-hidden="true"><i className="fas fa-envelope-circle-check" /></span>
+                          <span className="support-admin-action-icon" aria-hidden="true"><i className="fas fa-envelope-open-text" /></span>
                           <div>
                             <strong>Verify email &amp; notify</strong>
                             <p>Marks the account as verified, resolves this ticket and sends confirmation.</p>

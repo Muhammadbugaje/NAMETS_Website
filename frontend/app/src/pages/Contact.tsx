@@ -6,7 +6,7 @@ import { apiContact, ContactPayload } from '../lib/api'
 
 const SOCIAL_ICONS: Record<string, string> = {
   facebook: 'fab fa-facebook-f',
-  twitter: 'fab fa-x-twitter',
+  twitter: 'fab fa-twitter',
   instagram: 'fab fa-instagram',
   tiktok: 'fab fa-tiktok',
   youtube: 'fab fa-youtube',

@@ -230,7 +230,7 @@ export function Unsubscribe() {
           </div>
           <div className="unsubscribe-actions">
             <button type="submit" className="btn btn-secondary auth-submit" disabled={done}>
-              <i className="fas fa-envelope-circle-check" aria-hidden="true" /> {done ? 'Unsubscribed' : 'Unsubscribe'}
+              <i className="fas fa-envelope-open-text" aria-hidden="true" /> {done ? 'Unsubscribed' : 'Unsubscribe'}
             </button>
           </div>
           {message && <p className="subscription-note" role="status">{message}</p>}

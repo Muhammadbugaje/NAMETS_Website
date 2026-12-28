@@ -93,7 +93,7 @@ export default function CbtStudio() {
           <p>Question-bank health for every CBT course: what students practise, where they struggle, and what needs review.</p>
         </div>
         <div className="exco-head-actions">
-          <span className="exco-chip accent"><i className="fas fa-shield-halved" aria-hidden="true" /> Permission-checked</span>
+          <span className="exco-chip accent"><i className="fas fa-shield-alt" aria-hidden="true" /> Permission-checked</span>
         </div>
       </div>
 

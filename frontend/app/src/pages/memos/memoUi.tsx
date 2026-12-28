@@ -40,7 +40,7 @@ export function MemoStatus({ memo }: { memo: Memo }) {
 export function MemoKindBadge({ memo }: { memo: Memo }) {
   return (
     <span className={`memo-kind${memo.kind === 'external' ? ' is-external' : ''}`}>
-      <i className={`fas ${memo.kind === 'external' ? 'fa-globe' : 'fa-building-columns'}`} aria-hidden="true" />
+      <i className={`fas ${memo.kind === 'external' ? 'fa-globe' : 'fa-landmark'}`} aria-hidden="true" />
       {memo.kind_label || (memo.kind === 'external' ? 'External memo' : 'Internal memo')}
     </span>
   )

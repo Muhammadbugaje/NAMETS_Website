@@ -343,7 +343,7 @@ function DashboardContent() {
             </p>
             <div className="dash-hero-chips">
               <span className="dash-chip"><i className="fas fa-id-badge" aria-hidden="true" /> {p.kind || 'Student'}</span>
-              {p.department && <span className="dash-chip"><i className="fas fa-building-columns" aria-hidden="true" /> {p.department}</span>}
+              {p.department && <span className="dash-chip"><i className="fas fa-landmark" aria-hidden="true" /> {p.department}</span>}
               {p.level && <span className="dash-chip"><i className="fas fa-layer-group" aria-hidden="true" /> Level {p.level}</span>}
               {p.matric_number && <span className="dash-chip"><i className="fas fa-hashtag" aria-hidden="true" /> {p.matric_number}</span>}
               {p.is_exco && <span className="dash-chip dash-chip-accent">Exco</span>}
@@ -377,7 +377,7 @@ function DashboardContent() {
 
         {justVerified && p.email_verified && (
           <div className="dash-banner dash-banner-success" role="status">
-            <span className="dash-banner-icon" aria-hidden="true"><i className="fas fa-envelope-circle-check" /></span>
+            <span className="dash-banner-icon" aria-hidden="true"><i className="fas fa-envelope-open-text" /></span>
             <div className="dash-banner-main">
               <strong>Email verified — Marhaba, welcome to NAMETS!</strong>
               <p>Complete your profile next so your results, purchases and applications link to you automatically.</p>
@@ -772,7 +772,7 @@ function DashboardContent() {
             )}
 
             {p.can_assign_offices && (
-              <Section title="Administration" icon="fas fa-shield-halved">
+              <Section title="Administration" icon="fas fa-shield-alt">
                 <div className="glass-card dash-card admin-strip"><div className="card-body">
                   <div>
                     <h3 className="card-title">Administration</h3>

@@ -350,7 +350,7 @@ function ContentTab({
 function iconFor(icon: string) {
   const map: Record<string, string> = {
     book: 'fa-book-open', quran: 'fa-book-quran', hadith: 'fa-scroll',
-    sirah: 'fa-route', prophets: 'fa-star', tauheed: 'fa-circle-nodes',
+    sirah: 'fa-route', prophets: 'fa-star', tauheed: 'fa-diagram-project',
     fiqh: 'fa-scale-balanced', tajweed: 'fa-wave-square', duas: 'fa-hands-praying',
     history: 'fa-landmark', kids: 'fa-child', learning: 'fa-graduation-cap',
   }
