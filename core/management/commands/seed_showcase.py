@@ -751,15 +751,15 @@ class Command(BaseCommand):
 
         tickets = [
             {
-                'email': 'livecheck1796723099@example.com',
-                'full_name': 'Live Check',
-                'identifier': 'Early tester',
+                'email': 'ahmad.tijjani@students.abu.edu.ng',
+                'full_name': 'Ahmad Tijjani',
+                'identifier': 'U25CY1018',
                 'category': 'email_verification',
                 'subject': 'Verification link not arriving',
                 'details': 'I registered on the new website but the verification email did not '
                            'arrive in my inbox. Please resend the verification link to my account.',
                 'status': 'resolved',
-                'admin_notes': 'Verification email re-sent from the website sender; the tester '
+                'admin_notes': 'Verification email re-sent from the website sender; the student '
                                'confirmed the link worked.',
                 'created_at': _local(2026, 12, 19, 9, 15),
             },
