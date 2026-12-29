@@ -400,8 +400,77 @@ export interface IslamStats {
   paths: number
 }
 
+export interface VotdHadith {
+  text: string
+  source: string
+}
+
+export interface VotdPrompt {
+  title: string
+  text: string
+  hadith: string
+  hadith_source: string
+  cta: string
+  url: string
+}
+
+export interface VotdHijri {
+  gregorian: string
+  weekday: string
+  day: number
+  month: number
+  month_name: string
+  month_ar: string
+  year: number
+  formatted: string
+  short: string
+  source: string
+}
+
+export interface VotdVerse {
+  surah: number
+  ayah: number
+  surah_name: string
+  surah_name_ar: string
+  arabic: string
+  translation: string
+  translation_name: string
+  reference: string
+  url: string
+}
+
+export interface VotdPayload {
+  date: string
+  slot: number
+  slot_key: string
+  changes_at: string
+  weekday: string
+  is_friday: boolean
+  hijri: VotdHijri
+  theme: {
+    key: string
+    label: string
+    title: string
+    description: string
+    icon: string
+    accent: string
+    hadith: VotdHadith
+    prompt: VotdPrompt | null
+  }
+  occasion: {
+    key: string
+    label: string
+    title: string
+    description: string
+    icon: string
+    hadith: VotdHadith
+  } | null
+  verse: VotdVerse
+}
+
 export const apiIslam = {
   stats: () => get<IslamStats>('/islam/stats'),
+  votd: () => get<VotdPayload>('/islam/votd'),
   modules: () => get<{ results: IslamModule[] }>('/islam/modules'),
   module: (slug: string) => get<IslamModule & { units: unknown[] }>(`/islam/modules/${slug}`),
   lesson: (moduleSlug: string, unitSlug: string) =>

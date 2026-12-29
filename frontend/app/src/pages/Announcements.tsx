@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Announcement, api, apiAnnouncement } from '../lib/api'
 import { useCachedData, prefetchDetail } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
+import PageHero from '../components/PageHero'
 
 const CATEGORIES: Record<string, string> = {
   general: 'General', ramadan: 'Ramadan', taaleem: 'Ta\u2019aleem', sale: 'Lapcoat / Sales',
@@ -23,14 +24,11 @@ export default function Announcements() {
 
   return (
     <>
-      <section className="page-her card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
-        <div className="page-her-deco page-her-deco-1" aria-hidden="true"></div>
-        <div className="page-her-deco page-her-deco-2" aria-hidden="true"></div>
-        <span className="page-her-badge">Stay Informed</span>
-        <h1 className="page-her-title">Announcements</h1>
-        <p className="page-her-subtitle">Latest news, updates, and important notices from NAMETS.</p>
-        <div className="page-her-divider"></div>
-      </section>
+      <PageHero
+        badge="Stay Informed"
+        title="Announcements"
+        subtitle="Latest news, updates, and important notices from NAMETS."
+      />
 
       <div className="filter-bar">
         <input type="text" className="search-input" placeholder="Search announcements..."

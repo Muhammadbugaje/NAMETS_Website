@@ -1,484 +1,821 @@
-{% extends "base.html" %}
 {% load static %}
-
 {% load media_extras %}
-{% block extra_css %}
-<style>
-    .profile-container {
-        max-width: 760px;
-        margin: 2rem auto;
-        padding: 2.5rem;
-        background: #ffffff;
-        border-radius: 20px;
-        box-shadow: 0 8px 40px rgba(0, 0, 0, 0.06);
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>My Profile | NAMETS</title>
+  <link rel="icon" href="{% static 'images/logo/namets-mark.svg' %}">
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+  <script>
+    (function () {
+      try {
+        var prefs = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
+        var theme = prefs.theme || 'auto';
+        var dark = theme === 'dark' || (theme === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) { /* noop */ }
+    })();
+  </script>
+  <style>
+    :root {
+      --ps-green: #0F3D2E;
+      --ps-green-2: #1a5a44;
+      --ps-gold: #C8A951;
+      --ps-ink: #14231c;
+      --ps-soft: #5f6f67;
+      --ps-line: rgba(15, 61, 46, .12);
+      --ps-card: #ffffff;
+      --ps-ground: #eef3ef;
+      --ps-input: #ffffff;
+      --ps-shadow: 0 18px 50px rgba(15, 61, 46, .10);
+      --ps-radius: 26px;
     }
-    .profile-container .logo-wrapper {
-        text-align: center;
-        margin-bottom: 1.5rem;
+    html[data-theme="dark"] {
+      --ps-ink: #eef5ef;
+      --ps-soft: #a7b8ae;
+      --ps-line: rgba(255, 255, 255, .12);
+      --ps-card: #171c19;
+      --ps-ground: #0d1110;
+      --ps-input: #111614;
+      --ps-shadow: 0 18px 50px rgba(0, 0, 0, .45);
     }
-    .profile-container .logo-wrapper img {
-        height: 60px;
-        width: auto;
-        border-radius: 50%;
-        border: 3px solid #C8A951;
-        padding: 4px;
-        background: #ffffff;
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(1200px 600px at 85% -10%, rgba(200, 169, 81, .16), transparent 60%),
+        radial-gradient(900px 600px at 0% 20%, rgba(15, 61, 46, .14), transparent 60%),
+        var(--ps-ground);
+      color: var(--ps-ink);
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
     }
-    .profile-container h2 {
-        color: #0F3D2E;
-        margin-bottom: 0.25rem;
-        font-size: 1.8rem;
-        text-align: center;
+    a { color: inherit; }
+
+    /* ---------- Shell ---------- */
+    .ps-shell { display: grid; grid-template-columns: 284px minmax(0, 1fr); min-height: 100vh; }
+    .ps-overlay {
+      position: fixed; inset: 0; z-index: 1100;
+      background: rgba(6, 16, 12, .30);
+      -webkit-backdrop-filter: blur(14px) saturate(125%);
+      backdrop-filter: blur(14px) saturate(125%);
+      opacity: 0; visibility: hidden;
+      transition: opacity .32s ease, visibility .32s ease;
     }
-    .profile-container .sub {
-        color: #8a9b95;
-        text-align: center;
-        margin-bottom: 1.5rem;
+    .ps-side {
+      position: sticky; top: 12px; align-self: start;
+      height: calc(100vh - 24px);
+      margin: 12px 0 12px 12px;
+      display: flex; flex-direction: column;
+      border-radius: 28px;
+      background: rgba(250, 252, 250, .72);
+      border: 1px solid rgba(255, 255, 255, .6);
+      box-shadow: 0 24px 70px rgba(5, 18, 12, .16), inset 0 1px 0 rgba(255, 255, 255, .55);
+      -webkit-backdrop-filter: blur(34px) saturate(170%) brightness(1.04);
+      backdrop-filter: blur(34px) saturate(170%) brightness(1.04);
+      overflow: hidden;
+      isolation: isolate;
+      z-index: 1110;
     }
+    html[data-theme="dark"] .ps-side {
+      background: rgba(16, 20, 18, .78);
+      border-color: rgba(255, 255, 255, .12);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .06);
+    }
+    .ps-side-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 16px 16px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, .34);
+      background: rgba(255, 255, 255, .16);
+    }
+    html[data-theme="dark"] .ps-side-header { background: rgba(255, 255, 255, .045); border-bottom-color: rgba(255, 255, 255, .10); }
+    .ps-side-logo { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 800; font-size: 18px; letter-spacing: .02em; color: var(--ps-ink); }
+    .ps-side-logo img { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; }
+    .ps-side-header-actions { display: inline-flex; align-items: center; gap: 8px; }
+    .ps-icon-btn {
+      width: 38px; height: 38px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid rgba(15, 61, 46, .14); background: rgba(15, 61, 46, .06);
+      color: var(--ps-ink); cursor: pointer; text-decoration: none;
+      transition: transform .25s cubic-bezier(.34, 1.4, .64, 1), background .2s ease;
+    }
+    html[data-theme="dark"] .ps-icon-btn { border-color: rgba(255, 255, 255, .18); background: rgba(255, 255, 255, .08); }
+    .ps-icon-btn:hover { transform: translateY(-1px) scale(1.04); background: rgba(15, 61, 46, .12); }
+    html[data-theme="dark"] .ps-icon-btn:hover { background: rgba(255, 255, 255, .16); }
+    .ps-side-close svg { transition: transform .3s cubic-bezier(.32, .72, 0, 1); }
+    .ps-side-close:hover svg { transform: rotate(90deg); }
+    .ps-side-account {
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, .30);
+      background: rgba(255, 255, 255, .20);
+    }
+    html[data-theme="dark"] .ps-side-account { background: rgba(255, 255, 255, .035); border-bottom-color: rgba(255, 255, 255, .09); }
+    .ps-side-account-id { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+    .ps-avatar {
+      width: 46px; height: 46px; flex: 0 0 46px; border-radius: 50%;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, var(--ps-green), #1d6b50);
+      color: #fff; font-weight: 800; font-size: 15px; letter-spacing: .02em;
+      box-shadow: 0 8px 18px rgba(15, 61, 46, .25), inset 0 1px 0 rgba(255, 255, 255, .25);
+    }
+    .ps-side-account-text { display: flex; flex-direction: column; min-width: 0; text-align: left; }
+    .ps-side-account-text strong { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ps-side-account-text span { font-size: 12px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ps-side-account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .ps-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      height: 40px; border-radius: 999px; text-decoration: none;
+      font-weight: 700; font-size: 13.5px; letter-spacing: -.01em;
+      transition: transform .22s cubic-bezier(.34, 1.4, .64, 1), filter .2s ease, background .2s ease;
+    }
+    .ps-pill:active { transform: scale(.96); }
+    .ps-pill--primary {
+      background: linear-gradient(135deg, #2f8f6b, #0F3D2E);
+      color: #fff; box-shadow: 0 10px 22px -10px rgba(15, 61, 46, .8), inset 0 1px 0 rgba(255, 255, 255, .2);
+    }
+    .ps-pill--primary:hover { filter: brightness(1.08); }
+    .ps-pill--ghost {
+      background: rgba(255, 255, 255, .82); color: #14231c;
+      border: 1px solid rgba(15, 61, 46, .10);
+      box-shadow: 0 6px 16px rgba(15, 61, 46, .08);
+    }
+    html[data-theme="dark"] .ps-pill--ghost { background: rgba(255, 255, 255, .1); color: #f2f8f4; border-color: rgba(255, 255, 255, .14); }
+    .ps-pill--ghost.is-current { box-shadow: 0 0 0 2px rgba(200, 169, 81, .55); }
+    .ps-side-nav {
+      flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+      display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px;
+    }
+    .ps-side-nav a, .ps-side-signout {
+      display: flex; align-items: center; gap: 10px; width: 100%;
+      padding: 10px 14px; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, .36);
+      background: rgba(255, 255, 255, .30);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42);
+      -webkit-backdrop-filter: blur(10px) saturate(150%);
+      backdrop-filter: blur(10px) saturate(150%);
+      color: #14251d; font-size: 14.5px; font-weight: 600; text-decoration: none;
+      font-family: inherit; cursor: pointer; text-align: left;
+      transition: background .18s ease, transform .18s ease, color .18s ease;
+    }
+    html[data-theme="dark"] .ps-side-nav a, html[data-theme="dark"] .ps-side-signout {
+      background: rgba(255, 255, 255, .055); border-color: rgba(255, 255, 255, .10);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07); color: #e8f1eb;
+    }
+    .ps-side-nav a i, .ps-side-signout i { width: 18px; text-align: center; font-size: 13px; opacity: .8; }
+    .ps-side-nav a:hover, .ps-side-signout:hover { background: rgba(255, 255, 255, .44); transform: translateX(2px); }
+    html[data-theme="dark"] .ps-side-nav a:hover, html[data-theme="dark"] .ps-side-signout:hover { background: rgba(255, 255, 255, .12); }
+    .ps-side-nav a.active {
+      background: rgba(15, 61, 46, .92); border-color: rgba(15, 61, 46, .55);
+      color: #fff; box-shadow: 0 10px 24px -14px rgba(15, 61, 46, .9), inset 0 1px 0 rgba(255, 255, 255, .18);
+    }
+    html[data-theme="dark"] .ps-side-nav a.active {
+      background: rgba(214, 190, 120, .17); border-color: rgba(214, 190, 120, .34); color: #f0e2b8;
+    }
+    .ps-side-signout { color: #a83c34; }
+    html[data-theme="dark"] .ps-side-signout { color: #ffb0a8; }
+    .ps-side-footer {
+      padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+      border-top: 1px solid rgba(255, 255, 255, .22);
+      text-align: center; font-size: 13.5px; opacity: .72;
+    }
+    .ps-side-footer p { margin: 0; }
+
+    /* ---------- View / topbar ---------- */
+    .ps-view { min-width: 0; display: flex; flex-direction: column; min-height: 100vh; }
+    .ps-topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; gap: 12px;
+      padding: 12px clamp(16px, 3vw, 36px);
+      background: rgba(250, 252, 250, .72);
+      border-bottom: 1px solid var(--ps-line);
+      -webkit-backdrop-filter: blur(22px) saturate(170%);
+      backdrop-filter: blur(22px) saturate(170%);
+    }
+    html[data-theme="dark"] .ps-topbar { background: rgba(14, 18, 16, .72); }
+    .ps-menu-btn {
+      display: none; width: 42px; height: 42px; border-radius: 13px;
+      align-items: center; justify-content: center; flex-direction: column; gap: 4px;
+      border: 1px solid var(--ps-line); background: rgba(255, 255, 255, .6); color: var(--ps-ink); cursor: pointer;
+    }
+    html[data-theme="dark"] .ps-menu-btn { background: rgba(255, 255, 255, .07); }
+    .ps-menu-bars { display: inline-flex; flex-direction: column; gap: 4px; }
+    .ps-menu-bars span { display: block; width: 18px; height: 2px; border-radius: 2px; background: currentColor; }
+    .ps-topbar-brand { display: none; align-items: center; gap: 8px; text-decoration: none; }
+    .ps-topbar-brand img { width: 30px; height: 30px; }
+    .ps-topbar-brand strong { font-size: 16px; letter-spacing: .01em; }
+    .ps-topbar-title { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+    .ps-topbar-title small { font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ps-soft); }
+    .ps-topbar-title strong { font-size: 17px; letter-spacing: -.02em; }
+    .ps-topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .ps-top-btn {
+      display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 15px;
+      border-radius: 999px; text-decoration: none; font-size: 12.8px; font-weight: 700;
+      transition: transform .2s cubic-bezier(.34, 1.4, .64, 1), filter .2s ease, background .2s ease;
+    }
+    .ps-top-btn:active { transform: scale(.95); }
+    .ps-top-btn--primary { background: linear-gradient(135deg, #2f8f6b, #0F3D2E); color: #fff; box-shadow: 0 8px 18px -8px rgba(15, 61, 46, .7); }
+    .ps-top-btn--primary:hover { filter: brightness(1.08); }
+    .ps-top-btn--ghost { color: var(--ps-ink); border: 1px solid var(--ps-line); background: rgba(255, 255, 255, .55); }
+    html[data-theme="dark"] .ps-top-btn--ghost { background: rgba(255, 255, 255, .06); }
+    .ps-main { flex: 1 1 auto; width: 100%; max-width: 1220px; margin: 0 auto; padding: clamp(18px, 3vw, 34px) clamp(16px, 3vw, 36px) 40px; }
+
+    /* ---------- Profile content ---------- */
+    .pf-hero {
+      position: relative; overflow: hidden; border-radius: 28px;
+      padding: clamp(24px, 4vw, 42px);
+      background: linear-gradient(135deg, #0F3D2E 0%, #17533e 48%, #0d2f23 100%);
+      color: #fff; margin-bottom: 22px;
+      box-shadow: 0 24px 60px rgba(15, 61, 46, .28);
+    }
+    .pf-hero::before {
+      content: ""; position: absolute; width: 420px; height: 420px; border-radius: 50%;
+      right: -120px; top: -180px; background: radial-gradient(circle, rgba(200, 169, 81, .32), transparent 70%);
+    }
+    .pf-hero::after {
+      content: ""; position: absolute; inset: 0;
+      background: radial-gradient(rgba(255, 255, 255, .12) 1px, transparent 1px);
+      background-size: 22px 22px; opacity: .25; pointer-events: none;
+    }
+    .pf-hero > * { position: relative; z-index: 1; }
+    .pf-hero-kicker {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
+      border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .2);
+      font-size: 11px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #f3e3b0;
+    }
+    .pf-hero h1 { margin: 14px 0 6px; font-size: clamp(1.65rem, 3.4vw, 2.4rem); letter-spacing: -.03em; line-height: 1.1; }
+    .pf-hero p { margin: 0; max-width: 580px; color: rgba(255, 255, 255, .82); font-size: .96rem; line-height: 1.55; }
+    .pf-hero-pct { display: flex; align-items: center; gap: 14px; margin-top: 20px; max-width: 480px; }
+    .pf-hero-pct-track { flex: 1; height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+    .pf-hero-pct-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #d9bd6b, #f3e3b0); transition: width .6s ease; }
+    .pf-hero-pct span { font-size: 13px; font-weight: 800; color: #f3e3b0; }
+    .pf-flash {
+      display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 16px;
+      border-radius: 16px; border: 1px solid rgba(15, 61, 46, .16); background: #e9f5ee; color: #0F3D2E;
+      font-size: .9rem; font-weight: 600;
+    }
+    html[data-theme="dark"] .pf-flash { background: rgba(47, 158, 99, .16); color: #bfe9d2; border-color: rgba(47, 158, 99, .3); }
+    .pf-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+    .pf-card {
+      background: var(--ps-card); border: 1px solid var(--ps-line);
+      border-radius: var(--ps-radius); box-shadow: var(--ps-shadow); padding: clamp(18px, 2.6vw, 28px);
+    }
+    .pf-card + .pf-card { margin-top: 20px; }
+    .pf-card-title { display: flex; align-items: center; gap: 9px; margin: 0 0 4px; font-size: 1.08rem; letter-spacing: -.02em; }
+    .pf-card-title i { color: var(--ps-gold); }
+    .pf-card-sub { margin: 0 0 18px; color: var(--ps-soft); font-size: .86rem; line-height: 1.5; }
     .avatar-section {
-        display: flex;
-        align-items: center;
-        gap: 2rem;
-        margin-bottom: 2rem;
-        padding-bottom: 2rem;
-        border-bottom: 2px solid #f0f4f2;
-        flex-wrap: wrap;
-        justify-content: center;
+      display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+      padding: 16px; margin-bottom: 20px; border-radius: 20px;
+      border: 1px solid var(--ps-line); background: rgba(15, 61, 46, .035);
     }
-    .avatar-wrapper {
-        position: relative;
-        width: 120px;
-        height: 120px;
-        flex-shrink: 0;
+    html[data-theme="dark"] .avatar-section { background: rgba(255, 255, 255, .03); }
+    .avatar-wrapper { width: 92px; height: 92px; flex: 0 0 92px; border-radius: 50%; overflow: hidden; box-shadow: 0 0 0 3px rgba(200, 169, 81, .65); }
+    .avatar-wrapper img, .avatar-placeholder { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+    .avatar-placeholder { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, var(--ps-green), var(--ps-green-2)); color: var(--ps-gold); font-size: 2rem; font-weight: 800; }
+    .avatar-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .avatar-actions label, .avatar-actions .remove-btn {
+      display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 0 16px;
+      border-radius: 999px; font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+      border: 1px solid var(--ps-line); background: rgba(255, 255, 255, .7); color: var(--ps-ink);
+      transition: transform .2s cubic-bezier(.34, 1.4, .64, 1), background .2s ease;
     }
-    .avatar-wrapper img {
-        width: 100%;
-        height: 100%;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 3px solid #C8A951;
-        background: #f0f4f2;
+    html[data-theme="dark"] .avatar-actions label, html[data-theme="dark"] .avatar-actions .remove-btn { background: rgba(255, 255, 255, .07); }
+    .avatar-actions label:hover, .avatar-actions .remove-btn:hover { transform: translateY(-1px); background: rgba(15, 61, 46, .08); }
+    .avatar-actions input[type="file"] { display: none; }
+    .avatar-actions .remove-btn { color: #a84339; border-color: rgba(168, 67, 57, .25); }
+    .avatar-actions .remove-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .form-row .full { grid-column: 1 / -1; }
+    .pf-field label { display: block; font-size: .8rem; font-weight: 700; color: var(--ps-ink); margin-bottom: 6px; }
+    input[type="text"], input[type="tel"], input[type="email"], select, textarea {
+      width: 100%; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--ps-line);
+      background: var(--ps-input); color: var(--ps-ink); font-size: .93rem; font-family: inherit;
+      transition: border-color .2s ease, box-shadow .2s ease; outline: none;
     }
-    .avatar-wrapper .avatar-placeholder {
-        width: 100%;
-        height: 100%;
-        border-radius: 50%;
-        background: #0F3D2E;
-        color: #C8A951;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 3rem;
-        font-weight: 700;
-        border: 3px solid #C8A951;
-    }
-    .avatar-actions {
-        display: flex;
-        gap: 0.75rem;
-        flex-wrap: wrap;
-        justify-content: center;
-    }
-    .avatar-actions label {
-        background: #f0f4f2;
-        padding: 0.6rem 1.2rem;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 500;
-        transition: background 0.2s;
-        display: inline-block;
-        border: 2px solid transparent;
-    }
-    .avatar-actions label:hover {
-        background: #e0e8e5;
-    }
-    .avatar-actions input[type="file"] {
-        display: none;
-    }
-    .avatar-actions .remove-btn {
-        background: none;
-        border: 2px solid #e8d4d0;
-        color: #a05a4a;
-        padding: 0.6rem 1.2rem;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 500;
-        transition: all 0.2s;
-    }
-    .avatar-actions .remove-btn:hover {
-        background: #fdf6f3;
-        border-color: #d48b7a;
-    }
-    .avatar-actions .remove-btn:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-    }
-    .progress-wrapper {
-        margin: 1.5rem 0;
-    }
-    .progress-wrapper .label-row {
-        display: flex;
-        justify-content: space-between;
-        font-size: 0.9rem;
-        color: #5a6b65;
-        margin-bottom: 0.3rem;
-    }
-    .progress-wrapper .progress-track {
-        height: 10px;
-        background: #e8edec;
-        border-radius: 20px;
-        overflow: hidden;
-    }
-    .progress-wrapper .progress-fill {
-        height: 100%;
-        border-radius: 20px;
-        transition: width 0.6s ease;
-    }
-    .form-row {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 1rem;
-        margin-bottom: 1rem;
-    }
-    .form-row .full {
-        grid-column: 1 / -1;
-    }
-    .profile-container label {
-        display: block;
-        font-weight: 600;
-        color: #0F3D2E;
-        font-size: 0.85rem;
-        margin-bottom: 0.2rem;
-    }
-    .profile-container input,
-    .profile-container textarea {
-        width: 100%;
-        padding: 0.7rem 1rem;
-        border: 2px solid #e0e8e5;
-        border-radius: 8px;
-        font-size: 0.95rem;
-        transition: border-color 0.2s;
-        font-family: inherit;
-        background: #ffffff;
-    }
-    .profile-container input:focus,
-    .profile-container textarea:focus {
-        border-color: #C8A951;
-        outline: none;
-    }
-    .profile-container textarea {
-        resize: vertical;
-        min-height: 56px;
-    }
-    .profile-container input:disabled {
-        background: #f4f7f6;
-        cursor: not-allowed;
-        opacity: 0.7;
-    }
-    .social-section {
-        margin-top: 1rem;
-        padding-top: 1rem;
-        border-top: 2px solid #f0f4f2;
-    }
-    .social-section h4 {
-        color: #0F3D2E;
-        margin-bottom: 0.5rem;
-    }
+    input:focus, select:focus, textarea:focus { border-color: var(--ps-gold); box-shadow: 0 0 0 4px rgba(200, 169, 81, .18); }
+    input:disabled { opacity: .65; cursor: not-allowed; }
+    textarea { min-height: 72px; resize: vertical; }
+    .social-section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--ps-line); }
+    .social-section h4 { margin: 0 0 12px; font-size: .96rem; display: flex; align-items: center; gap: 8px; }
     .btn-save {
-        width: 100%;
-        padding: 0.9rem;
-        background: linear-gradient(135deg, #0F3D2E 0%, #1A5A44 100%);
-        color: #ffffff;
-        border: none;
-        border-radius: 50px;
-        font-weight: 600;
-        font-size: 1.05rem;
-        cursor: pointer;
-        transition: all 0.3s ease;
-        margin-top: 1.5rem;
+      width: 100%; height: 50px; margin-top: 20px; border: 0; border-radius: 999px; cursor: pointer;
+      background: linear-gradient(135deg, #2f8f6b, #0F3D2E); color: #fff;
+      font-family: inherit; font-size: 15px; font-weight: 700; letter-spacing: -.01em;
+      box-shadow: 0 14px 28px -12px rgba(15, 61, 46, .7), inset 0 1px 0 rgba(255, 255, 255, .2);
+      transition: transform .22s cubic-bezier(.34, 1.4, .64, 1), filter .2s ease;
     }
-    .btn-save:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 6px 20px rgba(15, 61, 46, 0.25);
+    .btn-save:hover { transform: translateY(-2px); filter: brightness(1.07); }
+    .btn-save:disabled { opacity: .65; cursor: not-allowed; transform: none; }
+    .spinner-border {
+      display: inline-block; width: 15px; height: 15px; border: 2px solid rgba(255, 255, 255, .4);
+      border-right-color: #fff; border-radius: 50%; animation: pfSpin .7s linear infinite; vertical-align: -2px; margin-left: 6px;
     }
-    .btn-save:disabled {
-        opacity: 0.6;
-        cursor: not-allowed;
-    }
-    .help-text {
-        color: #8a9b95;
-        font-size: 0.85rem;
-        margin-top: 1rem;
-        text-align: center;
-    }
-    .back-to-dashboard {
-        text-align: center;
-        margin-top: 1.5rem;
-        padding-top: 1.5rem;
-        border-top: 2px solid #f0f4f2;
-    }
-    .back-to-dashboard a {
-        color: #C8A951;
-        text-decoration: none;
-        font-weight: 600;
-        font-size: 0.95rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        transition: all 0.2s;
-    }
-    .back-to-dashboard a:hover {
-        color: #0F3D2E;
-        gap: 0.75rem;
-    }
-    .password-change-link {
-        text-align: center;
-        margin: 1rem 0 0.5rem;
-    }
+    .d-none { display: none !important; }
+    @keyframes pfSpin { to { transform: rotate(360deg); } }
+    .password-change-link { text-align: center; margin: 14px 0 0; }
     .password-change-link a {
-        color: #0F3D2E;
-        text-decoration: none;
-        font-weight: 500;
-        font-size: 0.9rem;
-        display: inline-flex;
-        align-items: center;
-        gap: 0.4rem;
-        transition: all 0.2s;
-        padding: 0.3rem 1rem;
-        border-radius: 20px;
-        background: rgba(200, 169, 81, 0.12);
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border-radius: 999px;
+      background: rgba(200, 169, 81, .14); color: var(--ps-ink); font-size: .86rem; font-weight: 700; text-decoration: none;
     }
-    .password-change-link a:hover {
-        background: rgba(200, 169, 81, 0.25);
-        gap: 0.6rem;
-    }
-    @media (max-width: 600px) {
-        .form-row {
-            grid-template-columns: 1fr;
-        }
-        .avatar-section {
-            flex-direction: column;
-            text-align: center;
-        }
-    }
-</style>
-{% endblock %}
+    .password-change-link a:hover { background: rgba(200, 169, 81, .26); }
+    .help-text { text-align: center; color: var(--ps-soft); font-size: .8rem; margin: 12px 0 0; }
 
-{% block content %}
-<div class="profile-container">
-    <div class="logo-wrapper">
-        <img src="{% static 'images/Namets.jpg' %}" alt="NAMETS Logo">
+    /* Side cards */
+    .pf-side { display: flex; flex-direction: column; gap: 18px; position: sticky; top: 82px; }
+    .pf-side .pf-card + .pf-card { margin-top: 0; }
+    .pf-side .pf-card { padding: 20px; }
+    .pf-dl { margin: 14px 0 0; display: grid; gap: 10px; }
+    .pf-dl > div { display: flex; justify-content: space-between; gap: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--ps-line); font-size: .84rem; }
+    .pf-dl > div:last-child { border-bottom: 0; padding-bottom: 0; }
+    .pf-dl dt { color: var(--ps-soft); }
+    .pf-dl dd { margin: 0; font-weight: 700; text-align: right; word-break: break-word; }
+    .pf-quick { display: grid; gap: 6px; margin-top: 12px; }
+    .pf-quick a {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 12px;
+      text-decoration: none; font-size: .86rem; font-weight: 600; color: var(--ps-ink);
+      transition: background .18s ease, transform .18s ease;
+    }
+    .pf-quick a i { width: 18px; text-align: center; color: var(--ps-green); }
+    html[data-theme="dark"] .pf-quick a i { color: #e8cf8c; }
+    .pf-quick a:hover { background: rgba(15, 61, 46, .06); transform: translateX(2px); }
+    html[data-theme="dark"] .pf-quick a:hover { background: rgba(255, 255, 255, .06); }
+
+    /* Certificates */
+    .pf-cert-section { margin-top: 20px; }
+    .pf-cert-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .pf-cert-head h3 { margin: 0; font-size: 1.08rem; display: flex; align-items: center; gap: 9px; }
+    .pf-cert-head h3 i { color: var(--ps-gold); }
+    .pf-cert-count { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: rgba(200, 169, 81, .16); color: var(--ps-ink); font-size: .76rem; font-weight: 800; }
+    .pf-cert-list { display: grid; gap: 10px; }
+    .pf-cert-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ps-line); border-radius: 16px; background: rgba(15, 61, 46, .025); flex-wrap: wrap; }
+    html[data-theme="dark"] .pf-cert-row { background: rgba(255, 255, 255, .025); }
+    .pf-cert-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, var(--ps-green), #166e4e); color: var(--ps-gold); flex-shrink: 0; }
+    .pf-cert-body { flex: 1; min-width: 180px; }
+    .pf-cert-body strong { display: block; font-size: .93rem; }
+    .pf-cert-meta { margin-top: 3px; font-size: .76rem; color: var(--ps-soft); line-height: 1.45; }
+    .pf-cert-pub { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: rgba(15, 61, 46, .1); color: var(--ps-ink); font-weight: 700; font-size: .68rem; }
+    .pf-cert-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pf-cert-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--ps-line); background: var(--ps-card); color: var(--ps-ink); font-size: .78rem; font-weight: 700; text-decoration: none; }
+    .pf-cert-btn.primary { background: var(--ps-green); color: #fff; border-color: transparent; }
+    .pf-cert-empty { padding: 16px; border-radius: 16px; border: 1px dashed var(--ps-line); color: var(--ps-soft); font-size: .84rem; display: flex; align-items: center; gap: 10px; }
+    .pf-cert-empty i { color: var(--ps-gold); font-size: 1.1rem; }
+    .back-row { display: flex; justify-content: center; margin-top: 24px; }
+    .back-row a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--ps-line); background: var(--ps-card); font-weight: 700; font-size: .86rem; text-decoration: none; transition: transform .2s ease, background .2s ease; }
+    .back-row a:hover { transform: translateY(-1px); background: rgba(15, 61, 46, .06); }
+
+    /* Premium footer */
+    .ps-footer { position: relative; overflow: hidden; margin-top: 24px; background: #0c2a20; color: #e9f2ec; }
+    .ps-footer-glow { position: absolute; inset: 0; background: radial-gradient(600px 220px at 85% 0%, rgba(200, 169, 81, .22), transparent 70%), radial-gradient(500px 260px at 10% 100%, rgba(47, 143, 107, .28), transparent 70%); pointer-events: none; }
+    .ps-footer-inner { position: relative; max-width: 1220px; margin: 0 auto; padding: 38px clamp(16px, 3vw, 36px) 26px; display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; gap: 26px; }
+    .ps-footer-brand-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+    .ps-footer-brand-row img { width: 38px; height: 38px; border-radius: 10px; }
+    .ps-footer-brand-row strong { font-size: 18px; letter-spacing: .04em; color: #fff; }
+    .ps-footer-brand p { margin: 0; color: rgba(233, 242, 236, .7); font-size: .84rem; line-height: 1.6; max-width: 320px; }
+    .ps-footer-col h4 { margin: 0 0 12px; font-size: .76rem; letter-spacing: .1em; text-transform: uppercase; color: #e8cf8c; }
+    .ps-footer-col a { display: block; padding: 4px 0; color: rgba(233, 242, 236, .82); text-decoration: none; font-size: .86rem; transition: color .18s ease, transform .18s ease; }
+    .ps-footer-col a:hover { color: #fff; transform: translateX(3px); }
+    .ps-footer-bottom { position: relative; border-top: 1px solid rgba(255, 255, 255, .1); max-width: 1220px; margin: 0 auto; padding: 16px clamp(16px, 3vw, 36px) calc(20px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: .8rem; color: rgba(233, 242, 236, .62); }
+    .ps-footer-motto { color: #e8cf8c; font-style: italic; }
+    .ps-footer-legal { display: flex; gap: 14px; }
+    .ps-footer-legal a { color: inherit; text-decoration: none; }
+    .ps-footer-legal a:hover { color: #fff; }
+
+    /* ---------- Responsive: floating glass drawer (matches mobile drawer) ---------- */
+    @media (max-width: 1023.98px) {
+      .ps-shell { display: block; }
+      .ps-side {
+        position: fixed; top: max(8px, env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom));
+        right: 0; left: auto; height: auto; align-self: stretch; margin: 0;
+        width: min(340px, 88vw); max-width: 88vw;
+        border-radius: 28px 0 0 28px; border-left: 1px solid rgba(255, 255, 255, .55);
+        background: rgba(250, 252, 250, .46);
+        box-shadow: -30px 0 90px rgba(5, 18, 12, .30), inset 1px 0 0 rgba(255, 255, 255, .52), inset 0 1px 0 rgba(255, 255, 255, .35);
+        -webkit-backdrop-filter: blur(46px) saturate(190%) brightness(1.05);
+        backdrop-filter: blur(46px) saturate(190%) brightness(1.05);
+        transform: translateX(105%); visibility: hidden;
+        transition: transform .38s cubic-bezier(.32, .72, 0, 1), visibility 0s linear .38s;
+      }
+      html[data-theme="dark"] .ps-side {
+        background: rgba(16, 20, 18, .52);
+        border-left-color: rgba(255, 255, 255, .14);
+        box-shadow: -30px 0 90px rgba(0, 0, 0, .55), inset 1px 0 0 rgba(255, 255, 255, .10), inset 0 1px 0 rgba(255, 255, 255, .06);
+      }
+      .ps-side.open { transform: translateX(0); visibility: visible; transition: transform .38s cubic-bezier(.32, .72, 0, 1); }
+      .ps-overlay.open { opacity: 1; visibility: visible; }
+      .ps-menu-btn { display: inline-flex; }
+      .ps-topbar-brand { display: inline-flex; }
+      .ps-topbar-title { display: none; }
+      .ps-topbar-actions .ps-top-btn--ghost { display: none; }
+      .pf-layout { grid-template-columns: 1fr; }
+      .pf-side { position: static; }
+      .ps-footer-inner { grid-template-columns: 1fr 1fr; }
+      .ps-footer-brand { grid-column: 1 / -1; }
+    }
+    @media (min-width: 1024px) {
+      .ps-side-close { display: none; }
+    }
+    @media (max-width: 640px) {
+      .form-row { grid-template-columns: 1fr; }
+      .pf-hero { border-radius: 22px; }
+      .ps-topbar { padding: 10px 14px; }
+      .ps-main { padding: 14px 14px 30px; }
+      .ps-footer-inner { grid-template-columns: 1fr 1fr; gap: 20px; }
+      .ps-footer-bottom { justify-content: center; text-align: center; }
+      .avatar-section { justify-content: center; text-align: center; }
+      .avatar-actions { justify-content: center; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+{% with full=user.get_full_name|default:user.email %}
+<div class="ps-shell" id="psShell">
+  <div class="ps-overlay" id="psOverlay" aria-hidden="true"></div>
+
+  <aside class="ps-side" id="psSide" aria-label="Profile navigation">
+    <div class="ps-side-header">
+      <a href="/" class="ps-side-logo" aria-label="NAMETS home">
+        <img src="{% static 'images/logo/namets-mark.svg' %}" alt="">
+        <span>NAMETS</span>
+      </a>
+      <span class="ps-side-header-actions">
+        <button type="button" class="ps-icon-btn" id="psThemeBtn" aria-label="Switch theme" title="Light / dark theme">
+          <i class="fas fa-moon" aria-hidden="true"></i>
+        </button>
+        <button type="button" class="ps-icon-btn ps-side-close" id="psClose" aria-label="Close menu">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </span>
     </div>
-    <h2>👤 Your Profile</h2>
-    <p class="sub">Complete your profile to unlock all features.</p>
 
-    <form method="post" enctype="multipart/form-data" id="profileForm">
+    <div class="ps-side-account">
+      <span class="ps-side-account-id">
+        <span class="ps-avatar" aria-hidden="true">{% if user.first_name or user.last_name %}{{ user.first_name|first|upper }}{{ user.last_name|first|upper }}{% else %}{{ user.email|first|upper }}{% endif %}</span>
+        <span class="ps-side-account-text">
+          <strong>{{ full|default:user.email }}</strong>
+          <span>{{ user.email }}</span>
+        </span>
+      </span>
+      <span class="ps-side-account-actions">
+        <a href="{% url 'dashboards:dashboard' %}" class="ps-pill ps-pill--primary">Dashboard</a>
+        <a href="{% url 'accounts:profile_update' %}" class="ps-pill ps-pill--ghost is-current" aria-current="page">Profile</a>
+      </span>
+    </div>
+
+    <nav class="ps-side-nav" aria-label="Profile pages">
+      <a href="/"><i class="fas fa-house" aria-hidden="true"></i><span>Home</span></a>
+      <a href="{% url 'dashboards:dashboard' %}"><i class="fas fa-grip" aria-hidden="true"></i><span>Dashboard</span></a>
+      <a href="{% url 'accounts:profile_update' %}" class="active" aria-current="page"><i class="fas fa-user" aria-hidden="true"></i><span>Profile</span></a>
+      <a href="/app/settings"><i class="fas fa-gear" aria-hidden="true"></i><span>Settings</span></a>
+      <a href="/app/islam"><i class="fas fa-mosque" aria-hidden="true"></i><span>Islam Center</span></a>
+      <a href="/app/academics"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>Academics</span></a>
+      <a href="/app/events"><i class="fas fa-calendar-days" aria-hidden="true"></i><span>Events</span></a>
+      <a href="/app/announcements"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Announcements</span></a>
+      <a href="/app/awards"><i class="fas fa-award" aria-hidden="true"></i><span>Awards</span></a>
+      <a href="/app/business"><i class="fas fa-bag-shopping" aria-hidden="true"></i><span>Business</span></a>
+      <a href="/app/prayer-times"><i class="fas fa-clock" aria-hidden="true"></i><span>Prayer Times</span></a>
+      <a href="/app/gallery"><i class="fas fa-images" aria-hidden="true"></i><span>Gallery</span></a>
+      <a href="/app/about"><i class="fas fa-circle-info" aria-hidden="true"></i><span>About</span></a>
+      <a href="/app/mosque"><i class="fas fa-place-of-worship" aria-hidden="true"></i><span>Mosque</span></a>
+      <a href="/app/guide"><i class="fas fa-compass" aria-hidden="true"></i><span>Student Guide</span></a>
+      <form method="post" action="{% url 'accounts:logout' %}" style="margin:0;">
         {% csrf_token %}
+        <button type="submit" class="ps-side-signout"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Sign out</span></button>
+      </form>
+    </nav>
 
-        <!-- Avatar Section -->
-        <div class="avatar-section">
-            <div class="avatar-wrapper">
-                {% if user.profile_picture %}
-                    <img src="{{ user.profile_picture|media_url:"220" }}" alt="{{ user.get_full_name }}" id="avatarPreview">
-                {% else %}
-                    <div class="avatar-placeholder" id="avatarPlaceholder">
-                        {{ user.first_name|first }}{{ user.last_name|first }}
-                    </div>
-                {% endif %}
-            </div>
-            <div class="avatar-actions">
-                <label for="profile_picture">📸 Upload Photo</label>
-                <input type="file" name="profile_picture" id="profile_picture" accept="image/*">
-                <button type="submit" name="remove_photo" value="1" class="remove-btn" id="removePhotoBtn" {% if not user.profile_picture %}disabled{% endif %}>
-                    ✕ Remove
-                </button>
-            </div>
-        </div>
+    <div class="ps-side-footer"><p>Assalamu Alaikum</p></div>
+  </aside>
 
-        <!-- Progress Bar -->
-        <div class="progress-wrapper">
-            <div class="label-row">
-                <span>Profile Completion</span>
-                <span>{{ pct }}%</span>
-            </div>
-            <div class="progress-track">
-                <div class="progress-fill" style="width: {{ pct }}%; background: {% if pct < 60 %}#e53e3e{% elif pct < 80 %}#d69e2e{% else %}#38a169{% endif %};"></div>
-            </div>
-        </div>
+  <div class="ps-view">
+    <header class="ps-topbar">
+      <button type="button" class="ps-menu-btn" id="psMenuBtn" aria-label="Open profile menu" aria-controls="psSide" aria-expanded="false">
+        <span class="ps-menu-bars" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+      <a href="/" class="ps-topbar-brand" aria-label="NAMETS home">
+        <img src="{% static 'images/logo/namets-mark.svg' %}" alt="">
+        <strong>NAMETS</strong>
+      </a>
+      <div class="ps-topbar-title">
+        <small>Member profile</small>
+        <strong>My Profile</strong>
+      </div>
+      <div class="ps-topbar-actions">
+        <a href="/" class="ps-top-btn ps-top-btn--ghost"><i class="fas fa-house" aria-hidden="true"></i> Home</a>
+        <a href="{% url 'dashboards:dashboard' %}" class="ps-top-btn ps-top-btn--primary"><i class="fas fa-grip" aria-hidden="true"></i> Dashboard</a>
+      </div>
+    </header>
 
-        <!-- Personal Info -->
-        <!-- Email (read-only) -->
-        <div class="form-row">
-            <div class="full">
-                <label for="email">Email</label>
-                <input type="email" id="email" value="{{ user.email }}" readonly disabled>
-            </div>
+    <main class="ps-main">
+      <section class="pf-hero">
+        <span class="pf-hero-kicker"><i class="fas fa-user" aria-hidden="true"></i> My Account</span>
+        <h1>{{ full|default:user.email }}</h1>
+        <p>Complete your profile to unlock all NAMETS features — your dashboard, applications, results and certificates all stay linked to this account.</p>
+        <div class="pf-hero-pct">
+          <div class="pf-hero-pct-track" aria-hidden="true"><div class="pf-hero-pct-fill" style="width: {{ pct }}%;"></div></div>
+          <span>{{ pct }}% complete</span>
         </div>
-        <div class="form-row">
-            <div>
-                <label for="first_name">First Name *</label>
-                <input type="text" name="first_name" id="first_name" value="{{ user.first_name }}" required>
-            </div>
-            <div>
-                <label for="last_name">Last Name *</label>
-                <input type="text" name="last_name" id="last_name" value="{{ user.last_name }}" required>
-            </div>
-        </div>
-        <div class="form-row">
-            <div>
-                <label for="middle_name">Middle Name</label>
-                <input type="text" name="middle_name" id="middle_name" value="{{ user.middle_name }}">
-            </div>
-            <div>
-                <label for="phone_number">Phone Number *</label>
-                <input type="tel" name="phone_number" id="phone_number" value="{{ user.phone_number }}" required>
-            </div>
-        </div>
-        <div class="form-row">
-            <div>
-                <label for="matric_number">Matric Number</label>
-                <input type="text" name="matric_number" id="matric_number" value="{{ user.matric_number }}">
-            </div>
-            <div>
-                <label for="department">Department</label>
-                <select name="department" id="department">
+      </section>
+
+      {% if messages %}
+      <div class="pf-flash" role="status">
+        <i class="fas fa-circle-check" aria-hidden="true"></i>
+        {% for message in messages %}<span>{{ message }}</span>{% endfor %}
+      </div>
+      {% endif %}
+
+      <div class="pf-layout">
+        <div>
+          <div class="pf-card">
+            <h2 class="pf-card-title"><i class="fas fa-id-card"></i> Profile details</h2>
+            <p class="pf-card-sub">Keep your information current so certificates and records carry the right name.</p>
+
+            <form method="post" enctype="multipart/form-data" id="profileForm">
+              {% csrf_token %}
+              <div class="avatar-section">
+                <div class="avatar-wrapper">
+                  {% if user.profile_picture %}
+                    <img src="{{ user.profile_picture|media_url:"220" }}" alt="{{ full }}" id="avatarPreview">
+                  {% else %}
+                    <div class="avatar-placeholder" id="avatarPlaceholder">{{ user.first_name|first }}{{ user.last_name|first }}</div>
+                  {% endif %}
+                </div>
+                <div class="avatar-actions">
+                  <label for="profile_picture"><i class="fas fa-camera" aria-hidden="true"></i> Upload Photo</label>
+                  <input type="file" name="profile_picture" id="profile_picture" accept="image/*">
+                  <button type="submit" name="remove_photo" value="1" class="remove-btn" id="removePhotoBtn" {% if not user.profile_picture %}disabled{% endif %}>
+                    <i class="fas fa-xmark" aria-hidden="true"></i> Remove
+                  </button>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="full pf-field">
+                  <label for="email">Email</label>
+                  <input type="email" id="email" value="{{ user.email }}" readonly disabled>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="pf-field">
+                  <label for="first_name">First Name *</label>
+                  <input type="text" name="first_name" id="first_name" value="{{ user.first_name }}" required>
+                </div>
+                <div class="pf-field">
+                  <label for="last_name">Last Name *</label>
+                  <input type="text" name="last_name" id="last_name" value="{{ user.last_name }}" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="pf-field">
+                  <label for="middle_name">Middle Name</label>
+                  <input type="text" name="middle_name" id="middle_name" value="{{ user.middle_name }}">
+                </div>
+                <div class="pf-field">
+                  <label for="phone_number">Phone Number *</label>
+                  <input type="tel" name="phone_number" id="phone_number" value="{{ user.phone_number }}" required>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="pf-field">
+                  <label for="matric_number">Matric Number</label>
+                  <input type="text" name="matric_number" id="matric_number" value="{{ user.matric_number }}">
+                </div>
+                <div class="pf-field">
+                  <label for="department">Department</label>
+                  <select name="department" id="department">
                     <option value="">— Select department —</option>
                     {% for d in departments %}
                     <option value="{{ d.pk }}" {% if user.department_id == d.pk %}selected{% endif %}>{{ d.name }}</option>
                     {% endfor %}
-                </select>
-            </div>
-        </div>
-        <div class="form-row">
-            <div class="full">
-                <label for="address">Address</label>
-                <textarea name="address" id="address" rows="2">{{ user.address }}</textarea>
-            </div>
-        </div>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row">
+                <div class="full pf-field">
+                  <label for="address">Address</label>
+                  <textarea name="address" id="address" rows="2">{{ user.address }}</textarea>
+                </div>
+              </div>
 
-        <!-- Social Links -->
-        <div class="social-section">
-            <h4>🌐 Social Links</h4>
-            <div class="form-row">
-                <div>
+              <div class="social-section">
+                <h4><i class="fas fa-globe" aria-hidden="true"></i> Social Links</h4>
+                <div class="form-row">
+                  <div class="pf-field">
                     <label for="twitter">Twitter</label>
                     <input type="text" name="twitter" id="twitter" value="{{ user.social_links.twitter|default:'' }}" placeholder="@username">
-                </div>
-                <div>
+                  </div>
+                  <div class="pf-field">
                     <label for="instagram">Instagram</label>
                     <input type="text" name="instagram" id="instagram" value="{{ user.social_links.instagram|default:'' }}" placeholder="@username">
+                  </div>
                 </div>
-            </div>
-            <div class="form-row">
-                <div>
+                <div class="form-row">
+                  <div class="pf-field">
                     <label for="linkedin">LinkedIn</label>
                     <input type="text" name="linkedin" id="linkedin" value="{{ user.social_links.linkedin|default:'' }}" placeholder="URL or username">
-                </div>
-                <div>
+                  </div>
+                  <div class="pf-field">
                     <label for="whatsapp">WhatsApp</label>
                     <input type="text" name="whatsapp" id="whatsapp" value="{{ user.social_links.whatsapp|default:'' }}" placeholder="Phone number">
+                  </div>
                 </div>
+              </div>
+
+              <button type="submit" class="btn-save" id="saveBtn">
+                <span class="btn-text"><i class="fas fa-floppy-disk" aria-hidden="true"></i> Save Profile</span>
+                <span class="spinner-border d-none" id="saveSpinner" role="status" aria-label="Saving"></span>
+              </button>
+            </form>
+
+            <div class="password-change-link">
+              <a href="{% url 'accounts:force_password_change' %}"><i class="fas fa-key" aria-hidden="true"></i> Change Password</a>
             </div>
-        </div>
+            <p class="help-text">* Required fields. Complete at least 60% to access all features.</p>
+          </div>
 
-        <button type="submit" class="btn-save" id="saveBtn">
-            <span class="btn-text">💾 Save Profile</span>
-            <span class="spinner-border spinner-border-sm d-none" id="saveSpinner"></span>
-        </button>
-    </form>
-
-    <div class="password-change-link">
-        <a href="{% url 'accounts:force_password_change' %}">
-            <i class="fas fa-key"></i> Change Password
-        </a>
-    </div>
-
-    <p class="help-text">* Required fields. Complete at least 60% to access all features.</p>
-
-    <section class="pf-cert-section" aria-label="My certificates">
-        <style>
-            .pf-cert-section { margin: 2rem 0 1.25rem; padding-top: 1.5rem; border-top: 2px solid #f0f4f2; }
-            .pf-cert-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-            .pf-cert-head h3 { margin: 0; color: #0F3D2E; font-size: 1.15rem; font-weight: 750; display: flex; align-items: center; gap: 8px; }
-            .pf-cert-head h3 i { color: #C8A951; }
-            .pf-cert-count { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: #f7f0dc; color: #7a5a12; font-size: .78rem; font-weight: 800; }
-            .pf-cert-list { display: grid; gap: 10px; }
-            .pf-cert-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid rgba(15,61,46,.10); border-radius: 16px; background: #fbfcfa; flex-wrap: wrap; }
-            .pf-cert-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: linear-gradient(135deg, #0F3D2E, #166e4e); color: #C8A951; flex-shrink: 0; }
-            .pf-cert-body { flex: 1; min-width: 180px; }
-            .pf-cert-body strong { display: block; color: #1c2b23; font-size: .94rem; }
-            .pf-cert-meta { margin-top: 3px; font-size: .76rem; color: #6b7c73; line-height: 1.45; }
-            .pf-cert-pub { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; background: #e6f2ec; color: #0F3D2E; font-weight: 700; font-size: .68rem; }
-            .pf-cert-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-            .pf-cert-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(15,61,46,.14); background: #fff; color: #0F3D2E; font-size: .78rem; font-weight: 700; text-decoration: none; }
-            .pf-cert-btn.primary { background: #0F3D2E; color: #fff; border-color: transparent; }
-            .pf-cert-empty { padding: 16px; border-radius: 16px; border: 1px dashed rgba(15,61,46,.18); color: #6b7c73; font-size: .84rem; display: flex; align-items: center; gap: 10px; }
-            .pf-cert-empty i { color: #C8A951; font-size: 1.1rem; }
-        </style>
-        <div class="pf-cert-head">
-            <h3><i class="fas fa-award"></i> My Certificates</h3>
-            <span class="pf-cert-count"><i class="fas fa-certificate"></i> {{ certificates.count|default:0 }} earned</span>
-        </div>
-        {% if certificates.items %}
-        <div class="pf-cert-list">
-            {% for item in certificates.items %}
-            <div class="pf-cert-row">
+          <section class="pf-card pf-cert-section" aria-label="My certificates">
+            <div class="pf-cert-head">
+              <h3><i class="fas fa-award"></i> My Certificates</h3>
+              <span class="pf-cert-count"><i class="fas fa-certificate"></i> {{ certificates.count|default:0 }} earned</span>
+            </div>
+            {% if certificates.items %}
+            <div class="pf-cert-list">
+              {% for item in certificates.items %}
+              <div class="pf-cert-row">
                 <span class="pf-cert-ico"><i class="fas fa-award"></i></span>
                 <div class="pf-cert-body">
-                    <strong>{{ item.title }}</strong>
-                    <div class="pf-cert-meta">
-                        {% if item.kind == 'award' and item.category_label %}{{ item.category_label }} · {% endif %}
-                        {{ item.status_label }} · {{ item.number }}
-                        {% if item.issued_at %} · Issued {{ item.issued_at|slice:":10" }}{% endif %}
-                        {% if item.is_published %}<span class="pf-cert-pub">Published</span>{% endif %}
-                    </div>
+                  <strong>{{ item.title }}</strong>
+                  <div class="pf-cert-meta">
+                    {% if item.kind == 'award' and item.category_label %}{{ item.category_label }} · {% endif %}
+                    {{ item.status_label }} · {{ item.number }}
+                    {% if item.issued_at %} · Issued {{ item.issued_at|slice:":10" }}{% endif %}
+                    {% if item.is_published %}<span class="pf-cert-pub">Published</span>{% endif %}
+                  </div>
                 </div>
                 <div class="pf-cert-actions">
-                    <a class="pf-cert-btn" href="{{ item.preview_url }}" target="_blank" rel="noopener"><i class="fas fa-eye"></i> View</a>
-                    {% if item.ready_to_download %}
-                    <a class="pf-cert-btn primary" href="{{ item.download_url }}"><i class="fas fa-download"></i> Download</a>
-                    {% endif %}
+                  <a class="pf-cert-btn" href="{{ item.preview_url }}" target="_blank" rel="noopener"><i class="fas fa-eye"></i> View</a>
+                  {% if item.ready_to_download %}
+                  <a class="pf-cert-btn primary" href="{{ item.download_url }}"><i class="fas fa-download"></i> Download</a>
+                  {% endif %}
                 </div>
+              </div>
+              {% endfor %}
             </div>
-            {% endfor %}
-        </div>
-        {% else %}
-        <div class="pf-cert-empty">
-            <i class="fas fa-certificate"></i>
-            <span>No certificates yet. Verified NAMETS awards and Study Hub certificates will appear here to view and download any time.</span>
-        </div>
-        {% endif %}
-    </section>
+            {% else %}
+            <div class="pf-cert-empty">
+              <i class="fas fa-certificate"></i>
+              <span>No certificates yet. Verified NAMETS awards and Study Hub certificates will appear here to view and download any time.</span>
+            </div>
+            {% endif %}
+          </section>
 
-    <div class="back-to-dashboard">
-        <a href="{% url 'dashboards:dashboard' %}">
-            <i class="fas fa-arrow-left"></i> Back to Dashboard
-        </a>
-    </div>
+          <div class="back-row">
+            <a href="{% url 'dashboards:dashboard' %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back to Dashboard</a>
+          </div>
+        </div>
+
+        <aside class="pf-side">
+          <div class="pf-card">
+            <h2 class="pf-card-title"><i class="fas fa-user-shield"></i> Account</h2>
+            <dl class="pf-dl">
+              <div><dt>Email</dt><dd>{{ user.email }}</dd></div>
+              <div><dt>Completion</dt><dd>{{ pct }}%</dd></div>
+              <div><dt>Matric number</dt><dd>{{ user.matric_number|default:"—" }}</dd></div>
+              <div><dt>Department</dt><dd>{% if user.department %}{{ user.department.name }}{% else %}—{% endif %}</dd></div>
+            </dl>
+          </div>
+          <div class="pf-card">
+            <h2 class="pf-card-title"><i class="fas fa-link"></i> Quick links</h2>
+            <nav class="pf-quick">
+              <a href="{% url 'dashboards:dashboard' %}"><i class="fas fa-house"></i> My Dashboard</a>
+              <a href="/app/settings"><i class="fas fa-gear"></i> Settings &amp; appearance</a>
+              <a href="/app/guide"><i class="fas fa-compass"></i> Student Guide</a>
+              <a href="/app/islam/quran"><i class="fas fa-book-open"></i> Qur’an Reader</a>
+            </nav>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="ps-footer">
+      <div class="ps-footer-glow" aria-hidden="true"></div>
+      <div class="ps-footer-inner">
+        <div class="ps-footer-brand">
+          <div class="ps-footer-brand-row">
+            <img src="{% static 'images/logo/namets-mark-light.svg' %}" alt="">
+            <strong>NAMETS</strong>
+          </div>
+          <p>National Association of Muslim Engineering and Technology Students — Ahmadu Bello University, Zaria.</p>
+        </div>
+        <div class="ps-footer-col">
+          <h4>Member</h4>
+          <a href="{% url 'dashboards:dashboard' %}">Dashboard</a>
+          <a href="{% url 'accounts:profile_update' %}">My Profile</a>
+          <a href="/app/settings">Settings</a>
+          <a href="/app/guide">Student Guide</a>
+        </div>
+        <div class="ps-footer-col">
+          <h4>Explore</h4>
+          <a href="/">Home</a>
+          <a href="/app/islam">Islam Center</a>
+          <a href="/app/academics">Academics</a>
+          <a href="/app/events">Events</a>
+        </div>
+        <div class="ps-footer-col">
+          <h4>Contact</h4>
+          <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a>
+          <a href="/app/contact">All contacts</a>
+          <a href="/app/support">ICT Support</a>
+        </div>
+      </div>
+      <div class="ps-footer-bottom">
+        <span>&copy; {% now "Y" %} NAMETS. All rights reserved.</span>
+        <span class="ps-footer-motto">“Technology for Creative Islamic Life”</span>
+        <span class="ps-footer-legal">
+          <a href="/app/terms">Terms</a>
+          <a href="/app/privacy">Privacy</a>
+        </span>
+      </div>
+    </footer>
+  </div>
 </div>
 
 <script>
-    // Preview avatar on file selection
-    document.getElementById('profile_picture').addEventListener('change', function(e) {
-        const file = e.target.files[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = function(ev) {
-                const wrapper = document.querySelector('.avatar-wrapper');
-                wrapper.innerHTML = `<img src="${ev.target.result}" alt="Avatar" id="avatarPreview" style="width:100%;height:100%;border-radius:50%;object-fit:cover;border:3px solid #C8A951;">`;
-                document.getElementById('removePhotoBtn').disabled = false;
-            };
-            reader.readAsDataURL(file);
-        }
+  (function () {
+    var shell = document.getElementById('psShell');
+    var side = document.getElementById('psSide');
+    var overlay = document.getElementById('psOverlay');
+    var menuBtn = document.getElementById('psMenuBtn');
+    var closeBtn = document.getElementById('psClose');
+    function setDrawer(open) {
+      side.classList.toggle('open', open);
+      overlay.classList.toggle('open', open);
+      shell.classList.toggle('ps-drawer-open', open);
+      if (menuBtn) menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document.body.style.overflow = open ? 'hidden' : '';
+      if (open && closeBtn) setTimeout(function () { closeBtn.focus(); }, 80);
+    }
+    if (menuBtn) menuBtn.addEventListener('click', function () { setDrawer(true); });
+    if (closeBtn) closeBtn.addEventListener('click', function () { setDrawer(false); if (menuBtn) menuBtn.focus(); });
+    if (overlay) overlay.addEventListener('click', function () { setDrawer(false); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && side.classList.contains('open')) { setDrawer(false); if (menuBtn) menuBtn.focus(); }
     });
 
-    // Submit spinner
-    document.getElementById('profileForm').addEventListener('submit', function() {
-        const btn = document.getElementById('saveBtn');
-        const text = btn.querySelector('.btn-text');
-        const spinner = document.getElementById('saveSpinner');
+    var themeBtn = document.getElementById('psThemeBtn');
+    if (themeBtn) {
+      themeBtn.addEventListener('click', function () {
+        var root = document.documentElement;
+        var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        try {
+          var prefs = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
+          prefs.theme = next;
+          localStorage.setItem('namets.prefs', JSON.stringify(prefs));
+        } catch (e) { /* noop */ }
+        var icon = themeBtn.querySelector('i');
+        if (icon) icon.className = next === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+      });
+      var root = document.documentElement;
+      var icon = themeBtn.querySelector('i');
+      if (icon) icon.className = root.getAttribute('data-theme') === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    }
+
+    var fileInput = document.getElementById('profile_picture');
+    if (fileInput) {
+      fileInput.addEventListener('change', function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function (ev) {
+          var wrapper = document.querySelector('.avatar-wrapper');
+          wrapper.innerHTML = '<img src="' + ev.target.result + '" alt="Avatar" id="avatarPreview" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">';
+          var removeBtn = document.getElementById('removePhotoBtn');
+          if (removeBtn) removeBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    var form = document.getElementById('profileForm');
+    if (form) {
+      form.addEventListener('submit', function () {
+        var btn = document.getElementById('saveBtn');
+        var text = btn.querySelector('.btn-text');
+        var spinner = document.getElementById('saveSpinner');
         btn.disabled = true;
-        text.textContent = 'Saving...';
-        spinner.classList.remove('d-none');
-    });
+        if (text) text.innerHTML = 'Saving...';
+        if (spinner) spinner.classList.remove('d-none');
+      });
+    }
+  })();
 </script>
-{% endblock %}
+{% endwith %}
+</body>
+</html>

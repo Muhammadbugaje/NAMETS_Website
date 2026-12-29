@@ -13,7 +13,7 @@
     background: linear-gradient(135deg, #0F3D2E 0%, #1a5a44 100%);
     border-radius: 28px;
     padding: 3.5rem 2.5rem;
-    margin-bottom: 2.5rem;
+    margin: 2.5rem 0;
     position: relative;
     overflow: hidden;
     box-shadow: 0 12px 40px rgba(15,61,46,0.25);
@@ -257,27 +257,8 @@
 {% block content %}
 <div class="landing-page">
 
-    <!-- HERO -->
-    <div class="landing-hero">
-        <span class="hero-badge">NAMETS Business & Services</span>
-        <h1>Everything NAMETS Offers,<br>In One Place</h1>
-        <p>
-            Browse our shop, claim free items, book events and workshops, purchase
-            registration forms, support our mission — and track all your orders
-            with a single code.
-        </p>
-        <div class="hero-actions">
-            <a href="{% url 'business:shop_catalog' %}" class="hero-btn hero-btn-primary">
-                <i class="fas fa-shopping-bag"></i> Browse Shop
-            </a>
-            <a href="{% url 'business:guest_lookup' %}" class="hero-btn hero-btn-outline">
-                <i class="fas fa-search"></i> Track Your Order
-            </a>
-        </div>
-    </div>
-
     <!-- SERVICES GRID -->
-    <h2 class="section-title">🧭 Explore Our Services</h2>
+    <h2 class="section-title" id="explore-services">🧭 Explore Our Services</h2>
     <div class="services-grid">
 
         <a href="{% url 'business:shop_catalog' %}" class="service-card">
@@ -300,7 +281,7 @@
 
         <a href="{% url 'business:bookings_catalog' %}" class="service-card">
             <div class="svc-icon purple">🎟️</div>
-            <div class="svc-title">Bookings & Tickets</div>
+            <div class="svc-title">Bookings &amp; Tickets</div>
             <div class="svc-desc">
                 Reserve your spot for events, workshops, and travel slots. Get a QR-code ticket for entry.
             </div>
@@ -309,7 +290,7 @@
 
         <a href="{% url 'business:sellable_forms_catalog' %}" class="service-card">
             <div class="svc-icon blue">📄</div>
-            <div class="svc-title">Forms & Registration</div>
+            <div class="svc-title">Forms &amp; Registration</div>
             <div class="svc-desc">
                 Purchase access to registration forms for Islamiyyah, workshops, and other NAMETS programs.
             </div>
@@ -325,15 +306,25 @@
             <span class="svc-link">Donate Now <i class="fas fa-arrow-right"></i></span>
         </a>
 
-        <a href="{% url 'business:guest_lookup' %}" class="service-card">
-            <div class="svc-icon gold">🔍</div>
-            <div class="svc-title">Track Your Order</div>
-            <div class="svc-desc">
-                Enter your code or contact info to check the status of any order, claim, booking, or form purchase.
-            </div>
-            <span class="svc-link">Track Now <i class="fas fa-arrow-right"></i></span>
-        </a>
+    </div>
 
+    <!-- HERO -->
+    <div class="landing-hero">
+        <span class="hero-badge">NAMETS Business &amp; Services</span>
+        <h1>Explore business NAMETS</h1>
+        <p>
+            Browse our shop, claim free items, book events and workshops, purchase
+            registration forms and support our mission — everything NAMETS offers,
+            in one place.
+        </p>
+        <div class="hero-actions">
+            <a href="{% url 'business:shop_catalog' %}" class="hero-btn hero-btn-primary">
+                <i class="fas fa-shopping-bag"></i> Browse Shop
+            </a>
+            <a href="{% url 'business:public_donations' %}" class="hero-btn hero-btn-outline">
+                <i class="fas fa-hand-holding-heart"></i> Donate
+            </a>
+        </div>
     </div>
 
     <!-- FEATURED SHOP ITEMS -->
@@ -385,17 +376,6 @@
         {% endfor %}
     </div>
     {% endif %}
-
-    <!-- CTA BANNER -->
-    <div class="cta-banner">
-        <div class="cta-text">
-            <h3>Already placed an order?</h3>
-            <p>Track it instantly with your code or contact details.</p>
-        </div>
-        <a href="{% url 'business:guest_lookup' %}" class="cta-btn">
-            <i class="fas fa-search"></i> Track My Order
-        </a>
-    </div>
 
 </div>
 {% endblock %}

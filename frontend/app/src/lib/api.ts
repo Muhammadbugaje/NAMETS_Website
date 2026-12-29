@@ -294,6 +294,8 @@ export interface HeroSlide {
   subtitle: string
   desktop_image: string
   mobile_image: string
+  video_desktop?: string
+  video_mobile?: string
   primary_text: string
   primary_url: string
   secondary_text: string

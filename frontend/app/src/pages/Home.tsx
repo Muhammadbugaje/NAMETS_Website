@@ -9,60 +9,91 @@ import PdfPreviewModal from '../components/PdfPreviewModal'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
 
-/* A small, deterministic Quran card. The ayah comes from our own imported
-   corpus (same origin, same citation as the reader) rather than a third-party
-   widget API — one less network hop and nothing to break at the edge. */
-const REFS: [number, number][] = [
-  [2, 286], [3, 139], [13, 28], [65, 3], [94, 6], [103, 3], [39, 53], [2, 152],
-]
-
-function ayahOfTheDay() {
-  const day = Math.floor(Date.now() / 86400000)
-  return REFS[day % REFS.length]
-}
-
+/* Smart shared Verse of the Day. The backend rotates the verse, hijri date,
+   occasion theme and Friday Al-Kahf reminder every 12 hours and caches the
+   payload for every visitor, so the card is identical for everyone. */
 function QuranSection() {
   const { t } = useI18n()
-  const [surah, ayah] = ayahOfTheDay()
-  const { data: verse, error } = useCachedData(`islam:votd:${surah}:${ayah}`, () => apiIslam.ayah(surah, ayah))
-
-  // The API answers unknown/missing corpus rows with `{error: 'not_found'}`.
-  // Hide the card rather than rendering an empty verse and a /undefined link.
-  const validVerse = verse && !('error' in verse)
-    && Number.isFinite(Number(verse.surah)) && Number.isFinite(Number(verse.number))
-    && !!verse.text_uthmani ? verse : null
-  if (error || (verse && !validVerse)) return null
+  const { data: votd, error } = useCachedData('islam:votd', apiIslam.votd)
+  if (error) return null
   return (
-    <section className="namets-quran-section" id="nametsQuranSection">
+    <section className={`namets-quran-section namets-quran-section--${votd?.theme.accent || 'green'}`} id="nametsQuranSection">
       <div className="namets-qs-inner">
         <div className="namets-qs-header">
-          <span className="namets-qs-eyebrow">{t('Verse of the Day')}</span>
-          <h2 className="namets-qs-title">{t('Guided by the Quran')}</h2>
+          <span className="namets-qs-eyebrow">
+            {votd?.theme.icon || '📖'} {votd ? votd.theme.label : t('Verse of the Day')}
+          </span>
+          <h2 className="namets-qs-title">{votd ? votd.theme.title : t('Guided by the Quran')}</h2>
+          {votd && (
+            <div className="namets-qs-meta">
+              <span className="namets-qs-hijri" title={`${votd.hijri.weekday} · ${votd.hijri.gregorian}`}>
+                <i className="fas fa-moon" aria-hidden="true" /> {votd.hijri.formatted}
+                {votd.hijri.month_ar && <> <b lang="ar" dir="rtl">{votd.hijri.month_ar}</b></>}
+              </span>
+              <span className="namets-qs-weekday">{votd.weekday}</span>
+            </div>
+          )}
         </div>
+
         <div className="namets-qs-card">
-          {!validVerse ? (
+          {!votd ? (
             <div className="namets-qs-skeleton">
               <div className="namets-sk-line namets-sk-arabic"></div>
               <div className="namets-sk-line namets-sk-trans"></div>
               <div className="namets-sk-line namets-sk-cite"></div>
             </div>
           ) : (
-            <div className="namets-qs-content" style={{ display: 'flex' }}>
-              <div className="namets-qs-ornament">❧</div>
+            <div className="namets-qs-content">
+              <div className="namets-qs-ornament" aria-hidden="true">❧</div>
               <div className="namets-qs-quran">
-                <div className="namets-qs-arabic" dir="rtl">{validVerse.text_uthmani}</div>
+                <div className="namets-qs-arabic" dir="rtl">{votd.verse.arabic}</div>
                 <div className="namets-qs-translation">
-                  {validVerse.translations?.[0]?.text ?? 'No translation available'}
+                  {votd.verse.translation || 'Translation unavailable'}
                 </div>
                 <div className="namets-qs-reference">
-                  Quran {validVerse.surah}:{validVerse.number}
-                  {validVerse.translations?.[0]?.name && ` · ${validVerse.translations?.[0]?.name}`}
+                  {votd.verse.reference}
+                  {votd.verse.translation_name && ` · ${votd.verse.translation_name}`}
                 </div>
-                </div>
-                <Link to={`/islam/quran/${validVerse.surah}?ayah=${validVerse.number}`} className="namets-qs-reference" style={{ display: 'inline-block', marginTop: 6, fontWeight: 600 }}>
+                <Link to={votd.verse.url} className="namets-qs-read">
                   {t('Read in the Islam Center →')}
                 </Link>
               </div>
+            </div>
+          )}
+
+          {votd && votd.theme.description && (
+            <p className="namets-qs-note">{votd.theme.description}</p>
+          )}
+
+          {votd?.theme.hadith && (
+            <blockquote className="namets-qs-hadith">
+              <i className="fas fa-quote-left" aria-hidden="true" />
+              <p>{votd.theme.hadith.text}</p>
+              <cite>{votd.theme.hadith.source}</cite>
+            </blockquote>
+          )}
+
+          {votd?.occasion && (
+            <div className="namets-qs-occasion">
+              <span>{votd.occasion.icon} {votd.occasion.label}</span>
+              <p>{votd.occasion.hadith.text} <cite>— {votd.occasion.hadith.source}</cite></p>
+            </div>
+          )}
+
+          {votd?.theme.prompt && (
+            <div className="namets-qs-friday">
+              <div className="namets-qs-friday-copy">
+                <span className="namets-qs-friday-tag">🕌 {votd.theme.prompt.title}</span>
+                <p>{votd.theme.prompt.text}</p>
+                <blockquote>
+                  “{votd.theme.prompt.hadith}”
+                  <cite>{votd.theme.prompt.hadith_source}</cite>
+                </blockquote>
+              </div>
+              <Link to={votd.theme.prompt.url} className="namets-qs-friday-cta">
+                {votd.theme.prompt.cta} <i className="fas fa-arrow-right" aria-hidden="true" />
+              </Link>
+            </div>
           )}
         </div>
       </div>
@@ -579,6 +610,75 @@ function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
   )
 }
 
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState<boolean>(() =>
+    typeof window !== 'undefined' && !!window.matchMedia?.(query).matches)
+  useEffect(() => {
+    const mq = window.matchMedia?.(query)
+    if (!mq) return
+    const onChange = () => setMatches(mq.matches)
+    onChange()
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [query])
+  return matches
+}
+
+/** Still image + optional short looping video (desktop & mobile variants). */
+function HeroSlideMedia({ slide, active, loadSlide, highPriority }: {
+  slide: import('../lib/api').HeroSlide
+  active: boolean
+  loadSlide: boolean
+  highPriority: boolean
+}) {
+  const isMobile = useMediaQuery('(max-width: 767px)')
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [videoReady, setVideoReady] = useState(false)
+  const hasVideo = !!(slide.video_desktop && slide.video_mobile)
+  const videoSrc = hasVideo ? (isMobile ? slide.video_mobile! : slide.video_desktop!) : ''
+  const poster = isMobile && slide.mobile_image ? slide.mobile_image : slide.desktop_image
+
+  useEffect(() => {
+    const v = videoRef.current
+    if (!v) return
+    if (active && !reduceMotion) {
+      v.play?.().catch(() => { /* autoplay blocked: poster image stays */ })
+    } else {
+      v.pause?.()
+    }
+  }, [active, reduceMotion, videoSrc])
+
+  useEffect(() => { setVideoReady(false) }, [videoSrc])
+
+  return (
+    <>
+      {slide.desktop_image && loadSlide && (
+        <img className="hero-bg hero-poster"
+             src={slide.desktop_image}
+             srcSet={slide.mobile_image
+               ? `${slide.mobile_image} 828w, ${slide.desktop_image} 1600w`
+               : undefined}
+             sizes="100vw" alt={slide.title || 'Hero slide'}
+             fetchPriority={highPriority ? 'high' : 'low'}
+             decoding="async"
+             onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
+      )}
+      {hasVideo && !reduceMotion && active && (
+        <video key={videoSrc} ref={videoRef}
+               className={`hero-bg hero-video ${videoReady ? 'is-ready' : ''}`}
+               muted loop playsInline autoPlay preload="auto"
+               poster={poster}
+               aria-hidden="true" tabIndex={-1}
+               onCanPlay={() => setVideoReady(true)}
+               onError={() => setVideoReady(false)}>
+          <source src={videoSrc} type={videoSrc.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4'} />
+        </video>
+      )}
+    </>
+  )
+}
+
 export default function Home() {
   const { t } = useI18n()
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
@@ -623,17 +723,8 @@ export default function Home() {
               const loadSlide = idx === 0 || idx === heroIdx || (preloadNext && idx === nextIdx)
               return (
             <div key={slide.id} className={`hero-slide ${idx === heroIdx ? 'active' : ''}`}>
-              {slide.desktop_image && loadSlide && (
-                <img className="hero-bg"
-                     src={slide.desktop_image}
-                     srcSet={slide.mobile_image
-                       ? `${slide.mobile_image} 828w, ${slide.desktop_image} 1600w`
-                       : undefined}
-                     sizes="100vw" alt={slide.title || 'Hero slide'}
-                     fetchPriority={idx === heroIdx ? 'high' : 'low'}
-                     decoding="async"
-                     onError={(ev) => { ev.currentTarget.style.display = 'none' }} />
-              )}
+              <HeroSlideMedia slide={slide} active={idx === heroIdx} loadSlide={loadSlide}
+                              highPriority={idx === heroIdx} />
               <div className="hero-overlay"></div>
               <div className="hero-inner">
                 <div className="hero-content">
@@ -838,7 +929,7 @@ export default function Home() {
           <div className="split-text">
             <span className="split-eyebrow"><i className="fas fa-store" aria-hidden="true" /> {t('Business & Services')}</span>
             <h2 className="split-title">{t('Everything NAMETS Offers,')}<br />{t('In One Place')}</h2>
-            <p className="split-desc">{t('Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.')}</p>
+            <p className="split-desc">{t('Browse our shop, claim free items, book events, purchase forms, and support our mission.')}</p>
             <div className="split-pills">
               <span className="split-pill"><i className="fas fa-shopping-bag"></i> Shop</span>
               <span className="split-pill"><i className="fas fa-gift"></i> Free Claims</span>
@@ -987,7 +1078,7 @@ export default function Home() {
             <span className="home-support-icon" aria-hidden="true"><i className="fas fa-hand-holding-heart" /></span>
             <div className="home-support-copy">
               <h2 id="home-donate-title">{t('Support Our Causes')}</h2>
-              <p>{t('Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.')}</p>
+              <p>{t('Browse our shop, claim free items, book events, purchase forms, and support our mission.')}</p>
             </div>
             <Link to="/donations" className="home-support-cta">
               {t('Learn More')} <i className="fas fa-arrow-right" aria-hidden="true" />

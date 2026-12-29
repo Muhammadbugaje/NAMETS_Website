@@ -9,6 +9,7 @@ import { registerOfflineWorker } from './lib/offline'
 import { initBrowserNotifications } from './lib/notify'
 import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
+import MotionLayer from './components/MotionLayer'
 import PageLoading from './components/PageSkeleton'
 import NotFound from './pages/NotFound'
 import Home from './pages/Home'
@@ -123,6 +124,7 @@ export default function App() {
     <AuthProvider>
     <ErrorBoundary>
     <AuthModalProvider>
+    <MotionLayer />
     <Layout>
       <ExcoProfileProvider>
       <Suspense fallback={<PageLoading label="Opening…" />}>

@@ -71,7 +71,7 @@ export default function SubmitResource() {
   return (<>
     <PageHero badge="Academics" title="Submit a Resource"
               subtitle="Share past questions, notes or study materials with the NAMETS community. Submissions are reviewed before they appear publicly." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 680 }}>
+    <div className="glass-card card-reveal" style={{ maxWidth: 680, marginLeft: 'auto', marginRight: 'auto' }}>
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="auth-field" style={{ marginBottom: 0 }}>
           <label htmlFor="res-title">Resource title *</label>

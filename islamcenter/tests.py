@@ -1,4 +1,6 @@
 import json
+from datetime import date
+from unittest import mock
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
@@ -1919,3 +1921,136 @@ class CertificateDesignOverhaulTests(TestCase):
             f'/api/v1/admin/islam/certificate-designs/{design_id}/set-default',
             data='{}', content_type='application/json')
         self.assertEqual(r.status_code, 403)
+
+
+# ---------------------------------------------------------------------------
+# Smart shared Verse of the Day + Hijri themes
+# ---------------------------------------------------------------------------
+class VotdThemeTests(TestCase):
+    @staticmethod
+    def _hijri(month, day):
+        return {
+            'gregorian': '2026-12-25', 'weekday': 'Friday',
+            'day': day, 'month': month, 'year': 1448,
+            'month_name': 'Rajab', 'month_ar': 'رَجَب',
+            'formatted': f'{day} Rajab 1448 AH', 'short': f'{day} Rajab 1448',
+            'source': 'aladhan',
+        }
+
+    def _theme(self, month, day, on):
+        from .api import _votd_theme
+        return _votd_theme(self._hijri(month, day), on)
+
+    def test_ramadan_laylat_al_qadr_and_eids(self):
+        # Saturday 21 Mar 2026 is not a Friday.
+        sat = date(2026, 3, 21)
+        cases = [
+            ((9, 10), 'ramadan'),
+            ((9, 27), 'laylat_al_qadr'),
+            ((10, 1), 'eid_fitr'),
+            ((12, 10), 'eid_adha'),
+            ((12, 11), 'tashreeq'),
+            ((12, 9), 'arafah'),
+            ((12, 3), 'dhul_hijjah'),
+            ((1, 10), 'ashura'),
+            ((1, 9), 'tasua'),
+            ((1, 15), 'muharram'),
+            ((8, 4), 'shaban'),
+            ((7, 4), 'rajab'),
+            ((11, 4), 'dhul_qadah'),
+            ((4, 14), 'white_days'),
+        ]
+        for (m, d), expected in cases:
+            with self.subTest(month=m, day=d):
+                theme, occasion = self._theme(m, d, sat)
+                self.assertEqual(theme['key'], expected)
+                self.assertIsNone(occasion)
+                self.assertTrue(theme['hadith']['text'])
+                self.assertTrue(theme['hadith']['source'])
+
+    def test_monday_thursday_and_daily(self):
+        monday = date(2026, 12, 28)
+        wednesday = date(2026, 12, 30)
+        t, _ = self._theme(4, 4, monday)
+        self.assertEqual(t['key'], 'monday_thursday')
+        t, _ = self._theme(4, 4, wednesday)
+        self.assertEqual(t['key'], 'daily')
+
+    def test_friday_leads_with_al_kahf_and_prompt(self):
+        friday = date(2026, 12, 25)
+        t, occ = self._theme(7, 15, friday)
+        self.assertEqual(t['key'], 'friday')
+        self.assertIsNone(occ)
+        self.assertEqual(t['accent'], 'gold')
+        self.assertIn('10', t['prompt']['title'])
+        self.assertEqual(t['prompt']['url'], '/islam/quran/18')
+        self.assertIn('Dajjal', t['prompt']['text'])
+        self.assertIn('Sahih Muslim', t['prompt']['hadith_source'])
+
+    def test_friday_keeps_the_occasion_for_major_days(self):
+        friday = date(2026, 12, 25)
+        t, occ = self._theme(10, 1, friday)
+        self.assertEqual(t['key'], 'friday')
+        self.assertEqual(occ['key'], 'eid_fitr')
+        t, occ = self._theme(9, 1, friday)
+        self.assertEqual(t['key'], 'friday')
+        self.assertEqual(occ['key'], 'ramadan')
+
+    def test_build_votd_friday_uses_kahf_verse_and_hijri(self):
+        from django.core.cache import cache
+        from .api import build_votd
+        cache.clear()
+        friday = date(2026, 12, 25)
+        with mock.patch('core.hijri.hijri_for', return_value=self._hijri(7, 16)):
+            out = build_votd(friday, 0)
+        self.assertTrue(out['is_friday'])
+        self.assertEqual(out['theme']['key'], 'friday')
+        self.assertEqual(out['verse']['surah'], 18)
+        self.assertTrue(1 <= out['verse']['ayah'] <= 10)
+        self.assertIn('10', out['theme']['prompt']['title'])
+        self.assertEqual(out['theme']['prompt']['url'], '/islam/quran/18')
+        self.assertEqual(out['hijri']['formatted'], '16 Rajab 1448 AH')
+        self.assertEqual(out['slot_key'], '2026-12-25:0')
+
+    def test_build_votd_rotates_between_12h_slots(self):
+        from django.core.cache import cache
+        from .api import build_votd
+        cache.clear()
+        day = date(2026, 12, 29)
+        hijri = self._hijri(7, 20)
+        hijri['weekday'] = 'Tuesday'
+        with mock.patch('core.hijri.hijri_for', return_value=hijri):
+            morning = build_votd(day, 0)
+            evening = build_votd(day, 1)
+        self.assertEqual(morning['slot_key'], '2026-12-29:0')
+        self.assertEqual(evening['slot_key'], '2026-12-29:1')
+        self.assertEqual(morning['changes_at'], '2026-12-29T12:00:00')
+        self.assertEqual(evening['changes_at'], '2026-12-30T00:00:00')
+        self.assertNotEqual(morning['verse']['reference'], evening['verse']['reference'])
+        self.assertEqual(morning['theme']['key'], evening['theme']['key'])
+
+
+class VotdEndpointTests(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        self.client = Client()
+
+    def test_endpoint_is_shared_cached_and_has_cache_headers(self):
+        from . import api as islam_api
+        real_build = islam_api.build_votd
+        with mock.patch('core.hijri._fetch_aladhan', return_value=(1448, 7, 20)), \
+                mock.patch.object(islam_api, 'build_votd', side_effect=real_build) as build:
+            first = self.client.get('/api/v1/islam/votd')
+            second = self.client.get('/api/v1/islam/votd')
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(build.call_count, 1)
+        body = first.json()
+        for key in ('date', 'slot', 'slot_key', 'changes_at', 'weekday',
+                    'is_friday', 'hijri', 'theme', 'occasion', 'verse'):
+            self.assertIn(key, body)
+        self.assertTrue(body['hijri']['formatted'].endswith('AH'))
+        self.assertIn('public', first['Cache-Control'])
+        self.assertIn('max-age=', first['Cache-Control'])
+        self.assertEqual(first.json(), second.json())

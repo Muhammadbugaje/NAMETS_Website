@@ -15,6 +15,13 @@
                {% endif %}
                alt="{{ slide.title|default:'Hero slide' }}">
         {% endif %}
+        {% if slide.has_video %}
+          <video class="hero-bg hero-video" muted loop playsinline preload="none"
+                 poster="{{ slide.desktop_url }}"
+                 data-src-desktop="{{ slide.video_desktop_url }}"
+                 data-src-mobile="{{ slide.video_mobile_url }}"
+                 aria-hidden="true" tabindex="-1"></video>
+        {% endif %}
 
         <div class="hero-overlay"></div>
 
@@ -145,6 +152,10 @@
     object-position: center;
     display: block;
   }
+
+  .hero-video { z-index: 0; pointer-events: none; }
+  .hero-slide .hero-inner { z-index: 2; }
+  @media (prefers-reduced-motion: reduce) { .hero-video { display: none !important; } }
 
   /* ------------------------------------------------------------
      OVERLAY — light, left-only
@@ -398,6 +409,31 @@
 
     const slides = carousel.querySelectorAll('.hero-slide');
     const dots = carousel.querySelectorAll('.hero-dot');
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    function motionFor(slide) {
+      const video = slide.querySelector('.hero-video');
+      if (!video) return null;
+      const mobile = window.matchMedia?.('(max-width: 767px)').matches;
+      const wanted = mobile ? video.dataset.srcMobile : video.dataset.srcDesktop;
+      if (!reduceMotion && wanted && video.getAttribute('src') !== wanted) {
+        video.setAttribute('src', wanted);
+      }
+      return video;
+    }
+    function syncMotion() {
+      slides.forEach((slide) => {
+        const v = motionFor(slide);
+        if (!v) return;
+        if (slide.classList.contains('active') && !reduceMotion) {
+          v.play?.().catch(() => {});
+        } else {
+          v.pause?.();
+        }
+      });
+    }
+    syncMotion();
+
     if (slides.length <= 1) return;
 
     let current = 0;
@@ -410,6 +446,7 @@
       current = (index + slides.length) % slides.length;
       slides[current].classList.add('active');
       dots[current]?.classList.add('active');
+      syncMotion();
     }
 
     function next() { show(current + 1); }

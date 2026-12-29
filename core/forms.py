@@ -140,12 +140,19 @@ class HeroSlideForm(forms.ModelForm):
         fields = [
             'title', 'subtitle',
             'desktop_image', 'mobile_image',
+            'video_desktop', 'video_mobile',
             'primary_button_text', 'primary_button_url',
             'secondary_button_text', 'secondary_button_url',
             'is_active', 'order',
             'active_from', 'active_until',
         ]
         widgets = {
+            'video_desktop': forms.FileInput(attrs={
+                'accept': 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov',
+            }),
+            'video_mobile': forms.FileInput(attrs={
+                'accept': 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov',
+            }),
             'title': forms.TextInput(attrs={
                 'class': 'form-input',
                 'placeholder': 'e.g. Welcome to NAMETS',
@@ -206,7 +213,15 @@ class HeroSlideForm(forms.ModelForm):
                 'Secondary button: fill in both the text and the URL, or leave both blank.'
             )
 
-        return cleaned        
+        # Motion clips — paired desktop + mobile variants.
+        vd = cleaned.get('video_desktop')
+        vm = cleaned.get('video_mobile')
+        if bool(vd) ^ bool(vm):
+            raise forms.ValidationError(
+                'Motion video: upload both a desktop and a mobile clip, or leave both blank.'
+            )
+
+        return cleaned
         
         
         

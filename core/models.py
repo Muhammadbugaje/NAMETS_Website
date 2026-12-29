@@ -303,11 +303,29 @@ def hero_mobile_path(instance, filename):
     return f"hero/mobile/{uuid.uuid4().hex}{ext}"
 
 
+def hero_video_desktop_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or '.mp4'
+    return f"hero/video/desktop/{uuid.uuid4().hex}{ext}"
+
+
+def hero_video_mobile_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or '.mp4'
+    return f"hero/video/mobile/{uuid.uuid4().hex}{ext}"
+
+
+HERO_VIDEO_EXTENSIONS = ('.mp4', '.webm', '.mov')
+HERO_VIDEO_MAX_BYTES = {
+    'video_desktop': 8 * 1024 * 1024,
+    'video_mobile': 6 * 1024 * 1024,
+}
+
+
 class HeroSlide(models.Model):
     """
     Rotating hero banner on the public homepage.
-    Each slide carries paired desktop + mobile images.
-    Optionally up to two call-to-action buttons.
+    Each slide carries paired desktop + mobile images, and can optionally
+    carry paired short looping videos (live-photo style) that play over the
+    still image fallback. Optionally up to two call-to-action buttons.
 
     Files stored under MEDIA_ROOT/hero/...
     """
@@ -330,6 +348,24 @@ class HeroSlide(models.Model):
     mobile_image = models.ImageField(
         upload_to=hero_mobile_path,
         help_text="Mobile image — 4:5, WebP recommended (1080 × 1350)",
+    )
+
+    # ---------- optional motion (short looping "live photo" video) ----------
+    video_desktop = models.FileField(
+        upload_to=hero_video_desktop_path, blank=True,
+        help_text=(
+            "Optional desktop motion clip — MP4 (H.264) or WebM, muted, "
+            "4–8 seconds, 1280×720–1920×1080, max 8 MB. The desktop image "
+            "stays on screen as the poster/fallback."
+        ),
+    )
+    video_mobile = models.FileField(
+        upload_to=hero_video_mobile_path, blank=True,
+        help_text=(
+            "Optional mobile motion clip — MP4 (H.264) or WebM, muted, "
+            "4–8 seconds, 720×900–1080×1350, max 6 MB. Required whenever "
+            "a desktop video is supplied."
+        ),
     )
 
     # ---------- primary button (optional) ----------
@@ -401,6 +437,67 @@ class HeroSlide(models.Model):
     @property
     def mobile_url(self):
         return self._local_url(self.mobile_image, 'mobile')
+
+    def _video_url(self, field, variant):
+        name = getattr(field, 'name', '') or ''
+        if not name:
+            return ''
+        from django.conf import settings
+        base = os.path.basename(name)
+        static_path = os.path.join(
+            settings.BASE_DIR, 'static', 'images', 'hero', 'video', variant, base)
+        if os.path.exists(static_path):
+            return f'/static/images/hero/video/{variant}/{base}'
+        media_root = getattr(settings, 'MEDIA_ROOT', '') or ''
+        if media_root and os.path.exists(os.path.join(media_root, name)):
+            return f"{getattr(settings, 'MEDIA_URL', '/media/')}{name}"
+        try:
+            return field.url or ''
+        except Exception:
+            return ''
+
+    @property
+    def video_desktop_url(self):
+        return self._video_url(self.video_desktop, 'desktop')
+
+    @property
+    def video_mobile_url(self):
+        return self._video_url(self.video_mobile, 'mobile')
+
+    @property
+    def has_video(self):
+        return bool(self.video_desktop_url and self.video_mobile_url)
+
+    def clean(self):
+        super().clean()
+        from django.core.exceptions import ValidationError
+        errors = []
+        d = self.video_desktop
+        m = self.video_mobile
+        if bool(d) != bool(m):
+            errors.append(
+                'Motion video: upload both a desktop and a mobile video, or leave both blank.')
+        for field_name, label in (('video_desktop', 'Desktop video'),
+                                  ('video_mobile', 'Mobile video')):
+            field = getattr(self, field_name)
+            if not field:
+                continue
+            ext = os.path.splitext(getattr(field, 'name', '') or '')[1].lower()
+            if ext not in HERO_VIDEO_EXTENSIONS:
+                errors.append(
+                    f'{label}: use MP4 (H.264), WebM or MOV — got “{ext or "unknown"}”.')
+            try:
+                size = field.size
+            except Exception:
+                size = None
+            limit = HERO_VIDEO_MAX_BYTES[field_name]
+            if size is not None and size > limit:
+                errors.append(
+                    f'{label}: keep the clip under {limit // (1024 * 1024)} MB '
+                    f'(uploaded {size / (1024 * 1024):.1f} MB). Compress it to 720p/1080p, '
+                    'muted, 4–8 seconds, no audio track.')
+        if errors:
+            raise ValidationError(errors)
 
     # ---------- button helpers ----------
     @property

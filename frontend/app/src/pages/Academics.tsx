@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, apiHome, Course } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import EmptyState from '../components/EmptyState'
+import PageHero from '../components/PageHero'
 import { LEVEL_12_COURSES } from '../data/level12Courses'
 
 const SCALES: Record<string, Record<string, number>> = {
@@ -197,14 +198,11 @@ export default function Academics() {
 
   return (
     <>
-      <section className="page-hero card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
-        <div className="page-hero-deco page-hero-deco-1" aria-hidden="true"></div>
-        <div className="page-hero-deco page-hero-deco-2" aria-hidden="true"></div>
-        <span className="page-hero-badge">NAMETS Academics</span>
-        <h1 className="page-hero-title">Academics at NAMETS</h1>
-        <p className="page-hero-subtitle">Balancing university success with spiritual growth – explore our tutorials and Islamiyya programs.</p>
-        <div className="page-hero-divider"></div>
-      </section>
+      <PageHero
+        badge="NAMETS Academics"
+        title="Academics at NAMETS"
+        subtitle="Balancing university success with spiritual growth – explore our tutorials and Islamiyya programs."
+      />
 
       <div className="section-heading reveal mt-lg">
         <h2>Explore Our Programs</h2>

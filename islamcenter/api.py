@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 import re
-from datetime import timedelta
+from datetime import date, datetime, time as dtime, timedelta
 
 from django.core.cache import cache
 from django.db import connection
@@ -306,6 +306,532 @@ def unit_detail(request, module_slug: str, unit_slug: str):
             'question_count': quiz.questions.count(),
         } if quiz else None),
     }
+
+
+# ---------------------------------------------------------------------------
+# Smart shared Verse of the Day (12-hour rotation) + Hijri calendar
+# ---------------------------------------------------------------------------
+VOTD_CACHE_TTL = 13 * 60 * 60  # one slot plus a small safety margin
+
+# Compact English + Arabic fallbacks keep the card alive even on a database
+# that has not imported the Qur'an corpus yet (fresh installs, tests).
+_VOTD_FALLBACK_VERSES: dict[tuple[int, int], tuple[str, str, str, str]] = {
+    (18, 10): (
+        'Al-Kahf', 'الكهف',
+        'إِذْ أَوَى الْفِتْيَةُ إِلَى الْكَهْفِ فَقَالُوا رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا',
+        'When the young men fled to the cave and said: “Our Lord, grant us mercy from Yourself and prepare for us right guidance in our affair.”',
+    ),
+    (2, 286): (
+        'Al-Baqarah', 'البقرة',
+        'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا',
+        'Allah does not burden a soul beyond that it can bear.',
+    ),
+    (3, 139): (
+        'Ali ’Imran', 'آل عمران',
+        'وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَأَنتُمُ الْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ',
+        'Do not weaken and do not grieve, and you will be superior if you are [true] believers.',
+    ),
+    (13, 28): (
+        'Ar-Ra’d', 'الرعد',
+        'أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ',
+        'Verily, in the remembrance of Allah do hearts find rest.',
+    ),
+    (65, 3): (
+        'At-Talaq', 'الطلاق',
+        'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ',
+        'And whoever relies upon Allah — then He is sufficient for him.',
+    ),
+    (94, 6): (
+        'Ash-Sharh', 'الشرح',
+        'إِنَّ مَعَ الْعُسْرِ يُسْرًا',
+        'Indeed, with hardship [will be] ease.',
+    ),
+    (103, 3): (
+        'Al-’Asr', 'العصر',
+        'إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ',
+        'Except those who believe and do righteous deeds and advise each other to truth and advise each other to patience.',
+    ),
+    (39, 53): (
+        'Az-Zumar', 'الزمر',
+        'لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ ۚ إِنَّ اللَّهَ يَغْفِرُ الذُّنُوبَ جَمِيعًا',
+        'Do not despair of the mercy of Allah. Indeed, Allah forgives all sins.',
+    ),
+    (2, 152): (
+        'Al-Baqarah', 'البقرة',
+        'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ',
+        'So remember Me; I will remember you. And be grateful to Me and do not deny Me.',
+    ),
+    (2, 183): (
+        'Al-Baqarah', 'البقرة',
+        'يَا أَيُّهَا الَّذِينَ آمَنُوا كُتِبَ عَلَيْكُمُ الصِّيَامُ كَمَا كُتِبَ عَلَى الَّذِينَ مِن قَبْلِكُمْ لَعَلَّكُمْ تَتَّقُونَ',
+        'O you who have believed, decreed upon you is fasting as it was decreed upon those before you that you may become righteous.',
+    ),
+    (2, 185): (
+        'Al-Baqarah', 'البقرة',
+        'شَهْرُ رَمَضَانَ الَّذِي أُنزِلَ فِيهِ الْقُرْآنُ هُدًى لِّلنَّاسِ وَبَيِّنَاتٍ مِّنَ الْهُدَىٰ وَالْفُرْقَانِ',
+        'The month of Ramadan [is that] in which was revealed the Qur’an, a guidance for the people and clear proofs of guidance and criterion.',
+    ),
+    (97, 3): (
+        'Al-Qadr', 'القدر',
+        'لَيْلَةُ الْقَدْرِ خَيْرٌ مِّنْ أَلْفِ شَهْرٍ',
+        'The Night of Decree is better than a thousand months.',
+    ),
+    (5, 3): (
+        'Al-Ma’idah', 'المائدة',
+        'الْيَوْمَ أَكْمَلْتُ لَكُمْ دِينَكُمْ وَأَتْمَمْتُ عَلَيْكُمْ نِعْمَتِي وَرَضِيتُ لَكُمُ الْإِسْلَامَ دِينًا',
+        'This day I have perfected for you your religion and completed My favour upon you and have approved for you Islam as religion.',
+    ),
+    (108, 2): (
+        'Al-Kawthar', 'الكوثر',
+        'فَصَلِّ لِرَبِّكَ وَانْحَرْ',
+        'So pray to your Lord and sacrifice [to Him alone].',
+    ),
+    (9, 36): (
+        'At-Tawbah', 'التوبة',
+        'إِنَّ عِدَّةَ الشُّهُورِ عِندَ اللَّهِ اثْنَا عَشَرَ شَهْرًا فِي كِتَابِ اللَّهِ يَوْمَ خَلَقَ السَّمَاوَاتِ وَالْأَرْضَ مِنْهَا أَرْبَعَةٌ حُرُمٌ',
+        'Indeed, the number of months with Allah is twelve [lunar] months in the register of Allah from the day He created the heavens and the earth; of these, four are sacred.',
+    ),
+    (89, 2): (
+        'Al-Fajr', 'الفجر',
+        'وَلَيَالٍ عَشْرٍ',
+        'And [by] ten nights.',
+    ),
+    (2, 203): (
+        'Al-Baqarah', 'البقرة',
+        'وَاذْكُرُوا اللَّهَ فِي أَيَّامٍ مَّعْدُودَاتٍ',
+        'And remember Allah during [specific] numbered days.',
+    ),
+}
+
+# Normal rota of beloved verses; deterministic per date + 12-hour slot.
+_VOTD_DAILY_REFS: list[tuple[int, int]] = [
+    (2, 286), (3, 139), (13, 28), (65, 3), (94, 6), (103, 3),
+    (39, 53), (2, 152), (2, 183), (13, 28), (103, 3), (39, 53),
+]
+
+_VOTD_KAHF_REFS: list[tuple[int, int]] = [(18, n) for n in range(1, 11)]
+
+
+def _votd_ayah_payload(surah_no: int, ayah_no: int) -> dict:
+    """Fetch one ayah from the imported corpus or the compact fallback."""
+    row = (QuranAyah.objects.select_related('surah')
+           .prefetch_related('translations__edition')
+           .filter(surah__number=surah_no, number=ayah_no).first())
+    if row:
+        translations = list(row.translations.all())
+        default = next(
+            (t for t in translations if t.edition.is_default and t.edition.language == 'en'),
+            None,
+        ) or next((t for t in translations if t.edition.language == 'en'), None) \
+          or (translations[0] if translations else None)
+        translation = default.text if default else ''
+        translation_name = default.edition.name if default else ''
+        surah_name = row.surah.name_translit or row.surah.name_en or f'Surah {surah_no}'
+        surah_ar = row.surah.name_ar or ''
+        return {
+            'surah': surah_no,
+            'ayah': ayah_no,
+            'surah_name': surah_name,
+            'surah_name_ar': surah_ar,
+            'arabic': row.text_uthmani,
+            'translation': translation,
+            'translation_name': translation_name,
+            'reference': f'Surah {surah_name} {surah_no}:{ayah_no}',
+            'url': f'/islam/quran/{surah_no}?ayah={ayah_no}',
+        }
+    fallback = _VOTD_FALLBACK_VERSES.get((surah_no, ayah_no))
+    if not fallback:
+        same_surah = [key for key in _VOTD_FALLBACK_VERSES if key[0] == surah_no]
+        fallback_key = same_surah[0] if same_surah else next(iter(_VOTD_FALLBACK_VERSES))
+        surah_no, ayah_no = fallback_key
+        fallback = _VOTD_FALLBACK_VERSES[fallback_key]
+    name, name_ar, arabic, translation = fallback
+    return {
+        'surah': surah_no,
+        'ayah': ayah_no,
+        'surah_name': name,
+        'surah_name_ar': name_ar,
+        'arabic': arabic,
+        'translation': translation,
+        'translation_name': 'Saheeh International',
+        'reference': f'Surah {name} {surah_no}:{ayah_no}',
+        'url': f'/islam/quran/{surah_no}?ayah={ayah_no}',
+    }
+
+
+def _votd_theme(hijri: dict, day: date) -> tuple[dict, dict | None]:
+    """Return (primary theme, optional occasion) for the given day.
+
+    Friday always leads with Surah Al-Kahf, as the Prophet ﷺ encouraged.
+    Other days are themed around Ramadans, Eids, the sacred months and the
+    days/seasons the Prophet ﷺ recommended for fasting.
+    """
+    month = int(hijri.get('month') or 0)
+    hday = int(hijri.get('day') or 0)
+    weekday = day.weekday()  # Monday=0 … Friday=4
+    is_friday = weekday == 4
+
+    def hadith(text: str, source: str) -> dict:
+        return {'text': text, 'source': source}
+
+    occasion: dict | None = None
+    daily: dict
+
+    if month == 9:
+        if hday >= 21 and hday % 2 == 1:
+            daily = {
+                'key': 'laylat_al_qadr',
+                'label': 'Ramadan · Last Ten Nights',
+                'title': 'Seek Laylat al-Qadr',
+                'description': 'The last ten nights of Ramadan are here. Increase your prayer, Qur’an and du’a — Laylat al-Qadr is better than a thousand months.',
+                'icon': '✨',
+                'accent': 'gold',
+                'hadith': hadith(
+                    'Whoever stands in prayer on Laylat al-Qadr out of faith and seeking reward, his previous sins will be forgiven.',
+                    'Sahih al-Bukhari — Abu Hurayrah (may Allah be pleased with him)',
+                ),
+                'verse': (97, 3),
+            }
+        else:
+            daily = {
+                'key': 'ramadan',
+                'label': 'Ramadan Kareem',
+                'title': 'The month of the Qur’an and fasting',
+                'description': 'Ramadan is a season of mercy, patience and nearness to Allah. Fast, recite and give.',
+                'icon': '🌙',
+                'accent': 'green',
+                'hadith': hadith(
+                    'Whoever fasts Ramadan out of sincere faith and hoping to attain Allah’s reward, all his past sins will be forgiven.',
+                    'Sahih al-Bukhari 38 — Abu Hurayrah (may Allah be pleased with him)',
+                ),
+                'verse': (2, 183),
+            }
+    elif month == 10 and hday == 1:
+        daily = {
+            'key': 'eid_fitr',
+            'label': 'Eid Mubarak',
+            'title': 'Eid al-Fitr — a day of gratitude',
+            'description': 'Complete the fast of Ramadan with joy, takbir, family and charity. And keep the momentum with voluntary fasts.',
+            'icon': '🎉',
+            'accent': 'gold',
+            'hadith': hadith(
+                'Whoever fasts Ramadan and follows it with six days of Shawwal, it will be as if he fasted for a lifetime.',
+                'Sahih Muslim — Abu Ayyub al-Ansari (may Allah be pleased with him)',
+            ),
+            'verse': (2, 185),
+        }
+    elif month == 12 and hday == 10:
+        daily = {
+            'key': 'eid_adha',
+            'label': 'Eid al-Adha',
+            'title': 'Eid al-Adha — the day of sacrifice',
+            'description': 'A day of gratitude, takbir and sharing. Remember those in need and follow the way of Ibrahim (peace be upon him).',
+            'icon': '🐏',
+            'accent': 'gold',
+            'hadith': hadith(
+                'The best day in the sight of Allah is the Day of Sacrifice.',
+                'Sunan Abi Dawud — Abdullah ibn Qurṭ (may Allah be pleased with him)',
+            ),
+            'verse': (108, 2),
+        }
+    elif month == 12 and 11 <= hday <= 13:
+        daily = {
+            'key': 'tashreeq',
+            'label': 'Days of Tashreeq',
+            'title': 'Eat, drink and remember Allah',
+            'description': 'The 11th–13th of Dhul-Hijjah are days of remembrance and gratitude; fasting on these days is not allowed.',
+            'icon': '🤲',
+            'accent': 'green',
+            'hadith': hadith(
+                'The days of Mina are days of eating, drinking and remembering Allah.',
+                'Sahih Muslim — Ibn ‘Umar (may Allah be pleased with him)',
+            ),
+            'verse': (2, 203),
+        }
+    elif month == 12 and hday == 9:
+        daily = {
+            'key': 'arafah',
+            'label': 'Day of Arafah',
+            'title': 'Fasting the Day of Arafah',
+            'description': 'For those not standing at Arafah, fasting this day is an immense means of forgiveness. Make du’a — especially for your families and the ummah.',
+            'icon': '🤍',
+            'accent': 'blue',
+            'hadith': hadith(
+                'Fasting the day of Arafah expiates the sins of the previous year and the coming year.',
+                'Sahih Muslim — Abu Qatadah (may Allah be pleased with him)',
+            ),
+            'verse': (5, 3),
+        }
+    elif month == 12 and 1 <= hday <= 8:
+        daily = {
+            'key': 'dhul_hijjah',
+            'label': 'First Ten Days of Dhul-Hijjah',
+            'title': 'The most beloved days for good deeds',
+            'description': 'These ten days are among the best of the year. Fast, give charity, make dhikr and increase your good deeds.',
+            'icon': '🕋',
+            'accent': 'gold',
+            'hadith': hadith(
+                'There are no days on which righteous deeds are more beloved to Allah than these ten days.',
+                'Sahih al-Bukhari 969 — Ibn ‘Abbas (may Allah be pleased with him)',
+            ),
+            'verse': (89, 2),
+        }
+    elif month == 1 and hday == 10:
+        daily = {
+            'key': 'ashura',
+            'label': 'Day of Ashura',
+            'title': 'Fasting the Day of Ashura',
+            'description': 'Fast the 10th of Muharram seeking Allah’s reward, alongside the 9th where possible.',
+            'icon': '🤍',
+            'accent': 'blue',
+            'hadith': hadith(
+                'Fasting the day of Ashura expiates the sins of the previous year.',
+                'Sahih Muslim — Abu Qatadah (may Allah be pleased with him)',
+            ),
+            'verse': (9, 36),
+        }
+    elif month == 1 and hday == 9:
+        daily = {
+            'key': 'tasua',
+            'label': 'Tasu‘a — 9th Muharram',
+            'title': 'Fast the 9th and the 10th',
+            'description': 'The Prophet ﷺ fasted Ashura and intended to add the ninth day; combine them if you can.',
+            'icon': '🤍',
+            'accent': 'blue',
+            'hadith': hadith(
+                'If I live until next year, I will certainly fast the ninth day.',
+                'Sahih Muslim — Ibn ‘Abbas (may Allah be pleased with him)',
+            ),
+            'verse': (9, 36),
+        }
+    elif month == 1:
+        daily = {
+            'key': 'muharram',
+            'label': 'Muharram · Sacred Month',
+            'title': 'The month of Allah',
+            'description': 'Muharram opens the Hijri year and is one of the four sacred months. Increase voluntary fasting and remembrance.',
+            'icon': '🌙',
+            'accent': 'green',
+            'hadith': hadith(
+                'The best fasting after Ramadan is in the month of Allah, Muharram.',
+                'Sahih Muslim — Abu Hurayrah (may Allah be pleased with him)',
+            ),
+            'verse': (9, 36),
+        }
+    elif month == 8:
+        daily = {
+            'key': 'shaban',
+            'label': "Sha’ban · Month of the Prophet ﷺ",
+            'title': 'Prepare your heart for Ramadan',
+            'description': 'The Prophet ﷺ fasted much of Sha’ban. Begin turning back to Allah, the Qur’an and fasting before Ramadan arrives.',
+            'icon': '🌙',
+            'accent': 'green',
+            'hadith': hadith(
+                'The Messenger of Allah ﷺ used to fast in Sha’ban more than any other month.',
+                'Sahih Muslim — ‘A’ishah (may Allah be pleased with her)',
+            ),
+            'verse': (2, 183),
+        }
+    elif month == 7:
+        daily = {
+            'key': 'rajab',
+            'label': 'Rajab · Sacred Month',
+            'title': 'A sacred month of mercy',
+            'description': 'Rajab is one of the four sacred months. Guard your deeds, increase istighfar and prepare for the seasons of worship ahead.',
+            'icon': '🌙',
+            'accent': 'green',
+            'hadith': hadith(
+                'The year is twelve months, of which four are sacred: Dhul-Qa’dah, Dhul-Hijjah, Muharram and Rajab.',
+                'Sahih al-Bukhari 3197 — Abu Bakrah (may Allah be pleased with him)',
+            ),
+            'verse': (9, 36),
+        }
+    elif month == 11:
+        daily = {
+            'key': 'dhul_qadah',
+            'label': 'Dhul-Qa’dah · Sacred Month',
+            'title': 'A month of stillness and worship',
+            'description': 'Dhul-Qa’dah is one of the four sacred months — a quiet season to slow down, repent and worship with intention.',
+            'icon': '🌙',
+            'accent': 'green',
+            'hadith': hadith(
+                'The year is twelve months, of which four are sacred: Dhul-Qa’dah, Dhul-Hijjah, Muharram and Rajab.',
+                'Sahih al-Bukhari 3197 — Abu Bakrah (may Allah be pleased with him)',
+            ),
+            'verse': (9, 36),
+        }
+    elif 13 <= hday <= 15:
+        daily = {
+            'key': 'white_days',
+            'label': 'Ayyam al-Beed · White Days',
+            'title': 'Fasting the three white days',
+            'description': 'The 13th, 14th and 15th of every lunar month are a Prophetic habit of voluntary fasting.',
+            'icon': '🤍',
+            'accent': 'blue',
+            'hadith': hadith(
+                'If you fast three days of every month, then fast the 13th, 14th and 15th.',
+                'Jami‘ at-Tirmidhi — Abu Dharr (may Allah be pleased with him)',
+            ),
+            'verse': (2, 183),
+        }
+    elif weekday in (0, 3):
+        daily = {
+            'key': 'monday_thursday',
+            'label': 'Monday / Thursday · Deeds Presented',
+            'title': 'Fast on the day deeds are presented',
+            'description': 'Monday and Thursday are days on which deeds are presented to Allah. Fasting on them is a beloved Sunnah.',
+            'icon': '🌿',
+            'accent': 'green',
+            'hadith': hadith(
+                'Deeds are presented on Monday and Thursday, and I love that my deeds are presented while I am fasting.',
+                'Jami‘ at-Tirmidhi — Abu Hurayrah (may Allah be pleased with him)',
+            ),
+            'verse': (2, 183),
+        }
+    else:
+        daily = {
+            'key': 'daily',
+            'label': 'Verse of the Day',
+            'title': 'Guided by the Qur’an',
+            'description': 'Pause for a moment with the words of Allah — one verse to carry through your day.',
+            'icon': '📖',
+            'accent': 'green',
+            'hadith': hadith(
+                'The best of you are those who learn the Qur’an and teach it.',
+                'Sahih al-Bukhari 5027 — ‘Uthman (may Allah be pleased with him)',
+            ),
+            'verse': None,
+        }
+
+    # Major occasions are never hidden by Friday's Al-Kahf focus.
+    if (month, hday) in [(10, 1), (12, 10), (12, 9), (1, 10), (9, 1)]:
+        occasion = daily
+
+    if is_friday:
+        friday = {
+            'key': 'friday',
+            'label': 'Jumu‘ah Mubarak',
+            'title': 'Friday · Surah Al-Kahf',
+            'description': 'It is Friday — the best day of the week. Read Surah Al-Kahf and send abundant salawat upon the Prophet ﷺ.',
+            'icon': '🕌',
+            'accent': 'gold',
+            'hadith': hadith(
+                'Whoever recites Surah Al-Kahf on Friday, it will be a light for him between the two Fridays.',
+                'Al-Hakim, al-Mustadrak; graded sahih by Al-Albani',
+            ),
+            'verse': None,
+            'prompt': {
+                'title': 'Read at least 10 verses of Surah Al-Kahf',
+                'text': 'Click through and read at least ten verses today — the Prophet ﷺ said it is a protection from the Dajjal.',
+                'hadith': 'Whoever memorises ten verses from the beginning of Surah Al-Kahf will be protected from the Dajjal.',
+                'hadith_source': 'Sahih Muslim 809 — Abu Darda’ (may Allah be pleased with him)',
+                'cta': 'Read Surah Al-Kahf',
+                'url': '/islam/quran/18',
+            },
+        }
+        return friday, occasion
+    return daily, None
+
+
+def build_votd(day: date, slot: int = 0) -> dict:
+    """Assemble the complete, deterministic payload for one 12h slot."""
+    from core.hijri import hijri_for
+
+    slot = 1 if int(slot) else 0
+    hijri = hijri_for(day)
+    theme, occasion = _votd_theme(hijri, day)
+
+    if theme['key'] == 'friday':
+        refs = _VOTD_KAHF_REFS
+        index = (day.toordinal() * 2 + slot) % len(refs)
+    else:
+        ref = theme.get('verse')
+        if ref:
+            # Themed days lead with the occasion's verse in the first slot and
+            # rotate to a second, distinct verse after 12:00 so the card still
+            # changes at every boundary.
+            alt_index = (day.toordinal() + slot) % len(_VOTD_DAILY_REFS)
+            alt = _VOTD_DAILY_REFS[alt_index]
+            if alt == ref:
+                alt = _VOTD_DAILY_REFS[(alt_index + 1) % len(_VOTD_DAILY_REFS)]
+            refs = [ref, alt]
+            index = slot
+        else:
+            refs = _VOTD_DAILY_REFS
+            index = (day.toordinal() * 2 + slot) % len(refs)
+    surah_no, ayah_no = refs[index]
+    verse = _votd_ayah_payload(surah_no, ayah_no)
+
+    # If a themed verse was requested but the corpus has it, great. If the
+    # fallback corpus lacked it we still return a real verse rather than a
+    # broken link; swap to the daily rota in that case.
+    if theme['key'] != 'friday' and (surah_no, ayah_no) not in _VOTD_FALLBACK_VERSES:
+        if not QuranAyah.objects.filter(surah__number=surah_no, number=ayah_no).exists():
+            alt_surah, alt_ayah = _VOTD_DAILY_REFS[index % len(_VOTD_DAILY_REFS)]
+            verse = _votd_ayah_payload(alt_surah, alt_ayah)
+
+    payload = {
+        'date': day.isoformat(),
+        'slot': slot,
+        'slot_key': f'{day.isoformat()}:{slot}',
+        'changes_at': (datetime.combine(day, dtime(hour=12 if slot == 0 else 0))
+                       + (timedelta(days=1) if slot == 1 else timedelta())).isoformat(),
+        'weekday': hijri['weekday'],
+        'is_friday': hijri['weekday'] == 'Friday',
+        'hijri': hijri,
+        'theme': {
+            'key': theme['key'],
+            'label': theme['label'],
+            'title': theme['title'],
+            'description': theme['description'],
+            'icon': theme['icon'],
+            'accent': theme['accent'],
+            'hadith': theme['hadith'],
+            'prompt': theme.get('prompt'),
+        },
+        'occasion': ({
+            'key': occasion['key'],
+            'label': occasion['label'],
+            'title': occasion['title'],
+            'description': occasion['description'],
+            'icon': occasion['icon'],
+            'hadith': occasion['hadith'],
+        } if occasion else None),
+        'verse': verse,
+    }
+    return payload
+
+
+def _votd_slot_for(dt) -> int:
+    return 0 if dt.hour < 12 else 1
+
+
+@router.get('/votd', auth=None)
+def verse_of_the_day(request):
+    """Shared Verse of the Day — cached 12 hours for every visitor.
+
+    The payload rotates at 00:00 and 12:00 local time (Africa/Lagos), so the
+    text, theme, hadith hint and Hijri date are identical for all readers
+    within a slot and change automatically twice a day.
+    """
+    now_local = timezone.localtime()
+    day = now_local.date()
+    slot = _votd_slot_for(now_local)
+    key = f'islam:votd:v2:{day.isoformat()}:{slot}'
+    payload = cache.get(key)
+    if not isinstance(payload, dict):
+        payload = build_votd(day, slot)
+        cache.set(key, payload, VOTD_CACHE_TTL)
+    # Edge/CDN clients may cache briefly too, but never past the 12h boundary.
+    seconds_to_boundary = (
+        (12 - now_local.hour) * 3600 - now_local.minute * 60 - now_local.second
+        if slot == 0 else
+        (24 - now_local.hour) * 3600 - now_local.minute * 60 - now_local.second
+    )
+    max_age = max(60, min(seconds_to_boundary, 3600))
+    resp = JsonResponse(payload)
+    resp['Cache-Control'] = f'public, max-age={max_age}, stale-while-revalidate=600'
+    return resp
 
 
 @router.get('/stats', auth=None)

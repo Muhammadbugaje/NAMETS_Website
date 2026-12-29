@@ -14,6 +14,8 @@ import Markdown from './Markdown'
 import ListenButton from './ListenButton'
 import { LEVEL_CHAPTERS, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES } from './studyHubContent'
 import { assetUrl } from './storyLoader'
+import VideoGuidesPanel from './VideoGuidesPanel'
+import { matchGuides, videoGuidesForLevel } from './videoGuides'
 
 function levelLabel(level?: string) {
   const lv = (level || '').trim()
@@ -241,6 +243,16 @@ export function LearnPathPage() {
     }).filter((c) => c.items.length > 0)
   }, [p, isStudyLevel, level, lessons, completed])
 
+  const guides = useMemo(() => {
+    if (!p) return []
+    if (isStudyLevel) return videoGuidesForLevel(level)
+    return matchGuides({
+      title: p.title,
+      summary: p.description_md,
+      body: p.modules.map((m) => `${m.title} ${m.subtitle ?? ''}`).join(' '),
+    }, 3)
+  }, [p, isStudyLevel, level])
+
   useEffect(() => {
     if (reduce || path.loading || !heroRef.current) return
     const ctx = gsap.context(() => {
@@ -461,6 +473,13 @@ export function LearnPathPage() {
           </div>
         )}
       </section>
+
+      <VideoGuidesPanel
+        guides={guides}
+        kicker="Visual guides"
+        title={isStudyLevel ? `Watch & learn — Level ${level} in practice` : 'Watch & learn'}
+        subtitle="Curated step-by-step videos from trusted teachers and institutions to pair with this path. They open in a new tab on YouTube."
+      />
 
       <section className="path-outcomes" aria-labelledby="path-outcomes-heading">
         <div className="path-outcomes-head">

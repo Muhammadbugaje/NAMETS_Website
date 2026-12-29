@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useRef, useState } from 'react'
-import DashboardShell from '../components/DashboardShell'
+import ProfileShell from '../components/ProfileShell'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
@@ -11,7 +11,6 @@ import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cac
 import PageLoading from '../components/PageSkeleton'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import ProfileSignatureCard from '../components/ProfileSignatureCard'
-import { supabase } from '../lib/supabase'
 
 function formFrom(d: ProfilePayload): ProfileUpdate {
   return {
@@ -255,30 +254,45 @@ export default function Profile() {
     } catch { /* signature card already reports its own errors */ }
   }
 
-  async function signOut() {
-    await supabase?.auth.signOut()
-    window.location.href = '/app/'
-  }
-
-  if (!ready) return <PageLoading label="Loading your profile…" />
-  if (!user) {
+  if (!ready) {
     return (
-      <section className="empty-state glass card-reveal">
-        <span className="empty-state-icon"><i className="fas fa-lock" aria-hidden="true" /></span>
-        <h2>Please sign in</h2>
-        <p>Your profile is private to your account.</p>
-        <Link to="/login" className="btn btn-primary">Sign in</Link>
-      </section>
+      <ProfileShell name="" email={user?.email || ''}>
+        <PageLoading label="Loading your profile…" />
+      </ProfileShell>
     )
   }
-  if (error && !data) return <p className="error">Could not load your profile. {error}</p>
-  if (!data) return <PageLoading label="Loading your profile…" />
+  if (!user) {
+    return (
+      <ProfileShell name="" email="">
+        <section className="empty-state glass card-reveal">
+          <span className="empty-state-icon"><i className="fas fa-lock" aria-hidden="true" /></span>
+          <h2>Please sign in</h2>
+          <p>Your profile is private to your account.</p>
+          <Link to="/login" className="btn btn-primary">Sign in</Link>
+        </section>
+      </ProfileShell>
+    )
+  }
+  if (error && !data) {
+    return (
+      <ProfileShell name="" email={user.email || ''}>
+        <p className="error">Could not load your profile. {error}</p>
+      </ProfileShell>
+    )
+  }
+  if (!data) {
+    return (
+      <ProfileShell name="" email={user.email || ''}>
+        <PageLoading label="Loading your profile…" />
+      </ProfileShell>
+    )
+  }
 
   const p = data.profile
   const pct = p.profile_completion
 
   return (
-    <DashboardShell title="My Profile">
+    <ProfileShell name={p.full_name} email={p.email}>
       <PageHero
         badge={p.is_exco ? 'Executive' : 'My Account'}
         title={p.full_name || p.email}
@@ -384,7 +398,6 @@ export default function Profile() {
                 {saving ? 'Saving…' : 'Save profile'}
               </button>
               <Link to="/dashboard" className="btn btn-link">Back to dashboard</Link>
-              <button type="button" className="btn btn-link" onClick={signOut}>Sign out</button>
             </div>
             {message && <p className="subscription-note">{message}</p>}
             {error && <p className="error">{error}</p>}
@@ -464,6 +477,6 @@ export default function Profile() {
         </div>
       </aside>
       </div>
-    </DashboardShell>
+    </ProfileShell>
   )
 }

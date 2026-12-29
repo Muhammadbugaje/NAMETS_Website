@@ -150,6 +150,8 @@ def home(request):
         {
             'id': s.pk, 'title': s.title, 'subtitle': s.subtitle,
             'desktop_image': s.desktop_url, 'mobile_image': s.mobile_url,
+            'video_desktop': s.video_desktop_url if s.has_video else '',
+            'video_mobile': s.video_mobile_url if s.has_video else '',
             'primary_text': s.primary_button_text,
             'primary_url': s.primary_button_url,
             'secondary_text': s.secondary_button_text,

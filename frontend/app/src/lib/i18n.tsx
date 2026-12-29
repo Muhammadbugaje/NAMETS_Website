@@ -94,8 +94,8 @@ const HA: Dict = {
   'Business & Services': 'Kasuwanci da Ayyuka',
   'Everything NAMETS Offers,': 'Duk abin da NAMETS ke bayarwa,',
   'In One Place': 'A Wuri Ɗaya',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'Duba shagunarmu, karɓi kyauta, yi rajistar abubuwan da suka faru, sayi fom, tallafa wa manufarmu, kuma bi diddigin oda.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'Duba shagunarmu, karɓi kyauta, yi rajistar abubuwan da suka faru, sayi fom, ka kuma tallafa wa manufarmu.',
   'Visit Business Hub': 'Ziyarci Cibiyar Kasuwanci',
   'NAMETS E-Library': 'Ɗakin Karatu na NAMETS',
   'Books, References': 'Littattafai, Madogara',
@@ -174,8 +174,8 @@ const FR: Dict = {
   'Explore Academics': 'Explorer le volet académique',
   'Business & Services': 'Entreprise et services',
   'Everything NAMETS Offers,': 'Tout ce que NAMETS propose,', 'In One Place': 'au même endroit',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'Parcourez la boutique, réclamez des articles gratuits, réservez des événements, achetez des formulaires, soutenez notre mission et suivez vos commandes.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'Parcourez la boutique, réclamez des articles gratuits, réservez des événements, achetez des formulaires et soutenez notre mission.',
   'Visit Business Hub': 'Visiter le pôle entreprise',
   'NAMETS E-Library': 'Bibliothèque numérique NAMETS',
   'Books, References': 'Livres, références', '& Digital Resources': 'et ressources numériques',
@@ -251,8 +251,8 @@ const AR: Dict = {
   'Explore Academics': 'استكشف الأكاديميات',
   'Business & Services': 'الأعمال والخدمات',
   'Everything NAMETS Offers,': 'كل ما تقدّمه NAMETS،', 'In One Place': 'في مكان واحد',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'تصفّح متجرنا، واحصل على العناصر المجانية، واحجز الفعاليات، واشترِ النماذج، وادعم رسالتنا، وتابع طلباتك.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'تصفّح متجرنا، واحصل على العناصر المجانية، واحجز الفعاليات، واشترِ النماذج، وادعم رسالتنا.',
   'Visit Business Hub': 'زيارة مركز الأعمال',
   'NAMETS E-Library': 'مكتبة NAMETS الإلكترونية',
   'Books, References': 'كتب ومراجع', '& Digital Resources': 'وموارد رقمية',
@@ -385,8 +385,8 @@ const DE: Dict = {
   'Explore Academics': 'Akademisches entdecken',
   'Business & Services': 'Wirtschaft & Services',
   'Everything NAMETS Offers,': 'Alles, was NAMETS bietet,', 'In One Place': 'an einem Ort',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'Stöbern Sie im Shop, fordern Sie kostenlose Artikel an, buchen Sie Veranstaltungen, kaufen Sie Formulare, unterstützen Sie unsere Mission und verfolgen Sie Ihre Bestellungen.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'Stöbern Sie im Shop, fordern Sie kostenlose Artikel an, buchen Sie Veranstaltungen, kaufen Sie Formulare und unterstützen Sie unsere Mission.',
   'Visit Business Hub': 'Wirtschafts-Hub besuchen',
   'NAMETS E-Library': 'NAMETS E-Bibliothek',
   'Books, References': 'Bücher, Nachschlagewerke', '& Digital Resources': '& digitale Ressourcen',
@@ -461,8 +461,8 @@ const RU: Dict = {
   'Explore Academics': 'Перейти к обучению',
   'Business & Services': 'Бизнес и услуги',
   'Everything NAMETS Offers,': 'Всё, что предлагает NAMETS,', 'In One Place': 'в одном месте',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'Смотрите магазин, получайте бесплатные товары, бронируйте события, покупайте формы, поддерживайте нашу миссию и отслеживайте заказы.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'Смотрите магазин, получайте бесплатные товары, бронируйте события, покупайте формы и поддерживайте нашу миссию.',
   'Visit Business Hub': 'Открыть бизнес-хаб',
   'NAMETS E-Library': 'Электронная библиотека NAMETS',
   'Books, References': 'Книги, справочники', '& Digital Resources': 'и цифровые ресурсы',
@@ -537,8 +537,8 @@ const ES: Dict = {
   'Explore Academics': 'Explorar lo académico',
   'Business & Services': 'Negocios y servicios',
   'Everything NAMETS Offers,': 'Todo lo que ofrece NAMETS,', 'In One Place': 'en un solo lugar',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    'Explora nuestra tienda, reclama artículos gratis, reserva eventos, compra formularios, apoya nuestra misión y sigue tus pedidos.',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    'Explora nuestra tienda, reclama artículos gratis, reserva eventos, compra formularios y apoya nuestra misión.',
   'Visit Business Hub': 'Visitar el Hub de negocios',
   'NAMETS E-Library': 'Biblioteca digital NAMETS',
   'Books, References': 'Libros, referencias', '& Digital Resources': 'y recursos digitales',
@@ -613,8 +613,8 @@ const ZH: Dict = {
   'Explore Academics': '探索学业',
   'Business & Services': '商务与服务',
   'Everything NAMETS Offers,': 'NAMETS 提供的一切，', 'In One Place': '尽在一处',
-  'Browse our shop, claim free items, book events, purchase forms, support our mission, and track your orders.':
-    '浏览商店、领取免费物品、预订活动、购买表格、支持我们的使命并跟踪订单。',
+  'Browse our shop, claim free items, book events, purchase forms, and support our mission.':
+    '浏览商店、领取免费物品、预订活动、购买表格并支持我们的使命。',
   'Visit Business Hub': '访问商务中心',
   'NAMETS E-Library': 'NAMETS 电子图书馆',
   'Books, References': '书籍、参考资料', '& Digital Resources': '与数字资源',

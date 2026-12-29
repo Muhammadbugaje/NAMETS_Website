@@ -53,15 +53,10 @@ def format_countdown(td):
     return " ".join(parts)
 
 def get_hijri_date():
-    """Fetch only Hijri date from Aladhan API"""
-    today = datetime.now().strftime("%d-%m-%Y")
-    url = f"http://api.aladhan.com/v1/gToH/{today}"
+    """Shared, cached Hijri date (Umm al-Qura based, never silently wrong)."""
     try:
-        response = requests.get(url, timeout=10)
-        data = response.json()
-        if data.get("code") == 200:
-            hijri = data["data"]["hijri"]
-            return f"{hijri['day']} {hijri['month']['en']} {hijri['year']}"
-    except Exception as e:
+        from core.hijri import hijri_for
+        return hijri_for()['short']
+    except Exception as e:  # pragma: no cover - defensive for legacy callers
         print(f"Hijri API error: {e}")
-    return None
+        return None

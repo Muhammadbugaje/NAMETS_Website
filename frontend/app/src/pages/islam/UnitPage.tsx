@@ -23,6 +23,8 @@ import {
   KNOWLEDGE_HADITH, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES,
 } from './studyHubContent'
 import { assetUrl } from './storyLoader'
+import VideoGuidesPanel from './VideoGuidesPanel'
+import { matchGuides } from './videoGuides'
 
 interface ModuleUnit {
   id: number
@@ -204,6 +206,12 @@ export function UnitPage() {
   /* Sections are parsed from the body so the page can give each one its own
      card, icon and outline entry — and so narration can follow them. */
   const sections = useMemo(() => parseLessonSections(l?.body_md ?? ''), [l?.body_md])
+  const videoGuides = useMemo(() => matchGuides({
+    title: l?.title ?? '',
+    summary: l?.summary ?? '',
+    slug: unitSlug,
+    body: l?.body_md ?? '',
+  }, 3), [l?.title, l?.summary, l?.body_md, unitSlug])
   const level = useMemo(() => {
     const m = moduleSlug.match(/study-level-(\d+)/)
     return m ? Math.min(6, Math.max(1, Number(m[1]))) : 1
@@ -1072,6 +1080,15 @@ export function UnitPage() {
                 {ld.objectives.map((o) => <li key={o}>{o}</li>)}
               </ul>
             </section>
+          )}
+
+          {!isExamOnly && (
+            <VideoGuidesPanel
+              guides={videoGuides}
+              kicker="Visual guide"
+              title="See it step by step"
+              subtitle="A short watch-along video to pair with this lesson. Opens in a new tab on YouTube — the lesson text stays the primary source."
+            />
           )}
 
           <details className="lesson-toc-mobile">

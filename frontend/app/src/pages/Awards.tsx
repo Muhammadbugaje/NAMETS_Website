@@ -6,6 +6,7 @@ import {
 } from '../lib/api'
 import { scrollToY } from '../lib/scrollMemory'
 import PdfPreviewModal from '../components/PdfPreviewModal'
+import PageHero from '../components/PageHero'
 import CertificateCard from '../components/certificate/CertificateCard'
 
 const PAGE_SIZE = 12
@@ -187,17 +188,11 @@ export default function Awards() {
 
   return (
     <>
-      <section className="page-her card-reveal" data-bg="dark" style={{ backgroundColor: '#0F3D2E' }}>
-        <div className="page-her-deco page-her-deco-1" aria-hidden="true"></div>
-        <div className="page-her-deco page-her-deco-2" aria-hidden="true"></div>
-        <span className="page-her-badge">Recognition</span>
-        <h1 className="page-her-title">Awards &amp; Certificates</h1>
-        <p className="page-her-subtitle">
-          Certificates of appreciation, service, leadership and excellence awarded by NAMETS
-          and published by the ICT Officer for the community to celebrate.
-        </p>
-        <div className="page-her-divider"></div>
-      </section>
+      <PageHero
+        badge="Recognition"
+        title="Awards & Certificates"
+        subtitle="Certificates of appreciation, service, leadership and excellence awarded by NAMETS and published by the ICT Officer for the community to celebrate."
+      />
 
       <div className="filter-bar awards-filter-bar">
         <input

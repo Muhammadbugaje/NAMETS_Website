@@ -21,7 +21,7 @@ type ProfileMini = WorkspaceProfile
 
 /** Replays a soft fade/rise on every route change without remounting the
     page (so in-page state such as Qur'an playback survives navigation). */
-function RouteFade({ children, pathname }: { children: ReactNode; pathname: string }) {
+function RouteFade({ children, pathname, variant }: { children: ReactNode; pathname: string; variant?: 'profile' }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -30,7 +30,8 @@ function RouteFade({ children, pathname }: { children: ReactNode; pathname: stri
     void el.offsetWidth
     el.classList.add('route-fade')
   }, [pathname])
-  return <div ref={ref} className="route-fade">{children}</div>
+  const cls = variant === 'profile' ? 'route-fade route-fade--profile' : 'route-fade'
+  return <div ref={ref} className={cls}>{children}</div>
 }
 
 function initials(name: string, email: string): string {
@@ -669,6 +670,16 @@ function LayoutInner({ children }: { children: ReactNode }) {
     }).catch(() => {})
   }, [ready, user])
 
+  if (pathname === '/profile') {
+    return (
+      <>
+        <TopLoader />
+        <div id="scroll-progress" aria-hidden="true"></div>
+        <RouteFade pathname={pathname} variant="profile">{children}</RouteFade>
+      </>
+    )
+  }
+
   return (
     <>
       <TopLoader />
@@ -749,7 +760,6 @@ function LayoutInner({ children }: { children: ReactNode }) {
             <span className="drawer-brand-text">NAMETS</span>
           </span>
           <span className="drawer-header-actions">
-            <span className="drawer-lang-mini"><LanguageMenu variant="drawer" /></span>
             <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>
             <button type="button" className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close menu">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
@@ -766,8 +776,8 @@ function LayoutInner({ children }: { children: ReactNode }) {
               </span>
             </span>
             <span className="drawer-account-actions">
-              <Link to="/dashboard" className="btn btn-primary btn-sm" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
-              <Link to="/profile" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
+              <Link to="/dashboard" className="drawer-pill drawer-pill--primary" onClick={() => setDrawer(false)}>{t('Dashboard')}</Link>
+              <Link to="/profile" className="drawer-pill drawer-pill--ghost" onClick={() => setDrawer(false)}>{t('Profile')}</Link>
             </span>
           </>) : (<>
             <span className="drawer-account-id">
@@ -777,9 +787,9 @@ function LayoutInner({ children }: { children: ReactNode }) {
               </span>
             </span>
             <span className="drawer-account-actions">
-              <button type="button" className="btn btn-primary btn-sm"
+              <button type="button" className="drawer-pill drawer-pill--primary"
                       onClick={() => { setDrawer(false); openSignIn() }}>{t('Sign in')}</button>
-              <Link to="/signup" className="btn btn-secondary btn-sm" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
+              <Link to="/signup" className="drawer-pill drawer-pill--ghost" onClick={() => setDrawer(false)}>{t('Create account')}</Link>
             </span>
           </>)}
         </div>
@@ -792,36 +802,56 @@ function LayoutInner({ children }: { children: ReactNode }) {
             <Link to="/settings" className={pathname === '/settings' ? 'active' : undefined}
                   onClick={() => setDrawer(false)}>{t('Settings')}</Link>
           )}
-        </nav>
-        <div className="drawer-footer">
-          <p>{t('Assalamu Alaikum')}</p>
           {user && (
-            <button type="button" className="drawer-signout"
+            <button type="button" className="drawer-signout-row"
                     onClick={() => { setDrawer(false); signOut() }}>
               <MenuIcon kind="logout" />
               <span>{t('Sign out')}</span>
             </button>
           )}
+        </nav>
+        <div className="drawer-footer">
+          <p>{t('Assalamu Alaikum')}</p>
         </div>
       </aside>
 
       <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
 
-      <footer className="site-footer card-reveal">
+      <footer className="site-footer site-footer--premium">
+        <div className="footer-aurora" aria-hidden="true" />
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
-        <div className="container footer-grid">
-          <div className="footer-col">
-            <div className="footer-brand-row">
+        <div className="container footer-cta">
+          <div className="footer-cta-copy">
+            <span className="footer-eyebrow"><i className="fas fa-star-and-crescent" aria-hidden="true" /> NAMETS · Ahmadu Bello University</span>
+            <h2>Faith, knowledge &amp; community —<br />built together.</h2>
+            <p>{t('The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.')}</p>
+          </div>
+          <div className="footer-cta-actions">
+            <Link to="/signup" className="footer-cta-btn footer-cta-btn--primary">
+              {t('Join NAMETS')} <i className="fas fa-arrow-right" aria-hidden="true" />
+            </Link>
+            <Link to="/islam" className="footer-cta-btn footer-cta-btn--ghost">
+              {t('Explore Islam Center')} <i className="fas fa-book-open" aria-hidden="true" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="container footer-grid footer-grid--premium">
+          <div className="footer-col footer-brand-col">
+            <Link to="/" className="footer-brand-row" aria-label="NAMETS home">
               <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
-              <h3 className="footer-heading">NAMETS</h3>
-            </div>
-            <p className="footer-about">{t('The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.')}</p>
+              <span>
+                <h3 className="footer-heading">NAMETS</h3>
+                <small>National Association of Muslim Engineering &amp; Technology Students</small>
+              </span>
+            </Link>
             <div className="footer-socials">
               <a href="mailto:nametsabu@gmail.com" aria-label="Email NAMETS"><i className="fas fa-envelope"></i></a>
               <a href="https://www.nametsabu.com.ng" target="_blank" rel="noreferrer" aria-label="Official NAMETS website"><i className="fas fa-globe"></i></a>
               <a href="https://www.google.com/maps/search/Ahmadu+Bello+University+Zaria" target="_blank" rel="noreferrer" aria-label="Find ABU Zaria on the map"><i className="fas fa-map-marker-alt"></i></a>
               <Link to="/guide" aria-label="Student guide"><i className="fas fa-book-open"></i></Link>
             </div>
+            <div className="footer-lang"><LanguageMenu variant="footer" /></div>
           </div>
           <div className="footer-col">
             <h3 className="footer-heading">{t('Explore')}</h3>
@@ -834,8 +864,6 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/gallery">{t('Gallery')}</Link></li>
               <li><Link to="/mosque">{t('Mosque')}</Link></li>
               <li><Link to="/prayer-times">{t('Prayer Times')}</Link></li>
-              <li><Link to="/business">{t('Business')}</Link></li>
-              <li><Link to="/lostfound">{t('Lost & Found')}</Link></li>
             </ul>
           </div>
           <div className="footer-col">
@@ -845,7 +873,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/islam/quran">Qur’an</Link></li>
               <li><Link to="/islam/hadith">{t('Hadith')}</Link></li>
               <li><Link to="/islam/studyhub">{t('Study Hub')}</Link></li>
-              <li><Link to="/islam/miracles">{t('Miracles of the Quran')}</Link></li>
+              <li><Link to="/islam/learn">{t('Learning Paths')}</Link></li>
               <li><Link to="/islam/duas">{t('Duas & Dhikr')}</Link></li>
               <li><Link to="/islam/prophets">{t('The Prophets')}</Link></li>
             </ul>
@@ -858,10 +886,12 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/academics/islamiyya">{t('Islamiyya')}</Link></li>
               <li><Link to="/academics/cbt">CBT</Link></li>
               <li><Link to="/academics/library">{t('Library')}</Link></li>
-              <li><Link to="/islam/learn">{t('Learning Paths')}</Link></li>
+              <li><Link to="/business">{t('Business')}</Link></li>
+              <li><Link to="/lostfound">{t('Lost & Found')}</Link></li>
+              <li><Link to="/support">{t('ICT Support')}</Link></li>
             </ul>
           </div>
-          <div className="footer-col">
+          <div className="footer-col footer-contact-col">
             <h3 className="footer-heading">{t('Account')}</h3>
             <ul>
               <li><Link to="/login">{t('Sign In')}</Link></li>
@@ -869,29 +899,25 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/dashboard">{t('My Dashboard')}</Link></li>
               <li><Link to="/profile">{t('Complete Profile')}</Link></li>
               <li><Link to="/guide">{t('Student Guide')}</Link></li>
-              <li><Link to="/support">{t('ICT Support')}</Link></li>
             </ul>
-          </div>
-          <div className="footer-col">
-            <h3 className="footer-heading">{t('Contact')}</h3>
+            <h3 className="footer-heading footer-heading--contact">{t('Contact')}</h3>
             <p>Faculty of Engineering, Main Campus<br />Ahmadu Bello University, Zaria</p>
             <p>
               <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a><br />
-              <a href="mailto:namets.notifications@gmail.com">namets.notifications@gmail.com</a>
+              <Link to="/contact">All contacts &amp; social media →</Link>
             </p>
-            <p><Link to="/contact">All contacts &amp; social media →</Link></p>
           </div>
         </div>
+
         <div className="footer-bottom">
           <div className="container footer-bottom-inner">
             <p>&copy; {new Date().getFullYear()} NAMETS. {t('All rights reserved.')}</p>
+            <p className="footer-motto">“{t('Technology for Creative Islamic Life')}”</p>
             <p className="footer-legal">
               <Link to="/terms">{t('Terms of Service')}</Link>
               <span aria-hidden="true">·</span>
               <Link to="/privacy">{t('Privacy Policy')}</Link>
             </p>
-            <p className="footer-motto">“{t('Technology for Creative Islamic Life')}”</p>
-            <div className="footer-lang"><LanguageMenu variant="footer" /></div>
           </div>
         </div>
       </footer>

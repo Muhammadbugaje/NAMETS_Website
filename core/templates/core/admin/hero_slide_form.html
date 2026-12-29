@@ -230,6 +230,23 @@
     padding-right: 1.85rem;
 }
 .hsf-btn.save:hover { transform: translateY(-3px); box-shadow: 0 12px 30px rgba(15,61,46,0.35); }
+.hsf-motion-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1rem;
+}
+.hsf-motion-grid label { display: block; font-weight: 700; color: #0F3D2E; font-size: .82rem; margin-bottom: .35rem; }
+.hsf-motion-grid input[type="file"] {
+    width: 100%; font-size: .8rem; padding: .65rem .7rem;
+    border: 1.5px dashed #cfdcd5; border-radius: 12px; background: #f8fbf9;
+}
+.hsf-motion-current {
+    display: flex; align-items: center; gap: .6rem; margin-top: .55rem;
+    font-size: .74rem; color: #6b7c73;
+}
+.hsf-motion-current video {
+    width: 84px; height: 48px; object-fit: cover; border-radius: 8px;
+    background: #0F3D2E; border: 1px solid rgba(15,61,46,.12);
+}
 </style>
 {% endblock %}
 
@@ -305,6 +322,49 @@
                            onchange="previewFile(this, 'mobilePreviewImg')">
                 </div>
             </div>
+        </div>
+
+        <!-- MOTION (OPTIONAL) -->
+        <div class="hsf-section">
+            <h2><i class="fas fa-film"></i> Motion clip (optional live photo / short video)</h2>
+            <div class="hsf-hint">
+                <strong>Best web-optimised upload:</strong> MP4 (H.264, yuv420p) or WebM (VP9), <strong>muted with no audio track</strong>,
+                <strong>4–8 second seamless loop</strong>, 24–30 fps.<br>
+                <strong>Desktop:</strong> 16:9 · 1280 × 720 or 1920 × 1080 · max 8 MB &nbsp;·&nbsp;
+                <strong>Mobile:</strong> 4:5 · 720 × 900 or 1080 × 1350 · max 6 MB.<br>
+                Upload <strong>both</strong> desktop and mobile clips (or leave both blank). The images above stay on screen as poster and fallback, and visitors with reduced-motion settings see only the still image.
+            </div>
+            <div class="hsf-motion-grid">
+                <div class="hsf-field">
+                    <label>💻 Desktop motion clip</label>
+                    <input type="file" name="video_desktop" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+                    {% if slide and slide.video_desktop_url %}
+                        <div class="hsf-motion-current">
+                            <video src="{{ slide.video_desktop_url }}" muted loop playsinline preload="metadata"></video>
+                            <span>Current desktop clip</span>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="hsf-field">
+                    <label>📱 Mobile motion clip</label>
+                    <input type="file" name="video_mobile" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov">
+                    {% if slide and slide.video_mobile_url %}
+                        <div class="hsf-motion-current">
+                            <video src="{{ slide.video_mobile_url }}" muted loop playsinline preload="metadata"></video>
+                            <span>Current mobile clip</span>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% if slide and slide.has_video %}
+            <label class="hsf-check" style="margin-top:.75rem;">
+                <input type="checkbox" name="remove_video" value="1">
+                <div class="txt">
+                    <strong>Remove motion clips</strong>
+                    <span>Revert this slide to the still image only.</span>
+                </div>
+            </label>
+            {% endif %}
         </div>
 
         <!-- TEXT -->

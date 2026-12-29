@@ -52,7 +52,19 @@ class HeroSlideAdmin(admin.ModelAdmin):
         }),
         ('Images', {
             'fields': ('desktop_image', 'mobile_image'),
-            'description': 'Desktop 16:9 (1920×1080) · Mobile 4:5 (1080×1350). WebP recommended.',
+            'description': (
+                'Fallback/poster stills. Desktop 16:9 (1920×1080) · Mobile 4:5 '
+                '(1080×1350). WebP or JPEG recommended.'),
+        }),
+        ('Motion clip (optional live photo / short video)', {
+            'fields': ('video_desktop', 'video_mobile'),
+            'classes': ('collapse',),
+            'description': (
+                'Best web-optimised upload: MP4 (H.264, yuv420p) or WebM (VP9), '
+                'muted with no audio track, 4–8 second loop, 24–30 fps, Desktop '
+                '1280×720 or 1920×1080 (≤ 8 MB), Mobile 720×900 or 1080×1350 '
+                '(≤ 6 MB). Upload both variants; the images above stay visible '
+                'as the poster and fallback.'),
         }),
         ('Primary Button (optional)', {
             'fields': ('primary_button_text', 'primary_button_url'),

@@ -2,6 +2,8 @@
 EXCO-facing admin views for Hero Slide management.
 Lives in `core` because that's where the model lives.
 """
+import os
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import render, redirect, get_object_or_404
@@ -86,11 +88,45 @@ def hero_slide_form(request, pk=None):
         desktop_file = request.FILES.get('desktop_image')
         mobile_file  = request.FILES.get('mobile_image')
 
+        # ---- optional motion clips (live photo style) ----
+        video_desktop_file = request.FILES.get('video_desktop')
+        video_mobile_file  = request.FILES.get('video_mobile')
+        remove_video = bool(request.POST.get('remove_video'))
+        has_existing_video = bool(slide and (slide.video_desktop or slide.video_mobile))
+        has_video_after = (not remove_video) and bool(
+            video_desktop_file or video_mobile_file or has_existing_video)
+        future_desktop = video_desktop_file or (
+            slide.video_desktop if (slide and not remove_video) else None)
+        future_mobile = video_mobile_file or (
+            slide.video_mobile if (slide and not remove_video) else None)
+
         if slide is None:
             if not desktop_file:
                 errors.append("Desktop image is required.")
             if not mobile_file:
                 errors.append("Mobile image is required.")
+
+        if bool(video_desktop_file) ^ bool(video_mobile_file) and not remove_video:
+            errors.append(
+                "Motion video: upload both a desktop and a mobile clip, or leave both blank.")
+        if has_video_after and bool(future_desktop) != bool(future_mobile):
+            errors.append(
+                "Motion video: upload both a desktop and a mobile clip, or leave both blank.")
+        for file_obj, label, limit_mb in (
+            (video_desktop_file, "Desktop video", 8),
+            (video_mobile_file, "Mobile video", 6),
+        ):
+            if not file_obj:
+                continue
+            ext = os.path.splitext(file_obj.name or '')[1].lower()
+            if ext not in ('.mp4', '.webm', '.mov'):
+                errors.append(
+                    f"{label}: use MP4 (H.264), WebM or MOV — got “{ext or 'unknown'}”.")
+            if getattr(file_obj, 'size', 0) > limit_mb * 1024 * 1024:
+                errors.append(
+                    f"{label}: keep the clip under {limit_mb} MB "
+                    f"(uploaded {file_obj.size / (1024 * 1024):.1f} MB). "
+                    "Compress it to a muted 4–8 second loop.")
 
         if errors:
             for e in errors:
@@ -131,6 +167,31 @@ def hero_slide_form(request, pk=None):
                         pass
                 slide.mobile_image = mobile_file
 
+            # ---- motion clips (only replace when a new file was uploaded) ----
+            if remove_video:
+                for field_name in ('video_desktop', 'video_mobile'):
+                    old = getattr(slide, field_name)
+                    if old:
+                        try:
+                            old.delete(save=False)
+                        except Exception:
+                            pass
+                    setattr(slide, field_name, '')
+            else:
+                for field_name, new_file in (
+                    ('video_desktop', video_desktop_file),
+                    ('video_mobile', video_mobile_file),
+                ):
+                    if not new_file:
+                        continue
+                    old = getattr(slide, field_name)
+                    if old:
+                        try:
+                            old.delete(save=False)
+                        except Exception:
+                            pass
+                    setattr(slide, field_name, new_file)
+
             slide.save()
 
             messages.success(request, f"✅ Hero slide “{slide.title or f'#{slide.pk}'}” saved.")
@@ -153,7 +214,8 @@ def hero_slide_delete(request, pk):
     label = slide.title or f"slide #{slide.pk}"
 
     # Clean up files
-    for field in (slide.desktop_image, slide.mobile_image):
+    for field in (slide.desktop_image, slide.mobile_image,
+                  slide.video_desktop, slide.video_mobile):
         try:
             if field:
                 field.delete(save=False)

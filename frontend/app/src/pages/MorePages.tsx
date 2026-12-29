@@ -15,52 +15,25 @@ import {
 const Err = ({ error }: { error: string }) => error ? <p className="text-danger">{error}</p> : null
 
 export function Business() {
-  const { user } = useAuth()
   const [query, setQuery] = useState('')
   const { data, error } = useCachedData<BusinessPayload>('business', apiBusiness)
   const q = query.trim().toLowerCase()
   const matchQ = (t: string, d: string) => !q || `${t} ${d}`.toLowerCase().includes(q)
   const shopItems = (data?.shop_items ?? []).filter((x) => matchQ(x.name, x.description))
   const bookings = (data?.bookings ?? []).filter((b) => matchQ(b.title, b.description || ''))
-  const trackHref = user ? '/dashboard' : '/business/lookup/'
   const services: { icon: string; tone: string; title: string; desc: string; cta: string; href: string }[] = [
     { icon: '🛒', tone: 'green', title: 'Shop', desc: 'Browse merchandise, stationery, books, lab coats and more — pay online and collect at your convenience.', cta: 'Visit Shop', href: '#featured-shop' },
     { icon: '🎁', tone: 'teal', title: 'Free Claims', desc: 'Claim free items on a first-come basis. Reserve yours now and pick it up from any collection center.', cta: 'Claim Free Items', href: '/business/free-claims' },
     { icon: '🎟️', tone: 'purple', title: 'Bookings & Tickets', desc: 'Reserve your spot for events, workshops, and travel slots. Get a QR-code ticket for entry.', cta: 'Browse Bookings', href: '/business/bookings' },
     { icon: '📄', tone: 'blue', title: 'Forms & Registration', desc: 'Purchase access to registration forms for Islamiyyah, workshops, and other NAMETS programs.', cta: 'View Forms', href: '/business/forms' },
     { icon: '🤲', tone: 'orange', title: 'Donate', desc: 'Support NAMETS programs and campaigns. View verified bank accounts and contribute securely.', cta: 'Donate Now', href: '/donations' },
-    { icon: '🔍', tone: 'gold', title: 'Track Your Order', desc: 'Enter your code or contact info to check the status of any order, claim, booking, or form purchase.', cta: 'Track Now', href: trackHref },
   ]
   return (<>
     <div className="landing-page">
-      <div className="landing-hero">
-        <span className="hero-badge">NAMETS Business &amp; Services</span>
-        <h1>Everything NAMETS Offers,<br />In One Place</h1>
-        <p>
-          Browse our shop, claim free items, book events and workshops, purchase
-          registration forms, support our mission — and track all your orders
-          with a single code.
-        </p>
-        <div className="hero-actions">
-          <a href="#featured-shop" className="hero-btn hero-btn-primary">
-            <i className="fas fa-shopping-bag"></i> Browse Shop
-          </a>
-          {user ? (
-            <Link to="/dashboard" className="hero-btn hero-btn-outline">
-              <i className="fas fa-search"></i> Track Your Order
-            </Link>
-          ) : (
-            <a href="/business/lookup/" className="hero-btn hero-btn-outline">
-              <i className="fas fa-search"></i> Track Your Order
-            </a>
-          )}
-        </div>
-      </div>
-
-      <h2 className="section-title">🧭 Explore Our Services</h2>
+      <h2 className="section-title" id="explore-services">🧭 Explore Our Services</h2>
       <div className="services-grid">
         {services.map((svc) => (
-          svc.href.startsWith('#') || svc.href.startsWith('/business/lookup') ? (
+          svc.href.startsWith('#') ? (
             <a key={svc.title} href={svc.href} className="service-card">
               <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
               <div className="svc-title">{svc.title}</div>
@@ -76,6 +49,24 @@ export function Business() {
             </Link>
           )
         ))}
+      </div>
+
+      <div className="landing-hero">
+        <span className="hero-badge">NAMETS Business &amp; Services</span>
+        <h1>Explore business NAMETS</h1>
+        <p>
+          Browse our shop, claim free items, book events and workshops, purchase
+          registration forms and support our mission — everything NAMETS offers,
+          in one place.
+        </p>
+        <div className="hero-actions">
+          <a href="#featured-shop" className="hero-btn hero-btn-primary">
+            <i className="fas fa-shopping-bag"></i> Browse Shop
+          </a>
+          <Link to="/donations" className="hero-btn hero-btn-outline">
+            <i className="fas fa-hand-holding-heart"></i> Donate
+          </Link>
+        </div>
       </div>
 
       <Err error={error} />
@@ -137,18 +128,6 @@ export function Business() {
           <EmptyState icon="🎟️" title={q ? 'No bookings match your search' : 'No bookings available right now'}
                       message={q ? 'Try a different search term.' : 'Event tickets and travel slots will appear here once they are published.'} />
         )}
-
-        <div className="cta-banner">
-          <div className="cta-text">
-            <h3>Already placed an order?</h3>
-            <p>Track it instantly with your code or contact details.</p>
-          </div>
-          {user ? (
-            <Link to="/dashboard" className="cta-btn"><i className="fas fa-search"></i> Track My Order</Link>
-          ) : (
-            <a href="/business/lookup/" className="cta-btn"><i className="fas fa-search"></i> Track My Order</a>
-          )}
-        </div>
       </>)}
     </div>
   </>)
