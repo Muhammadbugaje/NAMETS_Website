@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.db.models import Q
 from django.core.paginator import Paginator
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.http import HttpResponse, JsonResponse
 from django.urls import reverse
 from django.contrib.auth import get_user_model
@@ -256,15 +257,119 @@ def magazine_detail(request, slug):
 # ANNOUNCEMENT ADMIN
 # ============================================================
 
+def _announcement_is_ajax(request):
+    return (request.headers.get('x-requested-with') == 'XMLHttpRequest'
+            or request.POST.get('format') == 'json')
+
+
+def _announcement_post_ids(request):
+    raw = request.POST.getlist('ids')
+    if len(raw) == 1 and ',' in raw[0]:
+        raw = raw[0].split(',')
+    ids = set()
+    for value in raw:
+        for part in str(value).split(','):
+            part = part.strip()
+            if part.isdigit():
+                ids.add(int(part))
+    return sorted(ids)
+
+
+def _announcement_list_action(request):
+    """Handle AJAX/regular POST actions from the announcement listing."""
+    ajax = _announcement_is_ajax(request)
+    action = request.POST.get('action', '')
+    user = request.user
+
+    def fail(message, status=400):
+        if ajax:
+            return JsonResponse({'ok': False, 'error': message}, status=status)
+        messages.error(request, message)
+        return redirect('communications:announcement_admin_list')
+
+    def succeed(payload, message):
+        if ajax:
+            return JsonResponse({'ok': True, 'message': message, **payload})
+        messages.success(request, message)
+        return redirect('communications:announcement_admin_list')
+
+    if action == 'toggle':
+        if not user.has_perm('communications.change_announcement'):
+            return fail("You don't have permission to change announcements.", 403)
+        raw_id = str(request.POST.get('id', '')).strip()
+        announcement = Announcement.objects.filter(pk=raw_id).first() if raw_id.isdigit() else None
+        if announcement is None:
+            return fail('Announcement not found.', 404)
+        raw_value = str(request.POST.get('is_active', '')).strip().lower()
+        if raw_value in ('true', '1', 'yes', 'on'):
+            new_value = True
+        elif raw_value in ('false', '0', 'no', 'off'):
+            new_value = False
+        else:
+            new_value = not announcement.is_active
+        if announcement.is_active != new_value:
+            announcement.is_active = new_value
+            announcement.save(update_fields=['is_active', 'updated_at'])
+        return succeed(
+            {'id': announcement.pk, 'is_active': announcement.is_active},
+            f"{'✅' if announcement.is_active else '🙈'} Announcement '{announcement.title}' is now {'active' if announcement.is_active else 'hidden'}.",
+        )
+
+    if action == 'bulk':
+        bulk_action = request.POST.get('bulk_action', '')
+        ids = _announcement_post_ids(request)
+        if not ids:
+            return fail('Select at least one announcement first.')
+        qs = Announcement.objects.filter(pk__in=ids)
+        if bulk_action in ('activate', 'deactivate'):
+            if not user.has_perm('communications.change_announcement'):
+                return fail("You don't have permission to change announcements.", 403)
+            new_value = bulk_action == 'activate'
+            updated = list(qs.values_list('pk', flat=True))
+            if updated:
+                Announcement.objects.filter(pk__in=updated).update(
+                    is_active=new_value, updated_at=timezone.now())
+            verb = 'activated' if new_value else 'hidden'
+            noun = 'announcement' if len(updated) == 1 else 'announcements'
+            return succeed(
+                {'action': bulk_action, 'ids': updated, 'is_active': new_value},
+                f"{'✅' if new_value else '🙈'} {len(updated)} {noun} {verb}.",
+            )
+        if bulk_action == 'delete':
+            if not user.has_perm('communications.delete_announcement'):
+                return fail("You don't have permission to delete announcements.", 403)
+            deleted = []
+            for announcement in qs:
+                deleted.append(announcement.pk)
+                announcement.delete()
+            noun = 'announcement' if len(deleted) == 1 else 'announcements'
+            return succeed(
+                {'action': 'delete', 'ids': deleted},
+                f"🗑️ {len(deleted)} {noun} deleted.",
+            )
+        return fail('Unknown bulk action.')
+
+    return fail('Unknown action.')
+
+
 @login_required
 def announcement_admin_list(request):
     if not request.user.has_perm('communications.view_announcement'):
-        messages.error(request, "You don't have permission to view announcements.")
+        message = "You don't have permission to view announcements."
+        if _announcement_is_ajax(request):
+            return JsonResponse({'ok': False, 'error': message}, status=403)
+        messages.error(request, message)
         return redirect('dashboards:dashboard')
 
-    query = request.GET.get('q', '')
+    if request.method == 'POST' and request.POST.get('action'):
+        return _announcement_list_action(request)
+
+    query = request.GET.get('q', '').strip()
     category_filter = request.GET.get('category', '')
     status_filter = request.GET.get('status', '')
+    active_filter = request.GET.get('active', '')
+    date_from = request.GET.get('date_from', '').strip()
+    date_to = request.GET.get('date_to', '').strip()
 
     announcements = (Announcement.objects.select_related('created_by')
                      .prefetch_related('links')
@@ -277,6 +382,18 @@ def announcement_admin_list(request):
 
     if category_filter:
         announcements = announcements.filter(category=category_filter)
+
+    if active_filter == 'active':
+        announcements = announcements.filter(is_active=True)
+    elif active_filter == 'inactive':
+        announcements = announcements.filter(is_active=False)
+
+    parsed_from = parse_date(date_from) if date_from else None
+    parsed_to = parse_date(date_to) if date_to else None
+    if parsed_from:
+        announcements = announcements.filter(publish_at__date__gte=parsed_from)
+    if parsed_to:
+        announcements = announcements.filter(publish_at__date__lte=parsed_to)
 
     if status_filter == 'published':
         announcements = announcements.filter(
@@ -292,13 +409,26 @@ def announcement_admin_list(request):
     page = request.GET.get('page')
     announcements_page = paginator.get_page(page)
 
+    params = request.GET.copy()
+    params.pop('page', None)
+    filter_query = params.urlencode()
+
     categories = Announcement.CATEGORY_CHOICES
+    has_filters = any([query, category_filter, status_filter, active_filter, date_from, date_to])
 
     return render(request, 'communications/admin/announcement_list.html', {
         'announcements': announcements_page,
+        'page_obj': announcements_page,
+        'is_paginated': announcements_page.has_other_pages(),
+        'total_count': paginator.count,
         'query': query,
         'category_filter': category_filter,
         'status_filter': status_filter,
+        'active_filter': active_filter,
+        'date_from': date_from,
+        'date_to': date_to,
+        'filter_query': filter_query,
+        'has_filters': has_filters,
         'categories': categories,
     })
 
@@ -370,16 +500,29 @@ def announcement_edit(request, slug):
 @login_required
 def announcement_delete(request, slug):
     announcement = get_object_or_404(Announcement, slug=slug)
+    ajax = _announcement_is_ajax(request)
 
     if not request.user.has_perm('communications.delete_announcement'):
-        messages.error(request, "You don't have permission to delete this announcement.")
+        message = "You don't have permission to delete this announcement."
+        if ajax:
+            return JsonResponse({'ok': False, 'error': message}, status=403)
+        messages.error(request, message)
         return redirect('communications:announcement_admin_list')
 
     if request.method == 'POST':
         title = announcement.title
+        pk = announcement.pk
         announcement.delete()
+        if ajax:
+            return JsonResponse({
+                'ok': True, 'id': pk, 'slug': slug, 'title': title,
+                'message': f"Announcement '{title}' deleted.",
+            })
         messages.success(request, f"🗑️ Announcement '{title}' deleted successfully!")
         return redirect('communications:announcement_admin_list')
+
+    if ajax:
+        return JsonResponse({'ok': False, 'error': 'POST required.'}, status=405)
 
     return render(request, 'communications/admin/announcement_confirm_delete.html', {
         'announcement': announcement,

@@ -60,6 +60,7 @@
 
 
   <link rel="stylesheet" href="{% static 'css/impersonation.css' %}">
+  <link rel="stylesheet" href="{% static 'css/theme-reveal.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% if request.is_impersonating %}impersonating{% endif %}">
@@ -309,6 +310,7 @@
   <script src="{% static 'js/islamic_widgets.js' %}"></script>
   <script src="{% static 'js/prayer_topbar.js' %}"></script>
   <script src="{% static 'js/impersonation.js' %}"></script>
+  <script src="{% static 'js/theme-reveal.js' %}"></script>
   {% block extra_js %}{% endblock %}
 <script>
 (function () {
@@ -322,15 +324,20 @@
     });
   }
   document.querySelectorAll('.dj-theme-btn').forEach(function (b) {
-    b.addEventListener('click', function () {
+    b.addEventListener('click', function (e) {
       var next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      try {
-        var p = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
-        p.theme = next;
-        localStorage.setItem('namets.prefs', JSON.stringify(p));
-      } catch (e) {}
-      syncThemeIcons();
+      var apply = function () {
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+          var p = JSON.parse(localStorage.getItem('namets.prefs') || '{}');
+          p.theme = next;
+          localStorage.setItem('namets.prefs', JSON.stringify(p));
+        } catch (err) {}
+        syncThemeIcons();
+      };
+      if (window.NAMETSThemeReveal && window.NAMETSThemeReveal.run) {
+        window.NAMETSThemeReveal.run({ event: e, element: b, to: next, apply: apply });
+      } else { apply(); }
     });
   });
   syncThemeIcons();

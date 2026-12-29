@@ -47,24 +47,37 @@ function placementLevel(perLevel: Record<number, { correct: number; total: numbe
   return found ? best : 1
 }
 
-function ProgressRing({ pct, accent, size = 62 }: { pct: number; accent: string; size?: number }) {
-  const radius = size / 2 - 6
+function ProgressRing({ pct, accent, size = 84 }: { pct: number; accent: string; size?: number }) {
+  // Geometry lives in the SVG viewBox (100 × 100) so the ring always fills the
+  // box at any rendered size — the percentage label sits centered on top.
+  const radius = 42
   const circumference = 2 * Math.PI * radius
+  const clamped = Math.max(0, Math.min(100, pct))
   return (
-    <div className="sh-ring" style={{ ['--ring' as string]: accent }} aria-label={`${pct}% complete`}>
-      <svg viewBox="0 0 100 100" style={{ width: size, height: size }}>
+    <div
+      className="sh-ring"
+      style={{
+        ['--ring' as string]: accent,
+        ['--ring-size' as string]: `${size}px`,
+        width: size,
+        height: size,
+      }}
+      role="img"
+      aria-label={`${clamped}% complete`}
+    >
+      <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle className="sh-ring-track" cx="50" cy="50" r={radius} />
         <motion.circle
           className="sh-ring-fill"
           cx="50" cy="50" r={radius}
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
-          whileInView={{ strokeDashoffset: circumference - (pct / 100) * circumference }}
+          whileInView={{ strokeDashoffset: circumference - (clamped / 100) * circumference }}
           viewport={{ once: true, margin: '-40px' }}
           transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
         />
       </svg>
-      <span className="sh-ring-label"><b>{pct}%</b><small>done</small></span>
+      <span className="sh-ring-label"><b>{clamped}%</b></span>
     </div>
   )
 }
@@ -401,7 +414,7 @@ Every claim is labelled Qur'an, hadith or tradition.`
                     <h3>{meta.name}</h3>
                     <p className="sh-level-blurb">{meta.blurb}</p>
                   </div>
-                  <ProgressRing pct={pct} accent={meta.accent} size={66} />
+                  <ProgressRing pct={pct} accent={meta.accent} size={82} />
                 </div>
               </header>
 

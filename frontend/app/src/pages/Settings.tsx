@@ -12,6 +12,7 @@ import {
 import {
   ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
 } from '../lib/prefs'
+import { runThemeReveal } from '../lib/themeReveal'
 
 const LABELS: Record<string, string> = {
   profile: 'My Profile', subscription: 'Subscription', notifications: 'Notifications',
@@ -209,9 +210,20 @@ export default function Settings() {
     })
   }, [user])
 
-  function preview(next: Partial<UiPrefs>) {
+  function preview(next: Partial<UiPrefs>, event?: React.MouseEvent<HTMLButtonElement>) {
     uiTouched.current = true
     const merged = { ...ui, ...next }
+    const themeChanged = Boolean(next.theme && next.theme !== ui.theme && event)
+    if (themeChanged && event) {
+      const resolved: 'light' | 'dark' = merged.theme === 'auto'
+        ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        : merged.theme === 'dark' ? 'dark' : 'light'
+      runThemeReveal({
+        event, element: event.currentTarget, to: resolved,
+        apply: () => { setUi(merged); applyUiPrefs(merged) },
+      })
+      return
+    }
     setUi(merged)
     applyUiPrefs(merged)
   }
@@ -250,7 +262,7 @@ export default function Settings() {
                 {THEMES.map((t) => (
                   <button key={t.value}
                           className={`choice-card${ui.theme === t.value ? ' active' : ''}`}
-                          onClick={() => preview({ theme: t.value })}>
+                          onClick={(e) => preview({ theme: t.value }, e)}>
                     <strong>{t.label}</strong>
                     <span>{t.hint}</span>
                   </button>

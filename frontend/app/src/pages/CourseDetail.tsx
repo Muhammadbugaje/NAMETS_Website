@@ -52,7 +52,7 @@ export default function CourseDetail() {
   if (!c) return <p>Loading…</p>
 
   return (
-    <>
+    <div className="detail-page detail-enter">
       <div className="acad-hero">
         <div className="acad-hero-inner">
           <div className="acad-hero-badge">📘 Course</div>
@@ -61,7 +61,7 @@ export default function CourseDetail() {
         </div>
       </div>
 
-      <div className="acad-body">
+      <div className="acad-body detail-body">
         <div className="glass-card card-reveal enroll-cta">
           <div className="card-body enroll-cta-body">
             <div className="enroll-cta-text">
@@ -147,12 +147,12 @@ export default function CourseDetail() {
           </div>
         )}
 
-        <div className="btn-row mt-md">
+        <div className="btn-row mt-md detail-actions detail-stagger">
           <Link to={backTo} className="btn btn-secondary">← Back to Courses</Link>
           <Link to={`/academics/courses/${c.slug}/evaluate`} className="btn btn-secondary">⭐ Evaluate tutor</Link>
           <Link to="/dashboard" className="btn btn-secondary">My Dashboard</Link>
         </div>
       </div>
-    </>
+    </div>
   )
 }

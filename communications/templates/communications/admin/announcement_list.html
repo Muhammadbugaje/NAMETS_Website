@@ -4,405 +4,255 @@
 {% block title %}Announcements · NAMETS EXCO{% endblock %}
 
 {% block extra_css %}
-<style>
-/* ===== HEADER ===== */
-.announcement-header {
-    background: linear-gradient(135deg, #0F3D2E 0%, #1a5a44 100%);
-    border-radius: 24px;
-    padding: 1.75rem 2rem;
-    margin-bottom: 1.5rem;
-    position: relative;
-    overflow: hidden;
-    box-shadow: 0 8px 32px rgba(15,61,46,0.2);
-}
-.announcement-header-glow {
-    position: absolute;
-    top: -40%;
-    right: -10%;
-    width: 300px;
-    height: 300px;
-    background: radial-gradient(circle, rgba(200,169,81,0.18) 0%, transparent 70%);
-    pointer-events: none;
-}
-.announcement-header-content {
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 1.25rem;
-}
-.announcement-eyebrow {
-    display: inline-block;
-    font-size: 0.7rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: #C8A951;
-    background: rgba(200,169,81,0.15);
-    padding: 0.2rem 0.8rem;
-    border-radius: 20px;
-    margin-bottom: 0.5rem;
-}
-.announcement-header-text h1 {
-    font-size: 1.6rem;
-    font-weight: 700;
-    color: #fff;
-    margin: 0 0 0.3rem;
-}
-.announcement-header-text p {
-    color: rgba(255,255,255,0.7);
-    font-size: 0.88rem;
-    margin: 0;
-}
-.announcement-header-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-wrap: wrap;
-}
-.announcement-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.65rem 1.4rem;
-    border-radius: 50px;
-    font-weight: 600;
-    font-size: 0.85rem;
-    text-decoration: none;
-    transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
-    white-space: nowrap;
-    border: none;
-    cursor: pointer;
-}
-.announcement-btn-primary {
-    background: rgba(255,255,255,0.12);
-    color: #fff;
-    border: 1px solid rgba(255,255,255,0.25);
-    backdrop-filter: blur(8px);
-}
-.announcement-btn-primary:hover { background: rgba(255,255,255,0.2); color: #fff; transform: translateY(-2px); }
-
-/* ===== FILTERS ===== */
-.announcement-filters {
-    background: var(--card-bg);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--card-border);
-    border-radius: var(--radius-md);
-    padding: 1rem 1.5rem;
-    margin-bottom: 1.5rem;
-}
-.filter-form {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    align-items: center;
-}
-.filter-form input, .filter-form select {
-    padding: 0.5rem 1rem;
-    border: 1px solid #d0d9d6;
-    border-radius: 8px;
-    background: var(--card-bg);
-    flex: 1;
-    min-width: 140px;
-}
-.filter-form .btn {
-    background: var(--primary);
-    color: #fff;
-    border: none;
-    padding: 0.5rem 1.2rem;
-    border-radius: 8px;
-    cursor: pointer;
-}
-.filter-form .clear {
-    color: var(--text-muted);
-    text-decoration: none;
-    font-size: 0.9rem;
-}
-.filter-form .clear:hover { color: var(--text-primary); }
-
-/* ===== ANNOUNCEMENT CARDS ===== */
-.announcement-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-}
-.announcement-card {
-    background: var(--card-bg);
-    backdrop-filter: blur(10px);
-    border: 1px solid var(--card-border);
-    border-radius: var(--radius-md);
-    padding: 0.75rem 1rem;
-    transition: var(--transition);
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    cursor: pointer;
-}
-.announcement-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-md);
-    border-color: var(--gold);
-}
-.announcement-card.pinned {
-    border-left: 4px solid var(--gold);
-}
-.announcement-card .card-thumb {
-    width: 80px;
-    height: 80px;
-    border-radius: 8px;
-    overflow: hidden;
-    flex-shrink: 0;
-    background: #f0f4f2;
-}
-.announcement-card .card-thumb img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-.announcement-card .card-thumb .no-image {
-    width: 100%;
-    height: 100%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 2rem;
-    color: #c0c8c5;
-}
-.announcement-card .card-body {
-    flex: 1;
-    min-width: 0;
-}
-.announcement-card .card-body .title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin: 0 0 0.2rem;
-}
-.announcement-card .card-body .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem 0.8rem;
-    font-size: 0.75rem;
-    color: var(--text-muted);
-    margin: 0.2rem 0 0.3rem;
-}
-.announcement-card .card-body .meta .badge {
-    display: inline-block;
-    padding: 0.1rem 0.5rem;
-    border-radius: 20px;
-    font-size: 0.65rem;
-    font-weight: 600;
-}
-.badge.gold { background: #f5e9c8; color: #8a6a1a; }
-.badge.green { background: #e8f2ec; color: #1a3c2e; }
-.badge.red { background: #fdecea; color: #9b2c2c; }
-.badge.blue { background: #e6f0fb; color: #185fa5; }
-.announcement-card .card-body .preview {
-    font-size: 0.85rem;
-    color: var(--text-secondary);
-    margin: 0.2rem 0 0;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-.announcement-card .card-actions {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    flex-shrink: 0;
-}
-.announcement-card .card-actions .btn-sm {
-    padding: 0.3rem 0.8rem;
-    border-radius: 20px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-decoration: none;
-    border: none;
-    cursor: pointer;
-    transition: var(--transition);
-}
-.btn-sm-primary { background: var(--primary); color: #fff; }
-.btn-sm-primary:hover { background: var(--primary-dark); }
-.btn-sm-gold { background: var(--gold); color: var(--text-primary); }
-.btn-sm-gold:hover { background: var(--gold-dark); }
-.btn-sm-danger { background: #fdecea; color: #9b2c2c; }
-.btn-sm-danger:hover { background: #fce4e0; }
-.btn-sm-outline { background: transparent; border: 1px solid #d0d9d6; color: var(--text-secondary); }
-.btn-sm-outline:hover { border-color: var(--gold); color: var(--gold); }
-
-/* ===== PAGINATION ===== */
-.pagination { margin-top: 1.5rem; text-align: center; }
-.pagination .step-links a {
-    color: var(--gold);
-    text-decoration: none;
-    margin: 0 0.3rem;
-    padding: 0.2rem 0.6rem;
-    border-radius: 4px;
-}
-.pagination .step-links a:hover { background: var(--gold); color: #fff; }
-.pagination .current { font-weight: 600; color: var(--text-primary); margin: 0 0.5rem; }
-.empty { text-align: center; color: var(--text-muted); padding: 3rem 2rem; }
-.empty .empty-icon { font-size: 4rem; display: block; margin-bottom: 0.5rem; }
-
-/* ===== RESPONSIVE ===== */
-@media (max-width: 768px) {
-    .announcement-header { padding: 1.4rem 1.25rem; border-radius: 18px; }
-    .announcement-header-content { flex-direction: column; align-items: stretch; }
-    .announcement-header-text h1 { font-size: 1.35rem; }
-    .announcement-header-actions { flex-direction: column; }
-    .announcement-btn { width: 100%; justify-content: center; padding: 0.75rem 1rem; }
-    .filter-form { flex-direction: column; align-items: stretch; }
-    .announcement-card { flex-wrap: wrap; }
-    .announcement-card .card-actions { width: 100%; justify-content: flex-start; }
-}
-</style>
+<link rel="stylesheet" href="{% static 'css/exco-listings.css' %}">
 {% endblock %}
 
 {% block dash_content %}
+<div class="xl-page"
+     data-xl-list
+     data-xl-unit="announcement"
+     data-active-filter="{{ active_filter }}">
 
-<!-- ===== HEADER ===== -->
-<div class="announcement-header">
-    <div class="announcement-header-glow" aria-hidden="true"></div>
-    <div class="announcement-header-content">
-        <div class="announcement-header-text">
-            <span class="announcement-eyebrow">Communications</span>
-            <h1>📢 Announcements</h1>
-            <p>Manage announcements for the NAMETS community.</p>
-        </div>
-        <div class="announcement-header-actions">
-            {% if perms.communications.add_announcement %}
-            <a href="{% url 'communications:announcement_create' %}" class="announcement-btn announcement-btn-primary">
-                <i class="fas fa-plus-circle"></i> New Announcement
-            </a>
-            {% endif %}
-        </div>
-    </div>
-</div>
-
-<!-- ===== FILTERS ===== -->
-<div class="announcement-filters">
-    <form method="get" class="filter-form">
-        <input type="text" name="q" placeholder="Search announcements..." value="{{ query }}">
-        <select name="category">
-            <option value="">All Categories</option>
-            {% for value, label in categories %}
-            <option value="{{ value }}" {% if category_filter == value %}selected{% endif %}>
-                {{ label }}
-            </option>
-            {% endfor %}
-        </select>
-        <select name="status">
-            <option value="">All Status</option>
-            <option value="published" {% if status_filter == 'published' %}selected{% endif %}>Published</option>
-            <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Draft</option>
-            <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Expired</option>
-        </select>
-        <button type="submit" class="btn"><i class="fas fa-search"></i></button>
-        {% if query or category_filter or status_filter %}
-        <a href="{% url 'communications:announcement_admin_list' %}" class="clear">Clear</a>
-        {% endif %}
-    </form>
-</div>
-
-<!-- ===== ANNOUNCEMENTS ===== -->
-<div class="announcement-grid">
-    {% for announcement in announcements %}
-    <div class="announcement-card {% if announcement.is_pinned %}pinned{% endif %}"
-         onclick="window.location.href='{% url 'communications:announcement_edit' announcement.slug %}'">
-        <!-- Thumbnail -->
-        <div class="card-thumb">
-            {% if announcement.image %}
-                <img src="{{ announcement.image.url }}" alt="{{ announcement.title }}">
-            {% else %}
-                <div class="no-image">📄</div>
-            {% endif %}
-        </div>
-        <!-- Body -->
-        <div class="card-body">
-            <div class="title">
-                {% if announcement.is_pinned %}📌 {% endif %}
-                {{ announcement.title }}
+    <!-- ===== HEADER ===== -->
+    <header class="xl-hero">
+        <div class="xl-hero-content">
+            <div>
+                <span class="xl-eyebrow"><i class="fas fa-bullhorn"></i> Communications</span>
+                <h1>Announcements</h1>
+                <p>Create, schedule, hide, and manage notices for the NAMETS community.</p>
             </div>
-            <div class="meta">
-                <span><i class="far fa-calendar-alt"></i> {{ announcement.publish_at|date:"M d, Y" }}</span>
-                {% if announcement.is_pinned %}
-                <span class="badge gold">📌 Pinned</span>
-                {% endif %}
-                {% if announcement.is_expired %}
-                <span class="badge red">⏰ Expired</span>
-                {% elif announcement.publish_at > timezone.now %}
-                <span class="badge blue">📝 Draft</span>
-                {% else %}
-                <span class="badge green">✅ Published</span>
-                {% endif %}
-                <span><i class="far fa-tag"></i> {{ announcement.get_category_display }}</span>
-                {% if announcement.created_by %}
-                    <span><i class="far fa-user"></i> {{ announcement.created_by.get_full_name|default:announcement.created_by.username }}</span>
-                {% else %}
-                    <span><i class="far fa-user"></i> <em style="color:#8a9b95;">Unknown</em></span>
-                {% endif %}
-            </div>
-            <div class="preview">
-                {{ announcement.content|striptags|truncatechars:120 }}
-            </div>
-            <!-- Links indicator -->
-            {% if announcement.links.exists %}
-            <div style="display: flex; gap: 0.4rem; margin-top: 0.3rem; flex-wrap: wrap;">
-                {% for link in announcement.links.all|slice:":3" %}
-                <span style="display: inline-block; font-size: 0.6rem; background: rgba(200,169,81,0.12); color: #8a6a1a; padding: 0.1rem 0.4rem; border-radius: 4px;">
-                    <i class="fas {{ link.get_icon }}"></i> {{ link.get_link_type_display }}
+            <div class="xl-hero-actions">
+                <span class="xl-count-chip" data-xl-count data-total="{{ total_count }}">
+                    <i class="fas fa-layer-group"></i>
+                    <strong>{{ total_count }}</strong>
+                    <span data-xl-count-label>result{{ total_count|pluralize }}</span>
                 </span>
-                {% endfor %}
-                {% if announcement.links.count > 3 %}
-                <span style="font-size: 0.6rem; color: var(--text-muted);">+{{ announcement.links.count|add:"-3" }} more</span>
+                {% if perms.communications.add_announcement %}
+                <a href="{% url 'communications:announcement_create' %}" class="xl-btn xl-btn--hero">
+                    <i class="fas fa-plus"></i> New Announcement
+                </a>
                 {% endif %}
             </div>
+        </div>
+    </header>
+
+    <!-- ===== FILTERS ===== -->
+    <section class="xl-filter-card" aria-label="Filter announcements">
+        <form method="get" class="xl-filter-form">
+            <label class="xl-field xl-field--search">
+                <span>Search</span>
+                <span class="xl-input-wrap">
+                    <i class="fas fa-magnifying-glass"></i>
+                    <input type="text" name="q" placeholder="Search title or content…" value="{{ query }}">
+                </span>
+            </label>
+            <label class="xl-field">
+                <span>Category</span>
+                <select name="category">
+                    <option value="">All categories</option>
+                    {% for value, label in categories %}
+                    <option value="{{ value }}" {% if category_filter == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label class="xl-field">
+                <span>Status</span>
+                <select name="status">
+                    <option value="">Any status</option>
+                    <option value="published" {% if status_filter == 'published' %}selected{% endif %}>Published</option>
+                    <option value="draft" {% if status_filter == 'draft' %}selected{% endif %}>Scheduled</option>
+                    <option value="expired" {% if status_filter == 'expired' %}selected{% endif %}>Expired</option>
+                </select>
+            </label>
+            <label class="xl-field">
+                <span>Visibility</span>
+                <select name="active">
+                    <option value="">All visibility</option>
+                    <option value="active" {% if active_filter == 'active' %}selected{% endif %}>Active</option>
+                    <option value="inactive" {% if active_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+                </select>
+            </label>
+            <label class="xl-field">
+                <span>From</span>
+                <input type="date" name="date_from" value="{{ date_from }}">
+            </label>
+            <label class="xl-field">
+                <span>To</span>
+                <input type="date" name="date_to" value="{{ date_to }}">
+            </label>
+            <div class="xl-filter-actions">
+                <button type="submit" class="xl-btn xl-btn--primary">
+                    <i class="fas fa-filter"></i> Apply
+                </button>
+                {% if has_filters %}
+                <a href="{% url 'communications:announcement_admin_list' %}" class="xl-btn xl-btn--ghost" title="Reset filters">
+                    <i class="fas fa-rotate-left"></i> Reset
+                </a>
+                {% endif %}
+            </div>
+        </form>
+    </section>
+
+    <!-- ===== TOOLBAR / BULK ===== -->
+    {% if perms.communications.change_announcement or perms.communications.delete_announcement %}
+    <div class="xl-toolbar">
+        <label class="xl-select-all">
+            <input type="checkbox" class="xl-check" data-xl-select-all aria-label="Select all announcements on this page">
+            Select all on page
+        </label>
+        <form class="xl-bulk-bar" data-xl-bulk-form>
+            <span class="xl-bulk-count" data-xl-bulk-count><strong>0</strong> selected</span>
+            <select data-xl-bulk-action aria-label="Bulk action">
+                <option value="">Bulk action…</option>
+                {% if perms.communications.change_announcement %}
+                <option value="activate">Activate selected</option>
+                <option value="deactivate">Deactivate selected</option>
+                {% endif %}
+                {% if perms.communications.delete_announcement %}
+                <option value="delete">Delete selected</option>
+                {% endif %}
+            </select>
+            <button type="submit" class="xl-btn xl-btn--primary" data-xl-bulk-apply disabled>
+                <i class="fas fa-bolt"></i> Apply
+            </button>
+        </form>
+    </div>
+    {% endif %}
+
+    <!-- ===== ANNOUNCEMENTS ===== -->
+    <div class="xl-list" data-xl-items>
+        {% for announcement in announcements %}
+        <article class="xl-card{% if not announcement.is_active %} is-inactive{% endif %}{% if announcement.is_pinned %} is-pinned{% endif %}"
+                 data-xl-card
+                 data-id="{{ announcement.pk }}"
+                 data-active="{{ announcement.is_active|yesno:'true,false' }}"
+                 data-edit-url="{% if perms.communications.change_announcement %}{% url 'communications:announcement_edit' announcement.slug %}{% else %}{% url 'communications:announcement_detail' announcement.slug %}{% endif %}">
+            {% if perms.communications.change_announcement or perms.communications.delete_announcement %}
+            <label class="xl-card-check" title="Select announcement">
+                <input type="checkbox" class="xl-check" data-xl-check value="{{ announcement.pk }}" aria-label="Select {{ announcement.title }}">
+            </label>
             {% endif %}
 
-        </div>
-        <!-- Actions -->
-        <div class="card-actions">
-            <!-- Preview button -->
-            <a href="{% url 'communications:announcement_detail' announcement.slug %}" target="_blank" class="btn-sm btn-sm-outline" onclick="event.stopPropagation();">
-                <i class="fas fa-eye"></i>
+            <div class="xl-card-media" aria-hidden="true">
+                {% if announcement.image %}
+                <img src="{{ announcement.image.url }}" alt="" loading="lazy">
+                {% else %}
+                <i class="fas fa-bullhorn"></i>
+                {% endif %}
+            </div>
+
+            <div class="xl-card-main">
+                <h3 class="xl-card-title">
+                    <a href="{% if perms.communications.change_announcement %}{% url 'communications:announcement_edit' announcement.slug %}{% else %}{% url 'communications:announcement_detail' announcement.slug %}{% endif %}">
+                        {{ announcement.title }}
+                    </a>
+                </h3>
+                <div class="xl-meta">
+                    <span><i class="far fa-calendar-alt"></i> {{ announcement.publish_at|date:"M j, Y · g:i A" }}</span>
+                    <span><i class="far fa-tag"></i> {{ announcement.get_category_display }}</span>
+                    {% if announcement.created_by %}
+                    <span><i class="far fa-user"></i> {{ announcement.created_by.get_full_name|default:announcement.created_by.username }}</span>
+                    {% else %}
+                    <span><i class="far fa-user"></i> Unknown</span>
+                    {% endif %}
+                    {% if announcement.is_pinned %}
+                    <span class="xl-badge xl-badge--gold"><i class="fas fa-thumbtack"></i> Pinned</span>
+                    {% endif %}
+                    {% if announcement.is_expired %}
+                    <span class="xl-badge xl-badge--red"><i class="far fa-clock"></i> Expired</span>
+                    {% elif announcement.is_scheduled %}
+                    <span class="xl-badge xl-badge--blue"><i class="far fa-clock"></i> Scheduled</span>
+                    {% else %}
+                    <span class="xl-badge xl-badge--green"><i class="fas fa-circle-check"></i> Published</span>
+                    {% endif %}
+                    <span class="xl-badge xl-badge--muted xl-hidden-flag">Hidden from site</span>
+                </div>
+                {% if announcement.content %}
+                <p class="xl-preview">{{ announcement.content|striptags|truncatechars:140 }}</p>
+                {% endif %}
+                {% if announcement.links.exists %}
+                <div class="xl-links-row">
+                    {% for link in announcement.links.all|slice:":3" %}
+                    <span class="xl-link-chip"><i class="fas {{ link.get_icon }}"></i> {{ link.get_link_type_display }}</span>
+                    {% endfor %}
+                    {% if announcement.links.count > 3 %}
+                    <span class="xl-link-chip">+{{ announcement.links.count|add:"-3" }} more</span>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="xl-card-side">
+                {% if perms.communications.change_announcement %}
+                <label class="xl-switch" title="Toggle public visibility">
+                    <input type="checkbox" data-xl-toggle role="switch"
+                           {% if announcement.is_active %}checked{% endif %}
+                           aria-label="Public visibility for {{ announcement.title }}">
+                    <span class="xl-switch-track"><span class="xl-switch-thumb"></span></span>
+                    <span class="xl-switch-label">{% if announcement.is_active %}Active{% else %}Inactive{% endif %}</span>
+                </label>
+                {% else %}
+                <span class="xl-badge {% if announcement.is_active %}xl-badge--green{% else %}xl-badge--muted{% endif %}">
+                    {% if announcement.is_active %}Active{% else %}Inactive{% endif %}
+                </span>
+                {% endif %}
+                <div class="xl-card-actions">
+                    <a href="{% url 'communications:announcement_detail' announcement.slug %}" target="_blank" rel="noopener"
+                       class="xl-icon-btn" title="Preview on site" aria-label="Preview {{ announcement.title }}">
+                        <i class="fas fa-eye"></i>
+                    </a>
+                    {% if perms.communications.change_announcement %}
+                    <a href="{% url 'communications:announcement_edit' announcement.slug %}"
+                       class="xl-icon-btn xl-icon-btn--edit" title="Edit" aria-label="Edit {{ announcement.title }}">
+                        <i class="fas fa-pen"></i>
+                    </a>
+                    {% endif %}
+                    {% if perms.communications.delete_announcement %}
+                    <button type="button" class="xl-icon-btn xl-icon-btn--delete"
+                            data-xl-delete
+                            data-delete-url="{% url 'communications:announcement_delete' announcement.slug %}"
+                            data-title="{{ announcement.title }}"
+                            title="Delete" aria-label="Delete {{ announcement.title }}">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                    {% endif %}
+                </div>
+            </div>
+        </article>
+        {% endfor %}
+
+        <div class="xl-empty" data-xl-empty {% if page_obj.paginator.count %}hidden{% endif %}>
+            <span class="xl-empty-icon" aria-hidden="true">📭</span>
+            {% if has_filters %}
+            <h3>No announcements match these filters</h3>
+            <p>Try adjusting the date range, category, or visibility.</p>
+            <a href="{% url 'communications:announcement_admin_list' %}" class="xl-btn xl-btn--soft" style="margin-top:.5rem">
+                <i class="fas fa-rotate-left"></i> Clear filters
             </a>
-            {% if perms.communications.change_announcement %}
-            <a href="{% url 'communications:announcement_edit' announcement.slug %}" class="btn-sm btn-sm-gold" onclick="event.stopPropagation();">
-                <i class="fas fa-edit"></i>
-            </a>
-            {% endif %}
-            {% if perms.communications.delete_announcement %}
-            <a href="{% url 'communications:announcement_delete' announcement.slug %}" class="btn-sm btn-sm-danger" onclick="event.stopPropagation();">
-                <i class="fas fa-trash"></i>
-            </a>
+            {% else %}
+            <h3>No announcements yet</h3>
+            <p>Create your first announcement to reach the NAMETS community.</p>
             {% endif %}
         </div>
     </div>
-    {% empty %}
-    <div class="empty">
-        <span class="empty-icon">📭</span>
-        <h3>No announcements found</h3>
-        <p>Try adjusting your search or filters.</p>
-    </div>
-    {% endfor %}
-</div>
 
-<!-- ===== PAGINATION ===== -->
-{% if announcements.has_other_pages %}
-<div class="pagination">
-    <span class="step-links">
-        {% if announcements.has_previous %}
-        <a href="?page=1{% if query %}&q={{ query }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">&laquo; first</a>
-        <a href="?page={{ announcements.previous_page_number }}{% if query %}&q={{ query }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">previous</a>
+    <!-- ===== PAGINATION ===== -->
+    {% if is_paginated %}
+    <nav class="xl-pagination" aria-label="Announcements pagination">
+        {% if page_obj.has_previous %}
+        <a href="?page=1{% if filter_query %}&{{ filter_query }}{% endif %}" aria-label="First page">&laquo;</a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">Previous</a>
         {% endif %}
-        <span class="current">Page {{ announcements.number }} of {{ announcements.paginator.num_pages }}</span>
-        {% if announcements.has_next %}
-        <a href="?page={{ announcements.next_page_number }}{% if query %}&q={{ query }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">next</a>
-        <a href="?page={{ announcements.paginator.num_pages }}{% if query %}&q={{ query }}{% endif %}{% if category_filter %}&category={{ category_filter }}{% endif %}">last &raquo;</a>
+        <span class="xl-page-current">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a href="?page={{ page_obj.next_page_number }}{% if filter_query %}&{{ filter_query }}{% endif %}">Next</a>
+        <a href="?page={{ page_obj.paginator.num_pages }}{% if filter_query %}&{{ filter_query }}{% endif %}" aria-label="Last page">&raquo;</a>
         {% endif %}
-    </span>
+    </nav>
+    {% endif %}
 </div>
-{% endif %}
+{% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'js/exco-listings.js' %}"></script>
 {% endblock %}

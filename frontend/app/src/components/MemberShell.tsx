@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { apiDashboard, apiSaveSettings, DashboardPayload } from '../lib/api'
 import { useCachedData, userCacheKey } from '../lib/cache'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
+import { runThemeReveal } from '../lib/themeReveal'
 
 type ShellLink = {
   to: string
@@ -66,12 +67,15 @@ function ThemeButton() {
     obs.observe(root, { attributes: true, attributeFilter: ['data-theme'] })
     return () => obs.disconnect()
   }, [])
-  function toggle() {
-    const next = dark ? 'light' : 'dark'
-    let stored: Partial<UiPrefs> = {}
-    try { stored = JSON.parse(localStorage.getItem('namets.prefs') || '{}') } catch { /* noop */ }
-    applyUiPrefs({ ...stored, theme: next as UiPrefs['theme'] })
-    if (user) apiSaveSettings(undefined, { theme: next as UiPrefs['theme'] }).catch(() => {})
+  function toggle(event: React.MouseEvent<HTMLButtonElement>) {
+    const nextTheme: 'light' | 'dark' = dark ? 'light' : 'dark'
+    const apply = () => {
+      let stored: Partial<UiPrefs> = {}
+      try { stored = JSON.parse(localStorage.getItem('namets.prefs') || '{}') } catch { /* noop */ }
+      applyUiPrefs({ ...stored, theme: nextTheme })
+      if (user) apiSaveSettings(undefined, { theme: nextTheme }).catch(() => {})
+    }
+    runThemeReveal({ event, element: event.currentTarget, to: nextTheme, apply })
   }
   return (
     <button type="button" className="ps-theme-btn" onClick={toggle}
@@ -308,26 +312,28 @@ export default function MemberShell({ title, name, email, legacyDashboard = fals
           {groups.map((group) => (
             <div key={group.label} className="ps-side-group">
               <span className="ps-side-group-label">{group.label}</span>
-              {group.links.map((l) => {
-                const active = isActiveLink(pathname, l)
-                if (l.external) {
+              <div className="ps-side-links">
+                {group.links.map((l) => {
+                  const active = isActiveLink(pathname, l)
+                  if (l.external) {
+                    return (
+                      <a key={l.to} href={l.to} className="ps-side-link" onClick={() => setDrawer(false)}>
+                        <i className={l.icon} aria-hidden="true" />
+                        <span>{l.label}</span>
+                      </a>
+                    )
+                  }
                   return (
-                    <a key={l.to} href={l.to} className="ps-side-link" onClick={() => setDrawer(false)}>
+                    <Link key={l.to} to={l.to}
+                          className={`ps-side-link${active ? ' active' : ''}`}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => setDrawer(false)}>
                       <i className={l.icon} aria-hidden="true" />
                       <span>{l.label}</span>
-                    </a>
+                    </Link>
                   )
-                }
-                return (
-                  <Link key={l.to} to={l.to}
-                        className={`ps-side-link${active ? ' active' : ''}`}
-                        aria-current={active ? 'page' : undefined}
-                        onClick={() => setDrawer(false)}>
-                    <i className={l.icon} aria-hidden="true" />
-                    <span>{l.label}</span>
-                  </Link>
-                )
-              })}
+                })}
+              </div>
             </div>
           ))}
           {user && (
@@ -345,12 +351,6 @@ export default function MemberShell({ title, name, email, legacyDashboard = fals
 
       <div className="ps-view">
         <header className="ps-topbar">
-          <button ref={toggleRef} type="button" className="ps-menu-btn"
-                  aria-label={drawer ? 'Close menu' : 'Open menu'}
-                  aria-controls="ps-sidebar" aria-expanded={drawer}
-                  onClick={() => setDrawer((v) => !v)}>
-            <span className="ps-menu-bars" aria-hidden="true"><span /><span /><span /></span>
-          </button>
           <Link to="/" className="ps-topbar-brand" aria-label="NAMETS home">
             <span className="brand-logo has-dark">
               <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
@@ -371,6 +371,12 @@ export default function MemberShell({ title, name, email, legacyDashboard = fals
             )}
             <ThemeButton />
           </div>
+          <button ref={toggleRef} type="button" className={`ps-menu-btn${drawer ? ' is-open' : ''}`}
+                  aria-label={drawer ? 'Close menu' : 'Open menu'}
+                  aria-controls="ps-sidebar" aria-expanded={drawer}
+                  onClick={() => setDrawer((v) => !v)}>
+            <span className="ps-menu-bars" aria-hidden="true"><span /><span /><span /></span>
+          </button>
         </header>
 
         <main className="ps-main">{children}</main>

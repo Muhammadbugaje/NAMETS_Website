@@ -47,6 +47,10 @@ class Announcement(models.Model):
             return True
         return False
 
+    @property
+    def is_scheduled(self):
+        return bool(self.publish_at and self.publish_at > timezone.now())
+
 
 class Link(models.Model):
     LINK_TYPES = [

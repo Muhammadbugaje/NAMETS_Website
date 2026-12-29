@@ -31,9 +31,9 @@ export default function EventDetail() {
     </div>
   )
   return (
-    <div className="event-detail-page">
+    <div className="event-detail-page detail-page detail-enter">
       {overlay ? (<>
-        <section className="detail-hero overlay">
+        <section className="detail-hero overlay detail-stagger">
           <img src={e.image} alt={e.title} className="hero-image" />
           <div className="hero-overlay"></div>
           <div className="hero-content">
@@ -55,18 +55,18 @@ export default function EventDetail() {
             </div>
           </div>
         </section>
-        <article className="glass-card card-reveal">
+        <article className="glass-card card-reveal detail-body">
           <div className="card-body">
             <div className="content-text" dangerouslySetInnerHTML={{ __html: e.description }} />
           </div>
         </article>
       </>) : (<>
-        <div className="page-header">
+        <div className="page-header detail-hero-head">
           {e.category && <span className="badge">{e.category}</span>}
           <h1 className="page-title">{e.title}</h1>
           <div className="title-underline"></div>
         </div>
-        <article className="glass-card card-reveal">
+        <article className="glass-card card-reveal detail-body">
           <div className="card-body event-detail-split">
             {e.image && (
               <div className="event-detail-media">
@@ -80,7 +80,7 @@ export default function EventDetail() {
           </div>
         </article>
       </>)}
-      <div className="detail-actions">
+      <div className="detail-actions detail-stagger">
         <Link to={backTo} className="btn btn-secondary">← Back to Events</Link>
         <ShareButton title={e.title} text={`NAMETS event: ${e.title}`} />
       </div>

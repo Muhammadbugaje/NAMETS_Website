@@ -317,90 +317,117 @@ export default function Profile() {
               </h3>
               <p className="card-desc" style={{ marginBottom: 0 }}>{p.email}</p>
             </div>
-            <div className="profile-pct">
-              <div style={{ fontSize: 22, fontWeight: 700 }}>{pct}%</div>
-              <div style={{ fontSize: 12, opacity: 0.7 }}>complete</div>
+            <div className="profile-pct" role="img" aria-label={`Profile ${pct}% complete`}>
+              <div className="profile-pct-ring">
+                <svg viewBox="0 0 64 64" aria-hidden="true">
+                  <circle cx="32" cy="32" r="26" className="pct-track" />
+                  <circle cx="32" cy="32" r="26" className="pct-fill"
+                          strokeDasharray={(2 * Math.PI * 26).toFixed(2)}
+                          strokeDashoffset={(2 * Math.PI * 26 * (1 - pct / 100)).toFixed(2)} />
+                </svg>
+                <b>{pct}%</b>
+              </div>
+              <span className="profile-pct-label">complete</span>
             </div>
           </div>
-          <div
-            aria-label={`Profile ${pct}% complete`}
-            style={{ height: 6, borderRadius: 99, background: 'rgba(127,127,127,.2)', margin: '12px 0 4px' }}
-          >
-            <div style={{
-              width: `${pct}%`, height: '100%', borderRadius: 99,
-              background: 'var(--accent, #0f766e)', transition: 'width .4s ease',
-            }} />
+          <div className="profile-progress-track" role="progressbar"
+               aria-label="Profile completeness" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+            <div className="profile-progress-fill" style={{ width: `${pct}%` }} />
           </div>
 
-          <form onSubmit={submit} style={{ display: 'grid', gap: 12, marginTop: 18 }}>
-            <h4 className="profile-section-title"><i className="fas fa-user" aria-hidden="true" /> Personal details</h4>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>First name
-                <input id="pf-first_name" value={form.first_name || ''} onChange={set('first_name')} required />
-              </label>
-              <label>Middle name
-                <input id="pf-middle_name" value={form.middle_name || ''} onChange={set('middle_name')} />
-              </label>
-              <label>Last name
-                <input id="pf-last_name" value={form.last_name || ''} onChange={set('last_name')} required />
-              </label>
-            </div>
+          <form onSubmit={submit} className="pf-form">
+            <section className="pf-section" aria-labelledby="pf-sec-personal">
+              <h4 id="pf-sec-personal" className="profile-section-title">
+                <i className="fas fa-user" aria-hidden="true" /> Personal details
+              </h4>
+              <div className="pf-grid pf-grid--three">
+                <label className="pf-field">
+                  <span className="pf-label">First name</span>
+                  <input id="pf-first_name" autoComplete="given-name"
+                         value={form.first_name || ''} onChange={set('first_name')} required />
+                </label>
+                <label className="pf-field">
+                  <span className="pf-label">Middle name</span>
+                  <input id="pf-middle_name" autoComplete="additional-name"
+                         value={form.middle_name || ''} onChange={set('middle_name')} />
+                </label>
+                <label className="pf-field">
+                  <span className="pf-label">Last name</span>
+                  <input id="pf-last_name" autoComplete="family-name"
+                         value={form.last_name || ''} onChange={set('last_name')} required />
+                </label>
+              </div>
+            </section>
 
-            <h4 className="profile-section-title"><i className="fas fa-graduation-cap" aria-hidden="true" /> Study details</h4>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>Department
-                <select id="pf-department"
-                  value={form.department_id ?? ''}
-                  onChange={(e) => setForm((f) => ({
-                    ...f, department_id: e.target.value ? Number(e.target.value) : null,
-                  }))}
-                >
-                  <option value="">Choose department…</option>
-                  {data.departments.map((d) => (
-                    <option key={d.id} value={d.id}>{d.name} ({d.code})</option>
-                  ))}
-                </select>
-              </label>
-              <label>Level
-                <select id="pf-level" value={form.level || ''} onChange={set('level')}>
-                  <option value="">Choose level…</option>
-                  {data.levels.map((l) => <option key={l} value={l}>{l}</option>)}
-                </select>
-              </label>
-              <label>Gender
-                <select id="pf-gender" value={form.gender || ''} onChange={set('gender')}>
-                  <option value="">Choose…</option>
-                  {data.genders.map((g) => (
-                    <option key={g.value} value={g.value}>{g.label}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
+            <section className="pf-section" aria-labelledby="pf-sec-study">
+              <h4 id="pf-sec-study" className="profile-section-title">
+                <i className="fas fa-graduation-cap" aria-hidden="true" /> Study details
+              </h4>
+              <div className="pf-grid pf-grid--three">
+                <label className="pf-field pf-field--wide">
+                  <span className="pf-label">Department</span>
+                  <select id="pf-department"
+                    value={form.department_id ?? ''}
+                    onChange={(e) => setForm((f) => ({
+                      ...f, department_id: e.target.value ? Number(e.target.value) : null,
+                    }))}
+                  >
+                    <option value="">Choose department…</option>
+                    {data.departments.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name} ({d.code})</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="pf-field">
+                  <span className="pf-label">Level</span>
+                  <select id="pf-level" value={form.level || ''} onChange={set('level')}>
+                    <option value="">Choose level…</option>
+                    {data.levels.map((l) => <option key={l} value={l}>{l}</option>)}
+                  </select>
+                </label>
+                <label className="pf-field">
+                  <span className="pf-label">Gender</span>
+                  <select id="pf-gender" value={form.gender || ''} onChange={set('gender')}>
+                    <option value="">Choose…</option>
+                    {data.genders.map((g) => (
+                      <option key={g.value} value={g.value}>{g.label}</option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </section>
 
-            <h4 className="profile-section-title"><i className="fas fa-phone" aria-hidden="true" /> Contact</h4>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-              <label>Matric / registration number
-                <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
-                       placeholder="e.g. CPE/22/001" />
+            <section className="pf-section" aria-labelledby="pf-sec-contact">
+              <h4 id="pf-sec-contact" className="profile-section-title">
+                <i className="fas fa-phone" aria-hidden="true" /> Contact
+              </h4>
+              <div className="pf-grid pf-grid--two">
+                <label className="pf-field">
+                  <span className="pf-label">Matric / registration number</span>
+                  <input id="pf-matric_number" value={form.matric_number || ''} onChange={set('matric_number')}
+                         placeholder="e.g. CPE/22/001" autoComplete="off" />
+                </label>
+                <label className="pf-field">
+                  <span className="pf-label">Phone number</span>
+                  <input id="pf-phone_number" value={form.phone_number || ''} onChange={set('phone_number')}
+                         placeholder="+234 801 234 5678" inputMode="tel" autoComplete="tel" />
+                </label>
+              </div>
+              <label className="pf-field pf-field--full">
+                <span className="pf-label">Address</span>
+                <textarea id="pf-address" rows={3} value={form.address || ''} onChange={set('address')}
+                          placeholder="House / street / city, state" autoComplete="street-address" />
               </label>
-              <label>Phone number
-                <input id="pf-phone_number" value={form.phone_number || ''} onChange={set('phone_number')}
-                       placeholder="+234 801 234 5678" inputMode="tel" />
-              </label>
-            </div>
-
-            <label>Address
-              <textarea id="pf-address" rows={2} value={form.address || ''} onChange={set('address')} />
-            </label>
+            </section>
 
             <div className="profile-save-bar">
               <button type="submit" className="btn btn-primary" disabled={saving}>
-                {saving ? 'Saving…' : 'Save profile'}
+                <i className="fas fa-floppy-disk" aria-hidden="true" /> {saving ? 'Saving…' : 'Save profile'}
               </button>
-              <Link to="/dashboard" className="btn btn-link">Back to dashboard</Link>
+              <Link to="/dashboard" className="btn btn-secondary">Back to dashboard</Link>
+              {message && <p className="profile-save-note" role="status">{message}</p>}
+              {error && <p className="error" role="alert">{error}</p>}
             </div>
-            {message && <p className="subscription-note">{message}</p>}
-            {error && <p className="error">{error}</p>}
           </form>
         </div>
       </div>
@@ -420,14 +447,15 @@ export default function Profile() {
       {!p.complete && (
         <div className="glass-card card-reveal checklist-card">
           <div className="card-body checklist-body">
-            <svg className="checklist-ring" width="72" height="72" viewBox="0 0 72 72" role="img"
-                 aria-label={`Profile ${pct}% complete`}>
-              <circle cx="36" cy="36" r="30" className="ring-track" />
-              <circle cx="36" cy="36" r="30" className="ring-fill"
-                      strokeDasharray={`${(2 * Math.PI * 30).toFixed(1)}`}
-                      strokeDashoffset={`${(2 * Math.PI * 30 * (1 - pct / 100)).toFixed(1)}`} />
-              <text x="36" y="41" textAnchor="middle" className="ring-text">{pct}%</text>
-            </svg>
+            <div className="checklist-ring" role="img" aria-label={`Profile ${pct}% complete`}>
+              <svg viewBox="0 0 72 72" aria-hidden="true">
+                <circle cx="36" cy="36" r="30" className="ring-track" />
+                <circle cx="36" cy="36" r="30" className="ring-fill"
+                        strokeDasharray={`${(2 * Math.PI * 30).toFixed(1)}`}
+                        strokeDashoffset={`${(2 * Math.PI * 30 * (1 - pct / 100)).toFixed(1)}`} />
+              </svg>
+              <span className="checklist-ring-value">{pct}%</span>
+            </div>
             <div className="checklist-main">
               <h3 className="card-title" style={{ marginTop: 0 }}>Complete your profile</h3>
               <p className="card-desc" style={{ marginTop: 0 }}>

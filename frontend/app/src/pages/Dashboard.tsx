@@ -360,13 +360,13 @@ function DashboardContent() {
 
           <div className="dash-hero-side">
             <div className="dash-progress-ring" role="img" aria-label={`${p.profile_completion}% profile complete`}>
-              <svg className="kpi-ring" viewBox="0 0 120 120" aria-hidden="true">
-                <circle className="kpi-ring-track" cx="60" cy="60" r="52" />
-                <circle className="kpi-ring-value" cx="60" cy="60" r="52"
-                        strokeDasharray={326.7}
-                        strokeDashoffset={326.7 * (1 - p.profile_completion / 100)} />
+              <svg className="dash-progress-svg" viewBox="0 0 120 120" aria-hidden="true">
+                <circle className="dash-progress-track" cx="60" cy="60" r="50" />
+                <circle className="dash-progress-fill" cx="60" cy="60" r="50"
+                        strokeDasharray={2 * Math.PI * 50}
+                        strokeDashoffset={2 * Math.PI * 50 * (1 - p.profile_completion / 100)} />
               </svg>
-              <div className="kpi-ring-text">{p.profile_completion}%</div>
+              <span className="dash-progress-value">{p.profile_completion}%</span>
             </div>
             <div className="dash-progress-copy">
               <strong>{p.profile_completion}% complete</strong>

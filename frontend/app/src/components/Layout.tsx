@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import gsap from 'gsap'
 import { Link, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { cancelSmoothScroll, recallScroll, rememberScroll, restoreScroll } from '../lib/scrollMemory'
 import { useAuth } from '../lib/auth'
@@ -10,6 +11,7 @@ import {
   apiWorkspaceProfile, SettingsPayload, WorkspaceProfile,
 } from '../lib/api'
 import { applyUiPrefs, UiPrefs } from '../lib/prefs'
+import { runThemeReveal } from '../lib/themeReveal'
 import { I18nProvider, LANGUAGES, LangCode, useI18n } from '../lib/i18n'
 import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
@@ -37,15 +39,56 @@ function isMemberRoute(pathname: string): boolean {
 
 /** Replays a soft fade/rise on every route change without remounting the
     page (so in-page state such as Qur'an playback survives navigation). */
+const DETAIL_ROUTE_RE = /^\/(events|announcements|academics\/courses|academics\/exams|gallery|executives|patrons|developers|articles|magazines|islam|mosque)\/[^/]+/
+
 function RouteFade({ children, pathname, variant }: { children: ReactNode; pathname: string; variant?: 'profile' }) {
   const ref = useRef<HTMLDivElement>(null)
+  const isDetail = DETAIL_ROUTE_RE.test(pathname)
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    el.classList.remove('route-fade')
+    el.classList.remove('route-fade', 'gsap-managed', 'route-fade--detail')
     void el.offsetWidth
     el.classList.add('route-fade')
-  }, [pathname])
+    if (isDetail) el.classList.add('route-fade--detail')
+
+    const root = document.documentElement
+    let reduce = false
+    try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { /* noop */ }
+    if (reduce || root.getAttribute('data-motion') === 'off' || root.getAttribute('data-motion') === 'reduced') return
+    // Member shells host a position:fixed drawer; keep their entrance fade-only.
+    if (variant === 'profile') return
+    if (typeof gsap === 'undefined') return
+
+    el.classList.add('gsap-managed')
+    const ctx = gsap.context(() => {
+      gsap.fromTo(el, {
+        opacity: 0, y: isDetail ? 20 : 12, scale: isDetail ? .994 : 1, filter: 'blur(7px)',
+      }, {
+        opacity: 1, y: 0, scale: 1, filter: 'blur(0px)',
+        duration: isDetail ? .66 : .54, ease: 'power3.out',
+        clearProps: 'transform,filter,opacity',
+      })
+      const hero = el.querySelectorAll<HTMLElement>(
+        ':scope > .page-hero, :scope > .page-her, :scope > .hero-carousel, :scope > .page-header, :scope > .acad-hero, :scope > .container > .page-header')
+      if (hero.length) {
+        gsap.fromTo(hero, { opacity: 0, y: 26, scale: .985 }, {
+          opacity: 1, y: 0, scale: 1, duration: .78, ease: 'power3.out',
+          stagger: .07, delay: .04, clearProps: 'transform,opacity',
+        })
+      }
+      if (isDetail) {
+        const head = el.querySelectorAll<HTMLElement>('.detail-hero-head, .page-header, .acad-hero')
+        if (head.length) {
+          gsap.fromTo(head, { opacity: 0, y: 22, filter: 'blur(5px)' }, {
+            opacity: 1, y: 0, filter: 'blur(0px)', duration: .7, ease: 'power3.out',
+            clearProps: 'transform,filter,opacity',
+          })
+        }
+      }
+    }, el)
+    return () => { ctx.revert() }
+  }, [pathname, variant, isDetail])
   const cls = variant === 'profile' ? 'route-fade route-fade--profile' : 'route-fade'
   return <div ref={ref} className={cls}>{children}</div>
 }
@@ -163,12 +206,15 @@ function ThemeToggle({ className = '' }: { className?: string }) {
     return () => obs.disconnect()
   }, [])
 
-  function toggle() {
-    const next = dark ? 'light' : 'dark'
-    let stored: Partial<UiPrefs> = {}
-    try { stored = JSON.parse(localStorage.getItem('namets.prefs') || '{}') } catch { /* noop */ }
-    applyUiPrefs({ ...stored, theme: next as UiPrefs['theme'] })
-    if (user) apiSaveSettings(undefined, { theme: next as UiPrefs['theme'] }).catch(() => {})
+  function toggle(event: React.MouseEvent<HTMLButtonElement>) {
+    const nextTheme: 'light' | 'dark' = dark ? 'light' : 'dark'
+    const apply = () => {
+      let stored: Partial<UiPrefs> = {}
+      try { stored = JSON.parse(localStorage.getItem('namets.prefs') || '{}') } catch { /* noop */ }
+      applyUiPrefs({ ...stored, theme: nextTheme })
+      if (user) apiSaveSettings(undefined, { theme: nextTheme }).catch(() => {})
+    }
+    runThemeReveal({ event, element: event.currentTarget, to: nextTheme, apply })
   }
 
   return (

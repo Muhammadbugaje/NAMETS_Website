@@ -4,6 +4,7 @@ from . import selectors
 from django.http import HttpResponse
 from icalendar import Calendar, Event as ICalEvent
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.shortcuts import render
 from .models import Event, EventCategory
 from . import selectors
@@ -104,16 +105,120 @@ def calendar_ics(request, slug):
 # ADMIN/EXCO VIEWS
 # ============================================================
 
+def _event_is_ajax(request):
+    return (request.headers.get('x-requested-with') == 'XMLHttpRequest'
+            or request.POST.get('format') == 'json')
+
+
+def _event_post_ids(request):
+    raw = request.POST.getlist('ids')
+    if len(raw) == 1 and ',' in raw[0]:
+        raw = raw[0].split(',')
+    ids = set()
+    for value in raw:
+        for part in str(value).split(','):
+            part = part.strip()
+            if part.isdigit():
+                ids.add(int(part))
+    return sorted(ids)
+
+
+def _event_list_action(request):
+    """Handle AJAX/regular POST actions from the event listing."""
+    ajax = _event_is_ajax(request)
+    action = request.POST.get('action', '')
+    user = request.user
+
+    def fail(message, status=400):
+        if ajax:
+            return JsonResponse({'ok': False, 'error': message}, status=status)
+        messages.error(request, message)
+        return redirect('events:event_admin_list')
+
+    def succeed(payload, message):
+        if ajax:
+            return JsonResponse({'ok': True, 'message': message, **payload})
+        messages.success(request, message)
+        return redirect('events:event_admin_list')
+
+    if action == 'toggle':
+        if not user.has_perm('events.change_event'):
+            return fail("You don't have permission to change events.", 403)
+        raw_id = str(request.POST.get('id', '')).strip()
+        event = Event.objects.filter(pk=raw_id).first() if raw_id.isdigit() else None
+        if event is None:
+            return fail('Event not found.', 404)
+        raw_value = str(request.POST.get('is_active', '')).strip().lower()
+        if raw_value in ('true', '1', 'yes', 'on'):
+            new_value = True
+        elif raw_value in ('false', '0', 'no', 'off'):
+            new_value = False
+        else:
+            new_value = not event.is_active
+        if event.is_active != new_value:
+            event.is_active = new_value
+            event.save(update_fields=['is_active', 'updated_at'])
+        return succeed(
+            {'id': event.pk, 'is_active': event.is_active},
+            f"{'✅' if event.is_active else '🙈'} Event '{event.title}' is now {'active' if event.is_active else 'hidden'}.",
+        )
+
+    if action == 'bulk':
+        bulk_action = request.POST.get('bulk_action', '')
+        ids = _event_post_ids(request)
+        if not ids:
+            return fail('Select at least one event first.')
+        qs = Event.objects.filter(pk__in=ids)
+        if bulk_action in ('activate', 'deactivate'):
+            if not user.has_perm('events.change_event'):
+                return fail("You don't have permission to change events.", 403)
+            new_value = bulk_action == 'activate'
+            updated = list(qs.values_list('pk', flat=True))
+            if updated:
+                Event.objects.filter(pk__in=updated).update(
+                    is_active=new_value, updated_at=timezone.now())
+            verb = 'activated' if new_value else 'hidden'
+            noun = 'event' if len(updated) == 1 else 'events'
+            return succeed(
+                {'action': bulk_action, 'ids': updated, 'is_active': new_value},
+                f"{'✅' if new_value else '🙈'} {len(updated)} {noun} {verb}.",
+            )
+        if bulk_action == 'delete':
+            if not user.has_perm('events.delete_event'):
+                return fail("You don't have permission to delete events.", 403)
+            deleted = []
+            for event in qs:
+                deleted.append(event.pk)
+                event.delete()
+            noun = 'event' if len(deleted) == 1 else 'events'
+            return succeed(
+                {'action': 'delete', 'ids': deleted},
+                f"🗑️ {len(deleted)} {noun} deleted.",
+            )
+        return fail('Unknown bulk action.')
+
+    return fail('Unknown action.')
+
+
 @login_required
 def event_admin_list(request):
     """EXCO dashboard — full list with search, filters, pagination."""
     if not request.user.has_perm('events.view_event'):
-        messages.error(request, "You don't have permission to view events.")
+        message = "You don't have permission to view events."
+        if _event_is_ajax(request):
+            return JsonResponse({'ok': False, 'error': message}, status=403)
+        messages.error(request, message)
         return redirect('dashboards:dashboard')
 
-    query = request.GET.get('q', '')
+    if request.method == 'POST' and request.POST.get('action'):
+        return _event_list_action(request)
+
+    query = request.GET.get('q', '').strip()
     category_filter = request.GET.get('category', '')
     status_filter = request.GET.get('status', '')
+    active_filter = request.GET.get('active', '')
+    date_from = request.GET.get('date_from', '').strip()
+    date_to = request.GET.get('date_to', '').strip()
 
     events = (Event.objects.select_related('category')
               .prefetch_related('links')
@@ -129,6 +234,18 @@ def event_admin_list(request):
     if category_filter:
         events = events.filter(category__slug=category_filter)
 
+    if active_filter == 'active':
+        events = events.filter(is_active=True)
+    elif active_filter == 'inactive':
+        events = events.filter(is_active=False)
+
+    parsed_from = parse_date(date_from) if date_from else None
+    parsed_to = parse_date(date_to) if date_to else None
+    if parsed_from:
+        events = events.filter(start_datetime__date__gte=parsed_from)
+    if parsed_to:
+        events = events.filter(start_datetime__date__lte=parsed_to)
+
     if status_filter:
         now = timezone.now()
         if status_filter == 'upcoming':
@@ -142,15 +259,26 @@ def event_admin_list(request):
     page = request.GET.get('page')
     events_page = paginator.get_page(page)
 
+    params = request.GET.copy()
+    params.pop('page', None)
+    filter_query = params.urlencode()
+
     categories = EventCategory.objects.all()
+    has_filters = any([query, category_filter, status_filter, active_filter, date_from, date_to])
 
     return render(request, 'events/admin/event_list.html', {
         'events': events_page,
         'page_obj': events_page,
         'is_paginated': events_page.has_other_pages(),
+        'total_count': paginator.count,
         'query': query,
         'category_filter': category_filter,
         'status_filter': status_filter,
+        'active_filter': active_filter,
+        'date_from': date_from,
+        'date_to': date_to,
+        'filter_query': filter_query,
+        'has_filters': has_filters,
         'categories': categories,
     })
 
@@ -233,21 +361,33 @@ def event_edit(request, slug):
 def event_delete(request, slug):
     """Delete an event with confirmation."""
     event = get_object_or_404(Event, slug=slug)
+    ajax = _event_is_ajax(request)
 
     if not request.user.has_perm('events.delete_event'):
-        messages.error(request, "You don't have permission to delete this event.")
+        message = "You don't have permission to delete this event."
+        if ajax:
+            return JsonResponse({'ok': False, 'error': message}, status=403)
+        messages.error(request, message)
         return redirect('events:event_admin_list')
 
     if request.method == 'POST':
         title = event.title
+        pk = event.pk
         event.delete()
+        if ajax:
+            return JsonResponse({
+                'ok': True, 'id': pk, 'slug': slug, 'title': title,
+                'message': f"Event '{title}' deleted.",
+            })
         messages.success(request, f"🗑️ Event '{title}' deleted successfully!")
         return redirect('events:event_admin_list')
+
+    if ajax:
+        return JsonResponse({'ok': False, 'error': 'POST required.'}, status=405)
 
     return render(request, 'events/admin/event_confirm_delete.html', {
         'event': event,
     })
-
 
 
 @login_required

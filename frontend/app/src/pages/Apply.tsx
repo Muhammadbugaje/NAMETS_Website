@@ -76,54 +76,150 @@ export default function Apply() {
   return (<>
     <PageHero badge="NAMETS Community" title={isTutor ? 'Apply as a Tutor' : 'Apply for Membership'}
               subtitle={isTutor ? data?.tutor_intro : data?.membership_intro} />
-    <div className="glass-card card-reveal" style={{ maxWidth: 680 }}>
-      <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input placeholder="Full name *" required onChange={set('name')} />
-        <input type="email" placeholder="Email *" required onChange={set('email')} />
-        <input placeholder="Phone *" required onChange={set('phone')} />
-        {isTutor ? (<>
-          <input placeholder="Registration number *" required onChange={set('reg_number')} />
-          <input placeholder="Department *" required onChange={set('department')} />
-          <input placeholder="CGPA" onChange={set('cgpa')} />
-          <input placeholder="Strong courses *" required onChange={set('strong_courses')} />
-          <input placeholder="Preferred course to tutor *" required onChange={set('preferred_course')} />
-          <select required onChange={set('comfort_level')} defaultValue="3">
-            {data?.comfort_levels.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <input placeholder="Recommendations *" required onChange={set('recommendations')} />
-          <textarea placeholder="Past tutoring experience" rows={3} onChange={set('past_experience')} />
-          <textarea placeholder="Availability *" rows={2} required onChange={set('availability')} />
-        </>) : (<>
-          <select required onChange={set('gender')} defaultValue="M">
-            {data?.genders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <input placeholder="Registration number" onChange={set('reg_number')} />
-          <input placeholder="Department" onChange={set('department')} />
-          <select required onChange={set('islamic_knowledge')} defaultValue="beginner">
-            {data?.islamic_knowledge.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <select required onChange={set('quran_memorization')} defaultValue="none">
-            {data?.quran_memorization.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <fieldset>
-            <legend>Skills</legend>
-            {data?.skills.map((sk) => (
-              <label key={sk.id} style={{ display: 'inline-block', marginRight: 12 }}>
-                <input type="checkbox" checked={skills.includes(sk.id)}
-                       onChange={(e) => setSkills(e.target.checked
-                         ? [...skills, sk.id] : skills.filter((x) => x !== sk.id))} /> {sk.name}
-              </label>
-            ))}
-          </fieldset>
-          <input placeholder="Other skill" onChange={set('other_skill')} />
-          <textarea placeholder="How do you work with people? *" rows={3} required onChange={set('how_work_with_people')} />
-          <input placeholder="Recommendations *" required onChange={set('recommendations')} />
-        </>)}
-        <button type="submit" className="btn btn-primary" disabled={done}>Submit Application</button>
-        {message && <p className={done ? 'subscription-note' : 'error'}>{message}</p>}
+    <div className="apply-wrap card-reveal">
+      <form className="glass-card apply-card" onSubmit={submit}>
+        <div className="apply-form">
+          <section className="apply-section">
+            <h2 className="apply-section-title"><i className="fa-solid fa-user" aria-hidden="true" /> Personal details</h2>
+            <div className="pf-grid pf-grid--two">
+              <div className="pf-field">
+                <label className="pf-label" htmlFor="ap-name">Full name *</label>
+                <input id="ap-name" required autoComplete="name" placeholder="e.g. Aisha Muhammad" onChange={set('name')} />
+              </div>
+              <div className="pf-field">
+                <label className="pf-label" htmlFor="ap-email">Email *</label>
+                <input id="ap-email" type="email" required autoComplete="email" placeholder="you@example.com" onChange={set('email')} />
+              </div>
+              <div className="pf-field">
+                <label className="pf-label" htmlFor="ap-phone">Phone *</label>
+                <input id="ap-phone" type="tel" required autoComplete="tel" placeholder="0803 000 0000" onChange={set('phone')} />
+              </div>
+              {isTutor ? (
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-reg">Registration number *</label>
+                  <input id="ap-reg" required placeholder="e.g. U15ME1056" onChange={set('reg_number')} />
+                </div>
+              ) : (
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-gender">Gender *</label>
+                  <select id="ap-gender" required onChange={set('gender')} defaultValue="M">
+                    {data?.genders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </div>
+              )}
+              <div className="pf-field">
+                <label className="pf-label" htmlFor="ap-dept">Department{isTutor ? ' *' : ''}</label>
+                <input id="ap-dept" required={isTutor} placeholder="e.g. Mechanical Engineering" onChange={set('department')} />
+              </div>
+              {isTutor ? (
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-cgpa">CGPA</label>
+                  <input id="ap-cgpa" inputMode="decimal" placeholder="e.g. 4.20" onChange={set('cgpa')} />
+                </div>
+              ) : (
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-reg">Registration number</label>
+                  <input id="ap-reg" placeholder="e.g. U15ME1056" onChange={set('reg_number')} />
+                </div>
+              )}
+            </div>
+          </section>
+
+          {isTutor ? (
+            <section className="apply-section">
+              <h2 className="apply-section-title"><i className="fa-solid fa-chalkboard-user" aria-hidden="true" /> Tutoring details</h2>
+              <div className="pf-grid pf-grid--two">
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-strong">Strong courses *</label>
+                  <input id="ap-strong" required placeholder="e.g. MTH101, ENG201" onChange={set('strong_courses')} />
+                </div>
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-pref">Preferred course to tutor *</label>
+                  <input id="ap-pref" required placeholder="e.g. MTH101" onChange={set('preferred_course')} />
+                </div>
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-comfort">Comfort level *</label>
+                  <select id="ap-comfort" required onChange={set('comfort_level')} defaultValue="3">
+                    {data?.comfort_levels.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </div>
+                <div className="pf-field">
+                  <label className="pf-label" htmlFor="ap-avail">Availability *</label>
+                  <input id="ap-avail" required placeholder="e.g. Weekdays after 4pm" onChange={set('availability')} />
+                </div>
+                <div className="pf-field pf-field--full">
+                  <label className="pf-label" htmlFor="ap-exp">Past tutoring experience</label>
+                  <textarea id="ap-exp" rows={3} placeholder="Courses, levels, or students you have tutored before" onChange={set('past_experience')} />
+                </div>
+                <div className="pf-field pf-field--full">
+                  <label className="pf-label" htmlFor="ap-reco">Recommendations *</label>
+                  <input id="ap-reco" required placeholder="Name and contact of a lecturer or course rep" onChange={set('recommendations')} />
+                </div>
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className="apply-section">
+                <h2 className="apply-section-title"><i className="fa-solid fa-book-quran" aria-hidden="true" /> Islamic studies background</h2>
+                <div className="pf-grid pf-grid--two">
+                  <div className="pf-field">
+                    <label className="pf-label" htmlFor="ap-knowledge">Islamic knowledge *</label>
+                    <select id="ap-knowledge" required onChange={set('islamic_knowledge')} defaultValue="beginner">
+                      {data?.islamic_knowledge.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </div>
+                  <div className="pf-field">
+                    <label className="pf-label" htmlFor="ap-quran">Qur'an memorization *</label>
+                    <select id="ap-quran" required onChange={set('quran_memorization')} defaultValue="none">
+                      {data?.quran_memorization.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </div>
+                </div>
+              </section>
+
+              <section className="apply-section">
+                <h2 className="apply-section-title"><i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> Skills &amp; experience</h2>
+                <fieldset className="pf-field pf-field--full apply-skills-field">
+                  <legend className="pf-label">Skills you can contribute</legend>
+                  <div className="apply-skills">
+                    {data?.skills.map((sk) => (
+                      <label key={sk.id} className="apply-skill">
+                        <input type="checkbox" checked={skills.includes(sk.id)}
+                               onChange={(e) => setSkills(e.target.checked
+                                 ? [...skills, sk.id] : skills.filter((x) => x !== sk.id))} />
+                        <span>{sk.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                <div className="pf-grid pf-grid--two">
+                  <div className="pf-field pf-field--full">
+                    <label className="pf-label" htmlFor="ap-other">Other skills</label>
+                    <input id="ap-other" placeholder="e.g. Public speaking, Arabic, graphic design" onChange={set('other_skill')} />
+                  </div>
+                  <div className="pf-field pf-field--full">
+                    <label className="pf-label" htmlFor="ap-people">How do you work with people? *</label>
+                    <textarea id="ap-people" required rows={3} placeholder="Tell us about your teamwork and communication style" onChange={set('how_work_with_people')} />
+                  </div>
+                  <div className="pf-field pf-field--full">
+                    <label className="pf-label" htmlFor="ap-reco">Recommendations *</label>
+                    <input id="ap-reco" required placeholder="Name and contact of a lecturer or student leader" onChange={set('recommendations')} />
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
+
+          <div className="profile-save-bar apply-save">
+            <button type="submit" className="btn btn-primary" disabled={done}>
+              {done ? 'Application Submitted' : 'Submit Application'}
+            </button>
+            {message && <p className={done ? 'profile-save-note' : 'error'} role="status">{message}</p>}
+          </div>
+        </div>
       </form>
     </div>
-    <div className="mt-md">
+    <div className="apply-switch">
       <Link to={isTutor ? '/app/apply/membership' : '/app/apply/tutor'} className="btn btn-link">
         {isTutor ? 'Apply for membership instead →' : 'Apply as a tutor instead →'}
       </Link>

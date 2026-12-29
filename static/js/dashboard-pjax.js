@@ -17,25 +17,30 @@
     }
     paintThemeIcon();
     if (themeBtn) {
-      themeBtn.addEventListener('click', function () {
+      themeBtn.addEventListener('click', function (ev) {
         var dark = document.documentElement.dataset.theme === 'dark';
         var next = dark ? 'light' : 'dark';
         var ui = {};
         try { ui = JSON.parse(localStorage.getItem('namets.ui') || '{}') || {}; } catch (e) {}
         ui.theme = next;
-        if (window.XW && XW.rememberUiPrefs) { XW.rememberUiPrefs(ui); }
-        else { document.documentElement.dataset.theme = next; }
-        try {
-          localStorage.setItem('namets:theme', next);
-          var prefs = {};
-          try { prefs = JSON.parse(localStorage.getItem('noor.prefs') || '{}'); } catch (e) {}
-          prefs.theme = next;
-          localStorage.setItem('noor.prefs', JSON.stringify(prefs));
-        } catch (e) {}
-        if (window.XW && XW.api) {
-          XW.api('/settings', { method: 'POST', body: { ui: ui } }).catch(function () {});
-        }
-        paintThemeIcon();
+        var apply = function () {
+          if (window.XW && XW.rememberUiPrefs) { XW.rememberUiPrefs(ui); }
+          else { document.documentElement.dataset.theme = next; }
+          try {
+            localStorage.setItem('namets:theme', next);
+            var prefs = {};
+            try { prefs = JSON.parse(localStorage.getItem('noor.prefs') || '{}'); } catch (e) {}
+            prefs.theme = next;
+            localStorage.setItem('noor.prefs', JSON.stringify(prefs));
+          } catch (e) {}
+          if (window.XW && XW.api) {
+            XW.api('/settings', { method: 'POST', body: { ui: ui } }).catch(function () {});
+          }
+          paintThemeIcon();
+        };
+        if (window.NAMETSThemeReveal && window.NAMETSThemeReveal.run) {
+          window.NAMETSThemeReveal.run({ event: ev, element: themeBtn, to: next, apply: apply });
+        } else { apply(); }
       });
     }
 
@@ -184,6 +189,11 @@
           oldFlash.querySelectorAll('[data-namets-flash-toast], .namets-inline-alerts').forEach(function (el) { el.remove(); });
         }
         content.innerHTML = next.innerHTML;
+        try {
+          content.classList.remove('dash-content-enter');
+          void content.offsetWidth;
+          content.classList.add('dash-content-enter');
+        } catch (e) {}
         if (doc.title) document.title = doc.title;
         var nextTitle = doc.querySelector('.dash-topbar-title strong');
         var curTitle = document.querySelector('.dash-topbar-title strong');
