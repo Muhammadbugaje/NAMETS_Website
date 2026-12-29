@@ -448,6 +448,9 @@ export interface SiteSettingsPayload {
     hero_style: string
     hero_glass_headline: string
     hero_glass_text: string
+    loader_enabled: boolean
+    loader_style: string
+    loader_speed: number
   }
 }
 

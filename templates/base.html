@@ -61,6 +61,7 @@
 
   <link rel="stylesheet" href="{% static 'css/impersonation.css' %}">
   <link rel="stylesheet" href="{% static 'css/theme-reveal.css' %}">
+  <link rel="stylesheet" href="{% static 'css/micro-interactions.css' %}">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% if request.is_impersonating %}impersonating{% endif %}">
@@ -311,6 +312,7 @@
   <script src="{% static 'js/prayer_topbar.js' %}"></script>
   <script src="{% static 'js/impersonation.js' %}"></script>
   <script src="{% static 'js/theme-reveal.js' %}"></script>
+  <script src="{% static 'js/micro-interactions.js' %}"></script>
   {% block extra_js %}{% endblock %}
 <script>
 (function () {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { appUrl, config } from '../lib/config'
 import { apiDjangoLogin, apiRegister, apiSendVerification } from '../lib/api'
+import ActionButton from './ActionButton'
 
 export type AuthMode = 'login' | 'signup'
 
@@ -459,11 +460,10 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
             </div>
           )}
 
-          <button type="submit" className="btn btn-primary auth-submit" disabled={busy}>
-            {busy && <span className="btn-spinner" aria-hidden="true"></span>}
-            {busy ? (isLogin ? 'Signing in…' : 'Creating account…')
-              : isLogin ? 'Sign in' : 'Create account'}
-          </button>
+          <ActionButton type="submit" className="btn btn-primary auth-submit" disabled={busy}
+                        loading={busy && busyAction !== 'google'}>
+            {isLogin ? 'Sign in' : 'Create account'}
+          </ActionButton>
           {!isLogin && (
             <p className="auth-hint" style={{ marginTop: 10, textAlign: 'center' }}>
               We will email you a secure verification link to confirm your address.

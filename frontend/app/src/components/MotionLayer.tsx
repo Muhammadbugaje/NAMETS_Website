@@ -14,8 +14,19 @@ const REVEAL_SELECTOR = [
   '.path-card',
   '.path-chapter',
   '.section-heading',
+  '.about-section-heading',
   '.awards-grid > *',
   '.split-visual',
+  '.mvh-card',
+  '.dev-card',
+  '.pub-card',
+  '.lead-card',
+  '.doc-card',
+  '.patron-card',
+  '.event-card',
+  '.announcement-card',
+  '.gallery-item',
+  '.award-card',
 ].join(',')
 
 const SKIP_SELECTOR = '.lesson-column, .sh-lesson, .hero-slide, .page-hero, .page-her, .no-motion'
@@ -111,6 +122,33 @@ export default function MotionLayer() {
     window.addEventListener('resize', onScroll, { passive: true })
     onScroll()
 
+    /* ---- Drag-tilt: cards lean gently toward the pointer (fine pointers) ---- */
+    const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
+    let tiltEl: HTMLElement | null = null
+    const TILT_SELECTOR = '.home-card, .mvh-card, .dev-card, .pub-card, .lead-card, .exco-panel, .doc-card, .patron-card'
+    const clearTilt = () => {
+      if (!tiltEl) return
+      tiltEl.style.removeProperty('--mi-tilt-x')
+      tiltEl.style.removeProperty('--mi-tilt-y')
+      tiltEl = null
+    }
+    const onTiltMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return
+      const card = (e.target as Element | null)?.closest?.(TILT_SELECTOR) as HTMLElement | null
+      if (card !== tiltEl) {
+        clearTilt()
+        tiltEl = card
+      }
+      if (!card) return
+      const r = card.getBoundingClientRect()
+      if (!r.width || !r.height) return
+      const px = (e.clientX - r.left) / r.width - 0.5
+      const py = (e.clientY - r.top) / r.height - 0.5
+      card.style.setProperty('--mi-tilt-x', px.toFixed(3))
+      card.style.setProperty('--mi-tilt-y', py.toFixed(3))
+    }
+    if (finePointer) document.addEventListener('pointermove', onTiltMove, { passive: true })
+
     /* ---- Ambient cursor glow (fine pointers only) ---- */
     let glow: HTMLDivElement | null = null
     let glowRaf = 0
@@ -118,7 +156,6 @@ export default function MotionLayer() {
     let targetY = window.innerHeight / 3
     let curX = targetX
     let curY = targetY
-    const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || !glow) return
       targetX = e.clientX
@@ -155,6 +192,8 @@ export default function MotionLayer() {
       window.removeEventListener('resize', onScroll)
       cancelAnimationFrame(glowRaf)
       window.removeEventListener('pointermove', onPointerMove)
+      document.removeEventListener('pointermove', onTiltMove)
+      clearTilt()
       document.removeEventListener('mouseleave', onPointerLeave)
       glow?.remove()
       root.classList.remove('motion-ready')

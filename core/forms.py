@@ -11,6 +11,10 @@ class SiteSettingsForm(forms.ModelForm):
     class Meta:
         model = SiteSettings
         fields = [
+            # Homepage loader
+            'loader_enabled',
+            'loader_style',
+            'loader_speed',
             # Applications
             'tutor_applications_open',
             'membership_applications_open',
@@ -52,6 +56,10 @@ class SiteSettingsForm(forms.ModelForm):
             'cbt_pre_test_message',
         ]
         widgets = {
+            'loader_style': forms.Select(attrs={'class': 'ss-input'}),
+            'loader_speed': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 50, 'max': 200, 'step': 10,
+            }),
             'tutor_intro_text': forms.Textarea(attrs={
                 'rows': 3, 'class': 'ss-input ss-textarea',
                 'placeholder': 'Shown on the tutor application page…',

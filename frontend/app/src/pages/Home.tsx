@@ -5,9 +5,15 @@ import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
 import PageLoading from '../components/PageSkeleton'
+import { HomeBootLoader } from '../components/NametsLoader'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
+import { LoaderConfig, loaderConfig, prefersReducedMotion } from '../lib/config'
+
+/** Module-scoped so in-app navigation back to Home never replays the boot
+ *  animation — it is a first visit / full refresh moment only. */
+let homeBootPlayed = false
 
 /* Smart shared Verse of the Day. The backend rotates the verse, hijri date,
    occasion theme and Friday Al-Kahf reminder every 12 hours and caches the
@@ -685,6 +691,55 @@ export default function Home() {
   const [heroIdx, setHeroIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
   const [preloadNext, setPreloadNext] = useState(false)
+
+  /* Branded boot loader: runs once per full page load when enabled in Site
+     Settings. It holds for a short, speed-scaled branded beat (or until the
+     first data arrives, whichever is longer) and never traps the page. */
+  const bootStarted = useRef(false)
+  const [bootOn, setBootOn] = useState(false)
+  const [bootLeaving, setBootLeaving] = useState(false)
+  const [bootMinElapsed, setBootMinElapsed] = useState(false)
+  const [bootCfg, setBootCfg] = useState<LoaderConfig>(() => loaderConfig())
+
+  useEffect(() => {
+    if (bootStarted.current) return
+    bootStarted.current = true
+    if (homeBootPlayed) return
+    homeBootPlayed = true
+    const cfg = loaderConfig()
+    if (!cfg.enabled || prefersReducedMotion()) return
+    setBootCfg(cfg)
+    setBootOn(true)
+  }, [])
+
+  useEffect(() => {
+    if (!bootOn) return
+    document.documentElement.classList.add('home-booting')
+    return () => document.documentElement.classList.remove('home-booting')
+  }, [bootOn])
+
+  useEffect(() => {
+    if (!bootOn) return
+    const hold = Math.max(420, Math.min(1900, Math.round(760 * (100 / bootCfg.speed))))
+    const t = window.setTimeout(() => setBootMinElapsed(true), hold)
+    return () => window.clearTimeout(t)
+  }, [bootOn, bootCfg.speed])
+
+  useEffect(() => {
+    if (!bootOn || !bootMinElapsed) return
+    if (loading && !error && !data) return
+    const t1 = window.setTimeout(() => setBootLeaving(true), 120)
+    const t2 = window.setTimeout(() => setBootOn(false), 540)
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
+  }, [bootOn, bootMinElapsed, loading, error, data])
+
+  useEffect(() => {
+    if (!bootOn) return
+    // Hard ceiling: never leave the visitor behind a loading curtain.
+    const t1 = window.setTimeout(() => setBootLeaving(true), 4800)
+    const t2 = window.setTimeout(() => setBootOn(false), 5250)
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
+  }, [bootOn])
   const galleryGroups = useMemo(() => buildGalleryGroups(data), [data])
   const patrons = useMemo(() => {
     if (data?.featured_patrons?.length) return data.featured_patrons.slice(0, 3)
@@ -711,6 +766,7 @@ export default function Home() {
 
   return (
     <>
+      <HomeBootLoader show={bootOn} leaving={bootLeaving} style={bootCfg.style} speed={bootCfg.speed} />
       {data?.hero_slides?.length ? (
         <section className="hero-carousel" id="heroCarousel" aria-roledescription="carousel"
                  aria-label="Featured highlights"
@@ -781,7 +837,7 @@ export default function Home() {
         </section>
       )}
 
-      {loading && <PageLoading label="Loading the latest from NAMETS…" />}
+      {loading && !bootOn && <PageLoading label="Loading the latest from NAMETS…" />}
 
       {error && <p className="text-danger">{error}</p>}
 

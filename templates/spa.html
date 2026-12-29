@@ -33,7 +33,8 @@
       window.NAMETS_CONFIG = {
         supabaseUrl: "{{ supabase_url|escapejs }}",
         supabaseAnonKey: "{{ supabase_anon_key|escapejs }}",
-        publicOrigin: "{{ public_origin|escapejs }}"
+        publicOrigin: "{{ public_origin|escapejs }}",
+        loader: {{ spa_loader_json|default:"{}"|safe }}
       };
     </script>
     <script type="module" src="/static/spa/app.js?v={{ spa_js_version }}"></script>

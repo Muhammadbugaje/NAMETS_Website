@@ -19,6 +19,7 @@ class RestoredSchemaTests(TestCase):
         'print_footer', 'default_theme', 'default_accent', 'islamic_pattern',
         'show_bismillah', 'hero_style', 'hero_glass_headline',
         'hero_glass_text', 'hero_image_a', 'hero_image_b',
+        'loader_enabled', 'loader_style', 'loader_speed',
     )
 
     def test_user_has_live_db_columns(self):

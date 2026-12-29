@@ -2393,9 +2393,13 @@
           optionRows([['slides', 'Slides'], ['glass', 'Liquid glass']], s.hero_style) + '</select></div>' +
           field('hero_glass_headline', 'Glass hero headline', s.hero_glass_headline) +
           field('hero_glass_text', 'Glass hero text', s.hero_glass_text) +
+          '<div class="xw-field"><label>Homepage loader</label><select class="xw-select" data-site-field="loader_style">' +
+          optionRows([['cube', 'Spinning NAMETS cube'], ['sweep', 'Gradient sweep']], s.loader_style) + '</select></div>' +
+          field('loader_speed', 'Loader speed (%)', s.loader_speed, 'number', 'min="50" max="200" step="10"') +
           field('print_motto', 'Print motto', s.print_motto) +
           field('print_footer', 'Print footer', s.print_footer) +
           '</div><div class="xw-stack" style="margin-top:14px">' +
+          switchRow('loader_enabled', 'Homepage load animation', 'Show the branded cube or sweep on homepage load/refresh.', s.loader_enabled) +
           switchRow('membership_applications_open', 'Membership applications', 'Accept new member applications.', s.membership_applications_open) +
           switchRow('tutor_applications_open', 'Tutor applications', 'Let students apply to tutor.', s.tutor_applications_open) +
           switchRow('islamiyya_registration_open', 'Islamiyya registration', 'Open the Islamiyya intake.', s.islamiyya_registration_open) +

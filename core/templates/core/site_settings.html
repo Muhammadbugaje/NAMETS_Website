@@ -51,6 +51,7 @@
 
 /* ============ TABS ============ */
 .ss-tabs {
+    position: relative;
     display: flex; gap: 0.35rem; margin-bottom: 1.5rem;
     flex-wrap: wrap; background: var(--card-bg);
     border: 1px solid var(--card-border);
@@ -58,18 +59,30 @@
     box-shadow: var(--shadow-sm);
 }
 .ss-tab {
+    position: relative; z-index: 1;
     padding: 0.6rem 1.35rem; border-radius: 50px;
     font-weight: 700; font-size: 0.82rem;
     background: transparent; color: var(--text-secondary);
     border: none; cursor: pointer; font-family: inherit;
-    transition: all 0.25s; display: inline-flex;
+    transition: color .25s ease, background .25s ease; display: inline-flex;
     align-items: center; gap: 0.45rem; white-space: nowrap;
 }
 .ss-tab:hover { background: rgba(200,169,81,0.1); color: var(--text-primary); }
 .ss-tab.active {
-    background: #0F3D2E; color: #fff;
-    box-shadow: 0 4px 14px rgba(15,61,46,0.25);
+    background: transparent; color: #fff;
+    box-shadow: none;
 }
+.ss-tab-glider {
+    position: absolute; left: 0; top: 0; width: 0; height: 0;
+    border-radius: 50px; z-index: 0; pointer-events: none;
+    background: linear-gradient(135deg, #1c6046, #0F3D2E);
+    box-shadow: 0 4px 14px rgba(15, 61, 46, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    transition: transform .42s cubic-bezier(.22, 1.25, .36, 1),
+                width .42s cubic-bezier(.22, 1.25, .36, 1),
+                height .42s cubic-bezier(.22, 1.25, .36, 1);
+    will-change: transform, width;
+}
+.ss-tab:active { transform: scale(.95); transition: transform .12s ease; }
 .ss-tab i { font-size: 0.9rem; }
 
 /* ============ CARD / SECTION ============ */
@@ -289,6 +302,9 @@
             {% if form.cbt_enabled.value %}
             <span style="width:8px;height:8px;border-radius:50%;background:#38a169;display:inline-block;margin-left:0.35rem;animation:pulse 1.8s infinite;"></span>
             {% endif %}
+        </button>
+        <button type="button" class="ss-tab" data-tab="loading" role="tab">
+            <i class="fas fa-wand-magic-sparkles"></i> <span class="tab-label">Loading</span>
         </button>
     </div>
 
@@ -625,6 +641,45 @@
 
     </div>
 
+    <!-- ============ TAB: LOADING & MOTION ============ -->
+    <div class="ss-pane" data-pane="loading">
+        <div class="ss-card">
+            <h2 class="ss-section-title"><i class="fas fa-wand-magic-sparkles"></i> Homepage Load Animation</h2>
+
+            <div class="ss-row highlight">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Branded loader on homepage load / refresh</div>
+                    <div class="ss-row-help">
+                        Buys a brief branded moment while the homepage feed and hero images load.
+                        Skipped automatically for visitors who prefer reduced motion, and never
+                        shown again for in-app navigation.
+                    </div>
+                </div>
+                <label class="ss-toggle">
+                    {{ form.loader_enabled }}
+                    <span class="ss-slider"></span>
+                </label>
+            </div>
+
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_style.id_for_label }}">Animation style</label>
+                {{ form.loader_style }}
+                <div class="ss-field-help">
+                    <strong>Spinning NAMETS cube</strong> — a 3D glass cube carrying the NAMETS emblem.
+                    <strong>Gradient sweep</strong> — an emerald-and-gold light band gliding across the wordmark.
+                </div>
+                {% if form.loader_style.errors %}<div class="ss-field-error">{{ form.loader_style.errors|join:" " }}</div>{% endif %}
+            </div>
+
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_speed.id_for_label }}">Speed (%)</label>
+                {{ form.loader_speed }}
+                <div class="ss-field-help">50 is slow and stately, 100 is the default, 200 is brisk. Range 50–200.</div>
+                {% if form.loader_speed.errors %}<div class="ss-field-error">{{ form.loader_speed.errors|join:" " }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+
     <!-- ============ STICKY SAVE BAR ============ -->
     <div class="ss-save-bar" id="ssSaveBar">
         <div class="ss-save-hint" id="ssSaveHint">
@@ -648,12 +703,27 @@
     // ---------- Tab switching ----------
     const tabs = document.querySelectorAll('.ss-tab');
     const panes = document.querySelectorAll('.ss-pane');
+    const tabBar = document.querySelector('.ss-tabs');
+    let tabGlider = null;
+    if (tabBar) {
+        tabGlider = document.createElement('span');
+        tabGlider.className = 'ss-tab-glider';
+        tabGlider.setAttribute('aria-hidden', 'true');
+        tabBar.insertBefore(tabGlider, tabBar.firstChild);
+    }
+    function moveTabGlider(tab) {
+        if (!tabGlider || !tab || !tabBar) return;
+        tabGlider.style.width = tab.offsetWidth + 'px';
+        tabGlider.style.height = tab.offsetHeight + 'px';
+        tabGlider.style.transform = 'translate(' + tab.offsetLeft + 'px,' + tab.offsetTop + 'px)';
+    }
 
     tabs.forEach(function(tab) {
         tab.addEventListener('click', function() {
             const target = tab.dataset.tab;
             tabs.forEach(t => t.classList.remove('active'));
             tab.classList.add('active');
+            moveTabGlider(tab);
             panes.forEach(function(pane) {
                 pane.classList.toggle('active', pane.dataset.pane === target);
             });
@@ -661,6 +731,9 @@
             try { localStorage.setItem('nametsSiteSettingsTab', target); } catch(e) {}
         });
     });
+    window.addEventListener('resize', function () { moveTabGlider(document.querySelector('.ss-tab.active')); });
+    window.addEventListener('load', function () { moveTabGlider(document.querySelector('.ss-tab.active')); });
+    requestAnimationFrame(function () { moveTabGlider(document.querySelector('.ss-tab.active')); });
 
     // Restore last tab
     try {

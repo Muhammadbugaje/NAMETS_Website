@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { CSSProperties, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
+import { loaderConfig, prefersReducedMotion } from '../lib/config'
 
 /**
  * Branded, personalised loading screen.
@@ -11,6 +12,10 @@ import { useAuth } from '../lib/auth'
  * ~160ms so instant navigations never flash it, then shows one of three
  * geometric animations (orbit, halo, star) picked per mount, greets the
  * signed-in member by first name and names the place they are opening.
+ *
+ * On the homepage (and on first boot) it instead renders the superadmin-
+ * configured NAMETS brand animation: either a 3D glass cube carrying the
+ * NAMETS emblem or an emerald-and-gold gradient sweep across the wordmark.
  */
 
 type Variant = 'orbit' | 'halo' | 'star'
@@ -39,9 +44,104 @@ function targetFor(pathname: string): { target: string; verb: string } {
   return { target: 'NAMETS', verb: 'Opening' }
 }
 
+/** CSS speed multiplier: speed 200 → .5 (twice as fast), speed 50 → 2. */
+function speedStyle(speed: number): CSSProperties {
+  return { '--nm-speed': String(100 / Math.max(50, Math.min(200, speed))) } as CSSProperties
+}
+
+/** The superadmin-configurable homepage brand animation (cube or sweep). */
+export function BrandLoader({
+  style,
+  speed = 100,
+  label = 'Loading NAMETS…',
+  leaving = false,
+  layer = false,
+}: {
+  style: 'cube' | 'sweep'
+  speed?: number
+  label?: string
+  leaving?: boolean
+  layer?: boolean
+}) {
+  const body = (
+    <div
+      className={`nm-brand-loader nm-brand-loader--${style}${layer ? ' is-layer' : ''}${leaving ? ' is-leaving' : ''}`}
+      style={speedStyle(speed)}
+      role="status"
+      aria-live="polite"
+      aria-label={label}
+    >
+      <div className="nm-brand-ambient" aria-hidden="true">
+        <span className="nm-brand-orb nm-brand-orb--a" />
+        <span className="nm-brand-orb nm-brand-orb--b" />
+        <span className="nm-brand-orb nm-brand-orb--c" />
+      </div>
+
+      {style === 'cube' ? (
+        <div className="nm-cube-stage" aria-hidden="true">
+          <span className="nm-cube-halo" />
+          <span className="nm-cube-shadow" />
+          <div className="nm-cube">
+            <span className="nm-cube-face nm-cube-face--front">
+              <img src="/static/images/logo/namets-mark.svg" alt="" />
+              <b>NAMETS</b>
+            </span>
+            <span className="nm-cube-face nm-cube-face--back">
+              <img src="/static/images/logo/namets-mark-light.svg" alt="" />
+            </span>
+            <span className="nm-cube-face nm-cube-face--right"><span className="nm-cube-orn">✦</span></span>
+            <span className="nm-cube-face nm-cube-face--left"><span>NAMETS</span></span>
+            <span className="nm-cube-face nm-cube-face--top"><span className="nm-cube-gem" /></span>
+            <span className="nm-cube-face nm-cube-face--bottom"><span className="nm-cube-gem" /></span>
+          </div>
+        </div>
+      ) : (
+        <div className="nm-sweep-stage" aria-hidden="true">
+          <div className="nm-sweep-mark">
+            <img src="/static/images/logo/namets-mark.svg" alt="" />
+          </div>
+          <div className="nm-sweep-word">
+            <span className="nm-sweep-word-text">NAMETS</span>
+            <span className="nm-sweep-band" />
+          </div>
+          <div className="nm-sweep-track"><span className="nm-sweep-progress" /></div>
+        </div>
+      )}
+
+      <div className="nm-brand-copy">
+        <span className="nm-brand-eyebrow">National Association of Muslim Engineering &amp; Technology Students</span>
+        <strong className="nm-brand-title">
+          {style === 'cube' ? 'Preparing your NAMETS experience' : 'Assembling the latest from NAMETS'}
+        </strong>
+        <span className="nm-brand-sub">{label}</span>
+      </div>
+      <span className="sr-only">Loading…</span>
+    </div>
+  )
+  return body
+}
+
+/** Full-viewport homepage boot loader with entrance/fade-out lifecycle. */
+export function HomeBootLoader({
+  show, leaving, style, speed,
+}: {
+  show: boolean
+  leaving: boolean
+  style: 'cube' | 'sweep'
+  speed: number
+}) {
+  if (!show) return null
+  return createPortal(
+    <BrandLoader style={style} speed={speed} leaving={leaving} layer label="Loading the NAMETS homepage…" />,
+    document.body,
+  )
+}
+
 export default function NametsLoader({ label }: { label?: string }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  const cfg = loaderConfig()
+  const homeBrand = pathname === '/' && cfg.enabled && !prefersReducedMotion()
   const [shown, setShown] = useState(false)
   const [step, setStep] = useState(0)
   const variant = useMemo<Variant>(() => {
@@ -78,6 +178,13 @@ export default function NametsLoader({ label }: { label?: string }) {
     const tick = window.setInterval(() => setStep((s) => s + 1), 2100)
     return () => window.clearInterval(tick)
   }, [])
+
+  if (homeBrand) {
+    return createPortal(
+      <BrandLoader style={cfg.style} speed={cfg.speed} label={label || 'Loading the latest from NAMETS…'} layer />,
+      document.body,
+    )
+  }
 
   return createPortal(
     <div className={`nm-loader nm-loader--${variant}${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">

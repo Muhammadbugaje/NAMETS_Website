@@ -19,41 +19,25 @@ type ShellGroup = {
   links: ShellLink[]
 }
 
+/* Dashboard-only destinations: everything already reachable from the public
+   landing-page navigation (Home, Islam Center, Tutorials, Islamiyya, CBT,
+   Business Hub, Explore links) lives there, keeping the member sidebar calm
+   and focused on account-specific tools. */
 const BASE_GROUPS: ShellGroup[] = [
   {
-    label: 'Start here',
+    label: 'Account',
     links: [
-      { to: '/', label: 'Home', icon: 'fas fa-house', end: true },
       { to: '/dashboard', label: 'Dashboard', icon: 'fas fa-grip', end: true },
       { to: '/profile', label: 'My Profile', icon: 'fas fa-user' },
       { to: '/settings', label: 'Settings', icon: 'fas fa-gear' },
       { to: '/notifications', label: 'Notifications', icon: 'fas fa-bell' },
-      { to: '/guide', label: 'Student Guide', icon: 'far fa-compass' },
     ],
   },
   {
     label: 'My NAMETS',
     links: [
-      { to: '/academics/tutorials', label: 'Tutorials', icon: 'fas fa-chalkboard-user' },
-      { to: '/academics/islamiyya', label: 'Islamiyya', icon: 'fas fa-book-quran' },
-      { to: '/academics/cbt', label: 'CBT Practice', icon: 'fas fa-brain' },
       { to: '/academics/exams', label: 'Exam Centre', icon: 'fas fa-chart-bar' },
-      { to: '/business', label: 'Business Hub', icon: 'fas fa-bag-shopping' },
       { to: '/donations', label: 'Donations', icon: 'fas fa-heart' },
-    ],
-  },
-  {
-    label: 'Explore',
-    links: [
-      { to: '/islam', label: 'Islam Center', icon: 'fas fa-mosque' },
-      { to: '/academics', label: 'Academics', icon: 'fas fa-graduation-cap', end: true },
-      { to: '/events', label: 'Events', icon: 'fas fa-calendar-days' },
-      { to: '/announcements', label: 'Announcements', icon: 'fas fa-bullhorn' },
-      { to: '/awards', label: 'Awards', icon: 'fas fa-award' },
-      { to: '/prayer-times', label: 'Prayer Times', icon: 'fas fa-clock' },
-      { to: '/gallery', label: 'Gallery', icon: 'fas fa-images' },
-      { to: '/mosque', label: 'Mosque', icon: 'fas fa-place-of-worship' },
-      { to: '/about', label: 'About', icon: 'fas fa-circle-info' },
     ],
   },
 ]

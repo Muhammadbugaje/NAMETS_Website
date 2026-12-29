@@ -1,0 +1,110 @@
+/* Server-rendered pages + Exco micro-interactions (mirrors the SPA layer). */
+
+.mi-ripple-host { position: relative; overflow: hidden; isolation: isolate; }
+.mi-ripple {
+  position: absolute; z-index: 0; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, currentColor 0%, currentColor 42%, transparent 72%);
+  transform: translate(-50%, -50%) scale(0); opacity: 0;
+  will-change: transform, opacity;
+}
+.mi-ripple-host > * { position: relative; z-index: 1; }
+.mi-ripple-host > .mi-ripple { position: absolute; z-index: 0; }
+
+button, .btn, .dj-theme-btn, .namets-btn, .ss-tab, .ss-save-btn,
+.topbar-link, .dropdown-item, .drawer-nav a, .sidebar a, .dash-nav a {
+  transition-timing-function: cubic-bezier(.22, 1, .36, 1);
+}
+button:active:not(:disabled), .btn:active:not(:disabled), .namets-btn:active:not(:disabled),
+.ss-save-btn:active:not(:disabled), .dj-theme-btn:active {
+  transform: scale(.955);
+  transition-duration: .08s;
+}
+
+/* Auto-loading submit feedback: three dots + shimmer underline */
+.mi-auto-loading { position: relative; color: transparent !important; pointer-events: none; }
+.mi-auto-loading > * { opacity: 0 !important; }
+.mi-auto-fx {
+  position: absolute; inset: 0; display: flex !important; align-items: center; justify-content: center;
+  gap: 5px; opacity: 1 !important;
+}
+.mi-auto-fx i {
+  width: 6px; height: 6px; border-radius: 50%; background: currentColor;
+  background: var(--mi-auto-ink, rgba(255, 255, 255, .92));
+  animation: miDotBounce .78s ease-in-out infinite;
+}
+.btn-secondary + .mi-auto-fx i, .ss-cancel-btn .mi-auto-fx i, .namets-btn-secondary .mi-auto-fx i { background: #0f3d2e; }
+html[data-theme=dark] .mi-auto-fx i { background: #e9f0ea; }
+.mi-auto-fx i:nth-child(2) { animation-delay: .13s; }
+.mi-auto-fx i:nth-child(3) { animation-delay: .26s; }
+.mi-auto-loading::after {
+  content: ''; position: absolute; left: 14%; right: 14%; bottom: 6px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .9), transparent);
+  animation: miAutoShimmer 1.1s linear infinite;
+}
+@keyframes miDotBounce {
+  0%, 70%, 100% { transform: translateY(0) scale(.78); opacity: .4; }
+  35% { transform: translateY(-5px) scale(1.12); opacity: 1; }
+}
+@keyframes miAutoShimmer { from { transform: translateX(-30%); } to { transform: translateX(30%); } }
+.mi-auto-done { animation: miDonePulse .85s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes miDonePulse {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(47, 143, 107, .5); }
+  45% { transform: scale(1.04); box-shadow: 0 0 0 9px rgba(47, 143, 107, 0); }
+  100% { transform: scale(1); }
+}
+
+/* Menus spring out from their button + stagger items */
+.dropdown-menu, .user-dropdown, .notif-dropdown, .menu-pop, .xw-menu, .lang-pop {
+  transform-origin: top center;
+}
+.dropdown-menu.show, .dropdown-menu.open, .user-dropdown.open, .notif-dropdown.open, .xw-menu.open {
+  animation: djMenuPop .3s cubic-bezier(.22, 1.28, .36, 1) both;
+}
+.dropdown-menu.show > *, .dropdown-menu.open > *, .user-dropdown.open > *, .notif-dropdown.open > * {
+  animation: djMenuItemIn .34s cubic-bezier(.22, 1, .36, 1) both;
+}
+.dropdown-menu.show > *:nth-child(1), .dropdown-menu.open > *:nth-child(1) { animation-delay: .03s; }
+.dropdown-menu.show > *:nth-child(2), .dropdown-menu.open > *:nth-child(2) { animation-delay: .06s; }
+.dropdown-menu.show > *:nth-child(3), .dropdown-menu.open > *:nth-child(3) { animation-delay: .09s; }
+.dropdown-menu.show > *:nth-child(4), .dropdown-menu.open > *:nth-child(4) { animation-delay: .12s; }
+.dropdown-menu.show > *:nth-child(5), .dropdown-menu.open > *:nth-child(5) { animation-delay: .15s; }
+.dropdown-menu.show > *:nth-child(n+6), .dropdown-menu.open > *:nth-child(n+6) { animation-delay: .18s; }
+@keyframes djMenuPop {
+  0% { opacity: 0; transform: translateY(-10px) scale(.84); filter: blur(3px); }
+  60% { opacity: 1; transform: translateY(2px) scale(1.015); filter: blur(0); }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes djMenuItemIn {
+  from { opacity: 0; transform: translateX(-7px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Toggle squash */
+.ss-toggle .ss-slider, .xw-switch span[aria-hidden], .switch span {
+  transition: transform .28s cubic-bezier(.34, 1.56, .64, 1), background .22s ease !important;
+}
+.ss-toggle input:active + .ss-slider, .xw-switch input:active + span {
+  transform: scale(.93);
+}
+
+/* Skeleton shimmer */
+.skeleton, .xw-skeleton, .shimmer {
+  background: linear-gradient(100deg, rgba(15, 61, 46, .07) 22%, rgba(200, 169, 81, .20) 40%, rgba(15, 61, 46, .07) 58%) !important;
+  background-size: 240% 100% !important;
+  animation: skeletonShimmer 1.55s cubic-bezier(.4, 0, .2, 1) infinite !important;
+}
+html[data-theme=dark] .skeleton, html[data-theme=dark] .xw-skeleton, html[data-theme=dark] .shimmer {
+  background: linear-gradient(100deg, rgba(255, 255, 255, .06) 22%, rgba(200, 169, 81, .18) 40%, rgba(255, 255, 255, .06) 58%) !important;
+  background-size: 240% 100% !important;
+}
+
+/* Route/page entrance */
+.dash-content-enter, .main-content > .container > * { animation-fill-mode: both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mi-ripple { display: none !important; }
+  .mi-auto-fx i, .mi-auto-loading::after { animation: none !important; }
+  .dropdown-menu.show, .dropdown-menu.open, .user-dropdown.open, .notif-dropdown.open,
+  .dropdown-menu.show > *, .dropdown-menu.open > * { animation: none !important; }
+  button:active:not(:disabled), .btn:active:not(:disabled) { transform: none; }
+}

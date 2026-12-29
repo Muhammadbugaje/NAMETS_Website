@@ -5847,6 +5847,7 @@ SITE_SETTING_FIELDS = (
     'watermark_enabled', 'browser_notifications_enabled',
     'watermark_opacity', 'print_motto', 'print_footer',
     'hero_style', 'hero_glass_headline', 'hero_glass_text',
+    'loader_enabled', 'loader_style', 'loader_speed',
 )
 
 
@@ -5876,7 +5877,7 @@ def admin_site_settings_save(request):
         'islamic_pattern', 'show_bismillah', 'tutor_applications_open',
         'membership_applications_open', 'islamiyya_registration_open',
         'tutor_evaluations_open', 'watermark_enabled',
-        'browser_notifications_enabled',
+        'browser_notifications_enabled', 'loader_enabled',
     }
     for field in SITE_SETTING_FIELDS:
         if field not in data:
@@ -5907,6 +5908,13 @@ def admin_site_settings_save(request):
             st.default_layout = value
         elif field == 'hero_style' and value in ('slides', 'glass'):
             st.hero_style = value
+        elif field == 'loader_style' and value in ('cube', 'sweep'):
+            st.loader_style = value
+        elif field == 'loader_speed':
+            try:
+                st.loader_speed = max(50, min(200, int(value or 100)))
+            except (TypeError, ValueError):
+                pass
         elif isinstance(value, str):
             setattr(st, field, value.strip()[:600])
     if not st.pk:

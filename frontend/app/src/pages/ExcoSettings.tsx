@@ -627,6 +627,34 @@ function SiteTab() {
       <div className="exco-settings-grid">
         <section className="exco-panel">
           <div className="exco-panel-head">
+            <div><h3>Homepage load animation</h3><p>A short branded moment while the homepage feed and hero images load. Never shown on in-app navigation or for reduced-motion visitors.</p></div>
+          </div>
+          <label className="exco-switch-row">
+            <span><strong>Show loader on homepage load / refresh</strong><small>Spinning NAMETS cube or gradient sweep, chosen below.</small></span>
+            <span className="exco-switch">
+              <input type="checkbox" checked={Boolean(form.loader_enabled)}
+                     onChange={(e) => setField('loader_enabled', e.target.checked)} />
+              <span aria-hidden="true" />
+              <b>{form.loader_enabled ? 'On' : 'Off'}</b>
+            </span>
+          </label>
+          <div className="exco-form-grid" style={{ marginTop: 14 }}>
+            <label>Loader style
+              <select value={form.loader_style} onChange={(e) => setField('loader_style', e.target.value)}>
+                <option value="cube">Spinning NAMETS cube</option>
+                <option value="sweep">Gradient sweep</option>
+              </select>
+            </label>
+            <label>Speed — {form.loader_speed}%
+              <input type="range" min={50} max={200} step={10} value={form.loader_speed}
+                     onChange={(e) => setField('loader_speed', Number(e.target.value))}
+                     aria-label="Loader animation speed percent" />
+            </label>
+          </div>
+        </section>
+
+        <section className="exco-panel">
+          <div className="exco-panel-head">
             <div><h3>Homepage glass hero</h3><p>Wording used when the hero style is Liquid glass.</p></div>
           </div>
           <div className="exco-form-grid">

@@ -28,3 +28,12 @@ class SPAShellTests(TestCase):
         base = os.path.join(settings.BASE_DIR, 'static', 'spa')
         self.assertTrue(os.path.exists(os.path.join(base, 'app.js')))
         self.assertTrue(os.path.exists(os.path.join(base, 'app.css')))
+
+    def test_loader_config_injected_from_site_settings(self):
+        from core.models import SiteSettings
+        SiteSettings.objects.create(loader_enabled=True, loader_style='sweep', loader_speed=140)
+        r = self.client.get('/app/')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, '"style": "sweep"')
+        self.assertContains(r, '"speed": 140')
+        self.assertContains(r, '"enabled": true')

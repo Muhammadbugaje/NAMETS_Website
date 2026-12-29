@@ -76,10 +76,27 @@ def spa(request, rest=None):
             return '1'
 
     from core.site_urls import public_origin
+    import json
+    loader = {'enabled': True, 'style': 'cube', 'speed': 100}
+    try:
+        from core.models import SiteSettings
+        st = SiteSettings.objects.only(
+            'loader_enabled', 'loader_style', 'loader_speed').first()
+        if st is not None:
+            style = getattr(st, 'loader_style', 'cube') or 'cube'
+            speed = int(getattr(st, 'loader_speed', 100) or 100)
+            loader = {
+                'enabled': bool(getattr(st, 'loader_enabled', True)),
+                'style': style if style in ('cube', 'sweep') else 'cube',
+                'speed': max(50, min(200, speed)),
+            }
+    except Exception:
+        pass
     return render(request, 'spa.html', {
         'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
         'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
         'public_origin': public_origin(),
+        'spa_loader_json': json.dumps(loader),
         'spa_js_version': asset_version('app.js'),
         'spa_css_version': asset_version('app.css'),
         **_spa_preloads(),

@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
 import { apiApply, ApplyInfo } from '../lib/api'
+import ActionButton from '../components/ActionButton'
+import { burstConfetti } from '../lib/micro'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))
@@ -12,24 +14,35 @@ function cookie(n: string): string {
 function useSubmit(url: string) {
   const [message, setMessage] = useState('')
   const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
   async function post(fields: Record<string, string | string[]>) {
-    const body = new URLSearchParams()
-    Object.entries(fields).forEach(([k, v]) =>
-      Array.isArray(v) ? v.forEach((x) => body.append(k, x)) : body.append(k, v))
-    const res = await fetch(url, {
-      method: 'POST', headers: { 'X-CSRFToken': cookie('csrftoken') },
-      body, redirect: 'manual',
-    })
-    if (res.type === 'opaqueredirect' || res.status === 302) {
-      setDone(true)
-      setMessage('Application submitted. We will contact you soon, in shaa Allah.')
-    } else if (res.status === 429) {
-      setMessage('Too many attempts. Please wait a few minutes.')
-    } else {
-      setMessage('Please fill every required field correctly.')
+    if (busy) return
+    setBusy(true)
+    setMessage('')
+    try {
+      const body = new URLSearchParams()
+      Object.entries(fields).forEach(([k, v]) =>
+        Array.isArray(v) ? v.forEach((x) => body.append(k, x)) : body.append(k, v))
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'X-CSRFToken': cookie('csrftoken') },
+        body, redirect: 'manual',
+      })
+      if (res.type === 'opaqueredirect' || res.status === 302) {
+        setDone(true)
+        setMessage('Application submitted. We will contact you soon, in shaa Allah.')
+        burstConfetti({ x: window.innerWidth / 2, y: window.innerHeight * 0.42 })
+      } else if (res.status === 429) {
+        setMessage('Too many attempts. Please wait a few minutes.')
+      } else {
+        setMessage('Please fill every required field correctly.')
+      }
+    } catch {
+      setMessage('Network issue — please check your connection and try again.')
+    } finally {
+      setBusy(false)
     }
   }
-  return { message, done, post }
+  return { message, done, busy, post }
 }
 
 export default function Apply() {
@@ -38,7 +51,7 @@ export default function Apply() {
   const { data } = useCachedData<ApplyInfo>('apply', apiApply)
   const [f, setF] = useState<Record<string, string>>({})
   const [skills, setSkills] = useState<number[]>([])
-  const { message, done, post } = useSubmit(isTutor ? '/community/apply/tutor/' : '/community/apply/membership/')
+  const { message, done, busy, post } = useSubmit(isTutor ? '/community/apply/tutor/' : '/community/apply/membership/')
   const set = (k: string) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value })
 
   const open = isTutor ? data?.tutor_open : data?.membership_open
@@ -211,9 +224,10 @@ export default function Apply() {
           )}
 
           <div className="profile-save-bar apply-save">
-            <button type="submit" className="btn btn-primary" disabled={done}>
-              {done ? 'Application Submitted' : 'Submit Application'}
-            </button>
+            <ActionButton type="submit" className="btn btn-primary" disabled={done || busy}
+                          loading={busy} done={done}>
+              {done ? 'Application Submitted' : busy ? 'Submitting…' : 'Submit Application'}
+            </ActionButton>
             {message && <p className={done ? 'profile-save-note' : 'error'} role="status">{message}</p>}
           </div>
         </div>

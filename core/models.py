@@ -132,6 +132,20 @@ class SiteSettings(models.Model):
         help_text="Allow unverified accounts to submit tutor/membership applications."
     )
 
+    # ============ HOMEPAGE LOADER ============
+    LOADER_CHOICES = [
+        ('cube', 'Spinning NAMETS cube'),
+        ('sweep', 'Gradient sweep'),
+    ]
+    loader_enabled = models.BooleanField(
+        default=True,
+        help_text='Show the branded loading animation on a first visit or refresh of the homepage.')
+    loader_style = models.CharField(
+        max_length=8, choices=LOADER_CHOICES, default='cube',
+        help_text='Cube spins the NAMETS emblem in 3D; sweep glides an emerald/gold light band across the wordmark.')
+    loader_speed = models.PositiveSmallIntegerField(
+        default=100, help_text='Animation speed in percent (50 slow to 200 fast).')
+
     # ============ BROWSER NOTIFICATIONS ============
     browser_notifications_enabled = models.BooleanField(
         default=True,

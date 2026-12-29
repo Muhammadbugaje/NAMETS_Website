@@ -3,6 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import EmptyState from '../components/EmptyState'
 import PageLoading, { CardSkeletonGrid } from '../components/PageSkeleton'
+import ActionButton from '../components/ActionButton'
+import { burstConfetti } from '../lib/micro'
 import { useCachedData, userCacheKey } from '../lib/cache'
 import { useAuth } from '../lib/auth'
 import {
@@ -36,6 +38,7 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
   const { user } = useAuth()
   const csrf = useCsrf()
   const [qty, setQty] = useState(1)
+  const [submitting, setSubmitting] = useState(false)
   const [name, setName] = useState(prefill.name)
   const [email, setEmail] = useState(prefill.email)
   const [phone, setPhone] = useState(prefill.phone)
@@ -45,7 +48,13 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
   const total = price * Math.max(1, qty || 1)
   const initials = (prefill.name || email || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
   return (
-    <form method="post" action={action} className="order-form">
+    <form method="post" action={action} className="order-form"
+          onSubmit={(e) => {
+            if (submitting) { e.preventDefault(); return }
+            setSubmitting(true)
+            const r = e.currentTarget.getBoundingClientRect()
+            burstConfetti({ x: r.left + r.width / 2, y: Math.max(80, r.top + 60) })
+          }}>
       <input type="hidden" name="csrfmiddlewaretoken" value={csrf} />
       {user && (prefill.name || prefill.email) ? (
         <div className="order-profile-chip">
@@ -88,7 +97,9 @@ function OrderForm({ action, prefix, price, maxQty, submitLabel, prefill }: {
         {price > 0
           ? <strong>Total: ₦{total.toLocaleString()}</strong>
           : <strong>Free</strong>}
-        <button type="submit" className="btn btn-primary">{submitLabel}</button>
+        <ActionButton type="submit" className="btn btn-primary" loading={submitting} disabled={submitting}>
+          {submitLabel}
+        </ActionButton>
       </div>
       <p className="order-form-note">
         {price > 0
