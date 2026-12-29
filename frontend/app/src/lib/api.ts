@@ -281,11 +281,29 @@ export interface OwnResult {
 
 export const api = {
   courses: () => get<Page<Course>>('/courses'),
+  timetables: () => get<TimetablePayload>('/timetables'),
   events: (when: 'upcoming' | 'past' = 'upcoming') =>
     get<Page<EventItem>>(`/events?when=${when}`),
   announcements: () => get<Page<Announcement>>('/announcements'),
   me: () => get<Me>('/me', true),
   myResults: () => get<Page<OwnResult>>('/results', true),
+}
+
+export interface TimetableEntry {
+  id: number
+  day: number
+  day_display: string
+  time_start: string
+  time_end: string
+  course_name: string
+  venue: string
+  entry_type: 'tutorial' | 'islamiyya' | string
+  level: 'level1' | 'level2' | string
+}
+
+export interface TimetablePayload {
+  tutorial: { level1: TimetableEntry[]; level2: TimetableEntry[] }
+  islamiyya: TimetableEntry[]
 }
 
 export interface HeroSlide {

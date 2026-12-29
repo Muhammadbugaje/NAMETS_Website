@@ -19,6 +19,22 @@ import TopLoader from './TopLoader'
 
 type ProfileMini = WorkspaceProfile
 
+/** Signed-in member pages render the unified MemberShell (its own sidebar,
+    top bar, mobile drawer and footer) instead of the public site header and
+    footer. Keeping the list here guarantees the global chrome never wraps a
+    member page, so there is never a second nav bar or duplicate toggle. */
+const MEMBER_ROUTE_PREFIXES = [
+  '/profile', '/dashboard', '/settings', '/admin', '/tutor/cbt',
+  '/notifications', '/messages', '/tasks', '/exco', '/memos',
+  '/cbt-studio', '/islam-studio', '/settings-studio',
+  '/executives-studio', '/roles-studio',
+]
+
+function isMemberRoute(pathname: string): boolean {
+  return MEMBER_ROUTE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(prefix + '/'))
+}
+
 /** Replays a soft fade/rise on every route change without remounting the
     page (so in-page state such as Qur'an playback survives navigation). */
 function RouteFade({ children, pathname, variant }: { children: ReactNode; pathname: string; variant?: 'profile' }) {
@@ -670,7 +686,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
     }).catch(() => {})
   }, [ready, user])
 
-  if (pathname === '/profile') {
+  if (isMemberRoute(pathname)) {
     return (
       <>
         <TopLoader />
@@ -815,27 +831,11 @@ function LayoutInner({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className={['/dashboard', '/profile', '/settings', '/admin', '/notifications', '/exco'].some((p) => pathname.startsWith(p)) ? 'container container-wide' : 'container'}><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
+      <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className="container"><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
 
       <footer className="site-footer site-footer--premium">
         <div className="footer-aurora" aria-hidden="true" />
         <img className="footer-seal-wm" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
-        <div className="container footer-cta">
-          <div className="footer-cta-copy">
-            <span className="footer-eyebrow"><i className="fas fa-star-and-crescent" aria-hidden="true" /> NAMETS · Ahmadu Bello University</span>
-            <h2>Faith, knowledge &amp; community —<br />built together.</h2>
-            <p>{t('The university-based Islamic student association fostering community, knowledge, and faith in Ahmadu Bello University, Zaria.')}</p>
-          </div>
-          <div className="footer-cta-actions">
-            <Link to="/signup" className="footer-cta-btn footer-cta-btn--primary">
-              {t('Join NAMETS')} <i className="fas fa-arrow-right" aria-hidden="true" />
-            </Link>
-            <Link to="/islam" className="footer-cta-btn footer-cta-btn--ghost">
-              {t('Explore Islam Center')} <i className="fas fa-book-open" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-
         <div className="container footer-grid footer-grid--premium">
           <div className="footer-col footer-brand-col">
             <Link to="/" className="footer-brand-row" aria-label="NAMETS home">

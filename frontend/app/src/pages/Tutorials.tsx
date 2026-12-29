@@ -1,13 +1,19 @@
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
-import { api, Course } from '../lib/api'
+import Timetable from '../components/Timetable'
+import { api, Course, TimetablePayload } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
 
 export default function Tutorials() {
   const { data, error, loading } = useCachedData<{ results: Course[] }>('courses', () => api.courses())
+  const { data: timetable, error: timetableError, loading: timetableLoading } =
+    useCachedData<TimetablePayload>('timetables', () => api.timetables())
   const courses = (data?.results ?? []).filter((c) => c.course_type !== 'islamiyya')
+  const level1 = timetable?.tutorial?.level1 ?? []
+  const level2 = timetable?.tutorial?.level2 ?? []
+  const hasTimetable = level1.length > 0 || level2.length > 0
 
   return (
     <>
@@ -33,6 +39,34 @@ export default function Tutorials() {
       ) : (
         <EmptyState icon="📚" title="No tutorials yet"
                     message="Tutorial courses will appear here once they are set up. Check back soon!" />
+      )}
+
+      <div className="section-heading reveal mt-lg"><h2>Tutorial Timetable</h2><div className="section-heading-line"></div></div>
+      {timetableError && <p className="text-danger">{timetableError}</p>}
+      {timetableLoading ? (
+        <CardSkeletonGrid count={2} />
+      ) : hasTimetable ? (
+        <div className="timetable-stack">
+          {level1.length > 0 && (
+            <section aria-labelledby="tutorial-timetable-level1">
+              <h3 id="tutorial-timetable-level1" className="timetable-heading">
+                <i className="fas fa-book-open" aria-hidden="true" /> Level 1 Tutorials
+              </h3>
+              <Timetable entries={level1} />
+            </section>
+          )}
+          {level2.length > 0 && (
+            <section aria-labelledby="tutorial-timetable-level2">
+              <h3 id="tutorial-timetable-level2" className="timetable-heading">
+                <i className="fas fa-book-open-reader" aria-hidden="true" /> Level 2 Tutorials
+              </h3>
+              <Timetable entries={level2} />
+            </section>
+          )}
+        </div>
+      ) : (
+        <EmptyState icon="🗓️" title="Timetable not published yet"
+                    message="The tutorial timetable will appear here once it is published. Check back soon!" />
       )}
     </>
   )

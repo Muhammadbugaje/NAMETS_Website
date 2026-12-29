@@ -926,6 +926,63 @@ class HomePayloadTests(TestCase):
         self.assertEqual(home['chairman_phone'], '+2348033334444')
         self.assertEqual(home['contact_email'], 'office@abu.edu.ng')
 
+    def test_home_certificate_preview_capped_at_six_while_awards_lists_all(self):
+        from django.utils import timezone
+        from islamcenter.models import Certificate
+        owner = User.objects.create_user(
+            email='cert-cap@namets.test', password='StrongPass123!')
+        for i in range(9):
+            Certificate.objects.create(
+                user=owner, kind=Certificate.KIND_AWARD,
+                number=f'NAMETS-AWD-CAP{i:02d}',
+                status=Certificate.STATUS_APPROVED, is_published=True,
+                published_at=timezone.now(),
+                metadata={'award_category': 'appreciation',
+                          'award_title': f'Certificate {i}'})
+        home = Client().get('/api/v1/home').json()
+        self.assertEqual(len(home['published_certificates']), 6)
+        awards = Client().get(
+            '/api/v1/certificates/published?page=1&page_size=12').json()
+        self.assertEqual(awards['total'], 9)
+        self.assertEqual(len(awards['results']), 9)
+
+
+class TimetableEndpointTests(TestCase):
+    def test_timetable_groups_active_entries_by_type_and_level(self):
+        from datetime import time
+        from academics.models import TimetableEntry
+        TimetableEntry.objects.create(
+            day=1, time_start=time(8, 0), time_end=time(10, 0),
+            course_name='MATH 105', venue='Wolfson',
+            entry_type='tutorial', level='level1')
+        TimetableEntry.objects.create(
+            day=3, time_start=time(8, 0), time_end=time(10, 0),
+            course_name='CVEN 201', venue='KT',
+            entry_type='tutorial', level='level2')
+        TimetableEntry.objects.create(
+            day=6, time_start=time(4, 0), time_end=time(6, 0),
+            course_name='Quran', venue='Engine Mosque',
+            entry_type='islamiyya', level='level1')
+        TimetableEntry.objects.create(
+            day=2, time_start=time(9, 0), time_end=time(11, 0),
+            course_name='Inactive Course', venue='Old Hall',
+            entry_type='tutorial', level='level1', is_active=False)
+
+        r = Client().get('/api/v1/timetables')
+        self.assertEqual(r.status_code, 200)
+        data = r.json()
+        self.assertEqual([x['course_name'] for x in data['tutorial']['level1']],
+                         ['MATH 105'])
+        self.assertEqual([x['course_name'] for x in data['tutorial']['level2']],
+                         ['CVEN 201'])
+        self.assertEqual([x['course_name'] for x in data['islamiyya']],
+                         ['Quran'])
+        row = data['tutorial']['level1'][0]
+        self.assertEqual(row['day_display'], 'Monday')
+        self.assertEqual(row['time_start'], '08:00')
+        self.assertEqual(row['time_end'], '10:00')
+        self.assertEqual(row['venue'], 'Wolfson')
+
 
 class ForgotPasswordFlowTests(TestCase):
     def test_forgot_password_sends_reset_for_known_email(self):

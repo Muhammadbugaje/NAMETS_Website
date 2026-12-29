@@ -16,7 +16,6 @@ const REVEAL_SELECTOR = [
   '.section-heading',
   '.awards-grid > *',
   '.split-visual',
-  '.footer-cta',
 ].join(',')
 
 const SKIP_SELECTOR = '.lesson-column, .sh-lesson, .hero-slide, .page-hero, .page-her, .no-motion'

@@ -149,6 +149,13 @@
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
       display: flex; flex-direction: column; gap: 6px; padding: 10px 10px 6px;
     }
+    .ps-side-group { display: flex; flex-direction: column; gap: 6px; }
+    .ps-side-group + .ps-side-group { margin-top: 8px; }
+    .ps-side-group-label {
+      padding: 6px 8px 2px; font-size: 10.5px; font-weight: 800;
+      letter-spacing: .12em; text-transform: uppercase; color: #5f6f67; opacity: .85;
+    }
+    html[data-theme="dark"] .ps-side-group-label { color: #a7b8ae; }
     .ps-side-nav a, .ps-side-signout {
       display: flex; align-items: center; gap: 10px; width: 100%;
       padding: 10px 14px; border-radius: 12px;
@@ -468,22 +475,36 @@
       </span>
     </div>
 
-    <nav class="ps-side-nav" aria-label="Profile pages">
-      <a href="/"><i class="fas fa-house" aria-hidden="true"></i><span>Home</span></a>
-      <a href="{% url 'dashboards:dashboard' %}"><i class="fas fa-grip" aria-hidden="true"></i><span>Dashboard</span></a>
-      <a href="{% url 'accounts:profile_update' %}" class="active" aria-current="page"><i class="fas fa-user" aria-hidden="true"></i><span>Profile</span></a>
-      <a href="/app/settings"><i class="fas fa-gear" aria-hidden="true"></i><span>Settings</span></a>
-      <a href="/app/islam"><i class="fas fa-mosque" aria-hidden="true"></i><span>Islam Center</span></a>
-      <a href="/app/academics"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>Academics</span></a>
-      <a href="/app/events"><i class="fas fa-calendar-days" aria-hidden="true"></i><span>Events</span></a>
-      <a href="/app/announcements"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Announcements</span></a>
-      <a href="/app/awards"><i class="fas fa-award" aria-hidden="true"></i><span>Awards</span></a>
-      <a href="/app/business"><i class="fas fa-bag-shopping" aria-hidden="true"></i><span>Business</span></a>
-      <a href="/app/prayer-times"><i class="fas fa-clock" aria-hidden="true"></i><span>Prayer Times</span></a>
-      <a href="/app/gallery"><i class="fas fa-images" aria-hidden="true"></i><span>Gallery</span></a>
-      <a href="/app/about"><i class="fas fa-circle-info" aria-hidden="true"></i><span>About</span></a>
-      <a href="/app/mosque"><i class="fas fa-place-of-worship" aria-hidden="true"></i><span>Mosque</span></a>
-      <a href="/app/guide"><i class="fas fa-compass" aria-hidden="true"></i><span>Student Guide</span></a>
+    <nav class="ps-side-nav" aria-label="Member portal pages">
+      <div class="ps-side-group">
+        <span class="ps-side-group-label">Start here</span>
+        <a href="/"><i class="fas fa-house" aria-hidden="true"></i><span>Home</span></a>
+        <a href="{% url 'dashboards:dashboard' %}"><i class="fas fa-grip" aria-hidden="true"></i><span>Dashboard</span></a>
+        <a href="{% url 'accounts:profile_update' %}" class="active" aria-current="page"><i class="fas fa-user" aria-hidden="true"></i><span>My Profile</span></a>
+        <a href="/app/settings"><i class="fas fa-gear" aria-hidden="true"></i><span>Settings</span></a>
+        <a href="/app/guide"><i class="far fa-compass" aria-hidden="true"></i><span>Student Guide</span></a>
+      </div>
+      <div class="ps-side-group">
+        <span class="ps-side-group-label">My NAMETS</span>
+        <a href="/app/academics/tutorials"><i class="fas fa-chalkboard-user" aria-hidden="true"></i><span>Tutorials</span></a>
+        <a href="/app/academics/islamiyya"><i class="fas fa-book-quran" aria-hidden="true"></i><span>Islamiyya</span></a>
+        <a href="/app/academics/cbt"><i class="fas fa-brain" aria-hidden="true"></i><span>CBT Practice</span></a>
+        <a href="/app/academics/exams"><i class="fas fa-chart-bar" aria-hidden="true"></i><span>Exam Centre</span></a>
+        <a href="/app/business"><i class="fas fa-bag-shopping" aria-hidden="true"></i><span>Business Hub</span></a>
+        <a href="/app/donations"><i class="fas fa-heart" aria-hidden="true"></i><span>Donations</span></a>
+      </div>
+      <div class="ps-side-group">
+        <span class="ps-side-group-label">Explore</span>
+        <a href="/app/islam"><i class="fas fa-mosque" aria-hidden="true"></i><span>Islam Center</span></a>
+        <a href="/app/academics"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>Academics</span></a>
+        <a href="/app/events"><i class="fas fa-calendar-days" aria-hidden="true"></i><span>Events</span></a>
+        <a href="/app/announcements"><i class="fas fa-bullhorn" aria-hidden="true"></i><span>Announcements</span></a>
+        <a href="/app/awards"><i class="fas fa-award" aria-hidden="true"></i><span>Awards</span></a>
+        <a href="/app/prayer-times"><i class="fas fa-clock" aria-hidden="true"></i><span>Prayer Times</span></a>
+        <a href="/app/gallery"><i class="fas fa-images" aria-hidden="true"></i><span>Gallery</span></a>
+        <a href="/app/mosque"><i class="fas fa-place-of-worship" aria-hidden="true"></i><span>Mosque</span></a>
+        <a href="/app/about"><i class="fas fa-circle-info" aria-hidden="true"></i><span>About</span></a>
+      </div>
       <form method="post" action="{% url 'accounts:logout' %}" style="margin:0;">
         {% csrf_token %}
         <button type="submit" class="ps-side-signout"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i><span>Sign out</span></button>
@@ -503,7 +524,7 @@
         <strong>NAMETS</strong>
       </a>
       <div class="ps-topbar-title">
-        <small>Member profile</small>
+        <small>Member Portal</small>
         <strong>My Profile</strong>
       </div>
       <div class="ps-topbar-actions">

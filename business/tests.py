@@ -10,4 +10,4 @@ class GuestLookupLegacyRedirectTests(TestCase):
     def test_lookup_page_renders(self):
         response = self.client.get('/business/lookup/')
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'Track')
+        self.assertContains(response, 'Order Lookup')

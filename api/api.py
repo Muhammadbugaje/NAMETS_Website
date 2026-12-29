@@ -17,7 +17,7 @@ from ninja import NinjaAPI
 from ninja.security import django_auth
 from core.supabase_auth import SupabaseJWTAuth, DjangoTokenAuth, issue_django_token
 
-from academics.models import CBTCourse, Course, QuestionBank, Result
+from academics.models import CBTCourse, Course, QuestionBank, Result, TimetableEntry
 from communications.models import Announcement
 from core.security import clean_html
 from events.models import Event
@@ -85,6 +85,37 @@ def courses(request, limit: int = 50, offset: int = 0):
         schemas.CourseOut.model_validate(c).model_dump() for c in page['results']
     ]
     return page
+
+
+@api.get('/timetables', response=dict, auth=None)
+def timetables(request):
+    """Active tutorial (Level 1 / Level 2) and Islamiyya timetable entries."""
+    qs = (TimetableEntry.objects.filter(is_active=True)
+          .order_by('day', 'time_start', 'order', 'id'))
+
+    def _row(entry):
+        return {
+            'id': entry.pk,
+            'day': entry.day,
+            'day_display': entry.get_day_display(),
+            'time_start': entry.time_start.strftime('%H:%M'),
+            'time_end': entry.time_end.strftime('%H:%M'),
+            'course_name': entry.course_name,
+            'venue': (entry.venue or '').strip(),
+            'entry_type': entry.entry_type,
+            'level': entry.level,
+        }
+
+    rows = [_row(e) for e in qs]
+    return {
+        'tutorial': {
+            'level1': [r for r in rows
+                       if r['entry_type'] == 'tutorial' and r['level'] == 'level1'],
+            'level2': [r for r in rows
+                       if r['entry_type'] == 'tutorial' and r['level'] == 'level2'],
+        },
+        'islamiyya': [r for r in rows if r['entry_type'] == 'islamiyya'],
+    }
 
 
 @api.get('/events', response=dict, auth=None)
@@ -178,7 +209,9 @@ def home(request):
                 'category_label': gallery_category_label(g.gallery)}
     try:
         from islamcenter import awards as cert_awards
-        published_certificates = cert_awards.published_certificates(24)
+        # Public homepage preview is capped at six; the dedicated /awards page
+        # lists every published certificate via the paginated endpoint.
+        published_certificates = cert_awards.published_certificates(6)
     except Exception:
         published_certificates = []
     return {

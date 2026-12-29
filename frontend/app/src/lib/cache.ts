@@ -25,7 +25,7 @@ export const CACHE_INVALIDATED_EVENT = 'namets:cache-invalidated'
  * sessionStorage so signing out / closing the tab removes it.
  */
 const PUBLIC_PREFIXES = [
-  'home', 'events', 'courses', 'course-', 'prayer-times', 'contact', 'about',
+  'home', 'events', 'courses', 'course-', 'timetables', 'prayer-times', 'contact', 'about',
   'mosque', 'gallery', 'lostfound', 'patrons', 'patron-', 'executives',
   'executive-', 'developers', 'developer-', 'contributors', 'resources',
   'library', 'library-', 'islam:', 'islam-', 'announcements', 'announcement-',
