@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback, useEffect, useMemo, useRef, useState,
+  type CSSProperties, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent,
+} from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -28,6 +31,50 @@ function fmtTime(seconds: number): string {
   const m = Math.floor(seconds / 60)
   const s = Math.floor(seconds % 60)
   return `${m}:${String(s).padStart(2, '0')}`
+}
+
+/** Pull a bottom sheet down to dismiss. Spread `dragProps` on the grab handle
+    and pass `dragStyle` to the sheet itself (uses the standalone `translate`
+    property, so it never fights a keyframe animation on `transform`). */
+function useDragDismiss(onClose: () => void) {
+  const [dy, setDy] = useState(0)
+  const [dragging, setDragging] = useState(false)
+  const info = useRef<{ startY: number; lastY: number; t: number; id: number } | null>(null)
+  const dragProps = {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      info.current = { startY: e.clientY, lastY: e.clientY, t: Date.now(), id: e.pointerId }
+      setDragging(true)
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = info.current
+      if (!d || d.id !== e.pointerId) return
+      d.lastY = Math.max(d.startY, e.clientY)
+      setDy(d.lastY - d.startY)
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = info.current
+      if (!d) return
+      info.current = null
+      const endY = Math.max(d.lastY, e.clientY || 0)
+      const delta = Math.max(0, endY - d.startY)
+      const velocity = delta / Math.max(1, Date.now() - d.t)
+      setDragging(false)
+      setDy(0)
+      if (delta > 110 || (delta > 36 && velocity > 0.55)) onClose()
+    },
+    onPointerCancel: () => {
+      info.current = null
+      setDragging(false)
+      setDy(0)
+    },
+  }
+  const dragStyle: CSSProperties = {
+    translate: dy ? `0 ${dy}px` : undefined,
+    transition: dragging ? 'none' : 'translate .22s cubic-bezier(.22, 1, .36, 1)',
+  }
+  return { dragProps, dragStyle, dragging, dy }
 }
 
 /** Reciters that must appear even if the cached /reciters payload is old. */
@@ -594,6 +641,75 @@ export function QuranReader() {
   const [audioTime, setAudioTime] = useState(0)
   const [audioDuration, setAudioDuration] = useState(0)
   const [consoleOpen, setConsoleOpen] = useState(false)
+  const [consoleView, setConsoleView] = useState<'player' | 'more'>('player')
+  const [speedPopOpen, setSpeedPopOpen] = useState(false)
+  /* The bottom strip can be dragged up/down to a comfortable spot; null means
+     the default bottom-anchored CSS position. */
+  const consoleRef = useRef<HTMLDivElement>(null)
+  const [dockBottom, setDockBottom] = useState<number | null>(() => {
+    try {
+      const raw = localStorage.getItem('namets:quran-dock-bottom')
+      const n = raw != null ? Number(raw) : NaN
+      return Number.isFinite(n) && n > 0 ? n : null
+    } catch { return null }
+  })
+  const [dockDragging, setDockDragging] = useState(false)
+  const dockDragRef = useRef<{ startY: number; startBottom: number; height: number; id: number; last: number } | null>(null)
+
+  // Close the tiny speed popover whenever the panel collapses or changes view.
+  useEffect(() => {
+    if (!consoleOpen || consoleView !== 'player') setSpeedPopOpen(false)
+  }, [consoleOpen, consoleView])
+
+  // Keep a dragged strip inside the viewport as the dock grows/shrinks or the
+  // window is resized.
+  useEffect(() => {
+    if (dockBottom == null) return
+    const clamp = () => {
+      const el = consoleRef.current
+      const h = el ? el.getBoundingClientRect().height : 120
+      const max = Math.max(8, window.innerHeight - h - 10)
+      setDockBottom((b) => (b != null && b > max ? max : b))
+    }
+    clamp()
+    window.addEventListener('resize', clamp)
+    return () => window.removeEventListener('resize', clamp)
+  }, [dockBottom, consoleOpen, consoleView])
+
+  const dockGripProps = {
+    onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return
+      const el = consoleRef.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const startBottom = Math.max(4, window.innerHeight - rect.bottom)
+      dockDragRef.current = {
+        startY: e.clientY, startBottom, height: rect.height || 120, id: e.pointerId, last: startBottom,
+      }
+      setDockDragging(true)
+      try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* ignore */ }
+    },
+    onPointerMove: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = dockDragRef.current
+      if (!d || d.id !== e.pointerId) return
+      const maxB = Math.max(8, window.innerHeight - d.height - 8)
+      const next = Math.max(8, Math.min(maxB, d.startBottom - (e.clientY - d.startY)))
+      d.last = Math.round(next)
+      setDockBottom(d.last)
+    },
+    onPointerUp: (e: ReactPointerEvent<HTMLElement>) => {
+      const d = dockDragRef.current
+      if (!d) return
+      dockDragRef.current = null
+      setDockDragging(false)
+      try { localStorage.setItem('namets:quran-dock-bottom', String(d.last)) } catch { /* ignore */ }
+      try { e.currentTarget.releasePointerCapture(e.pointerId) } catch { /* ignore */ }
+    },
+    onPointerCancel: () => {
+      dockDragRef.current = null
+      setDockDragging(false)
+    },
+  }
 
   useEffect(() => {
     document.body.classList.add('quran-route')
@@ -606,7 +722,6 @@ export function QuranReader() {
   useEffect(() => {
     document.body.classList.toggle('quran-console-open', consoleOpen)
   }, [consoleOpen])
-  const [consoleView, setConsoleView] = useState<'player' | 'more'>('player')
   const reciters = useCachedData('islam:reciters', apiIslam.reciters)
   const [reciter, setReciter] = useState<string>(() => {
     try { return localStorage.getItem('islam:reciter') || 'ar.alafasy' } catch { return 'ar.alafasy' }
@@ -643,6 +758,8 @@ export function QuranReader() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [detail.data])
   const [bookPageIdx, setBookPageIdx] = useState(0)
+  const [bookFlip, setBookFlip] = useState<'next' | 'prev' | null>(null)
+  const bookTouchRef = useRef<{ x: number; y: number; t: number } | null>(null)
   const [bookSpread, setBookSpread] = useState<boolean>(() => {
     try { return localStorage.getItem('namets:quran-book-spread') !== '0' } catch { return true }
   })
@@ -687,6 +804,56 @@ export function QuranReader() {
     const prev = surahPickerReturnFocus.current
     if (prev && prev.focus) { try { prev.focus() } catch { /* ignore */ } }
   }, [])
+  const surahPickerDrag = useDragDismiss(closeSurahPicker)
+  const ayahSheetDrag = useDragDismiss(() => setSheetAyah(null))
+
+  /* Compact reciter selector sheet (opened from the reciter name in the dock). */
+  const [reciterSheetOpen, setReciterSheetOpen] = useState(false)
+  const [reciterQuery, setReciterQuery] = useState('')
+  const closeReciterSheet = useCallback(() => {
+    setReciterSheetOpen(false)
+    setReciterQuery('')
+  }, [])
+  const reciterSheetDrag = useDragDismiss(closeReciterSheet)
+  const filteredReciters = useMemo(() => {
+    const q = reciterQuery.trim().toLowerCase()
+    if (!q) return reciterList
+    return reciterList.filter((r: any) => (
+      String(r.name || '').toLowerCase().includes(q) || String(r.id || '').toLowerCase().includes(q)
+    ))
+  }, [reciterList, reciterQuery])
+
+  /* Book page turns: next/prev via buttons or a phone swipe, with a page-flip
+     animation in the direction of travel. */
+  const turnBookPage = useCallback((dir: 'next' | 'prev') => {
+    const step = effectiveSpread ? 2 : 1
+    const maxIdx = Math.max(0, bookPages.length - 1)
+    setBookPageIdx((prev) => {
+      const idx = Math.min(prev, maxIdx)
+      const next = dir === 'next'
+        ? Math.min(maxIdx, idx + step)
+        : Math.max(0, idx - step)
+      if (next === idx) return prev
+      setBookFlip(dir)
+      return next
+    })
+  }, [bookPages.length, effectiveSpread])
+  const onBookTouchStart = (e: ReactTouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) { bookTouchRef.current = null; return }
+    const t = e.touches[0]
+    bookTouchRef.current = { x: t.clientX, y: t.clientY, t: Date.now() }
+  }
+  const onBookTouchEnd = (e: ReactTouchEvent<HTMLDivElement>) => {
+    const s = bookTouchRef.current
+    bookTouchRef.current = null
+    const t = e.changedTouches[0]
+    if (!s || !t) return
+    const dx = t.clientX - s.x
+    const dy = t.clientY - s.y
+    const elapsed = Date.now() - s.t
+    if (elapsed > 900 || Math.abs(dx) < 46 || Math.abs(dx) < Math.abs(dy) * 1.4) return
+    turnBookPage(dx < 0 ? 'next' : 'prev')
+  }
   const goToSurah = useCallback((n: number) => {
     setSurahPickerOpen(false)
     if (n !== number) navigate(`/islam/quran/${n}`)
@@ -1430,27 +1597,36 @@ export function QuranReader() {
     const step = effectiveSpread ? 2 : 1
     const nextPage = effectiveSpread ? bookPages[idx + 1] : undefined
     const visibleAyahs = [...(current?.ayahs ?? []), ...(nextPage?.ayahs ?? [])]
+    const canPrev = idx > 0
+    const canNext = idx + step < bookPages.length
+    const flipClass = bookFlip ? ` qbook-flip-${bookFlip}` : ''
     return (
-      <div className={`quran-book-wrap qbook-${prefs.bookTheme ?? 'madani'}`}>
+      <div
+        className={`quran-book-wrap qbook-${prefs.bookTheme ?? 'madani'}`}
+        onTouchStart={onBookTouchStart}
+        onTouchEnd={onBookTouchEnd}
+        onTouchCancel={() => { bookTouchRef.current = null }}
+      >
         <div className="quran-book-nav" dir="ltr">
-          <button type="button" className="islam-chip" disabled={idx === 0}
-                  onClick={() => setBookPageIdx(Math.max(0, idx - step))}>
+          <button type="button" className="islam-chip" disabled={!canPrev}
+                  onClick={() => turnBookPage('prev')}>
             ← {bookPages[idx - step] ? `Page ${bookPages[idx - step].page}` : 'Start'}
           </button>
           <span>Page {current?.page ?? '–'}{nextPage ? `–${nextPage.page}` : ''} · Juz {current?.ayahs[0]?.juz ?? '–'} · {idx + 1}/{bookPages.length}</span>
-          <button type="button" className="islam-chip" disabled={idx + step >= bookPages.length}
-                  onClick={() => setBookPageIdx(Math.min(bookPages.length - 1, idx + step))}>
+          <button type="button" className="islam-chip" disabled={!canNext}
+                  onClick={() => turnBookPage('next')}>
             {bookPages[idx + step] ? `Page ${bookPages[idx + step].page}` : 'End'} →
           </button>
           {isWide && (
             <span className="quran-seg">
               <button type="button" aria-pressed={!bookSpread} className={!bookSpread ? 'active' : ''} onClick={() => setBookSpread(false)}>Single</button>
               <button type="button" aria-pressed={bookSpread} className={bookSpread ? 'active' : ''}
-                      onClick={() => { setBookSpread(true); setBookPageIdx((i) => i - (i % 2)) }}>Double</button>
+                      onClick={() => { setBookSpread(true); setBookFlip(null); setBookPageIdx((i) => i - (i % 2)) }}>Double</button>
             </span>
           )}
         </div>
-        <div key={`${idx}-${effectiveSpread ? 'd' : 's'}`} className={`quran-book-pages${effectiveSpread ? ' double' : ''}`}>
+        <div key={`${idx}-${effectiveSpread ? 'd' : 's'}`}
+             className={`quran-book-pages${effectiveSpread ? ' double' : ''}${flipClass}`}>
           {current && renderBookPage(current)}
           {nextPage && renderBookPage(nextPage)}
         </div>
@@ -1468,6 +1644,18 @@ export function QuranReader() {
             })}
           </div>
         )}
+        <div className="quran-book-nav quran-book-nav-bottom" dir="ltr">
+          <button type="button" className="islam-chip quran-book-turn" disabled={!canPrev}
+                  onClick={() => turnBookPage('prev')} aria-label="Previous page">
+            <Icon name="chevron-left" size={16} /> Prev
+          </button>
+          <span>Page {current?.page ?? '–'}{nextPage ? `–${nextPage.page}` : ''} · {idx + 1} / {bookPages.length}</span>
+          <button type="button" className="islam-chip quran-book-turn" disabled={!canNext}
+                  onClick={() => turnBookPage('next')} aria-label="Next page">
+            Next <Icon name="chevron-right" size={16} />
+          </button>
+        </div>
+        <p className="quran-book-swipe-hint">Swipe left or right to turn the page</p>
       </div>
     )
   }
@@ -1700,7 +1888,12 @@ export function QuranReader() {
   const surahPicker = surahPickerOpen ? createPortal(
     <div className="quran-picker-overlay" role="presentation"
          onClick={(e) => { if (e.target === e.currentTarget) closeSurahPicker() }}>
-      <div className="quran-picker" role="dialog" aria-modal="true" aria-label="Choose a surah">
+      <div className="quran-picker" role="dialog" aria-modal="true" aria-label="Choose a surah"
+           style={surahPickerDrag.dragStyle}>
+        <div className="quran-picker-grab" {...surahPickerDrag.dragProps} aria-hidden="true"><span /></div>
+        <button type="button" className="quran-picker-close" onClick={closeSurahPicker} aria-label="Close surah picker">
+          <Icon name="close" size={16} />
+        </button>
         <div className="quran-picker-head">
           <div className="quran-picker-head-txt">
             <span className="quran-picker-ico"><Icon name="book-open" size={18} /></span>
@@ -1709,9 +1902,6 @@ export function QuranReader() {
               <h3>Choose a surah</h3>
             </div>
           </div>
-          <button type="button" className="quran-picker-close" onClick={closeSurahPicker} aria-label="Close surah picker">
-            <Icon name="close" size={16} />
-          </button>
         </div>
         <div className="quran-picker-search">
           <Icon name="search" size={15} />
@@ -1761,6 +1951,63 @@ export function QuranReader() {
       </div>
     </div>, document.body) : null
 
+  const reciterSheet = reciterSheetOpen ? createPortal(
+    <div className="quran-picker-overlay quran-reciter-overlay" role="presentation"
+         onClick={(e) => { if (e.target === e.currentTarget) closeReciterSheet() }}>
+      <div className="quran-picker quran-reciter-picker" role="dialog" aria-modal="true" aria-label="Choose a reciter"
+           style={reciterSheetDrag.dragStyle}>
+        <div className="quran-picker-grab" {...reciterSheetDrag.dragProps} aria-hidden="true"><span /></div>
+        <button type="button" className="quran-picker-close" onClick={closeReciterSheet} aria-label="Close reciter picker">
+          <Icon name="close" size={16} />
+        </button>
+        <div className="quran-picker-head">
+          <div className="quran-picker-head-txt">
+            <span className="quran-picker-ico"><Icon name="volume" size={18} /></span>
+            <div>
+              <span className="quran-picker-eyebrow">Recitation</span>
+              <h3>Choose a reciter</h3>
+            </div>
+          </div>
+        </div>
+        <div className="quran-picker-search">
+          <Icon name="search" size={15} />
+          <input type="search" value={reciterQuery}
+                 onChange={(e) => setReciterQuery(e.target.value)}
+                 placeholder="Search reciters…"
+                 aria-label="Search reciters" autoComplete="off" spellCheck={false} />
+          {reciterQuery && (
+            <button type="button" className="quran-picker-clear" onClick={() => setReciterQuery('')} aria-label="Clear search">
+              <Icon name="close" size={13} />
+            </button>
+          )}
+        </div>
+        <div className="quran-picker-list" role="listbox" aria-label="Reciters">
+          {filteredReciters.length === 0 ? (
+            <div className="quran-picker-empty">
+              <Icon name="search" size={18} />
+              <span>No reciter matches “{reciterQuery}”.</span>
+            </div>
+          ) : filteredReciters.map((r: any) => (
+            <button key={r.id} type="button" role="option"
+                    aria-selected={r.id === reciter}
+                    className={`quran-picker-opt quran-reciter-opt${r.id === reciter ? ' is-active' : ''}`}
+                    onClick={() => { setReciter(r.id); closeReciterSheet() }}>
+              <span className="quran-picker-num"><Icon name="volume" size={15} /></span>
+              <span className="quran-picker-txt">
+                <strong>{r.name}</strong>
+                <small>{r.id === reciter ? 'Currently selected' : (r.style || 'Reciter')}</small>
+              </span>
+              <span className="quran-picker-check" aria-hidden="true"><Icon name="check" size={13} /></span>
+            </button>
+          ))}
+        </div>
+        <div className="quran-picker-foot">
+          <span>{filteredReciters.length} reciter{filteredReciters.length === 1 ? '' : 's'}</span>
+          <button type="button" className="quran-picker-all" onClick={closeReciterSheet}>Done</button>
+        </div>
+      </div>
+    </div>, document.body) : null
+
   const playbackPanel = (
             <section className="quran-playback-panel" aria-label="Playback settings">
               <div className="quran-playback-head">
@@ -1799,7 +2046,7 @@ export function QuranReader() {
                 <div className="quran-playback-row">
                   <span>Play speed</span>
                   <div className="quran-seg">
-                    {([0.5, 0.75, 1, 1.25, 1.5, 1.75] as const).map((v) => (
+                    {([0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const).map((v) => (
                       <button key={v} type="button" aria-pressed={playback.speed === v}
                               className={playback.speed === v ? 'active' : ''}
                               onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
@@ -2218,7 +2465,8 @@ export function QuranReader() {
         {sheetAyah != null && (
           <div className="quran-sheet-scrim" onClick={() => setSheetAyah(null)}>
             <div className="quran-sheet" role="dialog" aria-label={`Ayah ${sheetAyah} options`}
-                 onClick={(e) => e.stopPropagation()}>
+                 onClick={(e) => e.stopPropagation()} style={ayahSheetDrag.dragStyle}>
+              <div className="qsheet-grab" {...ayahSheetDrag.dragProps} aria-hidden="true"><span /></div>
               <div className="quran-sheet-head">
                 <strong>Surah {number} · Ayah {sheetAyah}</strong>
                 <button type="button" className="islam-chip" onClick={() => setSheetAyah(null)}>Close</button>
@@ -2250,7 +2498,7 @@ export function QuranReader() {
               <div className="quran-sheet-row">
                 <span>Speed</span>
                 <div className="quran-seg">
-                  {([0.5, 0.75, 1, 1.25, 1.5, 1.75] as const).map((v) => (
+                  {([0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const).map((v) => (
                     <button key={v} type="button" aria-pressed={playback.speed === v}
                             className={playback.speed === v ? 'active' : ''}
                             onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
@@ -2346,15 +2594,21 @@ export function QuranReader() {
             <motion.div className="qc-scrim" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                         onClick={() => setConsoleView('player')} aria-hidden="true" />
           )}
+          {consoleOpen && consoleView === 'player' && speedPopOpen && (
+            <div className="quran-speed-scrim" onClick={() => setSpeedPopOpen(false)} aria-hidden="true" />
+          )}
           <motion.div
+            ref={consoleRef}
             layout
             transition={{ type: 'spring', stiffness: 420, damping: 38, mass: 0.9 }}
-            className={`quran-console${consoleOpen ? ' is-open' : ''}${nowPlaying != null ? ' is-playing' : ''}${paused ? ' is-paused' : ''}${consoleView === 'more' ? ' is-more' : ''}`}
+            style={dockBottom != null ? ({ '--qc-dock-bottom': `${dockBottom}px` } as CSSProperties) : undefined}
+            className={`quran-console${consoleOpen ? ' is-open' : ''}${nowPlaying != null ? ' is-playing' : ''}${paused ? ' is-paused' : ''}${consoleView === 'more' ? ' is-more' : ''}${dockDragging ? ' is-dock-dragging' : ''}`}
             role="region" aria-label="Quran player">
             {!consoleOpen ? (
               <motion.div key="mini" className="qc-collapsed"
                           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 10 }}
                           transition={{ type: 'spring', stiffness: 500, damping: 40 }}>
+                <span className="qc-drag-grip qc-drag-grip-mini" {...dockGripProps} aria-hidden="true"><i /></span>
                 <button type="button" className="qc-mini-title" onClick={() => openSurahPicker()}
                         aria-label="Open the surah list">
                   <strong>{detail.data?.name_translit || `Surah ${number}`}</strong>
@@ -2387,6 +2641,7 @@ export function QuranReader() {
                           animate={{ opacity: 1, y: 0, scale: 1 }}
                           exit={{ opacity: 0, y: 14, scale: .98 }}
                           transition={{ type: 'spring', stiffness: 420, damping: 36 }}>
+                <div className="qc-drag-grip" {...dockGripProps} title="Drag to move the player" aria-hidden="true"><i /></div>
                 <AnimatePresence mode="wait" initial={false}>
                   {consoleView === 'player' ? (
                     <motion.div key="player" className="qc-view"
@@ -2398,8 +2653,13 @@ export function QuranReader() {
                           <strong>{detail.data?.name_translit || `Surah ${number}`}</strong>
                           <small>
                             {nowPlaying != null ? `Ayah ${nowPlaying}${totalAyahs ? ` of ${totalAyahs}` : ''}` : 'Ready when you are'}
-                            {' · '}{displayReciter}
                           </small>
+                        </button>
+                        <button type="button" className="qc-reciter-pill" onClick={() => setReciterSheetOpen(true)}
+                                aria-label={`Reciter: ${displayReciter}. Change reciter`} title="Change reciter">
+                          <span className="qc-reciter-dot" aria-hidden="true" />
+                          <span className="qc-reciter-name">{displayReciter}</span>
+                          <Icon name="chevron-down" size={12} />
                         </button>
                         <button type="button" className="qc-circle qc-collapse" aria-label="Collapse player"
                                 onClick={() => setConsoleOpen(false)}>
@@ -2425,9 +2685,10 @@ export function QuranReader() {
                                 disabled={!hasPrev} aria-label="Previous ayah">
                           <Icon name="arrow-left" size={19} /><span>Prev</span>
                         </button>
-                        <button type="button" className={`qc-ctl qc-ctl-speed${playback.speed !== 1 ? ' is-alt' : ''}`}
-                                onClick={() => setConsoleView('more')}
-                                aria-label={`Playback speed ${speedLabel}. Open speed settings`}>
+                        <button type="button" className={`qc-ctl qc-ctl-speed${playback.speed !== 1 ? ' is-alt' : ''}${speedPopOpen ? ' is-open' : ''}`}
+                                aria-expanded={speedPopOpen} aria-haspopup="dialog"
+                                onClick={() => setSpeedPopOpen((v) => !v)}
+                                aria-label={`Playback speed ${speedLabel}. Open speed popover`}>
                           <b>{speedLabel}</b><span>Speed</span>
                         </button>
                         <button type="button" className="qc-play" onClick={togglePlayStandalone}
@@ -2611,11 +2872,28 @@ export function QuranReader() {
                 </AnimatePresence>
               </motion.div>
             )}
+            {consoleOpen && consoleView === 'player' && speedPopOpen && (
+              <div className="quran-speed-pop" role="dialog" aria-label="Playback speed">
+                <div className="qsp-head"><span>Speed</span><strong>{speedLabel}</strong></div>
+                <input type="range" className="quran-speed-range qsp-slider" min={0.5} max={3} step={0.05}
+                       value={playback.speed}
+                       onChange={(e) => setPlayback((p) => ({ ...p, speed: Number(e.target.value) }))}
+                       aria-label="Playback speed" />
+                <div className="qsp-presets" role="group" aria-label="Speed presets">
+                  {([0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const).map((v) => (
+                    <button key={v} type="button" aria-pressed={Math.abs(playback.speed - v) < 0.001}
+                            className={Math.abs(playback.speed - v) < 0.001 ? 'active' : ''}
+                            onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
+                  ))}
+                </div>
+              </div>
+            )}
           </motion.div>
         </>
         ), document.body)}
       </main>
       {surahPicker}
+      {reciterSheet}
     </div>
   )
 }

@@ -1,18 +1,19 @@
-import { useEffect, useRef } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Icon from './Icon'
 import './islam.css'
 import './prophetsExperience.css'
 import './studyhubPolish.css'
 
-const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
-  { to: '/islam', label: 'Hub', icon: 'sparkle', end: true },
+/* The Islam Center tab rail. Order is deliberate: study first, sources last.
+   The hub itself is reached from the masthead, so it does not need a tab. */
+const TABS: { to: string; label: string; icon: string }[] = [
+  { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
   { to: '/islam/quran', label: 'Quran', icon: 'book-open' },
   { to: '/islam/hadith', label: 'Hadith', icon: 'scroll' },
   { to: '/islam/prophets', label: 'Prophets', icon: 'users' },
   { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
   { to: '/islam/duas', label: 'Duas', icon: 'hands' },
-  { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
   { to: '/islam/miracles', label: 'Miracles', icon: 'sparkle' },
   { to: '/islam/sources', label: 'Sources', icon: 'info' },
 ]
@@ -21,23 +22,81 @@ const TABS: { to: string; label: string; icon: string; end?: boolean }[] = [
 export default function IslamShell() {
   // Scroll position (incl. Back restoration) is owned by Layout.
   const { pathname } = useLocation()
+  const isHub = pathname === '/islam' || pathname === '/islam/'
   const isStudyHub = pathname.startsWith('/islam/studyhub')
   // The story reader is an immersive reading surface with its own top bar.
   const isStory = pathname.startsWith('/islam/prophets/')
   // Lessons are a focused reader; on phones their own hero replaces the banner.
   const isLesson = pathname.startsWith('/islam/lesson/')
   const trackRef = useRef<HTMLDivElement>(null)
+  const [glider, setGlider] = useState({ x: 0, y: 0, w: 0, h: 0, ready: false })
 
-  // On a phone the nine tabs are wider than the screen. Park the active tab
-  // left-aligned inside the track padding; the 26px edge fade then covers
-  // the tail of the previous tab instead of showing a stray half-word.
-  useEffect(() => {
+  const measure = useCallback(() => {
     const track = trackRef.current
     if (!track) return
     const active = track.querySelector<HTMLElement>('.islam-tab.is-active')
-    if (!active) return
-    track.scrollTo({ left: Math.max(0, active.offsetLeft - 12), behavior: 'smooth' })
-  }, [pathname])
+    if (!active || !track.clientWidth) {
+      setGlider((g) => (g.ready ? { ...g, ready: false } : g))
+      return
+    }
+    const x = active.offsetLeft
+    const y = active.offsetTop
+    const w = active.offsetWidth
+    const h = active.offsetHeight
+    setGlider((g) => (
+      g.ready && g.x === x && g.y === y && g.w === w && g.h === h
+        ? g
+        : { x, y, w, h, ready: true }
+    ))
+  }, [])
+
+  // Glide the highlight pill to the newly active tab and bring it into view
+  // on phones (where the rail scrolls sideways). No trailing spacer is used,
+  // so the rail stops cleanly at Sources with no blank overscroll.
+  useEffect(() => {
+    const track = trackRef.current
+    const active = track?.querySelector<HTMLElement>('.islam-tab.is-active')
+    if (track && active) {
+      const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth)
+      const target = Math.min(maxScroll, Math.max(0, active.offsetLeft - 12))
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      if (Math.abs(track.scrollLeft - target) > 2) {
+        track.scrollTo({ left: target, behavior: reduce ? 'auto' : 'smooth' })
+      }
+    }
+    let raf2 = 0
+    const raf1 = window.requestAnimationFrame(() => {
+      measure()
+      raf2 = window.requestAnimationFrame(measure)
+    })
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      window.cancelAnimationFrame(raf2)
+    }
+  }, [pathname, measure])
+
+  // Re-measure when the layout changes (resize, fonts, shell class changes).
+  useEffect(() => {
+    const track = trackRef.current
+    if (!track) return
+    const onResize = () => measure()
+    window.addEventListener('resize', onResize)
+    let ro: ResizeObserver | null = null
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(() => measure())
+      ro.observe(track)
+    }
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => measure()).catch(() => { /* ignore */ })
+    }
+    // The mobile rail is hidden on Study Hub / lessons; measure once visible.
+    const raf = window.requestAnimationFrame(measure)
+    return () => {
+      window.cancelAnimationFrame(raf)
+      window.removeEventListener('resize', onResize)
+      ro?.disconnect()
+    }
+  }, [measure, isStudyHub, isLesson])
 
   // The reader owns the phone screen: the marketing header would otherwise
   // sit on top of its sticky title bar and hide the chapter picker.
@@ -55,7 +114,18 @@ export default function IslamShell() {
             <span className="islam-star">۞</span>
           </div>
           <div className="islam-masthead-copy">
-            <span className="islam-eyebrow">NAMETS · Islam Center</span>
+            <div className="islam-masthead-topline">
+              <span className="islam-eyebrow">NAMETS · Islam Center</span>
+              <Link
+                to="/islam"
+                className={`islam-masthead-hub${isHub ? ' is-current' : ''}`}
+                aria-current={isHub ? 'page' : undefined}
+              >
+                <Icon name="sparkle" size={12} />
+                <span>Islam Hub</span>
+                {!isHub && <Icon name="arrow-right" size={12} />}
+              </Link>
+            </div>
             <h1>Knowledge, with its source</h1>
             <p>
               Quran, hadith, sirah and structured study — every claim traceable,
@@ -71,11 +141,19 @@ export default function IslamShell() {
 
       <nav className="islam-tabs" aria-label="Islam Center sections">
         <div className="islam-tabs-track" ref={trackRef}>
+          <span
+            className={`islam-tab-glider${glider.ready ? ' is-ready' : ''}`}
+            aria-hidden="true"
+            style={{
+              transform: `translate3d(${glider.x}px, ${glider.y}px, 0)`,
+              width: glider.w,
+              height: glider.h,
+            }}
+          />
           {TABS.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
-              end={t.end}
               className={({ isActive }) => `islam-tab${isActive ? ' is-active' : ''}`}
             >
               <Icon name={t.icon} size={16} />

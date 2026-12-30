@@ -418,46 +418,149 @@ html[data-theme="dark"] .quran-layout.islam-fade {
   color: rgba(236, 245, 238, .78);
 }
 
-/* ----------------------------------------------------------------- tabs */
+.islam-masthead-topline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.islam-masthead .islam-masthead-hub {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px 5px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  text-decoration: none;
+  color: rgba(246, 240, 223, .94);
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(200, 169, 81, .4);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  backdrop-filter: blur(14px) saturate(160%);
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .2s ease;
+}
+
+.islam-masthead .islam-masthead-hub:hover {
+  background: rgba(200, 169, 81, .22);
+  border-color: rgba(232, 207, 140, .72);
+  color: #fff8e6;
+  transform: translateY(-1px);
+}
+
+.islam-masthead .islam-masthead-hub.is-current {
+  background: rgba(200, 169, 81, .26);
+  border-color: rgba(232, 207, 140, .75);
+  color: #fff8e6;
+}
+
+/* ----------------------------------------------------------------- tabs
+   Liquid-glass capsule rail with a measured pill that glides between tabs. */
 .islam-tabs {
+  position: relative;
+  display: block;
   margin: 18px 0 0;
-  border-radius: 16px;
-  background: var(--is-surface);
-  border: 1px solid var(--is-border);
-  box-shadow: 0 12px 30px -26px rgba(15, 61, 46, .4);
+  border-radius: 20px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .52), rgba(255, 255, 255, .14)),
+    color-mix(in srgb, var(--is-surface) 58%, transparent);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+  backdrop-filter: blur(26px) saturate(180%);
+  border: 1px solid color-mix(in srgb, var(--is-border-strong) 62%, rgba(255, 255, 255, .6));
+  box-shadow:
+    0 18px 44px -28px rgba(6, 30, 21, .58),
+    inset 0 1px 0 rgba(255, 255, 255, .62),
+    inset 0 -1px 0 rgba(6, 30, 21, .08);
+  overflow: hidden;
+}
+
+html[data-theme='dark'] .islam-tabs {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, .09), rgba(255, 255, 255, .02)),
+    color-mix(in srgb, var(--is-surface) 64%, transparent);
+  border-color: rgba(255, 255, 255, .12);
+  box-shadow:
+    0 22px 48px -28px rgba(0, 0, 0, .82),
+    inset 0 1px 0 rgba(255, 255, 255, .14),
+    inset 0 -1px 0 rgba(0, 0, 0, .35);
 }
 
 .islam-tabs-track {
+  position: relative;
   display: flex;
-  gap: 4px;
-  padding: 8px;
+  width: 100%;
+  align-items: center;
+  gap: 2px;
+  padding: 7px;
   overflow-x: auto;
   scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
 }
 
 .islam-tabs-track::-webkit-scrollbar { display: none; }
 
-.islam-tab {
+.islam-tab-glider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background:
+    radial-gradient(120% 140% at 20% 0%, rgba(255, 255, 255, .34), transparent 54%),
+    linear-gradient(135deg, rgba(15, 61, 46, .96), rgba(31, 138, 98, .86));
+  box-shadow:
+    0 12px 26px -12px rgba(6, 36, 25, .85),
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 0 -1px 0 rgba(0, 0, 0, .22);
+  transition: none;
+  will-change: transform, width;
+}
+
+.islam-tab-glider.is-ready {
+  opacity: 1;
+  transition:
+    transform .48s cubic-bezier(.22, 1, .36, 1),
+    width .48s cubic-bezier(.22, 1, .36, 1),
+    height .48s cubic-bezier(.22, 1, .36, 1),
+    opacity .24s ease;
+}
+
+.islam-tabs .islam-tab {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 9px 14px;
   border-radius: 999px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
+  letter-spacing: -.005em;
   color: var(--is-muted);
   text-decoration: none;
   white-space: nowrap;
-  transition: background .15s ease, color .15s ease;
+  background: transparent;
+  transition: color .28s ease, background .2s ease;
 }
 
-.islam-tab:hover { background: var(--is-surface-2); color: var(--is-ink); }
+.islam-tabs .islam-tab:hover {
+  color: var(--is-ink);
+  background: color-mix(in srgb, var(--is-surface-2) 55%, transparent);
+}
 
-.islam-tab.is-active {
-  background: var(--is-emerald);
+.islam-tabs .islam-tab.is-active {
   color: #fff;
-  box-shadow: 0 8px 18px -12px rgba(15, 61, 46, .9);
+  background: transparent;
+  box-shadow: none;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .2);
 }
+
+html[data-theme='dark'] .islam-tabs .islam-tab.is-active { color: #f7fcf8; }
 
 .islam-tab svg { flex: none; }
 
@@ -1547,26 +1650,27 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
 /* Mobile tab rail: fade the clipped edge so more tabs read as "scroll me",
    not as a broken layout. */
 @media (max-width: 760px) {
-  .islam-tabs { position: relative; }
+  .islam-tabs { position: relative; border-radius: 18px; }
   .islam-tabs::before,
   .islam-tabs::after {
     content: '';
-    position: absolute; top: 0; bottom: 0; width: 26px;
+    position: absolute; top: 0; bottom: 0; width: 22px;
     pointer-events: none; z-index: 2;
   }
   .islam-tabs::before {
-    left: 0; border-radius: 14px 0 0 14px;
-    background: linear-gradient(270deg, transparent, var(--is-surface) 82%);
+    left: 0; border-radius: 18px 0 0 18px;
+    background: linear-gradient(270deg, transparent, color-mix(in srgb, var(--is-bg) 62%, transparent) 88%);
   }
   .islam-tabs::after {
-    right: 0; border-radius: 0 14px 14px 0;
-    background: linear-gradient(90deg, transparent, var(--is-surface) 82%);
+    right: 0; border-radius: 0 18px 18px 0;
+    background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--is-bg) 62%, transparent) 88%);
   }
-  .islam-tabs-track { scroll-padding-inline: 12px; }
-  /* Extra trailing room so the active tab can scroll all the way to the
-     left edge on a phone (tabs near the end would otherwise clamp early and
-     leave half of the previous tab peeking out). */
-  .islam-tabs-track::after { content: ''; flex: 0 0 calc(100vw - 120px); }
+  .islam-tabs-track {
+    padding: 6px;
+    scroll-padding-inline: 12px;
+    /* Stop cleanly at the last tab (Sources) — no trailing empty scroll area. */
+    overscroll-behavior-x: contain;
+  }
 }
 
 

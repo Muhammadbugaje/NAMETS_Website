@@ -1,5 +1,9 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
+import { TutorialVideoCard, VideoModal, useTutorialVideos } from '../components/VideoKit'
+import type { IslamVideoItem } from '../lib/islam'
+import './tutorialVideos.css'
 
 const SECTIONS: { icon: string; title: string; to: string; cta: string; steps: string[] }[] = [
   {
@@ -61,6 +65,12 @@ const SECTIONS: { icon: string; title: string; to: string; cta: string; steps: s
 ]
 
 export default function Guide() {
+  const [query, setQuery] = useState('')
+  const [category, setCategory] = useState('')
+  const [playing, setPlaying] = useState<IslamVideoItem | null>(null)
+  const { loading, error, videos, categories } = useTutorialVideos(query.trim(), category)
+  const hasVideos = !loading && !error && videos.length > 0
+
   return (
     <>
       <PageHero badge="Student Guide" title="How NAMETS Works"
@@ -81,6 +91,65 @@ export default function Guide() {
       <p className="card-desc mt-lg" style={{ textAlign: 'center' }}>
         Still stuck? <Link to="/ask">Ask a question</Link> and the NAMETS team will answer on your dashboard.
       </p>
+
+      <section id="tutorial-videos" className="tut-videos" aria-labelledby="guide-tutorial-videos-title">
+        <div className="guide-videos-cta">
+          <div>
+            <h2 id="guide-tutorial-videos-title">🎬 Tutorial Videos</h2>
+            <p>Watch short screen recordings that show each step in action — sign-in, profile, subscriptions, CBT, Islam Center and more.</p>
+          </div>
+          <div className="guide-videos-cta-actions">
+            <Link to="/tutorial-videos" className="btn btn-primary btn-sm">All tutorial videos →</Link>
+          </div>
+        </div>
+
+        <div className="tv-toolbar glass-card">
+          <div className="tv-search">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search tutorial videos…"
+              aria-label="Search tutorial videos"
+            />
+            {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}
+          </div>
+          <label className="tv-filter">
+            <span>Category</span>
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter tutorial videos by category">
+              <option value="">All categories</option>
+              {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {loading ? (
+          <div className="vk-grid" aria-hidden="true">
+            {[0, 1, 2].map((i) => <div key={i} className="tv-skeleton" />)}
+          </div>
+        ) : error ? (
+          <div className="tv-empty glass-card">
+            <strong>Tutorial videos are unavailable right now</strong>
+            <p>{error}</p>
+          </div>
+        ) : hasVideos ? (
+          <div className="vk-grid guide-tut-embed">
+            {videos.slice(0, 6).map((v) => <TutorialVideoCard key={v.id} video={v} onPlay={setPlaying} />)}
+          </div>
+        ) : (
+          <div className="tv-empty glass-card">
+            <strong>No tutorial videos match your search</strong>
+            <p>{query || category ? 'Try a different search or category.' : 'New tutorial recordings will be published here soon.'}</p>
+          </div>
+        )}
+        {!loading && !error && videos.length > 6 && (
+          <div style={{ textAlign: 'center' }}>
+            <Link to="/tutorial-videos" className="btn btn-secondary btn-sm">View all {videos.length} tutorial videos →</Link>
+          </div>
+        )}
+      </section>
+      <VideoModal video={playing} onClose={() => setPlaying(null)} />
     </>
   )
 }

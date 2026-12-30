@@ -5,7 +5,7 @@ from .models import (
     Badge, Certificate, CertificateReview, DailyActivity, Dua, DuaCategory,
     Enrollment, Hadith, HadithChapter, HadithCollection, HifzPortion, HifzReview,
     IslamAuditLog, IslamBlock, IslamEditor, IslamMedia, IslamModule, IslamQuestion,
-    IslamQuiz, IslamQuizAttempt, IslamSource, IslamUnit, LearningPath, PathModule,
+    IslamQuiz, IslamQuizAttempt, IslamSource, IslamUnit, IslamVideo, LearningPath, PathModule,
     ProphetWorldSetting, QuranAyah, QuranEdition, QuranSurah, QuranTafsir, QuranTranslation, Streak,
     UnitProgress, UserBadge, UserLevel, XPTransaction,
 )
@@ -72,6 +72,16 @@ class IslamSourceAdmin(admin.ModelAdmin):
     list_display = ('citation', 'kind', 'grade', 'publisher', 'license')
     list_filter = ('kind', 'grade')
     search_fields = ('citation', 'detail', 'author', 'publisher')
+
+
+@admin.register(IslamVideo)
+class IslamVideoAdmin(admin.ModelAdmin):
+    list_display = ('title', 'kind', 'provider', 'category', 'unit', 'section_index',
+                    'is_published', 'is_featured', 'order', 'updated_at')
+    list_filter = ('kind', 'provider', 'is_published', 'is_featured', 'category')
+    search_fields = ('title', 'description', 'slug', 'url', 'category')
+    prepopulated_fields = {'slug': ('title',)}
+    readonly_fields = ('created_at', 'updated_at')
 
 
 @admin.register(IslamMedia)

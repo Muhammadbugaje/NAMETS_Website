@@ -171,6 +171,32 @@ export interface LessonBlock {
   media?: { kind: string; url: string; alt: string; credit: string; license: string }
 }
 
+export interface IslamVideoItem {
+  id: number
+  kind: 'tutorial' | 'lesson'
+  slug: string
+  title: string
+  description: string
+  category: string
+  labels: string[]
+  provider: 'youtube' | 'drive' | 'cloudinary' | 'telegram' | 'whatsapp' | 'direct'
+  provider_label: string
+  url: string
+  embed_url: string
+  download_url: string
+  thumbnail_url: string
+  has_thumbnail: boolean
+  duration_label: string
+  order: number
+  is_published: boolean
+  is_featured: boolean
+  unit: { id: number; slug: string; title: string; module_slug: string; module_title: string } | null
+  section_index: number | null
+  section_title: string
+  created_at: string | null
+  updated_at: string | null
+}
+
 export interface ReadingPosition {
   section: string
   section_title?: string
@@ -371,6 +397,7 @@ export interface Lesson {
   blocks: LessonBlock[]
   glossary: { term: string; definition: string; aliases: string[] }[]
   quiz: { id: number; title: string; pass_mark: number; question_count: number } | null
+  videos?: IslamVideoItem[]
 }
 
 export interface MemorizationPlan {
@@ -566,6 +593,13 @@ export const apiIslam = {
   validateMemorization: (surah: number, ayah: number, score: number) =>
     post<{ passed: boolean; score: number; xp_awarded: number }>(
       '/islam/memorize/validate', { surah, ayah, score }),
+  videos: (kind: 'tutorial' | 'lesson' = 'tutorial', q = '', category = '') => {
+    const p = new URLSearchParams({ kind })
+    if (q) p.set('q', q)
+    if (category) p.set('category', category)
+    return get<{ count: number; categories: string[]; results: IslamVideoItem[] }>(`/islam/videos?${p.toString()}`)
+  },
+  video: (slug: string) => get<{ video: IslamVideoItem }>(`/islam/videos/${encodeURIComponent(slug)}`),
 }
 
 /** Local reading position, per device. Cheap and private. */

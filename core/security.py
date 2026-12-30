@@ -24,14 +24,14 @@ def csp_header():
     return (
         "default-src 'self'; "
         "img-src 'self' data: blob: https://res.cloudinary.com https://*.tile.openstreetmap.org "
-        "https://images-assets.nasa.gov https://upload.wikimedia.org; "
-        "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com; "
+        "https://images-assets.nasa.gov https://upload.wikimedia.org https://i.ytimg.com https://img.youtube.com https://lh3.googleusercontent.com; "
+        "media-src 'self' blob: https://res.cloudinary.com https://audio.qurancdn.com https://cdn.islamic.network https://everyayah.com https://www.youtube.com https://drive.google.com; "
         "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
         "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; "
         "worker-src 'self' blob:; "
         f"connect-src {_connect_src()}; "
-        "frame-src 'self' blob: https://www.youtube.com https://www.google.com https://docs.google.com; "
+        "frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com https://www.google.com https://docs.google.com https://drive.google.com https://player.vimeo.com https://res.cloudinary.com; "
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
     )
 

@@ -84,6 +84,79 @@ class IslamMedia(models.Model):
             raise ValidationError('Media needs a file or an external URL.')
 
 
+class IslamVideo(models.Model):
+    """Admin-curated tutorial recording or a lesson/section companion video.
+
+    Bytes for the required thumbnail live in the database (like MosquePhoto)
+    and are served through the public API, so uploads work in every
+    environment without external media storage. External hosts are limited to
+    YouTube, Google Drive, Cloudinary, Telegram/WhatsApp or direct files.
+    """
+    KIND_TUTORIAL = 'tutorial'
+    KIND_LESSON = 'lesson'
+    KIND_CHOICES = [
+        (KIND_TUTORIAL, 'Tutorial video'),
+        (KIND_LESSON, 'Lesson / section video'),
+    ]
+
+    PROVIDER_YOUTUBE = 'youtube'
+    PROVIDER_DRIVE = 'drive'
+    PROVIDER_CLOUDINARY = 'cloudinary'
+    PROVIDER_TELEGRAM = 'telegram'
+    PROVIDER_WHATSAPP = 'whatsapp'
+    PROVIDER_DIRECT = 'direct'
+    PROVIDER_CHOICES = [
+        (PROVIDER_YOUTUBE, 'YouTube'),
+        (PROVIDER_DRIVE, 'Google Drive'),
+        (PROVIDER_CLOUDINARY, 'Cloudinary'),
+        (PROVIDER_TELEGRAM, 'Telegram'),
+        (PROVIDER_WHATSAPP, 'WhatsApp'),
+        (PROVIDER_DIRECT, 'Direct video link'),
+    ]
+
+    kind = models.CharField(max_length=12, choices=KIND_CHOICES, default=KIND_TUTORIAL)
+    slug = models.SlugField(max_length=180, unique=True, blank=True)
+    title = models.CharField(max_length=220)
+    description = models.TextField(blank=True)
+    category = models.CharField(max_length=80, blank=True, default='Getting started')
+    labels = models.JSONField(default=list, blank=True)
+    provider = models.CharField(max_length=16, choices=PROVIDER_CHOICES, default=PROVIDER_DIRECT)
+    url = models.URLField(max_length=800)
+    thumbnail = models.BinaryField(blank=True, default=b'')
+    thumbnail_content_type = models.CharField(max_length=80, blank=True, default='image/jpeg')
+    thumbnail_filename = models.CharField(max_length=255, blank=True, default='')
+    duration_label = models.CharField(max_length=32, blank=True, default='')
+    order = models.PositiveIntegerField(default=0)
+    is_published = models.BooleanField(default=True)
+    is_featured = models.BooleanField(default=False)
+    unit = models.ForeignKey(
+        'IslamUnit', null=True, blank=True, on_delete=models.CASCADE,
+        related_name='videos')
+    section_index = models.PositiveIntegerField(null=True, blank=True)
+    section_title = models.CharField(max_length=220, blank=True, default='')
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+        related_name='islam_videos')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+        indexes = [
+            models.Index(fields=['kind', 'is_published', 'order']),
+            models.Index(fields=['unit', 'section_index', 'order']),
+        ]
+        verbose_name = 'Islam video'
+        verbose_name_plural = 'Islam videos'
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def thumbnail_url(self):
+        return f'/api/v1/islam/videos/{self.pk}/thumbnail'
+
+
 class IslamSource(models.Model):
     KIND_QURAN = 'quran'
     KIND_HADITH = 'hadith'

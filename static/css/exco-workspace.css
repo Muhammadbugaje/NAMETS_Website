@@ -3338,3 +3338,14 @@ html[data-device="mobile"] .td-page .xw-card { padding: 16px 15px; border-radius
 @media (max-width: 380px) {
   .xcs-ver-filters > [data-ver-filter="published"] { grid-column: 1 / -1; }
 }
+
+/* Islam Studio · video studio rows */
+.xis-video-row { align-items: center; }
+.xis-video-thumb {
+  width: 76px; height: 50px; flex: 0 0 auto; border-radius: 10px; overflow: hidden;
+  display: grid; place-items: center; background: rgba(15,61,46,.08); color: #0f3d2e;
+  border: 1px solid rgba(15,61,46,.12);
+}
+.xis-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.xis-video-row .xw-cert-main { flex: 1 1 220px; min-width: 0; }
+.xis-video-row .xw-cert-main span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

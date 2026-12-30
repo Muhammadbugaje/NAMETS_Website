@@ -11,7 +11,7 @@
 export const AUDIO_CACHE = 'namets-quran-audio-v1';
 
 export function registerOfflineWorker(): void {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  if (typeof navigator === 'undefined' || !navigator.serviceWorker) return;
   const hadController = Boolean(navigator.serviceWorker.controller);
   void navigator.serviceWorker
     .register('/sw.js', { updateViaCache: 'none' })

@@ -39,7 +39,7 @@ export function loadNarratorConfig(): NarratorConfig {
     const raw = JSON.parse(localStorage.getItem(CONFIG_KEY) || '{}')
     const ar = ARABIC_VOICES.find((v) => v.id === raw.arabic) ?? ARABIC_VOICES[0]
     const en = ENGLISH_VOICES.find((v) => v.id === raw.english) ?? ENGLISH_VOICES[0]
-    const rate = typeof raw.rate === 'number' && raw.rate >= 0.6 && raw.rate <= 1.8 ? raw.rate : 1
+    const rate = typeof raw.rate === 'number' && raw.rate >= 0.6 && raw.rate <= 3 ? raw.rate : 1
     return { arabicVoice: ar, englishVoice: en, rate }
   } catch {
     return { arabicVoice: ARABIC_VOICES[0], englishVoice: ENGLISH_VOICES[0], rate: 1 }

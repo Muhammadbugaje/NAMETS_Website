@@ -719,8 +719,15 @@ export default function Home() {
   }, [bootOn])
 
   useEffect(() => {
+    document.documentElement.classList.toggle('home-leaving', bootOn && bootLeaving)
+    return () => { document.documentElement.classList.remove('home-leaving') }
+  }, [bootOn, bootLeaving])
+
+  useEffect(() => {
     if (!bootOn) return
-    const hold = Math.max(420, Math.min(1900, Math.round(760 * (100 / bootCfg.speed))))
+    // ~3.0s at 100% speed lets the cinematic build, stretch and contraction
+    // play out before the iris opens into the homepage (speed-scaled).
+    const hold = Math.max(900, Math.min(6000, Math.round(2980 * (100 / bootCfg.speed))))
     const t = window.setTimeout(() => setBootMinElapsed(true), hold)
     return () => window.clearTimeout(t)
   }, [bootOn, bootCfg.speed])
@@ -728,18 +735,21 @@ export default function Home() {
   useEffect(() => {
     if (!bootOn || !bootMinElapsed) return
     if (loading && !error && !data) return
-    const t1 = window.setTimeout(() => setBootLeaving(true), 120)
-    const t2 = window.setTimeout(() => setBootOn(false), 540)
+    const exit = Math.max(460, Math.round(940 * (100 / bootCfg.speed)))
+    const t1 = window.setTimeout(() => setBootLeaving(true), 80)
+    const t2 = window.setTimeout(() => setBootOn(false), 80 + exit)
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
-  }, [bootOn, bootMinElapsed, loading, error, data])
+  }, [bootOn, bootMinElapsed, loading, error, data, bootCfg.speed])
 
   useEffect(() => {
     if (!bootOn) return
     // Hard ceiling: never leave the visitor behind a loading curtain.
-    const t1 = window.setTimeout(() => setBootLeaving(true), 4800)
-    const t2 = window.setTimeout(() => setBootOn(false), 5250)
+    const hold = Math.max(900, Math.min(6000, Math.round(2980 * (100 / bootCfg.speed))))
+    const exit = Math.max(460, Math.round(940 * (100 / bootCfg.speed)))
+    const t1 = window.setTimeout(() => setBootLeaving(true), hold + 2600)
+    const t2 = window.setTimeout(() => setBootOn(false), hold + 2600 + exit)
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
-  }, [bootOn])
+  }, [bootOn, bootCfg.speed])
   const galleryGroups = useMemo(() => buildGalleryGroups(data), [data])
   const patrons = useMemo(() => {
     if (data?.featured_patrons?.length) return data.featured_patrons.slice(0, 3)

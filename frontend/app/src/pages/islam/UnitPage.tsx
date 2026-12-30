@@ -5,7 +5,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import gsap from 'gsap'
 import { useCachedData } from '../../lib/cache'
 import { useAuth } from '../../lib/auth'
-import { apiIslam, IslamProgress, ReadingPosition } from '../../lib/islam'
+import { apiIslam, IslamProgress, IslamVideoItem, ReadingPosition } from '../../lib/islam'
 import {
   localPosition, makePosition, saveReadingPosition, saveReadingPositionOnHide,
 } from '../../lib/progress'
@@ -23,8 +23,9 @@ import {
   KNOWLEDGE_HADITH, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES,
 } from './studyHubContent'
 import { assetUrl } from './storyLoader'
-import VideoGuidesPanel from './VideoGuidesPanel'
-import { matchGuides } from './videoGuides'
+import { TutorialVideoCard, VideoModal } from '../../components/VideoKit'
+
+const NARRATE_SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3]
 
 interface ModuleUnit {
   id: number
@@ -206,12 +207,7 @@ export function UnitPage() {
   /* Sections are parsed from the body so the page can give each one its own
      card, icon and outline entry — and so narration can follow them. */
   const sections = useMemo(() => parseLessonSections(l?.body_md ?? ''), [l?.body_md])
-  const videoGuides = useMemo(() => matchGuides({
-    title: l?.title ?? '',
-    summary: l?.summary ?? '',
-    slug: unitSlug,
-    body: l?.body_md ?? '',
-  }, 3), [l?.title, l?.summary, l?.body_md, unitSlug])
+  const [playingVideo, setPlayingVideo] = useState<IslamVideoItem | null>(null)
   const level = useMemo(() => {
     const m = moduleSlug.match(/study-level-(\d+)/)
     return m ? Math.min(6, Math.max(1, Number(m[1]))) : 1
@@ -352,6 +348,7 @@ export function UnitPage() {
   const [narratingBlock, setNarratingBlock] = useState<string | null>(null)
   const [narratingText, setNarratingText] = useState<string | null>(null)
   const [narrateProgress, setNarrateProgress] = useState({ index: 0, total: 0 })
+  const [narrateRatio, setNarrateRatio] = useState(0)
   const [narrateLabel, setNarrateLabel] = useState('Lesson narration')
   const [narrateOpen, setNarrateOpen] = useState(false)
   const [narrateRate, setNarrateRate] = useState(() => loadNarratorConfig().rate || 1)
@@ -539,6 +536,7 @@ export function UnitPage() {
       chunk?: number; offset?: number; chunkRatio?: number; charOffset?: number; ratio?: number; voiceId?: string
     }) => {
       setNarrateProgress({ index: chunkIndex, total })
+      setNarrateRatio(0)
       const span = allChunksRef.current[chunkIndex]
       const at = sourceStart ?? span?.start ?? 0
       const boundary = blockBoundariesRef.current.find((b) => at >= b.start && at < b.end)
@@ -580,6 +578,7 @@ export function UnitPage() {
     if (!keepPaused) {
       setNarratingBlock(null)
       setNarrateOpen(false)
+      setNarrateRatio(0)
       exactPosRef.current = null
     }
   }, [saveNarratePosition])
@@ -689,6 +688,7 @@ export function UnitPage() {
         const ct = currentTime ?? 0
         const dur = duration && duration > 0 ? duration : 0
         const chunkRatio = dur > 0 ? Math.min(1, Math.max(0, ct / dur)) : 0
+        setNarrateRatio(chunkRatio)
         const absStart = offset + local.start
         const charOffset = Math.min(fullText.length, absStart + (dur > 0 ? chunkRatio * (local.end - local.start) : 0))
         const globalChunk = baseChunk + idx
@@ -715,6 +715,7 @@ export function UnitPage() {
         setNarrateBuffering(false)
         setNarratingBlock(null)
         setNarratingText(null)
+        setNarrateRatio(0)
         narratingBlockRef.current = null
         setNarrateOpen(false)
       },
@@ -904,6 +905,9 @@ export function UnitPage() {
   }
 
   const ld = l
+  const lessonVideos = ld.videos ?? []
+  const lessonLevelVideos = lessonVideos.filter((v) => v.section_index == null)
+  const sectionVideos = (index: number) => lessonVideos.filter((v) => v.section_index === index)
   const sources = ld.blocks.map((b) => b.source).filter(Boolean)
   // Authored packs carry their verse and hadith inside the prose, where the
   // author's translation and note sit next to the point they support. The
@@ -1044,17 +1048,6 @@ export function UnitPage() {
             {!progress && <span className="lesson-hero-chip"><Icon name="quote" size={12} /> Sources labelled [Q] · [H] · [T]</span>}
           </div>
           <div className="lesson-hero-actions">
-            <button
-              type="button"
-              className="lesson-cta"
-              onClick={openNarrate}
-              aria-pressed={narrating}
-              title={narrating ? 'Stop narration' : 'Narrate this lesson'}
-            >
-              <span className="sh-cta-shine" aria-hidden="true" />
-              <Icon name={narrating ? 'pause' : 'volume'} size={15} />
-              {narrating ? 'Stop narration' : 'Narrate this lesson'}
-            </button>
             <Link to={backHref} className="lesson-ghost-btn">
               <Icon name="arrow-left" size={15} /> {isStudyLevel ? `Level ${level} route` : 'All lessons'}
             </Link>
@@ -1082,13 +1075,19 @@ export function UnitPage() {
             </section>
           )}
 
-          {!isExamOnly && (
-            <VideoGuidesPanel
-              guides={videoGuides}
-              kicker="Visual guide"
-              title="See it step by step"
-              subtitle="A short watch-along video to pair with this lesson. Opens in a new tab on YouTube — the lesson text stays the primary source."
-            />
+          {!isExamOnly && lessonLevelVideos.length > 0 && (
+            <section className="lesson-video-panel" aria-label="Lesson video guides">
+              <div className="lesson-video-panel-head">
+                <span className="lesson-video-kicker"><Icon name="play" size={12} /> Visual guides</span>
+                <h3>Watch this lesson step by step</h3>
+                <p>Short recordings attached to this lesson by the NAMETS team. The lesson text stays the primary source.</p>
+              </div>
+              <div className="lesson-video-grid">
+                {lessonLevelVideos.map((v) => (
+                  <TutorialVideoCard key={v.id} video={v} onPlay={setPlayingVideo} />
+                ))}
+              </div>
+            </section>
           )}
 
           <details className="lesson-toc-mobile">
@@ -1107,49 +1106,83 @@ export function UnitPage() {
             </ol>
           </details>
 
-          {sections.map((s, i) => (
-            <Fragment key={s.id}>
-            {i === checkpointAt && (
-              <div className="lesson-checkpoint" role="note">
-                <Icon name="bookmark" size={16} />
-                <div>
-                  <strong>A good place to pause</strong>
-                  <span>
-                    You are halfway through. Your place saves automatically — close the tab and
-                    pick up here whenever you are ready.
-                  </span>
-                </div>
-              </div>
-            )}
-            <motion.section
-              id={s.id}
-              className={`lesson-block lesson-block-${s.kind}`}
-              initial={reduceMotion ? false : { opacity: 0, y: 16 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: '-50px' }}
-              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-              ref={(el) => { if (el) registerNarrateRef(s.id, el) }}
-              data-narrate={narratingBlock === s.id || undefined}
-            >
-              <header className="lesson-block-head">
-                <span className="lesson-block-icon"><Icon name={BLOCK_ICON[s.kind]} size={17} /></span>
-                <div>
-                  <small>Section {String(i + 1).padStart(2, '0')}</small>
-                  <h2>{s.title}</h2>
-                </div>
-                <button
-                  type="button"
-                  className="lesson-block-narrate"
-                  onClick={openNarrate}
-                  aria-label={narrating ? 'Stop narration' : 'Narrate this lesson'}
+          {sections.map((s, i) => {
+            const sVideos = sectionVideos(i)
+            return (
+              <Fragment key={s.id}>
+                {i === checkpointAt && (
+                  <div className="lesson-checkpoint" role="note">
+                    <Icon name="bookmark" size={16} />
+                    <div>
+                      <strong>A good place to pause</strong>
+                      <span>
+                        You are halfway through. Your place saves automatically — close the tab and
+                        pick up here whenever you are ready.
+                      </span>
+                    </div>
+                  </div>
+                )}
+                <motion.section
+                  id={s.id}
+                  className={`lesson-block lesson-block-${s.kind}`}
+                  initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-50px' }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                  ref={(el) => { if (el) registerNarrateRef(s.id, el) }}
+                  data-narrate={narratingBlock === s.id || undefined}
                 >
-                  <Icon name={narrating ? 'stop' : 'volume'} size={14} />
-                </button>
-              </header>
-              <Markdown text={s.md} follow={narratingBlock === s.id ? narratingText : null} />
-            </motion.section>
-            </Fragment>
-          ))}
+                  <header className="lesson-block-head">
+                    <span className="lesson-block-icon"><Icon name={BLOCK_ICON[s.kind]} size={17} /></span>
+                    <div className="lesson-block-title">
+                      <small>Section {String(i + 1).padStart(2, '0')}</small>
+                      <h2>{s.title}</h2>
+                    </div>
+                    {i === 0 && (
+                      <button
+                        type="button"
+                        className={`lesson-recite-btn${narrating || narratePaused ? ' is-active' : ''}`}
+                        onClick={openNarrate}
+                        aria-pressed={narrating}
+                        aria-label={narrating ? 'Pause recitation' : narratePaused ? 'Resume recitation' : 'Recite this lesson'}
+                      >
+                        <span className="lesson-recite-ico" aria-hidden="true">
+                          <Icon name={narrating ? 'pause' : 'volume'} size={14} />
+                        </span>
+                        <span>{narrating ? 'Pause' : narratePaused ? 'Resume' : 'Recite'}</span>
+                      </button>
+                    )}
+                  </header>
+                  {sVideos.length > 0 && (
+                    <div className="lesson-section-videos">
+                      {sVideos.map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          className="lesson-video-chip"
+                          onClick={() => setPlayingVideo(v)}
+                        >
+                          <span className="lesson-video-chip-thumb">
+                            <img src={v.thumbnail_url} alt="" loading="lazy" />
+                            <i aria-hidden="true"><Icon name="play" size={11} /></i>
+                          </span>
+                          <span className="lesson-video-chip-copy">
+                            <small>Section video · {v.provider_label}{v.duration_label ? ` · ${v.duration_label}` : ''}</small>
+                            <strong>{v.title}</strong>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <Markdown
+                    text={s.md}
+                    follow={narratingBlock === s.id ? narratingText : null}
+                    followRatio={narratingBlock === s.id ? narrateRatio : undefined}
+                  />
+                </motion.section>
+              </Fragment>
+            )
+          })}
 
           {ld.blocks.length > 0 && !hasInlinePrimary && (
             <section className="lesson-block lesson-block-appendix" id="lesson-sources">
@@ -1208,6 +1241,7 @@ export function UnitPage() {
                       <Markdown
                         text={b.payload.text as string}
                         follow={narratingBlock === blockId ? narratingText : null}
+                        followRatio={narratingBlock === blockId ? narrateRatio : undefined}
                       />
                     </div>
                   )
@@ -1235,6 +1269,7 @@ export function UnitPage() {
                       <Markdown
                         text={text}
                         follow={narratingBlock === blockId ? narratingText : null}
+                        followRatio={narratingBlock === blockId ? narrateRatio : undefined}
                       />
                     </div>
                   )
@@ -1576,7 +1611,7 @@ export function UnitPage() {
                       <label className="sh-narrate-select">
                         <span>Speed</span>
                         <select value={String(narrateRate)} onChange={(e) => changeRate(Number(e.target.value))}>
-                          {[0.75, 1, 1.25, 1.5, 1.75].map((r) => <option key={r} value={r}>{r}×</option>)}
+                          {NARRATE_SPEEDS.map((r) => <option key={r} value={r}>{r}×</option>)}
                         </select>
                       </label>
                       <label className="sh-narrate-select">
@@ -1594,11 +1629,14 @@ export function UnitPage() {
                 </div>
               ) : (
                 <div className="sh-narrate-mini">
-                  <span className="sh-narrate-mini-progress" aria-hidden="true"><i style={{ width: `${seekPercent}%` }} /></span>
+                  <span className="sh-narrate-mini-progress" aria-hidden="true">
+                    <i style={{ width: `${seekPercent}%` }} />
+                    <em style={{ left: `${seekPercent}%` }} />
+                  </span>
                   {showLoadRing && (
                     <NarrationProgressRing
                       pct={loadRingPct}
-                      size={46}
+                      size={44}
                       stroke={4}
                       className="narr-ring-dock"
                       indeterminate={loadRingIndeterminate}
@@ -1607,8 +1645,17 @@ export function UnitPage() {
                         : loadRingIndeterminate ? 'Loading narration' : `Narration downloaded ${loadRingPct}%`}
                     />
                   )}
+                  <div className="sh-narrate-mini-top">
+                    <button type="button" className="sh-narrate-mini-kicker" onClick={() => setNarrateOpen(true)} aria-label="Open lesson narration player">
+                      <span className={`sh-narrate-eq${narrating ? ' is-live' : ''}`} aria-hidden="true"><i /><i /><i /><i /></span>
+                      <span>{voiceLoad ? 'Changing voice' : narrating ? 'Reciting' : 'Paused'}</span>
+                      <em>{Math.min(narrateProgress.index + 1, totalChunks)} / {totalChunks}</em>
+                    </button>
+                    <button type="button" className="sh-narrate-mini-close" onClick={() => stopNarrate(false)} aria-label="Close narration" title="Close">
+                      <Icon name="close" size={13} />
+                    </button>
+                  </div>
                   <button type="button" className="sh-narrate-mini-title" onClick={() => setNarrateOpen(true)} aria-label="Open lesson narration player">
-                    <span className="sh-narrate-live"><i aria-hidden="true" /> {voiceLoad ? 'Changing voice' : narrating ? 'Following along' : 'Paused'}</span>
                     <strong>{narrateLabel || 'Lesson narration'}</strong>
                     <small>
                       {voiceLoad
@@ -1619,19 +1666,32 @@ export function UnitPage() {
                       {!voiceLoad && !narrateBuffering && (offlinePct >= 100 ? ' · offline' : offlinePct > 0 ? ` · saving ${offlinePct}%` : '')}
                     </small>
                   </button>
-                  <button type="button" className="sh-narrate-mini-play" onClick={openNarrate}
-                          disabled={!!voiceLoad}
-                          aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : narrating ? 'Pause narration' : 'Play narration'}>
-                    {voiceLoad
-                      ? <NarrationProgressRing pct={voiceLoad.pct} size={34} stroke={3.5} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
-                      : <Icon name={narrating ? 'pause' : 'play'} size={18} />}
-                  </button>
-                  <button type="button" className="sh-narrate-mini-expand" onClick={() => setNarrateOpen(true)} aria-label="Open narration player">
-                    <Icon name="chevron-up" size={15} />
-                  </button>
-                  <button type="button" className="sh-narrate-mini-close" onClick={() => stopNarrate(false)} aria-label="Stop narration">
-                    <Icon name="close" size={14} />
-                  </button>
+                  <div className="sh-narrate-mini-main">
+                    <button type="button" className="sh-narrate-mini-ctrl" onClick={prevSection} aria-label="Previous section" title="Previous section">
+                      <Icon name="chevron-left" size={17} />
+                    </button>
+                    <button type="button" className="sh-narrate-mini-play" onClick={openNarrate}
+                            disabled={!!voiceLoad}
+                            aria-label={voiceLoad ? `Downloading new voice ${voiceLoad.pct}%` : narrating ? 'Pause narration' : 'Play narration'}>
+                      {voiceLoad
+                        ? <NarrationProgressRing pct={voiceLoad.pct} size={34} stroke={3.5} className="on-btn" label={`Downloading new voice ${voiceLoad.pct}%`} />
+                        : <Icon name={narrating ? 'pause' : 'play'} size={20} />}
+                    </button>
+                    <button type="button" className="sh-narrate-mini-ctrl" onClick={nextSection} aria-label="Next section" title="Next section">
+                      <Icon name="chevron-right" size={17} />
+                    </button>
+                  </div>
+                  <div className="sh-narrate-mini-tools">
+                    <label className="sh-narrate-mini-speed">
+                      <span>Speed</span>
+                      <select value={String(narrateRate)} onChange={(e) => changeRate(Number(e.target.value))} aria-label="Narration speed">
+                        {NARRATE_SPEEDS.map((r) => <option key={r} value={r}>{r}×</option>)}
+                      </select>
+                    </label>
+                    <button type="button" className="sh-narrate-mini-expand" onClick={() => setNarrateOpen(true)} aria-label="Expand narration player" title="Expand">
+                      <Icon name="chevron-up" size={15} />
+                    </button>
+                  </div>
                 </div>
               )}
             </motion.aside>
@@ -1639,6 +1699,7 @@ export function UnitPage() {
         </AnimatePresence>,
         document.body,
       )}
+      <VideoModal video={playingVideo} onClose={() => setPlayingVideo(null)} />
     </div>
   )
 }

@@ -75,6 +75,8 @@ const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ 
 const UnitPage = lazy(() => import('./pages/islam/UnitPage').then((m) => ({ default: m.UnitPage })))
 const Sources = lazy(() => import('./pages/islam/Sources'))
 const TutorCbt = lazy(() => import('./pages/TutorCbt'))
+const TutorialVideos = lazy(() => import('./pages/TutorialVideos'))
+const TutorialVideoDetail = lazy(() => import('./pages/TutorialVideos').then((m) => ({ default: m.TutorialVideoDetail })))
 /**
  * Former React studio routes now live inside the single legacy Django Exco
  * workspace at /dashboard/. Any stale SPA link or bookmark does a full-page
@@ -185,6 +187,8 @@ export default function App() {
         <Route path="/cbt-studio/*" element={<StudioRedirect />} />
         <Route path="/tutor/cbt" element={<TutorCbt />} />
         <Route path="/guide" element={<Guide />} />
+        <Route path="/tutorial-videos" element={<TutorialVideos />} />
+        <Route path="/tutorial-videos/:slug" element={<TutorialVideoDetail />} />
         <Route path="/about" element={<About />} />
         <Route path="/patrons" element={<Patrons />} />
         <Route path="/patrons/:slug" element={<PatronDetail />} />

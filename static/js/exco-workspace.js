@@ -2960,6 +2960,7 @@
     var TAB_OPTIONS = [
       { value: 'overview', label: 'Overview', description: 'Counts, modules and learning paths', icon: 'fa-chart-pie' },
       { value: 'content', label: 'Content', description: 'Author modules, units and quizzes', icon: 'fa-book-quran' },
+      { value: 'videos', label: 'Videos', description: 'Tutorial videos and lesson video guides', icon: 'fa-video' },
       { value: 'learners', label: 'Learners', description: 'Follow enrolled learners and progress', icon: 'fa-user-graduate' },
       { value: 'certificates', label: 'Certificates', description: 'Review, approve and award certificates', icon: 'fa-certificate' }
     ];
@@ -3007,6 +3008,7 @@
       paintTrigger();
       if (tab === 'overview') renderOverview();
       else if (tab === 'content') renderContent();
+      else if (tab === 'videos') renderVideos();
       else if (tab === 'learners') renderLearners();
       else if (tab === 'certificates') renderCertificates();
     }
@@ -3236,6 +3238,132 @@
             empty('fa-book-quran', 'No modules yet', 'Create your first module.')) + '</div></section>';
       }).catch(function (err) {
         failLoad(err, 'Content library could not load', body, 'Content unavailable');
+      });
+    }
+
+    /* -------- videos (tutorials + lesson guides) -------- */
+    function videoRow(v) {
+      var unit = v.unit ? (v.unit.module_title || v.unit.module_slug || '') + ' · ' + (v.unit.title || '') : '';
+      var sec = (v.section_index != null)
+        ? 'Section ' + (Number(v.section_index) + 1) + (v.section_title ? ' — ' + v.section_title : '') : '';
+      return '<article class="xw-cert-row xis-video-row" data-video-id="' + v.id + '">' +
+        '<span class="xis-video-thumb">' + (v.thumbnail_url
+          ? '<img src="' + esc(v.thumbnail_url) + '" alt="" loading="lazy">'
+          : '<i class="fas fa-video"></i>') + '</span>' +
+        '<div class="xw-cert-main"><strong>' + esc(v.title) + '</strong><span>' +
+          esc(v.kind === 'lesson' ? 'Lesson video' : 'Tutorial video') + ' · ' + esc(v.provider_label || v.provider) +
+          (v.category ? ' · ' + esc(v.category) : '') + (v.duration_label ? ' · ' + esc(v.duration_label) : '') +
+          (unit ? ' · ' + esc(unit) : '') + (sec ? ' · ' + esc(sec) : '') + '</span></div>' +
+        badge(v.is_published ? 'Published' : 'Draft', v.is_published ? 'success' : 'muted') +
+        (v.is_featured ? badge('Featured', 'gold') : '') +
+        '<a class="xw-btn ghost small" href="' + esc(v.url) + '" target="_blank" rel="noopener noreferrer" title="Open link">' + icon('fa-arrow-up-right-from-square') + '</a>' +
+        '<button type="button" class="xw-btn ghost small" data-video-edit="' + v.id + '">' + icon('fa-pen') + ' Edit</button>' +
+        '<button type="button" class="xw-btn ghost small" data-video-delete="' + v.id + '" title="Delete">' + icon('fa-trash') + '</button>' +
+        '</article>';
+    }
+    function renderVideos() {
+      body.innerHTML = skeleton(3);
+      api('/admin/islam/videos').then(function (d) {
+        if (state.tab !== 'videos') return;
+        state.videos = d.results || [];
+        state.videoUnits = d.units || [];
+        state.videoCategories = d.categories || [];
+        var tutorials = state.videos.filter(function (v) { return v.kind !== 'lesson'; });
+        var lessons = state.videos.filter(function (v) { return v.kind === 'lesson'; });
+        body.innerHTML = tabHead('fa-video', 'Tutorial & lesson videos',
+          'Add screen recordings for the Guide page and per-section visual guides for Study Hub lessons. Every video needs a thumbnail.',
+          '<button type="button" class="xw-btn primary small" data-video-new>' + icon('fa-plus') + ' New video</button>') +
+          '<section class="xw-card xis-panel"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-clapperboard') +
+          ' Tutorial videos</h2><p class="xw-muted">Shown on the Student Guide and the dedicated Tutorial Videos page.</p></div>' +
+          badge(tutorials.length + ' total', 'gold') + '</div><div class="xw-cert-rows">' +
+          (tutorials.length ? tutorials.map(videoRow).join('') :
+            empty('fa-video', 'No tutorial videos yet', 'Add a YouTube, Drive or Cloudinary recording with a thumbnail.')) + '</div></section>' +
+          '<section class="xw-card xis-panel" style="margin-top:18px"><div class="xw-card-head"><div><h2 class="xw-panel-title">' + icon('fa-book-open') +
+          ' Lesson & section guides</h2><p class="xw-muted">Attached to a Study Hub lesson or a specific section inside it.</p></div>' +
+          badge(lessons.length + ' total', 'gold') + '</div><div class="xw-cert-rows">' +
+          (lessons.length ? lessons.map(videoRow).join('') :
+            empty('fa-book-open', 'No lesson videos yet', 'Choose “Lesson / section video” when adding a video.')) + '</div></section>';
+      }).catch(function (err) {
+        failLoad(err, 'Videos could not load', body, 'Videos unavailable');
+      });
+    }
+    function openVideoForm(v) {
+      v = v || {};
+      var units = state.videoUnits || [];
+      var cats = state.videoCategories || [];
+      var kind = v.kind || 'tutorial';
+      var bodyHtml = '<div class="xw-form-grid">' +
+        '<div class="xw-field"><label>Type</label><select class="xw-select" data-video-field="kind">' +
+          '<option value="tutorial"' + (kind !== 'lesson' ? ' selected' : '') + '>Tutorial video (Guide page)</option>' +
+          '<option value="lesson"' + (kind === 'lesson' ? ' selected' : '') + '>Lesson / section video (Study Hub)</option>' +
+        '</select></div>' +
+        '<div class="xw-field"><label>Category</label><input class="xw-input" list="xisVideoCats" data-video-field="category" value="' + esc(v.category || 'Getting started') + '" placeholder="Getting started">' +
+          '<datalist id="xisVideoCats">' + cats.map(function (c) { return '<option value="' + esc(c) + '"></option>'; }).join('') + '</datalist></div>' +
+        '<div class="xw-field span-2"><label>Title</label><input class="xw-input" data-video-field="title" value="' + esc(v.title || '') + '" maxlength="220"></div>' +
+        '<div class="xw-field span-2"><label>Video link (YouTube, Google Drive, Cloudinary, Telegram/WhatsApp)</label>' +
+          '<input class="xw-input" data-video-field="url" value="' + esc(v.url || '') + '" placeholder="https://www.youtube.com/watch?v=… or https://drive.google.com/file/d/…"></div>' +
+        '<div class="xw-field span-2"><label>Description</label><textarea class="xw-textarea" rows="3" data-video-field="description">' + esc(v.description || '') + '</textarea></div>' +
+        '<div class="xw-field"><label>Labels (comma separated)</label><input class="xw-input" data-video-field="labels" value="' + esc((v.labels || []).join(', ')) + '" placeholder="account, profile, tutorial"></div>' +
+        '<div class="xw-field"><label>Duration label</label><input class="xw-input" data-video-field="duration_label" value="' + esc(v.duration_label || '') + '" placeholder="2:15"></div>' +
+        '<div class="xw-field span-2" data-video-thumb-field><label>Thumbnail ' + (v.id ? '(leave empty to keep current)' : '(required — JPG, PNG, GIF or WebP)') + '</label>' +
+          '<input class="xw-input" type="file" accept="image/jpeg,image/png,image/gif,image/webp" data-video-file="thumbnail">' +
+          (v.thumbnail_url ? '<small class="xw-muted">Current: <img src="' + esc(v.thumbnail_url) + '" alt="" style="height:34px;border-radius:6px;vertical-align:middle"></small>' : '') + '</div>' +
+        '<div class="xw-field" data-video-lesson-field><label>Lesson</label><select class="xw-select" data-video-field="unit_id">' +
+          '<option value="">— choose a lesson —</option>' +
+          units.map(function (u) {
+            var val = String(u.id);
+            return '<option value="' + val + '"' + (String(v.unit && v.unit.id) === val ? ' selected' : '') + '>' +
+              esc((u.module_title || u.module_slug) + ' · ' + u.title) + '</option>';
+          }).join('') + '</select></div>' +
+        '<div class="xw-field" data-video-lesson-field><label>Section number (blank = whole lesson; 1 = first section)</label>' +
+          '<input class="xw-input" type="number" min="1" data-video-field="section_index" value="' + (v.section_index != null ? Number(v.section_index) + 1 : '') + '"></div>' +
+        '<div class="xw-field" data-video-lesson-field><label>Section title (optional label)</label>' +
+          '<input class="xw-input" data-video-field="section_title" value="' + esc(v.section_title || '') + '"></div>' +
+        '<div class="xw-field"><label>Order</label><input class="xw-input" type="number" data-video-field="order" value="' + (v.order || 0) + '"></div>' +
+        '<div class="xw-field"><label>Visibility</label><label class="xw-check"><input type="checkbox" data-video-field="is_published"' + (v.id ? (v.is_published ? ' checked' : '') : ' checked') + '> Published</label>' +
+          '<label class="xw-check"><input type="checkbox" data-video-field="is_featured"' + (v.is_featured ? ' checked' : '') + '> Featured</label></div>' +
+        '</div>';
+      XW.openModal({
+        title: v.id ? 'Edit video' : 'New video', size: 'wide', body: bodyHtml,
+        footer: '<button type="button" class="xw-btn ghost" data-modal-close>Cancel</button>' +
+          '<button type="button" class="xw-btn primary" data-video-save>' + icon('fa-save') + ' Save video</button>',
+        onOpen: function (handle) {
+          var kindSel = q('[data-video-field="kind"]', handle.body);
+          function syncKind() {
+            var isLesson = kindSel && kindSel.value === 'lesson';
+            qa('[data-video-lesson-field]', handle.body).forEach(function (el) { el.hidden = !isLesson; });
+          }
+          if (kindSel) kindSel.addEventListener('change', syncKind);
+          syncKind();
+          q('[data-video-save]', handle.foot).addEventListener('click', async function (e) {
+            var btn = e.currentTarget;
+            var fd = new FormData();
+            if (v.id) fd.append('id', String(v.id));
+            qa('[data-video-field]', handle.body).forEach(function (input) {
+              var key = input.getAttribute('data-video-field');
+              if (input.type === 'checkbox') { fd.append(key, input.checked ? '1' : '0'); return; }
+              if (key === 'section_index') {
+                var sv = String(input.value || '').trim();
+                if (sv) { fd.append(key, sv); fd.append('section_one_based', '1'); }
+                return;
+              }
+              fd.append(key, input.value || '');
+            });
+            var fileInput = q('[data-video-file="thumbnail"]', handle.body);
+            if (fileInput && fileInput.files && fileInput.files[0]) fd.append('thumbnail', fileInput.files[0]);
+            if (!fd.get('title')) { modalError(handle, 'A title is required.'); return; }
+            if (!fd.get('url')) { modalError(handle, 'A video link is required.'); return; }
+            if (!v.id && !(fileInput && fileInput.files && fileInput.files[0])) {
+              modalError(handle, 'A thumbnail image is required.'); return;
+            }
+            XW.setBusy(btn, true, 'Saving…');
+            try {
+              await api('/admin/islam/videos/save', { method: 'POST', body: fd });
+              handle.close(); XW.toast('Video saved.', 'success');
+              state.overview = null; renderVideos();
+            } catch (err) { modalError(handle, XW.friendlyErrorText(err)); XW.setBusy(btn, false); }
+          });
+        }
       });
     }
 
@@ -3517,6 +3645,26 @@
       var goTab = e.target.closest('[data-islam-goto]');
       if (goTab) { choose(goTab.getAttribute('data-islam-goto')); return; }
       if (e.target.closest('[data-islam-new-module]')) { openModule(null); return; }
+      if (e.target.closest('[data-video-new]')) { openVideoForm(null); return; }
+      var vEdit = e.target.closest('[data-video-edit]');
+      if (vEdit) {
+        var vid = state.videos && state.videos.find(function (x) { return x.id === Number(vEdit.getAttribute('data-video-edit')); });
+        if (vid) openVideoForm(vid);
+        return;
+      }
+      var vDel = e.target.closest('[data-video-delete]');
+      if (vDel) {
+        var dv = state.videos && state.videos.find(function (x) { return x.id === Number(vDel.getAttribute('data-video-delete')); });
+        if (dv) {
+          XW.confirm({ title: 'Delete video', message: 'Delete “' + dv.title + '”? This also removes it from lessons and the Guide.', danger: true, confirmText: 'Delete' }).then(function (yes) {
+            if (!yes) return;
+            api('/admin/islam/videos/' + dv.id + '/delete', { method: 'POST' }).then(function () {
+              XW.toast('Video deleted.', 'success'); renderVideos();
+            }).catch(function (err) { XW.toastError(err); });
+          });
+        }
+        return;
+      }
       var mod = e.target.closest('[data-islam-module]');
       if (mod) { openModulePanel(mod.getAttribute('data-islam-module')); return; }
       var edit = e.target.closest('[data-unit-edit]');

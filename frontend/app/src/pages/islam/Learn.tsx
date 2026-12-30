@@ -14,8 +14,8 @@ import Markdown from './Markdown'
 import ListenButton from './ListenButton'
 import { LEVEL_CHAPTERS, LEVEL_IMAGE, LEVEL_META, LEVEL_OUTCOMES } from './studyHubContent'
 import { assetUrl } from './storyLoader'
-import VideoGuidesPanel from './VideoGuidesPanel'
-import { matchGuides, videoGuidesForLevel } from './videoGuides'
+import { TutorialVideoCard, VideoModal, useTutorialVideos } from '../../components/VideoKit'
+import type { IslamVideoItem } from '../../lib/islam'
 
 function levelLabel(level?: string) {
   const lv = (level || '').trim()
@@ -243,15 +243,10 @@ export function LearnPathPage() {
     }).filter((c) => c.items.length > 0)
   }, [p, isStudyLevel, level, lessons, completed])
 
-  const guides = useMemo(() => {
-    if (!p) return []
-    if (isStudyLevel) return videoGuidesForLevel(level)
-    return matchGuides({
-      title: p.title,
-      summary: p.description_md,
-      body: p.modules.map((m) => `${m.title} ${m.subtitle ?? ''}`).join(' '),
-    }, 3)
-  }, [p, isStudyLevel, level])
+  /* Admin-curated tutorial videos (no keyword YouTube searches). */
+  const tutorials = useTutorialVideos()
+  const [playingVideo, setPlayingVideo] = useState<IslamVideoItem | null>(null)
+  const pathVideos = tutorials.videos.slice(0, 3)
 
   useEffect(() => {
     if (reduce || path.loading || !heroRef.current) return
@@ -474,12 +469,26 @@ export function LearnPathPage() {
         )}
       </section>
 
-      <VideoGuidesPanel
-        guides={guides}
-        kicker="Visual guides"
-        title={isStudyLevel ? `Watch & learn — Level ${level} in practice` : 'Watch & learn'}
-        subtitle="Curated step-by-step videos from trusted teachers and institutions to pair with this path. They open in a new tab on YouTube."
-      />
+      {pathVideos.length > 0 && (
+        <section className="lesson-video-panel path-video-panel" aria-label="Tutorial videos">
+          <div className="lesson-video-panel-head path-video-panel-head">
+            <div>
+              <span className="lesson-video-kicker"><Icon name="play" size={12} /> Tutorial videos</span>
+              <h3>{isStudyLevel ? `Watch & learn — Level ${level} in practice` : 'Watch & learn'}</h3>
+              <p>Short recordings published by the NAMETS team to pair with this path.</p>
+            </div>
+            <Link to="/tutorial-videos" className="islam-chip path-video-all">
+              All tutorials <Icon name="arrow-right" size={13} />
+            </Link>
+          </div>
+          <div className="lesson-video-grid">
+            {pathVideos.map((v) => (
+              <TutorialVideoCard key={v.id} video={v} onPlay={setPlayingVideo} />
+            ))}
+          </div>
+        </section>
+      )}
+      <VideoModal video={playingVideo} onClose={() => setPlayingVideo(null)} />
 
       <section className="path-outcomes" aria-labelledby="path-outcomes-heading">
         <div className="path-outcomes-head">

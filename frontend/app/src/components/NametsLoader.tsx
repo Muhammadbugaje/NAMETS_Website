@@ -1,4 +1,4 @@
-import { CSSProperties, useEffect, useMemo, useState } from 'react'
+import { CSSProperties, useEffect, useId, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
@@ -14,11 +14,17 @@ import { loaderConfig, prefersReducedMotion } from '../lib/config'
  * signed-in member by first name and names the place they are opening.
  *
  * On the homepage (and on first boot) it instead renders the superadmin-
- * configured NAMETS brand animation: either a 3D glass cube carrying the
- * NAMETS emblem or an emerald-and-gold gradient sweep across the wordmark.
+ * configured NAMETS brand animation: a single cinematic sequence shared by
+ * both the "cube" and "sweep" styles — the NAMETS letters arrive in 3D, the
+ * Bismillah orbits the wordmark in a circle, the lockup rotates and stretches,
+ * slowly contracts to a compact crest, and finally the backdrop opens from
+ * the centre like an iris while the crest rushes toward the viewer, expanding
+ * into the homepage.
  */
 
 type Variant = 'orbit' | 'halo' | 'star'
+
+const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
 
 function firstName(full?: string | null, email?: string | null): string {
   const name = (full || '').trim().split(/\s+/)[0]
@@ -63,7 +69,12 @@ export function BrandLoader({
   leaving?: boolean
   layer?: boolean
 }) {
-  const body = (
+  const rawId = useId()
+  const ringId = `nm-bismillah-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`
+  const letters = 'NAMETS'.split('')
+  const ringText = `${BISMILLAH} ۞ ${BISMILLAH} ۞ ${BISMILLAH} ۞`
+
+  return (
     <div
       className={`nm-brand-loader nm-brand-loader--${style}${layer ? ' is-layer' : ''}${leaving ? ' is-leaving' : ''}`}
       style={speedStyle(speed)}
@@ -71,57 +82,86 @@ export function BrandLoader({
       aria-live="polite"
       aria-label={label}
     >
+      <div className="nm-brand-bg" aria-hidden="true" />
       <div className="nm-brand-ambient" aria-hidden="true">
         <span className="nm-brand-orb nm-brand-orb--a" />
         <span className="nm-brand-orb nm-brand-orb--b" />
         <span className="nm-brand-orb nm-brand-orb--c" />
+        <span className="nm-brand-rays" />
       </div>
+      <span className="nm-cine-iris" aria-hidden="true" />
 
-      {style === 'cube' ? (
-        <div className="nm-cube-stage" aria-hidden="true">
-          <span className="nm-cube-halo" />
-          <span className="nm-cube-shadow" />
-          <div className="nm-cube">
-            <span className="nm-cube-face nm-cube-face--front">
-              <img src="/static/images/logo/namets-mark.svg" alt="" />
-              <b>NAMETS</b>
-            </span>
-            <span className="nm-cube-face nm-cube-face--back">
-              <img src="/static/images/logo/namets-mark-light.svg" alt="" />
-            </span>
-            <span className="nm-cube-face nm-cube-face--right"><span className="nm-cube-orn">✦</span></span>
-            <span className="nm-cube-face nm-cube-face--left"><span>NAMETS</span></span>
-            <span className="nm-cube-face nm-cube-face--top"><span className="nm-cube-gem" /></span>
-            <span className="nm-cube-face nm-cube-face--bottom"><span className="nm-cube-gem" /></span>
+      <div className="nm-cine" aria-hidden="true">
+        <span className="nm-cine-glow" />
+        <div className="nm-cine-orbit">
+          <div className="nm-cine-orbit-spin">
+            <svg className="nm-cine-ring" viewBox="0 0 480 480" focusable="false">
+              <defs>
+                <path
+                  id={ringId}
+                  d="M 240,240 m -188,0 a 188,188 0 1,1 376,0 a 188,188 0 1,1 -376,0"
+                />
+              </defs>
+              <circle className="nm-orbit-track" cx="240" cy="240" r="188" />
+              <circle className="nm-orbit-dash" cx="240" cy="240" r="160" />
+              <text className="nm-orbit-text" unicode-bidi="plaintext">
+                <textPath href={`#${ringId}`} startOffset="0%">{ringText}</textPath>
+              </text>
+            </svg>
           </div>
         </div>
-      ) : (
-        <div className="nm-sweep-stage" aria-hidden="true">
-          <div className="nm-sweep-mark">
-            <img src="/static/images/logo/namets-mark.svg" alt="" />
-          </div>
-          <div className="nm-sweep-word">
-            <span className="nm-sweep-word-text">NAMETS</span>
-            <span className="nm-sweep-band" />
-          </div>
-          <div className="nm-sweep-track"><span className="nm-sweep-progress" /></div>
-        </div>
-      )}
 
-      <div className="nm-brand-copy">
-        <span className="nm-brand-eyebrow">National Association of Muslim Engineering &amp; Technology Students</span>
-        <strong className="nm-brand-title">
-          {style === 'cube' ? 'Preparing your NAMETS experience' : 'Assembling the latest from NAMETS'}
-        </strong>
-        <span className="nm-brand-sub">{label}</span>
+        <span className="nm-cine-flare" />
+
+        <div className="nm-cine-lockup">
+          <div className="nm-cine-emblem">
+            {style === 'cube' ? (
+              <div className="nm-cine-cube">
+                <span className="nm-cine-cube-face nm-cine-cube-face--front">
+                  <img src="/static/images/logo/namets-mark.svg" alt="" />
+                </span>
+                <span className="nm-cine-cube-face nm-cine-cube-face--back">
+                  <img src="/static/images/logo/namets-mark-light.svg" alt="" />
+                </span>
+                <span className="nm-cine-cube-face nm-cine-cube-face--right" />
+                <span className="nm-cine-cube-face nm-cine-cube-face--left" />
+                <span className="nm-cine-cube-face nm-cine-cube-face--top" />
+                <span className="nm-cine-cube-face nm-cine-cube-face--bottom" />
+              </div>
+            ) : (
+              <span className="nm-cine-tile">
+                <img src="/static/images/logo/namets-mark.svg" alt="" />
+                <span className="nm-cine-tile-shine" />
+              </span>
+            )}
+          </div>
+
+          <div className="nm-cine-word" aria-label="NAMETS">
+            {letters.map((ch, i) => (
+              <span
+                key={`${ch}-${i}`}
+                className="nm-cine-letter"
+                style={{ '--i': i } as CSSProperties}
+              >
+                {ch}
+              </span>
+            ))}
+          </div>
+
+          <div className="nm-cine-sub">
+            <span>National Association of Muslim</span>
+            <span>Engineering &amp; Technology Students</span>
+          </div>
+        </div>
       </div>
+
+      <span className="nm-cine-caption">{label}</span>
       <span className="sr-only">Loading…</span>
     </div>
   )
-  return body
 }
 
-/** Full-viewport homepage boot loader with entrance/fade-out lifecycle. */
+/** Full-viewport homepage boot loader with entrance/exit lifecycle. */
 export function HomeBootLoader({
   show, leaving, style, speed,
 }: {

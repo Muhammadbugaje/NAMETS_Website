@@ -15,7 +15,7 @@ from django.db import connection
 from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
-from urllib.parse import quote
+from urllib.parse import parse_qs, quote, urlparse
 from ninja import Router
 from ninja.errors import HttpError
 from ninja.security import django_auth
@@ -26,8 +26,8 @@ from .dua_titles import ALL_TITLES_EN, english_dua_title
 from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
-    LearningPath, PlaybackPosition, ProphetWorldSetting, QuranAyah,
-    QuranEdition, QuranSurah, QuranListeningPosition,
+    IslamVideo, LearningPath, PlaybackPosition, ProphetWorldSetting,
+    QuranAyah, QuranEdition, QuranSurah, QuranListeningPosition,
 )
 
 router = Router(tags=['islam'])
@@ -63,6 +63,192 @@ def _module(m: IslamModule) -> dict:
         'order': m.order,
         'unit_count': getattr(m, 'unit_count', None),
     }
+
+
+_YT_ID_RE = re.compile(r'^[A-Za-z0-9_-]{6,20}$')
+_DRIVE_ID_RE = re.compile(r'^[A-Za-z0-9_-]{10,120}$')
+
+
+def _host(url: str) -> str:
+    try:
+        return (urlparse(url).hostname or '').lower()
+    except Exception:
+        return ''
+
+
+def video_provider_for(url: str) -> str:
+    """Classify the external host of a video link."""
+    url = (url or '').strip()
+    host = _host(url)
+    if host in ('youtu.be', 'youtube.com', 'www.youtube.com', 'm.youtube.com',
+                'youtube-nocookie.com', 'www.youtube-nocookie.com'):
+        return IslamVideo.PROVIDER_YOUTUBE
+    if host in ('drive.google.com', 'docs.google.com'):
+        return IslamVideo.PROVIDER_DRIVE
+    if host == 'res.cloudinary.com' or host.endswith('.cloudinary.com'):
+        return IslamVideo.PROVIDER_CLOUDINARY
+    if host in ('t.me', 'telegram.me', 'telegram.dog'):
+        return IslamVideo.PROVIDER_TELEGRAM
+    if host in ('wa.me', 'api.whatsapp.com', 'chat.whatsapp.com',
+                'whatsapp.com', 'www.whatsapp.com'):
+        return IslamVideo.PROVIDER_WHATSAPP
+    return IslamVideo.PROVIDER_DIRECT
+
+
+def youtube_video_id(url: str) -> str:
+    url = (url or '').strip()
+    try:
+        parts = urlparse(url)
+    except Exception:
+        return ''
+    host = (parts.hostname or '').lower()
+    vid = ''
+    if host == 'youtu.be':
+        vid = parts.path.lstrip('/').split('/')[0]
+    elif host.endswith('youtube.com') or host.endswith('youtube-nocookie.com'):
+        if parts.path.startswith('/watch'):
+            vid = (parse_qs(parts.query).get('v') or [''])[0]
+        elif parts.path.startswith('/shorts/') or parts.path.startswith('/embed/') \
+                or parts.path.startswith('/live/') or parts.path.startswith('/v/'):
+            bits = parts.path.split('/')
+            vid = bits[2] if len(bits) > 2 else ''
+    vid = (vid or '').strip()
+    return vid if _YT_ID_RE.match(vid) else ''
+
+
+def drive_file_id(url: str) -> str:
+    url = (url or '').strip()
+    try:
+        parts = urlparse(url)
+    except Exception:
+        return ''
+    m = re.search(r'/file/d/([A-Za-z0-9_-]+)', parts.path)
+    fid = m.group(1) if m else ((parse_qs(parts.query).get('id') or [''])[0])
+    fid = (fid or '').strip()
+    return fid if _DRIVE_ID_RE.match(fid) else ''
+
+
+def video_embed_url(provider: str, url: str) -> str:
+    if provider == IslamVideo.PROVIDER_YOUTUBE:
+        vid = youtube_video_id(url)
+        if vid:
+            return f'https://www.youtube-nocookie.com/embed/{vid}?rel=0&modestbranding=1'
+        return ''
+    if provider == IslamVideo.PROVIDER_DRIVE:
+        fid = drive_file_id(url)
+        if fid:
+            return f'https://drive.google.com/file/d/{fid}/preview'
+        return ''
+    if provider in (IslamVideo.PROVIDER_CLOUDINARY, IslamVideo.PROVIDER_DIRECT):
+        return url or ''
+    return ''
+
+
+def video_download_url(provider: str, url: str) -> str:
+    if provider == IslamVideo.PROVIDER_YOUTUBE:
+        vid = youtube_video_id(url)
+        return f'https://www.youtube.com/watch?v={vid}' if vid else url
+    if provider == IslamVideo.PROVIDER_DRIVE:
+        fid = drive_file_id(url)
+        return f'https://drive.google.com/uc?export=download&id={fid}' if fid else url
+    if provider == IslamVideo.PROVIDER_CLOUDINARY and '/upload/' in (url or '') \
+            and 'fl_attachment' not in url:
+        return url.replace('/upload/', '/upload/fl_attachment/', 1)
+    return url or ''
+
+
+def serialise_video(v: IslamVideo, admin: bool = False) -> dict:
+    labels = v.labels if isinstance(v.labels, list) else []
+    unit = None
+    if v.unit_id:
+        unit = {
+            'id': v.unit_id, 'slug': v.unit.slug if v.unit else '',
+            'title': v.unit.title if v.unit else '',
+            'module_slug': v.unit.module.slug if v.unit and v.unit.module_id else '',
+            'module_title': v.unit.module.title if v.unit and v.unit.module_id else '',
+        }
+    data = {
+        'id': v.pk,
+        'kind': v.kind,
+        'slug': v.slug,
+        'title': v.title,
+        'description': v.description,
+        'category': v.category or 'General',
+        'labels': [str(x) for x in labels if str(x).strip()],
+        'provider': v.provider,
+        'provider_label': v.get_provider_display(),
+        'url': v.url,
+        'embed_url': video_embed_url(v.provider, v.url),
+        'download_url': video_download_url(v.provider, v.url),
+        'thumbnail_url': v.thumbnail_url,
+        'has_thumbnail': bool(v.thumbnail),
+        'duration_label': v.duration_label,
+        'order': v.order,
+        'is_published': v.is_published,
+        'is_featured': v.is_featured,
+        'unit': unit,
+        'section_index': v.section_index,
+        'section_title': v.section_title,
+        'created_at': v.created_at.isoformat() if v.created_at else None,
+        'updated_at': v.updated_at.isoformat() if v.updated_at else None,
+    }
+    if admin:
+        data['thumbnail_content_type'] = v.thumbnail_content_type
+        data['thumbnail_filename'] = v.thumbnail_filename
+        data['created_by'] = (
+            (v.created_by.get_full_name() or '').strip() or v.created_by.email
+            if v.created_by_id else ''
+        )
+    return data
+
+
+@router.get('/videos', auth=None)
+def videos_list(request, kind: str = 'tutorial', q: str = '', category: str = ''):
+    """Published tutorial recordings / lesson videos with search + filters."""
+    qs = (IslamVideo.objects.filter(is_published=True)
+          .select_related('unit', 'unit__module'))
+    if kind:
+        qs = qs.filter(kind=kind)
+    if category:
+        qs = qs.filter(category=category)
+    q = (q or '').strip()
+    if q:
+        qs = qs.filter(
+            Q(title__icontains=q) | Q(description__icontains=q)
+            | Q(category__icontains=q) | Q(labels__icontains=q)
+            | Q(section_title__icontains=q)
+        )
+    rows = list(qs.order_by('-is_featured', 'order', 'id')[:200])
+    cats = (IslamVideo.objects.filter(is_published=True, kind=kind)
+            .exclude(category='').values_list('category', flat=True).distinct())
+    return {
+        'count': len(rows),
+        'categories': sorted({*cats, 'Getting started', 'Study Hub', 'Quran', 'Account'},
+                             key=lambda s: s.lower()),
+        'results': [serialise_video(v) for v in rows],
+    }
+
+
+@router.get('/videos/{pk}/thumbnail', auth=None)
+def video_thumbnail(request, pk: int):
+    """Serve an uploaded video poster from the database."""
+    v = IslamVideo.objects.filter(pk=pk).only(
+        'thumbnail', 'thumbnail_content_type', 'is_published').first()
+    if v is None or not v.thumbnail:
+        raise HttpError(404, 'not_found')
+    response = HttpResponse(bytes(v.thumbnail), content_type=v.thumbnail_content_type or 'image/jpeg')
+    response['Cache-Control'] = 'public, max-age=86400' if v.is_published else 'private, no-store'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response
+
+
+@router.get('/videos/{slug}', auth=None)
+def video_detail(request, slug: str):
+    v = (IslamVideo.objects.filter(slug=slug, is_published=True)
+         .select_related('unit', 'unit__module').first())
+    if v is None:
+        raise HttpError(404, 'not_found')
+    return {'video': serialise_video(v)}
 
 
 def _surah(s: QuranSurah) -> dict:
@@ -305,6 +491,12 @@ def unit_detail(request, module_slug: str, unit_slug: str):
             'id': quiz.pk, 'title': quiz.title, 'pass_mark': _quiz_pass_mark(quiz),
             'question_count': quiz.questions.count(),
         } if quiz else None),
+        'videos': [
+            serialise_video(v)
+            for v in IslamVideo.objects.filter(unit=unit, is_published=True)
+            .select_related('unit', 'unit__module')
+            .order_by('section_index', 'order', 'id')
+        ],
     }
 
 

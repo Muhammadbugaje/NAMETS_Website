@@ -945,6 +945,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/dashboard">{t('My Dashboard')}</Link></li>
               <li><Link to="/profile">{t('Complete Profile')}</Link></li>
               <li><Link to="/guide">{t('Student Guide')}</Link></li>
+              <li><Link to="/tutorial-videos">Tutorial Videos</Link></li>
             </ul>
             <h3 className="footer-heading footer-heading--contact">{t('Contact')}</h3>
             <p>Faculty of Engineering, Main Campus<br />Ahmadu Bello University, Zaria</p>

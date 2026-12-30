@@ -363,6 +363,7 @@ export function speakHadith(opts: SpeakOptions): () => void {
   if (!segments.length) { finish(); return stop }
 
   const audio = getAudio()
+  audio.defaultPlaybackRate = rate
   audio.playbackRate = rate
   interface QItem { url: string; text: string; voice: NarrationVoice; onChunkStart?: (text: string, index: number, total: number) => void }
   const queue: QItem[] = []
@@ -514,6 +515,9 @@ export function speakHadith(opts: SpeakOptions): () => void {
     }
     audio.onstalled = () => setBuffering(true)
     audio.src = prefetched.get(idx - 1) || item.url
+    // Assigning src runs the media load algorithm, which resets playbackRate
+    // to defaultPlaybackRate; re-apply the selected narration speed.
+    audio.playbackRate = rate
     const p = audio.play()
     if (p) p.catch(() => { setBuffering(false); fallbackAll() })
   }

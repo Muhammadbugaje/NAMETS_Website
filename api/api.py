@@ -4552,6 +4552,8 @@ def _admin_unit_dict(u, with_blocks=True):
             'payload': b.payload or {}, 'source_id': b.source_id,
             'media_id': b.media_id,
         } for b in u.blocks.select_related('media')]
+    from islamcenter.api import serialise_video
+    data['videos'] = [serialise_video(v, admin=True) for v in u.videos.all()]
     return data
 
 
@@ -4562,7 +4564,7 @@ def admin_islam_overview(request):
     from django.core.cache import cache
     from islamcenter.models import (
         Certificate, Dua, Enrollment, Hadith, IslamEditor, IslamModule,
-        IslamUnit, LearningPath, QuranAyah, QuranSurah, UnitProgress,
+        IslamUnit, IslamVideo, LearningPath, QuranAyah, QuranSurah, UnitProgress,
     )
     cached = cache.get('namets:admin:islam-overview')
     if cached is not None:
@@ -4613,6 +4615,7 @@ def admin_islam_overview(request):
             'certificates_pending': Certificate.objects.filter(status='pending').count(),
             'surahs': QuranSurah.objects.count(), 'ayahs': QuranAyah.objects.count(),
             'hadith': Hadith.objects.count(), 'duas': Dua.objects.count(),
+            'videos': IslamVideo.objects.count(),
         },
     }
     cache.set('namets:admin:islam-overview', payload, 90)
@@ -4800,6 +4803,173 @@ def admin_islam_unit_save(request):
     from django.core.cache import cache
     cache.delete('namets:admin:islam-overview')
     return {'saved': True, 'unit': _admin_unit_dict(unit)}
+
+
+def _admin_video_payload():
+    from islamcenter.api import serialise_video
+    from islamcenter.models import IslamUnit, IslamVideo
+    videos = (IslamVideo.objects.select_related('unit', 'unit__module', 'created_by')
+              .order_by('kind', 'order', 'id'))
+    units = (IslamUnit.objects.select_related('module')
+             .filter(content_type__in=['lesson', 'reading', 'practice', 'article'])
+             .order_by('module__order', 'module__title', 'order', 'title'))
+    cats = (IslamVideo.objects.exclude(category='')
+            .values_list('category', flat=True).distinct())
+    return {
+        'results': [serialise_video(v, admin=True) for v in videos],
+        'categories': sorted({*cats, 'Getting started', 'Study Hub', 'Quran', 'Account'},
+                             key=lambda s: s.lower()),
+        'units': [{
+            'id': u.pk, 'slug': u.slug, 'title': u.title,
+            'module_slug': u.module.slug, 'module_title': u.module.title,
+        } for u in units],
+    }
+
+
+@api.get('/admin/islam/videos', response=dict, auth=AUTH)
+def admin_islam_videos(request):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    return _admin_video_payload()
+
+
+@api.post('/admin/islam/videos/save', response=dict, auth=AUTH)
+def admin_islam_video_save(request):
+    """Create or update a tutorial/lesson video (multipart, thumbnail required on create)."""
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from django.utils.text import slugify
+    from islamcenter.api import video_provider_for
+    from islamcenter.models import IslamAuditLog, IslamUnit, IslamVideo
+
+    ct = (request.META.get('CONTENT_TYPE') or '').lower()
+    if 'multipart/form-data' in ct or 'application/x-www-form-urlencoded' in ct:
+        data = request.POST
+    else:
+        parsed = _json_payload(request)
+        if parsed is None:
+            return api.create_response(request, {'detail': 'Invalid request body.'}, status=400)
+        data = parsed
+
+    def val(key, default=''):
+        if hasattr(data, 'get'):
+            v = data.get(key)
+            return default if v is None else v
+        return default
+
+    pk = str(val('id') or '').strip()
+    video = IslamVideo.objects.filter(pk=pk).first() if pk.isdigit() else None
+    if pk and video is None:
+        return api.create_response(request, {'detail': 'Video not found.'}, status=404)
+    if video is None:
+        video = IslamVideo()
+
+    kind = str(val('kind', video.kind or 'tutorial') or 'tutorial').strip().lower()
+    if kind not in (IslamVideo.KIND_TUTORIAL, IslamVideo.KIND_LESSON):
+        kind = IslamVideo.KIND_TUTORIAL
+    title = str(val('title', video.title or '') or '').strip()[:220]
+    if not title:
+        return api.create_response(request, {'detail': 'A title is required.'}, status=400)
+    url = str(val('url', video.url or '') or '').strip()[:800]
+    if not url:
+        return api.create_response(request, {'detail': 'A video link is required.'}, status=400)
+    if not url.lower().startswith(('https://', 'http://')):
+        return api.create_response(
+            request, {'detail': 'Use a full https:// link (YouTube, Google Drive, Cloudinary, Telegram or WhatsApp).'}, status=400)
+    upload = request.FILES.get('thumbnail') or request.FILES.get('image') or request.FILES.get('file')
+    if video.pk is None or not video.thumbnail:
+        if upload is None:
+            return api.create_response(request, {'detail': 'A thumbnail image is required.'}, status=400)
+    if upload is not None:
+        if upload.size > 8 * 1024 * 1024:
+            return api.create_response(request, {'detail': 'The thumbnail must be 8 MB or smaller.'}, status=400)
+        raw = upload.read()
+        if not raw:
+            return api.create_response(request, {'detail': 'That thumbnail file is empty.'}, status=400)
+        ctype = _sniff_image(raw)
+        if not ctype:
+            return api.create_response(
+                request, {'detail': 'Upload a JPG, PNG, GIF or WebP thumbnail.'}, status=400)
+        video.thumbnail = raw
+        video.thumbnail_content_type = ctype
+        video.thumbnail_filename = (upload.name or 'thumbnail.jpg')[:255]
+
+    video.kind = kind
+    video.title = title
+    video.description = str(val('description', video.description or '') or '').strip()[:4000]
+    video.category = (str(val('category', video.category or 'Getting started') or '').strip()[:80]
+                      or 'Getting started')
+    raw_labels = val('labels', video.labels or [])
+    if isinstance(raw_labels, str):
+        raw_labels = raw_labels.split(',')
+    if isinstance(raw_labels, list):
+        seen, labels = set(), []
+        for item in raw_labels:
+            text = str(item or '').strip()[:40]
+            if text and text.lower() not in seen:
+                seen.add(text.lower())
+                labels.append(text)
+        video.labels = labels[:12]
+    video.url = url
+    video.provider = video_provider_for(url)
+    video.duration_label = str(val('duration_label', video.duration_label or '') or '').strip()[:32]
+    try:
+        video.order = max(0, int(val('order', video.order or 0) or 0))
+    except (TypeError, ValueError):
+        video.order = 0
+    video.is_published = str(val('is_published', '1' if video.is_published else '0')).strip().lower() not in (
+        '0', 'false', 'no', 'off', '')
+    video.is_featured = str(val('is_featured', '1' if video.is_featured else '0')).strip().lower() in (
+        '1', 'true', 'yes', 'on')
+    if kind == IslamVideo.KIND_LESSON:
+        unit_raw = str(val('unit_id', video.unit_id or '') or '').strip()
+        video.unit = IslamUnit.objects.filter(pk=unit_raw).first() if unit_raw.isdigit() else None
+        sec_raw = str(val('section_index', '' if video.section_index is None else video.section_index) or '').strip()
+        if sec_raw == '':
+            video.section_index = None
+        elif sec_raw.isdigit():
+            # Accept either zero-based index or a 1-based "Section 03" label.
+            video.section_index = max(0, int(sec_raw) - 1) if str(val('section_one_based', '') or '') == '1' else int(sec_raw)
+        video.section_title = str(val('section_title', video.section_title or '') or '').strip()[:220]
+    else:
+        video.unit = None
+        video.section_index = None
+        video.section_title = ''
+    if not video.slug:
+        base = slugify(title)[:160] or 'video'
+        slug, n = base, 1
+        while IslamVideo.objects.filter(slug=slug).exclude(pk=video.pk).exists():
+            n += 1
+            slug = f'{base}-{n}'[:180]
+        video.slug = slug
+    video.created_by = video.created_by or request.user
+    video.save()
+    IslamAuditLog.objects.create(
+        user=request.user, action='save', model='IslamVideo',
+        object_id=str(video.pk), after={'title': video.title, 'kind': video.kind, 'slug': video.slug})
+    from django.core.cache import cache as dj_cache
+    dj_cache.delete('namets:admin:islam-overview')
+    from islamcenter.api import serialise_video
+    return {'saved': True, 'video': serialise_video(
+        IslamVideo.objects.select_related('unit', 'unit__module', 'created_by').get(pk=video.pk), admin=True)}
+
+
+@api.post('/admin/islam/videos/{pk}/delete', response=dict, auth=AUTH)
+def admin_islam_video_delete(request, pk: int):
+    if not _can_manage_islam(request.user):
+        return api.create_response(request, {'detail': 'Forbidden'}, status=403)
+    from islamcenter.models import IslamAuditLog, IslamVideo
+    video = IslamVideo.objects.filter(pk=pk).first()
+    if video is None:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    title = video.title
+    video.delete()
+    IslamAuditLog.objects.create(
+        user=request.user, action='delete', model='IslamVideo',
+        object_id=str(pk), after={'title': title})
+    from django.core.cache import cache as dj_cache
+    dj_cache.delete('namets:admin:islam-overview')
+    return {'deleted': True}
 
 
 @api.post('/admin/islam/unit/{pk}/delete', response=dict, auth=AUTH)

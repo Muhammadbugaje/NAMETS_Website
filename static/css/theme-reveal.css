@@ -1,16 +1,9 @@
-/* Element-aware theme wave + toggle micro-interaction + Exco PJAX transitions.
-   Every visible element eases its own colours (text, surfaces, borders,
-   shadows, icons) in a wavy order radiating from the toggle. A thin wobbly
-   glow ring traces the wave front — no full-page overlay floods the screen. */
-
-html.nm-theme-wave body,
-html.nm-theme-wave body *:not(.nm-theme-front):not(.nm-theme-front *):not(svg *):not(script):not(style) {
-  transition-property: background-color, color, border-color, box-shadow,
-    fill, stroke, background-image, outline-color, text-decoration-color !important;
-  transition-duration: var(--nm-wave-dur, 420ms) !important;
-  transition-timing-function: cubic-bezier(.22, .78, .22, 1) !important;
-  transition-delay: var(--nm-wave-delay, 0ms) !important;
-}
+/* Element-aware theme wave (v2) + toggle micro-interaction + Exco PJAX transitions.
+   Server pages use the same View Transitions engine as the SPA (see
+   static/js/theme-reveal.js): the new-theme snapshot is revealed through an
+   expanding wobbly clip-path from the toggle, so every element flips exactly
+   on the wave front. A glowing ring group traces the front; the toggle is a
+   named group with its own squash / icon-morph animation. */
 
 .nm-theme-front {
   position: fixed;
@@ -54,17 +47,17 @@ html.nm-theme-wave body *:not(.nm-theme-front):not(.nm-theme-front *):not(svg *)
 }
 
 /* Theme toggle: squash, pop and a burst ring while its icon morphs */
-.theme-toggle-btn.is-theme-flipping,
-.ps-theme-btn.is-theme-flipping,
-.dj-theme-btn.is-theme-flipping,
-.dash-bell.is-theme-flipping,
-.choice-card.is-theme-flipping {
+html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping,
+html.nm-theme-fallback .ps-theme-btn.is-theme-flipping,
+html.nm-theme-fallback .dj-theme-btn.is-theme-flipping,
+html.nm-theme-fallback .dash-bell.is-theme-flipping,
+html.nm-theme-fallback .choice-card.is-theme-flipping {
   position: relative;
   animation: themeBtnSquash .9s cubic-bezier(.34, 1.56, .64, 1) both !important;
 }
-.theme-toggle-btn.is-theme-flipping::after,
-.ps-theme-btn.is-theme-flipping::after,
-.dj-theme-btn.is-theme-flipping::after {
+html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping::after,
+html.nm-theme-fallback .ps-theme-btn.is-theme-flipping::after,
+html.nm-theme-fallback .dj-theme-btn.is-theme-flipping::after {
   content: '';
   position: absolute;
   inset: -4px;
@@ -73,9 +66,9 @@ html.nm-theme-wave body *:not(.nm-theme-front):not(.nm-theme-front *):not(svg *)
   pointer-events: none;
   animation: themeBtnBurst .82s ease-out both;
 }
-.theme-toggle-btn.is-theme-flipping svg,
-.ps-theme-btn.is-theme-flipping svg,
-.dj-theme-btn.is-theme-flipping svg {
+html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping svg,
+html.nm-theme-fallback .ps-theme-btn.is-theme-flipping svg,
+html.nm-theme-fallback .dj-theme-btn.is-theme-flipping svg {
   animation: themeIconMorph .9s cubic-bezier(.34, 1.56, .64, 1) both !important;
 }
 
@@ -106,12 +99,11 @@ html.nm-theme-wave body *:not(.nm-theme-front):not(.nm-theme-front *):not(svg *)
 
 @media (prefers-reduced-motion: reduce) {
   .nm-theme-front { display: none !important; }
-  .theme-toggle-btn.is-theme-flipping, .ps-theme-btn.is-theme-flipping,
-  .dj-theme-btn.is-theme-flipping, .dash-bell.is-theme-flipping { animation: none !important; }
-  .theme-toggle-btn.is-theme-flipping::after, .ps-theme-btn.is-theme-flipping::after,
-  .dj-theme-btn.is-theme-flipping::after { display: none !important; }
-  .theme-toggle-btn.is-theme-flipping svg, .ps-theme-btn.is-theme-flipping svg,
-  .dj-theme-btn.is-theme-flipping svg { animation: none !important; }
-  html.nm-theme-wave body, html.nm-theme-wave body * { transition: none !important; }
+  html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping, html.nm-theme-fallback .ps-theme-btn.is-theme-flipping,
+  html.nm-theme-fallback .dj-theme-btn.is-theme-flipping, .dash-bell.is-theme-flipping { animation: none !important; }
+  html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping::after, html.nm-theme-fallback .ps-theme-btn.is-theme-flipping::after,
+  html.nm-theme-fallback .dj-theme-btn.is-theme-flipping::after { display: none !important; }
+  html.nm-theme-fallback .theme-toggle-btn.is-theme-flipping svg, html.nm-theme-fallback .ps-theme-btn.is-theme-flipping svg,
+  html.nm-theme-fallback .dj-theme-btn.is-theme-flipping svg { animation: none !important; }
   .dash-content-enter { animation: none !important; }
 }
