@@ -23227,7 +23227,23 @@ html body .ps-side-group-label { padding-left: 10px; }
    ROUND 3 — QURAN SHEETS, LEARN MODAL, IMMERSIVE FOCUS
    ========================================================================== */
 
-/* Ayah options sheet: top-right close X, range sliders, tidy spacing */
+/* Ayah options sheet: top-right close X, range sliders, tidy spacing.
+   The sheet is portaled to <body> so fixed positioning is truly viewport
+   relative (an animated ancestor would otherwise become its containing block)
+   and carries the Islam palette itself. */
+.quran-sheet-scrim {
+  --is-emerald: #0f3d2e; --is-emerald-2: #166e4e; --is-gold: #a9853a;
+  --is-ink: #14231c; --is-muted: #5b6b62; --is-faint: #8a9790;
+  --is-surface: #ffffff; --is-surface-2: #f1f5f1; --is-surface-3: #eaf0ea;
+  --is-border: rgba(15, 61, 46, .12); --is-border-strong: rgba(15, 61, 46, .26);
+  z-index: 10015;
+}
+html[data-theme='dark'] .quran-sheet-scrim {
+  --is-emerald: #1f8a62; --is-emerald-2: #2aa878; --is-gold: #d8bc74;
+  --is-ink: #e9f0ea; --is-muted: #a9b8af; --is-faint: #7f9087;
+  --is-surface: #10201a; --is-surface-2: #162922; --is-surface-3: #1b3028;
+  --is-border: rgba(200, 220, 208, .14); --is-border-strong: rgba(200, 220, 208, .3);
+}
 .quran-sheet { position: relative; }
 .quran-sheet .quran-sheet-close {
   position: absolute; top: 14px; right: 14px; z-index: 4;

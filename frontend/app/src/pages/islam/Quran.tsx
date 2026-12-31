@@ -2582,7 +2582,7 @@ export function QuranReader() {
             if (nowPlaying != null) rememberDuration(nowPlaying, e.currentTarget.duration)
           }}
         />
-        {sheetAyah != null && (
+        {sheetAyah != null && createPortal((
           <div className="quran-sheet-scrim" onClick={() => setSheetAyah(null)}>
             <div className="quran-sheet" role="dialog" aria-label={`Ayah ${displayAyahNumber(sheetAyah)} options`}
                  onClick={(e) => e.stopPropagation()} style={ayahSheetDrag.dragStyle}>
@@ -2650,7 +2650,7 @@ export function QuranReader() {
               </label>
             </div>
           </div>
-        )}
+        ), document.body)}
 
 
         {createPortal((
