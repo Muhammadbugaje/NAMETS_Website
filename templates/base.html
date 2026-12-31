@@ -39,6 +39,14 @@
     html[data-theme=dark] .dj-theme-btn:hover { background: rgba(255,255,255,.1); }
     .dj-signin-btn { background: linear-gradient(135deg,#166e4e,#0F3D2E); color: #fff !important; padding: 9px 20px; border-radius: 999px; font-weight: 700; text-decoration: none; }
     .dj-dash-btn { background: linear-gradient(135deg,#D9BC63,#C8A951); color: #0F3D2E !important; padding: 9px 18px; border-radius: 999px; font-weight: 800; text-decoration: none; }
+    /* Twelve links and two buttons only fit one line on wide screens; below that, the drawer. */
+    .site-header .header-inner { gap: 20px; max-width: 1480px; padding-left: 24px; padding-right: 24px; }
+    .site-header .desktop-nav { gap: clamp(12px, 1.35vw, 26px); white-space: nowrap; }
+    .site-header .desktop-nav .dj-header-actions { margin-left: 0; }
+    @media (max-width: 1279px) {
+      .site-header .desktop-nav { display: none; }
+      .site-header .menu-btn { display: flex; }
+    }
     .dj-drawer-actions { display: flex; align-items: center; gap: 10px; padding: 10px 4px; }
   </style>
   <title>{% block title %}NAMETS - Islamic Student Association{% endblock %}</title>

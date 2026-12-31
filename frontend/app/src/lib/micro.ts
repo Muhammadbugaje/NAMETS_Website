@@ -177,8 +177,10 @@ export function initMicroInteractions() {
     if (!bar) return
     const doc = document.documentElement
     const max = doc.scrollHeight - window.innerHeight
-    const pct = max > 0 ? Math.max(0, Math.min(100, (window.scrollY / max) * 100)) : 0
-    bar.style.width = `${pct.toFixed(2)}%`
+    const pct = max > 0 ? Math.max(0, Math.min(1, window.scrollY / max)) : 0
+    // scaleX runs on the compositor; animating width forced a layout/paint
+    // on every scroll frame.
+    bar.style.transform = `scaleX(${pct.toFixed(4)})`
   }
   const queueProgress = () => {
     if (!progressRaf) progressRaf = requestAnimationFrame(updateProgress)

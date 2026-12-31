@@ -2,18 +2,21 @@ import { CSSProperties, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
-import { loaderConfig, prefersReducedMotion } from '../lib/config'
 import KaabaScene from './KaabaScene'
 import NightKaaba from './NightKaaba'
 
 /**
- * Branded loading screens, one night-courtyard look for all of them.
+ * Loading screens.
  *
- * Route changes and slow first requests show the light SVG courtyard with a
- * personal message (nothing appears for the first ~160ms, so instant
- * navigations never flash it). The homepage entrance adds the full Three.js
- * scene on top of the same SVG, which doubles as the no-WebGL fallback.
+ * - The landing page gets the full Three.js night courtyard / Kaaba brand
+ *   entrance (`BrandLoader`, shown once per tab by `HomeBootLoader`).
+ * - Every inner page / route change gets the light, simple NAMETS crest
+ *   loader with an orbit/halo/star ring, a personal greeting and the place
+ *   it is opening. It stays invisible for the first ~160ms so instant
+ *   navigations never flash it.
  */
+
+type Variant = 'orbit' | 'halo' | 'star'
 
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
 
@@ -49,10 +52,8 @@ function speedStyle(speed: number, timingScale = 1): CSSProperties {
   return { '--nm-speed': String(base * scale) } as CSSProperties
 }
 
-/** The superadmin-configurable homepage brand animation (cube or sweep).
- *  Both styles now stage the same bespoke Three.js night courtyard with the
- *  Kaaba as the centrepiece; the style flag tunes the overlay's light recipe
- *  and keeps the admin choice meaningful. */
+/** Landing-page / admin-preview brand entrance: the night courtyard with
+ *  the Kaaba at its heart. Never used for inner-page route loading. */
 export function BrandLoader({
   style,
   speed = 100,
@@ -125,13 +126,16 @@ export function HomeBootLoader({
   )
 }
 
+/** Inner-page / route-change loader: simple NAMETS crest with orbiting rings. */
 export default function NametsLoader({ label }: { label?: string }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
-  const cfg = loaderConfig()
-  const homeBrand = pathname === '/' && cfg.enabled && !prefersReducedMotion()
   const [shown, setShown] = useState(false)
   const [step, setStep] = useState(0)
+  const variant = useMemo<Variant>(() => {
+    const all: Variant[] = ['orbit', 'halo', 'star']
+    return all[Math.floor(Math.random() * all.length)]
+  }, [])
 
   const savedName = (() => {
     try { return localStorage.getItem('namets.displayName') || '' } catch { return '' }
@@ -163,22 +167,24 @@ export default function NametsLoader({ label }: { label?: string }) {
     return () => window.clearInterval(tick)
   }, [])
 
-  if (homeBrand) {
-    return createPortal(
-      <BrandLoader style={cfg.style} speed={cfg.speed} label={label || 'Loading the latest from NAMETS…'} layer />,
-      document.body,
-    )
-  }
-
   return createPortal(
-    <div className={`nm-loader nm-night${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">
-      <div className="nm-night-stage" aria-hidden="true">
-        <NightKaaba />
-        <span className="nm-night-shade" />
+    <div className={`nm-loader nm-loader--${variant}${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">
+      <div className="nm-loader-badge" aria-hidden="true">
+        <span className="nm-loader-ring nm-loader-ring--a" />
+        <span className="nm-loader-ring nm-loader-ring--b" />
+        <span className="nm-loader-ring nm-loader-ring--c" />
+        <span className="nm-loader-star" />
+        <img className="nm-loader-mark" src="/static/images/logo/namets-mark.svg" alt="" />
       </div>
-      <div className="nm-night-copy">
-        <strong key={step} className="nm-night-message">{messages[step % messages.length]}</strong>
-        <span className="nm-night-bar" aria-hidden="true"><i /></span>
+      <div className="nm-loader-copy">
+        <span className="nm-loader-eyebrow">NAMETS</span>
+        <strong className="nm-loader-title">
+          <span key={step} className="nm-loader-title-line">{messages[step % messages.length]}</span>
+        </strong>
+        <span className="nm-loader-route">A little patience is part of the path.</span>
+      </div>
+      <div className="nm-loader-dots" aria-hidden="true">
+        <span /><span /><span />
       </div>
       <span className="sr-only">Loading…</span>
     </div>,

@@ -33,8 +33,6 @@ html body .page-hero .page-hero-actions { justify-content: flex-start; align-ite
 }
 .nm-night::before, .nm-night::after { content: none; }
 .nm-night.is-embedded { position: absolute; }
-.nm-loader.nm-night { opacity: 0; transition: opacity .25s ease; animation: none; }
-.nm-loader.nm-night.is-shown { opacity: 1; }
 .nm-night-stage, .nm-night-scene, .nm-night-shade { position: absolute; inset: 0; }
 .nm-night-scene { opacity: 0; transition: opacity .7s ease; }
 .nm-night-scene[data-ready='true'] { opacity: 1; }
@@ -153,3 +151,84 @@ html body .empty-state > a.btn { margin-top: 14px; }
   html body .sh-verse-dots button.is-active::after { width: 24px; background: #d8bc74; }
 }
 html body .empty-state .empty-state-icon { line-height: 1; }
+
+
+/* ==========================================================================
+   Smoothness pass (Dec 2026): battery-friendly phones & tablets
+   - Replaces live backdrop blur with near-opaque glass on touch/mobile so
+     scrolling never re-blurs the page behind it every frame.
+   - Pauses purely decorative perpetual animations on touch devices.
+   - Keeps large page heroes on a flat plane (no tilt / forced layer).
+   ========================================================================== */
+@media (hover: none) and (pointer: coarse), (max-width: 767px) {
+  *, *::before, *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  :root {
+    --glass-bg: rgba(250, 252, 250, .94);
+    --glass-bg-strong: rgba(250, 252, 250, .97);
+    --glass-bg-card: rgba(255, 255, 255, .965);
+  }
+  html[data-theme='dark'] {
+    --glass-bg: rgba(16, 19, 17, .94);
+    --glass-bg-strong: rgba(15, 19, 17, .97);
+    --glass-bg-card: rgba(28, 28, 30, .965);
+  }
+  html body .page-hero-orb,
+  html body .page-hero::before,
+  html body .page-hero::after,
+  html body .page-her::before,
+  html body .page-her::after,
+  html body .footer-aurora,
+  html body .hero-crest-img,
+  html body .home-block-eyebrow i,
+  html body .nk-stars circle,
+  html body .nk-kaaba,
+  html body .nk-aura,
+  html body .nk-trail {
+    animation: none !important;
+  }
+  html body .page-hero,
+  html body .page-her {
+    transform: none !important;
+    transition: none !important;
+  }
+  html body .page-hero::after,
+  html body .page-her::after {
+    opacity: .55;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   One position for every page header, and buttons that are easy to press
+   -------------------------------------------------------------------------- */
+html body .route-fade > div:has(> .page-hero:first-child) {
+  max-width: none; padding-top: 0; padding-left: 0; padding-right: 0;
+}
+html body .card-grid-2 .card-footer,
+html body .announcement-card .card-footer { align-items: flex-start; justify-content: flex-start; text-align: left; }
+html body .card-footer > .btn { align-self: flex-start; margin-left: 0; margin-right: 0; }
+
+@media (max-width: 767px) {
+  html body .btn,
+  html body .btn-sm,
+  html body select,
+  html body .main-content :is(.is-chip, .home-chip, .filter-chip, .tab-btn) { min-height: 42px; }
+}
+/* Small round controls keep their look and get a finger-sized area. */
+html body .hero-dot, html body .home-gallery-swipe-arrow { position: relative; }
+html body .hero-dot::after { content: ''; position: absolute; inset: -16px -5px; }
+html body .home-gallery-swipe-arrow { min-width: 40px; min-height: 40px; }
+html body .home-top-chrome:not(.is-scrolled) .namets-topbar .menu-btn.hamburger { color: #fff; }
+@media (hover: none) and (pointer: coarse), (max-width: 767px) {
+  /* Without blur behind it, the scrolled bar has to be solid. */
+  html body .home-top-chrome.is-scrolled .site-header.namets-topbar { background: rgba(250, 252, 250, .985) !important; }
+  html[data-theme='dark'] body .home-top-chrome.is-scrolled .site-header.namets-topbar { background: rgba(9, 13, 11, .985) !important; }
+}
+@media (max-width: 767px) {
+  html body :is(.hero-btn, .btn-read-more, .btn-download, .home-gallery-tab),
+  html body .main-content :is(button.islam-chip, .islam-btn, .segmented button) { min-height: 42px; }
+  html body :is(.hero-btn, .btn-read-more, .btn-download) { display: inline-flex; align-items: center; justify-content: center; }
+  html body .quran-ayah-actions button { min-width: 40px; min-height: 40px; }
+}

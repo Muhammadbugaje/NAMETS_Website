@@ -22,7 +22,7 @@ export default function Islamiyya() {
       {loading ? (
         <CardSkeletonGrid count={6} />
       ) : courses.length ? (
-        <div className="card-grid">
+        <div className="card-grid-1">
           {courses.map((c) => (
             <div key={c.id} className="glass-card hover-lift tap-feedback course-card-inner">
               <span className="course-type-chip islamiyya">Islamiyya</span>

@@ -50,12 +50,16 @@ export default function KaabaScene({
       }
       if (disposed || !host) return
 
+      // Phones/tablets skip MSAA and the high-performance GPU request: the
+      // loader is a brief, full-screen scene and lower fill-rate means less
+      // battery drain and a steadier frame rate.
+      const compactEarly = quality === 'compact' || (typeof window !== 'undefined' && window.innerWidth < 640)
       let renderer: any
       try {
         renderer = new THREE.WebGLRenderer({
-          antialias: true,
+          antialias: !compactEarly,
           alpha: true,
-          powerPreference: 'high-performance',
+          powerPreference: compactEarly ? 'default' : 'high-performance',
           preserveDrawingBuffer: false,
         })
       } catch {
@@ -69,8 +73,8 @@ export default function KaabaScene({
 
       const reduced = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      const compact = quality === 'compact' || (typeof window !== 'undefined' && window.innerWidth < 640)
-      const maxDpr = compact ? 1.6 : 2
+      const compact = compactEarly
+      const maxDpr = compact ? 1.4 : 2
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr))
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -1182,7 +1186,7 @@ export default function KaabaScene({
           const arr = posAttr.array as Float32Array
           for (let i = 0; i < sparkCountPerTrail; i++) {
             const u = ((i / sparkCountPerTrail) + t * tr.speedMul + tr.phase * 0.13) % 1
-            const p = tr.curve.getPointAt(u)
+            const p = tr.curve.getPoint(u)
             const local = Math.cos(tr.mesh.rotation.y) * p.x - Math.sin(tr.mesh.rotation.y) * p.z
             const localZ = Math.sin(tr.mesh.rotation.y) * p.x + Math.cos(tr.mesh.rotation.y) * p.z
             arr[i * 3] = local
@@ -1245,9 +1249,9 @@ export default function KaabaScene({
       }
 
       const frame = () => {
-        if (disposed) return
+        if (disposed || document.hidden) { raf = 0; return }
         const dt = Math.min(0.25, clock.getDelta())
-        if (!reduced && !document.hidden) {
+        if (!reduced) {
           elapsed += dt * speedFactor
           updateScene(dt, elapsed)
         }
@@ -1268,9 +1272,12 @@ export default function KaabaScene({
       } else {
         raf = requestAnimationFrame(frame)
       }
-      // Pause automatically when the tab is hidden (drawn once more on return).
+      // Pause the loop entirely while the tab is hidden; resume on return.
       const onVisibility = () => {
-        if (!document.hidden && !reduced && !disposed) {
+        if (document.hidden) {
+          cancelAnimationFrame(raf)
+          raf = 0
+        } else if (!reduced && !disposed) {
           clock.getDelta()
           cancelAnimationFrame(raf)
           raf = requestAnimationFrame(frame)

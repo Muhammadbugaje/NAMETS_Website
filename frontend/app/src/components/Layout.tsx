@@ -64,11 +64,11 @@ function RouteFade({ children, pathname, variant }: { children: ReactNode; pathn
     el.classList.add('gsap-managed')
     const ctx = gsap.context(() => {
       gsap.fromTo(el, {
-        opacity: 0, y: isDetail ? 20 : 12, scale: isDetail ? .994 : 1, filter: 'blur(7px)',
+        opacity: 0, y: isDetail ? 20 : 12, scale: isDetail ? .994 : 1,
       }, {
-        opacity: 1, y: 0, scale: 1, filter: 'blur(0px)',
+        opacity: 1, y: 0, scale: 1,
         duration: isDetail ? .66 : .54, ease: 'power3.out',
-        clearProps: 'transform,filter,opacity',
+        clearProps: 'transform,opacity',
       })
       const hero = el.querySelectorAll<HTMLElement>(
         ':scope > .page-hero, :scope > .page-her, :scope > .hero-carousel, :scope > .page-header, :scope > .acad-hero, :scope > .container > .page-header')
@@ -81,9 +81,9 @@ function RouteFade({ children, pathname, variant }: { children: ReactNode; pathn
       if (isDetail) {
         const head = el.querySelectorAll<HTMLElement>('.detail-hero-head, .page-header, .acad-hero')
         if (head.length) {
-          gsap.fromTo(head, { opacity: 0, y: 22, filter: 'blur(5px)' }, {
-            opacity: 1, y: 0, filter: 'blur(0px)', duration: .7, ease: 'power3.out',
-            clearProps: 'transform,filter,opacity',
+          gsap.fromTo(head, { opacity: 0, y: 22 }, {
+            opacity: 1, y: 0, duration: .7, ease: 'power3.out',
+            clearProps: 'transform,opacity',
           })
         }
       }
