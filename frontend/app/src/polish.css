@@ -232,3 +232,32 @@ html body .home-top-chrome:not(.is-scrolled) .namets-topbar .menu-btn.hamburger 
   html body :is(.hero-btn, .btn-read-more, .btn-download) { display: inline-flex; align-items: center; justify-content: center; }
   html body .quran-ayah-actions button { min-width: 40px; min-height: 40px; }
 }
+
+/* The desktop top bar already shows this title, so there it is for screen readers only. */
+html body .settings-title { margin: 4px 0 14px; font-size: 26px; }
+@media (min-width: 1024px) {
+  html body .settings-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (max-width: 767px) {
+  html body .btn-sm { font-size: 13.5px; }
+  html body .segmented { display: flex; }
+  html body .segmented button { flex: 1; min-width: 0; padding-left: 8px; padding-right: 8px; }
+}
+@media (max-width: 767px) {
+  html body :is(.accent-swatch, .segmented button) { min-height: 42px; font-size: 13.5px; }
+  html body .btn { max-width: 100%; }
+}
+@media (max-width: 420px) {
+  /* Long labels wrap to a second line instead of being cut off. */
+  html body .btn { white-space: normal; text-align: center; padding-top: 8px; padding-bottom: 8px; }
+}
+@media (max-width: 1023px) {
+  html body .ps-main div.settings-save { background: #fbfcfb; }
+  html[data-theme='dark'] body .ps-main div.settings-save { background: #0d1a14; }
+}
+@media (max-width: 767px) {
+  html body :is(.filter-tab, .miracle-filter, .checklist button, .data-tabs button, .quran-seg button) { min-height: 42px; }
+  html body .pw-wrap .pw-eye { min-width: 42px; min-height: 42px; }
+  html body .auth-switch .linklike { position: relative; }
+  html body .auth-switch .linklike::after { content: ''; position: absolute; inset: -11px -8px; }
+}

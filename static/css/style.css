@@ -65,10 +65,11 @@ img {
 }
 */
 
+button { font-size: 1rem; }
+/* 16px stops iPhones zooming in on fields; buttons never zoom, so they keep their own size. */
 input, 
 textarea, 
-select, 
-button {
+select {
     font-size: 16px !important;  /* or 1rem if html font-size is 16px */
 }
 
@@ -78,10 +79,11 @@ select {
 
 /* For very small screens, ensure touch targets are comfortable */
 @media (max-width: 640px) {
-    input, 
+    button { font-size: 1rem; }
+/* 16px stops iPhones zooming in on fields; buttons never zoom, so they keep their own size. */
+input, 
     textarea, 
-    select, 
-    button {
+    select {
         font-size: 16px;  /* no !important needed if not overridden */
     }
 }

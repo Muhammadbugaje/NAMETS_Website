@@ -3361,3 +3361,23 @@ html[data-theme='dark'] .xw-lp-box { background: #1b211e; color: #eef4f0; }
 .xw-lp-screen { position: relative; overflow: hidden; border-radius: 16px; background: #03060c; aspect-ratio: var(--w) / var(--h); margin-bottom: 8px; }
 .xw-lp-screen iframe { position: absolute; inset: 0 auto auto 0; border: 0; max-width: none; transform-origin: 0 0; }
 @media (max-width: 720px) { .xw-lp-row { grid-template-columns: 1fr; } .xw-lp-fig:last-child { width: 52%; margin-inline: auto; } }
+
+/* Footer links follow the theme, and phone buttons are easy to press. */
+.dash-footer a { color: var(--xw-text-2); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.dash-footer a:hover, .dash-footer a:focus-visible { color: var(--xw-accent); text-decoration: underline; }
+@media (max-width: 860px) {
+  .dash-footer a { min-height: 40px; }
+  .quick-btn, .xhome .xh-btn.sm { min-height: 40px !important; }
+  .dash-content form button[type="submit"] { min-height: 40px; }
+  .exco-guide-btn { position: relative; }
+  .exco-guide-btn::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
+}
+
+/* Long names wrap inside their card; the studio totals never overlap. */
+.xw-exec-card { grid-template-columns: minmax(0, 1fr); }
+.xw-exec-head > div > strong { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+@media (max-width: 560px) {
+  .xis-hero-pill { min-width: 0; padding-left: 8px !important; padding-right: 8px !important; }
+  .xis-hero-pill { column-gap: 6px !important; }
+  .xis-hero-pill small { white-space: normal !important; font-size: 9.5px !important; line-height: 1.2; letter-spacing: 0 !important; }
+}

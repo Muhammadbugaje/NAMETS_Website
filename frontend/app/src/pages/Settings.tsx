@@ -251,6 +251,7 @@ export default function Settings() {
 
   return (
     <DashboardShell title="Settings">
+      <h1 className="settings-title">Settings</h1>
       <div className="settings-grid">
         <div className="glass-card card-reveal">
           <div className="card-body">
