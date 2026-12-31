@@ -7,6 +7,28 @@ import ActionButton from './ActionButton'
 
 export type AuthMode = 'login' | 'signup'
 
+// Probe once per tab so the Google button is only shown when the provider is
+// actually enabled. It used to sit on every auth screen and fail on click.
+let googleProviderProbe: Promise<boolean> | null = null
+function googleProviderAvailable(): Promise<boolean> {
+  if (!supabase || !config.supabaseUrl) return Promise.resolve(false)
+  if (!googleProviderProbe) {
+    googleProviderProbe = fetch(`${config.supabaseUrl}/auth/v1/settings`, {
+      headers: { apikey: config.supabaseAnonKey },
+    })
+      .then(async (res) => {
+        if (!res.ok) return false
+        const j = await res.json().catch(() => null)
+        return Boolean(j?.external?.google)
+      })
+      .catch(() => {
+        googleProviderProbe = null
+        return false
+      })
+  }
+  return googleProviderProbe
+}
+
 function GoogleMark() {
   return (
     <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
@@ -57,9 +79,16 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
   const [awaiting, setAwaiting] = useState(false)
   const [resendBusy, setResendBusy] = useState(false)
   const [cooldown, setCooldown] = useState(0)
+  const [googleReady, setGoogleReady] = useState(false)
   const navigate = useNavigate()
 
   const busy = busyAction !== null
+
+  useEffect(() => {
+    let alive = true
+    googleProviderAvailable().then((ok) => { if (alive) setGoogleReady(ok) })
+    return () => { alive = false }
+  }, [])
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -355,7 +384,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
             : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>
         </div>
 
-        {supabase && (<>
+        {supabase && googleReady && (<>
         <button type="button" className="auth-google" onClick={google} disabled={busy}>
           {busyAction === 'google'
             ? <span className="btn-spinner dark" aria-hidden="true"></span>

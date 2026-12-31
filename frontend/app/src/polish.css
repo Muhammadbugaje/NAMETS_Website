@@ -101,3 +101,55 @@ html body .page-hero { margin-bottom: 28px !important; }
   html body .namets-topbar .topbar-actions { margin-left: auto; }
 }
 html body .namets-topbar .topbar-more-btn { font-size: 13.2px; font-weight: 600; }
+
+/* Empty and edge states share one calm, centred stage across every page.
+   Previously each page used its own card width and several hugged the left
+   edge of the content column on desktop. */
+html body .empty-state {
+  width: 100%;
+  max-width: 680px;
+  margin: 28px auto;
+  padding: clamp(2rem, 5vw, 3.4rem) clamp(1.25rem, 4vw, 2.5rem);
+  box-sizing: border-box;
+  text-align: center;
+}
+html body .empty-state > .btn,
+html body .empty-state > a.btn { margin-top: 14px; }
+@media (max-width: 600px) {
+  html body .empty-state { margin: 20px auto; border-radius: 20px; }
+  html body .quran-ayah-actions { gap: 6px; }
+  html body .quran-ayah-actions button { width: 34px; height: 34px; }
+  /* Comfortable phone tap targets for footer/auth links and small chips.
+     Most of these were 15-24px tall, below the 28px touch threshold. */
+  html body .footer-grid--premium .footer-col ul a { padding: 9px 0; line-height: 1.4; }
+  html body .footer-socials a { width: 42px; height: 42px; }
+  html body .footer-legal { gap: 10px; }
+  html body .footer-legal a { display: inline-block; padding: 8px 0; line-height: 1.4; }
+  html body .footer-contact-col p { line-height: 1.9; }
+  html body .islam-masthead-hub { min-height: 36px; align-items: center; }
+  html body .auth-card a,
+  html body .auth-card button.linklike,
+  html body .auth-card .auth-switch a { min-height: 36px; display: inline-flex; align-items: center; }
+  /* Inline card links and carousel dots keep their slim look but get a
+     thumb-sized hit area. */
+  html body .sh-source-link,
+  html body .pth-card-cta {
+    min-height: 36px; padding: 8px 4px; margin: -8px -4px;
+    display: inline-flex; align-items: center; box-sizing: border-box;
+  }
+  html body .footer-contact-col p a { display: inline-block; padding: 6px 0; }
+  html body .sh-verse-dots { gap: 0; height: 24px; align-items: center; }
+  html body .sh-verse-dots button,
+  html body .sh-verse-dots button.is-active {
+    width: 24px; height: 24px; border-radius: 0; background: transparent;
+    position: relative; flex: none;
+  }
+  html body .sh-verse-dots button::after {
+    content: ''; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 7px; height: 7px; border-radius: 999px; background: rgba(255, 255, 255, .24);
+    transition: width .3s ease, background .3s ease;
+  }
+  html body .sh-verse-dots button.is-active { width: 32px; }
+  html body .sh-verse-dots button.is-active::after { width: 24px; background: #d8bc74; }
+}
+html body .empty-state .empty-state-icon { line-height: 1; }

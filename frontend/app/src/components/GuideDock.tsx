@@ -5,7 +5,7 @@ const SECTIONS: { icon: string; title: string; to: string; cta: string; steps: s
   {
     icon: '👤', title: 'Account & profile', to: '/signup', cta: 'Create an account',
     steps: [
-      'Tap Sign in (top right) — Continue with Google or register by email.',
+      'Tap Sign in (top right) — create an account with your email.',
       'Complete your name, matric number, department, level, gender and phone on your profile so results link to you automatically.',
     ],
   },
