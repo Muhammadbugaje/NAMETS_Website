@@ -58,7 +58,7 @@ const CONTENT: Row[] = [
     name: 'islamic-prophets-stories',
     what: '25 prophets, source-typed paragraphs',
     licence: 'MIT',
-    url: 'https://github.com/.../islamic-prophets-stories',
+    url: '',
     use: 'The content model for prophets (Phase C).',
   },
   {
@@ -131,14 +131,14 @@ const CODE: Row[] = [
     name: 'ahkam_tajweed',
     what: 'Rust tajweed annotator',
     licence: 'MIT OR Apache-2.0',
-    url: 'https://github.com/.../ahkam_tajweed',
+    url: '',
     use: 'Compiled to WebAssembly for per-ayah tajweed (Phase C).',
   },
   {
     name: 'fiqh-mcp-server',
     what: 'Fiqh entry schema',
     licence: 'MIT',
-    url: 'https://github.com/.../fiqh-mcp-server',
+    url: '',
     use: 'Schema only; rulings are authored and reviewed by NAMETS.',
   },
   {
@@ -152,28 +152,28 @@ const CODE: Row[] = [
     name: 'Islamic History Website',
     what: 'Islamic history reference',
     licence: 'MIT',
-    url: 'https://github.com/.../Islamic_History_Website',
+    url: '',
     use: 'History timeline cross-reference (Level 6).',
   },
   {
     name: 'The Prophets (gh-pages)',
     what: 'Prophet stories frontend reference',
     licence: 'MIT',
-    url: 'https://github.com/.../The-Prophets',
+    url: '',
     use: 'UI and navigation patterns for prophet pages.',
   },
   {
     name: 'Sirah Islamic History Studio',
     what: 'Sirah and history content',
     licence: 'MIT',
-    url: 'https://github.com/.../sirah-islamic-history-studio',
+    url: '',
     use: 'Sirah section cross-reference.',
   },
   {
     name: 'Tauhid Islam',
     what: 'Tawhid reference',
     licence: 'MIT',
-    url: 'https://github.com/.../tauhid-islam',
+    url: '',
     use: 'Level 2 (Beliefs) tawhid cross-reference.',
   },
 ]
@@ -190,14 +190,14 @@ const REFERENCE: Row[] = [
     name: 'Nawaetu',
     what: 'Sirah dataset host',
     licence: 'AGPL-3.0 code; dataset CC BY 4.0',
-    url: 'https://github.com/.../nawaetu',
+    url: '',
     use: 'Only the CC BY 4.0 dataset, never the application code.',
   },
   {
     name: 'IslamBot',
     what: 'Feature checklist',
     licence: 'GPL-3.0 — read only',
-    url: 'https://github.com/.../IslamBot',
+    url: '',
     use: 'Command taxonomy reference only.',
   },
 ]
@@ -221,9 +221,11 @@ function Table({ rows, title, note }: { rows: Row[]; title: string; note: string
               <span>{r.use}</span>
               <div style={{ marginTop: 4 }}><span className="islam-chip gold">{r.licence}</span></div>
             </div>
+            {r.url ? (
             <a href={r.url} target="_blank" rel="noreferrer noopener">
               Source <Icon name="external" size={11} style={{ display: 'inline', verticalAlign: '-1px' }} />
             </a>
+            ) : <span className="muted">Link not published</span>}
           </div>
         ))}
       </div>

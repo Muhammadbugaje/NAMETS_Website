@@ -1,3 +1,4 @@
+import PageHero from '../components/PageHero'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api, apiEvent, apiPinEvent, EventItem } from '../lib/api'
@@ -70,14 +71,7 @@ export default function Events() {
 
   return (
     <div className="events-page">
-      <div className="events-hero">
-        <div className="hero-glow" aria-hidden="true"></div>
-        <div className="hero-content">
-          <span className="hero-badge">Our Programs</span>
-          <h1>📅 Events</h1>
-          <p>Discover upcoming events, join ongoing programs, and revisit past activities.</p>
-        </div>
-      </div>
+      <PageHero badge="Our Programs" title="Events" subtitle="Discover upcoming events, join ongoing programs and revisit past activities." />
 
       <div className="filter-bar">
         <div className="filter-tabs" role="tablist" aria-label="Filter events">

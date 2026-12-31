@@ -185,11 +185,14 @@ export async function prefetchAudio(
   progress.done = progress.cached
   publish()
 
+  // A voice that is down fails every sentence; three misses in a row are
+  // enough to know, so a long lesson does not send hundreds of requests.
+  let missesInARow = 0
   const take = () => queue.shift()
   const worker = async () => {
     for (;;) {
       if (opts.signal?.aborted) { progress.aborted = true; return }
-      if (quotaFull) return
+      if (quotaFull || missesInARow >= 3) return
       const url = take()
       if (!url) return
       active += 1
@@ -211,6 +214,7 @@ export async function prefetchAudio(
         }
       } catch { ok = false }
       active -= 1
+      missesInARow = ok ? 0 : missesInARow + 1
       if (ok) progress.done += 1
       else progress.failed += 1
       publish()
@@ -219,7 +223,7 @@ export async function prefetchAudio(
 
   const width = Math.max(1, Math.min(4, opts.concurrency ?? 3))
   await Promise.all(Array.from({ length: width }, worker))
-  if (quotaFull && queue.length) {
+  if (queue.length && !opts.signal?.aborted) {
     progress.failed += queue.length
     queue.length = 0
   }

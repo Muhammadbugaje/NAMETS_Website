@@ -1,3 +1,4 @@
+import PageHero from '../../components/PageHero'
 import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCachedData } from '../../lib/cache'
@@ -23,11 +24,7 @@ export function Materials() {
   if (error) return <p className="text-danger">{error}</p>
   if (!data) return <p>Loading…</p>
   return (<>
-    <div className="acad-hero"><div className="acad-hero-inner">
-      <div className="acad-hero-badge">📚 Course Materials</div>
-      <h1>{data.name}</h1>
-      <p>Download lecture notes, past questions, and study resources below.</p>
-    </div></div>
+    <PageHero badge="Course Materials" title={data.name} subtitle="Download lecture notes, past questions and study resources below." />
     <div className="acad-body">
       {data.materials.length ? (<>
         <div className="mat-count">📁 {data.materials.length} material{data.materials.length === 1 ? '' : 's'} available</div>
@@ -56,11 +53,7 @@ export function Exams() {
   if (error) return <p className="text-danger">{error}</p>
   if (!data) return <p>Loading…</p>
   return (<>
-    <div className="acad-hero"><div className="acad-hero-inner">
-      <div className="acad-hero-badge">📝 Exam Centre</div>
-      <h1>{data.name} Exams</h1>
-      <p>Browse this course's assessments and results.</p>
-    </div></div>
+    <PageHero badge="Exam Centre" title={`${data.name} Exams`} subtitle="Browse this course's assessments and results." />
     <div className="acad-body">
       {data.evaluations.length ? (
         <div className="exam-grid">
@@ -149,11 +142,7 @@ export function EvaluateTutor() {
   if (!data) return <p>Loading…</p>
 
   return (<>
-    <div className="acad-hero"><div className="acad-hero-inner">
-      <div className="acad-hero-badge">⭐ Tutor Evaluation</div>
-      <h1>Evaluate your tutor</h1>
-      <p>Only students registered for {data.name} can send an evaluation — it keeps feedback honest and fair.</p>
-    </div></div>
+    <PageHero badge="Tutor Evaluation" title="Evaluate your tutor" subtitle={`Only students registered for ${data.name} can send an evaluation. It keeps feedback honest and fair.`} />
     <div className="acad-body">
       <div className="glass-card form-container">
         {evalOpen === false ? (

@@ -237,7 +237,6 @@ export default function Academics() {
           </div>
 
           <div className="glass-card reveal hover-lift tap-feedback course-card-inner cbt-highlight">
-            <span className="cbt-sparkle" aria-hidden="true">✨</span>
             <span className="course-type-chip">🧠 CBT Test</span>
             <h3 className="card-title">Practice Tests</h3>
             <p className="card-desc">Test yourself with randomized questions across courses. Instant scoring, wrong-answer review, and a personalized AI report — all free and anonymous.</p>

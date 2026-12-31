@@ -110,22 +110,21 @@ export default function IslamShell() {
       <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">
-          <div className="islam-masthead-mark" aria-hidden="true">
-            <span className="islam-star">۞</span>
+          <div className="islam-masthead-top">
+            <div className="page-hero-brand">
+              <img src="/static/images/logo/namets-mark-light.svg" alt="" width={44} height={44} />
+              <span>Islamic Centre</span>
+            </div>
+            <Link
+              to="/islam"
+              className={`islam-masthead-hub${isHub ? ' is-current' : ''}`}
+              aria-current={isHub ? 'page' : undefined}
+            >
+              <span>Islam Hub</span>
+              {!isHub && <Icon name="arrow-right" size={12} />}
+            </Link>
           </div>
           <div className="islam-masthead-copy">
-            <div className="islam-masthead-topline">
-              <span className="islam-eyebrow">NAMETS · Islam Center</span>
-              <Link
-                to="/islam"
-                className={`islam-masthead-hub${isHub ? ' is-current' : ''}`}
-                aria-current={isHub ? 'page' : undefined}
-              >
-                <Icon name="sparkle" size={12} />
-                <span>Islam Hub</span>
-                {!isHub && <Icon name="arrow-right" size={12} />}
-              </Link>
-            </div>
             <h1>Knowledge, with its source</h1>
             <p>
               Quran, hadith, sirah and structured study — every claim traceable,

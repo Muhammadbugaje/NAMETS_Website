@@ -14,6 +14,9 @@ export interface LoaderConfig {
   slowSeconds: number
 }
 
+/** Session flag: homepage boot animation runs once per browser tab. */
+export const BOOT_PLAYED_KEY = 'namets:bootPlayed'
+
 export interface AppConfig {
   supabaseUrl: string
   supabaseAnonKey: string

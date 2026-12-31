@@ -1,5 +1,7 @@
 import { FormEvent, SyntheticEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import Lightbox from '../components/Lightbox'
+import PortraitReveal from '../components/PortraitReveal'
 import PageHero from '../components/PageHero'
 import {
   AboutInfo, ArticleItem, Developer, apiAbout, apiArticles, apiDevelopers,
@@ -25,15 +27,7 @@ const ErrorLine = ({ error }: { error: string }) =>
 export function Patrons() {
   const { data, error } = useData('patrons', apiPatrons)
   return (<>
-    <section className="patron-hero">
-      <div className="patron-hero-inner">
-        <div className="patron-hero-content">
-          <span className="patron-eyebrow">🤲 Guidance &amp; Support</span>
-          <h1>Our Patrons</h1>
-          <p>Esteemed scholars, lecturers, and community leaders who guide, support, and mentor NAMETS.</p>
-        </div>
-      </div>
-    </section>
+    <PageHero badge="Guidance & Support" title="Our Patrons" subtitle="Esteemed scholars, lecturers and community leaders who guide, support and mentor NAMETS." />
     <ErrorLine error={error} />
     {!data ? <Loading /> : (
       <div className="patron-container">
@@ -76,15 +70,7 @@ export function PatronDetail() {
     </>)
   }
   return (<>
-    <section className="patron-hero">
-      <div className="patron-hero-inner">
-        <div className="patron-hero-content">
-          <span className="patron-eyebrow">🤲 Guidance &amp; Support</span>
-          <h1>{patron.name}</h1>
-          <p>{patron.designation}</p>
-        </div>
-      </div>
-    </section>
+    <PageHero badge="Guidance & Support" title={patron.name} subtitle={patron.designation} />
     <div className="patron-container">
       <div className="glass-card card-reveal editorial-flow"><div className="card-body">
         {patron.image && (
@@ -121,11 +107,7 @@ export function Executives() {
   const items = effectiveYear === 'all' ? all : all.filter((x: Executive) => x.year === effectiveYear)
   return (<>
     <div className="exec-page">
-      <div className="exec-head">
-        <span className="exec-eyebrow">🏛️ Leadership</span>
-        <h1>Executives</h1>
-        <p>The brothers and sisters who serve and have served NAMETS — past and present.</p>
-      </div>
+      <PageHero badge="Leadership" title="Executives" subtitle="The brothers and sisters who serve and have served NAMETS, past and present." />
       <ErrorLine error={error} />
       <div className="exec-filter">
         <span className="exec-filter-label"><i className="fas fa-filter"></i> Filter by Year</span>
@@ -247,31 +229,31 @@ export function ExecutiveDetail() {
   </>)
 }
 
+function PersonLinks({ person }: { person: { github_link: string; linkedin_link: string } }) {
+  return (<>
+    {person.github_link && <a className="btn btn-secondary btn-sm" href={person.github_link} target="_blank" rel="noreferrer"><i className="fab fa-github"></i> GitHub</a>}
+    {person.linkedin_link && <a className="btn btn-secondary btn-sm" href={person.linkedin_link} target="_blank" rel="noreferrer"><i className="fab fa-linkedin-in"></i> LinkedIn</a>}
+  </>)
+}
+
 export function Developers() {
   const { data, error } = useData('developers', apiDevelopers)
   return (<>
     <PageHero badge="Tech Team" title="Developers" subtitle="The people who build and maintain the NAMETS platform." />
     <ErrorLine error={error} />
     {!data ? <Loading /> : (
-      <div className="card-grid-2">
+      <div className="maker-list">
         {data.results.map((d: Developer) => (
-          <div key={d.id} className="glass-card hover-lift card-reveal dev-person-card">
-            <Link to={`/developers/${d.slug || d.id}`} className="dev-person-photo" aria-label={`View ${d.name}`}>
-              {d.photo
-                ? <img src={d.photo} alt={d.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                : <span className="person-photo-initials">{d.name.charAt(0)}</span>}
-            </Link>
-            <div className="card-body">
-              <h3 className="card-title"><Link to={`/developers/${d.slug || d.id}`}>{d.name}</Link></h3>
-              <span className="card-meta">{d.role}</span>
-              <p className="card-desc">{d.bio || 'Dedicated developer behind the NAMETS platform.'}</p>
-              <div className="card-footer">
-                <Link to={`/developers/${d.slug || d.id}`} className="btn btn-primary btn-sm">View Profile</Link>
-                {d.github_link && <a className="btn btn-secondary btn-sm" href={d.github_link} target="_blank" rel="noreferrer"><i className="fab fa-github"></i> GitHub</a>}
-                {d.linkedin_link && <a className="btn btn-secondary btn-sm" href={d.linkedin_link} target="_blank" rel="noreferrer"><i className="fab fa-linkedin"></i> LinkedIn</a>}
-              </div>
+          <article key={d.id} className="maker">
+            <PortraitReveal src={d.photo} name={d.name} />
+            <h2><Link to={`/developers/${d.slug || d.id}`}>{d.name}</Link></h2>
+            <p className="maker-role">{d.role}</p>
+            <p>{d.bio?.trim() || DEV_BIO_DEFAULT(d.name, d.role)}</p>
+            <div className="maker-links">
+              <Link to={`/developers/${d.slug || d.id}`} className="btn btn-primary btn-sm">View profile</Link>
+              <PersonLinks person={d} />
             </div>
-          </div>
+          </article>
         ))}
         {!data.results.length && (
           <EmptyState icon="💻" title="Developer credits not yet added"
@@ -303,26 +285,16 @@ export function DeveloperDetail() {
   return (<>
     <div className="person-detail-page">
       <Link to="/developers" className="back-link"><i className="fas fa-arrow-left"></i> Back to Developers</Link>
-      <section className="person-hero card-reveal">
-        <div className="person-photo">
-          {dev.photo
-            ? <img src={dev.photo} alt={dev.name} onError={(e) => { e.currentTarget.style.display = 'none' }} />
-            : <span className="person-photo-initials">{dev.name.charAt(0)}</span>}
-        </div>
-        <div className="person-hero-body">
-          <span className="badge badge-general">{dev.role}</span>
-          <h1>{dev.name}</h1>
-          <div className="btn-row" style={{ marginTop: 12 }}>
-            {dev.github_link && <a className="btn btn-secondary btn-sm" href={dev.github_link} target="_blank" rel="noreferrer"><i className="fab fa-github"></i> GitHub</a>}
-            {dev.linkedin_link && <a className="btn btn-secondary btn-sm" href={dev.linkedin_link} target="_blank" rel="noreferrer"><i className="fab fa-linkedin-in"></i> LinkedIn</a>}
-            <Link to="/developers" className="btn btn-secondary btn-sm">← All Developers</Link>
-          </div>
-        </div>
-      </section>
-      <section className="glass-card card-reveal"><div className="card-body person-section">
-        <h2>About</h2>
+      <article className="maker maker--full">
+        <PortraitReveal src={dev.photo} name={dev.name} />
+        <h1>{dev.name}</h1>
+        <p className="maker-role">{dev.role}</p>
         <Paras text={dev.bio?.trim() ? dev.bio : DEV_BIO_DEFAULT(dev.name, dev.role)} />
-      </div></section>
+        <div className="maker-links">
+          <PersonLinks person={dev} />
+          <Link to="/developers" className="btn btn-secondary btn-sm">All developers</Link>
+        </div>
+      </article>
       <ContributorsSection />
     </div>
   </>)
@@ -345,9 +317,8 @@ export function ContributorsSection() {
         {items.map((c: Contributor) => (
           <div key={c.id} className="glass-card hover-lift card-reveal dev-person-card">
             <div className="dev-person-photo">
-              {c.photo
-                ? <img src={c.photo} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                : <span className="person-photo-initials">{c.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
+              <span className="person-photo-initials" aria-hidden="true">{c.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>
+              {c.photo && <img src={c.photo} alt={c.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
             </div>
             <div className="card-body">
               <h3 className="card-title">{c.name}</h3>
@@ -456,16 +427,7 @@ export function About() {
   const { data, error } = useData('about', apiAbout)
   const a = data as AboutInfo | null
   return (<>
-    <section className="about-hero">
-      <div className="about-hero-inner">
-        <span className="about-hero-eyebrow">🕌 Our Story</span>
-        <h1>About <span className="accent">NAMETS</span></h1>
-        <p>
-          The university-based Islamic student association fostering community,
-          knowledge, and faith on the campus of Ahmadu Bello University, Zaria.
-        </p>
-      </div>
-    </section>
+    <PageHero badge="Our Story" title="About NAMETS" subtitle="The Islamic student association for engineering and technology students at Ahmadu Bello University, Zaria." />
     <ErrorLine error={error} />
     {!a ? <Loading /> : (
       <><section className="mvh-section">
@@ -808,21 +770,6 @@ export function GalleryDetail() {
   const [lightbox, setLightbox] = useState<number | null>(null)
   const album = data?.results.find((g) => g.id === Number(id)) ?? null
 
-  useEffect(() => {
-    if (lightbox === null || !album) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setLightbox(null)
-      if (e.key === 'ArrowRight') setLightbox((i) => (i === null ? i : (i + 1) % album.images.length))
-      if (e.key === 'ArrowLeft') setLightbox((i) => (i === null ? i : (i - 1 + album.images.length) % album.images.length))
-    }
-    window.addEventListener('keydown', onKey)
-    document.body.style.overflow = 'hidden'
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = ''
-    }
-  }, [lightbox, album])
-
   if (!data) return (<>
     <PageHero badge="Gallery Album" title="Gallery" subtitle="Loading this album…" />
     <Loading />
@@ -868,28 +815,9 @@ export function GalleryDetail() {
         </div>
       )}
     </div>
-    {lightbox !== null && album.images[lightbox] && (
-      <div className="lightbox-backdrop" role="dialog" aria-modal="true" aria-label="Photo viewer"
-           onClick={() => setLightbox(null)}>
-        <figure className="lightbox-card" onClick={(e) => e.stopPropagation()}>
-          <img src={album.images[lightbox].image} alt={album.images[lightbox].caption || album.title} />
-          <figcaption>
-            <span>{album.images[lightbox].caption || album.title}</span>
-            <span className="lightbox-count">{lightbox + 1} / {album.images.length}</span>
-          </figcaption>
-          <button type="button" className="lightbox-nav prev" aria-label="Previous photo"
-                  onClick={() => setLightbox((lightbox - 1 + album.images.length) % album.images.length)}>
-            <i className="fas fa-chevron-left"></i>
-          </button>
-          <button type="button" className="lightbox-nav next" aria-label="Next photo"
-                  onClick={() => setLightbox((lightbox + 1) % album.images.length)}>
-            <i className="fas fa-chevron-right"></i>
-          </button>
-          <button type="button" className="lightbox-close" aria-label="Close viewer" onClick={() => setLightbox(null)}>
-            <i className="fas fa-times"></i>
-          </button>
-        </figure>
-      </div>
+    {lightbox !== null && (
+      <Lightbox images={album.images} index={lightbox} title={album.title}
+                onIndex={setLightbox} onClose={() => setLightbox(null)} />
     )}
   </>)
 }
@@ -916,7 +844,7 @@ export function LostFound() {
   const countFor = (f: string) => all.filter((i) => String(i.status || '').toLowerCase() === f).length
   return (<>
     <div className="lf-page">
-      <h1 className="page-title">Lost &amp; Found</h1>
+      <PageHero badge="Community" title="Lost &amp; Found" subtitle="Report something you lost or found, and help it get back to its owner." />
       <ErrorLine error={error} />
 
       <div className="lf-search-bar">
@@ -1084,10 +1012,11 @@ export function Mosque() {
   const rules = m?.rules ?? []
   return (<>
     <div className="mosque-page">
+      <PageHero badge="Mosque" title="Engineering Mosque" subtitle="Prayer times, facilities and how to find us." />
       <ErrorLine error={error} />
       {m && <MosqueSlideshow mosque={m} />}
       <div className="info-card card-reveal">
-        <h1>🕌 Engineering Mosque</h1>
+        <h2>About the mosque</h2>
         {!m ? <Loading /> : hasInfo ? (
           <div className="info-detail">
             {m.location && (
@@ -1202,10 +1131,7 @@ export function Articles() {
   const { data, error } = useData('articles', apiArticles)
   return (<>
     <div className="articles-page">
-      <div className="articles-header">
-        <h1>📄 Articles &amp; Interviews</h1>
-        <p>Insights from the NAMETS community on faith, science, and daily life</p>
-      </div>
+      <PageHero badge="Publications" title="Articles &amp; Interviews" subtitle="Insights from the NAMETS community on faith, science and daily life." />
       <ErrorLine error={error} />
       {!data ? <Loading /> : !data.results.length ? (
         <EmptyState icon="📄" title="No articles yet"
@@ -1245,10 +1171,7 @@ export function Magazines() {
   const { data, error } = useData('magazines', apiMagazines)
   return (<>
     <div className="magazine-page">
-      <div className="magazine-header">
-        <h1>📘 Al‑Irshad Magazine</h1>
-        <p>Official publications of NAMETS – exploring Islam, science, and community</p>
-      </div>
+      <PageHero badge="Publications" title="Al‑Irshad Magazine" subtitle="Official publications of NAMETS, exploring Islam, science and community." />
       <ErrorLine error={error} />
       {!data ? <Loading /> : !data.results.length ? (
         <EmptyState icon="📘" title="No magazine issues yet"

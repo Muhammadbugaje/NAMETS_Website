@@ -72,6 +72,9 @@ export default function GuideDock() {
   const dockRef = useRef<HTMLDivElement>(null)
   const { pathname } = useLocation()
 
+  // Never carry an open guide over the next page's buttons.
+  useEffect(() => { setPanelOpen(false) }, [pathname])
+
   useEffect(() => {
     const wake = () => {
       setDucked(false)

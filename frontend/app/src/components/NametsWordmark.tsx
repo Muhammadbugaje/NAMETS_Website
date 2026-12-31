@@ -1,30 +1,11 @@
 /**
  * Custom NAMETS typographic lockup.
  *
- * Rendered as inline SVG so the letterforms, gold rule and star ornament stay
+ * Rendered as inline SVG so the letterforms, gold rule and accent stay
  * crisp at every pixel ratio and follow the surrounding text colour in both
  * light and dark themes (including the transparent home hero header). The
  * compact variant keeps only the wordmark for narrow phone top bars.
  */
-function StarOrnament({ cx, cy, r }: { cx: number; cy: number; r: number }) {
-  // Eight-point Islamic star built from two overlapping squares.
-  const pts = (rot: number) => {
-    const out: string[] = []
-    for (let i = 0; i < 4; i++) {
-      const a = ((i * 90 + rot) * Math.PI) / 180
-      out.push(`${(cx + Math.cos(a) * r).toFixed(2)},${(cy + Math.sin(a) * r).toFixed(2)}`)
-    }
-    return out.join(' ')
-  }
-  return (
-    <g className="nm-wm-star">
-      <polygon points={pts(0)} />
-      <polygon points={pts(45)} />
-      <circle cx={cx} cy={cy} r={r * 0.18} className="nm-wm-star-core" />
-    </g>
-  )
-}
-
 function MainWord({ mini = false }: { mini?: boolean }) {
   return (
     <>
@@ -37,7 +18,6 @@ function MainWord({ mini = false }: { mini?: boolean }) {
       >
         NAMET<tspan className="nm-wm-accent">S</tspan>
       </text>
-      <StarOrnament cx={mini ? 122 : 133} cy={mini ? 15 : 15.5} r={mini ? 5.6 : 5.8} />
     </>
   )
 }

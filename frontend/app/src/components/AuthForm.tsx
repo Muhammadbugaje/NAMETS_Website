@@ -313,7 +313,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
             <span className="verify-ring"></span>
           </div>
           <div className="auth-form-head" style={{ marginBottom: 0 }}>
-            <h2>Marhaba{firstName ? `, ${firstName}` : ''} — welcome to NAMETS!</h2>
+            <h1 className="auth-title">Marhaba{firstName ? `, ${firstName}` : ''} — welcome to NAMETS!</h1>
             <p>
               We sent a verification email to <strong>{email.trim() || 'your email address'}</strong>.
               Open it and tap <strong>Verify your email</strong> to finish creating your account.
@@ -344,7 +344,7 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
         </div>
       ) : (<>
         <div className="auth-form-head">
-          <h2>{isLogin ? 'Welcome back' : 'Create your account'}</h2>
+          <h1 className="auth-title">{isLogin ? 'Welcome back' : 'Create your account'}</h1>
           <p>{isLogin
             ? 'Sign in to your NAMETS dashboard — results, subscriptions and applications in one place.'
             : 'Join NAMETS in seconds. Exco roles are assigned by an administrator once you register.'}</p>

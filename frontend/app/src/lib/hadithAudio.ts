@@ -373,7 +373,9 @@ export function speakHadith(opts: SpeakOptions): () => void {
   const total = queue.length
   let usedFallback = false
   let usedGoogle = false
-  let retrying = false
+  // The source that last failed. One failure reports twice (the error event
+  // and the rejected play()), and must only move to the next voice once.
+  let failedSrc = ''
   let bufferingNow = false
   const setBuffering = (on: boolean) => {
     if (bufferingNow === on) return
@@ -425,14 +427,14 @@ export function speakHadith(opts: SpeakOptions): () => void {
     }
     prefetchInBackground(queue.slice(idx).map((q) => q.url), { concurrency: 2 })
     idx = Math.max(0, idx - 1)
-    retrying = true
     opts.onError?.('Cinematic voice busy — continuing with the British narrator.')
     playNext()
     return true
   }
 
-  const fallbackAll = () => {
-    if (retrying || runId !== myRun) return
+  const fallbackAll = (src: string) => {
+    if (runId !== myRun || src === failedSrc) return
+    failedSrc = src
     if (!usedGoogle && queue.some((q) => q.voice.provider === 'aura')) {
       if (switchToGoogle()) return
     }
@@ -504,22 +506,27 @@ export function speakHadith(opts: SpeakOptions): () => void {
       if (used) { URL.revokeObjectURL(used); prefetched.delete(idx - 1) }
       playNext()
     }
-    audio.onerror = () => { setBuffering(false); fallbackAll() }
+    const src = prefetched.get(idx - 1) || item.url
+    audio.onerror = () => { setBuffering(false); fallbackAll(src) }
     audio.onwaiting = () => setBuffering(true)
     audio.onplaying = () => {
-      retrying = false
       setBuffering(false)
       if (pendingSeek) applyPendingSeek()
       if (idx < total) prefetch(idx)
       emitPosition(true)
     }
     audio.onstalled = () => setBuffering(true)
-    audio.src = prefetched.get(idx - 1) || item.url
+    audio.src = src
     // Assigning src runs the media load algorithm, which resets playbackRate
     // to defaultPlaybackRate; re-apply the selected narration speed.
     audio.playbackRate = rate
     const p = audio.play()
-    if (p) p.catch(() => { setBuffering(false); fallbackAll() })
+    if (p) p.catch((e) => {
+      // Pausing while a sentence loads aborts play(); that is not a failure.
+      if (e?.name === 'AbortError') return
+      setBuffering(false)
+      fallbackAll(src)
+    })
   }
   // Progress callbacks for the story reader (word/sentence highlight).
   audio.ontimeupdate = () => {

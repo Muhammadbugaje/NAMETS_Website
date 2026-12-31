@@ -1,3 +1,4 @@
+import PageHero from '../components/PageHero'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiCbtHostedLookup, CbtHostedLookup } from '../lib/cbt'
@@ -68,22 +69,13 @@ export default function CBTHome() {
 
   return (
     <div className="cbt-home">
-      <div className="cbt-hero">
-        <span className="cbt-hero-shape shape-1">🎓</span>
-        <span className="cbt-hero-shape shape-2">✨</span>
-        <span className="cbt-hero-shape shape-3">🧠</span>
-        <div className="hero-content">
-          <span className="hero-eyebrow"><i className="fas fa-brain"></i> Self-Assessment Practice</span>
-          <h1>Test Your <span className="accent">Knowledge</span>,<br />Grow Your <span className="accent">Deen</span>.</h1>
-          <p>Practice CBT quizzes across multiple courses. Instant scoring, wrong-answer review, and a personalized report — all designed to help you learn, not to punish you.</p>
-          <a href="#courses" className="hero-cta"><i className="fas fa-play"></i> Start a Practice Test</a>
-          <div className="hero-stats">
-            <div className="hero-stat"><div className="num">{data.courses.length}</div><div className="lbl">Courses Available</div></div>
-            <div className="hero-stat"><div className="num">{data.total_questions}</div><div className="lbl">Total Questions</div></div>
-            <div className="hero-stat"><div className="num">100%</div><div className="lbl">Free &amp; Anonymous</div></div>
-          </div>
-        </div>
-      </div>
+      <PageHero badge="CBT Practice" title="Test your knowledge, grow your deen"
+                subtitle="Practice quizzes across your courses, with instant scoring, a review of what you missed and a personal report.">
+        <a href="#courses" className="btn btn-gold"><i className="fas fa-play"></i> Start a practice test</a>
+        <span className="page-hero-stat"><b>{data.courses.length}</b> courses</span>
+        <span className="page-hero-stat"><b>{data.total_questions}</b> questions</span>
+        <span className="page-hero-stat">Free and anonymous</span>
+      </PageHero>
 
       {user ? (
         <section className="cbt-profile-strip" aria-label="Your CBT activity">

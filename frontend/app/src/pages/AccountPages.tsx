@@ -56,7 +56,7 @@ export function ForgotPassword() {
     <AuthShell>
       <div className="auth-form">
         <div className="auth-form-head">
-          <h2>Reset your password</h2>
+          <h1 className="auth-title">Reset your password</h1>
           <p>Enter the email you registered with and we’ll send you a secure link to set a new password.</p>
         </div>
         <form onSubmit={submit}>
@@ -144,7 +144,7 @@ export function ResetPassword() {
     <AuthShell>
       <div className="auth-form">
         <div className="auth-form-head">
-          <h2>Set a new password</h2>
+          <h1 className="auth-title">Set a new password</h1>
           <p>Choose a strong new password for your NAMETS account.</p>
         </div>
       {!ready ? <p className="auth-note">Checking your reset link…</p>
@@ -215,7 +215,7 @@ export function Unsubscribe() {
     <AuthShell>
       <div className="auth-form unsubscribe-form">
         <div className="auth-form-head">
-          <h2>Unsubscribe</h2>
+          <h1 className="auth-title">Unsubscribe</h1>
           <p>You will stop receiving NAMETS notification emails. You can resubscribe anytime from your dashboard.</p>
         </div>
         <form onSubmit={submit} className="unsubscribe-form-body">

@@ -105,7 +105,7 @@ def spa(request, rest=None):
             }
     except Exception:
         pass
-    return render(request, 'spa.html', {
+    response = render(request, 'spa.html', {
         'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
         'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
         'public_origin': public_origin(),
@@ -114,6 +114,15 @@ def spa(request, rest=None):
         'spa_css_version': asset_version('app.css'),
         **_spa_preloads(),
     })
+    if (rest or '').strip('/') == 'loader-preview':
+        # The Exco settings page frames this one screen (it shows only the
+        # loading animation). Every other page keeps the site-wide DENY.
+        from core.security import csp_header
+        policy = csp_header().replace("frame-ancestors 'none'", "frame-ancestors 'self'")
+        response['X-Frame-Options'] = 'SAMEORIGIN'
+        response['Content-Security-Policy' if getattr(dj_settings, 'CSP_ENFORCE', False)
+                 else 'Content-Security-Policy-Report-Only'] = policy
+    return response
 
 
 def service_worker(request):

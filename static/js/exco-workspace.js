@@ -2361,6 +2361,48 @@
         XW.errorModal(err, { title: 'Appearance could not load', autoDismiss: 6500 });
       });
     }
+    /* Shows the real homepage loader, unsaved choices included, at desktop
+       and phone size. Each screen is the live page scaled down. */
+    function loaderPreview(style, speed) {
+      var src = '/app/loader-preview?style=' + encodeURIComponent(style) + '&speed=' + encodeURIComponent(speed);
+      function screen(label, w, h) {
+        return '<figure class="xw-lp-fig" style="--w:' + w + ';--h:' + h + '"><div class="xw-lp-screen"><iframe title="' + label +
+          ' loader preview" src="' + esc(src) + '" width="' + w + '" height="' + h + '"></iframe></div><figcaption>' + label + '</figcaption></figure>';
+      }
+      var el = document.createElement('div');
+      el.className = 'xw-lp';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-modal', 'true');
+      el.setAttribute('aria-label', 'Loader animation preview');
+      el.innerHTML = '<div class="xw-lp-box"><div class="xw-lp-head"><h2>Homepage animation</h2>' +
+        '<button type="button" class="xw-btn" data-lp-replay>' + icon('fa-rotate-right') + ' Replay</button>' +
+        '<button type="button" class="xw-btn primary" data-lp-close>Close</button></div>' +
+        '<div class="xw-lp-row">' + screen('Desktop', 1280, 800) + screen('Phone', 390, 844) + '</div></div>';
+      var opener = document.activeElement;
+      function fit() {
+        qa('.xw-lp-fig', el).forEach(function (f) {
+          var box = q('.xw-lp-screen', f);
+          q('iframe', f).style.transform = 'scale(' + box.clientWidth / Number(f.style.getPropertyValue('--w')) + ')';
+        });
+      }
+      function close() {
+        window.removeEventListener('resize', fit);
+        document.removeEventListener('keydown', onKey);
+        el.remove();
+        if (opener && opener.focus) opener.focus();
+      }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      document.body.appendChild(el);
+      fit();
+      window.addEventListener('resize', fit);
+      document.addEventListener('keydown', onKey);
+      el.addEventListener('click', function (e) { if (e.target === el) close(); });
+      q('[data-lp-close]', el).addEventListener('click', close);
+      q('[data-lp-replay]', el).addEventListener('click', function () {
+        qa('iframe', el).forEach(function (f) { f.src = src; });
+      });
+      q('[data-lp-close]', el).focus();
+    }
     /* -------- site & rules -------- */
     function renderSite() {
       body.innerHTML = skeleton(3);
@@ -2394,7 +2436,8 @@
           field('hero_glass_headline', 'Glass hero headline', s.hero_glass_headline) +
           field('hero_glass_text', 'Glass hero text', s.hero_glass_text) +
           '<div class="xw-field"><label>Homepage loader</label><select class="xw-select" data-site-field="loader_style">' +
-          optionRows([['cube', 'Spinning NAMETS cube'], ['sweep', 'Gradient sweep']], s.loader_style) + '</select></div>' +
+          optionRows([['cube', 'Kaaba courtyard'], ['sweep', 'Kaaba courtyard (golden)']], s.loader_style) + '</select>' +
+          '<button type="button" class="xw-btn" data-loader-preview style="margin-top:8px">' + icon('fa-play') + ' Preview animation</button></div>' +
           field('loader_speed', 'Loader speed (%)', s.loader_speed, 'number', 'min="50" max="200" step="10"') +
           field('loader_fast_ms', 'Fast network threshold (ms)', s.loader_fast_ms, 'number', 'min="20" max="5000" step="10"') +
           field('loader_slow_ms', 'Slow network threshold (ms)', s.loader_slow_ms, 'number', 'min="60" max="10000" step="10"') +
@@ -2429,6 +2472,9 @@
               if (picker && hex) picker.value = hex;
             });
           }
+        });
+        q('[data-loader-preview]', body).addEventListener('click', function () {
+          loaderPreview(q('[data-site-field="loader_style"]', body).value, Number(q('[data-site-field="loader_speed"]', body).value) || 100);
         });
         q('[data-site-save]', body).addEventListener('click', async function (e) {
           var payload = {};

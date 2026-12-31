@@ -98,6 +98,16 @@ class HeadersTests(TestCase):
         r = Client().get('/')
         self.assertEqual(r['X-Frame-Options'], 'DENY')
 
+    def test_only_the_loader_preview_may_be_framed_by_us(self):
+        csp = 'Content-Security-Policy-Report-Only'
+        preview = Client().get('/app/loader-preview?style=cube&speed=100')
+        self.assertEqual(preview['X-Frame-Options'], 'SAMEORIGIN')
+        self.assertIn("frame-ancestors 'self'", preview[csp])
+        for path in ('/app/', '/app/dashboard', '/app/loader-preview/x'):
+            r = Client().get(path)
+            self.assertEqual(r['X-Frame-Options'], 'DENY', path)
+            self.assertIn("frame-ancestors 'none'", r[csp], path)
+
     def test_permissions_policy_and_nosniff(self):
         r = Client().get('/')
         self.assertTrue(r.has_header('Permissions-Policy'))

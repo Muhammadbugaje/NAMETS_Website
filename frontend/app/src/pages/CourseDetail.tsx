@@ -1,3 +1,4 @@
+import PageHero from '../components/PageHero'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import {
@@ -53,13 +54,7 @@ export default function CourseDetail() {
 
   return (
     <div className="detail-page detail-enter">
-      <div className="acad-hero">
-        <div className="acad-hero-inner">
-          <div className="acad-hero-badge">📘 Course</div>
-          <h1>{c.name}</h1>
-          {c.description && <p>{c.description.replace(/<[^>]+>/g, ' ')}</p>}
-        </div>
-      </div>
+      <PageHero badge="Course" title={c.name} subtitle={c.description ? c.description.replace(/<[^>]+>/g, ' ') : ''} />
 
       <div className="acad-body detail-body">
         <div className="glass-card card-reveal enroll-cta">

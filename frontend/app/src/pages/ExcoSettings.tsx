@@ -1,5 +1,7 @@
 import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
+import { BrandLoader } from '../components/NametsLoader'
 import DashboardShell from '../components/DashboardShell'
 import { useExcoProfile } from '../lib/excoProfile'
 import PageLoading from '../components/PageSkeleton'
@@ -412,6 +414,114 @@ const SITE_BOOLS: { key: keyof SiteSettingsPayload['settings']; label: string; h
   { key: 'browser_notifications_enabled', label: 'Browser notifications (site-wide)', hint: 'Master switch for prayer-time and reminder alerts. Turn off during exams or holidays; personal choices are kept.', group: 'Public site' },
 ]
 
+
+/* ------------------------------------------------------- loader preview */
+
+function ScaledLoaderPreview({
+  naturalW, naturalH, style, speed, replayKey,
+}: {
+  naturalW: number
+  naturalH: number
+  style: 'cube' | 'sweep'
+  speed: number
+  replayKey: number
+}) {
+  const boxRef = useRef<HTMLDivElement | null>(null)
+  const [scale, setScale] = useState(0.5)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const measure = () => {
+      const w = el.clientWidth || 480
+      setScale(w / naturalW)
+    }
+    measure()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', measure)
+      return () => window.removeEventListener('resize', measure)
+    }
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [naturalW])
+  return (
+    <div
+      ref={boxRef}
+      className="exco-preview-screen"
+      style={{ height: Math.round(naturalH * scale) }}
+    >
+      <div
+        className="exco-preview-viewport"
+        style={{ width: naturalW, height: naturalH, transform: `scale(${scale})` }}
+      >
+        <BrandLoader key={replayKey} embedded style={style} speed={speed} label="Previewing the NAMETS loader…" />
+      </div>
+    </div>
+  )
+}
+
+function LoaderPreviewModal({
+  open, onClose, style, speed, enabled,
+}: {
+  open: boolean
+  onClose: () => void
+  style: 'cube' | 'sweep'
+  speed: number
+  enabled: boolean
+}) {
+  const [replayKey, setReplayKey] = useState(0)
+  useEffect(() => {
+    if (!open) return
+    setReplayKey((k) => k + 1)
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [open, onClose])
+  if (!open) return null
+  return createPortal(
+    <div className="exco-preview-overlay" role="dialog" aria-modal="true" aria-label="Loader animation preview"
+         onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="exco-preview-modal">
+        <header className="exco-preview-head">
+          <div>
+            <span className="exco-preview-eyebrow">Live preview</span>
+            <h3>Homepage loader · {style === 'cube' ? 'Kaaba courtyard' : 'Golden sweep'}</h3>
+            <p>{enabled ? `Speed ${speed}% · drag inside either screen to orbit the courtyard.` : 'The loader is currently hidden on the homepage — this preview still shows how it would look when enabled.'}</p>
+          </div>
+          <div className="exco-preview-actions">
+            <button type="button" className="exco-btn ghost small" onClick={() => setReplayKey((k) => k + 1)}>
+              <i className="fas fa-rotate-right" aria-hidden="true" /> Replay
+            </button>
+            <button type="button" className="exco-preview-close" onClick={onClose} aria-label="Close loader preview">
+              <i className="fas fa-xmark" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+        <div className="exco-preview-grid">
+          <div className="exco-preview-col is-desktop">
+            <div className="exco-preview-label">
+              <i className="fas fa-display" aria-hidden="true" /> Desktop <span>1280 × 800</span>
+            </div>
+            <ScaledLoaderPreview naturalW={1280} naturalH={800} style={style} speed={speed} replayKey={replayKey} />
+          </div>
+          <div className="exco-preview-col is-mobile">
+            <div className="exco-preview-label">
+              <i className="fas fa-mobile-screen-button" aria-hidden="true" /> Mobile <span>390 × 844</span>
+            </div>
+            <ScaledLoaderPreview naturalW={390} naturalH={844} style={style} speed={speed} replayKey={replayKey} />
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
 function SiteTab() {
   const { user } = useAuth()
   const key = userCacheKey(user?.email, 'admin-site-settings')
@@ -421,6 +531,7 @@ function SiteTab() {
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
+  const [loaderPreviewOpen, setLoaderPreviewOpen] = useState(false)
   const importRef = useRef<HTMLInputElement | null>(null)
 
   useEffect(() => {
@@ -625,12 +736,16 @@ function SiteTab() {
       </section>
 
       <div className="exco-settings-grid">
-        <section className="exco-panel">
+        <section className="exco-panel exco-loader-panel">
           <div className="exco-panel-head">
             <div><h3>Homepage load animation</h3><p>A short branded moment while the homepage feed and hero images load. Never shown on in-app navigation or for reduced-motion visitors.</p></div>
+            <button type="button" className="exco-btn ghost small exco-loader-preview-btn"
+                    onClick={() => setLoaderPreviewOpen(true)}>
+              <i className="fas fa-eye" aria-hidden="true" /> Preview
+            </button>
           </div>
           <label className="exco-switch-row">
-            <span><strong>Show loader on homepage load / refresh</strong><small>Spinning NAMETS cube or gradient sweep, chosen below.</small></span>
+            <span><strong>Show loader once per browser tab</strong><small>The full-screen night Kaaba courtyard plays on the first homepage load in a tab, then stays out of the way.</small></span>
             <span className="exco-switch">
               <input type="checkbox" checked={Boolean(form.loader_enabled)}
                      onChange={(e) => setField('loader_enabled', e.target.checked)} />
@@ -641,8 +756,8 @@ function SiteTab() {
           <div className="exco-form-grid" style={{ marginTop: 14 }}>
             <label>Loader style
               <select value={form.loader_style} onChange={(e) => setField('loader_style', e.target.value)}>
-                <option value="cube">Spinning NAMETS cube</option>
-                <option value="sweep">Gradient sweep</option>
+                <option value="cube">Kaaba courtyard (night)</option>
+                <option value="sweep">Kaaba courtyard (golden)</option>
               </select>
             </label>
             <label>Speed — {form.loader_speed}%
@@ -717,6 +832,13 @@ function SiteTab() {
           </div>
         </section>
       </div>
+      <LoaderPreviewModal
+        open={loaderPreviewOpen}
+        onClose={() => setLoaderPreviewOpen(false)}
+        style={(form.loader_style === 'sweep' ? 'sweep' : 'cube')}
+        speed={Number(form.loader_speed) || 100}
+        enabled={Boolean(form.loader_enabled)}
+      />
     </>
   )
 }

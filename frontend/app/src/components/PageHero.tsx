@@ -15,6 +15,8 @@ export default function PageHero({ badge, title, subtitle, children }: {
   subtitle?: string
   children?: ReactNode
 }) {
+  // Section names used to carry a leading emoji; the crest replaces it.
+  const label = (badge || 'NAMETS').replace(/^[^\p{L}\p{N}]+/u, '')
   const ref = useRef<HTMLElement | null>(null)
   const frame = useRef(0)
 
@@ -58,11 +60,13 @@ export default function PageHero({ badge, title, subtitle, children }: {
       <span className="page-hero-orb page-hero-orb--2" aria-hidden="true" />
       <span className="page-hero-orb page-hero-orb--3" aria-hidden="true" />
       <div className="page-hero-inner">
-        {badge && <span className="page-hero-badge">{badge}</span>}
+        <div className="page-hero-brand">
+          <img src="/static/images/logo/namets-mark-light.svg" alt="" width={44} height={44} />
+          <span>{label}</span>
+        </div>
         <h1 className="page-hero-title">{title}</h1>
         {subtitle && <p className="page-hero-subtitle">{subtitle}</p>}
         {children && <div className="page-hero-actions">{children}</div>}
-        <div className="page-hero-divider" aria-hidden="true" />
       </div>
     </section>
   )

@@ -1,3 +1,4 @@
+import PageHero from '../components/PageHero'
 import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiLibrary, BookItem, LibraryPayload } from '../lib/api'
@@ -31,13 +32,8 @@ export default function Library() {
 
   return (
     <>
-      <div className="lib-hero">
-        <div className="lib-hero-inner">
-          <span className="lib-eyebrow">📚 NAMETS E-Library</span>
-          <h1>Books, references &amp; resources</h1>
-          <p>Browse our growing collection and download any book instantly — free and open to everyone.</p>
-        </div>
-      </div>
+      <PageHero badge="NAMETS E-Library" title="Books, references & resources"
+                subtitle="Browse our growing collection and download any book instantly. Free and open to everyone." />
 
       {error && <p className="text-danger">{error}</p>}
 

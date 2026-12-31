@@ -3349,3 +3349,15 @@ html[data-device="mobile"] .td-page .xw-card { padding: 16px 15px; border-radius
 .xis-video-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .xis-video-row .xw-cert-main { flex: 1 1 220px; min-width: 0; }
 .xis-video-row .xw-cert-main span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Homepage loader preview (Settings > Site & rules) */
+.xw-lp { position: fixed; inset: 0; z-index: 10050; display: grid; place-items: center; padding: 16px; background: rgba(4, 18, 12, .72); overflow: auto; }
+.xw-lp-box { width: min(1080px, 100%); padding: 20px; border-radius: 22px; background: #fff; color: #14231c; }
+html[data-theme='dark'] .xw-lp-box { background: #1b211e; color: #eef4f0; }
+.xw-lp-head { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+.xw-lp-head h2 { flex: 1; margin: 0; font-size: 19px; }
+.xw-lp-row { display: grid; grid-template-columns: 1fr minmax(0, 24%); gap: 20px; align-items: end; }
+.xw-lp-fig { margin: 0; min-width: 0; text-align: center; font-size: 14px; }
+.xw-lp-screen { position: relative; overflow: hidden; border-radius: 16px; background: #03060c; aspect-ratio: var(--w) / var(--h); margin-bottom: 8px; }
+.xw-lp-screen iframe { position: absolute; inset: 0 auto auto 0; border: 0; max-width: none; transform-origin: 0 0; }
+@media (max-width: 720px) { .xw-lp-row { grid-template-columns: 1fr; } .xw-lp-fig:last-child { width: 52%; margin-inline: auto; } }

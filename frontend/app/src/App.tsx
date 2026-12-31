@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { Route, Routes, useLocation } from 'react-router-dom'
+import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ExcoProfileProvider } from './lib/excoProfile'
 import Dashboard from './pages/Dashboard'
@@ -38,6 +38,8 @@ import Profile from './pages/Profile'
 import Settings from './pages/Settings'
 import Contact from './pages/Contact'
 import Support from './pages/Support'
+import LoaderPreview from './pages/LoaderPreview'
+import AdminGate from './components/AdminGate'
 import AdminMembers from './pages/AdminMembers'
 import AdminTutorials from './pages/AdminTutorials'
 import AdminData from './pages/AdminData'
@@ -116,12 +118,26 @@ function StudioRedirect() {
   return <PageLoading label="Opening the NAMETS dashboard…" />
 }
 
+/** Only the two real application types; anything else is a mistyped link. */
+function ApplyRoute() {
+  const { type } = useParams()
+  return type === 'tutor' || type === 'membership' ? <Apply /> : <NotFound />
+}
+
+/** Surah numbers run 1 to 114; do not quietly open a different surah. */
+function SurahRoute() {
+  const n = Number(useParams().surah)
+  return Number.isInteger(n) && n >= 1 && n <= 114 ? <QuranReader /> : <NotFound />
+}
+
 export default function App() {
+  const { pathname } = useLocation()
   useEffect(() => {
     // Offline recitation cache + in-page prayer/reminder notifications.
     registerOfflineWorker()
     initBrowserNotifications()
   }, [])
+  if (pathname.replace(/\/$/, '') === '/loader-preview') return <LoaderPreview />
   return (
     <AuthProvider>
     <ErrorBoundary>
@@ -160,9 +176,9 @@ export default function App() {
         <Route path="*" element={<NotFound />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/support" element={<Support />} />
-        <Route path="/admin/members" element={<AdminMembers />} />
-        <Route path="/admin/tutorials" element={<AdminTutorials />} />
-        <Route path="/admin/data" element={<AdminData />} />
+        <Route path="/admin/members" element={<AdminGate><AdminMembers /></AdminGate>} />
+        <Route path="/admin/tutorials" element={<AdminGate><AdminTutorials /></AdminGate>} />
+        <Route path="/admin/data" element={<AdminGate><AdminData /></AdminGate>} />
         <Route path="/admin/support" element={<StudioRedirect />} />
         {/* Exco workspace lives only inside the Django /dashboard/ shell. */}
         <Route path="/memos" element={<StudioRedirect />} />
@@ -220,7 +236,7 @@ export default function App() {
         <Route path="/lostfound/:id" element={<LostFoundDetail />} />
         <Route path="/magazines/:slug" element={<MagazineDetail />} />
         <Route path="/ask" element={<AskQuestion />} />
-        <Route path="/apply/:type" element={<Apply />} />
+        <Route path="/apply/:type" element={<ApplyRoute />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/unsubscribe" element={<Unsubscribe />} />
@@ -230,7 +246,7 @@ export default function App() {
           <Route path="quran" element={<QuranIndex />} />
           <Route path="quran/history" element={<QuranHistory />} />
           <Route path="quran/science" element={<QuranScience />} />
-          <Route path="quran/:surah" element={<QuranReader />} />
+          <Route path="quran/:surah" element={<SurahRoute />} />
           <Route path="hadith" element={<HadithIndex />} />
           <Route path="hadith/:collection" element={<HadithCollectionPage />} />
           <Route path="hadith/:collection/:number" element={<HadithDetailPage />} />

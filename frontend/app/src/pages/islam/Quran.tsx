@@ -1626,7 +1626,7 @@ export function QuranReader() {
               {a.text_uthmani}{' '}
               <button type="button" className="quran-ayah-end" onClick={() => playAyah(a)}
                       aria-label={`Play ayah ${shown}`} title={`Play ayah ${shown}`}>
-                ۝ {toArabicIndic(shown)}
+                <span className="quran-ayah-end-num">{toArabicIndic(shown)}</span>
               </button>{' '}
             </span>
           )})}
@@ -2084,46 +2084,30 @@ export function QuranReader() {
                     ))}
                   </select>
                 </label>
-                <div className="quran-playback-row">
-                  <span>Pause between verses</span>
-                  <div className="quran-seg">
-                    {([[0, 'Straight'], [500, '0.5s'], [1000, '1s'], [2000, '2s'], [3000, '3s']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.pauseMs === v}
-                              className={playback.pauseMs === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play speed</span>
-                  <div className="quran-seg">
-                    {([0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] as const).map((v) => (
-                      <button key={v} type="button" aria-pressed={playback.speed === v}
-                              className={playback.speed === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, speed: v }))}>{v}×</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play each verse</span>
-                  <div className="quran-seg">
-                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.repeatAyah === v}
-                              className={playback.repeatAyah === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, repeatAyah: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
-                <div className="quran-playback-row">
-                  <span>Play the range</span>
-                  <div className="quran-seg">
-                    {([[1, '1 time'], [2, '2 times'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => (
-                      <button key={v} type="button" aria-pressed={playback.repeatRange === v}
-                              className={playback.repeatRange === v ? 'active' : ''}
-                              onClick={() => setPlayback((p) => ({ ...p, repeatRange: v }))}>{l}</button>
-                    ))}
-                  </div>
-                </div>
+                <label>Pause between verses
+                  <select className="islam-select" value={playback.pauseMs} aria-label="Pause between verses"
+                          onChange={(e) => setPlayback((p) => ({ ...p, pauseMs: Number(e.target.value) }))}>
+                    {([[0, 'No pause'], [500, '0.5 seconds'], [1000, '1 second'], [2000, '2 seconds'], [3000, '3 seconds']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+                <label>Play speed
+                  <select className="islam-select" value={playback.speed} aria-label="Play speed"
+                          onChange={(e) => setPlayback((p) => ({ ...p, speed: Number(e.target.value) }))}>
+                    {([[0.5, '0.5×'], [0.75, '0.75×'], [1, '1×'], [1.25, '1.25×'], [1.5, '1.5×'], [2, '2×'], [2.5, '2.5×'], [3, '3×']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+                <label>Play each verse
+                  <select className="islam-select" value={playback.repeatAyah} aria-label="Play each verse"
+                          onChange={(e) => setPlayback((p) => ({ ...p, repeatAyah: Number(e.target.value) }))}>
+                    {([[1, 'Once'], [2, 'Twice'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
+                <label>Play the range
+                  <select className="islam-select" value={playback.repeatRange} aria-label="Play the range"
+                          onChange={(e) => setPlayback((p) => ({ ...p, repeatRange: Number(e.target.value) }))}>
+                    {([[1, 'Once'], [2, 'Twice'], [3, '3 times'], [0, 'Loop']] as const).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  </select>
+                </label>
               </div>
               <div className="quran-playback-actions">
                 <button type="button" className="islam-btn primary" disabled={!ayahList.length}
@@ -2371,52 +2355,70 @@ export function QuranReader() {
                 </select>
               </label>
 
-              <div className="quran-tool">
+              <label className="quran-tool">
                 <span>Show</span>
-                <div className="quran-seg" role="group" aria-label="Content to show">
+                <select
+                  className="islam-select"
+                  value={prefs.layout}
+                  onChange={(e) => {
+                    const v = e.target.value as typeof prefs.layout
+                    setLayout(v)
+                    if (v !== 'arabic' && prefs.style === 'book') setStyle('web')
+                  }}
+                  aria-label="Content to show"
+                >
                   {([['arabic', 'Arabic'], ['arabic-translation', 'Arabic + Translation'], ['arabic-translit', 'Arabic + Transliteration'], ['translation-only', 'Translation only']] as const).map(([v, l]) => (
-                    <button key={v} type="button" aria-pressed={prefs.layout === v}
-                            className={prefs.layout === v ? 'active' : ''}
-                            onClick={() => { setLayout(v); if (v !== 'arabic' && prefs.style === 'book') setStyle('web') }}>{l}</button>
+                    <option key={v} value={v}>{l}</option>
                   ))}
-                </div>
-              </div>
+                </select>
+              </label>
 
-              <div className="quran-tool">
+              <label className="quran-tool">
                 <span>Style</span>
-                <div className="quran-seg" role="group" aria-label="Reading style">
+                <select
+                  className="islam-select"
+                  value={prefs.style}
+                  onChange={(e) => setStyle(e.target.value as typeof prefs.style)}
+                  aria-label="Reading style"
+                >
                   {([['web', 'Web'], ['mushaf', 'Mushaf page'], ['book', 'Book'], ['color', 'Colour'], ['bw', 'Black & white']] as const).map(([v, l]) => (
-                    <button key={v} type="button" aria-pressed={prefs.style === v}
-                            className={prefs.style === v ? 'active' : ''}
-                            onClick={() => setStyle(v)}>{l}</button>
+                    <option key={v} value={v}>{l}</option>
                   ))}
-                </div>
-              </div>
+                </select>
+              </label>
 
-              <div className="quran-tool">
-                <span>Book design</span>
-                <div className="quran-seg" role="group" aria-label="Mushaf page design">
-                  {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
-                    <button key={v} type="button" aria-pressed={prefs.bookTheme === v}
-                            className={prefs.bookTheme === v ? 'active' : ''}
-                            onClick={() => setBookTheme(v)}>{l}</button>
-                  ))}
-                </div>
-              </div>
+              {prefs.style === 'book' && (
+                <label className="quran-tool quran-tool-book">
+                  <span>Book design</span>
+                  <select
+                    className="islam-select"
+                    value={prefs.bookTheme}
+                    onChange={(e) => setBookTheme(e.target.value as typeof prefs.bookTheme)}
+                    aria-label="Mushaf page design"
+                  >
+                    {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
+                      <option key={v} value={v}>{l}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
-              <div className="quran-tool">
+              <label className="quran-tool">
                 <span>View</span>
-                <div className="quran-seg" role="group" aria-label="Page view">
+                <select
+                  className="islam-select"
+                  value={prefs.viewMode}
+                  onChange={(e) => toggleView(e.target.value as typeof prefs.viewMode)}
+                  aria-label="Page view"
+                >
                   {([['page', 'Page'], ['dual', 'Spread'], ['modern', 'Modern']] as const).map(([v, l]) => (
-                    <button key={v} type="button" aria-pressed={prefs.viewMode === v}
-                            className={prefs.viewMode === v ? 'active' : ''}
-                            onClick={() => toggleView(v)}>{l}</button>
+                    <option key={v} value={v}>{l}</option>
                   ))}
-                </div>
-              </div>
+                </select>
+              </label>
 
               <div className="quran-tool">
-                <span>Text size {fontPx}px</span>
+                <span>Text size <b className="quran-fontval">{fontPx}px</b></span>
                 <div className="quran-fontrow">
                   <button type="button" onClick={() => setFontPx(Math.max(20, fontPx - 2))} aria-label="Smaller Arabic text">A−</button>
                   <input type="range" min={20} max={48} value={fontPx}
@@ -2835,45 +2837,54 @@ export function QuranReader() {
                         </section>
 
                         <section className="qc-section">
-                          <h4>What to show</h4>
-                          <div className="qc-seg" role="group" aria-label="Content to show">
-                            {([['arabic', 'Arabic'], ['arabic-translation', 'Arabic + translation'], ['arabic-translit', 'Arabic + transliteration'], ['translation-only', 'Translation only']] as const).map(([v, l]) => (
-                              <button key={v} type="button" aria-pressed={prefs.layout === v}
-                                      className={prefs.layout === v ? 'active' : ''}
-                                      onClick={() => { setLayout(v); if (v !== 'arabic' && prefs.style === 'book') setStyle('web') }}>{l}</button>
-                            ))}
+                          <h4>Display</h4>
+                          <div className="qc-two-selects">
+                            <label>Content
+                              <select className="qc-select" value={prefs.layout}
+                                      onChange={(e) => {
+                                        const v = e.target.value as typeof prefs.layout
+                                        setLayout(v)
+                                        if (v !== 'arabic' && prefs.style === 'book') setStyle('web')
+                                      }} aria-label="Content to show">
+                                {([['arabic', 'Arabic'], ['arabic-translation', 'Arabic + translation'], ['arabic-translit', 'Arabic + transliteration'], ['translation-only', 'Translation only']] as const).map(([v, l]) => (
+                                  <option key={v} value={v}>{l}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>Style
+                              <select className="qc-select" value={prefs.style}
+                                      onChange={(e) => setStyle(e.target.value as typeof prefs.style)}
+                                      aria-label="Reading style">
+                                {([['web', 'Web'], ['mushaf', 'Mushaf'], ['book', 'Book'], ['color', 'Colour'], ['bw', 'Mono']] as const).map(([v, l]) => (
+                                  <option key={v} value={v}>{l}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>View
+                              <select className="qc-select" value={prefs.viewMode}
+                                      onChange={(e) => toggleView(e.target.value as typeof prefs.viewMode)}
+                                      aria-label="Page view">
+                                {([['page', 'Page'], ['dual', 'Spread'], ['modern', 'Modern']] as const).map(([v, l]) => (
+                                  <option key={v} value={v}>{l}</option>
+                                ))}
+                              </select>
+                            </label>
+                            {prefs.style === 'book' && (
+                              <label>Book design
+                                <select className="qc-select" value={prefs.bookTheme}
+                                        onChange={(e) => setBookTheme(e.target.value as typeof prefs.bookTheme)}
+                                        aria-label="Book design">
+                                  {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
+                                    <option key={v} value={v}>{l}</option>
+                                  ))}
+                                </select>
+                              </label>
+                            )}
                           </div>
                         </section>
 
                         <section className="qc-section">
-                          <h4>Reading style</h4>
-                          <div className="qc-seg" role="group" aria-label="Reading style">
-                            {([['web', 'Web'], ['mushaf', 'Mushaf'], ['book', 'Book'], ['color', 'Colour'], ['bw', 'Mono']] as const).map(([v, l]) => (
-                              <button key={v} type="button" aria-pressed={prefs.style === v}
-                                      className={prefs.style === v ? 'active' : ''}
-                                      onClick={() => setStyle(v)}>{l}</button>
-                            ))}
-                          </div>
-                          {prefs.style === 'book' && (
-                            <div className="qc-seg" role="group" aria-label="Book design" style={{ marginTop: 6 }}>
-                              {([['madani', 'Madani'], ['azraq', 'Blue'], ['emerald', 'Emerald'], ['mono', 'Mono']] as const).map(([v, l]) => (
-                                <button key={v} type="button" aria-pressed={prefs.bookTheme === v}
-                                        className={prefs.bookTheme === v ? 'active' : ''}
-                                        onClick={() => setBookTheme(v)}>{l}</button>
-                              ))}
-                            </div>
-                          )}
-                        </section>
-
-                        <section className="qc-section">
-                          <h4>View &amp; text size <b>{fontPx}px</b></h4>
-                          <div className="qc-seg" role="group" aria-label="Page view">
-                            {([['page', 'Page'], ['dual', 'Spread'], ['modern', 'Modern']] as const).map(([v, l]) => (
-                              <button key={v} type="button" aria-pressed={prefs.viewMode === v}
-                                      className={prefs.viewMode === v ? 'active' : ''}
-                                      onClick={() => toggleView(v)}>{l}</button>
-                            ))}
-                          </div>
+                          <h4>Text size <b>{fontPx}px</b></h4>
                           <div className="quran-fontrow quran-mobile-fontrow">
                             <button type="button" onClick={() => setFontPx(Math.max(20, fontPx - 2))} aria-label="Smaller Arabic text">A−</button>
                             <input type="range" min={20} max={48} value={fontPx}
@@ -2898,21 +2909,29 @@ export function QuranReader() {
                               </select>
                             </label>
                           </div>
-                          <div className="qc-seg qc-seg-wrap" role="group" aria-label="Pause between verses" style={{ marginTop: 8 }}>
-                            {([[0, 'Straight'], [500, '0.5s'], [1000, '1s'], [2000, '2s'], [3000, '3s']] as const).map(([v, l]) => (
-                              <button key={v} type="button" aria-pressed={playback.pauseMs === v}
-                                      className={playback.pauseMs === v ? 'active' : ''}
-                                      onClick={() => setPlayback((p) => ({ ...p, pauseMs: v }))}>{l}</button>
-                            ))}
+                          <div className="qc-slider-row">
+                            <div className="qc-slider-head">
+                              <span>Pause between verses</span>
+                              <b>{playback.pauseMs === 0 ? 'Straight (gapless)' : playback.pauseMs >= 1000 ? `${playback.pauseMs / 1000}s pause` : `${playback.pauseMs}ms pause`}</b>
+                            </div>
+                            <input type="range" className="quran-speed-range qc-plain-range" min={0} max={3000} step={500}
+                                   value={playback.pauseMs}
+                                   onChange={(e) => setPlayback((p) => ({ ...p, pauseMs: Number(e.target.value) }))}
+                                   aria-label="Pause between verses" />
+                            <div className="qc-speed-scale" aria-hidden="true">
+                              <span>Straight</span><span>0.5s</span><span>1s</span><span>2s</span><span>3s</span>
+                            </div>
                           </div>
                           <p className="quran-playback-hint">Straight means gapless: the next ayah is already buffered and starts before this one ends.</p>
-                          <div className="qc-seg qc-seg-wrap" role="group" aria-label="Repeat each ayah" style={{ marginTop: 6 }}>
-                            {([[1, 'Ayah 1×'], [2, '2×'], [3, '3×'], [0, 'Loop']] as const).map(([v, l]) => (
-                              <button key={v} type="button" aria-pressed={playback.repeatAyah === v}
-                                      className={playback.repeatAyah === v ? 'active' : ''}
-                                      onClick={() => setPlayback((p) => ({ ...p, repeatAyah: v }))}>{l}</button>
-                            ))}
-                          </div>
+                          <label className="qc-select-label" style={{ marginTop: 10 }}>Repeat each ayah
+                            <select className="qc-select" value={playback.repeatAyah}
+                                    onChange={(e) => setPlayback((p) => ({ ...p, repeatAyah: Number(e.target.value) }))}
+                                    aria-label="Repeat each ayah">
+                              {([[1, 'Play once'], [2, 'Repeat 2×'], [3, 'Repeat 3×'], [0, 'Loop continuously']] as const).map(([v, l]) => (
+                                <option key={v} value={v}>{l}</option>
+                              ))}
+                            </select>
+                          </label>
                           <button type="button" className="islam-btn primary qc-range-play"
                                   onClick={() => { startRangePlayback(rangeFromDefault, rangeToDefault); setConsoleView('player') }}>
                             <Icon name="play" size={15} /> Play this range

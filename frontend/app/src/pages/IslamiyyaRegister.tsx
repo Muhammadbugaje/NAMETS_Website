@@ -97,7 +97,7 @@ export default function IslamiyyaRegister() {
       </div></div>
     )}
 
-    <div className="glass-card card-reveal" style={{ maxWidth: 680 }}>
+    <div className="glass-card card-reveal form-shell">
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input placeholder="Full name *" required value={form.name} onChange={set('name')} />
         <input type="email" placeholder="Email *" required value={form.email} onChange={set('email')} />

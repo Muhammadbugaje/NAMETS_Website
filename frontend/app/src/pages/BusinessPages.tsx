@@ -229,11 +229,7 @@ export function Bookings() {
   const { data, error } = useCachedData<{ results: BookingItem[] }>('bookings', apiBookings)
   return (<>
     <div className="bookings-page">
-      <div className="bookings-hero">
-        <span className="hero-badge">Bookings &amp; Tickets</span>
-        <h1>🎟️ Bookings &amp; Tickets</h1>
-        <p>Browse available events, workshops, and travel bookings.</p>
-      </div>
+      <PageHero badge="Business" title="Bookings &amp; Tickets" subtitle="Browse available events, workshops and travel bookings." />
       <SignedInBar />
       <Err e={error} />
       {!data ? <CardSkeletonGrid count={6} /> : !data.results.length ? (
@@ -323,11 +319,7 @@ export function SellableForms() {
   const { data, error } = useCachedData<{ results: SellableForm[] }>('sellable-forms', apiSellableForms)
   return (<>
     <div className="forms-page">
-      <div className="forms-hero">
-        <span className="hero-badge">Paid Forms</span>
-        <h1>📄 Forms &amp; Registration</h1>
-        <p>Purchase access to registration forms and applications.</p>
-      </div>
+      <PageHero badge="Business" title="Forms &amp; Registration" subtitle="Purchase access to registration forms and applications." />
       <SignedInBar />
       <Err e={error} />
       {!data ? <CardSkeletonGrid count={6} /> : !data.results.length ? (

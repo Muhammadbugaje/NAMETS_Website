@@ -234,7 +234,7 @@ export default function Apply() {
       </form>
     </div>
     <div className="apply-switch">
-      <Link to={isTutor ? '/app/apply/membership' : '/app/apply/tutor'} className="btn btn-link">
+      <Link to={isTutor ? '/apply/membership' : '/apply/tutor'} className="btn btn-link">
         {isTutor ? 'Apply for membership instead →' : 'Apply as a tutor instead →'}
       </Link>
     </div>

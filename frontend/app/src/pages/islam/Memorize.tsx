@@ -699,16 +699,13 @@ export default function MemorizePage() {
             <button type="button" aria-pressed={layout === 'book'} className={layout === 'book' ? 'active' : ''} onClick={() => setLayout('book')}>Book</button>
           </div>
         </div>
-        <div className="quran-tool">
+        <label className="quran-tool">
           <span>Repeat each ayah</span>
-          <div className="quran-seg">
-            {([1, 2, 3, 5, 10] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={repeat === v}
-                      className={repeat === v ? 'active' : ''}
-                      onClick={() => setRepeat(v)}>{v}×</button>
-            ))}
-          </div>
-        </div>
+          <select className="islam-select" value={repeat} aria-label="Repeat each ayah"
+                  onChange={(e) => setRepeat(Number(e.target.value) as typeof repeat)}>
+            {([1, 2, 3, 5, 10] as const).map((v) => <option key={v} value={v}>{v}×</option>)}
+          </select>
+        </label>
         <div className="quran-tool">
           <span>Recitation style</span>
           <div className="quran-seg">
@@ -716,27 +713,21 @@ export default function MemorizePage() {
             <button type="button" aria-pressed={learnMode === 'word'} className={learnMode === 'word' ? 'active' : ''} onClick={() => setLearnMode('word')}>Word by word</button>
           </div>
         </div>
-        <div className="quran-tool">
+        <label className="quran-tool">
           <span>Speed</span>
-          <div className="quran-seg">
-            {([0.5, 0.75, 1, 1.25, 1.5] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={learnSpeed === v}
-                      className={learnSpeed === v ? 'active' : ''}
-                      onClick={() => setLearnSpeed(v)}>{v}×</button>
-            ))}
-          </div>
-        </div>
+          <select className="islam-select" value={learnSpeed} aria-label="Speed"
+                  onChange={(e) => setLearnSpeed(Number(e.target.value) as typeof learnSpeed)}>
+            {([0.5, 0.75, 1, 1.25, 1.5] as const).map((v) => <option key={v} value={v}>{v}×</option>)}
+          </select>
+        </label>
         {learnMode === 'word' && (
-          <div className="quran-tool">
+          <label className="quran-tool">
             <span>Repeat each word</span>
-            <div className="quran-seg">
-              {([1, 2, 3, 5] as const).map((v) => (
-                <button key={v} type="button" aria-pressed={wordRepeat === v}
-                        className={wordRepeat === v ? 'active' : ''}
-                        onClick={() => setWordRepeat(v)}>{v}×</button>
-              ))}
-            </div>
-          </div>
+            <select className="islam-select" value={wordRepeat} aria-label="Repeat each word"
+                    onChange={(e) => setWordRepeat(Number(e.target.value) as typeof wordRepeat)}>
+              {([1, 2, 3, 5] as const).map((v) => <option key={v} value={v}>{v}×</option>)}
+            </select>
+          </label>
         )}
         <div className="quran-tool">
           <span>Reciter</span>
@@ -821,7 +812,7 @@ export default function MemorizePage() {
                   <span key={i} className={`mem-word${playing === a.number && wordIdx === i ? ' is-on' : ''}`}>{w} </span>
                 ))}
                 <button type="button" className="quran-ayah-end" onClick={() => playAyah(a)}
-                        aria-label={`Play ayah ${displayAyahNumber(a.number)}`}>۝ {displayAyahNumber(a.number)}</button>{' '}
+                        aria-label={`Play ayah ${displayAyahNumber(a.number)}`}><span className="quran-ayah-end-num">{displayAyahNumber(a.number)}</span></button>{' '}
               </span>
             ))}
           </p>

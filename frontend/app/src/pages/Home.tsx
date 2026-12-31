@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { HeroSlide, HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
@@ -9,11 +10,22 @@ import { HomeBootLoader } from '../components/NametsLoader'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
-import { LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
+import { BOOT_PLAYED_KEY, LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
 
-/** Module-scoped so in-app navigation back to Home never replays the boot
- *  animation — it is a first visit / full refresh moment only. */
+/** Module-scoped + sessionStorage guarded so the boot animation plays once
+ *  per browser tab: in-app navigation and reloads never replay it, while a
+ *  brand-new tab still gets the full entrance. */
 let homeBootPlayed = false
+/** Longest we wait for the 3D scene before carrying on without it. */
+const BOOT_SCENE_WAIT_MS = 3500
+function bootPlayedInTab(): boolean {
+  if (homeBootPlayed) return true
+  try { return window.sessionStorage.getItem(BOOT_PLAYED_KEY) === '1' } catch { return false }
+}
+function markBootPlayed() {
+  homeBootPlayed = true
+  try { window.sessionStorage.setItem(BOOT_PLAYED_KEY, '1') } catch { /* storage may be blocked */ }
+}
 
 /* Smart shared Verse of the Day. The backend rotates the verse, hijri date,
    occasion theme and Friday Al-Kahf reminder every 12 hours and caches the
@@ -322,6 +334,44 @@ function BusinessPremiumPanel() {
   )
 }
 
+function AcademicsPremiumPanel() {
+  const rows = [
+    { icon: 'fas fa-chalkboard-user', title: 'Peer Tutorials', desc: 'Structured tutorials led by top students' },
+    { icon: 'fas fa-mosque', title: 'Islamiyya Classes', desc: 'A structured path through the deen' },
+    { icon: 'fas fa-brain', title: 'CBT Practice', desc: 'Timed mock tests with instant scores' },
+    { icon: 'fas fa-trophy', title: 'Competitions', desc: 'Represent NAMETS and win honours' },
+  ]
+  return (
+    <div className="biz-premium acad-premium" aria-label="NAMETS Academic Hub">
+      <span className="biz-premium-shine" aria-hidden="true" />
+      <div className="biz-premium-top">
+        <span className="biz-premium-kicker">Academic Hub</span>
+        <span className="biz-premium-mark" aria-hidden="true"><i className="fas fa-graduation-cap" /></span>
+      </div>
+      <div className="biz-premium-copy">
+        <strong>Learn with structure.<br />Grow with your community.</strong>
+        <span>Tutorials, Islamiyya, CBT practice and the e-library — all in one place.</span>
+      </div>
+      <div className="biz-premium-rows acad-premium-rows">
+        {rows.map((r) => (
+          <div key={r.title} className="biz-premium-row">
+            <span className="biz-premium-ico" aria-hidden="true"><i className={r.icon} /></span>
+            <span className="biz-premium-row-text">
+              <b>{r.title}</b>
+              <small>{r.desc}</small>
+            </span>
+            <i className="fas fa-arrow-right biz-premium-arrow" aria-hidden="true" />
+          </div>
+        ))}
+      </div>
+      <div className="biz-premium-foot">
+        <span><i className="fas fa-book-open" aria-hidden="true" /> E-library included</span>
+        <span><i className="fas fa-circle-check" aria-hidden="true" /> Verified by NAMETS</span>
+      </div>
+    </div>
+  )
+}
+
 type GalleryGroup = { key: string; label: string; images: HomeGalleryImage[] }
 
 function buildGalleryGroups(data: HomePayload | null): GalleryGroup[] {
@@ -357,15 +407,36 @@ function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
   const [active, setActive] = useState(0)
   const [switching, setSwitching] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [userPaused, setUserPaused] = useState(false)
+  const [slide, setSlide] = useState(0)
+  const holdTimerRef = useRef<number | undefined>(undefined)
+  const touchRef = useRef<{ x: number; y: number; t: number } | null>(null)
+  const suppressClickRef = useRef(false)
 
   const safeActive = active % groups.length
   const current = groups[safeActive]
   const next = groups.length > 1 ? groups[(safeActive + 1) % groups.length] : null
+  const slideCount = current?.images.length || 0
+  const safeSlide = slideCount ? Math.max(0, Math.min(slideCount - 1, slide)) : 0
 
   useEffect(() => {
     setActive(0)
     setSwitching(false)
+    setSlide(0)
   }, [groups.length])
+
+  useEffect(() => {
+    setSlide(0)
+  }, [safeActive, current?.key, slideCount])
+
+  // Holding the animation while a visitor browses manually keeps the gallery
+  // steady; it resumes on its own after a pause.
+  function holdAuto() {
+    setUserPaused(true)
+    if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current)
+    holdTimerRef.current = window.setTimeout(() => setUserPaused(false), 14000)
+  }
+  useEffect(() => () => { if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current) }, [])
 
   // Warm the next category's images while the current one is on screen so
   // the 3-second cross-fade never reveals half-loaded tiles.
@@ -379,7 +450,7 @@ function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
   }, [next?.key])
 
   useEffect(() => {
-    if (groups.length < 2 || paused) return
+    if (groups.length < 2 || paused || userPaused) return
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
     let swapTimer: number | undefined
     // Hold the current category for ~6s, then cross-fade into the next over ~3s.
@@ -394,24 +465,67 @@ function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
       window.clearTimeout(holdTimer)
       if (swapTimer) window.clearTimeout(swapTimer)
     }
-  }, [active, groups.length, paused])
+  }, [active, groups.length, paused, userPaused])
 
   function chooseCategory(index: number) {
     if (index === safeActive) return
+    holdAuto()
     setSwitching(false)
+    setSlide(0)
     setActive(index)
+  }
+
+  function stepSlide(dir: 1 | -1) {
+    if (slideCount < 2) return
+    holdAuto()
+    setSlide((s) => {
+      const cur = Math.max(0, Math.min(slideCount - 1, s))
+      return (cur + dir + slideCount) % slideCount
+    })
+  }
+
+  // Touch swipe inside the active category (phones/tablets). Swiping left
+  // advances to the next image, right returns to the previous one.
+  function onTouchStart(e: ReactTouchEvent) {
+    const t = e.touches[0]
+    if (!t) return
+    touchRef.current = { x: t.clientX, y: t.clientY, t: Date.now() }
+    suppressClickRef.current = false
+    holdAuto()
+  }
+  function onTouchEnd(e: ReactTouchEvent) {
+    const start = touchRef.current
+    touchRef.current = null
+    if (!start) return
+    const t = e.changedTouches[0]
+    if (!t) return
+    const dx = t.clientX - start.x
+    const dy = t.clientY - start.y
+    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.15 && slideCount > 1) {
+      suppressClickRef.current = true
+      stepSlide(dx < 0 ? 1 : -1)
+      window.setTimeout(() => { suppressClickRef.current = false }, 90)
+    }
+  }
+  function onClickCapture(e: ReactMouseEvent) {
+    if (suppressClickRef.current) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
   }
 
   function renderGrid(group: GalleryGroup, hidden = false) {
     return (
-      <div className="g-grid" aria-hidden={hidden || undefined}>
-        {group.images.map((g) => {
+      <div className="g-grid" aria-hidden={hidden || undefined}
+           style={{ '--g-slide': hidden ? 0 : safeSlide } as CSSProperties}>
+        {group.images.map((g, idx) => {
           const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
           return (
             <Link
               key={`${group.key}-${g.id}`}
               to={g.gallery_id ? `/gallery/${g.gallery_id}` : '/gallery'}
               className="g-tile"
+              data-slide-index={idx}
               tabIndex={hidden ? -1 : undefined}
               aria-label={`View album: ${g.gallery || 'NAMETS gallery'}`}
             >
@@ -455,7 +569,13 @@ function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
         </div>
         <Link to="/gallery" className="home-block-more">{t('View Full Gallery →')}</Link>
       </header>
-      <div className={`home-gallery-stage${switching ? ' is-switching' : ''}`}>
+      <div
+        className={`home-gallery-stage${switching ? ' is-switching' : ''}`}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={() => { touchRef.current = null }}
+        onClickCapture={onClickCapture}
+      >
         <div className="home-gallery-layer home-gallery-layer--current" key={`current-${current.key}`}>
           {renderGrid(current)}
         </div>
@@ -465,6 +585,21 @@ function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
           </div>
         )}
       </div>
+      {slideCount > 1 && (
+        <div className="home-gallery-swipebar">
+          <button type="button" className="home-gallery-swipe-arrow" onClick={() => stepSlide(-1)}
+                  aria-label="Previous image in this category">‹</button>
+          <span className="home-gallery-swipe-dots" aria-hidden="true">
+            {current.images.map((img, i) => (
+              <i key={img.id ?? i} className={i === safeSlide ? 'is-active' : ''} />
+            ))}
+          </span>
+          <span className="home-gallery-swipe-count" aria-live="polite">{safeSlide + 1} / {slideCount}</span>
+          <button type="button" className="home-gallery-swipe-arrow" onClick={() => stepSlide(1)}
+                  aria-label="Next image in this category">›</button>
+          <span className="home-gallery-swipe-hint">Swipe to browse</span>
+        </div>
+      )}
       {groups.length > 1 && (
         <div className="home-gallery-tabs" role="tablist" aria-label="Gallery categories">
           {groups.map((group, index) => (
@@ -732,6 +867,7 @@ export default function Home() {
   const [bootMinElapsed, setBootMinElapsed] = useState(false)
   const [bootCfg, setBootCfg] = useState<LoaderConfig>(() => loaderConfig())
   const [bootLatency, setBootLatency] = useState<number | null>(null)
+  const [bootSceneReady, setBootSceneReady] = useState(false)
   const bootTiming = loaderTiming(bootCfg, bootLatency)
   const bootHoldMs = bootTiming.holdMs
   const bootExitMs = bootTiming.exitMs
@@ -739,10 +875,20 @@ export default function Home() {
   useEffect(() => {
     if (bootStarted.current) return
     bootStarted.current = true
-    if (homeBootPlayed) return
-    homeBootPlayed = true
+    // Once per browser tab: reloads and in-app returns never replay the boot.
+    if (bootPlayedInTab()) {
+      homeBootPlayed = true
+      document.documentElement.classList.remove('nm-booting')
+      document.documentElement.classList.add('nm-boot-ready', 'nm-boot-skip')
+      return
+    }
     const cfg = loaderConfig()
-    if (!cfg.enabled || prefersReducedMotion()) return
+    if (!cfg.enabled || prefersReducedMotion()) {
+      document.documentElement.classList.remove('nm-booting')
+      document.documentElement.classList.add('nm-boot-ready', 'nm-boot-skip')
+      return
+    }
+    markBootPlayed()
     setBootCfg(cfg)
     setBootOn(true)
     if (cfg.adaptive) {
@@ -769,12 +915,17 @@ export default function Home() {
 
   useEffect(() => {
     if (!bootOn) return
-    // Network-adaptive hold (exact legacy 2.98s formula at neutral/disabled):
-    // lets the cinematic build, stretch and contraction play out before the
-    // iris opens into the homepage.
+    // three.js downloads separately; do not start the clock until its first
+    // frame is on screen, or the entrance ends before anyone has seen it.
+    const t = window.setTimeout(() => setBootSceneReady(true), BOOT_SCENE_WAIT_MS)
+    return () => window.clearTimeout(t)
+  }, [bootOn])
+
+  useEffect(() => {
+    if (!bootOn || !bootSceneReady) return
     const t = window.setTimeout(() => setBootMinElapsed(true), bootHoldMs)
     return () => window.clearTimeout(t)
-  }, [bootOn, bootHoldMs])
+  }, [bootOn, bootSceneReady, bootHoldMs])
 
   useEffect(() => {
     if (!bootOn || !bootMinElapsed) return
@@ -787,8 +938,8 @@ export default function Home() {
   useEffect(() => {
     if (!bootOn) return
     // Hard ceiling: never leave the visitor behind a loading curtain.
-    const t1 = window.setTimeout(() => setBootLeaving(true), bootHoldMs + 2600)
-    const t2 = window.setTimeout(() => setBootOn(false), bootHoldMs + 2600 + bootExitMs)
+    const t1 = window.setTimeout(() => setBootLeaving(true), BOOT_SCENE_WAIT_MS + bootHoldMs + 2600)
+    const t2 = window.setTimeout(() => setBootOn(false), BOOT_SCENE_WAIT_MS + bootHoldMs + 2600 + bootExitMs)
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
   }, [bootOn, bootHoldMs, bootExitMs])
 
@@ -883,7 +1034,9 @@ export default function Home() {
   return (
     <>
       <HomeBootLoader show={bootOn} leaving={bootLeaving} style={bootCfg.style} speed={bootCfg.speed}
-                      timeFactor={bootTiming.timeFactor} />
+                      timeFactor={bootTiming.timeFactor}
+                      onReady={() => setBootSceneReady(true)}
+                      onSkip={() => { setBootLeaving(true); window.setTimeout(() => setBootOn(false), bootExitMs) }} />
       {data?.hero_slides?.length ? (
         <section className="hero-carousel" id="heroCarousel" aria-roledescription="carousel"
                  aria-label="Featured highlights"
@@ -903,7 +1056,9 @@ export default function Home() {
               <div className="hero-overlay"></div>
               <div className="hero-inner">
                 <div className="hero-content">
-                  {slide.title && <h1 className="hero-title">{slide.title}</h1>}
+                  {slide.title && (idx === 0
+                    ? <h1 className="hero-title">{slide.title}</h1>
+                    : <h2 className="hero-title">{slide.title}</h2>)}
                   {slide.subtitle && <p className="hero-subtitle">{slide.subtitle}</p>}
                   {(slide.primary_text || slide.secondary_text) && (
                     <div className="hero-actions">
@@ -1075,7 +1230,7 @@ export default function Home() {
 
       <section className="split-banner academic">
         <div className="split-inner">
-          <div className="split-text" data-emoji="📚">
+          <div className="split-text">
             <span className="split-eyebrow"><i className="fas fa-graduation-cap" aria-hidden="true" /> {t('Academic Excellence')}</span>
             <h2 className="split-title">{t('Balance University Success')}<br />{t('with Spiritual Growth')}</h2>
             <p className="split-desc">{t('Peer-led tutorials, structured Islamiyya classes, practice tests, an e-library, and competition results.')}</p>
@@ -1088,7 +1243,9 @@ export default function Home() {
             </div>
             <Link to="/academics" className="split-cta">{t('Explore Academics')} <i className="fas fa-arrow-right"></i></Link>
           </div>
-          <div className="split-visual"><span className="visual-emoji">📚</span></div>
+          <div className="split-visual acad-premium-visual">
+            <AcademicsPremiumPanel />
+          </div>
         </div>
       </section>
 

@@ -29,8 +29,13 @@ export function Business() {
     { icon: '🤲', tone: 'orange', title: 'Donate', desc: 'Support NAMETS programs and campaigns. View verified bank accounts and contribute securely.', cta: 'Donate Now', href: '/donations' },
   ]
   return (<>
+    <PageHero badge="Business & Services" title="Everything NAMETS offers, in one place"
+              subtitle="Browse our shop, claim free items, book events and workshops, buy registration forms and support our mission.">
+      <a href="#featured-shop" className="btn btn-gold">Browse shop</a>
+      <Link to="/donations" className="btn btn-on-dark">Donate</Link>
+    </PageHero>
     <div className="landing-page">
-      <h2 className="section-title" id="explore-services">🧭 Explore Our Services</h2>
+      <h2 className="section-title" id="explore-services">Explore our services</h2>
       <div className="services-grid">
         {services.map((svc) => (
           svc.href.startsWith('#') ? (
@@ -49,24 +54,6 @@ export function Business() {
             </Link>
           )
         ))}
-      </div>
-
-      <div className="landing-hero">
-        <span className="hero-badge">NAMETS Business &amp; Services</span>
-        <h1>Explore business NAMETS</h1>
-        <p>
-          Browse our shop, claim free items, book events and workshops, purchase
-          registration forms and support our mission — everything NAMETS offers,
-          in one place.
-        </p>
-        <div className="hero-actions">
-          <a href="#featured-shop" className="hero-btn hero-btn-primary">
-            <i className="fas fa-shopping-bag"></i> Browse Shop
-          </a>
-          <Link to="/donations" className="hero-btn hero-btn-outline">
-            <i className="fas fa-hand-holding-heart"></i> Donate
-          </Link>
-        </div>
       </div>
 
       <Err error={error} />
@@ -224,10 +211,7 @@ export function Resources() {
   const items = data?.results ?? []
   return (<>
     <div className="resources-page">
-      <div className="resources-header">
-        <h1>📚 More Resources</h1>
-        <p>Hand‑picked and community‑shared materials approved by NAMETS admin</p>
-      </div>
+      <PageHero badge="Resources" title="More Resources" subtitle="Hand‑picked and community‑shared materials approved by NAMETS." />
       <Err error={error} />
       <div className="resources-search-bar">
         <form className="resources-search-form" onSubmit={(e: FormEvent) => e.preventDefault()}>
@@ -295,10 +279,7 @@ export function CompetitionResults() {
   }
   return (<>
     <div className="comp-page">
-      <div className="comp-header">
-        <h1>🏆 Competition Results</h1>
-        <p>Celebrating excellence in academics and Qur'an competitions</p>
-      </div>
+      <PageHero badge="Competitions" title="Competition Results" subtitle="Celebrating excellence in academics and Qur'an competitions." />
       <Err error={error} />
       <form className="comp-filter-bar" onSubmit={(e: FormEvent) => e.preventDefault()}>
         <div className="comp-filter-group">
@@ -446,7 +427,7 @@ export function AskQuestion() {
 
   return (<>
     <PageHero badge="Ask & Learn" title="Ask a Question" subtitle="Your question is reviewed before it appears publicly." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 640 }}>
+    <div className="glass-card card-reveal form-shell">
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="auth-field" style={{ marginBottom: 0 }}>
           <label htmlFor="ask-name">Your name</label>
@@ -520,7 +501,7 @@ export function IslamiyyaStatus() {
   return (<>
     <PageHero badge="NAMETS Islamiyya" title="Check Registration Status"
               subtitle="Enter your email, registration number, or application ID." />
-    <div className="glass-card card-reveal" style={{ maxWidth: 560 }}>
+    <div className="glass-card card-reveal form-shell">
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <input placeholder="your@email.com / U22EE1001 / ISL-2025-0001" required
                value={identifier} onChange={(e) => setIdentifier(e.target.value)} />

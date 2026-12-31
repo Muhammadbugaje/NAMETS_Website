@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { api, Course } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
+import PageHero from '../components/PageHero'
 import EmptyState from '../components/EmptyState'
 
 export default function Courses() {
@@ -9,7 +10,7 @@ export default function Courses() {
   const items = data?.results ?? []
   return (
     <>
-      <div className="section-heading reveal"><h2>Academics</h2><div className="section-heading-line"></div></div>
+      <PageHero badge="Academics" title="Courses" subtitle="Open a course for its tutorials, materials, practice tests and results." />
       {error && <p className="text-danger">{error}</p>}
       {loading ? (
         <CardSkeletonGrid count={6} />

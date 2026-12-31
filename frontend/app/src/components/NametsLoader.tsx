@@ -1,28 +1,19 @@
-import { CSSProperties, useEffect, useId, useMemo, useState } from 'react'
+import { CSSProperties, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { loaderConfig, prefersReducedMotion } from '../lib/config'
+import KaabaScene from './KaabaScene'
+import NightKaaba from './NightKaaba'
 
 /**
- * Branded, personalised loading screen.
+ * Branded loading screens, one night-courtyard look for all of them.
  *
- * Used as the Suspense fallback for code-split routes and by pages whose
- * first data request is still in flight. It stays invisible for the first
- * ~160ms so instant navigations never flash it, then shows one of three
- * geometric animations (orbit, halo, star) picked per mount, greets the
- * signed-in member by first name and names the place they are opening.
- *
- * On the homepage (and on first boot) it instead renders the superadmin-
- * configured NAMETS brand animation: a single cinematic sequence shared by
- * both the "cube" and "sweep" styles — the NAMETS letters arrive in 3D, the
- * Bismillah orbits the wordmark in a circle, the lockup rotates and stretches,
- * slowly contracts to a compact crest, and finally the backdrop opens from
- * the centre like an iris while the crest rushes toward the viewer, expanding
- * into the homepage.
+ * Route changes and slow first requests show the light SVG courtyard with a
+ * personal message (nothing appears for the first ~160ms, so instant
+ * navigations never flash it). The homepage entrance adds the full Three.js
+ * scene on top of the same SVG, which doubles as the no-WebGL fallback.
  */
-
-type Variant = 'orbit' | 'halo' | 'star'
 
 const BISMILLAH = 'بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ'
 
@@ -58,7 +49,10 @@ function speedStyle(speed: number, timingScale = 1): CSSProperties {
   return { '--nm-speed': String(base * scale) } as CSSProperties
 }
 
-/** The superadmin-configurable homepage brand animation (cube or sweep). */
+/** The superadmin-configurable homepage brand animation (cube or sweep).
+ *  Both styles now stage the same bespoke Three.js night courtyard with the
+ *  Kaaba as the centrepiece; the style flag tunes the overlay's light recipe
+ *  and keeps the admin choice meaningful. */
 export function BrandLoader({
   style,
   speed = 100,
@@ -66,6 +60,9 @@ export function BrandLoader({
   label = 'Loading NAMETS…',
   leaving = false,
   layer = false,
+  embedded = false,
+  onReady,
+  onSkip,
 }: {
   style: 'cube' | 'sweep'
   speed?: number
@@ -73,117 +70,36 @@ export function BrandLoader({
   label?: string
   leaving?: boolean
   layer?: boolean
+  embedded?: boolean
+  onReady?: () => void
+  onSkip?: () => void
 }) {
-  const rawId = useId()
-  const ringId = `nm-bismillah-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`
-  const letters = 'NAMETS'.split('')
-  const ringText = `${BISMILLAH} ۞ ${BISMILLAH} ۞ ${BISMILLAH} ۞`
-
   return (
     <div
-      className={`nm-brand-loader nm-brand-loader--${style}${layer ? ' is-layer' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`nm-brand-loader nm-night nm-brand-loader--${style}${layer ? ' is-layer' : ''}${embedded ? ' is-embedded' : ''}${leaving ? ' is-leaving' : ''}`}
       style={speedStyle(speed, timingScale)}
       role="status"
       aria-live="polite"
       aria-label={label}
     >
-      <div className="nm-brand-bg" aria-hidden="true" />
-      <div className="nm-brand-ambient" aria-hidden="true">
-        <span className="nm-brand-orb nm-brand-orb--a" />
-        <span className="nm-brand-orb nm-brand-orb--b" />
-        <span className="nm-brand-orb nm-brand-orb--c" />
-        <span className="nm-brand-rays" />
+      <div className="nm-night-stage" aria-hidden="true">
+        <NightKaaba />
+        <KaabaScene speed={speed} leaving={leaving} interactive={!leaving} className="nm-night-scene" onReady={onReady} />
+        <span className="nm-night-shade" />
       </div>
-      <span className="nm-cine-iris" aria-hidden="true" />
-
-      <div className="nm-cine" aria-hidden="true">
-        <span className="nm-cine-glow" />
-        <div className="nm-cine-orbit">
-          <div className="nm-cine-orbit-spin">
-            <svg className="nm-cine-ring" viewBox="0 0 480 480" focusable="false">
-              <defs>
-                <path
-                  id={ringId}
-                  d="M 240,240 m -188,0 a 188,188 0 1,1 376,0 a 188,188 0 1,1 -376,0"
-                />
-              </defs>
-              <circle className="nm-orbit-track" cx="240" cy="240" r="188" />
-              <circle className="nm-orbit-dash" cx="240" cy="240" r="160" />
-              <text className="nm-orbit-text" unicode-bidi="plaintext">
-                <textPath href={`#${ringId}`} startOffset="0%">{ringText}</textPath>
-              </text>
-            </svg>
-          </div>
-        </div>
-
-        <span className="nm-cine-flare" />
-
-        <div className="nm-cine-lockup">
-          <div className="nm-cine-emblem">
-            {style === 'cube' ? (
-              <div className="nm-cine-cube" role="img" aria-label="The Kaaba">
-                <span className="nm-cine-cube-face nm-cine-cube-face--front">
-                  <span className="nm-kiswah-sheen" />
-                  <span className="nm-kiswah-band">
-                    <span className="nm-kiswah-embroider" />
-                  </span>
-                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">الله</span>
-                  <span className="nm-kiswah-door">
-                    <span className="nm-kiswah-door-panel" />
-                  </span>
-                </span>
-                <span className="nm-cine-cube-face nm-cine-cube-face--back">
-                  <span className="nm-kiswah-sheen" />
-                  <span className="nm-kiswah-band">
-                    <span className="nm-kiswah-embroider" />
-                  </span>
-                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">محمد</span>
-                </span>
-                <span className="nm-cine-cube-face nm-cine-cube-face--right">
-                  <span className="nm-kiswah-sheen" />
-                  <span className="nm-kiswah-band">
-                    <span className="nm-kiswah-embroider" />
-                  </span>
-                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">الله</span>
-                </span>
-                <span className="nm-cine-cube-face nm-cine-cube-face--left">
-                  <span className="nm-kiswah-sheen" />
-                  <span className="nm-kiswah-band">
-                    <span className="nm-kiswah-embroider" />
-                  </span>
-                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">محمد</span>
-                </span>
-                <span className="nm-cine-cube-face nm-cine-cube-face--top" />
-                <span className="nm-cine-cube-face nm-cine-cube-face--bottom" />
-              </div>
-            ) : (
-              <span className="nm-cine-tile">
-                <img src="/static/images/logo/namets-mark.svg" alt="" />
-                <span className="nm-cine-tile-shine" />
-              </span>
-            )}
-          </div>
-
-          <div className="nm-cine-word" aria-label="NAMETS">
-            {letters.map((ch, i) => (
-              <span
-                key={`${ch}-${i}`}
-                className="nm-cine-letter"
-                style={{ '--i': i } as CSSProperties}
-              >
-                {ch}
-              </span>
-            ))}
-          </div>
-
-          <div className="nm-cine-sub">
-            <span>National Association of Muslim</span>
-            <span>Engineering &amp; Technology Students</span>
-          </div>
-        </div>
+      <div className="nm-night-copy" aria-hidden="true">
+        <span className="nm-night-bismillah" lang="ar" dir="rtl">{BISMILLAH}</span>
+        <span className="nm-night-word">
+          {'NAMETS'.split('').map((ch, i) => (
+            <span key={i} style={{ '--i': i } as CSSProperties}>{ch}</span>
+          ))}
+        </span>
+        <span className="nm-night-sub">National Association of Muslim Engineering &amp; Technology Students</span>
+        <span className="nm-night-bar"><i /></span>
       </div>
-
-      <span className="nm-cine-caption">{label}</span>
+      {onSkip && !leaving && (
+        <button type="button" className="nm-night-skip" onClick={onSkip}>Skip</button>
+      )}
       <span className="sr-only">Loading…</span>
     </div>
   )
@@ -191,17 +107,20 @@ export function BrandLoader({
 
 /** Full-viewport homepage boot loader with entrance/exit lifecycle. */
 export function HomeBootLoader({
-  show, leaving, style, speed, timeFactor = 1,
+  show, leaving, style, speed, timeFactor = 1, onReady, onSkip,
 }: {
   show: boolean
   leaving: boolean
   style: 'cube' | 'sweep'
   speed: number
   timeFactor?: number
+  onReady?: () => void
+  onSkip?: () => void
 }) {
   if (!show) return null
   return createPortal(
-    <BrandLoader style={style} speed={speed} timingScale={timeFactor} leaving={leaving} layer label="Loading the NAMETS homepage…" />,
+    <BrandLoader style={style} speed={speed} timingScale={timeFactor} leaving={leaving} layer
+                 onReady={onReady} onSkip={onSkip} label="Loading the NAMETS homepage…" />,
     document.body,
   )
 }
@@ -213,10 +132,6 @@ export default function NametsLoader({ label }: { label?: string }) {
   const homeBrand = pathname === '/' && cfg.enabled && !prefersReducedMotion()
   const [shown, setShown] = useState(false)
   const [step, setStep] = useState(0)
-  const variant = useMemo<Variant>(() => {
-    const all: Variant[] = ['orbit', 'halo', 'star']
-    return all[Math.floor(Math.random() * all.length)]
-  }, [])
 
   const savedName = (() => {
     try { return localStorage.getItem('namets.displayName') || '' } catch { return '' }
@@ -256,23 +171,14 @@ export default function NametsLoader({ label }: { label?: string }) {
   }
 
   return createPortal(
-    <div className={`nm-loader nm-loader--${variant}${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">
-      <div className="nm-loader-badge" aria-hidden="true">
-        <span className="nm-loader-ring nm-loader-ring--a" />
-        <span className="nm-loader-ring nm-loader-ring--b" />
-        <span className="nm-loader-ring nm-loader-ring--c" />
-        <span className="nm-loader-star" />
-        <img className="nm-loader-mark" src="/static/images/logo/namets-mark.svg" alt="" />
+    <div className={`nm-loader nm-night${shown ? ' is-shown' : ''}`} role="status" aria-live="polite">
+      <div className="nm-night-stage" aria-hidden="true">
+        <NightKaaba />
+        <span className="nm-night-shade" />
       </div>
-      <div className="nm-loader-copy">
-        <span className="nm-loader-eyebrow">NAMETS</span>
-        <strong className="nm-loader-title">
-          <span key={step} className="nm-loader-title-line">{messages[step % messages.length]}</span>
-        </strong>
-        <span className="nm-loader-route">A little patience is part of the path.</span>
-      </div>
-      <div className="nm-loader-dots" aria-hidden="true">
-        <span /><span /><span />
+      <div className="nm-night-copy">
+        <strong key={step} className="nm-night-message">{messages[step % messages.length]}</strong>
+        <span className="nm-night-bar" aria-hidden="true"><i /></span>
       </div>
       <span className="sr-only">Loading…</span>
     </div>,
