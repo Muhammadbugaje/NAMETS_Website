@@ -2186,15 +2186,19 @@ PACE_DAYS = {'beginner': 14, 'intermediate': 7, 'experienced': 3}
 def _plan_dict(plan):
     done = plan.completed_set()
     total = plan.total_verses
-    next_ayah = next((n for n in range(1, total + 1) if n not in done), None)
+    start = max(1, getattr(plan, 'start_ayah', 1) or 1)
+    end = max(start, start + total - 1)
+    next_ayah = next((n for n in range(start, end + 1) if n not in done), None)
     today_range = None
     if next_ayah is not None:
-        today_range = [next_ayah, min(total, next_ayah + plan.chunk_size - 1)]
+        today_range = [next_ayah, min(end, next_ayah + plan.chunk_size - 1)]
     return {
         'id': plan.pk,
         'surah': plan.surah_number,
         'surah_name': plan.surah_name,
         'pace': plan.pace,
+        'start_ayah': start,
+        'end_ayah': end,
         'total_verses': total,
         'chunk_size': plan.chunk_size,
         'total_days': plan.total_days,
@@ -2232,7 +2236,18 @@ def memorize_plan_create(request):
     except (TypeError, ValueError):
         days = PACE_DAYS[pace]
     days = max(1, min(60, days))
-    total = surah.verses_count
+    verses_count = max(1, int(surah.verses_count or 1))
+    try:
+        start_ayah = int(payload.get('start_ayah') or 1)
+    except (TypeError, ValueError):
+        start_ayah = 1
+    try:
+        end_ayah = int(payload.get('end_ayah') or verses_count)
+    except (TypeError, ValueError):
+        end_ayah = verses_count
+    start_ayah = max(1, min(start_ayah, verses_count))
+    end_ayah = max(start_ayah, min(end_ayah, verses_count))
+    total = end_ayah - start_ayah + 1
     chunk = max(1, _math.ceil(total / days)) if total else 1
     remind = str(payload.get('remind_time') or '').strip()[:5]
     if remind and (len(remind) != 5 or remind[2] != ':' or not remind.replace(':', '').isdigit()):
@@ -2242,8 +2257,8 @@ def memorize_plan_create(request):
     plan = MemorizationPlan.objects.create(
         user=request.user, surah_number=surah_number,
         surah_name=surah.name_translit or surah.name_en or f'Surah {surah_number}',
-        pace=pace, total_verses=total, chunk_size=chunk, total_days=days,
-        remind_time=remind)
+        pace=pace, start_ayah=start_ayah, total_verses=total,
+        chunk_size=chunk, total_days=days, remind_time=remind)
     return _plan_dict(plan)
 
 
@@ -2267,8 +2282,10 @@ def memorize_plan_progress(request, plan_id: int):
         hi = int(payload.get('to') or 0)
     except (TypeError, ValueError):
         return {'error': 'invalid_range'}
-    lo = max(1, min(lo, plan.total_verses))
-    hi = max(lo, min(hi, plan.total_verses))
+    start = max(1, getattr(plan, 'start_ayah', 1) or 1)
+    end = max(start, start + plan.total_verses - 1)
+    lo = max(start, min(lo, end))
+    hi = max(lo, min(hi, end))
     before = plan.completed_set()
     ranges = [list(r) for r in (plan.completed_ranges or [])]
     ranges.append([lo, hi])

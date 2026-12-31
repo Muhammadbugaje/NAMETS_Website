@@ -18,6 +18,7 @@ import NotificationBell from './NotificationBell'
 import GuideDock from './GuideDock'
 import PrayerBar from './PrayerBar'
 import TopLoader from './TopLoader'
+import NametsWordmark from './NametsWordmark'
 
 type ProfileMini = WorkspaceProfile
 
@@ -757,10 +758,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
               <img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark" alt="" />
             </span>
-            <span className="topbar-brand-text">
-              <strong>NAMETS</strong>
-              <small>Ahmadu Bello University</small>
-            </span>
+            <NametsWordmark className="topbar-brand-wordmark" />
           </Link>
 
           <nav className="topbar-nav" aria-label="Main navigation">
@@ -819,7 +817,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <div className="drawer-header">
           <span className="logo">
             <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
-            <span className="drawer-brand-text">NAMETS</span>
+            <NametsWordmark className="drawer-brand-wordmark" />
           </span>
           <span className="drawer-header-actions">
             <span className="drawer-theme-mini" title="Light / dark theme"><ThemeToggle /></span>

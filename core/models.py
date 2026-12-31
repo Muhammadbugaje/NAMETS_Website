@@ -145,6 +145,21 @@ class SiteSettings(models.Model):
         help_text='Cube spins the NAMETS emblem in 3D; sweep glides an emerald/gold light band across the wordmark.')
     loader_speed = models.PositiveSmallIntegerField(
         default=100, help_text='Animation speed in percent (50 slow to 200 fast).')
+    loader_adaptive = models.BooleanField(
+        default=True,
+        help_text='Adapt loader timing to measured network latency (slower on slow networks, faster on fast ones).')
+    loader_fast_ms = models.PositiveIntegerField(
+        default=150,
+        help_text='Latency at or below this value (milliseconds) counts as a fast network.')
+    loader_slow_ms = models.PositiveIntegerField(
+        default=600,
+        help_text='Latency at or above this value (milliseconds) counts as a slow network.')
+    loader_fast_seconds = models.FloatField(
+        default=2.2,
+        help_text='Loader hold at 100% speed on a fast network (seconds).')
+    loader_slow_seconds = models.FloatField(
+        default=3.8,
+        help_text='Loader hold at 100% speed on a slow network (seconds).')
 
     # ============ BROWSER NOTIFICATIONS ============
     browser_notifications_enabled = models.BooleanField(

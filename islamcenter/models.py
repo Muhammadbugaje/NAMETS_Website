@@ -1319,6 +1319,7 @@ class MemorizationPlan(models.Model):
     surah_number = models.PositiveSmallIntegerField()
     surah_name = models.CharField(max_length=120, blank=True)
     pace = models.CharField(max_length=16, choices=PACE_CHOICES, default=PACE_INTERMEDIATE)
+    start_ayah = models.PositiveSmallIntegerField(default=1)
     total_verses = models.PositiveIntegerField()
     chunk_size = models.PositiveIntegerField(default=5)
     total_days = models.PositiveIntegerField(default=7)
@@ -1335,10 +1336,16 @@ class MemorizationPlan(models.Model):
     def __str__(self):
         return f'{self.user} · Surah {self.surah_number} ({self.pace})'
 
+    @property
+    def end_ayah(self):
+        return max(self.start_ayah or 1, (self.start_ayah or 1) + (self.total_verses or 1) - 1)
+
     def completed_set(self):
+        start = max(1, self.start_ayah or 1)
+        end = self.end_ayah
         done = set()
         for lo, hi in self.completed_ranges or []:
-            done.update(range(max(1, lo), min(hi, self.total_verses) + 1))
+            done.update(range(max(start, lo), min(hi, end) + 1))
         return done
 
 

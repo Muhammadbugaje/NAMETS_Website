@@ -2396,10 +2396,15 @@
           '<div class="xw-field"><label>Homepage loader</label><select class="xw-select" data-site-field="loader_style">' +
           optionRows([['cube', 'Spinning NAMETS cube'], ['sweep', 'Gradient sweep']], s.loader_style) + '</select></div>' +
           field('loader_speed', 'Loader speed (%)', s.loader_speed, 'number', 'min="50" max="200" step="10"') +
+          field('loader_fast_ms', 'Fast network threshold (ms)', s.loader_fast_ms, 'number', 'min="20" max="5000" step="10"') +
+          field('loader_slow_ms', 'Slow network threshold (ms)', s.loader_slow_ms, 'number', 'min="60" max="10000" step="10"') +
+          field('loader_fast_seconds', 'Fast network hold (s)', s.loader_fast_seconds, 'number', 'min="0.9" max="6" step="0.1"') +
+          field('loader_slow_seconds', 'Slow network hold (s)', s.loader_slow_seconds, 'number', 'min="0.9" max="6" step="0.1"') +
           field('print_motto', 'Print motto', s.print_motto) +
           field('print_footer', 'Print footer', s.print_footer) +
           '</div><div class="xw-stack" style="margin-top:14px">' +
           switchRow('loader_enabled', 'Homepage load animation', 'Show the branded cube or sweep on homepage load/refresh.', s.loader_enabled) +
+          switchRow('loader_adaptive', 'Network-adaptive timing', 'Slow networks stretch the loader; fast networks shorten it.', s.loader_adaptive) +
           switchRow('membership_applications_open', 'Membership applications', 'Accept new member applications.', s.membership_applications_open) +
           switchRow('tutor_applications_open', 'Tutor applications', 'Let students apply to tutor.', s.tutor_applications_open) +
           switchRow('islamiyya_registration_open', 'Islamiyya registration', 'Open the Islamiyya intake.', s.islamiyya_registration_open) +

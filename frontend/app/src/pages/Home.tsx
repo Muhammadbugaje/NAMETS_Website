@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome } from '../lib/api'
+import { HeroSlide, HomeGalleryImage, HomePayload, MosqueBrief, PublishedCertificate, apiBlob, apiHome } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { apiIslam } from '../lib/islam'
 import IslamBand from '../components/IslamBand'
@@ -9,7 +9,7 @@ import { HomeBootLoader } from '../components/NametsLoader'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
-import { LoaderConfig, loaderConfig, prefersReducedMotion } from '../lib/config'
+import { LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
 
 /** Module-scoped so in-app navigation back to Home never replays the boot
  *  animation — it is a first visit / full refresh moment only. */
@@ -685,12 +685,43 @@ function HeroSlideMedia({ slide, active, loadSlide, highPriority }: {
   )
 }
 
+function heroImageUrl(slide: HeroSlide | undefined, isMobile: boolean): string {
+  if (!slide) return ''
+  if (isMobile && slide.mobile_image) return slide.mobile_image
+  return slide.desktop_image || slide.mobile_image || ''
+}
+
+/** Resolve only once the browser has fetched AND decoded the image, so a
+ *  slide is never switched in while its picture is still blank/partial. */
+function preloadHeroImage(url: string): Promise<boolean> {
+  if (!url) return Promise.resolve(true)
+  return new Promise((resolve) => {
+    const img = new Image()
+    let done = false
+    const finish = (ok: boolean) => { if (!done) { done = true; resolve(ok) } }
+    img.onload = () => {
+      if (typeof img.decode === 'function') {
+        img.decode().then(() => finish(true)).catch(() => finish(true))
+      } else finish(true)
+    }
+    img.onerror = () => finish(false)
+    img.src = url
+  })
+}
+
 export default function Home() {
   const { t } = useI18n()
   const { data, error, loading } = useCachedData<HomePayload>('home', apiHome)
   const [heroIdx, setHeroIdx] = useState(0)
   const [heroPaused, setHeroPaused] = useState(false)
-  const [preloadNext, setPreloadNext] = useState(false)
+  const [heroPrev, setHeroPrev] = useState<number | null>(null)
+  const [heroPending, setHeroPending] = useState<number | null>(null)
+  const [heroReady, setHeroReady] = useState<Record<number, boolean>>({ 0: true })
+  const heroIdxRef = useRef(0)
+  heroIdxRef.current = heroIdx
+  const heroReqRef = useRef(0)
+  const heroSlides = data?.hero_slides ?? []
+  const heroCount = heroSlides.length
 
   /* Branded boot loader: runs once per full page load when enabled in Site
      Settings. It holds for a short, speed-scaled branded beat (or until the
@@ -700,6 +731,10 @@ export default function Home() {
   const [bootLeaving, setBootLeaving] = useState(false)
   const [bootMinElapsed, setBootMinElapsed] = useState(false)
   const [bootCfg, setBootCfg] = useState<LoaderConfig>(() => loaderConfig())
+  const [bootLatency, setBootLatency] = useState<number | null>(null)
+  const bootTiming = loaderTiming(bootCfg, bootLatency)
+  const bootHoldMs = bootTiming.holdMs
+  const bootExitMs = bootTiming.exitMs
 
   useEffect(() => {
     if (bootStarted.current) return
@@ -710,6 +745,15 @@ export default function Home() {
     if (!cfg.enabled || prefersReducedMotion()) return
     setBootCfg(cfg)
     setBootOn(true)
+    if (cfg.adaptive) {
+      // Measure real round-trip latency once; the timing interpolation is
+      // smooth, so a later resolution gently re-times the hold/exit.
+      let alive = true
+      probeNetworkLatency(900).then((ms) => {
+        if (alive && ms != null) setBootLatency(ms)
+      }).catch(() => { /* keep baseline timing */ })
+      return () => { alive = false }
+    }
   }, [])
 
   useEffect(() => {
@@ -725,58 +769,121 @@ export default function Home() {
 
   useEffect(() => {
     if (!bootOn) return
-    // ~3.0s at 100% speed lets the cinematic build, stretch and contraction
-    // play out before the iris opens into the homepage (speed-scaled).
-    const hold = Math.max(900, Math.min(6000, Math.round(2980 * (100 / bootCfg.speed))))
-    const t = window.setTimeout(() => setBootMinElapsed(true), hold)
+    // Network-adaptive hold (exact legacy 2.98s formula at neutral/disabled):
+    // lets the cinematic build, stretch and contraction play out before the
+    // iris opens into the homepage.
+    const t = window.setTimeout(() => setBootMinElapsed(true), bootHoldMs)
     return () => window.clearTimeout(t)
-  }, [bootOn, bootCfg.speed])
+  }, [bootOn, bootHoldMs])
 
   useEffect(() => {
     if (!bootOn || !bootMinElapsed) return
     if (loading && !error && !data) return
-    const exit = Math.max(460, Math.round(940 * (100 / bootCfg.speed)))
     const t1 = window.setTimeout(() => setBootLeaving(true), 80)
-    const t2 = window.setTimeout(() => setBootOn(false), 80 + exit)
+    const t2 = window.setTimeout(() => setBootOn(false), 80 + bootExitMs)
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
-  }, [bootOn, bootMinElapsed, loading, error, data, bootCfg.speed])
+  }, [bootOn, bootMinElapsed, loading, error, data, bootExitMs])
 
   useEffect(() => {
     if (!bootOn) return
     // Hard ceiling: never leave the visitor behind a loading curtain.
-    const hold = Math.max(900, Math.min(6000, Math.round(2980 * (100 / bootCfg.speed))))
-    const exit = Math.max(460, Math.round(940 * (100 / bootCfg.speed)))
-    const t1 = window.setTimeout(() => setBootLeaving(true), hold + 2600)
-    const t2 = window.setTimeout(() => setBootOn(false), hold + 2600 + exit)
+    const t1 = window.setTimeout(() => setBootLeaving(true), bootHoldMs + 2600)
+    const t2 = window.setTimeout(() => setBootOn(false), bootHoldMs + 2600 + bootExitMs)
     return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
-  }, [bootOn, bootCfg.speed])
+  }, [bootOn, bootHoldMs, bootExitMs])
+
+  // Warm the landing art (first two hero images) while the loader is still
+  // playing so the hero is ready the instant the iris opens.
+  useEffect(() => {
+    if (!bootOn || !heroSlides.length) return
+    const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false
+    heroSlides.slice(0, 2).forEach((slide) => {
+      const url = heroImageUrl(slide, isMobile)
+      if (!url) return
+      const img = new Image()
+      img.decoding = 'async'
+      img.src = url
+      if (typeof img.decode === 'function') img.decode().catch(() => { /* cached anyway */ })
+    })
+  }, [bootOn, data])
   const galleryGroups = useMemo(() => buildGalleryGroups(data), [data])
   const patrons = useMemo(() => {
     if (data?.featured_patrons?.length) return data.featured_patrons.slice(0, 3)
     return data?.featured_patron ? [data.featured_patron] : []
   }, [data])
 
+  /* Switch slides with a variety of smooth, image-first transitions. */
+  function switchHero(target: number) {
+    if (target === heroIdx || target < 0 || target >= heroCount) return
+    setHeroPrev(heroIdx)
+    setHeroPending(null)
+    setHeroIdx(target)
+  }
+  function requestHero(target: number) {
+    if (target === heroIdx || target < 0 || target >= heroCount) return
+    const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false
+    if (heroReady[target]) { switchHero(target); return }
+    const token = ++heroReqRef.current
+    setHeroPending(target)
+    preloadHeroImage(heroImageUrl(heroSlides[target], isMobile)).then(() => {
+      if (heroReqRef.current !== token) return
+      setHeroReady((m) => (m[target] ? m : { ...m, [target]: true }))
+      setHeroPrev(heroIdxRef.current)
+      setHeroPending(null)
+      setHeroIdx(target)
+    })
+  }
+
+  // Preload the upcoming slide immediately (decode before it's shown).
   useEffect(() => {
-    const n = data?.hero_slides?.length ?? 0
-    if (n < 2 || heroPaused) return
+    if (heroCount < 2) return
+    const next = (heroIdx + 1) % heroCount
+    if (heroReady[next]) return
+    const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false
+    let alive = true
+    preloadHeroImage(heroImageUrl(heroSlides[next], isMobile)).then(() => {
+      if (alive) setHeroReady((m) => (m[next] ? m : { ...m, [next]: true }))
+    })
+    return () => { alive = false }
+  }, [heroIdx, heroCount, data, heroReady])
+
+  useEffect(() => {
+    if (heroCount < 2 || heroPaused) return
     // Respect users who prefer reduced motion: no auto-advance.
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    const t = setInterval(() => setHeroIdx((i) => (i + 1) % n), 6000)
+    const t = window.setInterval(() => {
+      const current = heroIdxRef.current
+      const next = (current + 1) % heroCount
+      if (heroReady[next]) {
+        setHeroPrev(current)
+        setHeroIdx(next)
+        return
+      }
+      const isMobile = window.matchMedia?.('(max-width: 767px)').matches ?? false
+      const token = ++heroReqRef.current
+      preloadHeroImage(heroImageUrl(heroSlides[next], isMobile)).then(() => {
+        if (heroReqRef.current !== token) return
+        setHeroReady((m) => (m[next] ? m : { ...m, [next]: true }))
+        if (heroIdxRef.current !== current) return
+        setHeroPrev(current)
+        setHeroPending(null)
+        setHeroIdx(next)
+      })
+    }, 6000)
     return () => clearInterval(t)
-  }, [data?.hero_slides?.length, heroPaused])
+  }, [heroIdx, heroCount, heroPaused, heroReady, data])
 
-  // Only the active slide downloads for the first paint. Queue the next
-  // slide shortly after so the carousel stays seamless without blocking LCP.
+  // Let the previous slide linger underneath only for the transition window.
   useEffect(() => {
-    if (!data?.hero_slides?.length) return
-    setPreloadNext(false)
-    const t = window.setTimeout(() => setPreloadNext(true), 1200)
+    if (heroPrev == null) return
+    const t = window.setTimeout(() => setHeroPrev(null), 1500)
     return () => window.clearTimeout(t)
-  }, [data?.hero_slides?.length, heroIdx])
+  }, [heroPrev, heroIdx])
 
   return (
     <>
-      <HomeBootLoader show={bootOn} leaving={bootLeaving} style={bootCfg.style} speed={bootCfg.speed} />
+      <HomeBootLoader show={bootOn} leaving={bootLeaving} style={bootCfg.style} speed={bootCfg.speed}
+                      timeFactor={bootTiming.timeFactor} />
       {data?.hero_slides?.length ? (
         <section className="hero-carousel" id="heroCarousel" aria-roledescription="carousel"
                  aria-label="Featured highlights"
@@ -786,9 +893,11 @@ export default function Home() {
             <img className="hero-crest-img" src="/static/images/logo/namets-watermark.svg" alt="" aria-hidden="true" />
             {data.hero_slides.map((slide, idx) => {
               const nextIdx = (heroIdx + 1) % data.hero_slides!.length
-              const loadSlide = idx === 0 || idx === heroIdx || (preloadNext && idx === nextIdx)
+              const loadSlide = idx === 0 || idx === heroIdx || idx === heroPrev
+                || idx === heroPending || idx === nextIdx
               return (
-            <div key={slide.id} className={`hero-slide ${idx === heroIdx ? 'active' : ''}`}>
+            <div key={slide.id}
+                 className={`hero-slide hero-tx-${idx % 4}${idx === heroIdx ? ' active' : ''}${idx === heroPrev ? ' is-prev' : ''}`}>
               <HeroSlideMedia slide={slide} active={idx === heroIdx} loadSlide={loadSlide}
                               highPriority={idx === heroIdx} />
               <div className="hero-overlay"></div>
@@ -822,7 +931,7 @@ export default function Home() {
                 <button key={slide.id} className={`hero-dot ${idx === heroIdx ? 'active' : ''}`}
                         aria-label={`Show slide ${idx + 1} of ${data.hero_slides.length}`}
                         aria-current={idx === heroIdx ? 'true' : undefined}
-                        onClick={() => setHeroIdx(idx)} />
+                        onClick={() => requestHero(idx)} />
               ))}
             </div>
           </div>

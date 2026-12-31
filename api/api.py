@@ -6018,6 +6018,8 @@ SITE_SETTING_FIELDS = (
     'watermark_opacity', 'print_motto', 'print_footer',
     'hero_style', 'hero_glass_headline', 'hero_glass_text',
     'loader_enabled', 'loader_style', 'loader_speed',
+    'loader_adaptive', 'loader_fast_ms', 'loader_slow_ms',
+    'loader_fast_seconds', 'loader_slow_seconds',
 )
 
 
@@ -6047,7 +6049,7 @@ def admin_site_settings_save(request):
         'islamic_pattern', 'show_bismillah', 'tutor_applications_open',
         'membership_applications_open', 'islamiyya_registration_open',
         'tutor_evaluations_open', 'watermark_enabled',
-        'browser_notifications_enabled', 'loader_enabled',
+        'browser_notifications_enabled', 'loader_enabled', 'loader_adaptive',
     }
     for field in SITE_SETTING_FIELDS:
         if field not in data:
@@ -6085,8 +6087,28 @@ def admin_site_settings_save(request):
                 st.loader_speed = max(50, min(200, int(value or 100)))
             except (TypeError, ValueError):
                 pass
+        elif field == 'loader_fast_ms':
+            try:
+                st.loader_fast_ms = max(20, min(5000, int(value or 150)))
+            except (TypeError, ValueError):
+                pass
+        elif field == 'loader_slow_ms':
+            try:
+                st.loader_slow_ms = max(60, min(10000, int(value or 600)))
+            except (TypeError, ValueError):
+                pass
+        elif field in ('loader_fast_seconds', 'loader_slow_seconds'):
+            try:
+                setattr(st, field, max(0.9, min(6.0, round(float(value), 2))))
+            except (TypeError, ValueError):
+                pass
         elif isinstance(value, str):
             setattr(st, field, value.strip()[:600])
+    try:
+        if st.loader_slow_ms <= st.loader_fast_ms + 40:
+            st.loader_slow_ms = min(10000, st.loader_fast_ms + 200)
+    except Exception:
+        pass
     if not st.pk:
         st.save()
     else:

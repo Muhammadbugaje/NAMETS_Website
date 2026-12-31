@@ -130,17 +130,17 @@ function buildVtStylesheet(
   ${ringOpacityFrames}
 }
 @keyframes nmVtToggleOld_${id} {
-  0% { opacity: 1; transform: rotate(0deg) scale(1); }
-  30% { opacity: .55; transform: rotate(-70deg) scale(.52); }
-  62% { opacity: 0; transform: rotate(-110deg) scale(.3); }
-  100% { opacity: 0; transform: rotate(-110deg) scale(.3); }
+  0% { opacity: 1; transform: rotate(0deg); }
+  34% { opacity: .5; transform: rotate(-68deg); }
+  66% { opacity: 0; transform: rotate(-108deg); }
+  100% { opacity: 0; transform: rotate(-108deg); }
 }
 @keyframes nmVtToggleNew_${id} {
-  0% { opacity: 0; transform: rotate(80deg) scale(.45); }
-  34% { opacity: .7; transform: rotate(30deg) scale(.85); }
-  66% { opacity: 1; transform: rotate(-6deg) scale(1.14); filter: drop-shadow(0 0 12px rgba(200,169,81,.85)); }
-  84% { transform: rotate(2deg) scale(.97); filter: drop-shadow(0 0 6px rgba(200,169,81,.4)); }
-  100% { opacity: 1; transform: rotate(0deg) scale(1); filter: drop-shadow(0 0 0 rgba(200,169,81,0)); }
+  0% { opacity: 0; transform: rotate(84deg); }
+  40% { opacity: .72; transform: rotate(26deg); }
+  72% { opacity: 1; transform: rotate(-5deg); }
+  88% { transform: rotate(2deg); }
+  100% { opacity: 1; transform: rotate(0deg); }
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -153,7 +153,12 @@ function buildVtStylesheet(
   animation: nmVtWaveClip_${id} ${duration}ms linear both !important;
   will-change: clip-path;
 }
-::view-transition-group(nm-theme-toggle) { z-index: 2147483002; }
+::view-transition-group(nm-theme-toggle) {
+  z-index: 2147483002;
+  /* The button keeps the same rect in both themes, so the group's default
+     move/size interpolation is a no-op; only the glyph keyframes run. */
+  animation-duration: 0ms !important;
+}
 ::view-transition-image-pair(nm-theme-toggle) { isolation: auto; }
 ::view-transition-old(nm-theme-toggle),
 ::view-transition-new(nm-theme-toggle) {

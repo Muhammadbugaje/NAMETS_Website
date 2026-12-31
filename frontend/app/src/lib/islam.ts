@@ -405,6 +405,8 @@ export interface MemorizationPlan {
   surah: number
   surah_name: string
   pace: 'beginner' | 'intermediate' | 'experienced'
+  start_ayah?: number
+  end_ayah?: number
   total_verses: number
   chunk_size: number
   total_days: number
@@ -585,7 +587,7 @@ export const apiIslam = {
     get<{ results: { medium: string; key: string; position: Record<string, unknown>; updated_at: string }[] }>(
       `/islam/playback/recent?medium=${encodeURIComponent(medium)}&limit=${limit}`, true),
   memorizePlans: () => get<{ results: MemorizationPlan[] }>('/islam/memorize/plans', true),
-  createMemorizationPlan: (body: { surah: number; pace?: string; days?: number; remind_time?: string }) =>
+  createMemorizationPlan: (body: { surah: number; pace?: string; days?: number; remind_time?: string; start_ayah?: number; end_ayah?: number }) =>
     post<MemorizationPlan>('/islam/memorize/plans', body),
   updateMemorizationProgress: (id: number, from: number, to: number) =>
     post<MemorizationPlan & { awarded_xp: number; added_ayahs: number }>(

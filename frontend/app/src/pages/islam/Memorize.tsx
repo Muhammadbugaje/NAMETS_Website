@@ -69,6 +69,8 @@ export default function MemorizePage() {
   }, [reciter])
 
   const plan = plansQuery.data?.results?.find((p) => p.surah === number && p.is_active)
+  const hiddenBismillah = number === 1
+  const displayAyahNumber = (n: number) => (hiddenBismillah ? Math.max(1, n - 1) : n)
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [playing, setPlaying] = useState<number | null>(null)
   const [wordIdx, setWordIdx] = useState(-1)
@@ -91,6 +93,8 @@ export default function MemorizePage() {
     || applied.wordRepeat !== wordRepeat || applied.repeat !== repeat || applied.reciter !== reciter
   const wordRef = useRef<{ words: string[]; weights: number[]; total: number; idx: number; repsLeft: number; starts: number[]; ends: number[] } | null>(null)
   const [layout, setLayout] = useState<'cards' | 'book'>('cards')
+  const [immersive, setImmersive] = useState<boolean>(() =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('quran-immersive'))
   const [doneMsg, setDoneMsg] = useState('')
   const [justBanked, setJustBanked] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
@@ -117,6 +121,7 @@ export default function MemorizePage() {
     window.clearInterval(timerRef.current)
     window.clearTimeout(celebrateTimer.current)
     audioRef.current?.pause()
+    document.documentElement.classList.remove('quran-immersive')
   }, [])
 
   function wordsOf(a: any): string[] {
@@ -550,7 +555,7 @@ export default function MemorizePage() {
     if (cur) {
       stopAudio()
       window.setTimeout(() => playAyah(cur), 60)
-      setAppliedMsg(`Updated ✓ — restarting ayah ${cur.number} with the new settings.`)
+      setAppliedMsg(`Updated ✓ — restarting ayah ${displayAyahNumber(cur.number)} with the new settings.`)
     } else {
       setAppliedMsg('Updated ✓ — your new settings apply from the next ayah you play.')
     }
@@ -596,17 +601,39 @@ export default function MemorizePage() {
 
   function toggleImmersive() {
     if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return }
-    if (document.documentElement.classList.contains('quran-immersive')) {
+    if (immersive) {
       document.documentElement.classList.remove('quran-immersive')
+      setImmersive(false)
       return
+    }
+    const enter = () => {
+      document.documentElement.classList.add('quran-immersive')
+      setImmersive(true)
     }
     const el = wrapRef.current
     if (el?.requestFullscreen) {
-      el.requestFullscreen().catch(() => document.documentElement.classList.add('quran-immersive'))
+      // Some browsers resolve requestFullscreen without firing the event
+      // after a gesture; enter() is idempotent so calling it here is safe.
+      el.requestFullscreen().then(enter).catch(enter)
     } else {
-      document.documentElement.classList.add('quran-immersive')
+      enter()
     }
   }
+
+  useEffect(() => {
+    const onFs = () => {
+      if (document.fullscreenElement) {
+        document.documentElement.classList.add('quran-immersive')
+        setImmersive(true)
+      } else {
+        // Native fullscreen was dismissed (Esc / system back): mirror it.
+        document.documentElement.classList.remove('quran-immersive')
+        setImmersive(false)
+      }
+    }
+    document.addEventListener('fullscreenchange', onFs)
+    return () => document.removeEventListener('fullscreenchange', onFs)
+  }, [])
 
   if (!user) {
     return (
@@ -645,6 +672,11 @@ export default function MemorizePage() {
 
   return (
     <div className="islam-fade memorize-wrap" ref={wrapRef}>
+      {immersive && (
+        <button type="button" className="quran-immersive-exit" onClick={toggleImmersive} aria-label="Exit focus mode">
+          <Icon name="close" size={16} /><span>Exit focus</span>
+        </button>
+      )}
       <header style={{ marginBottom: 16 }}>
         <span className="islam-hero-kicker">Memorization · {plan.pace} pace · ~{plan.chunk_size} ayahs a day</span>
         <h2 style={{ margin: '6px 0 4px', fontSize: 26 }}>
@@ -652,7 +684,7 @@ export default function MemorizePage() {
         </h2>
         {plan.today_range ? (
           <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>
-            Today: ayahs {plan.today_range[0]}–{plan.today_range[1]}. Listen word by word, repeat aloud, then tick each ayah.
+            Today: ayahs {displayAyahNumber(plan.today_range[0])}–{displayAyahNumber(plan.today_range[1])}. Listen word by word, repeat aloud, then tick each ayah.
           </p>
         ) : (
           <p className="muted" style={{ margin: 0, fontSize: 13.5 }}>Plan complete — Masha Allah! Review any ayah, or start another surah.</p>
@@ -789,7 +821,7 @@ export default function MemorizePage() {
                   <span key={i} className={`mem-word${playing === a.number && wordIdx === i ? ' is-on' : ''}`}>{w} </span>
                 ))}
                 <button type="button" className="quran-ayah-end" onClick={() => playAyah(a)}
-                        aria-label={`Play ayah ${a.number}`}>۝ {a.number}</button>{' '}
+                        aria-label={`Play ayah ${displayAyahNumber(a.number)}`}>۝ {displayAyahNumber(a.number)}</button>{' '}
               </span>
             ))}
           </p>
@@ -797,11 +829,11 @@ export default function MemorizePage() {
             <div className="mem-card-actions">
               <button type="button" className="mem-act mem-act-recite" onClick={() => startRecitation(playingAyah)}>
                 <span className="mem-act-icon gold" aria-hidden="true"><MicGlyph /></span>
-                <span>Recite ayah {playingAyah.number}</span>
+                <span>Recite ayah {displayAyahNumber(playingAyah.number)}</span>
               </button>
               <label className={`mem-act mem-act-check${checked.has(playingAyah.number) ? ' on' : ''}`}>
                 <input type="checkbox" checked={checked.has(playingAyah.number)}
-                       onChange={() => toggleChecked(playingAyah.number)} aria-label={`Mark ayah ${playingAyah.number} as recited`} />
+                       onChange={() => toggleChecked(playingAyah.number)} aria-label={`Mark ayah ${displayAyahNumber(playingAyah.number)} as recited`} />
                 <span className="mem-check-box" aria-hidden="true">{checked.has(playingAyah.number) && <CheckGlyph />}</span>
                 <span>I can recite this</span>
               </label>
@@ -813,9 +845,9 @@ export default function MemorizePage() {
           {chunkAyahs.map((a: any) => (
             <article key={a.number} className={`quran-ayah${playing === a.number ? ' is-playing' : ''}`}>
               <div className="quran-ayah-top">
-                <span className="quran-ayah-num"><b>{a.number}</b></span>
+                <span className="quran-ayah-num"><b>{displayAyahNumber(a.number)}</b></span>
                 <span className={`mem-card-status${checked.has(a.number) ? ' done' : ''}${activeRecAyah === a.number ? ' listening' : ''}`}>
-                  {activeRecAyah === a.number ? '● Listening…' : checked.has(a.number) ? '✓ Recited' : 'Ayah ' + a.number}
+                  {activeRecAyah === a.number ? '● Listening…' : checked.has(a.number) ? '✓ Recited' : 'Ayah ' + displayAyahNumber(a.number)}
                 </span>
               </div>
               <div className="mem-words" dir="rtl">
@@ -860,21 +892,21 @@ export default function MemorizePage() {
                 <button type="button"
                         className={`mem-act mem-act-play${playing === a.number ? ' is-playing' : ''}`}
                         onClick={() => playAyah(a)}
-                        aria-label={playing === a.number ? 'Stop recitation' : `Listen to ayah ${a.number}`}>
+                        aria-label={playing === a.number ? 'Stop recitation' : `Listen to ayah ${displayAyahNumber(a.number)}`}>
                   <span className="mem-act-icon" aria-hidden="true">{playing === a.number ? <PauseGlyph /> : <PlayGlyph />}</span>
                   <span>{playing === a.number ? 'Pause' : 'Listen'}</span>
                 </button>
                 <button type="button"
                         className={`mem-act mem-act-recite${activeRecAyah === a.number ? ' is-recording' : ''}`}
                         onClick={() => startRecitation(a)}
-                        aria-label={`Recite ayah ${a.number} aloud for checking`}
+                        aria-label={`Recite ayah ${displayAyahNumber(a.number)} aloud for checking`}
                         title="Recite aloud — checked in your browser (audio never leaves your device)">
                   <span className="mem-act-icon gold" aria-hidden="true"><MicGlyph /></span>
                   <span>{activeRecAyah === a.number ? 'Listening…' : 'Recite'}</span>
                 </button>
                 <label className={`mem-act mem-act-check${checked.has(a.number) ? ' on' : ''}`}>
                   <input type="checkbox" checked={checked.has(a.number)}
-                         onChange={() => toggleChecked(a.number)} aria-label={`Mark ayah ${a.number} as recited`} />
+                         onChange={() => toggleChecked(a.number)} aria-label={`Mark ayah ${displayAyahNumber(a.number)} as recited`} />
                   <span className="mem-check-box" aria-hidden="true">{checked.has(a.number) && <CheckGlyph />}</span>
                   <span>I can recite this</span>
                 </label>
@@ -906,7 +938,7 @@ export default function MemorizePage() {
           </button>
           <button type="button" disabled={playingIdx >= chunkAyahs.length - 1} onClick={() => stepAyah(1)} aria-label="Next ayah"><StepGlyph dir="next" /></button>
           <span className="mem-tray-label">
-            Surah {number} · Ayah {playingAyah.number} · {playingReciterName} ·{' '}
+            Surah {number} · Ayah {displayAyahNumber(playingAyah.number)} · {playingReciterName} ·{' '}
             {applied.mode === 'word' ? 'Word by word' : 'Whole ayah'}
             {applied.mode === 'word' && wordIdx >= 0 ? ` · word ${wordIdx + 1}/${wordsOf(playingAyah).length}` : ''}
             {audioError ? ` · ⚠ ${audioError}` : ''}

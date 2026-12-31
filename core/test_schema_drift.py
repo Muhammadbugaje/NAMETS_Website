@@ -20,6 +20,8 @@ class RestoredSchemaTests(TestCase):
         'show_bismillah', 'hero_style', 'hero_glass_headline',
         'hero_glass_text', 'hero_image_a', 'hero_image_b',
         'loader_enabled', 'loader_style', 'loader_speed',
+        'loader_adaptive', 'loader_fast_ms', 'loader_slow_ms',
+        'loader_fast_seconds', 'loader_slow_seconds',
     )
 
     def test_user_has_live_db_columns(self):

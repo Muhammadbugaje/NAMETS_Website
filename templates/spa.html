@@ -11,8 +11,154 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+    <link rel="preload" as="image" href="{% static 'images/logo/namets-mark.svg' %}" />
+    <link rel="preload" as="image" href="{% static 'images/logo/namets-mark-light.svg' %}" />
+    <link rel="preload" as="image" href="{% static 'images/logo/namets-watermark.svg' %}" />
+    <link rel="preload" as="image" href="{% static 'images/logo/app-icon.svg' %}" />
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap&family=Cormorant+Garamond:ital,wght@0,400..700;1,400..600" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Merriweather:wght@400;700&family=Amiri:wght@400;700&family=Amiri+Quran&display=swap&family=Cormorant+Garamond:ital,wght@0,400..700;1,400..600"></noscript>
+    <script>
+      window.NAMETS_CONFIG = {
+        supabaseUrl: "{{ supabase_url|escapejs }}",
+        supabaseAnonKey: "{{ supabase_anon_key|escapejs }}",
+        publicOrigin: "{{ public_origin|escapejs }}",
+        loader: {{ spa_loader_json|default:"{}"|safe }}
+      };
+    </script>
+    <style id="nm-boot-critical">
+      /* First-paint boot sky: black + gold, Arabic names of Allah. Rendered
+         inline before any external CSS/JS so there is never a white flash or
+         a peek of landing content before the loader takes over. */
+      html.nm-booting, html.nm-booting body { background: #050a08 !important; }
+      html.nm-booting #root { visibility: hidden; }
+      html.nm-boot-ready #root { visibility: visible; }
+      #nm-boot-preview {
+        display: none; position: fixed; inset: 0; z-index: 10070;
+        overflow: hidden; color: #f2e4bb; text-align: center;
+        background:
+          radial-gradient(720px 520px at 50% 44%, rgba(35, 74, 55, .55) 0%, transparent 62%),
+          radial-gradient(980px 700px at 12% 8%, rgba(200, 169, 81, .16) 0%, transparent 60%),
+          radial-gradient(820px 620px at 92% 96%, rgba(200, 169, 81, .12) 0%, transparent 58%),
+          linear-gradient(158deg, #0a1511 0%, #050b08 48%, #020504 100%);
+        font-family: 'Amiri', 'Geeza Pro', 'Traditional Arabic', 'Segoe UI', serif;
+        -webkit-user-select: none; user-select: none;
+      }
+      html.nm-booting #nm-boot-preview { display: block; }
+      html.nm-boot-handoff #nm-boot-preview {
+        display: block !important; z-index: 10090; pointer-events: none; opacity: 0;
+        transition: opacity .5s ease;
+      }
+      #nm-boot-preview::before {
+        content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .45;
+        background-image: radial-gradient(rgba(200, 169, 81, .26) 1px, transparent 1px);
+        background-size: 26px 26px;
+        -webkit-mask-image: radial-gradient(ellipse at 50% 46%, transparent 22%, #000 82%);
+        mask-image: radial-gradient(ellipse at 50% 46%, transparent 22%, #000 82%);
+      }
+      #nm-boot-preview::after {
+        content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+        background: repeating-conic-gradient(from -6deg at 50% 46%, rgba(200, 169, 81, .07) 0deg 1.4deg, transparent 1.4deg 15deg);
+        -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 68%);
+        mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 68%);
+        animation: nbpRays 60s linear infinite;
+      }
+      .nbp-field { position: absolute; inset: 0; pointer-events: none; }
+      .nbp-name {
+        position: absolute; white-space: nowrap; font-weight: 400; line-height: 1;
+        color: #d9bd72; opacity: 0; text-shadow: 0 0 26px rgba(200, 169, 81, .35);
+        animation: nbpNameIn 1.6s ease both, nbpFloat 9s ease-in-out infinite alternate;
+      }
+      .nbp-name--1 { left: 9%; top: 16%; font-size: clamp(26px, 5vw, 58px); animation-delay: .1s, .1s; color: #e6cf90; }
+      .nbp-name--2 { right: 8%; top: 12%; font-size: clamp(22px, 4.2vw, 48px); animation-delay: .28s, .4s; }
+      .nbp-name--3 { left: 15%; bottom: 17%; font-size: clamp(20px, 3.6vw, 42px); animation-delay: .45s, .8s; }
+      .nbp-name--4 { right: 12%; bottom: 20%; font-size: clamp(24px, 4.4vw, 50px); animation-delay: .6s, 1.2s; color: #e6cf90; }
+      .nbp-name--5 { left: 48%; top: 8%; font-size: clamp(16px, 2.8vw, 30px); opacity: 0; animation-delay: .8s, 1.6s; }
+      .nbp-name--6 { left: 4%; top: 49%; font-size: clamp(16px, 2.6vw, 28px); animation-delay: .95s, 2s; }
+      .nbp-stage {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: clamp(12px, 2.4vh, 22px);
+        padding: 24px;
+      }
+      .nbp-core { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+      .nbp-ar {
+        position: relative; z-index: 1; display: block;
+        font-family: 'Amiri', 'Amiri Quran', 'Geeza Pro', 'Traditional Arabic', serif;
+        font-size: clamp(64px, 14vw, 132px); line-height: 1.05; font-weight: 400;
+        background: linear-gradient(180deg, #fff3cf 0%, #e6ca80 38%, #b8903d 72%, #8a6a24 100%);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: transparent;
+        filter: drop-shadow(0 6px 30px rgba(200, 169, 81, .32));
+        animation: nbpCoreIn 1.25s cubic-bezier(.2, .8, .2, 1) both, nbpCoreGlow 4.5s ease-in-out infinite alternate;
+      }
+      .nbp-halo {
+        position: absolute; left: 50%; top: 42%; width: clamp(210px, 34vw, 340px); aspect-ratio: 1;
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+        border: 1px solid rgba(200, 169, 81, .42);
+        box-shadow: 0 0 0 1px rgba(200, 169, 81, .08), 0 0 70px rgba(200, 169, 81, .18), inset 0 0 60px rgba(47, 143, 107, .12);
+        animation: nbpHalo 5.2s ease-in-out infinite alternate;
+      }
+      .nbp-halo::before, .nbp-halo::after {
+        content: ''; position: absolute; inset: 9%;
+        border-radius: 50%; border: 1px dashed rgba(200, 169, 81, .32);
+      }
+      .nbp-halo::after { inset: 20%; border-style: solid; border-color: rgba(200, 169, 81, .18); }
+      .nbp-word {
+        font-family: 'Cormorant Garamond', 'Merriweather', Georgia, serif;
+        font-size: clamp(15px, 2.4vw, 21px); font-weight: 700; letter-spacing: .42em;
+        text-indent: .42em; color: #f4ead0; opacity: .92;
+      }
+      .nbp-sub {
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: clamp(7px, 1vw, 9px); font-weight: 700; letter-spacing: .3em;
+        text-indent: .3em; text-transform: uppercase; color: rgba(230, 207, 144, .7);
+      }
+      .nbp-caption {
+        position: absolute; left: 0; right: 0; bottom: clamp(58px, 9vh, 88px);
+        font-size: clamp(13px, 2vw, 18px); color: rgba(230, 207, 144, .72); opacity: 0;
+        animation: nbpNameIn 1.4s ease .35s both;
+      }
+      .nbp-bar {
+        position: absolute; left: 50%; bottom: clamp(30px, 5vh, 46px);
+        width: min(210px, 46vw); height: 2px; transform: translateX(-50%);
+        background: rgba(200, 169, 81, .18); border-radius: 999px; overflow: hidden;
+      }
+      .nbp-bar span {
+        display: block; width: 42%; height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #e6ca80 35%, #fff3cf 55%, #c8a951 78%, transparent);
+        animation: nbpBar 1.65s cubic-bezier(.45, .05, .4, .95) infinite;
+      }
+      @keyframes nbpNameIn { from { opacity: 0; transform: translateY(12px); } to { opacity: .34; transform: none; } }
+      @keyframes nbpFloat { from { transform: translate3d(0, -8px, 0); } to { transform: translate3d(0, 10px, 0); } }
+      @keyframes nbpCoreIn { 0% { opacity: 0; transform: scale(.84); filter: blur(10px); } 100% { opacity: 1; transform: scale(1); filter: blur(0); } }
+      @keyframes nbpCoreGlow {
+        from { filter: drop-shadow(0 6px 26px rgba(200, 169, 81, .26)); }
+        to { filter: drop-shadow(0 6px 42px rgba(200, 169, 81, .46)); }
+      }
+      @keyframes nbpHalo { from { opacity: .6; transform: translate(-50%, -50%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } }
+      @keyframes nbpRays { to { transform: rotate(360deg); } }
+      @keyframes nbpBar { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+      @media (prefers-reduced-motion: reduce) {
+        #nm-boot-preview *, #nm-boot-preview::after { animation: none !important; }
+        .nbp-name { opacity: .3; }
+        .nbp-caption { opacity: .72; }
+        .nbp-ar { opacity: 1; }
+      }
+    </style>
+    <script>
+      (function () {
+        try {
+          var cfg = (window.NAMETS_CONFIG && window.NAMETS_CONFIG.loader) || {};
+          var path = location.pathname.replace(/\/index\.html$/, '/');
+          var isHome = path === '/' || path === '/app' || path === '/app/';
+          var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (!isHome || cfg.enabled === false || reduce) {
+            document.documentElement.classList.add('nm-boot-skip');
+            return;
+          }
+          document.documentElement.classList.add('nm-booting');
+        } catch (e) { /* never block the page on the preview */ }
+      })();
+    </script>
     {% comment %} Same design system as the Django site. {% endcomment %}
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
     <link rel="stylesheet" href="{% static 'css/global.css' %}">
@@ -28,14 +174,65 @@
     {% if spa_vendor_chunk %}<link rel="modulepreload" href="/static/spa/{{ spa_vendor_chunk }}">{% endif %}
   </head>
   <body>
+    <div id="nm-boot-preview" role="status" aria-label="Loading NAMETS…" aria-live="polite">
+      <div class="nbp-field" aria-hidden="true">
+        <span class="nbp-name nbp-name--1" lang="ar" dir="rtl">الرَّحْمَٰن</span>
+        <span class="nbp-name nbp-name--2" lang="ar" dir="rtl">الرَّحِيم</span>
+        <span class="nbp-name nbp-name--3" lang="ar" dir="rtl">الْمَلِك</span>
+        <span class="nbp-name nbp-name--4" lang="ar" dir="rtl">النُّور</span>
+        <span class="nbp-name nbp-name--5" lang="ar" dir="rtl">الْقُدُّوس</span>
+        <span class="nbp-name nbp-name--6" lang="ar" dir="rtl">الْوَدُود</span>
+      </div>
+      <div class="nbp-stage">
+        <div class="nbp-core">
+          <span class="nbp-halo" aria-hidden="true"></span>
+          <span class="nbp-ar" lang="ar" dir="rtl">الله</span>
+          <span class="nbp-word">NAMETS</span>
+          <span class="nbp-sub">Ahmadu Bello University</span>
+        </div>
+      </div>
+      <div class="nbp-caption" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+      <div class="nbp-bar" aria-hidden="true"><span></span></div>
+    </div>
     <div id="root"></div>
     <script>
-      window.NAMETS_CONFIG = {
-        supabaseUrl: "{{ supabase_url|escapejs }}",
-        supabaseAnonKey: "{{ supabase_anon_key|escapejs }}",
-        publicOrigin: "{{ public_origin|escapejs }}",
-        loader: {{ spa_loader_json|default:"{}"|safe }}
-      };
+      (function () {
+        var html = document.documentElement;
+        if (!html.classList.contains('nm-booting')) return;
+        var done = false;
+        var obs = null;
+        var preview = document.getElementById('nm-boot-preview');
+        function loaderReady() { return !!document.querySelector('.nm-brand-loader.is-layer'); }
+        function handoff() {
+          if (done) return;
+          done = true;
+          try { if (obs) obs.disconnect(); } catch (e) {}
+          html.classList.remove('nm-booting');
+          html.classList.add('nm-boot-ready', 'nm-boot-handoff');
+          if (preview) {
+            preview.style.display = '';
+            setTimeout(function () {
+              if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+              html.classList.remove('nm-boot-handoff');
+            }, 560);
+          } else {
+            html.classList.remove('nm-boot-handoff');
+          }
+        }
+        if (loaderReady()) { handoff(); return; }
+        obs = new MutationObserver(function () { if (loaderReady()) handoff(); });
+        obs.observe(document.body, { childList: true, subtree: true });
+        // Safety net: if the app somehow cannot boot, never trap the visitor.
+        setTimeout(function () {
+          if (done) return;
+          if (loaderReady()) { handoff(); return; }
+          done = true;
+          try { if (obs) obs.disconnect(); } catch (e) {}
+          html.classList.remove('nm-booting');
+          html.classList.add('nm-boot-skip');
+          if (preview) preview.style.display = 'none';
+        }, 15000);
+      })();
     </script>
     <script type="module" src="/static/spa/app.js?v={{ spa_js_version }}"></script>
   </body>

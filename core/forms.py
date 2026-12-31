@@ -15,6 +15,11 @@ class SiteSettingsForm(forms.ModelForm):
             'loader_enabled',
             'loader_style',
             'loader_speed',
+            'loader_adaptive',
+            'loader_fast_ms',
+            'loader_slow_ms',
+            'loader_fast_seconds',
+            'loader_slow_seconds',
             # Applications
             'tutor_applications_open',
             'membership_applications_open',
@@ -59,6 +64,18 @@ class SiteSettingsForm(forms.ModelForm):
             'loader_style': forms.Select(attrs={'class': 'ss-input'}),
             'loader_speed': forms.NumberInput(attrs={
                 'class': 'ss-input', 'min': 50, 'max': 200, 'step': 10,
+            }),
+            'loader_fast_ms': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 20, 'max': 5000, 'step': 10,
+            }),
+            'loader_slow_ms': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 60, 'max': 10000, 'step': 10,
+            }),
+            'loader_fast_seconds': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 0.9, 'max': 6, 'step': 0.1,
+            }),
+            'loader_slow_seconds': forms.NumberInput(attrs={
+                'class': 'ss-input', 'min': 0.9, 'max': 6, 'step': 0.1,
             }),
             'tutor_intro_text': forms.Textarea(attrs={
                 'rows': 3, 'class': 'ss-input ss-textarea',

@@ -50,21 +50,26 @@ function targetFor(pathname: string): { target: string; verb: string } {
   return { target: 'NAMETS', verb: 'Opening' }
 }
 
-/** CSS speed multiplier: speed 200 → .5 (twice as fast), speed 50 → 2. */
-function speedStyle(speed: number): CSSProperties {
-  return { '--nm-speed': String(100 / Math.max(50, Math.min(200, speed))) } as CSSProperties
+/** CSS speed multiplier: speed 200 → .5 (twice as fast), speed 50 → 2.
+ *  `timingScale` folds in network-adaptive stretch (see loaderTiming). */
+function speedStyle(speed: number, timingScale = 1): CSSProperties {
+  const base = 100 / Math.max(50, Math.min(200, speed))
+  const scale = Number.isFinite(timingScale) && timingScale > 0 ? timingScale : 1
+  return { '--nm-speed': String(base * scale) } as CSSProperties
 }
 
 /** The superadmin-configurable homepage brand animation (cube or sweep). */
 export function BrandLoader({
   style,
   speed = 100,
+  timingScale = 1,
   label = 'Loading NAMETS…',
   leaving = false,
   layer = false,
 }: {
   style: 'cube' | 'sweep'
   speed?: number
+  timingScale?: number
   label?: string
   leaving?: boolean
   layer?: boolean
@@ -77,7 +82,7 @@ export function BrandLoader({
   return (
     <div
       className={`nm-brand-loader nm-brand-loader--${style}${layer ? ' is-layer' : ''}${leaving ? ' is-leaving' : ''}`}
-      style={speedStyle(speed)}
+      style={speedStyle(speed, timingScale)}
       role="status"
       aria-live="polite"
       aria-label={label}
@@ -116,15 +121,38 @@ export function BrandLoader({
         <div className="nm-cine-lockup">
           <div className="nm-cine-emblem">
             {style === 'cube' ? (
-              <div className="nm-cine-cube">
+              <div className="nm-cine-cube" role="img" aria-label="The Kaaba">
                 <span className="nm-cine-cube-face nm-cine-cube-face--front">
-                  <img src="/static/images/logo/namets-mark.svg" alt="" />
+                  <span className="nm-kiswah-sheen" />
+                  <span className="nm-kiswah-band">
+                    <span className="nm-kiswah-embroider" />
+                  </span>
+                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">الله</span>
+                  <span className="nm-kiswah-door">
+                    <span className="nm-kiswah-door-panel" />
+                  </span>
                 </span>
                 <span className="nm-cine-cube-face nm-cine-cube-face--back">
-                  <img src="/static/images/logo/namets-mark-light.svg" alt="" />
+                  <span className="nm-kiswah-sheen" />
+                  <span className="nm-kiswah-band">
+                    <span className="nm-kiswah-embroider" />
+                  </span>
+                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">محمد</span>
                 </span>
-                <span className="nm-cine-cube-face nm-cine-cube-face--right" />
-                <span className="nm-cine-cube-face nm-cine-cube-face--left" />
+                <span className="nm-cine-cube-face nm-cine-cube-face--right">
+                  <span className="nm-kiswah-sheen" />
+                  <span className="nm-kiswah-band">
+                    <span className="nm-kiswah-embroider" />
+                  </span>
+                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">الله</span>
+                </span>
+                <span className="nm-cine-cube-face nm-cine-cube-face--left">
+                  <span className="nm-kiswah-sheen" />
+                  <span className="nm-kiswah-band">
+                    <span className="nm-kiswah-embroider" />
+                  </span>
+                  <span className="nm-kiswah-calligraphy" lang="ar" dir="rtl">محمد</span>
+                </span>
                 <span className="nm-cine-cube-face nm-cine-cube-face--top" />
                 <span className="nm-cine-cube-face nm-cine-cube-face--bottom" />
               </div>
@@ -163,16 +191,17 @@ export function BrandLoader({
 
 /** Full-viewport homepage boot loader with entrance/exit lifecycle. */
 export function HomeBootLoader({
-  show, leaving, style, speed,
+  show, leaving, style, speed, timeFactor = 1,
 }: {
   show: boolean
   leaving: boolean
   style: 'cube' | 'sweep'
   speed: number
+  timeFactor?: number
 }) {
   if (!show) return null
   return createPortal(
-    <BrandLoader style={style} speed={speed} leaving={leaving} layer label="Loading the NAMETS homepage…" />,
+    <BrandLoader style={style} speed={speed} timingScale={timeFactor} leaving={leaving} layer label="Loading the NAMETS homepage…" />,
     document.body,
   )
 }

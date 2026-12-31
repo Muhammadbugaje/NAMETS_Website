@@ -3,13 +3,167 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0F3D2E" />
     <title>NAMETS App</title>
+    <style id="nm-boot-critical">
+      html.nm-booting, html.nm-booting body { background: #050a08 !important; }
+      html.nm-booting #root { visibility: hidden; }
+      html.nm-boot-ready #root { visibility: visible; }
+      #nm-boot-preview {
+        display: none; position: fixed; inset: 0; z-index: 10070;
+        overflow: hidden; color: #f2e4bb; text-align: center;
+        background:
+          radial-gradient(720px 520px at 50% 44%, rgba(35, 74, 55, .55) 0%, transparent 62%),
+          radial-gradient(980px 700px at 12% 8%, rgba(200, 169, 81, .16) 0%, transparent 60%),
+          radial-gradient(820px 620px at 92% 96%, rgba(200, 169, 81, .12) 0%, transparent 58%),
+          linear-gradient(158deg, #0a1511 0%, #050b08 48%, #020504 100%);
+        font-family: 'Amiri', 'Geeza Pro', 'Traditional Arabic', 'Segoe UI', serif;
+        -webkit-user-select: none; user-select: none;
+      }
+      html.nm-booting #nm-boot-preview { display: block; }
+      html.nm-boot-handoff #nm-boot-preview {
+        display: block !important; z-index: 10090; pointer-events: none; opacity: 0;
+        transition: opacity .5s ease;
+      }
+      #nm-boot-preview::before {
+        content: ''; position: absolute; inset: 0; pointer-events: none; opacity: .45;
+        background-image: radial-gradient(rgba(200, 169, 81, .26) 1px, transparent 1px);
+        background-size: 26px 26px;
+        -webkit-mask-image: radial-gradient(ellipse at 50% 46%, transparent 22%, #000 82%);
+        mask-image: radial-gradient(ellipse at 50% 46%, transparent 22%, #000 82%);
+      }
+      .nbp-field { position: absolute; inset: 0; pointer-events: none; }
+      .nbp-name {
+        position: absolute; white-space: nowrap; font-weight: 400; line-height: 1;
+        color: #d9bd72; opacity: 0; text-shadow: 0 0 26px rgba(200, 169, 81, .35);
+        animation: nbpNameIn 1.6s ease both, nbpFloat 9s ease-in-out infinite alternate;
+      }
+      .nbp-name--1 { left: 9%; top: 16%; font-size: clamp(26px, 5vw, 58px); }
+      .nbp-name--2 { right: 8%; top: 12%; font-size: clamp(22px, 4.2vw, 48px); animation-delay: .28s, .4s; }
+      .nbp-name--3 { left: 15%; bottom: 17%; font-size: clamp(20px, 3.6vw, 42px); animation-delay: .45s, .8s; }
+      .nbp-name--4 { right: 12%; bottom: 20%; font-size: clamp(24px, 4.4vw, 50px); animation-delay: .6s, 1.2s; color: #e6cf90; }
+      .nbp-stage {
+        position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: clamp(12px, 2.4vh, 22px);
+        padding: 24px;
+      }
+      .nbp-core { position: relative; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+      .nbp-ar {
+        position: relative; z-index: 1; display: block;
+        font-family: 'Amiri', 'Amiri Quran', 'Geeza Pro', 'Traditional Arabic', serif;
+        font-size: clamp(64px, 14vw, 132px); line-height: 1.05; font-weight: 400;
+        background: linear-gradient(180deg, #fff3cf 0%, #e6ca80 38%, #b8903d 72%, #8a6a24 100%);
+        -webkit-background-clip: text; background-clip: text;
+        -webkit-text-fill-color: transparent; color: transparent;
+        filter: drop-shadow(0 6px 30px rgba(200, 169, 81, .32));
+        animation: nbpCoreIn 1.25s cubic-bezier(.2, .8, .2, 1) both;
+      }
+      .nbp-halo {
+        position: absolute; left: 50%; top: 42%; width: clamp(210px, 34vw, 340px); aspect-ratio: 1;
+        transform: translate(-50%, -50%); border-radius: 50%; pointer-events: none;
+        border: 1px solid rgba(200, 169, 81, .42);
+        box-shadow: 0 0 0 1px rgba(200, 169, 81, .08), 0 0 70px rgba(200, 169, 81, .18), inset 0 0 60px rgba(47, 143, 107, .12);
+        animation: nbpHalo 5.2s ease-in-out infinite alternate;
+      }
+      .nbp-word {
+        font-family: 'Cormorant Garamond', 'Merriweather', Georgia, serif;
+        font-size: clamp(15px, 2.4vw, 21px); font-weight: 700; letter-spacing: .42em;
+        text-indent: .42em; color: #f4ead0; opacity: .92;
+      }
+      .nbp-sub {
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        font-size: clamp(7px, 1vw, 9px); font-weight: 700; letter-spacing: .3em;
+        text-indent: .3em; text-transform: uppercase; color: rgba(230, 207, 144, .7);
+      }
+      .nbp-caption {
+        position: absolute; left: 0; right: 0; bottom: clamp(58px, 9vh, 88px);
+        font-size: clamp(13px, 2vw, 18px); color: rgba(230, 207, 144, .72); opacity: 0;
+        animation: nbpNameIn 1.4s ease .35s both;
+      }
+      .nbp-bar {
+        position: absolute; left: 50%; bottom: clamp(30px, 5vh, 46px);
+        width: min(210px, 46vw); height: 2px; transform: translateX(-50%);
+        background: rgba(200, 169, 81, .18); border-radius: 999px; overflow: hidden;
+      }
+      .nbp-bar span {
+        display: block; width: 42%; height: 100%; border-radius: 999px;
+        background: linear-gradient(90deg, transparent, #e6ca80 35%, #fff3cf 55%, #c8a951 78%, transparent);
+        animation: nbpBar 1.65s cubic-bezier(.45, .05, .4, .95) infinite;
+      }
+      @keyframes nbpNameIn { from { opacity: 0; transform: translateY(12px); } to { opacity: .34; transform: none; } }
+      @keyframes nbpFloat { from { transform: translate3d(0, -8px, 0); } to { transform: translate3d(0, 10px, 0); } }
+      @keyframes nbpCoreIn { 0% { opacity: 0; transform: scale(.84); } 100% { opacity: 1; transform: scale(1); } }
+      @keyframes nbpHalo { from { opacity: .6; transform: translate(-50%, -50%) scale(.96); } to { opacity: 1; transform: translate(-50%, -50%) scale(1.04); } }
+      @keyframes nbpBar { 0% { transform: translateX(-110%); } 100% { transform: translateX(340%); } }
+    </style>
+    <script>
+      (function () {
+        var path = location.pathname.replace(/\/index\.html$/, '/');
+        var isHome = path === '/' || path === '/app' || path === '/app/';
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (isHome && !reduce) document.documentElement.classList.add('nm-booting');
+      })();
+    </script>
     <script type="module" crossorigin src="/static/spa/app.js"></script>
-    <link rel="modulepreload" crossorigin href="/static/spa/chunk-vendor-Cf39BUGE.js">
+    <link rel="modulepreload" crossorigin href="/static/spa/chunk-vendor-BTI0poY8.js">
     <link rel="stylesheet" crossorigin href="/static/spa/assets/vendor-BuFAByG4.css">
     <link rel="stylesheet" crossorigin href="/static/spa/app.css">
   </head>
   <body>
+    <div id="nm-boot-preview" role="status" aria-label="Loading NAMETS…">
+      <div class="nbp-field" aria-hidden="true">
+        <span class="nbp-name nbp-name--1" lang="ar" dir="rtl">الرَّحْمَٰن</span>
+        <span class="nbp-name nbp-name--2" lang="ar" dir="rtl">الرَّحِيم</span>
+        <span class="nbp-name nbp-name--3" lang="ar" dir="rtl">الْمَلِك</span>
+        <span class="nbp-name nbp-name--4" lang="ar" dir="rtl">النُّور</span>
+      </div>
+      <div class="nbp-stage">
+        <div class="nbp-core">
+          <span class="nbp-halo" aria-hidden="true"></span>
+          <span class="nbp-ar" lang="ar" dir="rtl">الله</span>
+          <span class="nbp-word">NAMETS</span>
+          <span class="nbp-sub">Ahmadu Bello University</span>
+        </div>
+      </div>
+      <div class="nbp-caption" lang="ar" dir="rtl">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>
+      <div class="nbp-bar" aria-hidden="true"><span></span></div>
+    </div>
     <div id="root"></div>
+    <script>
+      (function () {
+        var html = document.documentElement;
+        if (!html.classList.contains('nm-booting')) return;
+        var done = false, obs = null;
+        var preview = document.getElementById('nm-boot-preview');
+        function loaderReady() { return !!document.querySelector('.nm-brand-loader.is-layer'); }
+        function handoff() {
+          if (done) return;
+          done = true;
+          try { if (obs) obs.disconnect(); } catch (e) {}
+          html.classList.remove('nm-booting');
+          html.classList.add('nm-boot-ready', 'nm-boot-handoff');
+          if (preview) {
+            preview.style.display = '';
+            setTimeout(function () {
+              if (preview && preview.parentNode) preview.parentNode.removeChild(preview);
+              html.classList.remove('nm-boot-handoff');
+            }, 560);
+          } else {
+            html.classList.remove('nm-boot-handoff');
+          }
+        }
+        if (loaderReady()) { handoff(); return; }
+        obs = new MutationObserver(function () { if (loaderReady()) handoff(); });
+        obs.observe(document.body, { childList: true, subtree: true });
+        setTimeout(function () {
+          if (done) return;
+          if (loaderReady()) { handoff(); return; }
+          done = true;
+          try { if (obs) obs.disconnect(); } catch (e) {}
+          html.classList.remove('nm-booting');
+          if (preview) preview.style.display = 'none';
+        }, 15000);
+      })();
+    </script>
   </body>
 </html>

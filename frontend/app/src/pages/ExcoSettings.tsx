@@ -651,6 +651,33 @@ function SiteTab() {
                      aria-label="Loader animation speed percent" />
             </label>
           </div>
+          <label className="exco-switch-row" style={{ marginTop: 14 }}>
+            <span><strong>Adapt timing to network speed</strong><small>Slow networks stretch the animation and hold longer; fast networks speed it up. Interpolated smoothly between thresholds.</small></span>
+            <span className="exco-switch">
+              <input type="checkbox" checked={form.loader_adaptive !== false}
+                     onChange={(e) => setField('loader_adaptive', e.target.checked)} />
+              <span aria-hidden="true" />
+              <b>{form.loader_adaptive !== false ? 'On' : 'Off'}</b>
+            </span>
+          </label>
+          <div className="exco-form-grid" style={{ marginTop: 14 }}>
+            <label>Fast network threshold (ms)
+              <input type="number" min={20} max={5000} step={10} value={form.loader_fast_ms ?? 150}
+                     onChange={(e) => setField('loader_fast_ms', Number(e.target.value))} />
+            </label>
+            <label>Slow network threshold (ms)
+              <input type="number" min={60} max={10000} step={10} value={form.loader_slow_ms ?? 600}
+                     onChange={(e) => setField('loader_slow_ms', Number(e.target.value))} />
+            </label>
+            <label>Fast network hold (seconds)
+              <input type="number" min={0.9} max={6} step={0.1} value={form.loader_fast_seconds ?? 2.2}
+                     onChange={(e) => setField('loader_fast_seconds', Number(e.target.value))} />
+            </label>
+            <label>Slow network hold (seconds)
+              <input type="number" min={0.9} max={6} step={0.1} value={form.loader_slow_seconds ?? 3.8}
+                     onChange={(e) => setField('loader_slow_seconds', Number(e.target.value))} />
+            </label>
+          </div>
         </section>
 
         <section className="exco-panel">

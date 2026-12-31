@@ -451,6 +451,11 @@ export interface SiteSettingsPayload {
     loader_enabled: boolean
     loader_style: string
     loader_speed: number
+    loader_adaptive: boolean
+    loader_fast_ms: number
+    loader_slow_ms: number
+    loader_fast_seconds: number
+    loader_slow_seconds: number
   }
 }
 

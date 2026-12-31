@@ -677,6 +677,45 @@
                 <div class="ss-field-help">50 is slow and stately, 100 is the default, 200 is brisk. Range 50–200.</div>
                 {% if form.loader_speed.errors %}<div class="ss-field-error">{{ form.loader_speed.errors|join:" " }}</div>{% endif %}
             </div>
+
+            <div class="ss-row highlight">
+                <div class="ss-row-info">
+                    <div class="ss-row-label">Adapt timing to network speed</div>
+                    <div class="ss-row-help">
+                        Measures connection latency once on load. Slow networks stretch the animation and hold
+                        longer; fast networks shorten it. Neutrally interpolated between the two thresholds.
+                    </div>
+                </div>
+                <label class="ss-toggle">
+                    {{ form.loader_adaptive }}
+                    <span class="ss-slider"></span>
+                </label>
+            </div>
+
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_fast_ms.id_for_label }}">Fast network threshold (ms)</label>
+                {{ form.loader_fast_ms }}
+                <div class="ss-field-help">Latency at or below this value uses the fast-network hold timing. Default 150 ms.</div>
+                {% if form.loader_fast_ms.errors %}<div class="ss-field-error">{{ form.loader_fast_ms.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_slow_ms.id_for_label }}">Slow network threshold (ms)</label>
+                {{ form.loader_slow_ms }}
+                <div class="ss-field-help">Latency at or above this value uses the slow-network hold timing. Default 600 ms.</div>
+                {% if form.loader_slow_ms.errors %}<div class="ss-field-error">{{ form.loader_slow_ms.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_fast_seconds.id_for_label }}">Fast network hold (seconds)</label>
+                {{ form.loader_fast_seconds }}
+                <div class="ss-field-help">Base hold at 100% speed on a fast connection. Default 2.2 s (0.9–6.0).</div>
+                {% if form.loader_fast_seconds.errors %}<div class="ss-field-error">{{ form.loader_fast_seconds.errors|join:" " }}</div>{% endif %}
+            </div>
+            <div class="ss-field">
+                <label class="ss-field-label" for="{{ form.loader_slow_seconds.id_for_label }}">Slow network hold (seconds)</label>
+                {{ form.loader_slow_seconds }}
+                <div class="ss-field-help">Base hold at 100% speed on a slow connection. Default 3.8 s (0.9–6.0).</div>
+                {% if form.loader_slow_seconds.errors %}<div class="ss-field-error">{{ form.loader_slow_seconds.errors|join:" " }}</div>{% endif %}
+            </div>
         </div>
     </div>
 

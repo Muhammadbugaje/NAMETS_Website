@@ -81,14 +81,27 @@ def spa(request, rest=None):
     try:
         from core.models import SiteSettings
         st = SiteSettings.objects.only(
-            'loader_enabled', 'loader_style', 'loader_speed').first()
+            'loader_enabled', 'loader_style', 'loader_speed',
+            'loader_adaptive', 'loader_fast_ms', 'loader_slow_ms',
+            'loader_fast_seconds', 'loader_slow_seconds').first()
         if st is not None:
             style = getattr(st, 'loader_style', 'cube') or 'cube'
             speed = int(getattr(st, 'loader_speed', 100) or 100)
+            fast_ms = int(getattr(st, 'loader_fast_ms', 150) or 150)
+            slow_ms = int(getattr(st, 'loader_slow_ms', 600) or 600)
+            if slow_ms <= fast_ms + 40:
+                slow_ms = min(10000, fast_ms + 200)
+            fast_s = float(getattr(st, 'loader_fast_seconds', 2.2) or 2.2)
+            slow_s = float(getattr(st, 'loader_slow_seconds', 3.8) or 3.8)
             loader = {
                 'enabled': bool(getattr(st, 'loader_enabled', True)),
                 'style': style if style in ('cube', 'sweep') else 'cube',
                 'speed': max(50, min(200, speed)),
+                'adaptive': bool(getattr(st, 'loader_adaptive', True)),
+                'fastMs': max(20, min(5000, fast_ms)),
+                'slowMs': max(60, min(10000, slow_ms)),
+                'fastSeconds': max(0.9, min(6.0, fast_s)),
+                'slowSeconds': max(0.9, min(6.0, slow_s)),
             }
     except Exception:
         pass
