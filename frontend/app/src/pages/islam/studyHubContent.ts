@@ -162,6 +162,44 @@ export const HERO_VERSE: StudyVerse = {
   surahAr: 'سُورَةُ طه',
 }
 
+export const VERSE_CAROUSEL: StudyVerse[] = [
+  HERO_VERSE,
+  {
+    ar: 'ٱقْرَأْ بِٱسْمِ رَبِّكَ ٱلَّذِى خَلَقَ',
+    en: 'Recite in the name of your Lord who created.',
+    ref: 'Al-Alaq 96:1',
+    surah: 'Al-Alaq',
+    surahAr: 'سُورَةُ العَلَقِ',
+  },
+  {
+    ar: 'قُلْ هَلْ يَسْتَوِى ٱلَّذِينَ يَعْلَمُونَ وَٱلَّذِينَ لَا يَعْلَمُونَ',
+    en: 'Say: “Are those who know equal to those who do not know?”',
+    ref: 'Az-Zumar 39:9',
+    surah: 'Az-Zumar',
+    surahAr: 'سُورَةُ الزُّمَر',
+  },
+  {
+    ar: 'يَرْفَعِ ٱللَّهُ ٱلَّذِينَ ءَامَنُوا۟ مِنكُمْ وَٱلَّذِينَ أُوتُوا۟ ٱلْعِلْمَ دَرَجَٰتٍ',
+    en: 'Allah will raise those who have believed among you and those who were given knowledge, by degrees.',
+    ref: 'Al-Mujadila 58:11',
+    surah: 'Al-Mujaadila',
+    surahAr: 'سُورَةُ المُجَادَلَة',
+  },
+  {
+    ar: 'إِنَّمَا يَخْشَى ٱللَّهَ مِنْ عِبَادِهِ ٱلْعُلَمَٰٓؤُا۟',
+    en: 'Only those fear Allah, from among His servants, who have knowledge.',
+    ref: 'Fatir 35:28',
+    surah: 'Faatir',
+    surahAr: 'سُورَةُ فَاطِر',
+  },
+  {
+    ar: 'وَتِلْكَ ٱلْأَمْثَٰلُ نَضْرِبُهَا لِلنَّاسِ ۖ وَمَا يَعْقِلُهَا إِلَّا ٱلْعَٰلِمُونَ',
+    en: 'And these examples We present to the people, but none will understand them except those of knowledge.',
+    ref: 'Al-Ankabut 29:43',
+    surah: 'Al-Ankaboot',
+    surahAr: 'سُورَةُ العَنكَبُوت',
+  },
+]
 
 export const KNOWLEDGE_HADITH = {
   ar: 'مَنْ سَلَكَ طَرِيقًا يَبْتَغِي فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ',

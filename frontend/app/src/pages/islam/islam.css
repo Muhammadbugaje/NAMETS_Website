@@ -1769,6 +1769,18 @@ html[data-theme='dark'] .hadith-audio-error { color: #ff8a7a; }
   backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
 }
 .lesson-hero .islam-btn.ghost.light:hover { background: rgba(255, 255, 255, .22); border-color: #e8cf8c; color: #fffdf5; }
+
+.lesson-body-card {
+  padding: clamp(22px, 4.4vw, 48px) clamp(20px, 5vw, 58px);
+  margin-bottom: 20px; border-radius: 22px;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--is-gold) 3%, var(--is-surface)), var(--is-surface) 220px);
+}
+.lesson-body-card .islam-md {
+  font-size: clamp(15.5px, 1.55vw, 17px); line-height: 1.86; color: var(--is-ink);
+  max-width: 72ch;
+}
+.lesson-body-card .islam-md > p:first-of-type { color: var(--is-muted); }
 .islam-md h2, .islam-md h3, .islam-md h4 {
   font-family: 'Merriweather', Georgia, serif; color: var(--is-ink);
   text-wrap: balance;
@@ -1815,6 +1827,9 @@ html[data-theme='dark'] .lesson-hero {
     radial-gradient(520px 260px at 96% 110%, rgba(42, 148, 108, .22), transparent 64%),
     linear-gradient(128deg, #0c3527 0%, #08281d 52%, #041710 100%);
 }
+html[data-theme='dark'] .lesson-body-card {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--is-gold) 5%, var(--is-surface)), var(--is-surface) 240px);
+}
 html[data-theme='dark'] .islam-md blockquote { box-shadow: none; }
 html[data-theme='dark'] .lesson-hero .islam-btn.ghost.light { color: #fff9e8; }
 
@@ -1822,6 +1837,7 @@ html[data-theme='dark'] .lesson-hero .islam-btn.ghost.light { color: #fff9e8; }
   .lesson-hero { border-radius: 20px; padding: 24px 20px 26px; margin-bottom: 14px; }
   .lesson-hero h1 { max-width: none; }
   .lesson-hero-actions .islam-btn { flex: 1 1 auto; justify-content: center; }
+  .lesson-body-card { border-radius: 18px; padding: 22px 18px 26px; }
   .islam-md h3 { gap: 10px; }
   .islam-md blockquote { padding: 16px 16px; border-radius: 4px 12px 12px 4px; }
 }

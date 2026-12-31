@@ -11,6 +11,7 @@
 .studyhub-level-card,
 .studyhub-placement,
 .studyhub-cert,
+.placement-q,
 .islam-card,
 .islam-hero-main,
 .path-card,
@@ -73,6 +74,22 @@
 /* Placement --------------------------------------------------------------- */
 .studyhub-placement { padding: clamp(22px, 3vw, 32px); background: rgba(250,252,250,.34); }
 .studyhub-placement h3 { margin-bottom: 12px; font-size: 1.28rem; }
+.placement-meta { margin-bottom: 14px; }
+.placement-q { padding: clamp(16px, 2vw, 22px); border: 1px solid rgba(15,61,46,.12); border-radius: 18px; background: rgba(250,252,250,.34); }
+.placement-q legend { font-size: 15.5px; max-width: 100%; overflow-wrap: anywhere; }
+.placement-opts { gap: 10px; margin-top: 12px; }
+.placement-opt {
+  padding: 14px 16px; border-radius: 16px; border-width: 1px;
+  background: rgba(250,252,250,.34); box-shadow: none;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease, box-shadow .18s ease;
+  overflow-wrap: anywhere;
+}
+.placement-opt:hover:not(:disabled) { transform: translateX(4px); box-shadow: 0 12px 30px -22px rgba(15,61,46,.45); }
+.placement-opt b { background: rgba(15,61,46,.08); }
+.placement-opt.picked { border-color: var(--is-emerald); background: rgba(45,125,90,.12); }
+.placement-opt.right { border-color: #1a7f4b; background: rgba(45,125,90,.14); }
+.placement-opt.wrong { border-color: #c0392b; background: rgba(192,57,43,.10); }
+.placement-feedback { border-radius: 14px; padding: 12px 14px; background: rgba(250,252,250,.34); }
 
 /* Certificates + paths ---------------------------------------------------- */
 .studyhub-certs { display: flex; flex-direction: column; gap: 12px; }
@@ -115,6 +132,8 @@ html[data-theme='dark'] .studyhub-hero,
 html[data-theme='dark'] .studyhub-level-card,
 html[data-theme='dark'] .studyhub-placement,
 html[data-theme='dark'] .studyhub-cert,
+html[data-theme='dark'] .placement-q,
+html[data-theme='dark'] .placement-opt,
 html[data-theme='dark'] .path-card,
 html[data-theme='dark'] .path-step,
 html[data-theme='dark'] .unit-row,
@@ -149,6 +168,8 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
   .studyhub-level-actions { flex-direction: column; align-items: stretch; }
   .studyhub-level-actions .islam-btn { justify-content: center; }
   .studyhub-level-top { flex-wrap: wrap; }
+  .placement-opt { padding: 12px; }
+  .placement-opt b { width: 26px; height: 26px; }
   .lesson-quiz-actions { flex-direction: column; align-items: stretch; }
   .lesson-quiz-actions .islam-btn { justify-content: center; }
 }
@@ -177,9 +198,26 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
     inset 0 1px 0 rgba(255, 255, 255, .8);
   isolation: isolate;
 }
+.sh-aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; filter: blur(46px); opacity: .55; }
+.sh-aurora i {
+  position: absolute; border-radius: 50%;
+  animation: shDrift 18s ease-in-out infinite alternate;
+}
+.sh-aurora i:nth-child(1) { width: 320px; height: 320px; top: -140px; right: 6%; background: rgba(200,169,81,.35); }
+.sh-aurora i:nth-child(2) { width: 280px; height: 280px; bottom: -160px; left: 16%; background: rgba(31,138,98,.28); animation-delay: -6s; }
+.sh-aurora i:nth-child(3) { width: 220px; height: 220px; top: 34%; left: -110px; background: rgba(45,151,160,.2); animation-delay: -11s; }
 @keyframes shDrift {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(38px, -26px, 0) scale(1.12); }
+}
+.sh-spark-field { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.sh-spark-field b {
+  position: absolute; width: 7px; height: 7px; border-radius: 1.5px;
+  background: #c8a951; transform: rotate(45deg); opacity: .34;
+  left: calc(6% + (var(--i) * 10.4%));
+  top: calc(12% + (var(--i) * 8.4%));
+  animation: shTwinkle 4.2s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -.7s);
 }
 @keyframes shTwinkle {
   0%, 100% { opacity: .12; transform: rotate(45deg) scale(.7); }
@@ -190,9 +228,36 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
   border: 1px solid rgba(169, 133, 58, .25);
   border-radius: 25px; pointer-events: none;
 }
+.sh-hero-calligraphy { animation: shCalm 14s ease-in-out infinite alternate; }
 @keyframes shCalm {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-14px, 10px, 0); }
+}
+.sh-hero-calligraphy {
+  position: absolute; z-index: 0; top: clamp(8px, 2vw, 24px); right: -1.5%;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(80px, 14vw, 190px);
+  line-height: 1.1;
+  color: transparent;
+  background: linear-gradient(120deg, rgba(15, 61, 46, .16), rgba(169, 133, 58, .24));
+  -webkit-background-clip: text; background-clip: text;
+  opacity: .8; pointer-events: none; user-select: none;
+  white-space: nowrap;
+}
+.sh-hero-grid {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: minmax(0, 1.28fr) minmax(300px, .72fr);
+  gap: clamp(22px, 3vw, 44px); align-items: center;
+}
+.sh-eyebrow {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-size: 10.5px; font-weight: 900; letter-spacing: .17em; text-transform: uppercase;
+  color: #7c6a35;
+}
+.sh-eyebrow > i {
+  width: 7px; height: 7px; border-radius: 50%; background: #1f8a62;
+  box-shadow: 0 0 0 0 rgba(31,138,98,.45);
+  animation: shPulse 2.4s ease-out infinite;
 }
 @keyframes shPulse {
   0% { box-shadow: 0 0 0 0 rgba(31,138,98,.45); }
@@ -215,6 +280,10 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
   animation: shGoldSweep 8s ease-in-out infinite alternate;
 }
 @keyframes shGoldSweep { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.sh-hero-lede {
+  max-width: 58ch; margin: 0 0 22px;
+  font-size: clamp(14.5px, 1.35vw, 16.5px); line-height: 1.72; color: #516158;
+}
 .sh-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 /* Ghost buttons were designed for the dark shell hero; inside the light
@@ -269,18 +338,128 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 .sh-stats small { color: #7c8a82; font-weight: 700; }
 
 /* verse card */
+.sh-verse-card {
+  position: relative; overflow: hidden;
+  min-height: 300px;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 24px 24px 18px;
+  border-radius: 26px;
+  background:
+    radial-gradient(420px 220px at 100% 0%, rgba(200, 169, 81, .22), transparent 60%),
+    linear-gradient(160deg, #103a2b 0%, #0b2a20 58%, #071c15 100%);
+  border: 1px solid rgba(200, 169, 81, .38);
+  box-shadow:
+    0 30px 60px -30px rgba(4, 16, 11, .6),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: #eef3ec;
+}
+.sh-verse-card::before {
+  content: ''; position: absolute; inset: 10px;
+  border: 1px solid rgba(200, 169, 81, .16); border-radius: 19px; pointer-events: none;
+}
+.sh-verse-tasbih {
+  position: absolute; right: 14px; bottom: -26px;
+  font-size: 120px; line-height: 1; color: rgba(200, 169, 81, .1);
+  pointer-events: none;
+}
+.sh-verse-kicker {
+  position: relative; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 10px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase;
+  color: #d8bc74;
+}
+.sh-verse-stage { position: relative; flex: 1; display: flex; align-items: center; min-height: 190px; }
+.sh-verse-stage > div { width: 100%; }
+.sh-verse-ar {
+  margin: 0 0 14px;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(21px, 2.5vw, 27px); line-height: 2; text-align: right;
+  color: #f4e7bd;
+  text-shadow: 0 1px 0 rgba(0,0,0,.2);
+}
+.sh-verse-en { margin: 0 0 10px; font-size: 14.5px; line-height: 1.65; color: rgba(238, 245, 239, .86); }
+.sh-verse-ref { font-size: 11.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #c8a951; }
+.sh-verse-dots { display: flex; gap: 6px; position: relative; }
+.sh-verse-dots button {
+  width: 6px; height: 6px; border-radius: 999px; padding: 0; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.22); transition: width .3s ease, background .3s ease;
+}
+.sh-verse-dots button.is-active { width: 22px; background: #d8bc74; }
 
 /* ------------------------------------------------------------- marquee --- */
+.sh-marquee {
+  position: relative; overflow: hidden;
+  border-radius: 14px;
+  background:
+    radial-gradient(600px 120px at 50% -80%, rgba(200, 169, 81, .26), transparent 70%),
+    linear-gradient(90deg, #0f3d2e, #154d3a 48%, #0f3d2e);
+  border: 1px solid rgba(200, 169, 81, .34);
+  box-shadow: 0 18px 40px -30px rgba(6, 18, 12, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+  padding: 9px 0;
+}
+.sh-marquee::before, .sh-marquee::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 42px; z-index: 2;
+  pointer-events: none;
+}
+.sh-marquee::before { left: 0; background: linear-gradient(90deg, #0f3d2e, transparent); }
+.sh-marquee::after { right: 0; background: linear-gradient(270deg, #0f3d2e, transparent); }
+.sh-marquee-track { display: flex; width: max-content; animation: shMarquee 36s linear infinite; }
+.sh-marquee:hover .sh-marquee-track { animation-play-state: paused; }
 @keyframes shMarquee { to { transform: translateX(-50%); } }
+.sh-marquee-set { display: flex; align-items: center; }
+.sh-marquee-item {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 0 24px; white-space: nowrap;
+}
+.sh-marquee-item b {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .12em; color: #c8a951;
+}
+.sh-marquee-item i {
+  font-family: 'Amiri', 'Amiri Quran', serif; font-style: normal;
+  font-size: 16px; line-height: 1; color: #f2e3b6;
+}
+.sh-marquee-item em {
+  font-style: normal; font-size: 9.5px; font-weight: 800;
+  letter-spacing: .13em; text-transform: uppercase; color: rgba(245, 242, 230, .62);
+}
+.sh-marquee-item s { text-decoration: none; color: rgba(200, 169, 81, .55); font-size: 12px; }
 
 /* ------------------------------------------------------------- journey --- */
+.sh-journey { padding: 6px 2px 0; }
+.sh-journey-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.sh-journey-head p { margin: 0; font-size: 13px; color: var(--is-muted); }
 .sh-kicker {
   display: inline-block;
   font-size: 10px; font-weight: 900; letter-spacing: .2em; text-transform: uppercase;
   color: #a9853a;
 }
 .sh-kicker.light { color: #e6cf90; }
+.sh-journey-rail {
+  position: relative; display: flex; gap: 4px; padding: 8px 4px 2px;
+}
+.sh-journey-rail::before {
+  content: ''; position: absolute; left: 4%; right: 4%; top: 34px; height: 2px;
+  background: linear-gradient(90deg, rgba(15,61,46,.08), rgba(169,133,58,.5), rgba(15,61,46,.08));
+}
+.sh-node {
+  position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
+  animation: shNodeIn .55s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: var(--d, 0s);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  text-decoration: none; color: inherit; padding: 0 4px;
+}
+.sh-node-ring {
+  width: 52px; height: 52px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--c1, #0f3d2e), var(--c2, #1f8a62));
+  color: #fff; font-size: 13px; font-weight: 900; letter-spacing: .02em;
+  border: 3px solid #f7faf5;
+  box-shadow: 0 10px 22px -12px rgba(15,61,46,.55), inset 0 1px 0 rgba(255,255,255,.25);
+  transition: transform .25s ease, box-shadow .25s ease;
+}
 @keyframes shNodeIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.sh-node:hover .sh-node-ring { transform: translateY(-3px) scale(1.06); box-shadow: 0 16px 26px -12px rgba(15,61,46,.6); }
+.sh-node-name { font-family: 'Amiri', serif; font-size: 15px; color: var(--c1, #0f3d2e); line-height: 1.2; }
+.sh-node-en { font-size: 10.5px; font-weight: 700; color: var(--is-muted); text-align: center; line-height: 1.25; }
 
 /* --------------------------------------------------------- section head --- */
 .sh-section-head {
@@ -295,26 +474,327 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 .sh-section-head > p { max-width: 36ch; margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--is-muted); text-align: right; }
 
 /* ---------------------------------------------------------- level cards --- */
+.sh-level-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.sh-level-card {
+  position: relative; overflow: hidden; isolation: isolate;
+  scroll-margin-top: 96px;
+  display: flex; flex-direction: column;
+  border-radius: 28px;
+  background: #fffdf8;
+  border: 1px solid color-mix(in srgb, var(--c1) 24%, transparent);
+  box-shadow:
+    0 30px 68px -46px color-mix(in srgb, var(--c1) 55%, transparent),
+    inset 0 1px 0 #fff;
+  transition: transform .38s cubic-bezier(.22, 1, .36, 1), box-shadow .38s ease, border-color .3s ease;
+}
+.sh-level-card:hover {
+  border-color: color-mix(in srgb, var(--c2) 52%, transparent);
+  box-shadow:
+    0 42px 92px -42px color-mix(in srgb, var(--c1) 58%, transparent),
+    inset 0 1px 0 #fff;
+}
 
 /* coloured world header */
+.sh-level-hero {
+  position: relative; overflow: hidden;
+  padding: 20px 24px 24px;
+  color: #fff;
+  background:
+    radial-gradient(520px 230px at 88% -32%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 62%),
+    radial-gradient(340px 200px at -10% 120%, rgba(0, 0, 0, .22), transparent 70%),
+    linear-gradient(132deg, var(--c1) 0%, var(--c2) 72%, color-mix(in srgb, var(--c2) 78%, #000 22%) 100%);
+}
+.sh-level-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, .16) 47%, transparent 59%);
+  transform: translateX(-130%);
+  animation: shCardSheen 8.5s ease-in-out infinite;
+}
+.sh-level-card:nth-child(2n) .sh-level-hero::after { animation-delay: -4.2s; }
 @keyframes shCardSheen {
   0%, 58% { transform: translateX(-130%); }
   84%, 100% { transform: translateX(130%); }
 }
+.sh-level-pattern {
+  position: absolute; inset: 0; z-index: 0; opacity: .5; pointer-events: none;
+  background-image:
+    linear-gradient(45deg, transparent 46%, rgba(255, 255, 255, .10) 47% 53%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, rgba(255, 255, 255, .10) 47% 53%, transparent 54%);
+  background-size: 32px 32px;
+  mask-image: radial-gradient(85% 110% at 82% 8%, #000 10%, transparent 72%);
+  -webkit-mask-image: radial-gradient(85% 110% at 82% 8%, #000 10%, transparent 72%);
+}
+.sh-level-calligraphy {
+  position: absolute; z-index: 0; top: 42px; right: 4px;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(94px, 11vw, 142px); line-height: 1;
+  color: rgba(255, 255, 255, .13); pointer-events: none; user-select: none;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, .05);
+}
+.sh-level-ghostnum {
+  position: absolute; z-index: 0; right: 12px; bottom: -34px;
+  font-family: 'Merriweather', Georgia, serif;
+  font-size: 150px; font-weight: 900; line-height: 1; letter-spacing: -.06em;
+  color: rgba(255, 255, 255, .07); pointer-events: none; user-select: none;
+}
+.sh-level-shine {
+  position: absolute; z-index: 1; top: -60%; right: -12%;
+  width: 220px; height: 220px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .24), transparent 66%);
+  pointer-events: none;
+}
+.sh-level-hero-top {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.sh-level-badge {
+  display: inline-flex; align-items: center;
+  padding: 5px 11px; border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+  font-size: 9.5px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase;
+  color: #fff;
+}
+.sh-level-ar-name {
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: 21px; line-height: 1; color: rgba(255, 255, 255, .92);
+  padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, .3);
+}
+.sh-cert-chip {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  padding: 4px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .3);
+  font-size: 10px; font-weight: 800; color: #fff;
+}
+.sh-level-hero-main {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px; align-items: center;
+  margin-top: 18px;
+}
+.sh-level-icon {
+  width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 10px 22px -14px rgba(0, 0, 0, .5);
+  color: #fff;
+}
+.sh-level-hero-title h3 {
+  margin: 0 0 4px;
+  font-size: clamp(1.45rem, 2.4vw, 1.8rem);
+  letter-spacing: -.03em; line-height: 1.12; color: #fff;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .16);
+}
+.sh-level-blurb { margin: 0; font-size: 12.5px; line-height: 1.45; color: rgba(255, 255, 255, .8); }
+.sh-ring { position: relative; flex: 0 0 auto; width: 62px; height: 62px; display: grid; place-items: center; }
+.sh-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.sh-ring-track { fill: none; stroke: color-mix(in srgb, var(--c1) 12%, transparent); stroke-width: 5; }
+.sh-ring-fill { fill: none; stroke: var(--ring); stroke-width: 5; stroke-linecap: round; }
+.sh-ring-label { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; pointer-events: none; }
+.sh-ring-label b { font-size: 12.5px; color: var(--c1); letter-spacing: -.02em; }
+.sh-ring-label small { font-size: 7.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--is-faint); margin-top: 2px; }
+.sh-level-hero .sh-ring { width: 62px; height: 62px; }
+.sh-level-hero .sh-ring-track { stroke: rgba(255, 255, 255, .22); }
+.sh-level-hero .sh-ring-fill { stroke: var(--accent); }
+.sh-level-hero .sh-ring-label b { color: #fff; }
+.sh-level-hero .sh-ring-label small { color: rgba(255, 255, 255, .62); }
 
 /* readable parchment body */
+.sh-level-body {
+  display: flex; flex-direction: column; gap: 12px; flex: 1;
+  padding: 22px 24px 24px;
+  background:
+    radial-gradient(340px 160px at 100% 0%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    linear-gradient(180deg, #fffdf8 0%, #fbf9f0 100%);
+}
+.sh-level-detail { margin: 0; font-size: 13.5px; line-height: 1.7; color: #56645b; }
+.sh-level-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: 0; font-size: 11px; color: var(--is-faint); }
+.sh-level-preview > span {
+  font-size: 9px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--c1) 72%, #8a6a1a); margin-right: 3px;
+}
+.sh-level-preview em {
+  font-style: normal; font-weight: 600; color: #5d6b62;
+  padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c2) 7%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 14%, transparent);
+}
+.sh-level-themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-level-themes span {
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; color: color-mix(in srgb, var(--c1) 88%, #000);
+  background: color-mix(in srgb, var(--c2) 10%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 24%, transparent);
+}
+.sh-level-progress { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.sh-level-progress .studyhub-bar { flex: 1; height: 8px; background: color-mix(in srgb, var(--c1) 10%, transparent); }
+.sh-level-progress .studyhub-bar i { background: linear-gradient(90deg, var(--c1), var(--c2)); }
+.sh-level-progress > span { font-size: 10.5px; font-weight: 800; color: #66756c; white-space: nowrap; }
+.sh-level-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sh-level-start, .sh-level-exam {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 10px 16px; border-radius: 12px;
+  font: inherit; font-size: 12.5px; font-weight: 800; text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.sh-level-start {
+  flex: 1 1 150px; color: #fff;
+  background: linear-gradient(120deg, var(--c1), var(--c2));
+  box-shadow: 0 16px 30px -16px color-mix(in srgb, var(--c1) 72%, transparent);
+}
+.sh-level-start:hover { transform: translateY(-1px); box-shadow: 0 20px 34px -14px color-mix(in srgb, var(--c1) 68%, transparent); }
+.sh-level-exam {
+  flex: 1 1 120px; color: color-mix(in srgb, var(--c1) 90%, #000);
+  background: color-mix(in srgb, var(--c2) 7%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 26%, transparent);
+}
+.sh-level-exam:hover { background: color-mix(in srgb, var(--c2) 13%, #fff); }
 
 /* `.islam-app a { color: inherit }` outguns single-class colours, so any
    white-on-colour anchor needs a two-class selector to stay legible. */
-.islam-app .sh-cta { color: #f7f4e9; }
+.islam-app .sh-cta,
+.islam-app a.sh-level-start,
+.islam-app a.sh-level-start:visited { color: #f7f4e9; }
+.islam-app a.sh-level-start svg { color: currentColor; }
 
 /* verse block */
+.sh-level-verse {
+  position: relative; overflow: hidden;
+  margin: 0; padding: 15px 16px 14px; border-radius: 16px;
+  background:
+    linear-gradient(140deg, color-mix(in srgb, var(--c2) 8%, #fffdf8), color-mix(in srgb, var(--accent) 13%, #fffdf8));
+  border: 1px solid color-mix(in srgb, var(--c2) 20%, transparent);
+}
+.sh-level-verse p {
+  position: relative; z-index: 1;
+  margin: 0 0 7px; font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(17px, 1.9vw, 20px); line-height: 1.95; text-align: right;
+  color: color-mix(in srgb, var(--c1) 92%, #000);
+}
+.sh-level-verse footer { position: relative; z-index: 1; font-size: 12px; line-height: 1.55; color: #5d6b62; }
+.sh-level-verse cite {
+  display: inline-block; margin-top: 4px; font-style: normal;
+  font-size: 10px; font-weight: 900; letter-spacing: .09em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--c1) 66%, #8a6a1a);
+}
+.sh-verse-ornament {
+  position: absolute; right: 12px; bottom: -20px;
+  font-size: 64px; line-height: 1;
+  color: color-mix(in srgb, var(--c2) 12%, transparent);
+  pointer-events: none;
+}
 
 /* ------------------------------------------------------------- hadith --- */
+.sh-hadith {
+  position: relative; overflow: hidden; text-align: center;
+  padding: clamp(28px, 4vw, 46px) clamp(22px, 4vw, 60px);
+  border-radius: 30px;
+  background:
+    radial-gradient(700px 300px at 50% -40%, rgba(200,169,81,.24), transparent 65%),
+    linear-gradient(140deg, #103a2b, #0a241b 70%);
+  border: 1px solid rgba(200,169,81,.32);
+  box-shadow: 0 30px 70px -40px rgba(4,16,11,.7), inset 0 1px 0 rgba(255,255,255,.07);
+  color: #eef3ec;
+}
+.sh-hadith::before, .sh-hadith::after {
+  content: ''; position: absolute; width: 220px; height: 220px; border-radius: 50%;
+  border: 1px solid rgba(200,169,81,.14); pointer-events: none;
+}
+.sh-hadith::before { left: -90px; top: -110px; }
+.sh-hadith::after { right: -70px; bottom: -130px; }
+.sh-hadith-mark { position: absolute; left: 6%; bottom: -18px; font-size: 92px; color: rgba(200,169,81,.1); }
+.sh-hadith-ar {
+  position: relative; margin: 0 auto 14px; max-width: 62ch;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(20px, 2.7vw, 27px); line-height: 1.95; color: #f2e3b6;
+}
+.sh-hadith-en { position: relative; margin: 0 auto 8px; max-width: 62ch; font-size: clamp(14px, 1.5vw, 16.5px); line-height: 1.65; color: rgba(238,245,239,.88); }
+.sh-hadith cite {
+  font-style: normal; font-size: 10.5px; font-weight: 900; letter-spacing: .13em; text-transform: uppercase; color: #c8a951;
+}
 
 /* ------------------------------------------------------------ library --- */
+.sh-library { display: flex; flex-direction: column; gap: 12px; }
+.sh-library-head h3 { margin: 5px 0 0; font-size: clamp(1.3rem, 2.4vw, 1.6rem); letter-spacing: -.025em; }
+.sh-library-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sh-library-card {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  min-height: 124px;
+  padding: 18px 17px 16px; border-radius: 18px; text-decoration: none;
+  border: 1px solid var(--lib-border, rgba(15,61,46,.14));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lib-ink) 13%, #fff), color-mix(in srgb, var(--lib-ink) 4%, #fff));
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.sh-library-card > svg { position: absolute; z-index: 2; top: 14px; right: 13px; color: var(--lib-ink, #0f3d2e); opacity: .55; }
+.sh-library-watermark {
+  position: absolute; right: 4px; bottom: -16px; z-index: 0;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: 64px; line-height: 1; white-space: nowrap;
+  color: var(--lib-ink, #0f3d2e); opacity: .07; pointer-events: none;
+  transition: opacity .3s ease, transform .3s ease;
+}
+.sh-library-card:hover .sh-library-watermark { opacity: .12; transform: translateY(-3px); }
+.sh-library-card strong, .sh-library-card small { position: relative; z-index: 1; }
+
+.sh-library-icon {
+  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+  background: var(--lib-chip, rgba(15,61,46,.08)); color: var(--lib-ink, #0f3d2e);
+  margin-bottom: 5px;
+}
+.sh-library-card strong { font-size: 14px; color: var(--lib-ink, #0f3d2e); letter-spacing: -.01em; }
+.sh-library-card small { font-size: 11px; line-height: 1.4; color: var(--is-muted); }
+.sh-library-card:hover { transform: translateY(-4px); box-shadow: 0 22px 40px -22px color-mix(in srgb, var(--lib-ink) 45%, transparent); border-color: var(--lib-ink, #0f3d2e); }
+.sh-library-quran { --lib-bg: rgba(124,99,184,.10); --lib-chip: rgba(124,99,184,.16); --lib-ink: #5b3f96; }
+.sh-library-hadith { --lib-bg: rgba(45,151,160,.10); --lib-chip: rgba(45,151,160,.16); --lib-ink: #106d76; }
+.sh-library-prophets { --lib-bg: rgba(185,134,56,.12); --lib-chip: rgba(185,134,56,.18); --lib-ink: #8a5a14; }
+.sh-library-sirah { --lib-bg: rgba(164,93,116,.11); --lib-chip: rgba(164,93,116,.17); --lib-ink: #8a3f56; }
 
 /* ----------------------------------------------------------- placement --- */
+.sh-placement {
+  position: relative; overflow: hidden;
+  border-radius: 30px;
+  background:
+    radial-gradient(800px 320px at 90% -20%, rgba(200,169,81,.3), transparent 60%),
+    linear-gradient(135deg, #0f3d2e 0%, #0a2c21 60%, #071f17 100%);
+  border: 1px solid rgba(200,169,81,.34);
+  box-shadow: 0 34px 80px -44px rgba(4,16,11,.7), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.sh-placement::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 21px;
+  border: 1px solid rgba(200,169,81,.14); pointer-events: none;
+}
+.sh-placement-head {
+  position: relative; z-index: 1;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 24px;
+  padding: clamp(24px, 3.6vw, 38px) clamp(22px, 3.6vw, 38px) 20px;
+}
+.sh-placement-head h3 {
+  margin: 7px 0 8px; font-family: 'Merriweather', Georgia, serif;
+  font-size: clamp(1.5rem, 3vw, 2.1rem); letter-spacing: -.03em; color: #f4efe0;
+}
+.sh-placement-lede { max-width: 62ch; margin: 0; font-size: 13px; line-height: 1.65; color: rgba(238,245,239,.72); }
+.sh-placement-ar {
+  flex: 0 0 auto; font-family: 'Amiri', serif; font-size: clamp(22px, 3vw, 34px);
+  color: rgba(232,212,154,.55); white-space: nowrap; padding-top: 6px;
+}
+.sh-placement-panel {
+  position: relative; z-index: 1;
+  margin: 0 clamp(14px, 2.4vw, 26px) clamp(14px, 2.4vw, 26px);
+  padding: clamp(18px, 2.6vw, 26px);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(248,251,247,.94));
+  border: 1px solid rgba(255,255,255,.5);
+  box-shadow: 0 18px 44px -28px rgba(0,0,0,.5);
+}
+.sh-placement-panel .studyhub-bar { background: rgba(15,61,46,.1); }
+.sh-placement-panel .studyhub-bar i { background: linear-gradient(90deg, #0f3d2e, #c8a951); }
+.sh-placement-signin { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.sh-placement-signin p { margin: 0; font-size: 13.5px; color: #516158; }
 
 /* certificates */
 .studyhub-certs h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
@@ -338,6 +818,12 @@ html[data-theme='dark'] .sh-hero {
   border-color: rgba(200,220,208,.14);
 }
 html[data-theme='dark'] .sh-hero h2 { color: #e9f0ea; }
+html[data-theme='dark'] .sh-hero-calligraphy {
+  opacity: .35;
+  background: linear-gradient(120deg, rgba(216, 188, 116, .16), rgba(31, 138, 98, .12));
+  -webkit-background-clip: text; background-clip: text;
+}
+html[data-theme='dark'] .sh-hero-lede { color: #a9b8af; }
 html[data-theme='dark'] .sh-hero .islam-btn.ghost.light {
   background: rgba(255, 255, 255, .07);
   border-color: rgba(200, 220, 208, .22);
@@ -352,28 +838,126 @@ html[data-theme='dark'] .sh-hero .islam-btn.ghost.light:hover {
   color: #fffdf5;
 }
 html[data-theme='dark'] .sh-hero .islam-btn.ghost.light svg { color: #d8bc74; }
+html[data-theme='dark'] .sh-eyebrow { color: #d8bc74; }
 html[data-theme='dark'] .sh-stats > span { background: rgba(255,255,255,.06); border-color: rgba(200,220,208,.14); color: #c3d0c8; }
 html[data-theme='dark'] .sh-stats b { color: #f2f6f2; }
 html[data-theme='dark'] .sh-stats small { color: #8fa096; }
+html[data-theme='dark'] .sh-level-card {
+  background: #0d1913;
+  border-color: color-mix(in srgb, var(--c2) 32%, transparent);
+  box-shadow: 0 30px 70px -40px rgba(0, 0, 0, .8), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-theme='dark'] .sh-level-body {
+  background:
+    radial-gradient(340px 160px at 100% 0%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 70%),
+    linear-gradient(180deg, #101c16 0%, #0b1611 100%);
+}
+html[data-theme='dark'] .sh-level-detail { color: #a9b8af; }
+html[data-theme='dark'] .sh-level-verse {
+  background: linear-gradient(140deg, color-mix(in srgb, var(--c2) 16%, transparent), rgba(255, 255, 255, .02));
+  border-color: color-mix(in srgb, var(--c2) 28%, transparent);
+}
+html[data-theme='dark'] .sh-level-verse p { color: #f0e3bd; }
+html[data-theme='dark'] .sh-level-verse footer { color: #a9b8af; }
+html[data-theme='dark'] .sh-level-verse cite { color: #d8bc74; }
+html[data-theme='dark'] .sh-level-themes span {
+  color: #e2ece5; background: color-mix(in srgb, var(--c2) 16%, transparent);
+  border-color: color-mix(in srgb, var(--c2) 30%, transparent);
+}
+html[data-theme='dark'] .sh-level-preview em {
+  background: rgba(255, 255, 255, .06); color: #a9b8af;
+  border-color: rgba(255, 255, 255, .08);
+}
+html[data-theme='dark'] .sh-level-progress > span { color: #8fa096; }
+html[data-theme='dark'] .sh-level-exam {
+  color: #e8d49a;
+  border-color: color-mix(in srgb, var(--c2) 34%, transparent);
+  background: color-mix(in srgb, var(--c2) 10%, transparent);
+}
+html[data-theme='dark'] .sh-node-name,
+html[data-theme='dark'] .sh-level-preview > span { color: #d8bc74; }
+html[data-theme='dark'] .sh-notset { color: #a9b8af; }
+html[data-theme='dark'] .sh-journey-rail::before { background: linear-gradient(90deg, rgba(200,220,208,.08), rgba(216,188,116,.4), rgba(200,220,208,.08)); }
+html[data-theme='dark'] .sh-library-card {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lib-ink) 22%, transparent), rgba(255,255,255,.02));
+  border-color: rgba(200,220,208,.14);
+}
+html[data-theme='dark'] .sh-library-card strong { color: #eef4ef; }
+html[data-theme='dark'] .sh-library-card > svg { color: #e8d49a; }
+html[data-theme='dark'] .sh-library-icon { background: rgba(255,255,255,.07); color: #e8d49a; }
+html[data-theme='dark'] .sh-library-card small { color: #a9b8af; }
+html[data-theme='dark'] .sh-library-watermark { color: #e8d49a; opacity: .1; }
+html[data-theme='dark'] .sh-placement-panel {
+  background: linear-gradient(180deg, rgba(18,32,26,.98), rgba(13,25,20,.97));
+  border-color: rgba(200,220,208,.12);
+}
+html[data-theme='dark'] .sh-placement-signin p { color: #a9b8af; }
 
 /* --------------------------------------------------------------- mobile --- */
+@media (max-width: 980px) {
+  .sh-hero-grid { grid-template-columns: 1fr; align-items: stretch; }
+  .sh-hero-calligraphy { font-size: 120px; top: auto; bottom: -10px; right: -4%; opacity: .5; }
+  .sh-verse-card { min-height: 0; }
+  .sh-level-grid { grid-template-columns: 1fr; }
+  .sh-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 720px) {
   .sh-hero { padding: 24px 20px; border-radius: 26px; }
   .sh-hero::after { inset: 9px; border-radius: 20px; }
+  .sh-marquee-item { padding: 0 16px; gap: 7px; }
+  .sh-marquee-item em { display: none; }
+  .sh-marquee-track { animation-duration: 26s; }
   .sh-hero h2 { font-size: clamp(2.3rem, 10.5vw, 3.1rem); }
+  .sh-hero-lede { font-size: 14px; }
   .sh-hero-actions { flex-direction: column; align-items: stretch; }
   .sh-hero-actions .islam-btn, .sh-hero-actions .sh-cta { width: 100%; justify-content: center; }
   .sh-stats { gap: 6px; }
   .sh-stats > span { padding: 6px 10px; font-size: 11px; }
+  .sh-verse-card { padding: 20px 18px 15px; border-radius: 22px; }
+  .sh-verse-ar { font-size: 21px; }
+  .sh-journey-rail {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px; overflow: visible; padding: 6px 0 2px;
+  }
+  .sh-journey-rail::before { display: none; }
+  .sh-node { flex: none; padding: 0; }
+  .sh-node-ring { width: 48px; height: 48px; font-size: 12px; }
+  .sh-node-en { display: block; font-size: 9.5px; }
   .sh-section-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .sh-section-head > p { text-align: left; max-width: none; }
+  .sh-level-card { border-radius: 24px; scroll-margin-top: 74px; }
+  .sh-level-hero { padding: 17px 18px 20px; }
+  .sh-level-hero-main { gap: 11px; margin-top: 15px; }
+  .sh-level-icon { width: 40px; height: 40px; border-radius: 12px; }
+  .sh-level-hero .sh-ring { width: 54px; height: 54px; }
+  .sh-level-hero-title h3 { font-size: 1.4rem; }
+  .sh-level-calligraphy { font-size: 92px; top: 48px; }
+  .sh-level-badge { font-size: 9px; }
+  .sh-level-ar-name { font-size: 19px; }
+  .sh-level-body { padding: 18px; border-radius: 0 0 24px 24px; }
+  .sh-level-verse { padding: 12px 13px; }
+  .sh-level-verse p { font-size: 18px; }
+  .sh-level-actions { flex-direction: column; }
+  .sh-level-start, .sh-level-exam { width: 100%; flex: 1 1 auto; }
+  .sh-library-grid { grid-template-columns: 1fr 1fr; }
+  .sh-placement-head { flex-direction: column; gap: 8px; padding: 22px 18px 16px; }
+  .sh-placement-ar { font-size: 22px; padding-top: 0; }
+  .sh-placement-panel { margin: 0 10px 10px; padding: 16px 14px; border-radius: 18px; }
+  .sh-hadith { padding: 26px 20px; border-radius: 24px; }
+  .sh-hadith-ar { font-size: 20px; line-height: 1.9; }
+  .sh-hadith-mark { font-size: 64px; }
 }
 @media (max-width: 420px) {
+  .sh-library-grid { grid-template-columns: 1fr; }
   .sh-stats > span small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sh-cta-shine, .sh-hero h2 em { animation: none !important; }
-  .sh-cta { transition: none !important; }
+  .sh-aurora i, .sh-spark-field b, .sh-cta-shine, .sh-eyebrow > i, .sh-hero h2 em { animation: none !important; }
+  .sh-marquee-track { animation: none !important; transform: none !important; }
+  .sh-hero-calligraphy { animation: none !important; }
+  .sh-node { animation: none !important; }
+  .sh-level-hero::after { animation: none !important; display: none; }
+  .sh-level-card, .sh-library-card, .sh-node-ring, .sh-cta { transition: none !important; }
 }
 
 /* =========================================================================
@@ -400,17 +984,60 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
   border: 1px solid rgba(169, 133, 58, .22);
   border-radius: 24px; pointer-events: none;
 }
+.sh-aurora { position: absolute; inset: 0; z-index: 0; pointer-events: none; filter: blur(52px); opacity: .55; }
+.sh-aurora i {
+  position: absolute; border-radius: 50%;
+  animation: shDrift 16s ease-in-out infinite alternate;
+}
+.sh-aurora i:nth-child(1) { width: 340px; height: 340px; top: -150px; right: 4%; background: rgba(200,169,81,.38); }
+.sh-aurora i:nth-child(2) { width: 300px; height: 300px; bottom: -170px; left: 14%; background: rgba(31,138,98,.3); animation-delay: -6s; }
+.sh-aurora i:nth-child(3) { width: 240px; height: 240px; top: 36%; left: -120px; background: rgba(45,151,160,.22); animation-delay: -11s; }
 @keyframes shDrift {
   from { transform: translate3d(0, 0, 0) scale(1); }
   to { transform: translate3d(42px, -28px, 0) scale(1.14); }
+}
+.sh-spark-field { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.sh-spark-field b {
+  position: absolute; width: 8px; height: 8px; border-radius: 2px; background: #c8a951;
+  transform: rotate(45deg); opacity: .36;
+  left: calc(5% + (var(--i) * 9.6%));
+  top: calc(10% + (var(--i) * 9%));
+  animation: shTwinkle 4.4s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -.65s);
 }
 @keyframes shTwinkle {
   0%, 100% { opacity: .14; transform: rotate(45deg) scale(.75); }
   50% { opacity: .68; transform: rotate(225deg) scale(1.12); }
 }
+.sh-hero-calligraphy {
+  animation: shCalm 14s ease-in-out infinite alternate;
+}
 @keyframes shCalm {
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(-16px, 12px, 0); }
+}
+.sh-hero-calligraphy {
+  position: absolute; z-index: 0; top: clamp(10px, 2vw, 28px); right: -2%;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(90px, 15vw, 210px); line-height: 1.05;
+  color: transparent;
+  background: linear-gradient(120deg, rgba(15, 61, 46, .18), rgba(169, 133, 58, .26));
+  -webkit-background-clip: text; background-clip: text;
+  opacity: .82; pointer-events: none; user-select: none; white-space: nowrap;
+}
+.sh-hero-grid {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, .7fr);
+  gap: clamp(24px, 3vw, 48px); align-items: center;
+}
+.sh-eyebrow {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-size: 10.5px; font-weight: 900; letter-spacing: .18em; text-transform: uppercase;
+  color: #7c6a35;
+}
+.sh-eyebrow > i {
+  width: 8px; height: 8px; border-radius: 50%; background: #1f8a62;
+  box-shadow: 0 0 0 0 rgba(31,138,98,.5); animation: shPulse 2.4s ease-out infinite;
 }
 @keyframes shPulse {
   0% { box-shadow: 0 0 0 0 rgba(31,138,98,.5); }
@@ -429,6 +1056,10 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
   animation: shGoldSweep 8s ease-in-out infinite alternate;
 }
 @keyframes shGoldSweep { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
+.sh-hero-lede {
+  max-width: 62ch; margin: 0 0 24px;
+  font-size: clamp(15px, 1.4vw, 17px); line-height: 1.78; color: #516158;
+}
 .sh-hero-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .sh-hero .islam-btn.ghost.light {
   background: rgba(255, 255, 255, .66); border: 1px solid rgba(15, 61, 46, .18);
@@ -467,19 +1098,132 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
 .sh-stats svg { color: #a9853a; }
 .sh-stats b { font-size: 13px; color: #0f3d2e; letter-spacing: -.01em; }
 .sh-stats small { color: #7c8a82; font-weight: 700; }
+.sh-hero-source {
+  margin-top: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  font-size: 11px; color: #7c8a82;
+}
+.sh-hero-source svg { color: #a9853a; }
+.sh-hero-source a {
+  color: #8a6a1a; font-weight: 800; text-decoration: none;
+  border-bottom: 1px solid color-mix(in srgb, #8a6a1a 35%, transparent);
+}
+.sh-hero-source a:hover { border-bottom-color: #8a6a1a; }
+html[data-theme='dark'] .sh-hero-source a { color: #d8bc74; }
 
 /* ---- verse card ---- */
+.sh-verse-card {
+  position: relative; overflow: hidden; min-height: 300px;
+  display: flex; flex-direction: column; gap: 12px;
+  padding: 26px 26px 18px; border-radius: 26px;
+  background:
+    radial-gradient(420px 220px at 100% 0%, rgba(200, 169, 81, .24), transparent 60%),
+    linear-gradient(160deg, #103a2b 0%, #0b2a20 58%, #071c15 100%);
+  border: 1px solid rgba(200, 169, 81, .38);
+  box-shadow:
+    0 32px 70px -32px rgba(4, 16, 11, .64),
+    inset 0 1px 0 rgba(255, 255, 255, .08);
+  color: #eef3ec;
+}
+.sh-verse-card::before {
+  content: ''; position: absolute; inset: 10px;
+  border: 1px solid rgba(200, 169, 81, .16); border-radius: 19px; pointer-events: none;
+}
+.sh-verse-tasbih {
+  position: absolute; right: 14px; bottom: -28px; font-size: 130px; line-height: 1;
+  color: rgba(200, 169, 81, .1); pointer-events: none;
+}
+.sh-verse-kicker {
+  position: relative; display: inline-flex; align-items: center; gap: 7px;
+  font-size: 10px; font-weight: 900; letter-spacing: .19em; text-transform: uppercase;
+  color: #d8bc74;
+}
+.sh-verse-stage { position: relative; flex: 1; display: flex; align-items: center; min-height: 200px; }
+.sh-verse-stage > div { width: 100%; }
+.sh-verse-ar {
+  margin: 0 0 14px; font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(22px, 2.6vw, 28px); line-height: 2; text-align: right;
+  color: #f4e7bd; text-shadow: 0 1px 0 rgba(0,0,0,.2);
+}
+.sh-verse-en { margin: 0 0 10px; font-size: 15px; line-height: 1.7; color: rgba(238, 245, 239, .88); }
+.sh-verse-ref { font-size: 11.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: #c8a951; }
+.sh-verse-dots { display: flex; gap: 6px; position: relative; }
+.sh-verse-dots button {
+  width: 7px; height: 7px; border-radius: 999px; padding: 0; border: 0; cursor: pointer;
+  background: rgba(255,255,255,.24); transition: width .3s ease, background .3s ease;
+}
+.sh-verse-dots button.is-active { width: 24px; background: #d8bc74; }
 
 /* ---- marquee ---- */
+.sh-marquee {
+  position: relative; overflow: hidden; border-radius: 14px;
+  background:
+    radial-gradient(600px 120px at 50% -80%, rgba(200, 169, 81, .28), transparent 70%),
+    linear-gradient(90deg, #0f3d2e, #154d3a 48%, #0f3d2e);
+  border: 1px solid rgba(200, 169, 81, .34);
+  box-shadow: 0 20px 44px -32px rgba(6, 18, 12, .7), inset 0 1px 0 rgba(255, 255, 255, .08);
+  padding: 10px 0;
+}
+.sh-marquee::before, .sh-marquee::after {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 44px; z-index: 2; pointer-events: none;
+}
+.sh-marquee::before { left: 0; background: linear-gradient(90deg, #0f3d2e, transparent); }
+.sh-marquee::after { right: 0; background: linear-gradient(270deg, #0f3d2e, transparent); }
+.sh-marquee-track { display: flex; width: max-content; animation: shMarquee 34s linear infinite; }
+.sh-marquee:hover .sh-marquee-track { animation-play-state: paused; }
 @keyframes shMarquee { to { transform: translateX(-50%); } }
+.sh-marquee-set { display: flex; align-items: center; }
+.sh-marquee-item {
+  display: inline-flex; align-items: center; gap: 9px;
+  padding: 0 24px; white-space: nowrap;
+}
+.sh-marquee-item b {
+  font-size: 9.5px; font-weight: 900; letter-spacing: .13em; color: #c8a951;
+}
+.sh-marquee-item i {
+  font-family: 'Amiri', 'Amiri Quran', serif; font-style: normal;
+  font-size: 17px; line-height: 1; color: #f2e3b6;
+}
+.sh-marquee-item em {
+  font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: rgba(245, 242, 230, .64);
+}
+.sh-marquee-item s { text-decoration: none; color: rgba(200, 169, 81, .55); font-size: 12px; }
 
 /* ---- journey ---- */
+.sh-journey { padding: 8px 2px 0; }
+.sh-journey-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 16px; }
+.sh-journey-head p { margin: 0; font-size: 13px; color: var(--is-muted); }
 .sh-kicker {
   display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: .22em; text-transform: uppercase;
   color: #a9853a;
 }
 .sh-kicker.light { color: #e6cf90; }
+.sh-journey-rail {
+  position: relative; display: flex; gap: 4px; padding: 10px 4px 4px;
+}
+.sh-journey-rail::before {
+  content: ''; position: absolute; left: 4%; right: 4%; top: 36px; height: 2px;
+  background: linear-gradient(90deg, rgba(15,61,46,.08), rgba(169,133,58,.5), rgba(15,61,46,.08));
+}
+.sh-node {
+  position: relative; z-index: 1; flex: 1 1 0; min-width: 0;
+  animation: shNodeIn .55s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: var(--d, 0s);
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  text-decoration: none; color: inherit; padding: 0 5px;
+}
+.sh-node-ring {
+  width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(140deg, var(--c1, #0f3d2e), var(--c2, #1f8a62));
+  color: #fff; font-size: 14px; font-weight: 900; letter-spacing: .02em;
+  border: 3px solid #f7faf5;
+  box-shadow: 0 12px 24px -12px rgba(15,61,46,.58), inset 0 1px 0 rgba(255,255,255,.26);
+  transition: transform .28s ease, box-shadow .28s ease;
+}
 @keyframes shNodeIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+.sh-node:hover .sh-node-ring { transform: translateY(-4px) scale(1.08); box-shadow: 0 18px 28px -12px rgba(15,61,46,.64); }
+.sh-node-name { font-family: 'Amiri', serif; font-size: 16px; color: var(--c1, #0f3d2e); line-height: 1.2; }
+.sh-node-en { font-size: 11px; font-weight: 700; color: var(--is-muted); text-align: center; line-height: 1.28; }
 
 /* ---- section head ---- */
 .sh-section-head {
@@ -494,25 +1238,371 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
 .sh-section-head > p { max-width: 38ch; margin: 0; font-size: 13px; line-height: 1.65; color: var(--is-muted); text-align: right; }
 
 /* ---- level cards ---- */
+.sh-level-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.sh-level-card {
+  position: relative; overflow: hidden; isolation: isolate;
+  scroll-margin-top: 100px; display: flex; flex-direction: column;
+  border-radius: 30px; background: #fffdf8;
+  border: 1px solid color-mix(in srgb, var(--c1) 22%, transparent);
+  box-shadow:
+    0 34px 76px -50px color-mix(in srgb, var(--c1) 55%, transparent),
+    inset 0 1px 0 #fff;
+  transition: transform .42s cubic-bezier(.22, 1, .36, 1), box-shadow .42s ease, border-color .32s ease;
+}
+.sh-level-card:hover {
+  border-color: color-mix(in srgb, var(--c2) 52%, transparent);
+  box-shadow:
+    0 48px 102px -44px color-mix(in srgb, var(--c1) 60%, transparent),
+    inset 0 1px 0 #fff;
+}
 
 /* coloured world header */
+.sh-level-hero {
+  position: relative; overflow: hidden; padding: 22px 26px 26px; color: #fff;
+  background:
+    radial-gradient(560px 250px at 88% -30%, color-mix(in srgb, var(--accent) 52%, transparent), transparent 62%),
+    radial-gradient(380px 220px at -12% 120%, rgba(0, 0, 0, .22), transparent 70%),
+    linear-gradient(132deg, var(--c1) 0%, var(--c2) 72%, color-mix(in srgb, var(--c2) 78%, #000 22%) 100%);
+}
+.sh-level-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  background: linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, .18) 47%, transparent 59%);
+  transform: translateX(-140%);
+  animation: shCardSheen 9s ease-in-out infinite;
+}
+.sh-level-card:nth-child(2n) .sh-level-hero::after { animation-delay: -4.5s; }
 @keyframes shCardSheen {
   0%, 58% { transform: translateX(-140%); }
   84%, 100% { transform: translateX(140%); }
 }
+.sh-level-pattern {
+  position: absolute; inset: 0; z-index: 0; opacity: .5; pointer-events: none;
+  background-image:
+    linear-gradient(45deg, transparent 46%, rgba(255, 255, 255, .10) 47% 53%, transparent 54%),
+    linear-gradient(-45deg, transparent 46%, rgba(255, 255, 255, .10) 47% 53%, transparent 54%);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(85% 110% at 82% 8%, #000 10%, transparent 72%);
+  -webkit-mask-image: radial-gradient(85% 110% at 82% 8%, #000 10%, transparent 72%);
+}
+.sh-level-calligraphy {
+  position: absolute; z-index: 0; top: 46px; right: 6px;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(100px, 12vw, 154px); line-height: 1;
+  color: rgba(255, 255, 255, .12); pointer-events: none; user-select: none;
+  white-space: nowrap; text-shadow: 0 2px 0 rgba(0, 0, 0, .05);
+}
+.sh-level-ghostnum {
+  position: absolute; z-index: 0; right: 14px; bottom: -38px;
+  font-family: 'Merriweather', Georgia, serif;
+  font-size: 164px; font-weight: 900; line-height: 1; letter-spacing: -.06em;
+  color: rgba(255, 255, 255, .06); pointer-events: none; user-select: none;
+}
+.sh-level-shine {
+  position: absolute; z-index: 1; top: -66%; right: -14%;
+  width: 240px; height: 240px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, .26), transparent 68%);
+  pointer-events: none;
+}
+.sh-level-hero-top {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.sh-level-badge {
+  display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18);
+  font-size: 9.5px; font-weight: 900; letter-spacing: .17em; text-transform: uppercase; color: #fff;
+}
+.sh-level-ar-name {
+  font-family: 'Amiri', 'Amiri Quran', serif; font-size: 22px; line-height: 1;
+  color: rgba(255, 255, 255, .92); padding-left: 10px; border-left: 1px solid rgba(255, 255, 255, .3);
+}
+.sh-cert-chip {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto;
+  padding: 4px 9px; border-radius: 999px;
+  background: rgba(255, 255, 255, .16); border: 1px solid rgba(255, 255, 255, .3);
+  font-size: 10px; font-weight: 800; color: #fff;
+}
+.sh-level-hero-main {
+  position: relative; z-index: 2;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 14px; align-items: center; margin-top: 18px;
+}
+.sh-level-icon {
+  width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center;
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 12px 24px -14px rgba(0, 0, 0, .5);
+  color: #fff;
+}
+.sh-level-hero-title h3 {
+  margin: 0 0 4px; font-size: clamp(1.55rem, 2.6vw, 1.9rem); letter-spacing: -.03em;
+  line-height: 1.14; color: #fff; text-shadow: 0 1px 14px rgba(0, 0, 0, .16);
+}
+.sh-level-blurb { margin: 0; font-size: 13px; line-height: 1.5; color: rgba(255, 255, 255, .8); }
+.sh-ring { position: relative; flex: 0 0 auto; width: 66px; height: 66px; display: grid; place-items: center; }
+.sh-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.sh-ring-track { fill: none; stroke: color-mix(in srgb, var(--c1) 10%, transparent); stroke-width: 6; }
+.sh-ring-fill { fill: none; stroke: var(--ring); stroke-width: 6; stroke-linecap: round; }
+.sh-ring-label { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; pointer-events: none; }
+.sh-ring-label b { font-size: 13px; color: var(--c1); letter-spacing: -.02em; }
+.sh-ring-label small { font-size: 7.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--is-faint); margin-top: 2px; }
+.sh-level-hero .sh-ring { width: 66px; height: 66px; }
+.sh-level-hero .sh-ring-track { stroke: rgba(255, 255, 255, .2); }
+.sh-level-hero .sh-ring-fill { stroke: var(--accent); }
+.sh-level-hero .sh-ring-label b { color: #fff; }
+.sh-level-hero .sh-ring-label small { color: rgba(255, 255, 255, .64); }
 
 /* level illustration */
+.sh-level-image-wrap {
+  position: relative; overflow: hidden; border-radius: 18px; height: 156px;
+  background: color-mix(in srgb, var(--c2) 10%, #fff);
+  margin-bottom: 10px; border: 1px solid color-mix(in srgb, var(--c2) 18%, transparent);
+}
+.sh-level-image {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  transition: transform .8s cubic-bezier(.22, 1, .36, 1), filter .4s ease;
+}
+.sh-level-card:hover .sh-level-image { transform: scale(1.06); filter: saturate(1.05); }
+.sh-level-image-fallback {
+  width: 100%; height: 100%; display: grid; place-items: center;
+  background: conic-gradient(from 90deg, var(--c1), var(--c2), color-mix(in srgb, var(--c1) 70%, #fff));
+  color: #fff; font: 700 11px/1 system-ui; letter-spacing: .16em; text-transform: uppercase;
+}
+.sh-level-overlay {
+  position: absolute; inset: 0; border-radius: 18px;
+  background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--c1) 40%, #000) 100%);
+  opacity: .52;
+}
 
 /* readable parchment body */
-.islam-app .sh-cta { color: #f7f4e9; }
+.sh-level-body {
+  display: flex; flex-direction: column; gap: 12px; flex: 1;
+  padding: 24px 26px 26px;
+  background:
+    radial-gradient(360px 170px at 100% 0%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%),
+    linear-gradient(180deg, #fffdf8 0%, #fbf9f0 100%);
+}
+.sh-level-detail { margin: 0; font-size: 14px; line-height: 1.72; color: #56645b; }
+.sh-level-preview-row {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px;
+}
+.sh-preview-label {
+  font-size: 9px; font-weight: 900; letter-spacing: .15em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--c1) 74%, #8a6a1a); margin-right: 3px;
+}
+.sh-level-preview-row > span {
+  font-size: 10.5px; font-weight: 700; color: #5d6b62;
+  padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c2) 6%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 20%, transparent);
+}
+.sh-level-themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.sh-level-themes span {
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800;
+  color: color-mix(in srgb, var(--c1) 88%, #000);
+  background: color-mix(in srgb, var(--c2) 8%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 22%, transparent);
+}
+.sh-level-preview {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 5px 6px; margin: 0;
+  font-size: 11px; color: var(--is-faint);
+}
+.sh-level-preview > span {
+  font-size: 9px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--c1) 72%, #8a6a1a); margin-right: 3px;
+}
+.sh-level-preview em {
+  font-style: normal; font-weight: 600; color: #5d6b62;
+  padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c2) 6%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 20%, transparent);
+}
+.sh-level-progress { display: flex; align-items: center; gap: 10px; margin-top: auto; }
+.sh-level-progress .studyhub-bar { flex: 1; height: 8px; background: color-mix(in srgb, var(--c1) 8%, transparent); }
+.sh-level-progress .studyhub-bar i { background: linear-gradient(90deg, var(--c1), var(--c2)); }
+.sh-level-progress > span { font-size: 10.5px; font-weight: 800; color: #66756c; white-space: nowrap; }
+.sh-level-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.sh-level-start, .sh-level-exam, .sh-level-next {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 46px; padding: 10px 16px; border-radius: 12px;
+  font: inherit; font-size: 12.5px; font-weight: 800; text-decoration: none;
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+.sh-level-start {
+  flex: 1 1 150px; color: #fff;
+  background: linear-gradient(120deg, var(--c1), var(--c2));
+  box-shadow: 0 18px 32px -18px color-mix(in srgb, var(--c1) 72%, transparent);
+}
+.sh-level-start:hover { transform: translateY(-1px); box-shadow: 0 22px 36px -14px color-mix(in srgb, var(--c1) 68%, transparent); }
+.sh-level-exam {
+  flex: 1 1 120px; color: color-mix(in srgb, var(--c1) 90%, #000);
+  background: color-mix(in srgb, var(--c2) 6%, #fff);
+  border: 1px solid color-mix(in srgb, var(--c2) 24%, transparent);
+}
+.sh-level-exam:hover { background: color-mix(in srgb, var(--c2) 12%, #fff); }
+.sh-level-next {
+  margin-top: 8px; width: 100%;
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 9px 14px; border-radius: 10px; font: inherit; font-size: 12.5px; font-weight: 800;
+  border: 1px solid color-mix(in srgb, var(--c2) 28%, transparent);
+  background: color-mix(in srgb, var(--c2) 6%, #fff);
+  color: color-mix(in srgb, var(--c1) 90%, #000); cursor: pointer;
+  transition: transform .2s ease, background .2s ease, border-color .2s ease;
+}
+.sh-level-next:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--c2) 12%, #fff);
+  border-color: color-mix(in srgb, var(--c2) 44%, transparent);
+}
+.sh-level-next svg { color: currentColor; }
+.sh-level-next-final {
+  background: color-mix(in srgb, var(--c2) 14%, #fff);
+  border-color: color-mix(in srgb, var(--c2) 36%, transparent);
+}
+.sh-level-next-final:hover { background: color-mix(in srgb, var(--c2) 20%, #fff); }
+.islam-app .sh-cta,
+.islam-app a.sh-level-start,
+.islam-app a.sh-level-start:visited { color: #f7f4e9; }
+.islam-app a.sh-level-start svg { color: currentColor; }
 
 /* verse block */
+.sh-level-verse {
+  position: relative; overflow: hidden; margin: 0;
+  padding: 16px 17px 14px; border-radius: 16px;
+  background:
+    linear-gradient(140deg, color-mix(in srgb, var(--c2) 6%, #fffdf8), color-mix(in srgb, var(--accent) 10%, #fffdf8));
+  border: 1px solid color-mix(in srgb, var(--c2) 18%, transparent);
+}
+.sh-level-verse p {
+  position: relative; z-index: 1; margin: 0 0 7px;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(18px, 2vw, 21px); line-height: 1.98; text-align: right;
+  color: color-mix(in srgb, var(--c1) 92%, #000);
+}
+.sh-level-verse footer { position: relative; z-index: 1; font-size: 12px; line-height: 1.58; color: #5d6b62; }
+.sh-level-verse cite {
+  display: inline-block; margin-top: 4px; font-style: normal;
+  font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--c1) 66%, #8a6a1a);
+}
+.sh-verse-ornament {
+  position: absolute; right: 12px; bottom: -22px; font-size: 66px; line-height: 1;
+  color: color-mix(in srgb, var(--c2) 10%, transparent); pointer-events: none;
+}
 
 /* hadith block */
+.sh-hadith {
+  position: relative; overflow: hidden; text-align: center;
+  padding: clamp(30px, 4vw, 48px) clamp(22px, 4vw, 60px); border-radius: 30px;
+  background:
+    radial-gradient(700px 300px at 50% -40%, rgba(200,169,81,.26), transparent 65%),
+    linear-gradient(140deg, #103a2b, #0a241b 70%);
+  border: 1px solid rgba(200,169,81,.32);
+  box-shadow: 0 32px 80px -42px rgba(4,16,11,.72), inset 0 1px 0 rgba(255,255,255,.07);
+  color: #eef3ec;
+}
+.sh-hadith::before, .sh-hadith::after {
+  content: ''; position: absolute; width: 240px; height: 240px; border-radius: 50%;
+  border: 1px solid rgba(200,169,81,.14); pointer-events: none;
+}
+.sh-hadith::before { left: -100px; top: -120px; }
+.sh-hadith::after { right: -80px; bottom: -140px; }
+.sh-hadith-mark { position: absolute; left: 6%; bottom: -20px; font-size: 100px; color: rgba(200,169,81,.1); }
+.sh-hadith-ar {
+  position: relative; margin: 0 auto 14px; max-width: 64ch;
+  font-family: 'Amiri', 'Amiri Quran', serif;
+  font-size: clamp(21px, 2.8vw, 28px); line-height: 1.98; color: #f2e3b6;
+}
+.sh-hadith-en { position: relative; margin: 0 auto 8px; max-width: 64ch;
+  font-size: clamp(14px, 1.5vw, 17px); line-height: 1.7; color: rgba(238,245,239,.9); }
+.sh-hadith cite {
+  font-style: normal; font-size: 11px; font-weight: 900; letter-spacing: .14em;
+  text-transform: uppercase; color: #c8a951;
+}
 
 /* library */
+.sh-library { display: flex; flex-direction: column; gap: 12px; }
+.sh-library-head h3 {
+  margin: 5px 0 0; font-size: clamp(1.35rem, 2.5vw, 1.65rem); letter-spacing: -.025em;
+}
+.sh-library-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.sh-library-card {
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  min-height: 130px; padding: 19px 18px 16px; text-decoration: none;
+  border-radius: 18px;
+  border: 1px solid var(--lib-border, rgba(15,61,46,.14));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lib-ink) 12%, #fff), color-mix(in srgb, var(--lib-ink) 4%, #fff));
+  transition: transform .24s ease, box-shadow .24s ease, border-color .24s ease;
+}
+.sh-library-card > svg { position: absolute; z-index: 2; top: 14px; right: 13px;
+  color: var(--lib-ink, #0f3d2e); opacity: .55; }
+.sh-library-watermark {
+  position: absolute; right: 4px; bottom: -18px; z-index: 0;
+  font-family: 'Amiri', 'Amiri Quran', serif; font-size: 70px; line-height: 1; white-space: nowrap;
+  color: var(--lib-ink, #0f3d2e); opacity: .06; pointer-events: none;
+  transition: opacity .3s ease, transform .3s ease;
+}
+.sh-library-card:hover .sh-library-watermark { opacity: .14; transform: translateY(-4px); }
+.sh-library-card strong, .sh-library-card small { position: relative; z-index: 1; }
+.sh-library-icon {
+  width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center;
+  background: var(--lib-chip, rgba(15,61,46,.08)); color: var(--lib-ink, #0f3d2e);
+  margin-bottom: 5px;
+}
+.sh-library-card strong { font-size: 14px; color: var(--lib-ink, #0f3d2e); letter-spacing: -.01em; }
+.sh-library-card small { font-size: 11px; line-height: 1.4; color: var(--is-muted); }
+.sh-library-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 24px 44px -24px color-mix(in srgb, var(--lib-ink) 48%, transparent);
+  border-color: var(--lib-ink, #0f3d2e);
+}
+.sh-library-quran { --lib-bg: rgba(124,99,184,.10); --lib-chip: rgba(124,99,184,.16); --lib-ink: #5b3f96; }
+.sh-library-hadith { --lib-bg: rgba(45,151,160,.10); --lib-chip: rgba(45,151,160,.16); --lib-ink: #106d76; }
+.sh-library-prophets { --lib-bg: rgba(185,134,56,.12); --lib-chip: rgba(185,134,56,.18); --lib-ink: #8a5a14; }
+.sh-library-sirah { --lib-bg: rgba(164,93,116,.11); --lib-chip: rgba(164,93,116,.17); --lib-ink: #8a3f56; }
 
 /* placement */
+.sh-placement {
+  position: relative; overflow: hidden; border-radius: 30px;
+  background:
+    radial-gradient(800px 320px at 90% -20%, rgba(200,169,81,.32), transparent 60%),
+    linear-gradient(135deg, #0f3d2e 0%, #0a2c21 60%, #071f17 100%);
+  border: 1px solid rgba(200,169,81,.34);
+  box-shadow: 0 38px 90px -48px rgba(4,16,11,.72), inset 0 1px 0 rgba(255,255,255,.07);
+}
+.sh-placement::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 21px;
+  border: 1px solid rgba(200,169,81,.14); pointer-events: none;
+}
+.sh-placement-head {
+  position: relative; z-index: 1;
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 24px;
+  padding: clamp(26px, 3.8vw, 40px) clamp(22px, 3.8vw, 40px) 20px;
+}
+.sh-placement-head h3 {
+  margin: 8px 0 10px; font-family: 'Merriweather', Georgia, serif;
+  font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -.03em; color: #f4efe0;
+}
+.sh-placement-lede { max-width: 66ch; margin: 0; font-size: 13.5px; line-height: 1.68; color: rgba(238,245,239,.74); }
+.sh-placement-ar {
+  flex: 0 0 auto; font-family: 'Amiri', serif;
+  font-size: clamp(24px, 3vw, 36px); color: rgba(232,212,154,.56); white-space: nowrap; padding-top: 6px;
+}
+.sh-placement-panel {
+  position: relative; z-index: 1;
+  margin: 0 clamp(14px, 2.4vw, 26px) clamp(14px, 2.4vw, 26px);
+  padding: clamp(18px, 2.8vw, 28px); border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,.97), rgba(248,251,247,.94));
+  border: 1px solid rgba(255,255,255,.5);
+  box-shadow: 0 20px 48px -30px rgba(0,0,0,.5);
+}
+.sh-placement-panel .studyhub-bar { background: rgba(15,61,46,.1); }
+.sh-placement-panel .studyhub-bar i { background: linear-gradient(90deg, #0f3d2e, #c8a951); }
+.sh-placement-signin { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.sh-placement-signin p { margin: 0; font-size: 13.5px; color: #516158; }
 
 /* certificates */
 .studyhub-certs h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; }
@@ -535,28 +1625,133 @@ html[data-theme='dark'] .sh-hero {
   border-color: rgba(200,220,208,.14);
 }
 html[data-theme='dark'] .sh-hero h2 { color: #e9f0ea; }
+html[data-theme='dark'] .sh-hero-calligraphy {
+  opacity: .36;
+  background: linear-gradient(120deg, rgba(216, 188, 116, .16), rgba(31, 138, 98, .12));
+  -webkit-background-clip: text; background-clip: text;
+}
+html[data-theme='dark'] .sh-hero-lede { color: #a9b8af; }
+html[data-theme='dark'] .sh-eyebrow { color: #d8bc74; }
 html[data-theme='dark'] .sh-stats > span { background: rgba(255,255,255,.06); border-color: rgba(200,220,208,.14); color: #c3d0c8; }
 html[data-theme='dark'] .sh-stats b { color: #f2f6f2; }
 html[data-theme='dark'] .sh-stats small { color: #8fa096; }
+html[data-theme='dark'] .sh-level-card {
+  background: #0d1913;
+  border-color: color-mix(in srgb, var(--c2) 30%, transparent);
+  box-shadow: 0 34px 80px -42px rgba(0, 0, 0, .82), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+html[data-theme='dark'] .sh-level-body {
+  background:
+    radial-gradient(360px 170px at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%),
+    linear-gradient(180deg, #101c16 0%, #0b1611 100%);
+}
+html[data-theme='dark'] .sh-level-detail { color: #a9b8af; }
+html[data-theme='dark'] .sh-level-verse {
+  background: linear-gradient(140deg, color-mix(in srgb, var(--c2) 14%, transparent), rgba(255, 255, 255, .02));
+  border-color: color-mix(in srgb, var(--c2) 26%, transparent);
+}
+html[data-theme='dark'] .sh-level-verse p { color: #f0e3bd; }
+html[data-theme='dark'] .sh-level-verse footer { color: #a9b8af; }
+html[data-theme='dark'] .sh-level-verse cite { color: #d8bc74; }
+html[data-theme='dark'] .sh-level-themes span {
+  color: #e2ece5; background: color-mix(in srgb, var(--c2) 14%, transparent);
+  border-color: color-mix(in srgb, var(--c2) 28%, transparent);
+}
+html[data-theme='dark'] .sh-level-preview em {
+  background: rgba(255, 255, 255, .06); color: #a9b8af;
+  border-color: rgba(255, 255, 255, .08);
+}
+html[data-theme='dark'] .sh-level-progress > span { color: #8fa096; }
+html[data-theme='dark'] .sh-level-exam {
+  color: #e8d49a;
+  border-color: color-mix(in srgb, var(--c2) 32%, transparent);
+  background: color-mix(in srgb, var(--c2) 8%, transparent);
+}
+html[data-theme='dark'] .sh-node-name,
+html[data-theme='dark'] .sh-level-preview > span { color: #d8bc74; }
+html[data-theme='dark'] .sh-journey-rail::before {
+  background: linear-gradient(90deg, rgba(200,220,208,.08), rgba(216,188,116,.4), rgba(200,220,208,.08));
+}
+html[data-theme='dark'] .sh-library-card {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--lib-ink) 20%, transparent), rgba(255,255,255,.02));
+  border-color: rgba(200,220,208,.14);
+}
+html[data-theme='dark'] .sh-library-card strong { color: #eef4ef; }
+html[data-theme='dark'] .sh-library-card > svg { color: #e8d49a; }
+html[data-theme='dark'] .sh-library-icon { background: rgba(255,255,255,.07); color: #e8d49a; }
+html[data-theme='dark'] .sh-library-card small { color: #a9b8af; }
+html[data-theme='dark'] .sh-library-watermark { color: #e8d49a; opacity: .1; }
+html[data-theme='dark'] .sh-placement-panel {
+  background: linear-gradient(180deg, rgba(18,32,26,.98), rgba(13,25,20,.97));
+  border-color: rgba(200,220,208,.12);
+}
+html[data-theme='dark'] .sh-placement-signin p { color: #a9b8af; }
 
 /* mobile */
+@media (max-width: 980px) {
+  .sh-hero-grid { grid-template-columns: 1fr; align-items: stretch; }
+  .sh-hero-calligraphy { font-size: 130px; top: auto; bottom: -12px; right: -5%; opacity: .5; }
+  .sh-verse-card { min-height: 0; }
+  .sh-level-grid { grid-template-columns: 1fr; }
+  .sh-library-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 720px) {
   .sh-hero { padding: 26px 20px; border-radius: 26px; }
   .sh-hero::after { inset: 10px; border-radius: 20px; }
+  .sh-marquee-item { padding: 0 16px; gap: 7px; }
+  .sh-marquee-item em { display: none; }
+  .sh-marquee-track { animation-duration: 26s; }
   .sh-hero h2 { font-size: clamp(2.4rem, 11vw, 3.2rem); }
+  .sh-hero-lede { font-size: 14px; }
   .sh-hero-actions { flex-direction: column; align-items: stretch; }
   .sh-hero-actions .islam-btn, .sh-hero-actions .sh-cta { width: 100%; justify-content: center; }
   .sh-stats { gap: 6px; }
   .sh-stats > span { padding: 6px 10px; font-size: 11px; }
+  .sh-verse-card { padding: 20px 18px 15px; border-radius: 22px; }
+  .sh-verse-ar { font-size: 22px; }
+  .sh-journey-rail {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px; overflow: visible; padding: 8px 0 4px;
+  }
+  .sh-journey-rail::before { display: none; }
+  .sh-node { flex: none; padding: 0; }
+  .sh-node-ring { width: 50px; height: 50px; font-size: 13px; }
+  .sh-node-en { display: block; font-size: 10px; }
   .sh-section-head { flex-direction: column; align-items: flex-start; gap: 6px; }
   .sh-section-head > p { text-align: left; max-width: none; }
+  .sh-level-card { border-radius: 24px; scroll-margin-top: 78px; }
+  .sh-level-hero { padding: 18px 18px 20px; }
+  .sh-level-hero-main { gap: 11px; margin-top: 16px; }
+  .sh-level-icon { width: 44px; height: 44px; border-radius: 14px; }
+  .sh-level-hero .sh-ring { width: 58px; height: 58px; }
+  .sh-level-hero-title h3 { font-size: 1.45rem; }
+  .sh-level-calligraphy { font-size: 98px; top: 50px; }
+  .sh-level-badge { font-size: 9px; }
+  .sh-level-ar-name { font-size: 20px; }
+  .sh-level-body { padding: 18px; border-radius: 0 0 24px 24px; }
+  .sh-level-verse { padding: 12px 13px; }
+  .sh-level-verse p { font-size: 19px; }
+  .sh-level-actions { flex-direction: column; }
+  .sh-level-start, .sh-level-exam, .sh-level-next { width: 100%; flex: 1 1 auto; }
+  .sh-library-grid { grid-template-columns: 1fr 1fr; }
+  .sh-placement-head { flex-direction: column; gap: 8px; padding: 22px 18px 16px; }
+  .sh-placement-ar { font-size: 24px; padding-top: 0; }
+  .sh-placement-panel { margin: 0 10px 10px; padding: 16px 14px; border-radius: 18px; }
+  .sh-hadith { padding: 26px 20px; border-radius: 24px; }
+  .sh-hadith-ar { font-size: 20px; line-height: 1.92; }
+  .sh-hadith-mark { font-size: 66px; }
 }
 @media (max-width: 420px) {
+  .sh-library-grid { grid-template-columns: 1fr; }
   .sh-stats > span small { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sh-cta-shine, .sh-hero h2 em { animation: none !important; }
-  .sh-cta { transition: none !important; }
+  .sh-aurora i, .sh-spark-field b, .sh-cta-shine, .sh-eyebrow > i, .sh-hero h2 em { animation: none !important; }
+  .sh-marquee-track { animation: none !important; transform: none !important; }
+  .sh-hero-calligraphy { animation: none !important; }
+  .sh-node { animation: none !important; }
+  .sh-level-hero::after { animation: none !important; display: none; }
+  .sh-level-card, .sh-library-card, .sh-node-ring, .sh-cta { transition: none !important; }
 }
 
 /* floating guide dock hides while hub is open on phones */
@@ -988,6 +2183,18 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
 .lesson-hero-chip.is-done { background: rgba(31, 138, 98, .22); border-color: rgba(127, 211, 168, .4); color: #d9f4e5; }
 .lesson-hero-chip.is-done svg { color: #8ce2b7; }
 .sh-lesson .lesson-hero-actions { margin-top: 20px; gap: 9px; }
+.lesson-cta {
+  position: relative; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 11px 18px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .38);
+  background: linear-gradient(120deg, #f0dda6, #c8a951 64%, #b08c3d);
+  color: #172b21; font: inherit; font-size: 12.5px; font-weight: 850;
+  box-shadow: 0 16px 34px -16px rgba(200, 169, 81, .7), inset 0 1px 0 rgba(255, 255, 255, .5);
+  cursor: pointer; transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+}
+.lesson-cta:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -16px rgba(200, 169, 81, .82); filter: saturate(1.06); }
+.lesson-cta svg { color: #172b21; }
 .lesson-ghost-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 44px; padding: 10px 16px; border-radius: 999px;
@@ -1264,6 +2471,9 @@ html[data-theme='dark'] .sh-stats small { color: #8fa096; }
 .sh-narrate-player-lesson { width: min(420px, calc(100vw - 32px)); }
 .sh-narrate-player-lesson .sh-narrate-head { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; position: relative; padding-right: 30px; }
 .sh-narrate-player-lesson .sh-narrate-head strong { font-size: 13px; }
+.sh-narrate-progress { height: 4px; margin-bottom: 10px; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, .14); }
+.sh-narrate-progress i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #1f8a62, #e8cf8c); transition: transform .4s ease; }
+.sh-narrate-count { font-size: 9.5px; font-weight: 750; color: rgba(238, 245, 239, .55); margin-right: auto; }
 
 /* dark theme: path + lesson */
 html[data-theme='dark'] .path-chapter,
@@ -1375,6 +2585,11 @@ html[data-theme='dark'] .lesson-checkpoint { border-color: rgba(200, 169, 81, .2
 html[data-theme='dark'] .lesson-checkpoint > svg { color: #d8bc74; }
 html[data-theme='dark'] .lesson-checkpoint strong { color: #e9f0ea; }
 html[data-theme='dark'] .lesson-checkpoint span { color: #a9b8af; }
+
+.sh-narrate-backdrop {
+  position: fixed; inset: 0; z-index: 240;
+  background: transparent;
+}
 .sh-narrate-player {
   position: fixed; z-index: 241;
   left: 0; right: 0; bottom: 22px; margin-inline: auto;
@@ -1394,6 +2609,19 @@ html[data-theme='dark'] .lesson-checkpoint span { color: #a9b8af; }
   font-size: 14px; font-weight: 700; letter-spacing: -.015em; color: #f6f0df;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.sh-narrate-close {
+  flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(232, 212, 154, .24);
+  color: #e8d49a; cursor: pointer;
+  transition: background .18s ease, transform .18s ease;
+}
+.sh-narrate-close:hover { background: rgba(255, 255, 255, .14); transform: rotate(90deg); }
+.sh-narrate-body .sh-narrate-text {
+  margin: 0; font-size: 12px; line-height: 1.62; color: rgba(238, 245, 239, .72);
+}
+.sh-narrate-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.sh-narrate-actions .islam-btn { min-height: 38px; padding: 8px 15px; font-size: 11.5px; }
 .sh-narrate-player .islam-btn.ghost { color: #f6f0dd; border-color: rgba(232, 212, 154, .3); }
 .sh-narrate-player .islam-btn.primary { color: #172b21; }
 
@@ -1565,10 +2793,15 @@ html[data-theme='dark'] .lesson-checkpoint span { color: #a9b8af; }
 
 /* The hero eyebrow is one long line; tighten it on small phones so it does
    not wrap into a stray "LEVELS" line. */
+@media (max-width: 560px) {
+  .sh-eyebrow { font-size: 9px; letter-spacing: .1em; gap: 7px; }
+}
 
 /* Mobile polish for the generic study-hub narrate modal */
 @media (max-width: 640px) {
   .sh-narrate-player { left: 10px; right: 10px; bottom: 10px; width: auto; max-width: none; padding: 14px; }
+  .sh-narrate-body .sh-narrate-text { font-size: 13px; max-height: 28vh; overflow: auto; }
+  .sh-narrate-actions { flex-wrap: wrap; }
 }
 
 /* Follow-along: a light, non-distracting wash on the current paragraph plus
@@ -2046,6 +3279,42 @@ body.sh-narrating .guide-dock { display: none !important; }
 }
 
 /* ---------------------------------------------------------------- continue */
+.sh-continue {
+  position: relative; display: flex; align-items: center; gap: 22px;
+  margin-top: -18px; padding: 22px 26px; border-radius: 24px;
+  background:
+    radial-gradient(circle at 0% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 46%),
+    linear-gradient(120deg, #122a22, #0c1f19 68%);
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, rgba(232, 212, 154, .3));
+  box-shadow: 0 26px 60px -30px rgba(4, 18, 14, .85);
+  overflow: hidden;
+}
+.sh-continue-mark {
+  position: absolute; right: 20px; top: -28px; font-size: 130px;
+  color: rgba(232, 212, 154, .08); pointer-events: none;
+}
+.sh-continue-copy { position: relative; z-index: 1; flex: 1; min-width: 0; }
+.sh-continue-copy h3 { margin: 6px 0 4px; color: #fff8e6; font-size: clamp(1.15rem, 2.2vw, 1.5rem); }
+.sh-continue-copy p { margin: 0; color: rgba(244, 240, 226, .72); font-size: 13px; }
+.sh-continue-bar {
+  display: block; height: 5px; margin-top: 12px; max-width: 280px; border-radius: 999px;
+  background: rgba(255, 255, 255, .12); overflow: hidden;
+}
+.sh-continue-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #d8bc72, #f1dfa8); }
+.sh-continue-btn {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 48px; padding: 12px 20px; border-radius: 999px; white-space: nowrap;
+  background: linear-gradient(135deg, #e5cf8e, #c9a751); color: #172b21;
+  font-size: 12.5px; font-weight: 800; text-decoration: none;
+  box-shadow: 0 16px 34px -16px rgba(200, 169, 81, .7);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.sh-continue-btn:hover { transform: translateY(-2px); box-shadow: 0 22px 40px -16px rgba(200, 169, 81, .85); }
+.islam-app .sh-continue-btn, .islam-app a.sh-continue-btn:visited { color: #172b21; }
+@media (max-width: 720px) {
+  .sh-continue { flex-direction: column; align-items: stretch; margin-top: 0; padding: 20px; }
+  .sh-continue-btn { justify-content: center; }
+}
 
 /* ---------------------------------------------------------------- resume */
 .lesson-resume {
@@ -2126,6 +3395,13 @@ html[data-theme='dark'] .lesson-resume-dismiss:hover { background: rgba(255, 255
   color: #8a6a1f; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
 }
 .lesson-explanation-revisit:hover { background: rgba(200, 169, 81, .14); }
+.sh-start-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px;
+  background: rgba(255, 253, 244, .16); border: 1px solid rgba(255, 253, 244, .5);
+  color: #fffdf4; font-size: 10.5px; font-weight: 800; letter-spacing: .05em;
+  text-transform: uppercase;
+}
 .studyhub-cert-outcomes { grid-column: 1 / -1; margin-top: 4px; border-top: 1px solid rgba(31, 51, 41, .1); padding-top: 8px; }
 .studyhub-cert-outcomes summary { font-size: 11.5px; font-weight: 750; color: #7a6224; cursor: pointer; }
 .studyhub-cert-outcomes ul { margin: 8px 0 0; padding-left: 18px; }
@@ -2134,10 +3410,14 @@ html[data-theme='dark'] .lesson-resume-dismiss:hover { background: rgba(255, 255
 /* Keyboard visibility for the interactive Study Hub surfaces. */
 .path-lesson:focus-visible,
 .path-chapter-jump a:focus-visible,
+.sh-level-actions a:focus-visible,
+.sh-level-actions button:focus-visible,
+.sh-continue-card:focus-visible,
 .sh-cert-card:focus-visible,
 .lesson-rail a:focus-visible,
 .lesson-rail button:focus-visible,
 .lesson-rail summary:focus-visible,
+.lesson-glossary-rail button:focus-visible,
 .lesson-glossary-list button:focus-visible {
   outline: 2px solid #a9853a;
   outline-offset: 3px;
@@ -2396,6 +3676,42 @@ html[data-theme='dark'] .sh-approval-chip.is-waiting { background: rgba(200, 169
 
 
 /* ---------- Progress ring: true circle sizing + centred label ---------- */
+.sh-ring {
+  position: relative; flex: 0 0 auto;
+  width: var(--ring-size, 82px); height: var(--ring-size, 82px);
+  display: grid; place-items: center;
+  border-radius: 50%;
+}
+.sh-ring svg {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  transform: rotate(-90deg); overflow: visible;
+}
+.sh-ring-track { fill: none; stroke-width: 7.5; }
+.sh-ring-fill { fill: none; stroke-width: 7.5; stroke-linecap: round; }
+.sh-ring-label {
+  position: relative; z-index: 1; display: flex; align-items: center; justify-content: center;
+  line-height: 1; pointer-events: none; text-align: center;
+}
+.sh-ring-label b {
+  font-size: calc(var(--ring-size, 82px) * .27) !important;
+  font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+}
+.sh-ring-label small { display: none !important; }
+.sh-level-hero .sh-ring {
+  background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04) 62%, transparent 76%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10);
+}
+.sh-level-hero .sh-ring-label b { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, .25); }
+@media (max-width: 760px) {
+  .sh-level-hero .sh-ring {
+    width: 68px !important; height: 68px !important; --ring-size: 68px !important;
+  }
+}
+@media (max-width: 400px) {
+  .sh-level-hero .sh-ring {
+    width: 62px !important; height: 62px !important; --ring-size: 62px !important;
+  }
+}
 
 /* Study Hub path page: admin-curated tutorial videos strip */
 .path-video-panel { margin: 6px 0 24px !important; }

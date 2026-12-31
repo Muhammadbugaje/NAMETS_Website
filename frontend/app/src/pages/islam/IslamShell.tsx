@@ -5,6 +5,7 @@ import '../../styles/IslamShell.css'
 import './islam.css'
 import './prophetsExperience.css'
 import './studyhubPolish.css'
+import './studyHubBase.css'
 
 /* The Islam Center tab rail. Order is deliberate: study first, sources last.
    The hub itself is reached from the masthead, so it does not need a tab. */
@@ -108,8 +109,7 @@ export default function IslamShell() {
 
   return (
     <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}${isLesson ? ' is-lesson' : ''}`}>
-      {/* The Study Hub opens with its own heading. */}
-      {!isStudyHub && <header className="islam-masthead">
+      <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">
           <div className="islam-masthead-top">
@@ -138,7 +138,7 @@ export default function IslamShell() {
             <small>وَقُل رَّبِّ زِدْنِي عِلْمًا</small>
           </div>
         </div>
-      </header>}
+      </header>
 
       <nav className="islam-tabs" aria-label="Islam Center sections">
         <div className="islam-tabs-track" ref={trackRef}>
