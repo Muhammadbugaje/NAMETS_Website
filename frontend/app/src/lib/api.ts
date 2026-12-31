@@ -391,6 +391,8 @@ export interface HomePayload {
   featured_patrons?: { id: number; name: string; designation: string; bio: string; image: string }[]
   active_campaigns: { id: number; title: string; description: string; goal_amount: string }[]
   recent_gallery_images: HomeGalleryImage[]
+  executive_session?: string
+  newest_executives?: { id: number; name: string; role: string; slug: string; photo: string }[]
   gallery_categories?: { category: string; label: string; images: HomeGalleryImage[] }[]
   published_certificates?: PublishedCertificate[]
 }

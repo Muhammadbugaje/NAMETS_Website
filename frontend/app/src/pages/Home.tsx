@@ -8,10 +8,13 @@ import IslamBand from '../components/IslamBand'
 import PageLoading from '../components/PageSkeleton'
 import { HomeBootLoader } from '../components/NametsLoader'
 import PdfPreviewModal from '../components/PdfPreviewModal'
+import HomeGallery, { type GalleryGroup } from '../components/HomeGallery'
+import HomeExecutives from '../components/HomeExecutives'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
 import { BOOT_PLAYED_KEY, LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
 import '../styles/Home.css'
+import '../styles/HomeShowcase.css'
 
 /** Module-scoped + sessionStorage guarded so the boot animation plays once
  *  per browser tab: in-app navigation and reloads never replay it, while a
@@ -373,8 +376,6 @@ function AcademicsPremiumPanel() {
   )
 }
 
-type GalleryGroup = { key: string; label: string; images: HomeGalleryImage[] }
-
 function buildGalleryGroups(data: HomePayload | null): GalleryGroup[] {
   if (!data) return []
   const grouped: GalleryGroup[] = []
@@ -401,225 +402,6 @@ function buildGalleryGroups(data: HomePayload | null): GalleryGroup[] {
     if (group.images.length < 7) group.images.push(img)
   }
   return [...fallback.values()]
-}
-
-function HomeGallery({ groups }: { groups: GalleryGroup[] }) {
-  const { t } = useI18n()
-  const [active, setActive] = useState(0)
-  const [switching, setSwitching] = useState(false)
-  const [paused, setPaused] = useState(false)
-  const [userPaused, setUserPaused] = useState(false)
-  const [slide, setSlide] = useState(0)
-  const holdTimerRef = useRef<number | undefined>(undefined)
-  const touchRef = useRef<{ x: number; y: number; t: number } | null>(null)
-  const suppressClickRef = useRef(false)
-
-  const safeActive = active % groups.length
-  const current = groups[safeActive]
-  const next = groups.length > 1 ? groups[(safeActive + 1) % groups.length] : null
-  const slideCount = current?.images.length || 0
-  const safeSlide = slideCount ? Math.max(0, Math.min(slideCount - 1, slide)) : 0
-
-  useEffect(() => {
-    setActive(0)
-    setSwitching(false)
-    setSlide(0)
-  }, [groups.length])
-
-  useEffect(() => {
-    setSlide(0)
-  }, [safeActive, current?.key, slideCount])
-
-  // Holding the animation while a visitor browses manually keeps the gallery
-  // steady; it resumes on its own after a pause.
-  function holdAuto() {
-    setUserPaused(true)
-    if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current)
-    holdTimerRef.current = window.setTimeout(() => setUserPaused(false), 14000)
-  }
-  useEffect(() => () => { if (holdTimerRef.current) window.clearTimeout(holdTimerRef.current) }, [])
-
-  // Warm the next category's images while the current one is on screen so
-  // the 3-second cross-fade never reveals half-loaded tiles.
-  useEffect(() => {
-    if (!next || typeof window === 'undefined') return
-    for (const img of next.images) {
-      const pre = new window.Image()
-      pre.decoding = 'async'
-      pre.src = img.image
-    }
-  }, [next?.key])
-
-  useEffect(() => {
-    if (groups.length < 2 || paused || userPaused) return
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
-    let swapTimer: number | undefined
-    // Hold the current category for ~6s, then cross-fade into the next over ~3s.
-    const holdTimer = window.setTimeout(() => {
-      setSwitching(true)
-      swapTimer = window.setTimeout(() => {
-        setActive((i) => (i + 1) % groups.length)
-        setSwitching(false)
-      }, 3000)
-    }, 6000)
-    return () => {
-      window.clearTimeout(holdTimer)
-      if (swapTimer) window.clearTimeout(swapTimer)
-    }
-  }, [active, groups.length, paused, userPaused])
-
-  function chooseCategory(index: number) {
-    if (index === safeActive) return
-    holdAuto()
-    setSwitching(false)
-    setSlide(0)
-    setActive(index)
-  }
-
-  function stepSlide(dir: 1 | -1) {
-    if (slideCount < 2) return
-    holdAuto()
-    setSlide((s) => {
-      const cur = Math.max(0, Math.min(slideCount - 1, s))
-      return (cur + dir + slideCount) % slideCount
-    })
-  }
-
-  // Touch swipe inside the active category (phones/tablets). Swiping left
-  // advances to the next image, right returns to the previous one.
-  function onTouchStart(e: ReactTouchEvent) {
-    const t = e.touches[0]
-    if (!t) return
-    touchRef.current = { x: t.clientX, y: t.clientY, t: Date.now() }
-    suppressClickRef.current = false
-    holdAuto()
-  }
-  function onTouchEnd(e: ReactTouchEvent) {
-    const start = touchRef.current
-    touchRef.current = null
-    if (!start) return
-    const t = e.changedTouches[0]
-    if (!t) return
-    const dx = t.clientX - start.x
-    const dy = t.clientY - start.y
-    if (Math.abs(dx) > 34 && Math.abs(dx) > Math.abs(dy) * 1.15 && slideCount > 1) {
-      suppressClickRef.current = true
-      stepSlide(dx < 0 ? 1 : -1)
-      window.setTimeout(() => { suppressClickRef.current = false }, 90)
-    }
-  }
-  function onClickCapture(e: ReactMouseEvent) {
-    if (suppressClickRef.current) {
-      e.preventDefault()
-      e.stopPropagation()
-    }
-  }
-
-  function renderGrid(group: GalleryGroup, hidden = false) {
-    return (
-      <div className="g-grid" aria-hidden={hidden || undefined}
-           style={{ '--g-slide': hidden ? 0 : safeSlide } as CSSProperties}>
-        {group.images.map((g, idx) => {
-          const caption = g.caption && g.caption !== g.gallery ? g.caption : 'NAMETS moment'
-          return (
-            <Link
-              key={`${group.key}-${g.id}`}
-              to={g.gallery_id ? `/gallery/${g.gallery_id}` : '/gallery'}
-              className="g-tile"
-              data-slide-index={idx}
-              tabIndex={hidden ? -1 : undefined}
-              aria-label={`View album: ${g.gallery || 'NAMETS gallery'}`}
-            >
-              <img
-                src={g.image}
-                alt={caption}
-                loading="lazy"
-                decoding="async"
-                onError={(ev) => { ev.currentTarget.style.display = 'none' }}
-              />
-              <span className="g-tile-cap">
-                <span>
-                  <span className="g-tile-copy">
-                    <span className="g-tile-album">{g.category_label || group.label || 'Gallery'}</span>
-                    <span className="g-tile-desc">
-                      {g.gallery || 'Gallery'}{caption && caption !== g.gallery ? ` — ${caption}` : ''}
-                    </span>
-                  </span>
-                  <span className="g-tile-view"><i className="fas fa-arrow-right" /></span>
-                </span>
-                <span className="g-tile-cta"><i className="fas fa-folder-open" /> View album</span>
-              </span>
-            </Link>
-          )
-        })}
-      </div>
-    )
-  }
-
-  return (
-    <section className="home-block home-gallery" aria-labelledby="home-gallery-title"
-             onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}
-             onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
-      <header className="home-block-head">
-        <div className="home-block-title">
-          <span className="home-block-eyebrow">
-            <i className="far fa-images" aria-hidden="true" /> {t('Life at NAMETS')}
-            <span className="home-gallery-current">· {current.label}</span>
-          </span>
-          <h2 id="home-gallery-title">{t('Recent Moments')}</h2>
-        </div>
-        <Link to="/gallery" className="home-block-more">{t('View Full Gallery →')}</Link>
-      </header>
-      <div
-        className={`home-gallery-stage${switching ? ' is-switching' : ''}`}
-        onTouchStart={onTouchStart}
-        onTouchEnd={onTouchEnd}
-        onTouchCancel={() => { touchRef.current = null }}
-        onClickCapture={onClickCapture}
-      >
-        <div className="home-gallery-layer home-gallery-layer--current" key={`current-${current.key}`}>
-          {renderGrid(current)}
-        </div>
-        {next && (
-          <div className="home-gallery-layer home-gallery-layer--next" aria-hidden="true" key={`next-${next.key}`}>
-            {renderGrid(next, true)}
-          </div>
-        )}
-      </div>
-      {slideCount > 1 && (
-        <div className="home-gallery-swipebar">
-          <button type="button" className="home-gallery-swipe-arrow" onClick={() => stepSlide(-1)}
-                  aria-label="Previous image in this category">‹</button>
-          <span className="home-gallery-swipe-dots" aria-hidden="true">
-            {current.images.map((img, i) => (
-              <i key={img.id ?? i} className={i === safeSlide ? 'is-active' : ''} />
-            ))}
-          </span>
-          <span className="home-gallery-swipe-count" aria-live="polite">{safeSlide + 1} / {slideCount}</span>
-          <button type="button" className="home-gallery-swipe-arrow" onClick={() => stepSlide(1)}
-                  aria-label="Next image in this category">›</button>
-          <span className="home-gallery-swipe-hint">Swipe to browse</span>
-        </div>
-      )}
-      {groups.length > 1 && (
-        <div className="home-gallery-tabs" role="tablist" aria-label="Gallery categories">
-          {groups.map((group, index) => (
-            <button
-              key={group.key}
-              type="button"
-              role="tab"
-              aria-selected={index === safeActive}
-              className={`home-gallery-tab${index === safeActive ? ' is-active' : ''}`}
-              onClick={() => chooseCategory(index)}
-            >
-              <span>{group.label}</span>
-              <small>{group.images.length}</small>
-            </button>
-          ))}
-        </div>
-      )}
-    </section>
-  )
 }
 
 function HomeMosque({ mosque }: { mosque: MosqueBrief }) {
@@ -1367,6 +1149,10 @@ export default function Home() {
             </Link>
           </div>
         </section>
+      )}
+
+      {!!data?.newest_executives?.length && (
+        <HomeExecutives people={data.newest_executives} session={data.executive_session || ''} />
       )}
 
       {!!data?.active_campaigns?.length ? (

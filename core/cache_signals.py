@@ -53,10 +53,8 @@ MODEL_KEYS = {
     # community / public pages
     'lostfound.item': ('lostfound', 'home'),
     'community.patron': ('patrons', 'home'),
-    'community.executive': ('executives',),
-    'community.executiveyear': ('executives',),
-    'community.executive': ('executives',),
-    'community.executiveyear': ('executives',),
+    'community.executive': ('executives', 'home'),
+    'community.executiveyear': ('executives', 'home'),
     'community.developer': ('developers',),
     'community.websitecontributor': ('contributors',),
     'community.question': ('questions',),

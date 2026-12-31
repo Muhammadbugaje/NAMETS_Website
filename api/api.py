@@ -192,12 +192,14 @@ def home(request):
     ]
 
     featured = get_featured_events().first()
-    from community.selectors import get_featured_patron, get_featured_patrons
+    from community.selectors import (get_featured_patron, get_featured_patrons,
+                                     get_newest_executives)
     from communications.selectors import get_active_donation_campaigns
     from gallery.selectors import (get_recent_gallery_images, get_gallery_category_groups,
                                    gallery_category, gallery_category_label)
     patron = get_featured_patron()
     patrons = list(get_featured_patrons(3))
+    exec_session, newest_executives = get_newest_executives(6)
     campaigns = list(get_active_donation_campaigns()[:1])
     gallery_images = list(get_recent_gallery_images(8))
     gallery_groups = get_gallery_category_groups(images_per_category=7, max_categories=8)
@@ -257,6 +259,10 @@ def home(request):
         'active_campaigns': [
             {'id': c.pk, 'title': c.title, 'description': c.description,
              'goal_amount': str(c.goal_amount)} for c in campaigns],
+        'executive_session': exec_session,
+        'newest_executives': [
+            {'id': x.pk, 'name': x.name, 'role': x.role, 'slug': x.slug or str(x.pk),
+             'photo': _portrait(x.photo)} for x in newest_executives],
         'recent_gallery_images': [_gallery_item(g) for g in gallery_images],
         'gallery_categories': [
             {'category': grp['category'], 'label': grp['label'],
@@ -283,6 +289,12 @@ def _media(field, width=None):
         return optimize_cloudinary_url(url, width=width)
     except Exception:
         return url
+
+
+def _portrait(field, width=420, height=560):
+    """A photo cropped to one shape around the face, so a row of people lines up."""
+    url = _media(field, width=width)
+    return url.replace('/c_limit,', f'/c_fill,g_auto:face,h_{height},', 1)
 
 
 @api.get('/announcements/{slug}', response=dict, auth=None)

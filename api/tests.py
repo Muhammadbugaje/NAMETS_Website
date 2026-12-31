@@ -865,6 +865,21 @@ class HomePayloadTests(TestCase):
         self.assertEqual(names, [p1.name, p2.name, p3.name])
         self.assertEqual(data['featured_patron']['name'], p1.name)
 
+    def test_home_shows_six_executives_of_the_newest_session(self):
+        from community.models import Executive, ExecutiveYear
+        new = ExecutiveYear.objects.create(year_label='2030/2031', display_order=0)
+        old = ExecutiveYear.objects.create(year_label='2029/2030', display_order=1)
+        empty = ExecutiveYear.objects.create(year_label='2031/2032', display_order=0)
+        Executive.objects.create(name='Before', role='Amir', year=old)
+        Executive.objects.create(name='Hidden', role='Amir', year=empty, is_active=False)
+        for i in range(8):
+            Executive.objects.create(name=f'Person {i}', role='Member', year=new, display_order=i,
+                                     photo='executives/x' if i == 7 else None)
+        data = Client().get('/api/v1/home').json()
+        self.assertEqual(data['executive_session'], '2030/2031')
+        names = [x['name'] for x in data['newest_executives']]
+        self.assertEqual(names, ['Person 7', 'Person 0', 'Person 1', 'Person 2', 'Person 3', 'Person 4'])
+
     def test_home_gallery_groups_by_category(self):
         from gallery.models import Gallery, GalleryImage
         from django.utils import timezone

@@ -30,6 +30,19 @@ def get_featured_patrons(limit=3):
     from .models import Patron
     return Patron.objects.filter(is_active=True).order_by('hierarchy_order', 'pk')[:max(1, limit)]
 
+def get_newest_executives(limit=6):
+    """Executives of the newest active session that has any, photos first."""
+    year = (ExecutiveYear.objects.filter(is_active=True, executives__is_active=True)
+            .order_by('display_order', '-year_label').first())
+    if year is None:
+        return '', []
+    rows = list(Executive.objects.filter(year=year, is_active=True)
+                .only('name', 'role', 'slug', 'photo', 'display_order')
+                .order_by('display_order', 'name'))
+    rows.sort(key=lambda x: not x.photo)  # stable, so hierarchy order is kept
+    return year.year_label, rows[:max(1, limit)]
+
+
 def get_executives_for_current_year():
     """Return executives for the current active year."""
     current_year = ExecutiveYear.objects.filter(is_active=True).first()
