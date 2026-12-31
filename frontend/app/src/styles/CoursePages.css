@@ -1,0 +1,2 @@
+/* Styles used only by CoursePages. */
+html[data-theme=dark] .form-field label { color: #e8f1eb; }

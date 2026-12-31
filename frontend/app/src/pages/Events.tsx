@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth'
 import { useCachedData, prefetchDetail } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
+import '../styles/Events.css'
 
 type Tab = 'upcoming' | 'ongoing' | 'past'
 const TABS: Tab[] = ['upcoming', 'ongoing', 'past']

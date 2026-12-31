@@ -4,6 +4,7 @@ import { Announcement, api, apiAnnouncement } from '../lib/api'
 import { useCachedData, prefetchDetail } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
 import PageHero from '../components/PageHero'
+import '../styles/Announcements.css'
 
 const CATEGORIES: Record<string, string> = {
   general: 'General', ramadan: 'Ramadan', taaleem: 'Ta\u2019aleem', sale: 'Lapcoat / Sales',

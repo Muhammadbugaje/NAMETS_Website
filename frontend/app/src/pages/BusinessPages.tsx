@@ -11,6 +11,7 @@ import {
   apiBooking, apiBookings, apiFreeClaims, apiProfile, apiShopItem, apiSellableForms,
   BookingItem, ProfilePayload, SellableForm, ShopItem, ShopItemDetail,
 } from '../lib/api'
+import '../styles/BusinessPages.css'
 
 const Err = ({ e }: { e: string }) => e ? <p className="text-danger">{e}</p> : null
 

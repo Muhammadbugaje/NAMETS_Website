@@ -25,7 +25,7 @@ export default function PortraitReveal({ src, name }: { src: string; name: strin
       const img = new Image()
       img.crossOrigin = 'anonymous'
       img.src = src
-      const [THREE] = await Promise.all([import('three'), img.decode()])
+      const [THREE] = await Promise.all([import('../lib/three'), img.decode()])
       if (stop) return
       const box = host.getBoundingClientRect()
       const cols = box.width < 260 ? 84 : 120

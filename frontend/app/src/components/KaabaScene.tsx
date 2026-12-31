@@ -43,7 +43,7 @@ export default function KaabaScene({
     const start = async () => {
       let THREE: any
       try {
-        THREE = await import('three')
+        THREE = await import('../lib/three')
       } catch {
         readyRef.current?.()
         return

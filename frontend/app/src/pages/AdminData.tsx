@@ -7,6 +7,7 @@ import {
   apiDataDatasets, apiDataExportPreview, apiDataExportStart, apiDataImportCancel,
   apiDataImportConfirm, apiDataImportPreview, apiDataJobs, apiDownloadExport,
 } from '../lib/api'
+import '../styles/AdminData.css'
 
 type Tab = 'export' | 'import' | 'history'
 

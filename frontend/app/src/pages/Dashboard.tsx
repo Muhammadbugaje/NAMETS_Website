@@ -10,6 +10,7 @@ import {
   apiApply, apiClearCBT, apiDashboard, apiPinEvent, apiSendVerification, apiSettings, apiUpdateSubscription,
   ApplyInfo, DashboardPayload, SettingsPayload, Subscription,
 } from '../lib/api'
+import '../styles/Dashboard.css'
 
 /* ------------------------------------------------------------------ parts */
 

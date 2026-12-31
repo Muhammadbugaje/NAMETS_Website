@@ -15,8 +15,8 @@
  * 4) Offline Quran audio and `/api/tts` narration remain cache-first.
  * 5) Notification clicks focus an open tab (and navigate it) or open a fresh one.
  */
-const SHELL_CACHE = 'namets-shell-v6';
-const STATIC_CACHE = 'namets-static-v6';
+const SHELL_CACHE = 'namets-shell-v7';
+const STATIC_CACHE = 'namets-static-v7';
 const API_CACHE = 'namets-api-v2';
 const STUDY_CACHE = 'namets-study-json-v2';
 const AUDIO_CACHE = 'namets-quran-audio-v1';
@@ -30,10 +30,8 @@ const AUDIO_HOSTS = [
   'server11.mp3quran.net',
   'everyayah.com',
 ];
-/** Kept as a fallback if the build manifest is unavailable. */
-const CORE_ASSETS = ['/static/spa/app.css', '/static/spa/app.js'];
 /** Optional heavy chunks stay on-demand (3D world, Three.js, audio ambience). */
-const SKIP_PRECACHE = /(three\.module|prophetWorldEngine|storyLoader|ambience|draco)/;
+const SKIP_PRECACHE = /chunk-(three|engine|Stage|storyLoader|ambience)/;
 
 /** Top-level /api/v1/<name> resources that are public catalogues. */
 const PUBLIC_API_ROOTS = new Set([
@@ -53,7 +51,7 @@ self.addEventListener('install', (event) => {
       if (page.ok) await shell.put(SHELL_URL, page.clone());
     } catch { /* first install may be offline */ }
 
-    const urls = new Set(CORE_ASSETS);
+    const urls = new Set();
     try {
       const manifestResponse = await fetch('/static/spa/precache.json', { cache: 'reload' });
       if (manifestResponse.ok) {
@@ -68,7 +66,7 @@ self.addEventListener('install', (event) => {
           }
         }
       }
-    } catch { /* manifest not built yet: core assets still cache */ }
+    } catch { /* manifest missing: files are cached as they are used */ }
 
     await Promise.all([...urls].map(async (url) => {
       try {
@@ -202,34 +200,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static SPA assets. Content-hashed chunks are safe to serve cache-first
-  // by their exact URL. The fixed-name entry shell (app.js / app.css) is
-  // NOT content-hashed, so it must always revalidate over the network and
-  // only fall back to cache when offline. Caching it by path and ignoring
-  // the ?v= query pinned old bundles in browsers across deploys.
+  // Script and style names carry a content hash, so a stored copy can never
+  // be out of date.
   if (url.origin === self.location.origin && url.pathname.startsWith('/static/spa/')) {
     if (url.pathname.endsWith('/sw.js') || url.pathname.endsWith('/precache.json')) return;
-    const pathname = url.pathname;
-    const isFixedEntry = pathname === '/static/spa/app.js' || pathname === '/static/spa/app.css';
-    if (isFixedEntry) {
-      event.respondWith((async () => {
-        const cache = await caches.open(STATIC_CACHE);
-        try {
-          const response = await fetch(request, { cache: 'no-cache' });
-          if (response.ok) {
-            // Store under the canonical path; ?v= changes every deploy and
-            // must not create an unbounded set of stale copies.
-            cache.put(pathname, response.clone()).catch(() => {});
-          }
-          return response;
-        } catch (error) {
-          const fallback = await cache.match(pathname, { ignoreVary: true });
-          if (fallback) return fallback;
-          throw error;
-        }
-      })());
-      return;
-    }
     event.respondWith((async () => {
       const cache = await caches.open(STATIC_CACHE);
       const hit = await cache.match(request, { ignoreVary: true });

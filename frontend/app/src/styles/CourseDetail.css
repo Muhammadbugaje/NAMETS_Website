@@ -1,0 +1,27 @@
+/* Styles used only by CourseDetail. */
+/* ---- Enroll CTA (course page), button rows, streak, activity graph ---- */
+.enroll-cta {
+  border: 1.5px solid rgba(200, 169, 81, .45);
+  background: linear-gradient(135deg, rgba(200,169,81,.12), rgba(15,61,46,.06));
+  margin-bottom: 22px;
+}
+html[data-theme=dark] .enroll-cta {
+  background: linear-gradient(135deg, rgba(200,169,81,.14), rgba(17,44,33,.85));
+  border-color: rgba(200,169,81,.5);
+}
+.enroll-cta-body { display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.enroll-cta-text { flex: 1; min-width: 240px; }
+.enroll-cta-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+html[data-theme=dark] .sessions-section {
+  background: rgba(28, 28, 30, .88);
+  border-color: rgba(255,255,255,.12);
+  color: #e8f1eb;
+}
+html[data-theme=dark] .sessions-section h2 { color: #f2f8f4; }
+html[data-theme=dark] .sessions-section ul { color: rgba(232,241,235,.85) !important; }
+html[data-theme=dark] .qa-card {
+  background: rgba(28, 28, 30, .88);
+  border-color: rgba(255,255,255,.14);
+}
+html[data-theme=dark] .qa-card .qa-text strong { color: #f2f8f4; }
+html[data-theme=dark] .qa-card .qa-text span { color: rgba(232,241,235,.75); }

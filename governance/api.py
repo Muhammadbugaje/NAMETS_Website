@@ -28,6 +28,7 @@ from core.supabase_auth import DjangoTokenAuth, SupabaseJWTAuth
 from accounts.models import Office, OfficeAssignment
 from .models import AuditLog, Task
 from .visibility import (
+    actor_scope,
     active_office_ids,
     assignable_office_ids,
     assignable_offices_qs,
@@ -90,8 +91,8 @@ def _can_see(user, task):
     return can_see(user, task)
 
 
-def _can_act(user, task):
-    return can_act(user, task)
+def _can_act(user, task, scope=None):
+    return can_act(user, task, scope=scope)
 
 
 def _office_prefetch(prefix=''):
@@ -136,8 +137,10 @@ def _user_brief(user):
     }
 
 
-def _serialize(task, user=None):
+def _serialize(task, user=None, scope=None):
+    # Pass one `scope` for a whole list, or each row looks up the user's offices.
     assignee = task.assigned_to
+    may_act = bool(user and _can_act(user, task, scope))
     return {
         'id': task.pk,
         'client_id': task.client_id or '',
@@ -170,9 +173,8 @@ def _serialize(task, user=None):
         'completed_by': _user_brief(task.completed_by),
         'created_at': _iso(task.created_at),
         'updated_at': _iso(task.updated_at),
-        'can_edit': bool(user and _can_act(user, task)),
-        'can_complete': bool(
-            user and task.status in ('pending', 'in_progress') and _can_act(user, task)),
+        'can_edit': may_act,
+        'can_complete': may_act and task.status in ('pending', 'in_progress'),
         'can_delete': bool(user and can_delete(user, task)),
     }
 
@@ -494,7 +496,8 @@ def task_list(request):
     except (TypeError, ValueError):
         limit = 200
     qs = _filtered_queryset(request)[:limit]
-    rows = [_serialize(t, request.user) for t in qs]
+    scope = actor_scope(request.user)
+    rows = [_serialize(t, request.user, scope) for t in qs]
     stats = _stats(request.user)
     meta = _meta_payload(request.user, stats=stats)
     return {

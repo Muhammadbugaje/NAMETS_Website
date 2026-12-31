@@ -13,6 +13,7 @@ import { useCachedData } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
 import { useI18n } from '../lib/i18n'
+import '../styles/PublicPages.css'
 
 function useData<T>(key: string, load: () => Promise<T>) {
   // Cache-backed: revisits paint instantly from sessionStorage, then refresh.

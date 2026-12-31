@@ -944,8 +944,8 @@ def recipient_profile(user):
         department = ''
     office = ''
     try:
-        row = (user.office_assignments.filter(is_active=True)
-               .select_related('office').order_by('-assigned_at').first())
+        held = [a for a in user.office_assignments.all() if a.is_active]
+        row = max(held, key=lambda a: a.assigned_at, default=None)
         if row:
             office = row.display_label or row.office.name
     except Exception:
@@ -1158,6 +1158,15 @@ def has_passed_level(user, level):
           quiz__title__icontains='exam'),
         user=user, passed=True,
     ).exists()
+
+
+def passed_levels(user):
+    """Every level this learner has passed, by the same rule as has_passed_level."""
+    rows = IslamQuizAttempt.objects.filter(
+        user=user, passed=True, quiz__title__icontains='exam',
+    ).values_list('quiz__title', 'quiz__module__slug').distinct()
+    return {level for level in range(1, 7) for title, slug in rows
+            if f'level {level} exam' in title.lower() or slug == f'study-level-{level}'}
 
 
 def find_level_certificate(user, level):
@@ -1822,8 +1831,9 @@ def serialize_certificate(cert, *, admin=False, design=False,
 def serialize_learner_certificates(user):
     """Everything the Study Hub needs: eligibility per level + cert state."""
     passed = {}
+    done = passed_levels(user)
     for level in range(1, 7):
-        passed[level] = has_passed_level(user, level)
+        passed[level] = level in done
     certs = list(
         Certificate.objects.filter(user=user)
         .select_related('user', 'user__department', 'module', 'path')

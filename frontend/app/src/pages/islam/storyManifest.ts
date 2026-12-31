@@ -6,7 +6,7 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
     "order": 6,
     "nameEn": "Ibrahim",
     "nameAr": "إبراهيم",
-    "cover": "/art/photos/fire.jpg",
+    "cover": "/art/photos/fire.webp",
     "chapters": [
       {
         "title": "Ibrahim's Search for Truth: From Stars to the One God",
@@ -72,16 +72,36 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Friend of Allah",
         "minutes": 6,
         "scene": "stars"
+      },
+      {
+        "title": "The King Who Gave Life",
+        "minutes": 3,
+        "scene": "sunrise"
+      },
+      {
+        "title": "Sarah and the Tyrant",
+        "minutes": 3,
+        "scene": "night"
+      },
+      {
+        "title": "Four Birds",
+        "minutes": 3,
+        "scene": "birds"
+      },
+      {
+        "title": "Peace Be Upon You, Father",
+        "minutes": 3,
+        "scene": "palms"
       }
     ],
-    "totalMinutes": 58,
-    "totalWords": 8378
+    "totalMinutes": 69,
+    "totalWords": 10059
   },
   "yunus": {
     "order": 21,
     "nameEn": "Yunus",
     "nameAr": "يونس",
-    "cover": "/art/photos/deepsea.jpg",
+    "cover": "/art/photos/deepsea.webp",
     "chapters": [
       {
         "title": "Nineveh, a City That Would Not Listen",
@@ -117,16 +137,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "“Do Not Be Like the Companion of the Fish”",
         "minutes": 2,
         "scene": "stars"
+      },
+      {
+        "title": "The Lot Falls Three Times",
+        "minutes": 2,
+        "scene": "sea"
+      },
+      {
+        "title": "What the Darkness Heard",
+        "minutes": 3,
+        "scene": "deepsea"
+      },
+      {
+        "title": "A Leaf for a Roof",
+        "minutes": 3,
+        "scene": "garden"
       }
     ],
-    "totalMinutes": 13,
-    "totalWords": 1955
+    "totalMinutes": 21,
+    "totalWords": 3096
   },
   "ilyas": {
     "order": 19,
     "nameEn": "Ilyas",
     "nameAr": "إلياس",
-    "cover": "/art/photos/mountain.jpg",
+    "cover": "/art/photos/mountain.webp",
     "chapters": [
       {
         "title": "The Prophet of the Northern Kingdom",
@@ -177,16 +212,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Chariot and the Mantle",
         "minutes": 2,
         "scene": "mountain"
+      },
+      {
+        "title": "The Best of Creators",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "When the Rain Forgot the Road",
+        "minutes": 3,
+        "scene": "dunes"
       }
     ],
-    "totalMinutes": 16,
-    "totalWords": 2361
+    "totalMinutes": 22,
+    "totalWords": 3128
   },
   "sulayman": {
     "order": 18,
     "nameEn": "Sulayman",
     "nameAr": "سليمان",
-    "cover": "/art/photos/palace.jpg",
+    "cover": "/art/photos/palace.webp",
     "chapters": [
       {
         "title": "The Son Who Inherited Knowledge",
@@ -227,16 +272,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Staff, the Termites and the Unseen",
         "minutes": 2,
         "scene": "palace"
+      },
+      {
+        "title": "The Baby and the Knife",
+        "minutes": 2,
+        "scene": "scales"
+      },
+      {
+        "title": "The Song of the Hoopoe",
+        "minutes": 3,
+        "scene": "birds"
+      },
+      {
+        "title": "A Floor Like Water",
+        "minutes": 3,
+        "scene": "palace"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2207
+    "totalMinutes": 24,
+    "totalWords": 3415
   },
   "idris": {
     "order": 2,
     "nameEn": "Idris",
     "nameAr": "إدريس",
-    "cover": "/art/photos/stars.jpg",
+    "cover": "/art/photos/stars.webp",
     "chapters": [
       {
         "title": "A Name Honoured Twice",
@@ -287,16 +347,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Fourth Heaven",
         "minutes": 2,
         "scene": "stars"
+      },
+      {
+        "title": "The World Between Two Prophets",
+        "minutes": 2,
+        "scene": "sunrise"
+      },
+      {
+        "title": "The Craft of Patience",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "A High Place",
+        "minutes": 2,
+        "scene": "stars"
       }
     ],
-    "totalMinutes": 16,
-    "totalWords": 2330
+    "totalMinutes": 23,
+    "totalWords": 3288
   },
   "harun": {
     "order": 15,
     "nameEn": "Harun",
     "nameAr": "هارون",
-    "cover": "/art/photos/mountain.jpg",
+    "cover": "/art/photos/mountain.webp",
     "chapters": [
       {
         "title": "The Brother Who Could Speak",
@@ -342,16 +417,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Road Through the Sea",
         "minutes": 2,
         "scene": "sea"
+      },
+      {
+        "title": "The Prayer That Made a Prophet",
+        "minutes": 3,
+        "scene": "fire"
+      },
+      {
+        "title": "Forty Nights in Charge",
+        "minutes": 4,
+        "scene": "mountain"
       }
     ],
-    "totalMinutes": 17,
-    "totalWords": 2490
+    "totalMinutes": 24,
+    "totalWords": 3408
   },
   "ismail": {
     "order": 8,
     "nameEn": "Ismail",
     "nameAr": "إسماعيل",
-    "cover": "/art/photos/spring.jpg",
+    "cover": "/art/photos/spring.webp",
     "chapters": [
       {
         "title": "The Prayer of an Old Man",
@@ -387,16 +472,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Father of the Arabs",
         "minutes": 2,
         "scene": "dunes"
+      },
+      {
+        "title": "The Archer of the Valley",
+        "minutes": 3,
+        "scene": "palms"
+      },
+      {
+        "title": "The Threshold of the House",
+        "minutes": 3,
+        "scene": "dunes"
+      },
+      {
+        "title": "True to His Promise",
+        "minutes": 3,
+        "scene": "sunrise"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2121
+    "totalMinutes": 23,
+    "totalWords": 3270
   },
   "lut": {
     "order": 7,
     "nameEn": "Lut",
     "nameAr": "لوط",
-    "cover": "/art/photos/night.jpg",
+    "cover": "/art/photos/night.webp",
     "chapters": [
       {
         "title": "The Nephew Who Said Yes",
@@ -432,16 +532,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Sign by the Dead Sea",
         "minutes": 2,
         "scene": "sea"
+      },
+      {
+        "title": "Two Tents and One Well Too Few",
+        "minutes": 2,
+        "scene": "dunes"
+      },
+      {
+        "title": "The Wish of a Man Alone",
+        "minutes": 3,
+        "scene": "night"
+      },
+      {
+        "title": "Walking and Not Looking",
+        "minutes": 3,
+        "scene": "sunrise"
       }
     ],
-    "totalMinutes": 14,
-    "totalWords": 2098
+    "totalMinutes": 22,
+    "totalWords": 3209
   },
   "yaqub": {
     "order": 10,
     "nameEn": "Yaqub",
     "nameAr": "يعقوب",
-    "cover": "/art/photos/night.jpg",
+    "cover": "/art/photos/night.webp",
     "chapters": [
       {
         "title": "A House of Twelve Sons",
@@ -482,16 +597,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "Strength, Insight and Beautiful Patience",
         "minutes": 2,
         "scene": "stars"
+      },
+      {
+        "title": "A Father Listens",
+        "minutes": 3,
+        "scene": "stars"
+      },
+      {
+        "title": "Enter by Different Gates",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "The Scent on the Wind",
+        "minutes": 3,
+        "scene": "sunrise"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2243
+    "totalMinutes": 24,
+    "totalWords": 3509
   },
   "ishaq": {
     "order": 9,
     "nameEn": "Ishaq",
     "nameAr": "إسحاق",
-    "cover": "/art/photos/stars.jpg",
+    "cover": "/art/photos/stars.webp",
     "chapters": [
       {
         "title": "Guests at the Tent Door",
@@ -537,16 +667,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Blessing Is Not a Prize",
         "minutes": 2,
         "scene": "night"
+      },
+      {
+        "title": "The Laughter of Sarah",
+        "minutes": 3,
+        "scene": "palms"
+      },
+      {
+        "title": "The Son Who Was Spoken Of",
+        "minutes": 3,
+        "scene": "garden"
       }
     ],
-    "totalMinutes": 16,
-    "totalWords": 2294
+    "totalMinutes": 21,
+    "totalWords": 3083
   },
   "muhammad": {
     "order": 25,
     "nameEn": "Muhammad ﷺ",
     "nameAr": "محمد",
-    "cover": "/art/photos/hira.jpg",
+    "cover": "/art/photos/hira.webp",
     "chapters": [
       {
         "title": "The Seal of the Prophets: A Mercy to All the Worlds",
@@ -774,6 +914,36 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "palms"
       },
       {
+        "title": "The Tree That Missed Him",
+        "minutes": 2,
+        "scene": "palms"
+      },
+      {
+        "title": "What Happened to the Little Bird",
+        "minutes": 3,
+        "scene": "birds"
+      },
+      {
+        "title": "The Woman Who Swept the Mosque",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "The Emperor Asks Ten Questions",
+        "minutes": 3,
+        "scene": "scales"
+      },
+      {
+        "title": "The Three Who Told the Truth",
+        "minutes": 4,
+        "scene": "dunes"
+      },
+      {
+        "title": "The Sun Was Not Eclipsed for Him",
+        "minutes": 3,
+        "scene": "night"
+      },
+      {
         "title": "Sources, and What to Check",
         "minutes": 5,
         "scene": "lamp"
@@ -794,14 +964,14 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "lamp"
       }
     ],
-    "totalMinutes": 400,
-    "totalWords": 58008
+    "totalMinutes": 417,
+    "totalWords": 60519
   },
   "adam": {
     "order": 1,
     "nameEn": "Adam",
     "nameAr": "آدم",
-    "cover": "/art/photos/garden.jpg",
+    "cover": "/art/photos/garden.webp",
     "chapters": [
       {
         "title": "The Creation of Adam",
@@ -872,16 +1042,36 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Garden and the Boundary",
         "minutes": 6,
         "scene": "garden"
+      },
+      {
+        "title": "The First Greeting",
+        "minutes": 2,
+        "scene": "garden"
+      },
+      {
+        "title": "The Covenant Before the World",
+        "minutes": 2,
+        "scene": "stars"
+      },
+      {
+        "title": "Forty Years for Dawud",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "The Dispute of Adam and Musa",
+        "minutes": 3,
+        "scene": "garden"
       }
     ],
-    "totalMinutes": 60,
-    "totalWords": 8708
+    "totalMinutes": 69,
+    "totalWords": 10054
   },
   "ayyub": {
     "order": 12,
     "nameEn": "Ayyub",
     "nameAr": "أيوب",
-    "cover": "/art/photos/healing.jpg",
+    "cover": "/art/photos/healing.webp",
     "chapters": [
       {
         "title": "The Servant Who Had Everything",
@@ -927,16 +1117,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Servant Allah Called Patient",
         "minutes": 2,
         "scene": "sunrise"
+      },
+      {
+        "title": "The Man at the Gate",
+        "minutes": 3,
+        "scene": "garden"
+      },
+      {
+        "title": "The Basket at the End of the Day",
+        "minutes": 3,
+        "scene": "lamp"
+      },
+      {
+        "title": "Gold Falling Like Locusts",
+        "minutes": 2,
+        "scene": "spring"
       }
     ],
-    "totalMinutes": 16,
-    "totalWords": 2335
+    "totalMinutes": 24,
+    "totalWords": 3502
   },
   "isa": {
     "order": 24,
     "nameEn": "Isa",
     "nameAr": "عيسى",
-    "cover": "/art/photos/healing.jpg",
+    "cover": "/art/photos/healing.webp",
     "chapters": [
       {
         "title": "Maryam: The Chosen One Above the Women of the Worlds",
@@ -992,16 +1197,36 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Night in the Garden",
         "minutes": 8,
         "scene": "garden"
+      },
+      {
+        "title": "The Man Who Swore by Allah",
+        "minutes": 2,
+        "scene": "palms"
+      },
+      {
+        "title": "A Name That Was Still to Come",
+        "minutes": 3,
+        "scene": "sunrise"
+      },
+      {
+        "title": "The Question That He Will Be Asked",
+        "minutes": 3,
+        "scene": "stars"
+      },
+      {
+        "title": "Two Yellow Garments at Dawn",
+        "minutes": 3,
+        "scene": "sunrise"
       }
     ],
-    "totalMinutes": 60,
-    "totalWords": 8700
+    "totalMinutes": 71,
+    "totalWords": 10273
   },
   "hud": {
     "order": 4,
     "nameEn": "Hud",
     "nameAr": "هود",
-    "cover": "/art/photos/dunes.jpg",
+    "cover": "/art/photos/dunes.webp",
     "chapters": [
       {
         "title": "Iram of the Pillars",
@@ -1047,20 +1272,35 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Years of Patience",
         "minutes": 2,
         "scene": "dunes"
+      },
+      {
+        "title": "The People Who Came After the Water",
+        "minutes": 3,
+        "scene": "dunes"
+      },
+      {
+        "title": "One Man Against the Whole City",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "Seven Nights and Eight Days",
+        "minutes": 3,
+        "scene": "flood"
       }
     ],
-    "totalMinutes": 17,
-    "totalWords": 2494
+    "totalMinutes": 25,
+    "totalWords": 3688
   },
   "dhul-kifl": {
     "order": 16,
     "nameEn": "Dhul-Kifl",
     "nameAr": "ذو الكفل",
-    "cover": "/art/photos/dunes.jpg",
+    "cover": "/art/photos/dunes.webp",
     "chapters": [
       {
         "title": "Two Sentences in the Book",
-        "minutes": 3,
+        "minutes": 2,
         "scene": "night"
       },
       {
@@ -1080,7 +1320,7 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
       },
       {
         "title": "The Judge Who Did Not Become Angry",
-        "minutes": 3,
+        "minutes": 2,
         "scene": "scales"
       },
       {
@@ -1090,23 +1330,33 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
       },
       {
         "title": "Among the Patient, Among the Best",
-        "minutes": 3,
+        "minutes": 2,
         "scene": "mount"
       },
       {
         "title": "The Lamp That Was Not Extinguished",
         "minutes": 2,
         "scene": "dawn"
+      },
+      {
+        "title": "The Man Who Was Woken Up",
+        "minutes": 3,
+        "scene": "lamp"
+      },
+      {
+        "title": "Between Two Verses",
+        "minutes": 3,
+        "scene": "stars"
       }
     ],
-    "totalMinutes": 21,
-    "totalWords": 3068
+    "totalMinutes": 27,
+    "totalWords": 3879
   },
   "zakariyya": {
     "order": 22,
     "nameEn": "Zakariyya",
     "nameAr": "زكريا",
-    "cover": "/art/photos/lamp.jpg",
+    "cover": "/art/photos/lamp.webp",
     "chapters": [
       {
         "title": "The Guardian of the Mihrab",
@@ -1147,16 +1397,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Peace Upon Yahya",
         "minutes": 2,
         "scene": "sunrise"
+      },
+      {
+        "title": "The Drawing of the Pens",
+        "minutes": 3,
+        "scene": "spring"
+      },
+      {
+        "title": "A Voice Kept Low",
+        "minutes": 4,
+        "scene": "night"
       }
     ],
-    "totalMinutes": 13,
-    "totalWords": 1923
+    "totalMinutes": 19,
+    "totalWords": 2822
   },
   "shuayb": {
     "order": 13,
     "nameEn": "Shuayb",
     "nameAr": "شعيب",
-    "cover": "/art/photos/spring.jpg",
+    "cover": "/art/photos/spring.webp",
     "chapters": [
       {
         "title": "The Crossroads of Madyan",
@@ -1192,16 +1452,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "Honest Scales, Living Faith",
         "minutes": 2,
         "scene": "sunrise"
+      },
+      {
+        "title": "How a Thumb Can Lie",
+        "minutes": 3,
+        "scene": "scales"
+      },
+      {
+        "title": "The Orator",
+        "minutes": 3,
+        "scene": "palace"
       }
     ],
-    "totalMinutes": 14,
-    "totalWords": 1994
+    "totalMinutes": 20,
+    "totalWords": 2880
   },
   "salih": {
     "order": 5,
     "nameEn": "Salih",
     "nameAr": "صالح",
-    "cover": "/art/photos/mountain.jpg",
+    "cover": "/art/photos/mountain.webp",
     "chapters": [
       {
         "title": "A City Carved Into Stone",
@@ -1247,16 +1517,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Ruins That Teach",
         "minutes": 2,
         "scene": "dunes"
+      },
+      {
+        "title": "The Hope of the Tribe",
+        "minutes": 3,
+        "scene": "mountain"
+      },
+      {
+        "title": "A Day for Her and a Day for You",
+        "minutes": 2,
+        "scene": "spring"
+      },
+      {
+        "title": "The Morning the Prophet Hurried",
+        "minutes": 2,
+        "scene": "night"
       }
     ],
-    "totalMinutes": 16,
-    "totalWords": 2376
+    "totalMinutes": 24,
+    "totalWords": 3469
   },
   "nuh": {
     "order": 3,
     "nameEn": "Nuh",
     "nameAr": "نوح",
-    "cover": "/art/photos/flood.jpg",
+    "cover": "/art/photos/flood.webp",
     "chapters": [
       {
         "title": "The Origins of Idol Worship and Nuh's Mission",
@@ -1317,16 +1602,36 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Ark Takes Shape",
         "minutes": 7,
         "scene": "flood"
+      },
+      {
+        "title": "The Boy on the Mountain Side",
+        "minutes": 3,
+        "scene": "flood"
+      },
+      {
+        "title": "The Question He Took Back",
+        "minutes": 3,
+        "scene": "mount"
+      },
+      {
+        "title": "A Will for Those Who Remain",
+        "minutes": 2,
+        "scene": "lamp"
+      },
+      {
+        "title": "Who Will Speak for Nuh",
+        "minutes": 3,
+        "scene": "scales"
       }
     ],
-    "totalMinutes": 58,
-    "totalWords": 8374
+    "totalMinutes": 69,
+    "totalWords": 9975
   },
   "alyasa": {
     "order": 20,
     "nameEn": "Alyasa",
     "nameAr": "اليسع",
-    "cover": "/art/photos/garden.jpg",
+    "cover": "/art/photos/garden.webp",
     "chapters": [
       {
         "title": "A Name Among the Best",
@@ -1377,16 +1682,26 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Siege and the Good News",
         "minutes": 2,
         "scene": "palace"
+      },
+      {
+        "title": "The One Who Stayed to Learn",
+        "minutes": 3,
+        "scene": "lamp"
+      },
+      {
+        "title": "Work Without Applause",
+        "minutes": 2,
+        "scene": "sunrise"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2236
+    "totalMinutes": 20,
+    "totalWords": 2952
   },
   "dawud": {
     "order": 17,
     "nameEn": "Dawud",
     "nameAr": "داود",
-    "cover": "/art/photos/mountain.jpg",
+    "cover": "/art/photos/mountain.webp",
     "chapters": [
       {
         "title": "The Boy in the Army of Talut",
@@ -1427,16 +1742,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Servant Who Kept Turning Back",
         "minutes": 2,
         "scene": "sunrise"
+      },
+      {
+        "title": "The River That Chose the Army",
+        "minutes": 3,
+        "scene": "spring"
+      },
+      {
+        "title": "Birds at the Evening Prayer",
+        "minutes": 3,
+        "scene": "birds"
+      },
+      {
+        "title": "The Price of a Coat of Mail",
+        "minutes": 3,
+        "scene": "fire"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2135
+    "totalMinutes": 23,
+    "totalWords": 3358
   },
   "musa": {
     "order": 14,
     "nameEn": "Musa",
     "nameAr": "موسى",
-    "cover": "/art/photos/sea.jpg",
+    "cover": "/art/photos/sea.webp",
     "chapters": [
       {
         "title": "A River, a Basket, a Promise",
@@ -1634,6 +1964,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "stars"
       },
       {
+        "title": "The Night After the Magicians Believed",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "The House She Asked For",
+        "minutes": 3,
+        "scene": "garden"
+      },
+      {
+        "title": "The Man at Pharaoh's Table",
+        "minutes": 4,
+        "scene": "palace"
+      },
+      {
+        "title": "A Stone Runs Off With His Clothes",
+        "minutes": 3,
+        "scene": "spring"
+      },
+      {
+        "title": "The Last Man Through the Gate",
+        "minutes": 3,
+        "scene": "garden"
+      },
+      {
         "title": "Questions, Disagreements, and What Is Not Known",
         "minutes": 9,
         "scene": "lamp"
@@ -1664,14 +2019,14 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "scene": "lamp"
       }
     ],
-    "totalMinutes": 267,
-    "totalWords": 38710
+    "totalMinutes": 282,
+    "totalWords": 40898
   },
   "yahya": {
     "order": 23,
     "nameEn": "Yahya",
     "nameAr": "يحيى",
-    "cover": "/art/photos/purity.jpg",
+    "cover": "/art/photos/purity.webp",
     "chapters": [
       {
         "title": "The Name From Allah",
@@ -1722,16 +2077,31 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The River and the Difference",
         "minutes": 2,
         "scene": "spring"
+      },
+      {
+        "title": "The Boy Who Would Not Come Out to Play",
+        "minutes": 3,
+        "scene": "purity"
+      },
+      {
+        "title": "Five Words for the Children of Israel",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "Peace on Three Days",
+        "minutes": 3,
+        "scene": "night"
       }
     ],
-    "totalMinutes": 15,
-    "totalWords": 2237
+    "totalMinutes": 23,
+    "totalWords": 3384
   },
   "yusuf": {
     "order": 11,
     "nameEn": "Yusuf",
     "nameAr": "يوسف",
-    "cover": "/art/photos/well.jpg",
+    "cover": "/art/photos/well.webp",
     "chapters": [
       {
         "title": "Eleven Stars and a Father's Fear",
@@ -1777,10 +2147,30 @@ export const STORY_MANIFEST: Record<string, StoryMeta> = {
         "title": "The Dream Comes Home",
         "minutes": 3,
         "scene": "sunrise"
+      },
+      {
+        "title": "The Bucket and the Boy",
+        "minutes": 3,
+        "scene": "well"
+      },
+      {
+        "title": "Two Dreams in a Locked Room",
+        "minutes": 3,
+        "scene": "night"
+      },
+      {
+        "title": "Let Me Ask the Women First",
+        "minutes": 3,
+        "scene": "palace"
+      },
+      {
+        "title": "No Blame on You Today",
+        "minutes": 3,
+        "scene": "scales"
       }
     ],
-    "totalMinutes": 23,
-    "totalWords": 3330
+    "totalMinutes": 35,
+    "totalWords": 5070
   }
 };
 

@@ -13,10 +13,10 @@ import { apiMemoMeta, MemoMetaPayload } from '../lib/memos'
 import { assetUrl } from './islam/storyLoader'
 
 const HERO_BACKDROPS = [
-  '/art/study-hub/Glowing%20Tree%20of%20Knowledge%20in%20a%20Mosque%20Landscape.png',
-  '/art/study-hub/ornament-arch.jpg',
-  '/art/study-hub/Tree%20of%20Knowledge%20Beneath%20Golden%20Skies-4.png',
-  '/art/study-hub/path-hero.jpg',
+  '/art/study-hub/tree-mosque.webp',
+  '/art/study-hub/ornament-arch.webp',
+  '/art/study-hub/tree-golden.webp',
+  '/art/study-hub/path-hero.webp',
 ]
 
 interface ToolCard {

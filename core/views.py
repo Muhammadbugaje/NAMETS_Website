@@ -1,6 +1,13 @@
 import json
-from django.shortcuts import render
+import logging
+import os
+import re
+from functools import lru_cache
+
+from django.conf import settings
 from django.core.cache import cache
+from django.db import DatabaseError
+from django.shortcuts import render
 
 from communications.selectors import (
     get_next_prayer,
@@ -25,6 +32,8 @@ from .forms import SiteSettingsForm
 
 from core.models import HeroSlide
 
+logger = logging.getLogger(__name__)
+
 
 
 
@@ -36,91 +45,95 @@ def get_cached(key, func, timeout=60):
     return data
 
 
-def _spa_preloads():
-    """Hashed assets the SPA shell should preload (vendor chunk, if built)."""
-    import json
-    import os
-    from django.conf import settings as dj_settings
-
-    def build():
-        path = os.path.join(dj_settings.BASE_DIR, 'static', 'spa', 'precache.json')
-        try:
-            with open(path, 'r', encoding='utf-8') as fh:
-                files = json.load(fh).get('files', [])
-        except (OSError, ValueError):
-            return {}
-        vendor = next(
-            (f for f in files if isinstance(f, str) and f.startswith('chunk-vendor-')),
-            '',
-        )
-        vendor_css = next(
-            (f for f in files if isinstance(f, str) and f.startswith('assets/vendor-') and f.endswith('.css')),
-            '',
-        )
-        return {'spa_vendor_chunk': vendor, 'spa_vendor_css': vendor_css}
-
-    return get_cached('spa_preloads', build, 30)
+@lru_cache(maxsize=2)
+def _read_manifest(path, mtime):
+    with open(path, encoding='utf-8') as fh:
+        manifest = json.load(fh)
+    manifest['pages'] = [
+        (re.compile('^' + re.sub(r':\w+', '[^/]+', address) + '/?$'), files)
+        for address, files in manifest['pages'] if not address.endswith('/*')]
+    return manifest
 
 
-@ensure_csrf_cookie
-def spa(request, rest=None):
-    """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
-    import os
-    from django.conf import settings as dj_settings
+def spa_assets(path='/'):
+    """The hashed files the page shell needs, including those of this page.
 
-    def asset_version(name: str) -> str:
-        path = os.path.join(dj_settings.BASE_DIR, 'static', 'spa', name)
-        try:
-            return str(int(os.path.getmtime(path)))
-        except OSError:
-            return '1'
+    Naming the page's own files here lets the browser fetch everything at
+    once instead of discovering them one after another.
+    """
+    manifest_path = os.path.join(settings.BASE_DIR, 'static', 'spa', 'precache.json')
+    try:
+        manifest = _read_manifest(manifest_path, os.path.getmtime(manifest_path))
+    except (OSError, ValueError, KeyError):
+        logger.exception('The app build manifest is missing or unreadable')
+        return {'entry': '', 'css': [], 'scripts': [], 'page_css': []}
+    page = next((files for pattern, files in manifest['pages'] if pattern.match(path)), [])
+    return {
+        'entry': manifest['entry'],
+        'css': manifest['css'],
+        'scripts': manifest['shared'] + [f for f in page if f.endswith('.js')],
+        'page_css': [f for f in page if f.endswith('.css')],
+    }
 
-    from core.site_urls import public_origin
-    import json
+
+LOADER_CACHE_KEY = 'spa:loader-settings'
+
+
+def _loader_settings():
+    """How the opening animation plays; asked for on every page load."""
+    loader = cache.get(LOADER_CACHE_KEY)
+    if loader is not None:
+        return loader
     loader = {'enabled': True, 'style': 'cube', 'speed': 100}
     try:
-        from core.models import SiteSettings
         st = SiteSettings.objects.only(
             'loader_enabled', 'loader_style', 'loader_speed',
             'loader_adaptive', 'loader_fast_ms', 'loader_slow_ms',
             'loader_fast_seconds', 'loader_slow_seconds').first()
         if st is not None:
-            style = getattr(st, 'loader_style', 'cube') or 'cube'
-            speed = int(getattr(st, 'loader_speed', 100) or 100)
-            fast_ms = int(getattr(st, 'loader_fast_ms', 150) or 150)
-            slow_ms = int(getattr(st, 'loader_slow_ms', 600) or 600)
+            fast_ms = int(st.loader_fast_ms or 150)
+            slow_ms = int(st.loader_slow_ms or 600)
             if slow_ms <= fast_ms + 40:
                 slow_ms = min(10000, fast_ms + 200)
-            fast_s = float(getattr(st, 'loader_fast_seconds', 2.2) or 2.2)
-            slow_s = float(getattr(st, 'loader_slow_seconds', 3.8) or 3.8)
             loader = {
-                'enabled': bool(getattr(st, 'loader_enabled', True)),
-                'style': style if style in ('cube', 'sweep') else 'cube',
-                'speed': max(50, min(200, speed)),
-                'adaptive': bool(getattr(st, 'loader_adaptive', True)),
+                'enabled': bool(st.loader_enabled),
+                'style': st.loader_style if st.loader_style in ('cube', 'sweep') else 'cube',
+                'speed': max(50, min(200, int(st.loader_speed or 100))),
+                'adaptive': bool(st.loader_adaptive),
                 'fastMs': max(20, min(5000, fast_ms)),
                 'slowMs': max(60, min(10000, slow_ms)),
-                'fastSeconds': max(0.9, min(6.0, fast_s)),
-                'slowSeconds': max(0.9, min(6.0, slow_s)),
+                'fastSeconds': max(0.9, min(6.0, float(st.loader_fast_seconds or 2.2))),
+                'slowSeconds': max(0.9, min(6.0, float(st.loader_slow_seconds or 3.8))),
             }
-    except Exception:
-        pass
+    except DatabaseError:
+        return loader
+    cache.set(LOADER_CACHE_KEY, loader, 600)
+    return loader
+
+
+@ensure_csrf_cookie
+def spa(request, rest=None):
+    """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
+    from core.site_urls import public_origin
     response = render(request, 'spa.html', {
-        'supabase_url': getattr(dj_settings, 'SUPABASE_URL', ''),
-        'supabase_anon_key': getattr(dj_settings, 'SUPABASE_ANON_KEY', ''),
+        'supabase_url': getattr(settings, 'SUPABASE_URL', ''),
+        'supabase_anon_key': getattr(settings, 'SUPABASE_ANON_KEY', ''),
         'public_origin': public_origin(),
-        'spa_loader_json': json.dumps(loader),
-        'spa_js_version': asset_version('app.js'),
-        'spa_css_version': asset_version('app.css'),
-        **_spa_preloads(),
+        'spa_loader_json': json.dumps(_loader_settings()),
+        'spa': spa_assets('/' + (rest or '')),
     })
+    # The shell holds nothing personal, so Cloudflare may share it. Browsers
+    # still ask each time and so pick up a new release at once.
+    response['Cache-Control'] = 'no-cache'
+    response['X-Namets-Shared'] = '1'
     if (rest or '').strip('/') == 'loader-preview':
         # The Exco settings page frames this one screen (it shows only the
         # loading animation). Every other page keeps the site-wide DENY.
+        del response['X-Namets-Shared']
         from core.security import csp_header
         policy = csp_header().replace("frame-ancestors 'none'", "frame-ancestors 'self'")
         response['X-Frame-Options'] = 'SAMEORIGIN'
-        response['Content-Security-Policy' if getattr(dj_settings, 'CSP_ENFORCE', False)
+        response['Content-Security-Policy' if getattr(settings, 'CSP_ENFORCE', False)
                  else 'Content-Security-Policy-Report-Only'] = policy
     return response
 

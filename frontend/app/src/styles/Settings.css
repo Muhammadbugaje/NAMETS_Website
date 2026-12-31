@@ -1,0 +1,58 @@
+/* Styles used only by Settings. */
+@keyframes miSegPop { 0% { transform: scale(.92); } 60% { transform: scale(1.05); } 100% { transform: scale(1); } }
+/* Settings layout */
+.settings-grid {
+  display: grid; gap: 20px; align-items: start;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+.choice-group { border: 0; padding: 0; margin: 0 0 16px; }
+.choice-group legend { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .6; margin-bottom: 7px; }
+.choice-row { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.accent-row { display: flex; gap: 7px; flex-wrap: wrap; }
+.accent-swatch {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 255, 255, .5); color: var(--ink);
+  border: 1px solid rgba(15, 61, 46, .14); border-radius: 999px;
+  padding: 6px 12px 6px 8px; font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.accent-swatch.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.accent-swatch .dot { width: 15px; height: 15px; border-radius: 50%; flex: none; }
+.dot.accent-emerald { background: #0f3d2e; }
+.dot.accent-gold { background: #b08c2c; }
+.dot.accent-sapphire { background: #2f5fb3; }
+.dot.accent-teal { background: #0f7f86; }
+.dot.accent-violet { background: #6b4bb2; }
+.dot.accent-rose { background: #b24a6a; }
+
+.segmented { display: inline-flex; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(15, 61, 46, .07); }
+.segmented button {
+  border: 0; background: transparent; color: var(--ink); font: inherit;
+  font-size: 12.5px; font-weight: 600; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+}
+.segmented button.active { background: #fff; color: var(--accent); box-shadow: 0 2px 8px rgba(15, 61, 46, .12); }
+
+.settings-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.settings-save { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 18px; }
+html[data-theme=dark] .segmented { background: rgba(255, 255, 255, .07); }
+html[data-theme=dark] .segmented button { color: #e8f1eb; }
+html[data-theme=dark] .segmented button.active { background: #123a2b; color: #f2f8f4; }
+
+@media (max-width: 900px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+.ps-shell.ps-legacy .choice-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.ps-shell.ps-legacy .settings-grid { margin-top: 2px; }
+.ps-shell.ps-legacy .settings-grid { gap: 18px; margin-top: 4px; }
+html body .ps-main .settings-save {
+  position: sticky; bottom: 10px; z-index: 6;
+  padding: 11px 14px; margin-top: 18px; border-radius: 18px;
+  background: rgba(250, 252, 250, .84);
+  border: 1px solid rgba(15, 61, 46, .1);
+  box-shadow: 0 14px 34px -18px rgba(6, 21, 15, .4);
+  -webkit-backdrop-filter: blur(16px) saturate(150%); backdrop-filter: blur(16px) saturate(150%);
+}
+html[data-theme=dark] body .ps-main .settings-save {
+  background: rgba(17, 23, 20, .86); border-color: rgba(255, 255, 255, .12);
+}
+.segmented button.active { animation: miSegPop .34s cubic-bezier(.34, 1.56, .64, 1); }

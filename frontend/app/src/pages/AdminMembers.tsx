@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import {
   AdminMember, AdminOffice, apiAdminMember, apiAdminMembers, apiSetOffice,
 } from '../lib/api'
+import '../styles/AdminMembers.css'
 
 export default function AdminMembers() {
   const { user, ready } = useAuth()

@@ -8,6 +8,7 @@ import { scrollToY } from '../lib/scrollMemory'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import PageHero from '../components/PageHero'
 import CertificateCard from '../components/certificate/CertificateCard'
+import '../styles/Awards.css'
 
 const PAGE_SIZE = 12
 

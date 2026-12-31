@@ -6,6 +6,7 @@ import { apiForgotPassword, apiLibraryDetail, apiResetPasswordDjango, BookDetail
 import { supabase } from '../lib/supabase'
 import { appUrl } from '../lib/config'
 import AuthShell from '../components/AuthShell'
+import '../styles/AccountPages.css'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))

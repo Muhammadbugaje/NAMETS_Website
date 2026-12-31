@@ -12,7 +12,7 @@ from datetime import date, datetime, time as dtime, timedelta
 
 from django.core.cache import cache
 from django.db import connection
-from django.db.models import Count, Q
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponse, JsonResponse
 from django.utils import timezone
 from urllib.parse import parse_qs, quote, urlparse
@@ -27,7 +27,8 @@ from .importers import strip_arabic
 from .models import (
     Dua, DuaCategory, Hadith, HadithCollection, IslamModule, IslamUnit,
     IslamVideo, LearningPath, PlaybackPosition, ProphetWorldSetting,
-    QuranAyah, QuranEdition, QuranSurah, QuranListeningPosition,
+    QuranAyah, QuranEdition, QuranListeningPosition, QuranSurah, QuranTafsir,
+    QuranTranslation,
 )
 
 router = Router(tags=['islam'])
@@ -304,9 +305,11 @@ def _global_ayah_number(surah: int, ayah: int) -> int:
 def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None,
           tafsir_slugs: list[str] | None = None) -> dict:
     translations = []
-    qs = a.translations.select_related('edition')
-    if translation_slugs:
-        qs = qs.filter(edition__slug__in=translation_slugs)
+    qs = getattr(a, 'wanted_translations', None)
+    if qs is None:
+        qs = a.translations.select_related('edition')
+        if translation_slugs:
+            qs = qs.filter(edition__slug__in=translation_slugs)
     for t in qs:
         translations.append({
             'edition': t.edition.slug,
@@ -325,12 +328,15 @@ def _ayah(a: QuranAyah, translation_slugs: list[str] | None = None,
         'translations': translations,
     }
     if tafsir_slugs:
+        notes = getattr(a, 'wanted_tafsirs', None)
+        if notes is None:
+            notes = a.tafsirs.select_related('edition').filter(edition__slug__in=tafsir_slugs)
         data['tafsirs'] = [{
             'edition': t.edition.slug,
             'name': t.edition.name,
             'language': t.edition.language,
             'text': t.text,
-        } for t in a.tafsirs.select_related('edition').filter(edition__slug__in=tafsir_slugs)]
+        } for t in notes]
     return data
 
 
@@ -1050,11 +1056,10 @@ def quran_surahs(request):
 @router.get('/quran/editions', auth=None)
 def quran_editions(request):
     rows = []
+    texts = dict(QuranTranslation.objects.values_list('edition').annotate(Count('id')).order_by())
+    notes = dict(QuranTafsir.objects.values_list('edition').annotate(Count('id')).order_by())
     for e in QuranEdition.objects.filter(enabled=True):
-        if e.kind == QuranEdition.KIND_TAFSIR:
-            count = e.tafsirs.count()
-        else:
-            count = e.translations.count()
+        count = (notes if e.kind == QuranEdition.KIND_TAFSIR else texts).get(e.pk, 0)
         rows.append({
             'slug': e.slug, 'name': e.name, 'language': e.language,
             'translator': e.translator, 'license': e.license,
@@ -1079,9 +1084,16 @@ def _surah_cache_key(number: int, slugs: list[str], tafsir_slugs: list[str]) -> 
 def _build_surah(number: int, slugs: list[str], tafsir_slugs: list[str],
                  limit: int = 0, offset: int = 0) -> dict:
     surah = QuranSurah.objects.get(number=number)
-    qs = (surah.ayahs
-          .prefetch_related('translations__edition', 'tafsirs__edition')
-          .order_by('number'))
+    # Fetch only the requested editions, in three queries for any length.
+    texts = QuranTranslation.objects.select_related('edition').order_by('pk')
+    notes = QuranTafsir.objects.select_related('edition').order_by('pk')
+    if slugs:
+        texts = texts.filter(edition__slug__in=slugs)
+    notes = notes.filter(edition__slug__in=tafsir_slugs) if tafsir_slugs else notes.none()
+    qs = surah.ayahs.select_related('surah').prefetch_related(
+        Prefetch('translations', queryset=texts, to_attr='wanted_translations'),
+        Prefetch('tafsirs', queryset=notes, to_attr='wanted_tafsirs'),
+    ).order_by('number')
     if limit:
         qs = qs[offset:offset + limit]
     ayahs = [_ayah(a, slugs, tafsir_slugs) for a in qs]
@@ -1254,13 +1266,22 @@ def hadith_detail(request, slug: str, number: int):
 @router.get('/hadith/daily', auth=None)
 def hadith_daily(request):
     from datetime import date
-    count = Hadith.objects.filter(is_publishable=True).count()
+    # Counting per collection uses the index; skipping rows across the whole
+    # joined table took about a second.
+    rows = list(Hadith.objects.filter(is_publishable=True).order_by('collection__order')
+                .values_list('collection_id').annotate(n=Count('id')))
+    count = sum(n for _, n in rows)
     if not count:
         return {'error': 'empty'}
     index = date.today().toordinal() % count
-    h = Hadith.objects.filter(is_publishable=True).select_related(
-        'collection', 'chapter').order_by('collection__order', 'number_in_book')[index]
-    return _hadith(h)
+    for collection_id, n in rows:
+        if index < n:
+            break
+        index -= n
+    pk = Hadith.objects.filter(
+        collection_id=collection_id, is_publishable=True,
+    ).order_by('number_in_book').values_list('pk', flat=True)[index]
+    return _hadith(Hadith.objects.select_related('collection', 'chapter').get(pk=pk))
 
 
 # ---------------------------------------------------------------------------
@@ -1335,6 +1356,29 @@ def learn_paths(request):
             'modules': modules,
         })
     return {'results': results}
+
+
+@router.get('/learn/hub', auth=None)
+def learn_hub(request):
+    """All six study levels with their lesson lists: everything the Study Hub
+    shows before sign-in, in one answer."""
+    from .models import IslamUnit
+    levels = {}
+    rows = (IslamUnit.objects
+            .filter(is_published=True, parent__isnull=True,
+                    module__slug__regex=r'^study-level-[1-6]$')
+            .order_by('module__slug', 'order')
+            .values_list('module__slug', 'id', 'slug', 'title', 'est_minutes', 'content_type'))
+    for module, pk, slug, title, minutes, kind in rows:
+        level = levels.setdefault(module, {
+            'level': int(module[-1]), 'module': module, 'minutes': 0,
+            'lessons': [], 'exam': None})
+        if kind == IslamUnit.TYPE_QUIZ or slug.endswith('-exam'):
+            level['exam'] = slug
+        else:
+            level['minutes'] += minutes or 0
+            level['lessons'].append({'id': pk, 'slug': slug, 'title': title, 'minutes': minutes or 0})
+    return {'levels': list(levels.values())}
 
 
 @router.get('/learn/paths/{slug}', auth=None)

@@ -42,12 +42,12 @@ export interface LevelMeta {
 
 /** Images live in public/art/study-hub/ — generated from your prompts. */
 export const LEVEL_IMAGE: Record<number, string> = {
-  1: '/art/study-hub/level-1-foundations.jpg',
-  2: '/art/study-hub/level-2-beliefs.jpg',
-  3: '/art/study-hub/level-3-worship.jpg',
-  4: '/art/study-hub/level-4-quran.jpg',
-  5: '/art/study-hub/level-5-prophets.jpg',
-  6: '/art/study-hub/level-6-history.jpg',
+  1: '/art/study-hub/level-1-foundations.webp',
+  2: '/art/study-hub/level-2-beliefs.webp',
+  3: '/art/study-hub/level-3-worship.webp',
+  4: '/art/study-hub/level-4-quran.webp',
+  5: '/art/study-hub/level-5-prophets.webp',
+  6: '/art/study-hub/level-6-history.webp',
 }
 
 /** A gentle chapter rhythm for the 34 study lessons of each level. Ranges are
@@ -162,44 +162,6 @@ export const HERO_VERSE: StudyVerse = {
   surahAr: 'سُورَةُ طه',
 }
 
-export const VERSE_CAROUSEL: StudyVerse[] = [
-  HERO_VERSE,
-  {
-    ar: 'ٱقْرَأْ بِٱسْمِ رَبِّكَ ٱلَّذِى خَلَقَ',
-    en: 'Recite in the name of your Lord who created.',
-    ref: 'Al-Alaq 96:1',
-    surah: 'Al-Alaq',
-    surahAr: 'سُورَةُ العَلَقِ',
-  },
-  {
-    ar: 'قُلْ هَلْ يَسْتَوِى ٱلَّذِينَ يَعْلَمُونَ وَٱلَّذِينَ لَا يَعْلَمُونَ',
-    en: 'Say: “Are those who know equal to those who do not know?”',
-    ref: 'Az-Zumar 39:9',
-    surah: 'Az-Zumar',
-    surahAr: 'سُورَةُ الزُّمَر',
-  },
-  {
-    ar: 'يَرْفَعِ ٱللَّهُ ٱلَّذِينَ ءَامَنُوا۟ مِنكُمْ وَٱلَّذِينَ أُوتُوا۟ ٱلْعِلْمَ دَرَجَٰتٍ',
-    en: 'Allah will raise those who have believed among you and those who were given knowledge, by degrees.',
-    ref: 'Al-Mujadila 58:11',
-    surah: 'Al-Mujaadila',
-    surahAr: 'سُورَةُ المُجَادَلَة',
-  },
-  {
-    ar: 'إِنَّمَا يَخْشَى ٱللَّهَ مِنْ عِبَادِهِ ٱلْعُلَمَٰٓؤُا۟',
-    en: 'Only those fear Allah, from among His servants, who have knowledge.',
-    ref: 'Fatir 35:28',
-    surah: 'Faatir',
-    surahAr: 'سُورَةُ فَاطِر',
-  },
-  {
-    ar: 'وَتِلْكَ ٱلْأَمْثَٰلُ نَضْرِبُهَا لِلنَّاسِ ۖ وَمَا يَعْقِلُهَا إِلَّا ٱلْعَٰلِمُونَ',
-    en: 'And these examples We present to the people, but none will understand them except those of knowledge.',
-    ref: 'Al-Ankabut 29:43',
-    surah: 'Al-Ankaboot',
-    surahAr: 'سُورَةُ العَنكَبُوت',
-  },
-]
 
 export const KNOWLEDGE_HADITH = {
   ar: 'مَنْ سَلَكَ طَرِيقًا يَبْتَغِي فِيهِ عِلْمًا سَهَّلَ اللَّهُ لَهُ طَرِيقًا إِلَى الْجَنَّةِ',
@@ -709,17 +671,6 @@ export const LEVEL_MODULES: Record<number, { title: string; slug: string; blurb:
   ],
 }
 
-/** Difficulty → question count for lesson quizzes. */
-export const DIFFICULTY_QUESTION_COUNT: Record<string, number> = {
-  easy: 10,
-  medium: 15,
-  hard: 25,
-}
 
-export const DIFFICULTY_LABELS: Record<string, string> = {
-  easy: 'Easy · 10 questions',
-  medium: 'Intermediate · 15 questions',
-  hard: 'Hard · 25 questions',
-}
 
 export const PASS_MARK = 65

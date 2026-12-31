@@ -3,6 +3,7 @@ import PageHero from '../components/PageHero'
 import EmptyState from '../components/EmptyState'
 import { useCachedData } from '../lib/cache'
 import { apiContact, ContactPayload } from '../lib/api'
+import '../styles/Contact.css'
 
 const SOCIAL_ICONS: Record<string, string> = {
   facebook: 'fab fa-facebook-f',

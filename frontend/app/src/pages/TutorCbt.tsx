@@ -9,6 +9,7 @@ import {
   apiTutorCbtCourses, apiTutorCbtQuestions, apiTutorHostedList, apiTutorImportConfirm,
   apiTutorImportPreview, apiTutorImportTemplate,
 } from '../lib/tutorCbt'
+import '../styles/TutorCbt.css'
 
 function toCsv(rows: Record<string, unknown>[], columns: string[]): string {
   const esc = (v: unknown) => {

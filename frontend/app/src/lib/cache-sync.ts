@@ -28,7 +28,7 @@ const LOCAL_KEYS: Record<string, string[]> = {
   'islam-hadith-collections': ['islam:hadith:collections'],
   'islam-hadith-daily': ['islam:daily-hadith', 'islam:daily'],
   'islam-dua-categories': ['islam:duas:categories'],
-  'islam-paths': ['islam:paths', 'islam:path:'],
+  'islam-paths': ['islam:hub', 'islam:paths', 'islam:path:'],
 }
 
 /** Map one Supabase cache key to the local cache keys it feeds. */

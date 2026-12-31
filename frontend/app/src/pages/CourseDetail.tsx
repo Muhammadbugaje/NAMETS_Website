@@ -6,6 +6,7 @@ import {
 } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useAuthModal } from '../components/SignInModal'
+import '../styles/CourseDetail.css'
 
 export default function CourseDetail() {
   const { slug } = useParams()

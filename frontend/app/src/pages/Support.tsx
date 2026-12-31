@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { apiErrorMessage, apiSubmitSupport, SupportRequestItem } from '../lib/api'
+import '../styles/Support.css'
 
 const CATEGORIES = [
   { value: 'password_reset', label: 'Password or sign-in help' },

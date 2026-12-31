@@ -5,6 +5,7 @@ import { useCachedData } from '../lib/cache'
 import EmptyState from '../components/EmptyState'
 import PageHero from '../components/PageHero'
 import { LEVEL_12_COURSES } from '../data/level12Courses'
+import '../styles/Academics.css'
 
 const SCALES: Record<string, Record<string, number>> = {
   '5.0': { A: 5, B: 4, C: 3, D: 2, F: 0 },

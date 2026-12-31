@@ -44,13 +44,12 @@ interface LessonSection {
   md: string
 }
 
-/** Image per content type — falls back to a coloured disc if missing.
- *  See Downloads/study-hub-image-prompts.md for the generation prompts. */
+/** Image per content type; falls back to a coloured disc if missing. */
 const CONTENT_IMAGE: Record<string, string> = {
-  lesson: '/art/study-hub/lesson.png',
-  reading: '/art/study-hub/reading.png',
-  reflection: '/art/study-hub/reflection.png',
-  practice: '/art/study-hub/practice.png',
+  lesson: '/art/study-hub/tree-dawn.webp',
+  reading: '/art/study-hub/level-4-quran-sm.webp',
+  reflection: '/art/study-hub/level-2-beliefs-sm.webp',
+  practice: '/art/study-hub/placement-compass.webp',
 }
 
 const DEDICATED: Record<string, string> = {

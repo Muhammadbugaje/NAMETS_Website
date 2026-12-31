@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import Icon from './Icon'
+import '../../styles/IslamShell.css'
 import './islam.css'
 import './prophetsExperience.css'
 import './studyhubPolish.css'
@@ -107,7 +108,8 @@ export default function IslamShell() {
 
   return (
     <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}${isLesson ? ' is-lesson' : ''}`}>
-      <header className="islam-masthead">
+      {/* The Study Hub opens with its own heading. */}
+      {!isStudyHub && <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">
           <div className="islam-masthead-top">
@@ -136,7 +138,7 @@ export default function IslamShell() {
             <small>وَقُل رَّبِّ زِدْنِي عِلْمًا</small>
           </div>
         </div>
-      </header>
+      </header>}
 
       <nav className="islam-tabs" aria-label="Islam Center sections">
         <div className="islam-tabs-track" ref={trackRef}>

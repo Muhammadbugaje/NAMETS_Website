@@ -4,6 +4,7 @@ import { useAuth } from '../lib/auth'
 import { apiNotifications } from '../lib/api'
 import { apiMessagesUnread as fetchMessageUnread } from '../lib/exco'
 import { useExcoProfile } from '../lib/excoProfile'
+import '../styles/studio.css'
 
 /** Profile shared by every studio page, provided above the router outlet. */
 export { ExcoProfileContext, useExcoProfile } from '../lib/excoProfile'

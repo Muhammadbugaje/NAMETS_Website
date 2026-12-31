@@ -1,34 +1,71 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-/** Write /static/spa/precache.json so the service worker can precache every
- *  content-hashed chunk emitted by this build (not only app.js/app.css). */
-function precacheManifest(): Plugin {
+/**
+ * Write /static/spa/precache.json, read by Django and the service worker:
+ *  - entry / css: the hashed start files the page shell loads
+ *  - pages: the files behind each address, so the shell can preload them
+ *  - files: every chunk of this build
+ */
+function buildManifest(): Plugin {
   let outDir = ''
+  let root = ''
   return {
-    name: 'namets-precache-manifest',
+    name: 'namets-build-manifest',
     apply: 'build',
     configResolved(config) {
+      root = config.root
       outDir = resolve(config.root, config.build.outDir)
     },
     writeBundle(_options, bundle) {
-      // Only root-level app shell chunks. Heavy optional chunks (three.js,
-      // the prophet world engine, draco decoders) stay on-demand so a slow
-      // connection does not download them just to install the worker.
-      const files = Object.keys(bundle)
-        .filter((name) => /\.(js|css)$/.test(name) && !name.endsWith('.map'))
-        .sort()
-      writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify({ files }, null, 2))
+      const chunks = Object.values(bundle).filter((c) => c.type === 'chunk')
+      const byName = new Map(chunks.map((c) => [c.fileName, c]))
+      const entry = chunks.find((c) => c.isEntry)!
+      const collect = (fileName: string, seen = new Set<string>()): Set<string> => {
+        const chunk = byName.get(fileName)
+        if (!chunk || seen.has(fileName)) return seen
+        seen.add(fileName)
+        chunk.viteMetadata?.importedCss.forEach((css) => seen.add(css))
+        chunk.imports.forEach((name) => collect(name, seen))
+        return seen
+      }
+      const shell = collect(entry.fileName)
+      const app = readFileSync(resolve(root, 'src/App.tsx'), 'utf8')
+      const pages: [string, string[]][] = []
+      for (const m of app.matchAll(/page\(\(\) => import\('\.\/([^']+)'\), '\w+', (.+)\)$/gm)) {
+        const file = resolve(root, 'src', `${m[1]}.tsx`)
+        const chunk = chunks.find((c) => c.moduleIds.includes(file))
+        if (!chunk) this.error(`No chunk for ${m[1]}`)
+        const files = [...collect(chunk!.fileName)].filter((f) => !shell.has(f))
+        for (const path of m[2].matchAll(/'([^']+)'/g)) pages.push([path[1], files])
+      }
+      // A page inside a frame ("/islam/*") needs the frame's files as well.
+      for (const [frame, files] of pages.filter(([path]) => path.endsWith('/*'))) {
+        const prefix = frame.slice(0, -2)
+        for (const entry of pages) {
+          if (entry[0] === prefix || (entry[0] !== frame && entry[0].startsWith(`${prefix}/`))) {
+            entry[1] = [...new Set([...files, ...entry[1]])]
+          }
+        }
+      }
+      writeFileSync(resolve(outDir, 'precache.json'), JSON.stringify({
+        entry: entry.fileName,
+        css: [...shell].filter((f) => f.endsWith('.css')),
+        shared: [...shell].filter((f) => f.endsWith('.js') && f !== entry.fileName),
+        pages,
+        files: Object.keys(bundle).filter((f) => /\.(js|css)$/.test(f)).sort(),
+      }, null, 1))
     },
   }
 }
 
 // Built assets are served by Django from static/spa/ (same origin as the API,
-// so no CORS). Fixed filenames keep templates/spa.html simple.
+// so no CORS). Every filename carries a content hash, so browsers and the edge
+// may keep files forever and an entry can never meet an older deploy's chunk.
 export default defineConfig({
-  plugins: [react(), precacheManifest()],
+  plugins: [react(), buildManifest()],
   base: '/static/spa/',
   build: {
     outDir: '../../static/spa',
@@ -36,46 +73,18 @@ export default defineConfig({
     // Split route-level CSS: Islam Center's styles stay in its lazy chunks
     // instead of bloating the initial app.css on every page.
     cssCodeSplit: true,
+    // The shell preloads per page (above); drop Vite's inlined polyfill.
+    modulePreload: { polyfill: false },
     rollupOptions: {
       output: {
-        entryFileNames: 'app.js',
-        // Content-hashed chunk names: the Worker/CDN may cache JS for a long
-        // time, and a fixed chunk-vendor.js filename once served the previous
-        // deploy's chunk next to the new app.js (blank page). A hash in the
-        // name makes every deploy's chunks fresh URLs.
+        entryFileNames: 'chunk-app-[hash].js',
         chunkFileNames: 'chunk-[name]-[hash].js',
-        assetFileNames(info) {
-          const name = String(info.name || 'asset')
-          const dot = name.lastIndexOf('.')
-          const ext = (dot >= 0 ? name.slice(dot + 1) : '').toLowerCase()
-          if (ext === 'css') {
-            // Entry stylesheet keeps the fixed name + ?v= the shell loads.
-            if (name === 'style.css' || name === 'app.css' || name === 'index.css') return 'app.css'
-            return 'assets/[name]-[hash][extname]'
-          }
-          return 'assets/[name].[ext]'
-        },
-        // Keep React and the router in one stable vendor chunk. Without this,
-        // lazy chunks import shared code from the entry file, and the entry is
-        // loaded as `app.js?v=…` by Django — a different URL, so the browser
-        // would evaluate a second copy of React and break hooks.
+        assetFileNames: 'assets/[name]-[hash][extname]',
+        // React and sign-in rarely change: their own chunks stay cached
+        // across deploys. Everything else is split by page automatically.
         manualChunks(id: string) {
-          if (id.includes('node_modules')) {
-            // Only the shared UI libraries go in the stable vendor chunk.
-            // three.js is dynamically imported with the 3D world, so it must
-            // land in its own lazy chunk instead of bloating the vendor bundle.
-            // framer-motion/gsap are only used by lazy Islam routes and stay
-            // in those lazy chunks too, keeping them off the first paint.
-            if (/(^|\/)(react|react-dom|react-router|react-router-dom|scheduler)(\/|$)/.test(id)) return 'vendor'
-            return undefined
-          }
-          // Shared client helpers (api, cache, islam, auth, prefs) and the
-          // app chrome (DashboardShell, ExcoShell, PageLoading, EmptyState)
-          // also live in the stable chunk, so lazy chunks never import from
-          // the versioned entry file. Importing `./app.js` from a lazy chunk
-          // would load the entry a second time without its `?v=` query tag
-          // and evaluate a second copy of the app (breaking context/props).
-          if (id.includes('/src/lib/') || id.includes('/src/components/')) return 'vendor'
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|@remix-run|scheduler)\//.test(id)) return 'react'
+          if (/node_modules\/@supabase\//.test(id)) return 'supabase'
           return undefined
         },
       },

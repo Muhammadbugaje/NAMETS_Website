@@ -5,6 +5,7 @@ import { api, Course, TimetablePayload } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import { CardSkeletonGrid } from '../components/PageSkeleton'
 import EmptyState from '../components/EmptyState'
+import '../styles/Tutorials.css'
 
 export default function Tutorials() {
   const { data, error, loading } = useCachedData<{ results: Course[] }>('courses', () => api.courses())

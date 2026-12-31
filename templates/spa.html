@@ -195,11 +195,11 @@
     <link rel="stylesheet" href="{% static 'academics/css/academics.css' %}">
     <link rel="preload" as="style" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"></noscript>
-    {% if spa_vendor_css %}<link rel="stylesheet" href="/static/spa/{{ spa_vendor_css }}">{% endif %}
-    <link rel="preload" as="style" href="/static/spa/app.css?v={{ spa_css_version }}">
-    <link rel="stylesheet" href="/static/spa/app.css?v={{ spa_css_version }}" />
-    <link rel="modulepreload" href="/static/spa/app.js?v={{ spa_js_version }}">
-    {% if spa_vendor_chunk %}<link rel="modulepreload" href="/static/spa/{{ spa_vendor_chunk }}">{% endif %}
+    {% for file in spa.css %}<link rel="stylesheet" href="/static/spa/{{ file }}">
+    {% endfor %}{% for file in spa.page_css %}<link rel="stylesheet" href="/static/spa/{{ file }}">
+    {% endfor %}<link rel="modulepreload" href="/static/spa/{{ spa.entry }}">
+    {% for file in spa.scripts %}<link rel="modulepreload" href="/static/spa/{{ file }}">
+    {% endfor %}
   </head>
   <body>
     <div id="nm-boot-preview" role="status" aria-label="Loading NAMETS…" aria-live="polite">
@@ -528,6 +528,17 @@
         }, 15000);
       })();
     </script>
-    <script type="module" src="/static/spa/app.js?v={{ spa_js_version }}"></script>
+    <script>
+      /* A page saved just before a release can name files that are gone:
+         ask once for a fresh page instead of staying blank. */
+      function nmFreshPage() {
+        try {
+          if (sessionStorage.getItem('namets:fresh-page')) return;
+          sessionStorage.setItem('namets:fresh-page', '1');
+        } catch (e) { return; }
+        location.replace(location.pathname + '?v=' + Date.now() + location.hash);
+      }
+    </script>
+    <script type="module" src="/static/spa/{{ spa.entry }}" onerror="nmFreshPage()"></script>
   </body>
 </html>

@@ -6,6 +6,7 @@ import { apiCBTFull, apiDashboard, DashboardPayload } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { useCachedData, userCacheKey } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
+import '../styles/CBTHome.css'
 
 export default function CBTHome() {
   const [joinCode, setJoinCode] = useState('')

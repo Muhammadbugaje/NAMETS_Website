@@ -9,8 +9,6 @@
 .quran-ayah-actions button, .quran-picker .quran-picker-close, .quran-picker-clear,
 .quran-fontrow button, .sh-narrate-ctrl, .sh-narrate-close,
 .home-gallery-swipe-arrow { padding: 0; }
-.quran-ayah-actions button, .quran-picker-close { line-height: 0; }
-.memorize-wrap .quran-ayah-actions button:not(:has(> svg:only-child)) { padding: 0 12px; line-height: 1.2; }
 
 /* ---------------------------------------------------------- page headers */
 html body .page-hero {
@@ -26,15 +24,6 @@ html body .page-hero .page-hero-subtitle { margin: 0 !important; max-width: 62ch
 html body .page-hero .page-hero-actions { justify-content: flex-start; align-items: center; }
 .btn.btn-gold { background: #dcc07a; border-color: #dcc07a; color: #10261c; }
 .btn.btn-gold:hover { background: #ecd59a; color: #10261c; }
-.btn.btn-on-dark { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .4); color: #fff; }
-.btn.btn-on-dark:hover { background: rgba(255, 255, 255, .2); color: #fff; }
-
-.islam-app .islam-masthead-inner { display: block; padding: clamp(18px, 2.4vw, 28px) clamp(18px, 3vw, 38px) clamp(24px, 3vw, 36px); }
-.islam-masthead-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: clamp(18px, 2.6vw, 30px); }
-.islam-masthead-top .page-hero-brand { margin: 0; }
-.islam-app .islam-masthead h1 { margin-top: 0; }
-.islam-app .islam-masthead-arabic { position: absolute; right: clamp(18px, 3vw, 38px); bottom: 28px; }
-@media (min-width: 981px) { .islam-app .islam-masthead-copy { max-width: 72%; } }
 
 /* ------------------------------------------------- night courtyard loader */
 .nm-night {
@@ -81,108 +70,10 @@ html body .page-hero .page-hero-actions { justify-content: flex-start; align-ite
 @keyframes nkFloat { from { transform: translateY(4px); } to { transform: translateY(-12px); } }
 @keyframes nkAura { from { opacity: .65; } to { opacity: 1; transform: scale(1.06); } }
 @keyframes nkTrail { to { stroke-dashoffset: -670; } }
-
-/* --------------------------------------------------------- photo viewer */
-.lbx { position: fixed; inset: 0; z-index: 10060; background: rgba(3, 10, 7, .95); color: #f4f7f2; display: flex; flex-direction: column; }
-.lbx-stage { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 68px 16px 8px; touch-action: pan-y pinch-zoom; overflow: hidden; }
-.lbx-stage > * { grid-area: 1 / 1; }
-.lbx-stage img { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; object-fit: contain; border-radius: 10px; opacity: 0; transition: transform .25s ease, opacity .25s ease; user-select: none; }
-.lbx-stage img.is-loaded { opacity: 1; }
-.lbx-wait { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, .2); border-top-color: #e2c374; animation: spin 1s linear infinite; }
-.lbx-foot { display: flex; justify-content: center; gap: 16px; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); font-size: 15px; }
-.lbx-count { opacity: .75; font-variant-numeric: tabular-nums; }
-.lbx-btn { position: absolute; width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .14); color: #fff; font-size: 16px; }
-.lbx-btn:hover { background: #e2c374; color: #10261c; }
-.lbx-close { top: max(14px, env(safe-area-inset-top)); right: 14px; }
-.lbx-prev { left: 14px; top: calc(50% - 23px); }
-.lbx-next { right: 14px; top: calc(50% - 23px); }
-@media (pointer: coarse) and (max-width: 700px) {
-  .lbx-prev, .lbx-next { top: auto; bottom: max(10px, env(safe-area-inset-bottom)); }
-  .lbx-foot { padding-inline: 72px; min-height: 66px; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
-}
-
-/* ----------------------------------------------------------- developers */
-.maker-list { display: grid; gap: 28px; margin-top: 28px; }
-.maker {
-  display: flow-root; padding: clamp(16px, 2.6vw, 34px); border-radius: 28px;
-  background: var(--surface, #fff); border: 1px solid rgba(15, 61, 46, .12); font-size: 16px; line-height: 1.7;
-}
-.maker--full { margin-top: 16px; }
-.maker .portrait { float: left; width: clamp(148px, 34%, 380px); aspect-ratio: 4 / 5; margin: 0 clamp(16px, 3vw, 40px) 14px 0; }
-.maker:nth-of-type(even) .portrait { float: right; margin: 0 0 14px clamp(16px, 3vw, 40px); }
-.maker h1, .maker h2 { margin: 4px 0 4px; font-family: 'Merriweather', Georgia, serif; font-size: clamp(1.45rem, 4.2vw, 2.7rem); line-height: 1.15; letter-spacing: -.02em; overflow-wrap: break-word; }
-.maker h2 a { color: inherit; text-decoration: none; }
-.maker h2 a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
-.maker-role { margin: 0 0 14px; font-weight: 700; color: #8a6a1e; }
-.maker p:not(.maker-role) { margin: 0 0 14px; max-width: 72ch; }
-.maker-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
-html[data-theme='dark'] .maker { background: #161a18; border-color: rgba(255, 255, 255, .12); }
-html[data-theme='dark'] .maker-role { color: #e2c374; }
 .portrait { position: relative; overflow: hidden; border-radius: 20px; background: radial-gradient(circle at 50% 35%, #1b5a43, #0a2219 75%); display: grid; place-items: center; }
 .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; opacity: 0; transition: opacity .55s ease; }
 .portrait.is-shown img { opacity: 1; }
 .portrait canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.portrait-initials { font-size: 64px; font-weight: 800; color: #f0dfae; }
-
-/* ---------------------------------------------------------- Quran reader */
-/* Windows opened from the reader live on <body>, outside the Islam palette. */
-.quran-picker-overlay {
-  --is-emerald: #0f3d2e; --is-emerald-2: #166e4e; --is-gold: #a9853a;
-  --is-ink: #14231c; --is-muted: #5b6b62; --is-faint: #6c7a72;
-  --is-surface: #fff; --is-surface-2: #f1f5f1; --is-surface-3: #eaf0ea;
-  --is-border: rgba(15, 61, 46, .16); --is-border-strong: rgba(15, 61, 46, .28);
-}
-html[data-theme='dark'] .quran-picker-overlay {
-  --is-emerald: #1f8a62; --is-emerald-2: #2aa878; --is-gold: #d8bc74;
-  --is-ink: #eef4f0; --is-muted: #a9b8af; --is-faint: #93a39a;
-  --is-surface: #1b211e; --is-surface-2: #232a26; --is-surface-3: #2b332f;
-  --is-border: rgba(255, 255, 255, .14); --is-border-strong: rgba(255, 255, 255, .26);
-}
-html body .quran-surah-head .quran-bismillah, html body .islam-app .quran-surah-head .quran-bismillah { color: #f0dfae; }
-.quran-ayah-end { min-width: 2.3em; height: 2.3em; padding: 0 .4em; line-height: 1; }
-.quran-ayah-end-num { font-family: 'Amiri', 'Geeza Pro', 'Noto Naskh Arabic', serif; font-weight: 700; line-height: 1; }
-.quran-toolbar { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 16px; align-items: end; }
-.quran-toolbar .islam-select { width: 100%; }
-.quran-toolbar .quran-tool-actions, .quran-toolbar .quran-tool:has(> .quran-seg > :nth-child(3)) { grid-column: 1 / -1; }
-.quran-fontrow input[type='range'] { flex: 1; width: auto; min-width: 70px; padding: 0; }
-.quran-fontval { color: inherit; }
-.quran-playback-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-.quran-playback-grid label .islam-select { width: 100%; }
-.qc-two-selects { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.qc-two-selects label, .qc-select-label { display: grid; gap: 5px; font-size: 12px; color: rgba(238, 245, 239, .8); }
-.qc-two-selects .qc-select, .qc-select-label .qc-select { width: 100%; }
-.qc-slider-row { margin-top: 12px; }
-.qc-slider-head { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; }
-.qc-slider-row input { width: 100%; padding: 0; }
-
-/* ----------------------------------- lesson narration: one slim landscape bar */
-.sh-narrate-player.sh-narrate-player-lesson:not(.is-open) .sh-narrate-mini {
-  width: min(520px, calc(100vw - 20px)); margin: 0 0 0 auto;
-  flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px 13px 16px; border-radius: 22px;
-}
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-top { display: contents; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-kicker { order: 0; padding: 0; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-kicker > span:not(.sh-narrate-eq), html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-kicker em { display: none; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-title { order: 1; flex: 1 1 0; min-width: 0; padding: 2px 0; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-title strong { font-size: 14px; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-title small { font-size: 11.5px; letter-spacing: 0; color: rgba(238, 245, 239, .72); }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-main { order: 2; grid-template-columns: 34px 42px 34px; gap: 7px; padding: 0; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-play { width: 42px; height: 42px; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-tools { order: 3; margin: 0; gap: 6px; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-speed > span { display: none; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-close { order: 4; }
-html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-progress { left: 18px; right: 18px; }
-@media (max-width: 560px) {
-  .sh-narrate-player.sh-narrate-player-lesson:not(.is-open) .sh-narrate-mini { width: 100%; gap: 7px; padding-left: 12px; }
-  html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-speed { display: none; }
-  html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-kicker { display: none; }
-}
-@media (min-width: 720px) {
-  .sh-narrate-player.sh-narrate-player-lesson.is-open { width: 600px; }
-  .sh-narrate-player.sh-narrate-player-lesson.is-open .sh-narrate-controls { flex-wrap: nowrap; }
-  .sh-narrate-player.sh-narrate-player-lesson.is-open .sh-narrate-selects { margin: 0 0 0 10px; }
-  .sh-narrate-player.sh-narrate-player-lesson.is-open .sh-narrate-text { display: none; }
-}
 
 /* -------------------------------------------------------- shared layout */
 .form-shell { max-width: 760px; margin-inline: auto; }
@@ -191,31 +82,15 @@ html body .sh-narrate-player.sh-narrate-player-lesson .sh-narrate-mini-progress 
 .namets-empty h1 { font-size: 1.6rem; margin: 0 0 6px; }
 .card-body > .badge { align-self: flex-start; width: max-content; max-width: 100%; }
 .auth-title { font-size: 1.5rem; margin: 0 0 .4rem; }
-@media (max-width: 767px) {
-  .split-banner .split-visual.acad-premium-visual { display: none; }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .nm-night *, .nk * { animation: none !important; }
 }
 .nm-brand-loader--sweep .nm-night-stage { filter: sepia(.5) saturate(1.6); }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* Headers keep a clear gap from whatever follows them. */
 html body .page-hero { margin-bottom: 28px !important; }
 .course-type-chip { align-self: flex-start; width: max-content; max-width: 100%; }
-.quran-surah-head > div:last-child { flex-direction: column-reverse; align-items: center !important; gap: 4px !important; text-align: center; }
-.quran-surah-head .quran-surah-meta { justify-content: center; }
-.quran-picker-overlay .quran-picker { background: var(--is-surface); }
-.quran-toolbar .quran-seg button, .quran-tafsir-btn { font-size: 14px; }
-.quran-toolbar .quran-seg button:not(.on):not(.active) { color: var(--is-ink); }
-.lbx-failed { max-width: 30ch; text-align: center; line-height: 1.5; }
-.dev-person-photo { position: relative; display: grid; place-items: center; }
-.dev-person-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
-.quran-picker .quran-seg button { text-align: center; justify-content: center; }
-.quran-page .islam-chip[aria-pressed], button.islam-chip { font-size: 14px; }
-@media (max-width: 700px) { html body .pth-hero { margin-inline: 0; border-radius: 24px; } }
-
 /* Top bar: fold into "More" and then into the menu button before items collide. */
 @media (max-width: 1559.98px) {
   html body .namets-topbar .topbar-item--extra { display: none; }

@@ -13,6 +13,7 @@ import {
   ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
 } from '../lib/prefs'
 import { runThemeReveal } from '../lib/themeReveal'
+import '../styles/Settings.css'
 
 const LABELS: Record<string, string> = {
   profile: 'My Profile', subscription: 'Subscription', notifications: 'Notifications',

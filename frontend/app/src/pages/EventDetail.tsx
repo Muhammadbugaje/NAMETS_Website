@@ -3,6 +3,7 @@ import { apiEvent, EventDetail as Detail } from '../lib/api'
 import { useCachedData } from '../lib/cache'
 import PageLoading from '../components/PageSkeleton'
 import ShareButton from '../components/ShareButton'
+import '../styles/EventDetail.css'
 
 export default function EventDetail() {
   const { slug } = useParams()

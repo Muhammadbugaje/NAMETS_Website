@@ -11,6 +11,7 @@ import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cac
 import PageLoading from '../components/PageSkeleton'
 import PdfPreviewModal from '../components/PdfPreviewModal'
 import ProfileSignatureCard from '../components/ProfileSignatureCard'
+import '../styles/Profile.css'
 
 function formFrom(d: ProfilePayload): ProfileUpdate {
   return {

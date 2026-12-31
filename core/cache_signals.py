@@ -9,8 +9,9 @@ Only public content models are mapped. User data (results, orders, attempts,
 registrations) is never mirrored into the shared cache.
 """
 from django.apps import apps
+from django.core.cache import cache
 from django.db import transaction
-from django.db.models.signals import post_delete, post_migrate, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_migrate, post_save
 
 from core.supabase_cache import queue_refresh
 
@@ -107,6 +108,8 @@ def keys_for_instance(instance):
 
 
 def _on_model_change(sender, instance, **kwargs):
+    if sender._meta.label_lower == 'core.sitesettings':
+        cache.delete('spa:loader-settings')
     keys = keys_for_instance(instance)
     if not keys:
         return
@@ -139,6 +142,10 @@ def connect_cache_signals():
         dispatch_uid='namets-cache-refresh-home-post-migrate',
         weak=False,
     )
+    from core.api_cache import on_model_change, start_new_generation
+    post_save.connect(on_model_change, dispatch_uid='namets-api-cache-save')
+    post_delete.connect(on_model_change, dispatch_uid='namets-api-cache-delete')
+    m2m_changed.connect(start_new_generation, dispatch_uid='namets-api-cache-m2m')
     wanted = set(MODEL_KEYS)
     for model in apps.get_models():
         label = f'{model._meta.app_label}.{model._meta.model_name}'

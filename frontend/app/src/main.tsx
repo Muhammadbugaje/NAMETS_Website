@@ -9,6 +9,7 @@ import { startCacheSync } from './lib/cache-sync'
 import { initProgressSync } from './lib/progress'
 import { initMicroInteractions } from './lib/micro'
 
+try { sessionStorage.removeItem('namets:fresh-page') } catch { /* storage blocked */ }
 initUiPrefs()
 startCacheSync()
 initProgressSync()
@@ -16,7 +17,9 @@ initMicroInteractions()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <BrowserRouter basename={window.location.pathname.startsWith('/dashboard') ? '/dashboard' : '/app'}>
+    <BrowserRouter basename={window.location.pathname.startsWith('/dashboard') ? '/dashboard' : '/app'}
+      // Keep the current page on screen while the next one downloads.
+      future={{ v7_startTransition: true }}>
       <App />
     </BrowserRouter>
   </React.StrictMode>,

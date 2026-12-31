@@ -1759,24 +1759,31 @@ def admin_cbt_overview(request):
     low-performing questions)."""
     if not _can_cbt_admin(request.user):
         return api.create_response(request, {'detail': 'Forbidden'}, status=403)
-    from django.db.models import Avg, Count, Q as DjQ, Sum
+    from django.db.models import Count, Q as DjQ, Sum
     from academics.models import CBTCourse, CBTAttempt, QuestionBank
 
+    # Questions and attempts are counted apart: joined in one query, each
+    # question would be counted once for every attempt.
+    attempts = dict(CBTAttempt.objects.order_by().values_list('course').annotate(n=Count('pk')))
     courses = []
     for c in (CBTCourse.objects.annotate(
             q_count=Count('questions', filter=DjQ(questions__is_active=True)),
-            q_total=Count('questions'),
-            att=Count('attempts'))
+            q_total=Count('questions'))
             .order_by('order', 'name')):
         courses.append({
             'id': c.pk, 'name': c.name, 'slug': c.slug, 'icon': c.icon,
             'is_active': c.is_active, 'questions': c.q_count,
-            'questions_total': c.q_total, 'attempts': c.att,
+            'questions_total': c.q_total, 'attempts': attempts.get(c.pk, 0),
         })
-    agg = QuestionBank.objects.aggregate(ans=Sum('times_answered'), cor=Sum('times_correct'))
+    active = DjQ(is_active=True)
+    agg = QuestionBank.objects.aggregate(
+        ans=Sum('times_answered'), cor=Sum('times_correct'),
+        total=Count('pk'), active=Count('pk', filter=active),
+        **{d: Count('pk', filter=active & DjQ(difficulty=d)) for d in ('easy', 'medium', 'hard')})
     rate = round(agg['cor'] * 100 / agg['ans'], 1) if agg['ans'] else None
     low = []
     for q in (QuestionBank.objects.filter(is_active=True, times_answered__gte=5)
+              .select_related('course')
               .order_by('times_correct', '-times_answered')[:60]):
         pct = q.correct_rate
         if pct is not None and pct < 40:
@@ -1790,18 +1797,16 @@ def admin_cbt_overview(request):
     low.sort(key=lambda r: r['correct_pct'])
     return {
         'stats': {
-            'courses': CBTCourse.objects.count(),
-            'active_courses': CBTCourse.objects.filter(is_active=True).count(),
-            'questions': QuestionBank.objects.count(),
-            'active_questions': QuestionBank.objects.filter(is_active=True).count(),
-            'attempts': CBTAttempt.objects.count(),
+            'courses': len(courses),
+            'active_courses': sum(c['is_active'] for c in courses),
+            'questions': agg['total'],
+            'active_questions': agg['active'],
+            'attempts': sum(attempts.values()),
             'avg_correct_rate': rate,
             'needs_review': len(low),
         },
         'difficulty': {
-            'easy': QuestionBank.objects.filter(is_active=True, difficulty='easy').count(),
-            'medium': QuestionBank.objects.filter(is_active=True, difficulty='medium').count(),
-            'hard': QuestionBank.objects.filter(is_active=True, difficulty='hard').count(),
+            'easy': agg['easy'], 'medium': agg['medium'], 'hard': agg['hard'],
         },
         'courses': courses,
         'low_performers': low,
@@ -2490,19 +2495,30 @@ def _s_cell(v):
 def tutor_cbt_courses(request):
     """CBT courses this user may manage (own tutor courses, or all for admins)."""
     ids = _tutor_cbt_course_ids(request.user)
-    rows = []
-    for c in CBTCourse.objects.filter(id__in=ids).order_by('order', 'name'):
+    from django.db.models import Count as DjCount
+    from academics.models import QuestionBank as _QB
+    rows, totals, active, topics = [], {}, {}, {}
+    # One pass over the bank instead of four queries per course.
+    for cid, topic, is_active, n in (
+            _QB.objects.filter(course_id__in=ids).order_by('course_id', 'topic')
+            .values_list('course_id', 'topic', 'is_active').annotate(DjCount('id'))):
+        totals[cid] = totals.get(cid, 0) + n
+        if is_active:
+            active[cid] = active.get(cid, 0) + n
+            if topic:
+                topics.setdefault(cid, []).append(topic)
+    for c in (CBTCourse.objects.filter(id__in=ids).select_related('course')
+              .annotate(hosted_n=DjCount('hosted_tests')).order_by('order', 'name')):
         general = c.course
         rows.append({
             'id': c.pk, 'name': c.name, 'slug': c.slug, 'icon': c.icon or '📘',
             'description': c.description or '',
             'general_course': general.name if general else '',
             'general_course_id': general.id if general else None,
-            'questions': c.questions.filter(is_active=True).count(),
-            'questions_total': c.questions.count(),
-            'hosted_count': c.hosted_tests.count(),
-            'topics': [t for t in (c.questions.filter(is_active=True).exclude(topic='')
-                                   .values_list('topic', flat=True).distinct()[:40])],
+            'questions': active.get(c.pk, 0),
+            'questions_total': totals.get(c.pk, 0),
+            'hosted_count': c.hosted_n,
+            'topics': topics.get(c.pk, [])[:40],
         })
     return {'results': rows, 'is_admin': _can_cbt_admin(request.user)}
 
@@ -4044,7 +4060,7 @@ def _can_manage_tasks(user):
 
 
 def _member_card(u):
-    active = u.office_assignments.filter(is_active=True).select_related('office')
+    active = [a for a in u.office_assignments.all() if a.is_active]
     return {
         'id': u.id, 'email': u.email,
         'full_name': u.get_full_name(), 'matric_number': u.matric_number,
@@ -4073,7 +4089,7 @@ def admin_members(request, q: str = ''):
             Q(email__icontains=q) | Q(matric_number__icontains=q) |
             Q(first_name__icontains=q) | Q(last_name__icontains=q) |
             Q(username__icontains=q))
-    qs = qs.prefetch_related('office_assignments__office')[:25]
+    qs = qs.select_related('department').prefetch_related('office_assignments__office')[:25]
     return {'query': q, 'results': [_member_card(u) for u in qs]}
 
 
@@ -6004,9 +6020,11 @@ def admin_roles(request):
                    .annotate(active_holders=DjCount(
                        'officeassignment', filter=DjQ(officeassignment__is_active=True)))
                    .order_by('-is_protected', 'name'))
+    holders_by_office = {}
+    for a in OfficeAssignment.objects.filter(is_active=True).select_related('user'):
+        holders_by_office.setdefault(a.office_id, []).append(a)
     for office in office_rows:
-        holders = list(OfficeAssignment.objects.filter(office=office, is_active=True)
-                       .select_related('user')[:20])
+        holders = holders_by_office.get(office.pk, [])[:20]
         # Effective rights: the office's own permissions plus its linked
         # group's — assignment signals add holders to that group, and
         # has_perm() honours both. Reporting only the M2M understated them.

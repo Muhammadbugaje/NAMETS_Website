@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { apiLibrary, BookItem, LibraryPayload } from '../lib/api'
 import EmptyState from '../components/EmptyState'
+import '../styles/Library.css'
 
 export default function Library() {
   const [data, setData] = useState<LibraryPayload | null>(null)

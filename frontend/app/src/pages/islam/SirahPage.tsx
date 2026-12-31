@@ -1,12 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Narrator, { NarratorSegment } from './Narrator'
-import ProphetScene from './ProphetScenes'
+import { assetUrl } from './storyLoader'
+import { VERSION } from './world/places'
 import { SIRAH_EVENTS, CALIPHS, EMPIRES, GOLDEN_AGE, WEST_AFRICA } from './sirahData'
-import type { SceneKind } from './prophetsData'
 import Icon from './Icon'
 
-const SCENE_KINDS: SceneKind[] = ['mountain', 'night', 'sunrise', 'stars', 'sea', 'sunrise', 'dunes', 'mountain', 'night', 'mountain', 'sunrise', 'mountain', 'dunes', 'night', 'spring', 'sunrise', 'mount', 'sunrise', 'stars']
+/** One picture of a place for each event, in the order of SIRAH_EVENTS. */
+const PICTURES = [
+  'muhammad-makkah', 'ismail-zamzam', 'shuayb-market', 'muhammad-hira', 'muhammad-makkah',
+  'yunus-ship', 'dhul-kifl-lamp', 'alyasa-palms', 'muhammad-aqsa', 'idris-height',
+  'muhammad-madinah', 'muhammad-badr', 'muhammad-thawr', 'muhammad-madinah', 'musa-madyan',
+  'muhammad-makkah', 'yusuf-well', 'muhammad-arafat', 'muhammad-madinah',
+]
 
 export default function SirahPage() {
   const [active, setActive] = useState(0)
@@ -75,7 +81,8 @@ export default function SirahPage() {
             <span className="sirah-dot" aria-hidden="true" />
             <div className="sirah-card namets-glass-soft">
               <div className="sirah-media">
-                <ProphetScene kind={SCENE_KINDS[i % SCENE_KINDS.length]} caption={e.scene} active={Math.abs(active - i) <= 1} />
+                <img src={assetUrl(`world/posters/${PICTURES[i % PICTURES.length]}.webp?v=${VERSION}`)} alt="" width={960} height={600} loading="lazy" decoding="async" />
+                <p className="scene-caption">{e.scene}</p>
               </div>
               <div className="sirah-body">
                 <span className="sirah-date">{e.date}</span>

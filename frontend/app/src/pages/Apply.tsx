@@ -5,6 +5,7 @@ import { useCachedData } from '../lib/cache'
 import { apiApply, ApplyInfo } from '../lib/api'
 import ActionButton from '../components/ActionButton'
 import { burstConfetti } from '../lib/micro'
+import '../styles/Apply.css'
 
 function cookie(n: string): string {
   const m = document.cookie.match(new RegExp('(^|; )' + n + '=([^;]*)'))

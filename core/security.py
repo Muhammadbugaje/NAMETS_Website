@@ -97,11 +97,12 @@ class SecurityHeadersMiddleware:
             '/islam/progress', '/islam/quiz', '/islam/placement', '/islam/playback',
             '/workspace', '/subscription', '/cbt/hosted',
         )
-        public_catalogue = (
-            request.method == 'GET'
-            and request.path.startswith('/api/v1/')
-            and not any(x in request.path for x in private_markers)
-        )
+        # Only answers that are the same for everyone are public. Judging by
+        # the address alone once marked tasks and certificates public.
+        from core.api_cache import is_shared
+        shared = is_shared(request)
+        study_public = study_public and shared
+        public_catalogue = shared and not any(x in request.path for x in private_markers)
         if study_public and 'Cache-Control' not in response:
             response['Cache-Control'] = 'public, max-age=300, stale-while-revalidate=86400'
             try:
@@ -122,7 +123,8 @@ class SecurityHeadersMiddleware:
                 maybe_schedule_refresh(full)
             except Exception:
                 pass
-        elif request.user.is_authenticated and 'Cache-Control' not in response:
+        elif 'Cache-Control' not in response and (
+                request.path.startswith('/api/v1/') or request.user.is_authenticated):
             response['Cache-Control'] = 'private, no-store'
         return response
 

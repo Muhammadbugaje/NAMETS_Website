@@ -11,6 +11,7 @@ import PdfPreviewModal from '../components/PdfPreviewModal'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
 import { BOOT_PLAYED_KEY, LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
+import '../styles/Home.css'
 
 /** Module-scoped + sessionStorage guarded so the boot animation plays once
  *  per browser tab: in-app navigation and reloads never replay it, while a

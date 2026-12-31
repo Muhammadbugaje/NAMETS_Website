@@ -9,6 +9,7 @@ import {
   apiCbtStart, apiCbtState, apiCbtSubmit, apiCbtTabSwitch, apiCbtHostedLookup, apiCbtViolation,
   forgetActiveTest, forgetResult, recallActiveTest, recallResult, rememberActiveTest, rememberResult,
 } from '../lib/cbt'
+import '../styles/CBTTest.css'
 
 type Stage = 'setup' | 'pretest' | 'take' | 'result'
 

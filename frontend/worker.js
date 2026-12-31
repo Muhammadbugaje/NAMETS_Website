@@ -381,6 +381,89 @@ async function contentCache(request, url, env, ctx) {
   return response;
 }
 
+/* ------------------------------------------------------ shared at the edge */
+/**
+ * Answers that are the same for every visitor are kept at Cloudflare, so most
+ * page views never reach Django. Django decides which ones: it marks them
+ * `x-namets-shared`. Anything unmarked is passed through and never stored.
+ *
+ * Within EDGE_FRESH_S the copy is served as is. Up to EDGE_STALE_S it is still
+ * served at once while a new one is fetched behind it. After that, visitors
+ * wait for a fresh answer, so an edit is visible within minutes at worst.
+ */
+const EDGE_FRESH_S = 60;
+const EDGE_STALE_S = 600;
+const STORED_AT = 'x-namets-stored-at';
+
+function mayBeShared(request, url) {
+  if (request.method !== 'GET') return false;
+  if (url.pathname.startsWith('/api/v1/')) return url.search.length < 200;
+  // A query string on a page asks for a fresh copy (see templates/spa.html).
+  if (url.pathname === '/app' || url.pathname.startsWith('/app/')) return !url.search;
+  return /^\/static\/spa\/content\/.+\.json$/.test(url.pathname);
+}
+
+/** Give a visitor without one their own form token; never a stored one. */
+function withCsrfCookie(request, headers) {
+  headers.delete('set-cookie');
+  if (/(?:^|;\s*)csrftoken=/.test(request.headers.get('cookie') || '')) return;
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  let token = '';
+  while (token.length < 32) {
+    // 248 is the largest multiple of 62 in a byte: skip the rest, no bias.
+    for (const byte of crypto.getRandomValues(new Uint8Array(48))) {
+      if (byte < 248 && token.length < 32) token += alphabet[byte % 62];
+    }
+  }
+  headers.append('set-cookie', `csrftoken=${token}; Path=/; Max-Age=31449600; SameSite=Lax; Secure`);
+}
+
+async function sharedAtEdge(request, url, ctx) {
+  const cache = caches.default;
+  const key = new Request(url.origin + url.pathname + url.search, { method: 'GET' });
+
+  const fetchAndStore = async (from) => {
+    const response = await proxy(from, url, ctx);
+    const isContent = url.pathname.startsWith('/static/');
+    if (response.status !== 200 || !(isContent || response.headers.get('x-namets-shared') === '1')) {
+      return response;
+    }
+    const headers = new Headers(response.headers);
+    headers.delete('set-cookie');
+    headers.set(STORED_AT, String(Date.now()));
+    const stored = new Headers(headers);
+    stored.set('cache-control', `public, max-age=${EDGE_STALE_S}`);
+    stored.set('x-namets-browser-cache', headers.get('cache-control') || 'no-cache');
+    const [toVisitor, toEdge] = response.body.tee();
+    ctx.waitUntil(cache.put(key, new Response(toEdge, { status: 200, headers: stored })));
+    withCsrfCookie(from, headers);
+    headers.set('x-namets-cache', 'MISS');
+    return new Response(toVisitor, { status: 200, headers });
+  };
+
+  const hit = await cache.match(key).catch(() => undefined);
+  const age = hit ? (Date.now() - Number(hit.headers.get(STORED_AT) || 0)) / 1000 : Infinity;
+  if (!hit || age > EDGE_STALE_S) return fetchAndStore(request);
+
+  if (age > EDGE_FRESH_S) {
+    // Ask without the visitor's cookies: this copy is for everyone.
+    const anonymous = new Request(request.url, {
+      headers: { accept: request.headers.get('accept') || '*/*' },
+    });
+    ctx.waitUntil(fetchAndStore(anonymous).then((r) => r.body && r.body.cancel()).catch(() => {}));
+  }
+  const headers = new Headers(hit.headers);
+  headers.set('cache-control', headers.get('x-namets-browser-cache') || 'no-cache');
+  headers.delete('x-namets-browser-cache');
+  headers.set('x-namets-cache', age > EDGE_FRESH_S ? 'STALE' : 'HIT');
+  withCsrfCookie(request, headers);
+  const etag = headers.get('etag');
+  if (etag && (request.headers.get('if-none-match') || '').split(',').some((t) => t.trim() === etag)) {
+    return new Response(null, { status: 304, headers });
+  }
+  return new Response(hit.body, { status: 200, headers });
+}
+
 /* ----------------------------------------------------------------- proxy */
 async function proxy(request, url, ctx) {
   const target = DJANGO_ORIGIN + url.pathname + url.search;
@@ -411,21 +494,12 @@ async function proxy(request, url, ctx) {
     init.duplex = 'half';
   }
 
-  // Edge-cache immutable assets (fingerprinted chunks, CSS/JS images) so
-  // repeat visits never hit the Django origin. Only /static/ and /media/
-  // are cached: HTML and API responses may depend on the session cookie and
-  // must never be shared.
-  //
-  // Fixed-name JS/CSS (app.js, app.css) must NEVER be immutable-cached:
-  // after a deploy the edge served the previous chunk-vendor.js next to the
-  // new app.js, the import failed, and the site was a blank page. Those
-  // assets are revalidated instead; hashed chunks keep immutable caching
-  // because their URL changes with their content.
+  // Files whose name carries a content hash can be kept for ever: a new
+  // version has a new address. Other scripts and styles are revalidated,
+  // because an old copy beside a new page once left the site blank.
   const assetPath = url.pathname;
-  const isHashedChunk = /^\/static\/spa\/chunk-[^/]+-[A-Za-z0-9_-]{8,}\.js$/.test(assetPath);
-  // Story JSON lives at fixed URLs and is rewritten on deploy, so it must be
-  // revalidated like app.js — caching it as immutable pinned old chapters at
-  // the edge for a year.
+  const isHashedChunk = /^\/static\/spa\/(chunk|assets\/)[^/]*-[A-Za-z0-9_-]{8,}\.(js|css)$/.test(assetPath)
+    || /^\/static\/(?!spa\/).+\.[0-9a-f]{12}\.(js|css)$/.test(assetPath);
   const isTextAsset = /\.(js|css|json)$/.test(assetPath);
   const isAsset = /^\/(static|media)\//.test(assetPath) && (isHashedChunk || !isTextAsset);
   const isRevalidatedAsset = /^\/static\//.test(assetPath) && isTextAsset && !isHashedChunk;
@@ -448,6 +522,10 @@ async function proxy(request, url, ctx) {
     headers.delete('content-encoding');
     headers.delete('content-length');
     headers.set('x-namets-origin', 'worker');
+    // Cloudflare only compresses the types on its list, and 3D models are not on
+    // it. The page reads them as plain bytes, so send them as one that is: a
+    // scene is a third of the size.
+    if (assetPath.endsWith('.glb')) headers.set('content-type', 'application/wasm');
     if (isAsset && request.method === 'GET' && r.status === 200) {
       headers.set('cache-control', 'public, max-age=31536000, immutable');
       headers.set('x-namets-cache', 'MISS');
@@ -500,6 +578,10 @@ export default {
     // Shared edge cache for public catalogue payloads (see contentCache).
     if (url.pathname.startsWith('/api/cache/')) {
       return contentCache(request, url, env, ctx);
+    }
+    // Our pages may use the voices; other sites may not run them on our account.
+    if (url.pathname === '/api/tts' && request.headers.get('sec-fetch-site') === 'cross-site') {
+      return new Response('Forbidden', { status: 403 });
     }
     // Hadith narration voices: GET /api/tts?lang=ar|en&voice=<id>&text=...
     // Streams a real Arabic/English voice (Google Translate TTS) so phones
@@ -657,6 +739,6 @@ export default {
     if (url.pathname === '/' || url.pathname === '') {
       return Response.redirect(new URL('/app/', url).toString(), 302);
     }
-    return proxy(request, url, ctx);
+    return mayBeShared(request, url) ? sharedAtEdge(request, url, ctx) : proxy(request, url, ctx);
   },
 };

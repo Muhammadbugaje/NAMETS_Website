@@ -1,9 +1,7 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ExcoProfileProvider } from './lib/excoProfile'
-import Dashboard from './pages/Dashboard'
-import Guide from './pages/Guide'
 import { AuthProvider } from './lib/auth'
 import { registerOfflineWorker } from './lib/offline'
 import { initBrowserNotifications } from './lib/notify'
@@ -11,74 +9,107 @@ import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
 import MotionLayer from './components/MotionLayer'
 import PageLoading from './components/PageSkeleton'
-import NotFound from './pages/NotFound'
-import Home from './pages/Home'
-import Login from './pages/Login'
-import Courses from './pages/Courses'
-import Academics from './pages/Academics'
-import CourseDetail from './pages/CourseDetail'
-import Tutorials from './pages/Tutorials'
-import Islamiyya from './pages/Islamiyya'
-import CBTHome from './pages/CBTHome'
-import CBTTest from './pages/CBTTest'
-import Library from './pages/Library'
-import IslamiyyaRegister from './pages/IslamiyyaRegister'
-import { EvaluateTutor, Exams, Materials } from './pages/academics/CoursePages'
-import { ExamDetail, ExamsIndex } from './pages/ExamPages'
-import Apply from './pages/Apply'
-import { BookDetail, ForgotPassword, ResetPassword, Unsubscribe } from './pages/AccountPages'
-import { BookingDetail, Bookings, FreeClaims, SellableFormDetail, SellableForms, ShopItemPage } from './pages/BusinessPages'
-import Events from './pages/Events'
-import EventDetail from './pages/EventDetail'
-import Announcements from './pages/Announcements'
-import AnnouncementDetail from './pages/AnnouncementDetail'
-import Awards from './pages/Awards'
-import { Privacy, Terms } from './pages/LegalPages'
-import Profile from './pages/Profile'
-import Settings from './pages/Settings'
-import Contact from './pages/Contact'
-import Support from './pages/Support'
-import LoaderPreview from './pages/LoaderPreview'
 import AdminGate from './components/AdminGate'
-import AdminMembers from './pages/AdminMembers'
-import AdminTutorials from './pages/AdminTutorials'
-import AdminData from './pages/AdminData'
-import SubmitResource from './pages/SubmitResource'
-import Signup from './pages/Signup'
-import {
-  About, ArticleDetail, Articles, DeveloperDetail, Developers, ExecutiveDetail, Executives, Gallery, GalleryDetail, LostFound,
-  Magazines, Mosque, PatronDetail, Patrons, PrayerTimes, Questions,
-} from './pages/PublicPages'
-import {
-  AskQuestion, Business, CompetitionResults, Donations, LostFoundDetail,
-  IslamiyyaStatus, MagazineDetail, Resources,
-} from './pages/MorePages'
-/* Islam Center is code-split: its bundle only downloads when a /islam route
-   is opened, keeping the main app's first paint unchanged. */
-const IslamShell = lazy(() => import('./pages/islam/IslamShell'))
-const IslamHub = lazy(() => import('./pages/islam/IslamHub'))
-const QuranIndex = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranIndex })))
-const QuranReader = lazy(() => import('./pages/islam/Quran').then((m) => ({ default: m.QuranReader })))
-const QuranHistory = lazy(() => import('./pages/islam/QuranHistory'))
-const QuranScience = lazy(() => import('./pages/islam/QuranScience'))
-const HadithIndex = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithIndex })))
-const HadithCollectionPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithCollectionPage })))
-const HadithDetailPage = lazy(() => import('./pages/islam/Hadith').then((m) => ({ default: m.HadithDetailPage })))
-const ProphetsIndex = lazy(() => import('./pages/islam/ProphetLanding').then((m) => ({ default: m.ProphetsIndex })))
-const ProphetStoryPage = lazy(() => import('./pages/islam/StoryReader').then((m) => ({ default: m.ProphetStoryPage })))
-const SirahPage = lazy(() => import('./pages/islam/SirahPage'))
-const Miracles = lazy(() => import('./pages/islam/Miracles'))
-const StudyHubPage = lazy(() => import('./pages/islam/StudyHubPage').then((m) => ({ default: m.StudyHubPage })))
-const Duas = lazy(() => import('./pages/islam/Duas'))
-const LearnIndex = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnIndex })))
-const LearnPathPage = lazy(() => import('./pages/islam/Learn').then((m) => ({ default: m.LearnPathPage })))
-const MemorizePage = lazy(() => import('./pages/islam/Memorize'))
-const ModulePage = lazy(() => import('./pages/islam/ModulePage').then((m) => ({ default: m.ModulePage })))
-const UnitPage = lazy(() => import('./pages/islam/UnitPage').then((m) => ({ default: m.UnitPage })))
-const Sources = lazy(() => import('./pages/islam/Sources'))
-const TutorCbt = lazy(() => import('./pages/TutorCbt'))
-const TutorialVideos = lazy(() => import('./pages/TutorialVideos'))
-const TutorialVideoDetail = lazy(() => import('./pages/TutorialVideos').then((m) => ({ default: m.TutorialVideoDetail })))
+import NotFound from './pages/NotFound'
+import { page, startLinkPreloading } from './lib/pages'
+
+/* Every page is its own download, so opening one never waits for the rest.
+   The pattern lets a link start that download on hover or touch. */
+const Dashboard = page(() => import('./pages/Dashboard'), 'default', '/dashboard')
+const Guide = page(() => import('./pages/Guide'), 'default', '/guide')
+const Home = page(() => import('./pages/Home'), 'default', '/')
+const Login = page(() => import('./pages/Login'), 'default', '/login')
+const Courses = page(() => import('./pages/Courses'), 'default', '/courses')
+const Academics = page(() => import('./pages/Academics'), 'default', '/academics')
+const Tutorials = page(() => import('./pages/Tutorials'), 'default', '/academics/tutorials')
+const Islamiyya = page(() => import('./pages/Islamiyya'), 'default', '/academics/islamiyya')
+const CBTHome = page(() => import('./pages/CBTHome'), 'default', '/academics/cbt')
+const Library = page(() => import('./pages/Library'), 'default', '/academics/library')
+const IslamiyyaRegister = page(() => import('./pages/IslamiyyaRegister'), 'default', '/academics/islamiyya/register')
+const ExamsIndex = page(() => import('./pages/ExamPages'), 'ExamsIndex', '/academics/exams')
+const ForgotPassword = page(() => import('./pages/AccountPages'), 'ForgotPassword', '/forgot-password')
+const ResetPassword = page(() => import('./pages/AccountPages'), 'ResetPassword', '/reset-password')
+const Unsubscribe = page(() => import('./pages/AccountPages'), 'Unsubscribe', '/unsubscribe')
+const Bookings = page(() => import('./pages/BusinessPages'), 'Bookings', '/business/bookings')
+const FreeClaims = page(() => import('./pages/BusinessPages'), 'FreeClaims', '/business/free-claims')
+const SellableForms = page(() => import('./pages/BusinessPages'), 'SellableForms', '/business/forms')
+const Events = page(() => import('./pages/Events'), 'default', '/events')
+const Announcements = page(() => import('./pages/Announcements'), 'default', '/announcements')
+const Awards = page(() => import('./pages/Awards'), 'default', '/awards')
+const Privacy = page(() => import('./pages/LegalPages'), 'Privacy', '/privacy')
+const Terms = page(() => import('./pages/LegalPages'), 'Terms', '/terms')
+const Profile = page(() => import('./pages/Profile'), 'default', '/profile')
+const Settings = page(() => import('./pages/Settings'), 'default', '/settings')
+const Contact = page(() => import('./pages/Contact'), 'default', '/contact')
+const Support = page(() => import('./pages/Support'), 'default', '/support')
+const LoaderPreview = page(() => import('./pages/LoaderPreview'))
+const AdminMembers = page(() => import('./pages/AdminMembers'), 'default', '/admin/members')
+const AdminTutorials = page(() => import('./pages/AdminTutorials'), 'default', '/admin/tutorials')
+const AdminData = page(() => import('./pages/AdminData'), 'default', '/admin/data')
+const SubmitResource = page(() => import('./pages/SubmitResource'), 'default', '/resources/submit')
+const Signup = page(() => import('./pages/Signup'), 'default', '/signup')
+const About = page(() => import('./pages/PublicPages'), 'About', '/about')
+const Articles = page(() => import('./pages/PublicPages'), 'Articles', '/articles')
+const Developers = page(() => import('./pages/PublicPages'), 'Developers', '/developers')
+const Executives = page(() => import('./pages/PublicPages'), 'Executives', '/executives')
+const Gallery = page(() => import('./pages/PublicPages'), 'Gallery', '/gallery')
+const LostFound = page(() => import('./pages/PublicPages'), 'LostFound', '/lostfound')
+const Magazines = page(() => import('./pages/PublicPages'), 'Magazines', '/magazines')
+const Mosque = page(() => import('./pages/PublicPages'), 'Mosque', '/mosque')
+const Patrons = page(() => import('./pages/PublicPages'), 'Patrons', '/patrons')
+const PrayerTimes = page(() => import('./pages/PublicPages'), 'PrayerTimes', '/prayer-times')
+const Questions = page(() => import('./pages/PublicPages'), 'Questions', '/questions')
+const AskQuestion = page(() => import('./pages/MorePages'), 'AskQuestion', '/ask')
+const Business = page(() => import('./pages/MorePages'), 'Business', '/business')
+const CompetitionResults = page(() => import('./pages/MorePages'), 'CompetitionResults', '/competition-results')
+const Donations = page(() => import('./pages/MorePages'), 'Donations', '/donations')
+const IslamiyyaStatus = page(() => import('./pages/MorePages'), 'IslamiyyaStatus', '/academics/islamiyya/status')
+const Resources = page(() => import('./pages/MorePages'), 'Resources', '/resources')
+const IslamShell = page(() => import('./pages/islam/IslamShell'), 'default', '/islam/*')
+const IslamHub = page(() => import('./pages/islam/IslamHub'), 'default', '/islam')
+const QuranIndex = page(() => import('./pages/islam/Quran'), 'QuranIndex', '/islam/quran')
+const QuranHistory = page(() => import('./pages/islam/QuranHistory'), 'default', '/islam/quran/history')
+const QuranScience = page(() => import('./pages/islam/QuranScience'), 'default', '/islam/quran/science')
+const HadithIndex = page(() => import('./pages/islam/Hadith'), 'HadithIndex', '/islam/hadith')
+const ProphetsIndex = page(() => import('./pages/islam/ProphetLanding'), 'ProphetsIndex', '/islam/prophets')
+const SirahPage = page(() => import('./pages/islam/SirahPage'), 'default', '/islam/sirah')
+const Miracles = page(() => import('./pages/islam/Miracles'), 'default', '/islam/miracles')
+const StudyHubPage = page(() => import('./pages/islam/StudyHubPage'), 'StudyHubPage', '/islam/studyhub')
+const Duas = page(() => import('./pages/islam/Duas'), 'default', '/islam/duas')
+const LearnIndex = page(() => import('./pages/islam/Learn'), 'LearnIndex', '/islam/learn')
+const Sources = page(() => import('./pages/islam/Sources'), 'default', '/islam/sources')
+const TutorCbt = page(() => import('./pages/TutorCbt'), 'default', '/tutor/cbt')
+const TutorialVideos = page(() => import('./pages/TutorialVideos'), 'default', '/tutorial-videos')
+const CourseDetail = page(() => import('./pages/CourseDetail'), 'default', '/academics/courses/:slug')
+const CBTTest = page(() => import('./pages/CBTTest'), 'default', '/academics/cbt/:courseId')
+const EvaluateTutor = page(() => import('./pages/academics/CoursePages'), 'EvaluateTutor', '/academics/courses/:slug/evaluate')
+const Exams = page(() => import('./pages/academics/CoursePages'), 'Exams', '/academics/courses/:slug/exams')
+const Materials = page(() => import('./pages/academics/CoursePages'), 'Materials', '/academics/courses/:slug/materials')
+const ExamDetail = page(() => import('./pages/ExamPages'), 'ExamDetail', '/academics/exams/:id')
+const Apply = page(() => import('./pages/Apply'), 'default', '/apply/:type')
+const BookDetail = page(() => import('./pages/AccountPages'), 'BookDetail', '/academics/library/:id')
+const BookingDetail = page(() => import('./pages/BusinessPages'), 'BookingDetail', '/business/bookings/:id')
+const SellableFormDetail = page(() => import('./pages/BusinessPages'), 'SellableFormDetail', '/business/forms/:id')
+const ShopItemPage = page(() => import('./pages/BusinessPages'), 'ShopItemPage', '/business/shop/:id')
+const EventDetail = page(() => import('./pages/EventDetail'), 'default', '/events/:slug')
+const AnnouncementDetail = page(() => import('./pages/AnnouncementDetail'), 'default', '/announcements/:slug')
+const ArticleDetail = page(() => import('./pages/PublicPages'), 'ArticleDetail', '/articles/:slug')
+const DeveloperDetail = page(() => import('./pages/PublicPages'), 'DeveloperDetail', '/developers/:slug')
+const ExecutiveDetail = page(() => import('./pages/PublicPages'), 'ExecutiveDetail', '/executives/:slug')
+const GalleryDetail = page(() => import('./pages/PublicPages'), 'GalleryDetail', '/gallery/:id')
+const PatronDetail = page(() => import('./pages/PublicPages'), 'PatronDetail', '/patrons/:slug')
+const LostFoundDetail = page(() => import('./pages/MorePages'), 'LostFoundDetail', '/lostfound/:id')
+const MagazineDetail = page(() => import('./pages/MorePages'), 'MagazineDetail', '/magazines/:slug')
+const QuranReader = page(() => import('./pages/islam/Quran'), 'QuranReader', '/islam/quran/:surah')
+const HadithCollectionPage = page(() => import('./pages/islam/Hadith'), 'HadithCollectionPage', '/islam/hadith/:collection')
+const ProphetStoryPage = page(() => import('./pages/islam/StoryReader'), 'ProphetStoryPage', '/islam/prophets/:slug')
+const LearnPathPage = page(() => import('./pages/islam/Learn'), 'LearnPathPage', '/islam/learn/:slug')
+const MemorizePage = page(() => import('./pages/islam/Memorize'), 'default', '/islam/memorize/:surah')
+const ModulePage = page(() => import('./pages/islam/ModulePage'), 'ModulePage', '/islam/:moduleSlug')
+const TutorialVideoDetail = page(() => import('./pages/TutorialVideos'), 'TutorialVideoDetail', '/tutorial-videos/:slug')
+const HadithDetailPage = page(() => import('./pages/islam/Hadith'), 'HadithDetailPage', '/islam/hadith/:collection/:number')
+const UnitPage = page(() => import('./pages/islam/UnitPage'), 'UnitPage', '/islam/lesson/:moduleSlug/:unitSlug')
+
 /**
  * Former React studio routes now live inside the single legacy Django Exco
  * workspace at /dashboard/. Any stale SPA link or bookmark does a full-page
@@ -136,6 +167,7 @@ export default function App() {
     // Offline recitation cache + in-page prayer/reminder notifications.
     registerOfflineWorker()
     initBrowserNotifications()
+    return startLinkPreloading()
   }, [])
   if (pathname.replace(/\/$/, '') === '/loader-preview') return <LoaderPreview />
   return (

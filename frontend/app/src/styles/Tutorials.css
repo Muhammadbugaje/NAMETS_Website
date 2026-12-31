@@ -1,0 +1,3 @@
+/* Styles used only by Tutorials. */
+/* ---------- 9. Public timetables (Tutorials + Islamiyya) ---------- */
+html body .timetable-stack { display: flex; flex-direction: column; gap: 24px; }

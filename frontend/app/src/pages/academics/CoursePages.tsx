@@ -8,6 +8,7 @@ import {
 } from '../../lib/api'
 import { useAuth } from '../../lib/auth'
 import { useAuthModal } from '../../components/SignInModal'
+import '../../styles/CoursePages.css'
 
 function useCourse() {
   const { slug } = useParams()

@@ -218,6 +218,15 @@ export interface ContinueLesson {
   reason: 'resume' | 'next' | 'start' | 'complete'
 }
 
+export interface HubLesson { id: number; slug: string; title: string; minutes: number }
+export interface HubLevel {
+  level: number
+  module: string
+  minutes: number
+  lessons: HubLesson[]
+  exam: string | null
+}
+
 export interface IslamProgress {
   xp: number
   level: number
@@ -530,6 +539,7 @@ export const apiIslam = {
   dailyHadith: () => get<Hadith>('/islam/hadith/daily'),
   duaCategories: () => get<{ results: DuaCategory[] }>('/islam/duas/categories'),
   duas: (category = '', q = '') => get<{ count: number; results: Dua[] }>(`/islam/duas?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`),
+  hub: () => get<{ levels: HubLevel[] }>('/islam/learn/hub'),
   paths: () => get<{ results: LearningPath[] }>('/islam/learn/paths'),
   path: (slug: string) => get<LearningPath>(`/islam/learn/paths/${slug}`),
   placementQuestion: (level: number, seen: number[] = []) =>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import '../styles/LegalPages.css'
 
 interface LegalSection {
   id: string

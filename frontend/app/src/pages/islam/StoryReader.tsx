@@ -13,12 +13,28 @@ import {
   loadProgress, loadStory, markChapterDone, saveProgress, type ProphetStory, type StoryChapter,
 } from './storyLoader'
 import { assetUrl } from './storyLoader'
+import { PLACES, VERSION } from './world/places'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import NarrationProgressRing from './NarrationProgressRing'
 import { scrollElementIntoView, scrollToY } from '../../lib/scrollMemory'
 import Icon from './Icon'
 
 /* ============================================================ helpers */
+/** The picture for a chapter: its own place, or the last one the story passed. */
+function chapterPicture(slug: string, chapters: { title: string }[], index: number): string {
+  const places = PLACES[slug] ?? []
+  const own = (i: number) => places.find((p) => p.chapter === chapters[i]?.title)
+  let place = own(index)
+  for (let i = index - 1; !place && i >= 0; i--) place = own(i)
+  return assetUrl(`world/posters/${(place ?? places[0])?.id ?? 'tree'}.webp?v=${VERSION}`)
+}
+
+const isArabic = (text: string) => {
+  const letters = text.match(/\p{L}/gu) ?? []
+  return letters.length > 0 && letters.filter((c) => /\p{Script=Arabic}/u.test(c)).length > letters.length * .8
+}
+const headingOf = (text: string) => /^—\s*([^—]+?)\s*—$/.exec(text.trim())?.[1]
+
 function splitSentences(text: string): string[] {
   return text.split(/(?<=[.!?])\s+/).map((s) => s.trim()).filter(Boolean)
 }
@@ -45,6 +61,10 @@ function blankPos(chapter: number, paragraph: number): ExactPos {
 }
 
 function initialPosition(story: ProphetStory): ExactPos {
+  // A link from the 3D world names the chapter to open.
+  const named = new URLSearchParams(window.location.search).get('chapter')
+  const at = named ? story.chapters.findIndex((c) => c.title === named) : -1
+  if (at >= 0) return blankPos(at, 0)
   const p = loadProgress(story.slug)
   if (p) {
     const ci = Math.min(p.chapter, story.chapters.length - 1)
@@ -840,10 +860,10 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                           initial={{ opacity: 0, y: 22 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.7, ease: 'easeOut' }}>
-            <img src={assetUrl(chapter?.image || story.cover)} alt={chapter?.title} />
+            <img src={chapterPicture(story.slug, story.chapters, chapterIdx)} alt="" width={960} height={600} />
             <div className="pth-chapter-veil" />
             <div className="pth-chapter-info">
-              <span className="islam-eyebrow">Chapter {chapterIdx + 1} of {story.chapters.length}{chapter?.extra ? ' · deep dive' : ''}</span>
+              <span className="pth-chapter-count">Chapter {chapterIdx + 1} of {story.chapters.length}</span>
               <h2 className="pth-chapter-title">{chapter?.title}</h2>
               <p className="pth-chapter-summary">{chapter?.summary}</p>
               <div className="pth-chapter-meta">
@@ -858,8 +878,11 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
           {/* paragraphs */}
           <article className="pth-chapter-body">
             {chapter?.paragraphs.map((p, i) => (
-              <section key={i} id={`p-${chapterIdx}-${i}`} className={`pth-para${i === paraIdx ? ' is-current' : ''}`}>
-                {splitSentences(p.en).map((s, j) => {
+              <section key={i} id={`p-${chapterIdx}-${i}`} className={`pth-para${i === paraIdx ? ' is-current' : ''}${headingOf(p.en) ? ' is-title' : ''}`}>
+                {chapter.extra && p.ar && <p className="pth-verse-ar" dir="rtl" lang="ar">{p.ar}</p>}
+                {headingOf(p.en) ? <h3 className="pth-para-title">{headingOf(p.en)}</h3>
+                  : isArabic(p.en) ? <p className="pth-verse-ar" dir="rtl" lang="ar">{p.en}</p>
+                  : splitSentences(p.en).map((s, j) => {
                   const active = i === paraIdx && j === activeSentenceIndex(p.en, activeChunk)
                   return (
                     <p key={j} className={`pth-sentence${active ? ' is-active' : ''}`}>{s}</p>
@@ -870,6 +893,7 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                   : <span className="pth-ref">{p.ref}</span>)}
               </section>
             ))}
+            {chapter?.sourceNote && <p className="pth-source-note">Sources: {chapter.sourceNote}</p>}
           </article>
 
           {/* continuous reading: chapter checkpoints + Previous / Next cards */}

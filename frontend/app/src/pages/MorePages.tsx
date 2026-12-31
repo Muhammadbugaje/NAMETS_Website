@@ -11,6 +11,7 @@ import {
   CompetitionResult, DonationCampaign, LostFoundDetail as LFDetail,
   MagazineItem, QuestionItem, ResourceItem, ShopItem,
 } from '../lib/api'
+import '../styles/MorePages.css'
 
 const Err = ({ error }: { error: string }) => error ? <p className="text-danger">{error}</p> : null
 

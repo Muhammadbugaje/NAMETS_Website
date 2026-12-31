@@ -18,6 +18,8 @@ from pathlib import Path
 import ssl
 
 import os
+import tempfile
+import zlib
 
 from urllib.parse import urlparse, parse_qsl
 from dotenv import load_dotenv
@@ -105,6 +107,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'core.api_cache.PublicApiCacheMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -437,7 +440,7 @@ WHITENOISE_COMPRESS_LEVEL = 7
 WHITENOISE_SKIP_COMPRESS_EXTENSIONS = (
     'br', 'gz', 'tgz', 'zip', 'webp', 'png', 'jpg', 'jpeg', 'gif', 'ico',
     'woff', 'woff2', 'ttf', 'eot', 'otf', 'mp4', 'webm', 'mp3', 'ogg', 'wav',
-    'pdf', 'glb', 'gltf', 'wasm',
+    'pdf', 'wasm',
 )
 
 import re as _re
@@ -455,10 +458,14 @@ def _whitenoise_immutable(path, url):
 
 WHITENOISE_IMMUTABLE_FILE_TEST = _whitenoise_immutable
 
+# On disk rather than in memory, so the gunicorn workers share one cache: an
+# edit is seen by all of them and login limits are counted once.
 CACHES = {
     'default': {
-        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
-        'LOCATION': 'namets-homepage-cache',
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': os.environ.get('CACHE_DIR') or os.path.join(
+            tempfile.gettempdir(), f'namets-cache-{zlib.crc32(str(BASE_DIR).encode()):08x}'),
+        'OPTIONS': {'MAX_ENTRIES': 20000},
     }
 }
 
