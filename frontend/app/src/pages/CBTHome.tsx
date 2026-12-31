@@ -38,9 +38,11 @@ export default function CBTHome() {
   if (error && !data) {
     return (
       <div className="cbt-home">
+        <PageHero badge="CBT Practice" title="Test your knowledge, grow your deen"
+                  subtitle="Practice quizzes across your courses, with instant scoring, a review of what you missed and a personal report." />
         <div className="empty-state glass card-reveal">
-          <span className="empty-state-icon">🧠</span>
-          <h3>Couldn’t load CBT courses</h3>
+          <span className="empty-state-icon" aria-hidden="true">🧠</span>
+          <h2>Couldn’t load CBT courses</h2>
           <p>{String(error).replace(/^Error:\s*/, '')}</p>
           <button type="button" className="btn btn-primary btn-sm" onClick={refetch}>Try again</button>
         </div>
@@ -54,10 +56,14 @@ export default function CBTHome() {
   }
   if (!data.enabled) {
     return (
-      <div className="empty-state glass card-reveal">
-        <span className="empty-state-icon">🧠</span>
-        <h3>CBT is currently disabled</h3>
-        <p>Practice tests will be back soon, in shaa Allah.</p>
+      <div className="cbt-home">
+        <PageHero badge="CBT Practice" title="Test your knowledge, grow your deen"
+                  subtitle="Practice quizzes across your courses, with instant scoring, a review of what you missed and a personal report." />
+        <div className="empty-state glass card-reveal">
+          <span className="empty-state-icon" aria-hidden="true">🧠</span>
+          <h2>CBT is currently disabled</h2>
+          <p>Practice tests will be back soon, in shaa Allah.</p>
+        </div>
       </div>
     )
   }

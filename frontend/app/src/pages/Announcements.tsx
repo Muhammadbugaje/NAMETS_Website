@@ -31,15 +31,17 @@ export default function Announcements() {
       />
 
       <div className="filter-bar">
-        <input type="text" className="search-input" placeholder="Search announcements..."
+        <input type="search" className="search-input" placeholder="Search announcements..."
+               aria-label="Search announcements"
                value={q} onChange={(e) => setQ(e.target.value)} />
-        <select value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select value={category} aria-label="Filter announcements by category"
+                onChange={(e) => setCategory(e.target.value)}>
           <option value="">All Categories</option>
           {Object.entries(CATEGORIES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
         {(q || category) && (
-          <button className="btn-clear" onClick={() => { setQ(''); setCategory('') }}>
-            <i className="fas fa-times"></i> Clear
+          <button type="button" className="btn-clear" onClick={() => { setQ(''); setCategory('') }}>
+            <i className="fas fa-times" aria-hidden="true"></i> Clear
           </button>
         )}
         <span className="result-count">
