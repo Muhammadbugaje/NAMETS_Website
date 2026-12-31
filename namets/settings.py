@@ -726,6 +726,14 @@ RATE_LIMITS = {
     'game_start': (60, 3600),
     'chat_send': (60, 300),
     'post_create': (30, 3600),
+    # Guessing one account or one order is stopped tightly. The per-address
+    # limits are looser: a whole campus network can share one address.
+    'member_login': (10, 900),
+    'member_login_ip': (100, 900),
+    'forgot_password': (3, 3600),
+    'forgot_password_ip': (60, 3600),
+    'order_lookup': (15, 600),
+    'order_lookup_ip': (100, 600),
 }
 
 # Content-Security-Policy: report-only first, enforce with CSP_ENFORCE=true

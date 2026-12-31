@@ -1,0 +1,12 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+    <h2>Your booking is confirmed</h2>
+    <p>Assalamu Alaikum {{ booking.booker_name }},</p>
+    <p>We received <strong>₦{{ booking.total_amount|floatformat:"2g" }}</strong> for {{ booking.quantity }} × <strong>{{ booking.listing.title }}</strong>{% if booking.listing.date_time %}, {{ booking.listing.date_time|date:"j F Y, g:i A" }}{% endif %}{% if booking.listing.venue %}, {{ booking.listing.venue }}{% endif %}. Your booking code:</p>
+    <div class="content-block">
+        <p style="font-size: 20px; font-weight: 700; word-break: break-all; margin: 0;">{{ booking.qr_token }}</p>
+    </div>
+    <p>To see it again, open <a href="{{ site_url }}/business/lookup/">Order lookup</a> and enter this code with your email or phone number.</p>
+    <p>Jazakallah khair,<br><strong>NAMETS Team</strong></p>
+{% endblock %}

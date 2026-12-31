@@ -126,18 +126,22 @@
                 <div>
                     <label>Full Name *</label>
                     {{ form.booker_name }}
+                    {{ form.booker_name.errors }}
                 </div>
                 <div>
                     <label>Email *</label>
                     {{ form.booker_email }}
+                    {{ form.booker_email.errors }}
                 </div>
                 <div>
                     <label>Phone *</label>
                     {{ form.booker_phone }}
+                    {{ form.booker_phone.errors }}
                 </div>
                 <div>
                     <label>Quantity *</label>
                     {{ form.quantity }}
+                    {{ form.quantity.errors }}
                 </div>
                 <button type="submit" class="btn-primary">
                     <i class="fas fa-credit-card"></i> Proceed to Payment

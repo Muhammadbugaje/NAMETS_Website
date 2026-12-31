@@ -2,7 +2,7 @@ import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { appUrl, config } from '../lib/config'
-import { apiDjangoLogin, apiRegister, apiSendVerification } from '../lib/api'
+import { ApiRequestError, apiDjangoLogin, apiRegister, apiSendVerification } from '../lib/api'
 import ActionButton from './ActionButton'
 
 export type AuthMode = 'login' | 'signup'
@@ -92,13 +92,18 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
     window.dispatchEvent(new Event('namets-django-auth'))
   }
 
+  /** True when nothing more needs doing: signed in, or told to wait. */
   async function tryDjangoLogin(): Promise<boolean> {
     try {
       const r = await apiDjangoLogin(email.trim(), password)
       storeDjangoToken(r.token)
       finish()
       return true
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiRequestError && err.status === 429) {
+        setKind('error'); setMessage(err.message)
+        return true
+      }
       return false
     }
   }

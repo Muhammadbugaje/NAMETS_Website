@@ -1158,14 +1158,19 @@ def cbt_submit(request):
         messages.info(request, "No active test found.")
         return redirect('academics:cbt_home')
 
-    # Check if way past grace — still grade but note the time
+    # Past the grace period nothing sent now counts. This page has no
+    # autosave, so a late submission scores only what the session holds.
     expired = _test_is_expired(test)
 
     # 1. Parse answers from POST: answers[<qid>] = 'a'|'b'|'c'|'d'|''
     answers = {}
-    for qid in test['question_ids']:
+    for qid in test['question_ids'] if not expired else ():
         raw = request.POST.get(f'answers[{qid}]', '').strip().lower()
         answers[str(qid)] = raw if raw in ('a', 'b', 'c', 'd') else None
+
+    if expired:
+        answers = {str(qid): (test.get('answers') or {}).get(str(qid))
+                   for qid in test['question_ids']}
 
     # Flags the student marked for review (for the results page).
     flagged_ids = []

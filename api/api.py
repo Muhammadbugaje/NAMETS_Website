@@ -1145,6 +1145,15 @@ def register_account(request):
                      'email_verified': bool(getattr(user, 'email_verified', False))}}
 
 
+def _too_many(request, wait):
+    minutes = max(1, -(-wait // 60))
+    response = api.create_response(request, {
+        'detail': f'Too many attempts. Please wait {minutes} minute{"" if minutes == 1 else "s"} and try again.'},
+        status=429)
+    response['Retry-After'] = str(wait)
+    return response
+
+
 @api.post('/auth/login', response=dict, auth=None)
 def login_account(request):
     """NAMETS-native email login (for accounts registered through /auth/register
@@ -1156,9 +1165,18 @@ def login_account(request):
     email = str(payload.get('email') or '').strip().lower()
     password = str(payload.get('password') or '')
     from django.contrib.auth import authenticate as _django_authenticate
+    from core.security import client_ip, rate_check, rate_reset
+    ip = client_ip(request)
+    waits = [rate_check('member_login', email, hit=False)[1],
+             rate_check('member_login_ip', ip, hit=False)[1]]
+    if max(waits):
+        return _too_many(request, max(waits))
     user = _django_authenticate(request, username=email, password=password)
     if user is None:
+        rate_check('member_login', email)
+        rate_check('member_login_ip', ip)
         return api.create_response(request, {'detail': 'Invalid email or password.'}, status=401)
+    rate_reset('member_login', email)
     return {'ok': True, 'token': issue_django_token(user),
             'user': {'email': user.email, 'full_name': user.get_full_name(),
                      'email_verified': bool(getattr(user, 'email_verified', False)
@@ -1208,7 +1226,13 @@ def forgot_password(request):
     except ValueError:
         payload = {}
     email = str(payload.get('email') or '').strip().lower()
-    if email:
+    from core.security import client_ip, rate_check
+    ok, wait = rate_check('forgot_password_ip', client_ip(request))
+    if not ok:
+        return _too_many(request, wait)
+    # Over the per-address limit nothing more is sent, but the answer stays the
+    # same so it never reveals which emails have accounts.
+    if email and rate_check('forgot_password', email)[0]:
         from django.contrib.auth import get_user_model
         user = get_user_model().objects.filter(email__iexact=email).first()
         if user is not None:
@@ -1942,6 +1966,9 @@ def _cbt_detect_user(request):
 
 
 def _cbt_questions_payload(test):
+    # Before "Begin" the timer is not running, so only the number of questions
+    # and their time are sent. The wording comes with the begin response.
+    begun = bool(test.get('started_at'))
     rows = {q.id: q for q in QuestionBank.objects.filter(id__in=test['question_ids'])}
     answers = test.get('answers') or {}
     flagged = set(test.get('flagged') or [])
@@ -1951,8 +1978,9 @@ def _cbt_questions_payload(test):
         if not q:
             continue
         out.append({
-            'id': q.id, 'text': q.question_text,
-            'options': {'a': q.option_a, 'b': q.option_b, 'c': q.option_c, 'd': q.option_d},
+            'id': q.id, 'text': q.question_text if begun else '',
+            'options': ({'a': q.option_a, 'b': q.option_b, 'c': q.option_c, 'd': q.option_d}
+                        if begun else {'a': '', 'b': '', 'c': '', 'd': ''}),
             'difficulty': q.difficulty, 'topic': q.topic,
             'allocated_seconds': int((test.get('allocations') or {}).get(str(q.id), 0) or 0),
             'saved_answer': answers.get(str(qid)),
@@ -2161,9 +2189,15 @@ def cbt_public_state(request, session_key: str):
 
 @api.post('/cbt/{session_key}/answers', response=dict, auth=None)
 def cbt_public_answers(request, session_key: str):
+    from academics.cbt_views import _test_is_expired
     test = _cbt_store_get(session_key)
     if not test:
         return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    if not test.get('started_at'):
+        return api.create_response(request, {'detail': 'Begin the test before answering.'}, status=409)
+    if _test_is_expired(test):
+        return api.create_response(
+            request, {'detail': 'Time is up. The answers you saved in time will be graded.'}, status=403)
     data = _json_payload(request) or {}
     answers = dict(test.get('answers') or {})
     answers.update(_cbt_clean_answers(test, data.get('answers')))
@@ -2259,9 +2293,15 @@ def cbt_public_submit(request, session_key: str):
     test = _cbt_store_get(session_key)
     if not test:
         return api.create_response(request, {'detail': 'This test session has expired. Please start again.'}, status=404)
+    if not test.get('started_at'):
+        return api.create_response(request, {'detail': 'Begin the test before submitting.'}, status=409)
     data = _json_payload(request) or {}
     answers = dict(test.get('answers') or {})
-    answers.update(_cbt_clean_answers(test, data.get('answers')))
+    # After the time limit and its short grace period, only answers that were
+    # already saved count. Anything sent now is ignored.
+    late = _test_is_expired(test)
+    if not late:
+        answers.update(_cbt_clean_answers(test, data.get('answers')))
     valid_ids = [int(q) for q in test.get('question_ids') or []]
     flagged_ids = []
     if isinstance(data.get('flagged'), list):
@@ -2297,9 +2337,9 @@ def cbt_public_submit(request, session_key: str):
         'per_difficulty': result_core['per_difficulty'],
         'per_topic': result_core['per_topic'],
         'flagged_ids': flagged_ids,
-        'time_taken_seconds': _test_seconds_elapsed(test) if test.get('started_at') else 0,
+        'time_taken_seconds': _test_seconds_elapsed(test),
         'time_limit_seconds': int(test.get('time_limit_seconds') or 0),
-        'expired': bool(test.get('started_at') and _test_is_expired(test)),
+        'expired': late,
         'submitted_at': dj_timezone.now().isoformat(),
         'show_answers': show_answers, 'allow_retake': _cbt_allow_retake(),
         'review': review,

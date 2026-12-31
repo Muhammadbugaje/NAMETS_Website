@@ -405,16 +405,15 @@ class ShopOrderGuestForm(forms.ModelForm):
 class FreeClaimForm(forms.ModelForm):
     class Meta:
         model = FreeClaim
-        fields = ['item', 'claimant_name', 'claimant_email', 'claimant_phone', 'collection_center']
+        # The item comes from the page address, so it is not a form field.
+        fields = ['claimant_name', 'claimant_email', 'claimant_phone', 'collection_center']
         widgets = {
-            'item': forms.Select(attrs={'class': 'form-control'}),
             'claimant_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Your full name'}),
             'claimant_email': forms.EmailInput(attrs={'class': 'form-control', 'placeholder': 'your@email.com'}),
             'claimant_phone': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '08012345678'}),
             'collection_center': forms.Select(attrs={'class': 'form-control'}),
         }
         labels = {
-            'item': 'Item',
             'claimant_name': 'Full Name',
             'claimant_email': 'Email Address',
             'claimant_phone': 'Phone Number',
@@ -423,7 +422,6 @@ class FreeClaimForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['item'].queryset = ShopItem.objects.filter(is_active=True, is_free=True)
         self.fields['collection_center'].queryset = CollectionCenter.objects.filter(is_active=True)
         self.fields['collection_center'].empty_label = "— Select Collection Center —"
 
@@ -625,7 +623,7 @@ class GuestLookupForm(forms.Form):
     )
     code = forms.CharField(
         required=False,
-        max_length=20,
+        max_length=64,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., SHOP-2026-0001'}),
         label="Collection/Claim/Booking Code"
     )
@@ -650,9 +648,13 @@ class GuestLookupForm(forms.Form):
 
         if lookup_type == 'code' and not code:
             self.add_error('code', "Please enter a code.")
-        if lookup_type == 'contact' and (not email and not phone):
-            self.add_error('email', "Please provide email or phone.")
-            self.add_error('phone', "Please provide email or phone.")
+        if lookup_type == 'code' and code and not (email or phone):
+            self.add_error('email', "Enter the email or phone number you used.")
+        if lookup_type == 'contact':
+            if not email and 'email' not in self.errors:
+                self.add_error('email', "Enter the email you used.")
+            if not phone:
+                self.add_error('phone', "Enter the phone number you used.")
 
         return cleaned
 

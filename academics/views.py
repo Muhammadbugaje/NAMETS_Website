@@ -33,6 +33,7 @@ from core.importers.excel_io import build_export_xlsx
 
 # Reuse Business's payment & ledger infrastructure
 from business.models import BankAccount, Transaction, record_payment_to_ledger
+from business import payments
 from business.views import _verify_paystack_reference, generate_paystack_reference
 
 from . import selectors
@@ -575,8 +576,7 @@ def islamiyya_pay(request, app_id):
         return redirect('academics:islamiyya_dashboard')
 
     reference = generate_paystack_reference()
-    registration.payment_reference = reference
-    registration.save(update_fields=['payment_reference'])
+    payments.start_attempt('islamiyya', registration, reference)
 
     return render(request, 'academics/islamiyya_pay.html', {
         'registration': registration,
@@ -600,24 +600,20 @@ def islamiyya_paystack_callback(request):
         return redirect('academics:islamiyya_check_status')
 
     verified = _verify_paystack_reference(reference)
-    registration = IslamiyyaRegistration.objects.filter(payment_reference=reference).first()
-    if not registration:
-        messages.error(request, "We couldn't find your registration.")
-        return redirect('academics:islamiyya_check_status')
-
-    if registration.is_paid:
-        messages.success(request, "✅ Payment already confirmed. Welcome to Islamiyya!")
-        return redirect('academics:islamiyya_dashboard')
-
     if not verified:
-        messages.warning(request, "Payment could not be verified yet. Please try again in a moment.")
+        messages.warning(request, "We could not confirm this payment yet. If you were charged, it will be confirmed automatically in a few minutes.")
         return redirect('academics:islamiyya_dashboard')
 
-    # Amount from Paystack (in kobo → naira)
-    paid_amount = float(verified.get('amount', 0)) / 100
-    _complete_islamiyya_payment(registration, paid_amount, method='paystack', reference=reference)
-
-    messages.success(request, "✅ Payment successful! Welcome to Islamiyya — your WhatsApp group link is now available.")
+    outcome, _kind, registration = payments.settle(reference, verified)
+    if outcome == payments.UNKNOWN or registration is None:
+        messages.error(request, "We couldn't match this payment to a registration. Please contact the Islamiyya office with your receipt.")
+        return redirect('academics:islamiyya_check_status')
+    if outcome == payments.REVIEW:
+        messages.warning(request, f"We received your payment ({reference}), but it needs a quick check by our team before your registration is confirmed.")
+    elif outcome == payments.ALREADY:
+        messages.success(request, "✅ Payment already confirmed. Welcome to Islamiyya!")
+    else:
+        messages.success(request, "✅ Payment successful! Welcome to Islamiyya — your WhatsApp group link is now available.")
     return redirect('academics:islamiyya_dashboard')
 
 

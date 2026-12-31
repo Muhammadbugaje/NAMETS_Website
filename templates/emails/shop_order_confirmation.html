@@ -1,0 +1,13 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+    <h2>Payment received</h2>
+    <p>Assalamu Alaikum {{ order.buyer_name }},</p>
+    <p>We received <strong>₦{{ order.total_amount|floatformat:"2g" }}</strong> for {{ order.quantity }} × <strong>{{ order.item.name }}</strong>. Show this code when you collect it:</p>
+    <div class="content-block">
+        <p style="font-size: 20px; font-weight: 700; word-break: break-all; margin: 0;">{{ order.collection_code }}</p>
+    </div>
+    {% if order.collection_center %}<p>Collect it from <strong>{{ order.collection_center.name }}</strong>, {{ order.collection_center.location }}{% if order.collection_center.opening_hours %} ({{ order.collection_center.opening_hours }}){% endif %}.</p>{% endif %}
+    <p>To see it again, open <a href="{{ site_url }}/business/lookup/">Order lookup</a> and enter this code with your email or phone number.</p>
+    <p>Jazakallah khair,<br><strong>NAMETS Team</strong></p>
+{% endblock %}

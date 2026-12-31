@@ -1,0 +1,12 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+    <h2>Your access code</h2>
+    <p>Assalamu Alaikum {{ purchase.buyer_name }},</p>
+    <p>We received <strong>₦{{ purchase.amount_paid|floatformat:"2g" }}</strong> for <strong>{{ purchase.form.title }}</strong>. Your access code:</p>
+    <div class="content-block">
+        <p style="font-size: 20px; font-weight: 700; word-break: break-all; margin: 0;">{{ purchase.access_code }}</p>
+    </div>
+    <p>To see it again, open <a href="{{ site_url }}/business/lookup/">Order lookup</a> and enter this code with your email or phone number.</p>
+    <p>Jazakallah khair,<br><strong>NAMETS Team</strong></p>
+{% endblock %}

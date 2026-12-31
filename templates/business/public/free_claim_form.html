@@ -97,18 +97,22 @@ form input:focus { border-color: #C8A951; outline: none; box-shadow: 0 0 0 3px r
             <div class="form-group">
                 <label>Full Name *</label>
                 {{ form.claimant_name }}
+                    {{ form.claimant_name.errors }}
             </div>
             <div class="form-group">
                 <label>Email Address *</label>
                 {{ form.claimant_email }}
+                    {{ form.claimant_email.errors }}
             </div>
             <div class="form-group">
                 <label>Phone Number *</label>
                 {{ form.claimant_phone }}
+                    {{ form.claimant_phone.errors }}
             </div>
             <div class="form-group">
                 <label>Collection Center</label>
                 {{ form.collection_center }}
+                    {{ form.collection_center.errors }}
             </div>
             <button type="submit" class="btn-claim">
                 🎁 Claim Item

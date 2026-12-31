@@ -1,0 +1,9 @@
+{% extends "emails/base_email.html" %}
+
+{% block content %}
+    <h2>Welcome to NAMETS Islamiyya</h2>
+    <p>Assalamu Alaikum {{ name }},</p>
+    <p>Your registration <strong>{{ app_id }}</strong> is confirmed. Join your class group on WhatsApp:</p>
+    <p><a href="{{ whatsapp_link }}" class="button">Join the WhatsApp group</a></p>
+    <p>Jazakallah khair,<br><strong>NAMETS Team</strong></p>
+{% endblock %}

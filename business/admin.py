@@ -24,6 +24,7 @@ from .models import (
     FormPurchase,
     BookingListing,
     Booking,
+    PaymentAttempt,
 )
 
 
@@ -639,6 +640,42 @@ class BookingAdmin(ModelAdmin):
             if booking.check_in():
                 count += 1
         self.message_user(request, f"✅ {count} booking(s) checked in.")
+
+
+# ============================================================
+# ONLINE PAYMENT ATTEMPTS
+# ============================================================
+
+@admin.register(PaymentAttempt)
+class PaymentAttemptAdmin(ModelAdmin):
+    """Money received online. Filter by "Needs review" for payments that did
+    not match their order; settle them by hand, then mark them resolved."""
+    list_display = ('reference', 'kind', 'object_id', 'due', 'received', 'status', 'note', 'created_at')
+    list_filter = ('status', 'kind', 'created_at')
+    search_fields = ('reference', 'note')
+    readonly_fields = ('reference', 'kind', 'object_id', 'due', 'received', 'currency',
+                       'status', 'note', 'created_at', 'updated_at')
+    exclude = ('amount_kobo', 'received_kobo')
+    actions = ['mark_resolved']
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    @admin.display(description='Amount due')
+    def due(self, obj):
+        return f'₦{obj.amount_kobo / 100:,.2f}'
+
+    @admin.display(description='Received')
+    def received(self, obj):
+        return '—' if obj.received_kobo is None else f'{obj.received_kobo / 100:,.2f} {obj.currency}'
+
+    @admin.action(description='Mark as reviewed and resolved', permissions=['change'])
+    def mark_resolved(self, request, queryset):
+        count = queryset.filter(status='review').update(status='resolved')
+        self.message_user(request, f'{count} payment(s) marked as resolved.')
 
 
 # ============================================================

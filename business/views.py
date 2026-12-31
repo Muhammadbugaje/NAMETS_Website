@@ -4,6 +4,7 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Q, Sum, Count
 from django.core.paginator import Paginator
 from django.utils import timezone
@@ -16,6 +17,8 @@ import json
 import hashlib
 import hmac
 import uuid
+from urllib.parse import quote
+
 import requests
 
 from datetime import timedelta
@@ -66,7 +69,8 @@ from .forms import (
     GuestLookupForm,
 )
 from accounts.decorators import office_required
-from core.email_utils import send_templated_email
+from core.security import client_ip, rate_check, rate_limited_response
+from . import access, payments
 from core.importers.spec import ColumnSpec, ImportSpec
 from core.importers.excel_io import build_export_xlsx
 
@@ -144,28 +148,27 @@ def shop_item_detail(request, item_id):
     if request.method == 'POST':
         form = ShopOrderGuestForm(request.POST)
         if form.is_valid():
-            if not item.is_in_stock():
-                messages.error(request, "This item is out of stock.")
-                return redirect('business:shop_item_detail', item_id=item.id)
-            
-            order = form.save(commit=False)
-            order.item = item
-            order.total_amount = item.price * order.quantity
-            
-            if item.is_free:
-                # Free item — auto-approve
-                order.status = 'paid'
-                order.save()
-                # Decrement stock
-                item.available_quantity -= order.quantity
-                item.save()
-                messages.success(request, f"✅ '{item.name}' claimed successfully! Your collection code: {order.collection_code}")
-                return redirect('business:guest_lookup')  # Or a success page
-            else:
-                # Paid item — initiate Paystack payment
-                order.status = 'pending'
-                order.save()
+            with transaction.atomic():
+                item = ShopItem.objects.select_for_update().get(pk=item.pk)
+                order = form.save(commit=False)
+                order.item = item
+                order.total_amount = item.price * order.quantity
+                enough = 1 <= order.quantity <= item.available_quantity
+                if enough:
+                    order.status = 'paid' if item.is_free else 'pending'
+                    order.save()
+                    if item.is_free:
+                        item.available_quantity -= order.quantity
+                        item.save()
+            if enough:
+                access.grant(request, order)
+                if item.is_free:
+                    messages.success(request, f"✅ '{item.name}' claimed successfully! Your collection code: {order.collection_code}")
+                    return redirect('business:guest_lookup')
                 return redirect('business:shop_checkout', order_id=order.id)
+            form.add_error('quantity', (
+                f"Only {item.available_quantity} left. Choose a smaller quantity."
+                if item.available_quantity > 0 else "This item is out of stock."))
     else:
         form = ShopOrderGuestForm()
     
@@ -173,6 +176,11 @@ def shop_item_detail(request, item_id):
         'item': item,
         'form': form,
     })
+
+
+def _ask_for_details(request):
+    messages.info(request, "To open this order, enter its code and the email or phone number you used.")
+    return redirect('business:guest_lookup')
 
 
 def shop_checkout(request, order_id):
@@ -190,15 +198,17 @@ def shop_checkout(request, order_id):
         messages.error(request, "Payment is currently unavailable. Please try again later.")
         return redirect('business:shop_catalog')
 
+    if not access.allowed(request, order):
+        return _ask_for_details(request)
+
     reference = generate_paystack_reference()
-    order.payment_reference = reference
-    order.save()
+    payments.start_attempt('shop', order, reference)
 
     return render(request, 'business/public/paystack_checkout.html', {
         'order': order,
         'paystack_public_key': paystack_public_key,
         'reference': reference,
-        'amount': int(order.total_amount * 100),
+        'amount': payments.to_kobo(order.total_amount),
         'callback_url': request.build_absolute_uri(reverse('business:paystack_callback')),
         'type': 'shop',
         'customer_name': order.buyer_name,
@@ -221,7 +231,7 @@ def _verify_paystack_reference(reference):
         return None
     try:
         resp = requests.get(
-            f'https://api.paystack.co/transaction/verify/{reference}',
+            f"https://api.paystack.co/transaction/verify/{quote(reference, safe='')}",
             headers={'Authorization': f'Bearer {secret_key}'},
             timeout=15,
         )
@@ -261,31 +271,25 @@ def free_claim_submit(request, item_id):
     if request.method == 'POST':
         form = FreeClaimForm(request.POST)
         if form.is_valid():
-            claim = form.save(commit=False)
-            claim.item = item
-            claim.save()
-            
-            # Decrement available quantity
-            item.available_quantity -= 1
-            item.save()
-            
+            with transaction.atomic():
+                item = ShopItem.objects.select_for_update().get(pk=item.pk)
+                if not item.is_in_stock():
+                    messages.error(request, "Someone claimed the last one just before you.")
+                    return redirect('business:free_claims_catalog')
+                claim = form.save(commit=False)
+                claim.item = item
+                claim.save()
+                item.available_quantity -= 1
+                item.save()
+
+            access.grant(request, claim)
             messages.success(request, f"✅ '{item.name}' claimed successfully! Your claim code: {claim.claim_code}")
-            
-            # Send confirmation email
-            send_templated_email(
-                subject=f"Your NAMETS Claim Code: {claim.claim_code}",
-                recipients=[claim.claimant_email],
-                template_name='emails/free_claim_confirmation.html',
-                context={
-                    'claim': claim,
-                    'item': item,
-                },
-                category='general'
-            )
-            
+            payments.send_order_email(
+                f"Your NAMETS claim code: {claim.claim_code}", claim.claimant_email,
+                'emails/free_claim_confirmation.html', {'claim': claim, 'item': item})
             return redirect('business:free_claim_success', claim_code=claim.claim_code)
     else:
-        form = FreeClaimForm(initial={'item': item})
+        form = FreeClaimForm()
     
     return render(request, 'business/public/free_claim_form.html', {
         'item': item,
@@ -296,6 +300,8 @@ def free_claim_submit(request, item_id):
 def free_claim_success(request, claim_code):
     """Success page after free claim."""
     claim = get_object_or_404(FreeClaim, claim_code=claim_code)
+    if not access.allowed(request, claim):
+        return _ask_for_details(request)
     return render(request, 'business/public/free_claim_success.html', {'claim': claim})
 
 
@@ -333,27 +339,28 @@ def booking_detail(request, booking_id):
     if request.method == 'POST':
         form = BookingGuestForm(request.POST)
         if form.is_valid():
-            if not listing.is_available():
-                messages.error(request, "This booking is no longer available.")
-                return redirect('business:booking_detail', booking_id=listing.id)
-            
-            booking = form.save(commit=False)
-            booking.listing = listing
-            booking.total_amount = listing.price * booking.quantity
-            
-            if listing.price == 0:
-                # Free booking — auto-approve
-                booking.status = 'paid'
-                booking.save()
-                listing.quantity_available -= booking.quantity
-                listing.save()
-                messages.success(request, f"✅ '{listing.title}' booked successfully!")
-                return redirect('business:guest_lookup')
-            else:
-                # Paid booking — initiate Paystack
-                booking.status = 'pending'
-                booking.save()
+            with transaction.atomic():
+                listing = BookingListing.objects.select_for_update().get(pk=listing.pk)
+                booking = form.save(commit=False)
+                booking.listing = listing
+                booking.total_amount = listing.price * booking.quantity
+                free = listing.price == 0
+                enough = 1 <= booking.quantity <= listing.quantity_available
+                if enough:
+                    booking.status = 'paid' if free else 'pending'
+                    booking.save()
+                    if free:
+                        listing.quantity_available -= booking.quantity
+                        listing.save()
+            if enough:
+                access.grant(request, booking)
+                if free:
+                    messages.success(request, f"✅ '{listing.title}' booked successfully!")
+                    return redirect('business:guest_lookup')
                 return redirect('business:booking_checkout', booking_id=booking.id)
+            form.add_error('quantity', (
+                f"Only {listing.quantity_available} places left. Choose a smaller number."
+                if listing.quantity_available > 0 else "This booking is no longer available."))
     else:
         form = BookingGuestForm()
     
@@ -374,15 +381,17 @@ def booking_checkout(request, booking_id):
         messages.error(request, "Payment is currently unavailable. Please try again later.")
         return redirect('business:booking_detail', booking_id=booking.listing.id)
 
+    if not access.allowed(request, booking):
+        return _ask_for_details(request)
+
     reference = generate_paystack_reference()
-    booking.payment_reference = reference
-    booking.save()
+    payments.start_attempt('booking', booking, reference)
 
     return render(request, 'business/public/paystack_checkout.html', {
         'order': booking,
         'paystack_public_key': paystack_public_key,
         'reference': reference,
-        'amount': int(booking.total_amount * 100),
+        'amount': payments.to_kobo(booking.total_amount),
         'callback_url': request.build_absolute_uri(reverse('business:paystack_callback')),
         'type': 'booking',
         'customer_name': booking.booker_name,
@@ -417,6 +426,7 @@ def sellable_form_purchase(request, form_id):
             payment_method='paystack',
             status='pending',
         )
+        access.grant(request, purchase)
         return redirect('business:form_checkout', purchase_id=purchase.id)
     
     return render(request, 'business/public/sellable_form_purchase.html', {'form': form_obj})
@@ -433,15 +443,17 @@ def form_checkout(request, purchase_id):
         messages.error(request, "Payment is currently unavailable. Please try again later.")
         return redirect('business:sellable_forms_catalog')
 
+    if not access.allowed(request, purchase):
+        return _ask_for_details(request)
+
     reference = generate_paystack_reference()
-    purchase.payment_reference = reference
-    purchase.save()
+    payments.start_attempt('form', purchase, reference)
 
     return render(request, 'business/public/paystack_checkout.html', {
         'order': purchase,
         'paystack_public_key': paystack_public_key,
         'reference': reference,
-        'amount': int(purchase.amount_paid * 100),
+        'amount': payments.to_kobo(purchase.amount_paid),
         'callback_url': request.build_absolute_uri(reverse('business:paystack_callback')),
         'type': 'form',
         'customer_name': purchase.buyer_name,
@@ -473,138 +485,63 @@ def public_donations(request):
 
 
 
+LOOKUP_KINDS = [
+    # model, code field, email field, label, page to link to, id for that page
+    (ShopOrder, 'collection_code', 'buyer_email', 'Shop Order',
+     'business:shop_item_detail', lambda o: o.item_id),
+    (FreeClaim, 'claim_code', 'claimant_email', 'Free Claim',
+     'business:free_claims_catalog', lambda o: None),
+    (FormPurchase, 'access_code', 'buyer_email', 'Form Purchase',
+     'business:sellable_forms_catalog', lambda o: None),
+    (Booking, 'qr_token', 'booker_email', 'Booking',
+     'business:booking_detail', lambda o: o.listing_id),
+]
+
+
 def _perform_guest_lookup(lookup_type, code, email, phone):
     """
-    Shared lookup logic for guest_lookup (POST form + GET redirect).
-    Returns (results, guest_info).
+    Find a guest's records. Returns (results, guest_info).
+
+    By code: the code plus the email or phone used.
+    By contact: the email and the phone used. Neither is secret alone.
     """
-    results = []
+    found = []
+    for model, code_field, email_field, label, url_name, url_arg in LOOKUP_KINDS:
+        if lookup_type == 'code' and code and (email or phone):
+            # Booking codes are long, and older messages showed only the
+            # first 12 characters, so a long prefix is accepted for them.
+            match = (Q(qr_token__startswith=code.lower().rstrip('…. '))
+                     if model is Booking and len(code) >= 10
+                     else Q(**{f'{code_field}__iexact': code}))
+            rows = [o for o in model.objects.filter(match)[:5]
+                    if access.same_email(email, access.contact_of(o)[0])
+                    or access.same_phone(phone, access.contact_of(o)[1])]
+        elif lookup_type == 'contact' and email and phone:
+            rows = [o for o in model.objects.filter(**{f'{email_field}__iexact': email})[:200]
+                    if access.same_phone(phone, access.contact_of(o)[1])]
+        else:
+            rows = []
+        found += [{
+            'type': label, 'object': o, 'status': o.status,
+            'url_name': url_name, 'url_arg': url_arg(o),
+            'cancel_type': access.KINDS[model],
+        } for o in rows]
+
     guest_info = {'name': '', 'email': email, 'phone': phone}
-
-    if lookup_type == 'code' and code:
-        shop_order = ShopOrder.objects.filter(collection_code__iexact=code).first()
-        if shop_order:
-            results.append({
-                'type': 'Shop Order', 'object': shop_order,
-                'status': shop_order.status,
-                'url_name': 'business:shop_item_detail',
-                'url_arg': shop_order.item.id,
-                'cancel_type': 'shop_order',
-            })
-
-        free_claim = FreeClaim.objects.filter(claim_code__iexact=code).first()
-        if free_claim:
-            results.append({
-                'type': 'Free Claim', 'object': free_claim,
-                'status': free_claim.status,
-                'url_name': 'business:free_claims_catalog',
-                'url_arg': None,
-                'cancel_type': 'free_claim',
-            })
-
-        form_purchase = FormPurchase.objects.filter(access_code__iexact=code).first()
-        if form_purchase:
-            results.append({
-                'type': 'Form Purchase', 'object': form_purchase,
-                'status': form_purchase.status,
-                'url_name': 'business:sellable_forms_catalog',
-                'url_arg': None,
-                'cancel_type': 'form_purchase',
-            })
-
-        booking = Booking.objects.filter(qr_token__startswith=code).first()
-        if booking:
-            results.append({
-                'type': 'Booking', 'object': booking,
-                'status': booking.status,
-                'url_name': 'business:booking_detail',
-                'url_arg': booking.listing.id,
-                'cancel_type': 'booking',
-            })
-
-    elif lookup_type == 'contact' and (email or phone):
-        # Shop orders
-        q = Q()
-        if email:
-            q |= Q(buyer_email__iexact=email)
-        if phone:
-            q |= Q(buyer_phone__iexact=phone)
-        for o in ShopOrder.objects.filter(q):
-            results.append({
-                'type': 'Shop Order', 'object': o,
-                'status': o.status,
-                'url_name': 'business:shop_item_detail',
-                'url_arg': o.item.id,
-                'cancel_type': 'shop_order',
-            })
-
-        # Free claims
-        q = Q()
-        if email:
-            q |= Q(claimant_email__iexact=email)
-        if phone:
-            q |= Q(claimant_phone__iexact=phone)
-        for f in FreeClaim.objects.filter(q):
-            results.append({
-                'type': 'Free Claim', 'object': f,
-                'status': f.status,
-                'url_name': 'business:free_claims_catalog',
-                'url_arg': None,
-                'cancel_type': 'free_claim',
-            })
-
-        # Form purchases
-        q = Q()
-        if email:
-            q |= Q(buyer_email__iexact=email)
-        if phone:
-            q |= Q(buyer_phone__iexact=phone)
-        for fp in FormPurchase.objects.filter(q):
-            results.append({
-                'type': 'Form Purchase', 'object': fp,
-                'status': fp.status,
-                'url_name': 'business:sellable_forms_catalog',
-                'url_arg': None,
-                'cancel_type': 'form_purchase',
-            })
-
-        # Bookings
-        q = Q()
-        if email:
-            q |= Q(booker_email__iexact=email)
-        if phone:
-            q |= Q(booker_phone__iexact=phone)
-        for b in Booking.objects.filter(q):
-            results.append({
-                'type': 'Booking', 'object': b,
-                'status': b.status,
-                'url_name': 'business:booking_detail',
-                'url_arg': b.listing.id,
-                'cancel_type': 'booking',
-            })
-
-    # Extract guest display info from first result
-    if results:
-        obj = results[0]['object']
+    if found:
+        obj = found[0]['object']
         guest_info['name'] = (
-            getattr(obj, 'booker_name', '') or
-            getattr(obj, 'buyer_name', '') or
-            getattr(obj, 'claimant_name', '') or ''
-        )
-        if not guest_info['email']:
-            guest_info['email'] = (
-                getattr(obj, 'booker_email', '') or
-                getattr(obj, 'buyer_email', '') or
-                getattr(obj, 'claimant_email', '') or ''
-            )
-        if not guest_info['phone']:
-            guest_info['phone'] = (
-                getattr(obj, 'booker_phone', '') or
-                getattr(obj, 'buyer_phone', '') or
-                getattr(obj, 'claimant_phone', '') or ''
-            )
+            getattr(obj, 'booker_name', '') or getattr(obj, 'buyer_name', '')
+            or getattr(obj, 'claimant_name', ''))
+    return found, guest_info
 
-    return results, guest_info
+
+def _lookup_wait(request, code, email):
+    """Seconds to wait when someone is guessing, else 0."""
+    waits = [rate_check('order_lookup_ip', client_ip(request))[1]]
+    if email or code:
+        waits.append(rate_check('order_lookup', (email or code).lower())[1])
+    return max(waits)
 
 
 # ---------- GUEST LOOKUP ----------
@@ -619,46 +556,25 @@ def guest_lookup(request):
     guest_info = {'name': '', 'email': '', 'phone': ''}
     search_params = {'lookup_type': '', 'code': '', 'email': '', 'phone': ''}
 
-    if request.method == 'POST':
-        form = GuestLookupForm(request.POST)
+    source = request.POST if request.method == 'POST' else request.GET
+    if request.method == 'POST' or source.get('lookup_type'):
+        form = GuestLookupForm(source)
         if form.is_valid():
-            lookup_type = form.cleaned_data.get('lookup_type')
-            code = form.cleaned_data.get('code', '').strip()
-            email = form.cleaned_data.get('email', '').strip()
-            phone = form.cleaned_data.get('phone', '').strip()
-
+            lookup_type = form.cleaned_data['lookup_type']
+            code, email, phone = (
+                (form.cleaned_data.get(k) or '').strip() for k in ('code', 'email', 'phone'))
+            wait = _lookup_wait(request, code, email)
+            if wait:
+                return rate_limited_response(wait)
             search_params = {
-                'lookup_type': lookup_type,
-                'code': code,
-                'email': email,
-                'phone': phone,
-            }
-
+                'lookup_type': lookup_type, 'code': code, 'email': email, 'phone': phone}
             results, guest_info = _perform_guest_lookup(lookup_type, code, email, phone)
-
+            for row in results:
+                access.grant(request, row['object'])
             if not results:
-                if lookup_type == 'code':
-                    messages.warning(request, "No record found with that code.")
-                else:
-                    messages.warning(request, "No records found with that email or phone.")
-
-    elif request.GET.get('lookup_type'):
-        # Came back from a cancel redirect — re-run the same lookup
-        form = GuestLookupForm(request.GET)
-        if form.is_valid():
-            lookup_type = form.cleaned_data.get('lookup_type')
-            code = form.cleaned_data.get('code', '').strip()
-            email = form.cleaned_data.get('email', '').strip()
-            phone = form.cleaned_data.get('phone', '').strip()
-
-            search_params = {
-                'lookup_type': lookup_type,
-                'code': code,
-                'email': email,
-                'phone': phone,
-            }
-
-            results, guest_info = _perform_guest_lookup(lookup_type, code, email, phone)
+                messages.warning(request, "No record matches those details.")
+        else:
+            lookup_type = source.get('lookup_type')
     else:
         form = GuestLookupForm()
 
@@ -706,62 +622,19 @@ def paystack_webhook(request):
         
         if event == 'charge.success':
             reference = data.get('data', {}).get('reference', '')
-            logger.info(f"Paystack webhook: successful charge for {reference}")
-            
-            # Find which type of purchase this is
-            shop_order = ShopOrder.objects.filter(payment_reference=reference, status='pending').first()
-            if shop_order:
-                shop_order.mark_paid(reference)
-                logger.info(f"Shop order {shop_order.collection_code} marked as paid.")
-                
-                # Send confirmation email
-                send_templated_email(
-                    subject=f"Payment Confirmation: {shop_order.item.name}",
-                    recipients=[shop_order.buyer_email],
-                    template_name='emails/shop_order_confirmation.html',
-                    context={'order': shop_order},
-                    category='general'
-                )
-                return JsonResponse({'status': 'ok'})
-            
-            booking = Booking.objects.filter(payment_reference=reference, status='pending').first()
-            if booking:
-                booking.mark_paid(reference)
-                logger.info(f"Booking {booking.qr_token[:12]} marked as paid.")
-                
-                # Send confirmation email with QR code
-                send_templated_email(
-                    subject=f"Booking Confirmation: {booking.listing.title}",
-                    recipients=[booking.booker_email],
-                    template_name='emails/booking_confirmation.html',
-                    context={'booking': booking},
-                    category='general'
-                )
-                return JsonResponse({'status': 'ok'})
-            
-            form_purchase = FormPurchase.objects.filter(payment_reference=reference, status='pending').first()
-            if form_purchase:
-                form_purchase.mark_paid(reference)
-                logger.info(f"Form purchase {form_purchase.access_code} marked as paid.")
-                
-                send_templated_email(
-                    subject=f"Access Code: {form_purchase.form.title}",
-                    recipients=[form_purchase.buyer_email],
-                    template_name='emails/form_purchase_confirmation.html',
-                    context={'purchase': form_purchase},
-                    category='general'
-                )
-                return JsonResponse({'status': 'ok'})
-            
-            logger.warning(f"Unhandled payment reference: {reference}")
-            return JsonResponse({'status': 'warning', 'message': 'Reference not found'}, status=200)
+            outcome, _kind, _obj = payments.settle(reference, data.get('data') or {})
+            logger.info("Paystack webhook: %s for %s", outcome, reference)
+            if outcome == payments.UNKNOWN:
+                return JsonResponse({'status': 'warning', 'message': 'Reference not found'}, status=200)
+            return JsonResponse({'status': 'ok', 'outcome': outcome})
         
         # Handle other events (optional)
         return JsonResponse({'status': 'ok'})
     
     except Exception as e:
-        logger.error(f"Webhook error: {e}")
-        return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
+        # A 500 makes Paystack try again later.
+        logger.exception("Webhook error")
+        return JsonResponse({'status': 'error', 'message': 'Could not process the event'}, status=500)
 
 
 def paystack_callback(request):
@@ -775,57 +648,27 @@ def paystack_callback(request):
         messages.error(request, "No payment reference found.")
         return redirect('business:guest_lookup')
 
-    # Verify directly with Paystack (webhook fallback)
+    # Ask Paystack directly, so this works even if the webhook is late.
     verified = _verify_paystack_reference(reference)
-
-    # --- Shop Order ---
-    shop_order = ShopOrder.objects.filter(payment_reference=reference).first()
-    if shop_order:
-        if verified and shop_order.status == 'pending':
-            shop_order.mark_paid(reference)
-            messages.success(
-                request,
-                f"✅ Payment successful! Your collection code is {shop_order.collection_code}. "
-                f"Show it at the collection center."
-            )
-        elif shop_order.status == 'paid':
-            messages.success(request, f"✅ Payment confirmed. Code: {shop_order.collection_code}")
-        else:
-            messages.warning(request, "Payment is still pending. Please try again or contact support.")
+    if not verified:
+        messages.warning(request, "We could not confirm this payment yet. If you were charged, it will be confirmed automatically in a few minutes.")
         return redirect('business:guest_lookup')
 
-    # --- Booking ---
-    booking = Booking.objects.filter(payment_reference=reference).first()
-    if booking:
-        if verified and booking.status == 'pending':
-            booking.mark_paid(reference)
-            messages.success(
-                request,
-                f"✅ Payment successful! Your booking is confirmed. "
-                f"Reference: {booking.qr_token[:12]}…"
-            )
-        elif booking.status == 'paid':
-            messages.success(request, f"✅ Payment confirmed. Reference: {booking.qr_token[:12]}…")
-        else:
-            messages.warning(request, "Payment is still pending. Please try again or contact support.")
-        return redirect('business:guest_lookup')
-
-    # --- Form Purchase ---
-    form_purchase = FormPurchase.objects.filter(payment_reference=reference).first()
-    if form_purchase:
-        if verified and form_purchase.status == 'pending':
-            form_purchase.mark_paid(reference)
-            messages.success(
-                request,
-                f"✅ Payment successful! Your access code is {form_purchase.access_code}."
-            )
-        elif form_purchase.status == 'paid':
-            messages.success(request, f"✅ Payment confirmed. Code: {form_purchase.access_code}")
-        else:
-            messages.warning(request, "Payment is still pending. Please try again or contact support.")
-        return redirect('business:guest_lookup')
-
-    messages.error(request, "We couldn't find your transaction. Please contact support.")
+    outcome, kind, obj = payments.settle(reference, verified)
+    if outcome == payments.UNKNOWN or obj is None:
+        messages.error(request, "We couldn't match this payment to an order. Please contact support with your payment receipt.")
+    elif outcome == payments.REVIEW:
+        messages.warning(
+            request,
+            f"We received your payment ({reference}), but it needs a quick check by our team "
+            "before the order is confirmed. Please contact support if you do not hear from us.")
+    elif kind == 'islamiyya':
+        return redirect('academics:islamiyya_dashboard')
+    elif access.allowed(request, obj):
+        code = {'shop': 'collection_code', 'booking': 'qr_token', 'form': 'access_code'}[kind]
+        messages.success(request, f"✅ Payment confirmed. Your code: {getattr(obj, code)}")
+    else:
+        messages.success(request, "✅ Payment confirmed. Your code is in your email.")
     return redirect('business:guest_lookup')
 
 
@@ -2527,7 +2370,8 @@ def public_cancel_item(request, item_type, item_id):
 
     params = {}
     if return_type == 'code' and return_code:
-        params = {'lookup_type': 'code', 'code': return_code}
+        params = {'lookup_type': 'code', 'code': return_code,
+                  'email': return_email, 'phone': return_phone}
     elif return_type == 'contact' and (return_email or return_phone):
         params = {
             'lookup_type': 'contact',
@@ -2542,13 +2386,23 @@ def public_cancel_item(request, item_type, item_id):
         messages.error(request, "Invalid item type.")
         return redirect(redirect_url)
 
-    obj = get_object_or_404(model, pk=item_id)
-    if obj.status != 'pending':
-        messages.error(request, "Only pending items can be cancelled.")
-        return redirect(redirect_url)
-
-    obj.status = 'cancelled'
-    obj.save(update_fields=['status'])
+    with transaction.atomic():
+        obj = model.objects.select_for_update().filter(pk=item_id).first()
+        if obj is None or not access.allowed(request, obj):
+            # Same answer either way, so order numbers cannot be probed.
+            return _ask_for_details(request)
+        if obj.status != 'pending':
+            messages.error(request, "Only pending items can be cancelled.")
+            return redirect(redirect_url)
+        if model is FreeClaim:
+            # Claims reserve stock at once and have no "cancelled" state.
+            obj.status = 'expired'
+            item = ShopItem.objects.select_for_update().get(pk=obj.item_id)
+            item.available_quantity += 1
+            item.save()
+        else:
+            obj.status = 'cancelled'
+        obj.save(update_fields=['status'])
     messages.success(request, "✅ Your item has been cancelled successfully.")
     return redirect(redirect_url)
 
@@ -3063,11 +2917,12 @@ def _normalize_collectible(kind, obj):
 def qr_display(request, code):
     """
     Public QR display for any collectible item.
-    The code itself is the secret — same security model as guest lookup.
+    Booking codes are random, so holding one is enough. Other codes are
+    numbered in order and need the same proof as the lookup page.
     """
     kind, obj = _get_collectible(code)
-    if not obj:
-        raise Http404("No record found for this code.")
+    if not obj or (kind != 'booking' and not access.allowed(request, obj)):
+        return _ask_for_details(request)
 
     ctx = _normalize_collectible(kind, obj)
     return render(request, 'business/public/qr_display.html', ctx)

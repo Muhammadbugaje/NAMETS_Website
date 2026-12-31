@@ -165,6 +165,8 @@ def user_for_claims(claims):
     User = get_user_model()
     user = User.objects.filter(email__iexact=email).first()
     if user is not None:
+        if not user.is_active:
+            return None  # suspended accounts lose access at once
         if not verified and (
                 user.kind in PRIVILEGED_KINDS
                 or user.is_staff or user.is_superuser):
@@ -245,7 +247,7 @@ class DjangoTokenAuth(HttpBearer):
         email = (claims.get('email') or '').strip().lower()
         if not email:
             return None
-        user = get_user_model().objects.filter(email__iexact=email).first()
+        user = get_user_model().objects.filter(email__iexact=email, is_active=True).first()
         if user is not None and request is not None:
             request.user = user
         return user

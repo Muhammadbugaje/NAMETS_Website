@@ -143,18 +143,22 @@
                 <div>
                     <label style="font-weight:600; font-size:0.85rem; display:block; margin-bottom:0.3rem;">Full Name *</label>
                     {{ form.buyer_name }}
+                    {{ form.buyer_name.errors }}
                 </div>
                 <div>
                     <label style="font-weight:600; font-size:0.85rem; display:block; margin-bottom:0.3rem;">Email *</label>
                     {{ form.buyer_email }}
+                    {{ form.buyer_email.errors }}
                 </div>
                 <div>
                     <label style="font-weight:600; font-size:0.85rem; display:block; margin-bottom:0.3rem;">Phone *</label>
                     {{ form.buyer_phone }}
+                    {{ form.buyer_phone.errors }}
                 </div>
                 <div>
                     <label style="font-weight:600; font-size:0.85rem; display:block; margin-bottom:0.3rem;">Quantity *</label>
                     {{ form.quantity }}
+                    {{ form.quantity.errors }}
                 </div>
                 <button type="submit" class="btn-primary">
                     {% if item.is_free %}

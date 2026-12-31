@@ -127,7 +127,11 @@ export default function CBTTest() {
         'X-CSRFToken': csrfCookie(),
       },
       body: JSON.stringify({ answers: answersRef.current, flagged: flaggedRef.current, current_question: currentRef.current + 1 }),
-    }).then(() => setSaveStatus('Saved ✓')).catch(() => setSaveStatus('Save failed — will retry'))
+    }).then((r) => {
+      if (r.status === 403) setSaveStatus('Time is up: earlier answers are saved')
+      else if (!r.ok) throw new Error(String(r.status))
+      else setSaveStatus('Saved ✓')
+    }).catch(() => setSaveStatus('Save failed — will retry'))
   }, [])
 
   const queueSave = useCallback(() => {
@@ -542,7 +546,7 @@ export default function CBTTest() {
               <p className="cbt-band-message">{band.message}</p>
               <p className="cbt-result-meta">
                 {result.course_name} · {result.difficulty}
-                {result.expired ? ' · submitted at time-up' : ''}
+                {result.expired ? ' · submitted after time, so only answers saved in time were graded' : ''}
               </p>
               <div className="cbt-stats-grid">
                 <div className="cbt-stat"><span className="cbt-stat-num">{result.total}</span><span className="cbt-stat-lbl">Questions</span></div>

@@ -30,13 +30,15 @@ def record_payment_to_ledger(amount, category, description, account, user=None):
     if not account or amount is None:
         return None
     try:
-        return Transaction.objects.create(
-            account=account,
-            category=category,
-            amount=amount,
-            description=description,
-            created_by=user,
-        )
+        # Own savepoint: a ledger failure must not undo the payment around it.
+        with transaction.atomic():
+            return Transaction.objects.create(
+                account=account,
+                category=category,
+                amount=amount,
+                description=description,
+                created_by=user,
+            )
     except Exception:
         logger.exception("Failed to record ledger transaction")
         return None
@@ -868,7 +870,45 @@ class Booking(models.Model):
 
 
 # ============================================================
-# 8. GUEST LOOKUP MIXIN
+# 8. ONLINE PAYMENT ATTEMPTS
+# ============================================================
+
+class PaymentAttempt(models.Model):
+    """One opened checkout. An order can have several; each stays findable."""
+    KIND_CHOICES = [
+        ('shop', 'Shop order'),
+        ('booking', 'Booking'),
+        ('form', 'Form purchase'),
+        ('islamiyya', 'Islamiyya registration'),
+    ]
+    STATUS_CHOICES = [
+        ('started', 'Started'),
+        ('paid', 'Paid'),
+        ('review', 'Needs review'),
+        ('resolved', 'Reviewed and resolved'),
+    ]
+
+    reference = models.CharField(max_length=100, unique=True)
+    kind = models.CharField(max_length=20, choices=KIND_CHOICES)
+    object_id = models.PositiveBigIntegerField()
+    amount_kobo = models.PositiveBigIntegerField(help_text="Amount due, in kobo")
+    received_kobo = models.PositiveBigIntegerField(null=True, blank=True)
+    currency = models.CharField(max_length=10, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='started', db_index=True)
+    note = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [models.Index(fields=['kind', 'object_id'])]
+
+    def __str__(self):
+        return f"{self.reference} ({self.get_status_display()})"
+
+
+# ============================================================
+# 9. GUEST LOOKUP MIXIN
 # ============================================================
 
 class GuestLookupMixin:

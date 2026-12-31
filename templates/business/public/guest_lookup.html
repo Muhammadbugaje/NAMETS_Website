@@ -348,16 +348,20 @@
             {% csrf_token %}
             <input type="hidden" name="lookup_type" id="lookupType" value="{{ lookup_type|default:'contact' }}">
 
-            <div class="lookup-form-group {% if lookup_type != 'code' %}active{% endif %}" id="contactGroup">
-                <label>Email Address</label>
-                {{ form.email }}
-                <label style="margin-top:0.75rem;">Phone Number</label>
-                {{ form.phone }}
+            <div class="lookup-form-group {% if lookup_type == 'code' %}active{% endif %}" id="codeGroup">
+                <label for="{{ form.code.id_for_label }}">Collection / Claim / Booking Code</label>
+                {{ form.code }}
+                {{ form.code.errors }}
             </div>
 
-            <div class="lookup-form-group {% if lookup_type == 'code' %}active{% endif %}" id="codeGroup">
-                <label>Collection / Claim / Booking Code</label>
-                {{ form.code }}
+            <div class="lookup-form-group active">
+                <p id="lookupHint" style="margin:0 0 0.75rem;font-size:0.88rem;">{% if lookup_type == 'code' %}Add the email or phone number you used for the order.{% else %}Enter both the email and the phone number you used.{% endif %}</p>
+                <label for="{{ form.email.id_for_label }}">Email Address</label>
+                {{ form.email }}
+                {{ form.email.errors }}
+                <label for="{{ form.phone.id_for_label }}" style="margin-top:0.75rem;">Phone Number</label>
+                {{ form.phone }}
+                {{ form.phone.errors }}
             </div>
 
             <button type="submit" class="btn-search">
@@ -497,6 +501,10 @@
 
                         {# ============ CANCEL — only for pending items ============ #}
                         {% if r.status == 'pending' %}
+                        {% if r.type == 'Shop Order' %}<a href="{% url 'business:shop_checkout' r.object.pk %}" class="btn-show-qr">Pay now</a>
+                        {% elif r.type == 'Booking' %}<a href="{% url 'business:booking_checkout' r.object.pk %}" class="btn-show-qr">Pay now</a>
+                        {% elif r.type == 'Form Purchase' %}<a href="{% url 'business:form_checkout' r.object.pk %}" class="btn-show-qr">Pay now</a>
+                        {% endif %}
                         <button type="button" class="btn-cancel"
                                 onclick="openCancelModal(
                                     '{{ r.cancel_type }}',
@@ -553,15 +561,11 @@
 function switchTab(type) {
     document.getElementById('lookupType').value = type;
     document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.lookup-form-group').forEach(g => g.classList.remove('active'));
-
-    if (type === 'code') {
-        document.querySelectorAll('.tab')[1].classList.add('active');
-        document.getElementById('codeGroup').classList.add('active');
-    } else {
-        document.querySelectorAll('.tab')[0].classList.add('active');
-        document.getElementById('contactGroup').classList.add('active');
-    }
+    document.querySelectorAll('.tab')[type === 'code' ? 1 : 0].classList.add('active');
+    document.getElementById('codeGroup').classList.toggle('active', type === 'code');
+    document.getElementById('lookupHint').textContent = type === 'code'
+        ? 'Add the email or phone number you used for the order.'
+        : 'Enter both the email and the phone number you used.';
 }
 
 /* Cancel modal */
