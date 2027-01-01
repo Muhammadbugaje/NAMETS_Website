@@ -1,0 +1,41 @@
+name: namets
+description: "NAMETS ABU Zaria: prayer times, the Qur'an, the Arabic letters and duas."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.5.0
+  just_audio: ^0.9.46
+  path_provider: ^2.1.0
+  shared_preferences: ^2.5.0
+  url_launcher: ^6.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/letters.json
+    - assets/letters/
+    - assets/images/
+  fonts:
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Lora-Bold.ttf
+          weight: 700
+    - family: Hafs
+      fonts:
+        - asset: assets/fonts/Hafs_20.ttf
+    - family: Amiri
+      fonts:
+        - asset: assets/fonts/Amiri-Regular.ttf

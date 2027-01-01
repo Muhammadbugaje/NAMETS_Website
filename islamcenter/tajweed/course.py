@@ -69,7 +69,7 @@ def alphabet():
         again = any(c in seen for c in u['letters'])
         fresh = [c for c in u['letters'] if c not in seen]
         seen.update(fresh)
-        groups.append((u['title'].split(' and Alif again')[0].replace(', ', ' and ') if again else u['title'], u['goal'], fresh))
+        groups.append((u['title'].split(' and Alif again')[0].replace(', ', ' and ') if again else u['title'], 'The last of the letters' if again else u['goal'], fresh))
     out = []
     for c in ORDER:
         card = letter_card(c)
