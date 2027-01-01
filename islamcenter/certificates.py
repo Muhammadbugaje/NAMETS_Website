@@ -31,7 +31,7 @@ from django.utils import timezone
 
 from .models import (
     Certificate, CertificateApproval, CertificateCanvasDesign, CertificateDesign,
-    CertificateReview, IslamAuditLog, IslamQuizAttempt,
+    CertificateReview, IslamAuditLog, IslamQuizAttempt, TajweedExam,
 )
 from . import canvas as canvas_lib
 
@@ -45,6 +45,10 @@ LEVEL_NAMES = {
     5: 'The Prophets',
     6: 'History & Civilization',
 }
+# The tajweed course gives the same kind of certificate as a level, signed by
+# the same two offices. It is stored as study level 7.
+TAJWEED_LEVEL = 7
+LEVEL_NAMES[TAJWEED_LEVEL] = 'Tajweed'
 
 ROLE_WAKEEL = 'wakeel'
 ROLE_SECRETARY_GENERAL = 'secretary_general'
@@ -1034,7 +1038,14 @@ def certificate_level(cert):
     return level
 
 
+def level_label(level):
+    """How a certificate's course is named inside a sentence."""
+    return 'Tajweed course' if int(level or 0) == TAJWEED_LEVEL else f'Level {level}'
+
+
 def level_title(level):
+    if int(level or 0) == TAJWEED_LEVEL:
+        return 'the Tajweed Course'
     name = LEVEL_NAMES.get(int(level or 0), '')
     return f'Level {level} · {name}' if name else f'Level {level}'
 
@@ -1152,6 +1163,8 @@ def invalidate_member(user):
 # Eligibility / requests
 # ---------------------------------------------------------------------------
 def has_passed_level(user, level):
+    if level == TAJWEED_LEVEL:
+        return TajweedExam.objects.filter(user=user, passed=True).exists()
     return IslamQuizAttempt.objects.filter(
         Q(quiz__title__icontains=f'Level {level} exam') |
         Q(quiz__module__slug=f'study-level-{level}',
@@ -1187,7 +1200,7 @@ def issue_level_certificate_pending(user, level, score=None):
     existing = find_level_certificate(user, level)
     if existing:
         return existing
-    number = f'NAMETS-L{level}-' + secrets.token_hex(4).upper()
+    number = f"NAMETS-{'TJ' if level == TAJWEED_LEVEL else f'L{level}'}-" + secrets.token_hex(4).upper()
     cert = Certificate.objects.create(
         user=user, kind=Certificate.KIND_PATH, number=number,
         status=Certificate.STATUS_PENDING, score=score,
@@ -1195,7 +1208,7 @@ def issue_level_certificate_pending(user, level, score=None):
         metadata={
             'study_level': level,
             'course_completion_only': True,
-            'label': f'Level {level} course completion',
+            'label': f'{level_label(level)} completion' if level == TAJWEED_LEVEL else f'Level {level} course completion',
             'level_name': LEVEL_NAMES.get(level, ''),
             'exam_passed': True,
         },
@@ -1210,13 +1223,13 @@ def request_certificate(user, level):
         level = int(level)
     except (TypeError, ValueError):
         raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
-    if level < 1 or level > 6:
+    if level < 1 or level > TAJWEED_LEVEL:
         raise CertificateError('Choose a valid Study Hub level.', 400, 'invalid_level')
     cert = find_level_certificate(user, level)
     if cert is None:
         if not has_passed_level(user, level):
             raise CertificateError(
-                f'Pass the Level {level} exam before requesting this certificate.',
+                f'Pass the {level_label(level)} exam before requesting this certificate.',
                 400, 'not_eligible')
         cert = issue_level_certificate_pending(user, level)
     if cert.status == Certificate.STATUS_APPROVED:
@@ -1248,7 +1261,7 @@ def _notify_reviewers(cert):
     name = learner_name(cert)
     level = certificate_level(cert)
     title = 'Certificate request awaiting sign-off'
-    message = (f'{name} requested their Level {level} Study Hub certificate '
+    message = (f'{name} requested their {level_label(level)} Study Hub certificate '
                f'({cert.number}). Approval from both the Wakeel and the '
                'Secretary General is required before it can be issued.')
     Notification.objects.bulk_create([
@@ -1272,7 +1285,7 @@ def _notify_reviewers_awarded(cert, actor):
     level = certificate_level(cert)
     by = (actor.get_full_name() or actor.email) if actor else 'the Islam Center office'
     title = 'Certificate awaiting sign-off'
-    message = (f'{by} added the Level {level} Study Hub certificate for {name} '
+    message = (f'{by} added the {level_label(level)} Study Hub certificate for {name} '
                f'({cert.number}) to the sign-off queue. Approval from both the '
                'Wakeel and the Secretary General is required before it can be issued.')
     Notification.objects.bulk_create([
@@ -1691,7 +1704,7 @@ def decide_certificate(cert, user, decision, role=None, note=''):
         audit(user, 'certificate_issue', 'Certificate', cert.pk,
               after={'number': cert.number, 'level': certificate_level(cert)})
         _notify_learner(cert, 'Certificate ready to download',
-                        f'Your Level {certificate_level(cert)} certificate {cert.number} '
+                        f'Your {level_label(certificate_level(cert))} certificate {cert.number} '
                         'has been signed by both offices and is ready to download and print.')
     else:
         cert.save(update_fields=['updated_at'])
@@ -1775,7 +1788,7 @@ def serialize_certificate(cert, *, admin=False, design=False,
                        'Award certificate' if cert.kind == Certificate.KIND_AWARD
                        else cert.get_kind_display()),
         'module': cert.module.title if cert.module_id else '',
-        'path': cert.path.title if cert.path_id else f'Level {level} · {LEVEL_NAMES.get(level, "")}'.strip(' ·') if level else '',
+        'path': cert.path.title if cert.path_id else level_title(level) if level else '',
         'metadata': cert.metadata or {},
         'issued_at': _dt(cert.issued_at),
         'requested_at': _dt(cert.requested_at),
@@ -1834,6 +1847,7 @@ def serialize_learner_certificates(user):
     done = passed_levels(user)
     for level in range(1, 7):
         passed[level] = level in done
+    passed[TAJWEED_LEVEL] = has_passed_level(user, TAJWEED_LEVEL)
     certs = list(
         Certificate.objects.filter(user=user)
         .select_related('user', 'user__department', 'module', 'path')
@@ -1846,12 +1860,14 @@ def serialize_learner_certificates(user):
         if lvl and lvl not in by_level:
             by_level[lvl] = cert
     levels = []
-    for level in range(1, 7):
+    for level in range(1, 8):
         cert = by_level.get(level)
+        if level == TAJWEED_LEVEL and not (cert or passed[level]):
+            continue
         levels.append({
             'level': level,
             'name': LEVEL_NAMES[level],
-            'title': f'Level {level} · {LEVEL_NAMES[level]}',
+            'title': 'Tajweed course' if level == TAJWEED_LEVEL else level_title(level),
             'exam_passed': passed[level],
             'certificate': serialize_certificate(cert) if cert else None,
             'can_request': bool(

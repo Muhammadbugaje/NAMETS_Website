@@ -250,7 +250,7 @@ export default function StudyHubCertificates() {
                         <Icon name={ready ? 'award' : 'graduation'} size={20} />
                       </span>
                       <div className="sh-cert-card-title">
-                        <strong>Level {lvl.level} · {lvl.name}</strong>
+                        <strong>{lvl.title}</strong>
                         <small>{cert ? cert.number : 'Study Hub Level Certificate'}</small>
                       </div>
                       {cert && (
@@ -288,7 +288,7 @@ export default function StudyHubCertificates() {
                         ) : canRequest ? (
                           <>
                             <p className="sh-cert-copy">
-                              You passed the Level {lvl.level} exam. Request your certificate to send it
+                              You passed the {lvl.level === 7 ? 'Tajweed course' : `Level ${lvl.level}`} exam. Request your certificate to send it
                               to the Wakeel and Secretary General for sign-off.
                             </p>
                             <div className="sh-cert-actions">
@@ -328,7 +328,7 @@ export default function StudyHubCertificates() {
                     ) : justPassed ? (
                       <>
                         <p className="sh-cert-copy">
-                          You passed the Level {lvl.level} exam. Request your certificate to send it
+                          You passed the {lvl.level === 7 ? 'Tajweed course' : `Level ${lvl.level}`} exam. Request your certificate to send it
                           to the Wakeel and Secretary General for sign-off.
                         </p>
                         <div className="sh-cert-actions">

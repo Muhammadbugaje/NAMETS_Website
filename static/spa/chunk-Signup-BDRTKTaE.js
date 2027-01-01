@@ -1,1 +1,0 @@
-import{j as r}from"./chunk-react-B13sg9g0.js";import{A as t}from"./chunk-app-CCZcpfbU.js";import{A as i}from"./chunk-AuthShell-C5vsxDKF.js";import"./chunk-supabase-me_urmBp.js";function s(){return r.jsx(i,{children:r.jsx(t,{initialMode:"signup",fullPage:!0})})}export{s as default};

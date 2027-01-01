@@ -92,6 +92,13 @@ window.NAMETS_TOURS = [
     { at: '/app/islam/quran/112', sel: ['main button::Learn', 'button::Learn', '.qc-expand'], title: 'Start from a surah', say: 'Open a short surah, such as Al-Ikhlas, and press Learn. Choose how many verses a day and your plan is made. On a phone, Learn is in the player settings.' },
     { at: '/app/islam/memorize/112', sel: ['.mem-act-recite', '.mem-card-actions', '.islam-app main', '.islam-app'], title: 'Listen, then recite', say: 'Play an ayah until you know it. Then press Recite and say it aloud. The words you get right light up. Your voice stays on your device.' }
   ] },
+  { id: 'tajweed', group: 'Islam Center', title: 'Learn tajweed from the first letter', sum: 'Short lessons, a weekly leaderboard and a certificate.', words: 'arabic alphabet letters pronunciation makharij rules xp streak leaderboard exam', on: ['/app/islam/tajweed', '/app/islam/leaderboard'], next: 'memorise', steps: [
+    { at: '/app/islam/tajweed', sel: ['.tj-hero .tj-btn'], title: 'Start or continue', say: 'This always opens your next lesson. Each one takes a few minutes: listen, tap, trace and say.' },
+    { at: '/app/islam/tajweed', sel: ['.tj-node.is-now > a', '.tj-node > a'], title: 'The path', say: 'Every flower is a lesson. It fills with gold as you finish, and three gold rings mean no mistakes.' },
+    { at: '/app/islam/tajweed', sel: ['.tj-panel-row a'], title: 'Already know this part?', say: 'Take the section test. If you pass, everything before it opens.' },
+    { at: '/app/islam/tajweed', sel: ['.tj-final'], title: 'Exam and certificate', say: 'When every unit test is passed, the exam opens. Score 80 percent and your certificate goes to be signed.' },
+    { at: '/app/islam/leaderboard', sel: ['.tj-hall'], title: 'Learner of the week', say: 'All Study Hub learning earns XP. Whoever earns the most by Sunday night is named here.' }
+  ] },
   { id: 'studyhub', group: 'Islam Center', title: 'Begin the Study Hub', sum: 'Find your level, read a lesson and earn a certificate.', words: 'lesson course level quiz certificate learn islam', on: ['/app/islam/studyhub', '/app/islam/learn*', '/app/islam/lesson*'], next: 'quran', steps: [
     { at: '/app/islam/studyhub', sel: ['.sh-hero-actions a'], title: 'Where should I start?', say: 'A few questions place you at the right level. New to Islam, or returning to the basics? Level 1 is for you.' },
     { at: '/app/islam/studyhub', sel: ['.sh-journey-rail', '.sh-level-actions'], title: 'The levels', say: 'The levels go from the foundations up. Finish one to be ready for the next.' },

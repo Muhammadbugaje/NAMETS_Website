@@ -12,6 +12,7 @@ import './studyHubBase.css'
 const TABS: { to: string; label: string; icon: string }[] = [
   { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
   { to: '/islam/quran', label: 'Quran', icon: 'book-open' },
+  { to: '/islam/tajweed', label: 'Tajweed', icon: 'mic' },
   { to: '/islam/hadith', label: 'Hadith', icon: 'scroll' },
   { to: '/islam/prophets', label: 'Prophets', icon: 'users' },
   { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
@@ -28,6 +29,8 @@ export default function IslamShell() {
   const isStudyHub = pathname.startsWith('/islam/studyhub')
   // The story reader is an immersive reading surface with its own top bar.
   const isStory = pathname.startsWith('/islam/prophets/')
+  // These pages open with their own banner.
+  const ownsHero = pathname.startsWith('/islam/tajweed') || pathname.startsWith('/islam/leaderboard')
   // Lessons are a focused reader; on phones their own hero replaces the banner.
   const isLesson = pathname.startsWith('/islam/lesson/')
   const trackRef = useRef<HTMLDivElement>(null)
@@ -109,7 +112,7 @@ export default function IslamShell() {
 
   return (
     <div className={`islam-app${isStudyHub ? ' is-studyhub' : ''}${isStory ? ' is-story' : ''}${isLesson ? ' is-lesson' : ''}`}>
-      <header className="islam-masthead">
+      {!ownsHero && <header className="islam-masthead">
         <div className="islam-masthead-pattern" aria-hidden="true" />
         <div className="islam-masthead-inner">
           <div className="islam-masthead-top">
@@ -138,7 +141,7 @@ export default function IslamShell() {
             <small>وَقُل رَّبِّ زِدْنِي عِلْمًا</small>
           </div>
         </div>
-      </header>
+      </header>}
 
       <nav className="islam-tabs" aria-label="Islam Center sections">
         <div className="islam-tabs-track" ref={trackRef}>

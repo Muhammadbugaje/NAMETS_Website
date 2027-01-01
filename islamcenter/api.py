@@ -1426,6 +1426,8 @@ def learn_path_detail(request, slug: str):
 # Personal learning: progress, streaks, XP and quizzes
 # ---------------------------------------------------------------------------
 def _award_xp(user, amount, reason, ref_type='', ref_id=''):
+    """Give XP once per (reason, ref). Returns the XP given, 0 on a repeat."""
+    given = 0
     from .models import DailyActivity, Streak, UserLevel, XPTransaction
     if amount and not (
         ref_type and ref_id and XPTransaction.objects.filter(
@@ -1438,6 +1440,7 @@ def _award_xp(user, amount, reason, ref_type='', ref_id=''):
         level.xp_total = max(0, level.xp_total + amount)
         level.level = max(1, 1 + level.xp_total // 500)
         level.save(update_fields=['xp_total', 'level', 'updated_at'])
+        given = amount
 
     today = timezone.localdate()
     streak, _ = Streak.objects.get_or_create(user=user)
@@ -1449,10 +1452,11 @@ def _award_xp(user, amount, reason, ref_type='', ref_id=''):
         streak.longest = max(streak.longest, streak.current)
         streak.last_active_date = today
         streak.save(update_fields=['current', 'longest', 'last_active_date', 'updated_at'])
-    if amount:
+    if given:
         daily, _ = DailyActivity.objects.get_or_create(user=user, date=today)
-        daily.xp += max(0, amount)
+        daily.xp += max(0, given)
         daily.save(update_fields=['xp'])
+    return given
 
 
 @router.get('/progress', auth=AUTH)
@@ -2388,3 +2392,11 @@ def memorize_validate(request):
         _award_xp(request.user, awarded, 'hifz_review', 'memorize_check',
                   f'{surah_number}:{ayah_number}')
     return {'passed': passed, 'score': score, 'xp_awarded': awarded}
+
+
+# ---------------------------------------------------------------------------
+# Tajweed course and the learners' leaderboard
+# ---------------------------------------------------------------------------
+from .tajweed.api import router as tajweed_router  # noqa: E402  (it needs AUTH from this file)
+
+router.add_router('/tajweed', tajweed_router)

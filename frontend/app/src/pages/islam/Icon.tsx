@@ -4,7 +4,7 @@ type IconName =
   | 'book-open' | 'scroll' | 'route' | 'users' | 'compass' | 'scale' | 'wave'
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
-  | 'chevron-down' | 'chevron-up' | 'chevron-left' | 'chevron-right' | 'sparkle' | 'award' | 'flame' | 'clock' | 'menu' | 'external'
+  | 'chevron-down' | 'chevron-up' | 'chevron-left' | 'chevron-right' | 'sparkle' | 'award' | 'flame' | 'clock' | 'lock' | 'mute' | 'menu' | 'external'
   | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave' | 'stop' | 'more'
 
 const paths: Record<IconName, JSX.Element> = {
@@ -38,6 +38,7 @@ const paths: Record<IconName, JSX.Element> = {
   sparkle: <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3Z" /><path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z" /></>,
   award: <><circle cx="12" cy="9" r="5" /><path d="m8.5 13.5-2 7 5.5-3 5.5 3-2-7" /></>,
   flame: <><path d="M12 22c4 0 7-2.7 7-6.5 0-3.2-2.2-5.4-4-7.5-.7-.8-1.4-1.7-2-2.5-.6.8-1.3 1.7-2 2.5-1.8 2.1-4 4.3-4 7.5C7 19.3 8 22 12 22Z" /><path d="M12 18c1.7 0 3-1.2 3-2.8 0-1.4-1-2.4-1.8-3.3-.4-.4-.8-.9-1.2-1.4-.4.5-.8 1-1.2 1.4C10 12.8 9 13.8 9 15.2 9 16.8 10.3 18 12 18Z" /></>,
+  lock: <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
   clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
   menu: <><path d="M4 7h16M4 12h16M4 17h16" /></>,
   external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>,
@@ -49,6 +50,7 @@ const paths: Record<IconName, JSX.Element> = {
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></>,
   sliders: <><path d="M5 7h9M18 7h1M5 17h3M12 17h7" /><circle cx="16" cy="7" r="2.4" /><circle cx="10" cy="17" r="2.4" /><path d="M5 12h14" /></>,
   volume: <><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" /><path d="M15.5 9.5a3.8 3.8 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" /></>,
+  mute: <><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></>,
   tree: <><path d="M12 21v-7" /><path d="M12 14C12 10 9 9 5.5 9c0 4 2.5 6 6.5 5ZM12 14c0-4 3-5 6.5-5 0 4-2.5 6-6.5 5ZM12 14c0-5 0-8 0-12 3 1.5 4.5 4 4.5 7" /><path d="M5 9c0-3 2-5 5.5-5" /></>,
   ark: <><path d="M4 16c2 0 3-1 4-2l1.5 2h5L16 14c1 1 2 2 4 2v2.5H4Z" /><path d="M6 14V9.5h12V14M12 9.5V6M9 6h6" /></>,
   cave: <><path d="M3 20c2-9 5-14 9-14s7 5 9 14" /><path d="M9.5 20c.5-5.5 1.3-8 2.5-8s2 2.5 2.5 8" /></>,

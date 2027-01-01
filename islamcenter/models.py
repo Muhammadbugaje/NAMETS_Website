@@ -721,6 +721,7 @@ class XPTransaction(models.Model):
     REASON_HIFZ_NEW = 'hifz_new'
     REASON_STREAK = 'streak'
     REASON_DAILY = 'daily'
+    REASON_TAJWEED = 'tajweed'
     REASON_CHOICES = [
         (REASON_UNIT, 'Unit completed'),
         (REASON_QUIZ, 'Quiz passed'),
@@ -730,6 +731,7 @@ class XPTransaction(models.Model):
         (REASON_HIFZ_NEW, 'New portion memorised'),
         (REASON_STREAK, 'Streak milestone'),
         (REASON_DAILY, 'Daily learning'),
+        (REASON_TAJWEED, 'Tajweed course'),
     ]
 
     user = models.ForeignKey(
@@ -743,7 +745,7 @@ class XPTransaction(models.Model):
 
     class Meta:
         ordering = ['-created_at']
-        indexes = [models.Index(fields=['user', '-created_at'])]
+        indexes = [models.Index(fields=['user', '-created_at']), models.Index(fields=['created_at'])]
 
     def __str__(self):
         return f'{self.user} {self.amount:+d} {self.reason}'
@@ -756,6 +758,7 @@ class UserLevel(models.Model):
     xp_total = models.PositiveIntegerField(default=0)
     level = models.PositiveSmallIntegerField(default=1)
     placement_level = models.PositiveSmallIntegerField(null=True, blank=True)
+    on_leaderboard = models.BooleanField(default=True, help_text='The learner agrees to be listed on the weekly leaderboard.')
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
@@ -1368,3 +1371,51 @@ class MemorizationAttempt(models.Model):
 
     def __str__(self):
         return f'{self.user} · {self.surah_number}:{self.ayah_number} · {self.score}'
+
+
+# ---------------------------------------------------------------------------
+# Tajweed course. The lessons themselves are in islamcenter/tajweed/.
+# ---------------------------------------------------------------------------
+class TajweedProgress(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tajweed_progress')
+    lesson = models.CharField(max_length=60, help_text='For example "raa/3", "raa/test" or "noon/jump".')
+    stars = models.PositiveSmallIntegerField(default=1)
+    times = models.PositiveIntegerField(default=1)
+    first_done = models.DateTimeField(auto_now_add=True)
+    last_done = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['user', 'lesson'], name='tajweed_one_row_per_lesson')]
+        verbose_name_plural = 'Tajweed progress'
+
+    def __str__(self):
+        return f'{self.user} {self.lesson} ({self.stars})'
+
+
+class TajweedMistake(models.Model):
+    """An exercise the learner got wrong and has not yet put right."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tajweed_mistakes')
+    lesson = models.CharField(max_length=60)
+    seed = models.PositiveSmallIntegerField(default=0)
+    index = models.PositiveSmallIntegerField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+        constraints = [models.UniqueConstraint(fields=['user', 'lesson', 'seed', 'index'], name='tajweed_mistake_once')]
+
+
+class TajweedExam(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tajweed_exams')
+    seed = models.PositiveIntegerField()
+    score = models.PositiveSmallIntegerField(null=True, blank=True)
+    total = models.PositiveSmallIntegerField(default=40)
+    passed = models.BooleanField(default=False)
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-started_at']
+
+    def __str__(self):
+        return f'{self.user} {self.score if self.score is not None else "-"}/{self.total}'

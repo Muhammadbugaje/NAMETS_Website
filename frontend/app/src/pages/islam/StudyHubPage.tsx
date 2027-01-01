@@ -7,6 +7,7 @@ import { useCachedData } from '../../lib/cache'
 import { apiIslam, ContinueLesson } from '../../lib/islam'
 import { useAuth } from '../../lib/auth'
 import Icon from './Icon'
+import { LearnerBand } from './tajweed/Board'
 import ListenButton from './ListenButton'
 import StudyHubCertificates from './StudyHubCertificates'
 import {
@@ -316,6 +317,8 @@ Every claim is labelled Qur'an, hadith or tradition.`
       </header>
 
       {user && cont.data?.continue && <ContinueCard data={cont.data.continue} />}
+
+      <LearnerBand />
 
       {/* ---------------------------------------------------------------- journey */}
       <section className="sh-journey" aria-label="The six levels">

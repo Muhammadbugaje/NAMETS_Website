@@ -296,6 +296,7 @@ const NAV: (NavGroup | NavLink)[] = [
       { label: 'Quran', to: '/islam/quran' },
       { label: 'Hadith', to: '/islam/hadith' },
       { label: 'Study Hub', to: '/islam/studyhub' },
+      { label: 'Tajweed course', to: '/islam/tajweed' },
       { label: 'Miracles', to: '/islam/miracles' },
       { label: 'Duas & Dhikr', to: '/islam/duas' },
       { label: 'Sirah & History', to: '/islam/sirah' },

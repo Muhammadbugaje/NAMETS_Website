@@ -1,5 +1,5 @@
 {
- "entry": "chunk-app-CCZcpfbU.js",
+ "entry": "chunk-app-CxEtZPyn.js",
  "css": [
   "assets/index-D5xGZ9k7.css"
  ],
@@ -11,20 +11,20 @@
   [
    "/dashboard",
    [
-    "chunk-Dashboard-B7fn3AIG.js",
+    "chunk-Dashboard-DuYb84ja.js",
     "assets/Dashboard-nItay6P7.css",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/guide",
    [
-    "chunk-Guide-C4h7M10k.js",
+    "chunk-Guide-Ds6efyCS.js",
     "assets/Guide-Box1-BAq.css",
     "assets/tutorialVideos-OeWMojUn.css",
     "chunk-PageHero-CyLUXCh9.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css",
     "chunk-proxy-DQmhK0zJ.js"
    ]
@@ -32,7 +32,7 @@
   [
    "/",
    [
-    "chunk-Home-A9M6OTBw.js",
+    "chunk-Home-D_fxl-lw.js",
     "assets/Home-_9cgMUoE.css",
     "chunk-PdfPreviewModal-DfYMvZoO.js",
     "chunk-CertificateCard-Bj8SpnCe.js"
@@ -41,21 +41,21 @@
   [
    "/login",
    [
-    "chunk-Login-CuQnWAj3.js",
+    "chunk-Login-C-QnqTin.js",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
   ],
   [
    "/courses",
    [
-    "chunk-Courses-ejaXHP-C.js",
+    "chunk-Courses-D_3OeT3f.js",
     "chunk-PageHero-CyLUXCh9.js"
    ]
   ],
   [
    "/academics",
    [
-    "chunk-Academics-DkyqX0yS.js",
+    "chunk-Academics-idqKKbz0.js",
     "assets/Academics-CdsU0R5U.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -63,7 +63,7 @@
   [
    "/academics/tutorials",
    [
-    "chunk-Tutorials-DLYx0kR6.js",
+    "chunk-Tutorials-c3WQMZjQ.js",
     "assets/Tutorials-DD6YNSEf.css",
     "chunk-PageHero-CyLUXCh9.js",
     "chunk-Timetable-CneeIVlC.js"
@@ -72,7 +72,7 @@
   [
    "/academics/islamiyya",
    [
-    "chunk-Islamiyya-CAp0bBcc.js",
+    "chunk-Islamiyya-Dzhw1OQ1.js",
     "chunk-PageHero-CyLUXCh9.js",
     "chunk-Timetable-CneeIVlC.js"
    ]
@@ -80,16 +80,16 @@
   [
    "/academics/cbt",
    [
-    "chunk-CBTHome-DjLyLBZa.js",
+    "chunk-CBTHome-lU-BLp3y.js",
     "chunk-PageHero-CyLUXCh9.js",
-    "chunk-CBTTest-ByOVOgop.js",
+    "chunk-CBTTest-BlKByfiK.js",
     "assets/CBTTest-C7H4NWII.css"
    ]
   ],
   [
    "/academics/library",
    [
-    "chunk-Library-DVvQKqiP.js",
+    "chunk-Library-BLU_VNJD.js",
     "assets/Library-vSWsy16X.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -97,21 +97,21 @@
   [
    "/academics/islamiyya/register",
    [
-    "chunk-IslamiyyaRegister-CMSW7wq6.js",
+    "chunk-IslamiyyaRegister-CdyN0I2B.js",
     "chunk-PageHero-CyLUXCh9.js"
    ]
   ],
   [
    "/academics/exams",
    [
-    "chunk-ExamPages-65MuP5d_.js",
+    "chunk-ExamPages-C32cxGEa.js",
     "chunk-PageHero-CyLUXCh9.js"
    ]
   ],
   [
    "/forgot-password",
    [
-    "chunk-AccountPages-C2vdpSJy.js",
+    "chunk-AccountPages-D6xbG5oO.js",
     "assets/AccountPages-CP1dwf4t.css",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
@@ -119,7 +119,7 @@
   [
    "/reset-password",
    [
-    "chunk-AccountPages-C2vdpSJy.js",
+    "chunk-AccountPages-D6xbG5oO.js",
     "assets/AccountPages-CP1dwf4t.css",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
@@ -127,7 +127,7 @@
   [
    "/unsubscribe",
    [
-    "chunk-AccountPages-C2vdpSJy.js",
+    "chunk-AccountPages-D6xbG5oO.js",
     "assets/AccountPages-CP1dwf4t.css",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
@@ -135,7 +135,7 @@
   [
    "/business/bookings",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -143,7 +143,7 @@
   [
    "/business/free-claims",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -151,7 +151,7 @@
   [
    "/business/forms",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -159,7 +159,7 @@
   [
    "/events",
    [
-    "chunk-Events-Tllqvgc-.js",
+    "chunk-Events-CwF35oDu.js",
     "assets/Events-C8BgcQc0.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -167,7 +167,7 @@
   [
    "/announcements",
    [
-    "chunk-Announcements-DcuGyQhL.js",
+    "chunk-Announcements-DOARfDfy.js",
     "assets/Announcements-DRQxBRpT.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -175,7 +175,7 @@
   [
    "/awards",
    [
-    "chunk-Awards-C3WkhnSd.js",
+    "chunk-Awards-CRJtqaQi.js",
     "assets/Awards-NnF8Nc42.css",
     "chunk-PdfPreviewModal-DfYMvZoO.js",
     "chunk-PageHero-CyLUXCh9.js",
@@ -199,9 +199,9 @@
   [
    "/profile",
    [
-    "chunk-Profile-CkOf6uqf.js",
+    "chunk-Profile-BtUBHeWf.js",
     "assets/Profile-BEPVn8jv.css",
-    "chunk-MemberShell-DM-3iPd4.js",
+    "chunk-MemberShell-BlJDh_qV.js",
     "chunk-PageHero-CyLUXCh9.js",
     "chunk-PdfPreviewModal-DfYMvZoO.js"
    ]
@@ -209,16 +209,16 @@
   [
    "/settings",
    [
-    "chunk-Settings-DKqQjDvR.js",
+    "chunk-Settings-BLKsKaC0.js",
     "assets/Settings-CUHHNgjl.css",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/contact",
    [
-    "chunk-Contact-nve6U-zE.js",
+    "chunk-Contact-BoEIfoEz.js",
     "assets/Contact-Bh-DDg6E.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -226,7 +226,7 @@
   [
    "/support",
    [
-    "chunk-Support-Di8zXgRF.js",
+    "chunk-Support-D2y5k6-r.js",
     "assets/Support-DzHXWlD-.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -234,47 +234,47 @@
   [
    "/admin/members",
    [
-    "chunk-AdminMembers-jMZsA5cf.js",
+    "chunk-AdminMembers-Gl0aNxyz.js",
     "assets/AdminMembers-QsYMxOnI.css",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/admin/tutorials",
    [
-    "chunk-AdminTutorials-6TPpQCZt.js",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-AdminTutorials-Dcm3k4h9.js",
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/admin/data",
    [
-    "chunk-AdminData-BBa6acXP.js",
+    "chunk-AdminData-vtOu8XxL.js",
     "assets/AdminData-BMAhT2K1.css",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/resources/submit",
    [
-    "chunk-SubmitResource-DaykcKIg.js",
+    "chunk-SubmitResource-CWFGHo5h.js",
     "chunk-PageHero-CyLUXCh9.js"
    ]
   ],
   [
    "/signup",
    [
-    "chunk-Signup-BDRTKTaE.js",
+    "chunk-Signup-DGGjgfyI.js",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
   ],
   [
    "/about",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -282,7 +282,7 @@
   [
    "/articles",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -290,7 +290,7 @@
   [
    "/developers",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -298,7 +298,7 @@
   [
    "/executives",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -306,7 +306,7 @@
   [
    "/gallery",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -314,7 +314,7 @@
   [
    "/lostfound",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -322,7 +322,7 @@
   [
    "/magazines",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -330,7 +330,7 @@
   [
    "/mosque",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -338,7 +338,7 @@
   [
    "/patrons",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -346,7 +346,7 @@
   [
    "/prayer-times",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -354,7 +354,7 @@
   [
    "/questions",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -362,7 +362,7 @@
   [
    "/ask",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -370,7 +370,7 @@
   [
    "/business",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -378,7 +378,7 @@
   [
    "/competition-results",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -386,7 +386,7 @@
   [
    "/donations",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -394,7 +394,7 @@
   [
    "/academics/islamiyya/status",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -402,7 +402,7 @@
   [
    "/resources",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -410,59 +410,59 @@
   [
    "/islam/*",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css"
    ]
   ],
   [
    "/islam",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-IslamHub-7wnAl1aA.js"
+    "chunk-IslamHub-ovqU9yip.js"
    ]
   ],
   [
    "/islam/quran",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Quran-Ctod_sfK.js",
+    "chunk-Quran-C9lw4UPY.js",
     "chunk-proxy-DQmhK0zJ.js"
    ]
   ],
   [
    "/islam/quran/history",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-QuranHistory-BJwPYipR.js"
+    "chunk-QuranHistory-3OIIDjGo.js"
    ]
   ],
   [
    "/islam/quran/science",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-QuranScience-Q-ly1YOH.js"
+    "chunk-QuranScience-DcRru3Ej.js"
    ]
   ],
   [
    "/islam/hadith",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Hadith-BTCm-fST.js",
+    "chunk-Hadith-C36iISUy.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-playback-Drixr8SE.js"
+    "chunk-playback-CJZA2WYw.js"
    ]
   ],
   [
    "/islam/prophets",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-ProphetLanding-CRYfq2ox.js",
+    "chunk-ProphetLanding-k5VoETvJ.js",
     "assets/ProphetLanding-DErQh_8f.css",
     "chunk-prophetsData-D8SA2w9B.js",
     "chunk-storyLoader-BI3XvV4K.js",
@@ -472,10 +472,10 @@
   [
    "/islam/sirah",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-SirahPage-1IXCSMTn.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-SirahPage-C4yo8Q5u.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-hadithAudio-BsMf2A75.js",
     "chunk-storyLoader-BI3XvV4K.js",
     "chunk-places-DTzmL81K.js"
@@ -484,22 +484,56 @@
   [
    "/islam/miracles",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Miracles-CIjrDlAM.js",
+    "chunk-Miracles-HjbnwdlC.js",
     "assets/Miracles-qkhJIB-N.css",
-    "chunk-QuranScience-Q-ly1YOH.js"
+    "chunk-QuranScience-DcRru3Ej.js"
+   ]
+  ],
+  [
+   "/islam/tajweed",
+   [
+    "chunk-IslamShell-CRsypwLS.js",
+    "assets/IslamShell-Bmet3AUt.css",
+    "chunk-TajweedHome-oMR-Xxwp.js",
+    "chunk-tajweed-CK4QVVIB.js",
+    "assets/tajweed-BGLuK7Fd.css",
+    "chunk-Board-o9PNac5Q.js"
+   ]
+  ],
+  [
+   "/islam/tajweed/:part/*",
+   [
+    "chunk-IslamShell-CRsypwLS.js",
+    "assets/IslamShell-Bmet3AUt.css",
+    "chunk-TajweedLesson-D7C5S_ZM.js",
+    "chunk-tajweed-CK4QVVIB.js",
+    "assets/tajweed-BGLuK7Fd.css"
+   ]
+  ],
+  [
+   "/islam/leaderboard",
+   [
+    "chunk-IslamShell-CRsypwLS.js",
+    "assets/IslamShell-Bmet3AUt.css",
+    "chunk-Board-o9PNac5Q.js",
+    "chunk-tajweed-CK4QVVIB.js",
+    "assets/tajweed-BGLuK7Fd.css"
    ]
   ],
   [
    "/islam/studyhub",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-StudyHubPage-BxrYeFDE.js",
-    "chunk-ListenButton-BS3sKpF1.js",
+    "chunk-StudyHubPage-Cs0vUZW_.js",
+    "chunk-Board-o9PNac5Q.js",
+    "chunk-tajweed-CK4QVVIB.js",
+    "assets/tajweed-BGLuK7Fd.css",
+    "chunk-ListenButton-DWQmZy8g.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-PdfPreviewModal-DfYMvZoO.js",
     "chunk-studyHubContent-I4MqEW6R.js",
     "chunk-proxy-DQmhK0zJ.js",
@@ -509,53 +543,53 @@
   [
    "/islam/duas",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Duas-C5-M0oWq.js",
+    "chunk-Duas-B2FCkftn.js",
     "assets/Duas-DBbt3cMu.css"
    ]
   ],
   [
    "/islam/learn",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Learn-Cs9eK-Cp.js",
+    "chunk-Learn-NixTi3-D.js",
     "chunk-Markdown-CkDajnWe.js",
-    "chunk-ListenButton-BS3sKpF1.js",
+    "chunk-ListenButton-DWQmZy8g.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-studyHubContent-I4MqEW6R.js",
     "chunk-proxy-DQmhK0zJ.js",
     "chunk-storyLoader-BI3XvV4K.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css"
    ]
   ],
   [
    "/islam/sources",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Sources-CaYpPgSP.js"
+    "chunk-Sources-CSX9G0nv.js"
    ]
   ],
   [
    "/tutor/cbt",
    [
-    "chunk-TutorCbt-Bd25XQde.js",
+    "chunk-TutorCbt-BxfgUqLm.js",
     "assets/TutorCbt-Bvwz_9Q5.css",
-    "chunk-DashboardShell-DJ7M2EZq.js",
-    "chunk-MemberShell-DM-3iPd4.js"
+    "chunk-DashboardShell-DZ-X5OeN.js",
+    "chunk-MemberShell-BlJDh_qV.js"
    ]
   ],
   [
    "/tutorial-videos",
    [
-    "chunk-TutorialVideos-DXqBmXSt.js",
+    "chunk-TutorialVideos-BVPXC07K.js",
     "assets/tutorialVideos-OeWMojUn.css",
     "chunk-PageHero-CyLUXCh9.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css",
     "chunk-proxy-DQmhK0zJ.js"
    ]
@@ -563,7 +597,7 @@
   [
    "/academics/courses/:slug",
    [
-    "chunk-CourseDetail-qg-dXAwy.js",
+    "chunk-CourseDetail-D9-hb_mk.js",
     "assets/CourseDetail-082VMlaM.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -571,15 +605,15 @@
   [
    "/academics/cbt/:courseId",
    [
-    "chunk-CBTTest-BXqnpKZl.js",
-    "chunk-CBTTest-ByOVOgop.js",
+    "chunk-CBTTest-7AaAMyCJ.js",
+    "chunk-CBTTest-BlKByfiK.js",
     "assets/CBTTest-C7H4NWII.css"
    ]
   ],
   [
    "/academics/courses/:slug/evaluate",
    [
-    "chunk-CoursePages-Wi_RDp-P.js",
+    "chunk-CoursePages-BZv93vHM.js",
     "assets/CoursePages-DyJovr_6.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -587,7 +621,7 @@
   [
    "/academics/courses/:slug/exams",
    [
-    "chunk-CoursePages-Wi_RDp-P.js",
+    "chunk-CoursePages-BZv93vHM.js",
     "assets/CoursePages-DyJovr_6.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -595,7 +629,7 @@
   [
    "/academics/courses/:slug/materials",
    [
-    "chunk-CoursePages-Wi_RDp-P.js",
+    "chunk-CoursePages-BZv93vHM.js",
     "assets/CoursePages-DyJovr_6.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -603,14 +637,14 @@
   [
    "/academics/exams/:id",
    [
-    "chunk-ExamPages-65MuP5d_.js",
+    "chunk-ExamPages-C32cxGEa.js",
     "chunk-PageHero-CyLUXCh9.js"
    ]
   ],
   [
    "/apply/:type",
    [
-    "chunk-Apply-B-5dMyHs.js",
+    "chunk-Apply-Ddk081jB.js",
     "assets/Apply-BzB3EhXF.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -618,7 +652,7 @@
   [
    "/academics/library/:id",
    [
-    "chunk-AccountPages-C2vdpSJy.js",
+    "chunk-AccountPages-D6xbG5oO.js",
     "assets/AccountPages-CP1dwf4t.css",
     "chunk-AuthShell-C5vsxDKF.js"
    ]
@@ -626,7 +660,7 @@
   [
    "/business/bookings/:id",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -634,7 +668,7 @@
   [
    "/business/forms/:id",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -642,7 +676,7 @@
   [
    "/business/shop/:id",
    [
-    "chunk-BusinessPages-B-oerFJY.js",
+    "chunk-BusinessPages-DmjRbq2N.js",
     "assets/BusinessPages-k78dXJkI.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -650,7 +684,7 @@
   [
    "/events/:slug",
    [
-    "chunk-EventDetail-C6Oh2Lxk.js",
+    "chunk-EventDetail-D2Lo0lk1.js",
     "assets/EventDetail-Bpmr3LuL.css",
     "chunk-ShareButton-CcK_UbRl.js"
    ]
@@ -658,14 +692,14 @@
   [
    "/announcements/:slug",
    [
-    "chunk-AnnouncementDetail-DuaGO1dV.js",
+    "chunk-AnnouncementDetail-9tGZAlt6.js",
     "chunk-ShareButton-CcK_UbRl.js"
    ]
   ],
   [
    "/articles/:slug",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -673,7 +707,7 @@
   [
    "/developers/:slug",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -681,7 +715,7 @@
   [
    "/executives/:slug",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -689,7 +723,7 @@
   [
    "/gallery/:id",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -697,7 +731,7 @@
   [
    "/patrons/:slug",
    [
-    "chunk-PublicPages-CgEr5sbM.js",
+    "chunk-PublicPages-BTxRFe3S.js",
     "assets/PublicPages-DXALA5XO.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -705,7 +739,7 @@
   [
    "/lostfound/:id",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -713,7 +747,7 @@
   [
    "/magazines/:slug",
    [
-    "chunk-MorePages-BOzYKOyo.js",
+    "chunk-MorePages-DOrvSvIE.js",
     "assets/MorePages-B5atvacV.css",
     "chunk-PageHero-CyLUXCh9.js"
    ]
@@ -721,36 +755,36 @@
   [
    "/islam/quran/:surah",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Quran-Ctod_sfK.js",
+    "chunk-Quran-C9lw4UPY.js",
     "chunk-proxy-DQmhK0zJ.js"
    ]
   ],
   [
    "/islam/hadith/:collection",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Hadith-BTCm-fST.js",
+    "chunk-Hadith-C36iISUy.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-playback-Drixr8SE.js"
+    "chunk-playback-CJZA2WYw.js"
    ]
   ],
   [
    "/islam/prophets/:slug",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-StoryReader-DweyrzZl.js",
+    "chunk-StoryReader-Dn0Yjb4_.js",
     "assets/StoryReader-CXX6Msti.css",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-playback-Drixr8SE.js",
+    "chunk-playback-CJZA2WYw.js",
     "chunk-support-DjI55nYU.js",
     "chunk-storyLoader-BI3XvV4K.js",
     "chunk-places-DTzmL81K.js",
     "chunk-prophetsData-D8SA2w9B.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-NarrationProgressRing-3p7uVmBP.js",
     "chunk-proxy-DQmhK0zJ.js"
    ]
@@ -758,47 +792,47 @@
   [
    "/islam/learn/:slug",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Learn-Cs9eK-Cp.js",
+    "chunk-Learn-NixTi3-D.js",
     "chunk-Markdown-CkDajnWe.js",
-    "chunk-ListenButton-BS3sKpF1.js",
+    "chunk-ListenButton-DWQmZy8g.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-studyHubContent-I4MqEW6R.js",
     "chunk-proxy-DQmhK0zJ.js",
     "chunk-storyLoader-BI3XvV4K.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css"
    ]
   ],
   [
    "/islam/memorize/:surah",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Memorize-C5GdiKvB.js"
+    "chunk-Memorize-CwAOEG3j.js"
    ]
   ],
   [
    "/islam/:moduleSlug",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-ModulePage-C6KkbtNt.js",
+    "chunk-ModulePage-2KAYYaYn.js",
     "chunk-Markdown-CkDajnWe.js",
-    "chunk-ListenButton-BS3sKpF1.js",
+    "chunk-ListenButton-DWQmZy8g.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-Narrator-DOESyfr4.js"
+    "chunk-Narrator-CfhEMWMS.js"
    ]
   ],
   [
    "/tutorial-videos/:slug",
    [
-    "chunk-TutorialVideos-DXqBmXSt.js",
+    "chunk-TutorialVideos-BVPXC07K.js",
     "assets/tutorialVideos-OeWMojUn.css",
     "chunk-PageHero-CyLUXCh9.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css",
     "chunk-proxy-DQmhK0zJ.js"
    ]
@@ -806,28 +840,28 @@
   [
    "/islam/hadith/:collection/:number",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-Hadith-BTCm-fST.js",
+    "chunk-Hadith-C36iISUy.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-playback-Drixr8SE.js"
+    "chunk-playback-CJZA2WYw.js"
    ]
   ],
   [
    "/islam/lesson/:moduleSlug/:unitSlug",
    [
-    "chunk-IslamShell-zQweM_Fb.js",
+    "chunk-IslamShell-CRsypwLS.js",
     "assets/IslamShell-Bmet3AUt.css",
-    "chunk-UnitPage-CWXFWCP8.js",
+    "chunk-UnitPage-CVojDdCj.js",
     "chunk-hadithAudio-BsMf2A75.js",
-    "chunk-playback-Drixr8SE.js",
-    "chunk-Narrator-DOESyfr4.js",
+    "chunk-playback-CJZA2WYw.js",
+    "chunk-Narrator-CfhEMWMS.js",
     "chunk-Markdown-CkDajnWe.js",
     "chunk-NarrationProgressRing-3p7uVmBP.js",
     "chunk-studyHubContent-I4MqEW6R.js",
     "chunk-proxy-DQmhK0zJ.js",
     "chunk-storyLoader-BI3XvV4K.js",
-    "chunk-VideoKit-DXqLQ_N_.js",
+    "chunk-VideoKit-CtfgXBLQ.js",
     "assets/VideoKit-DGPiKzYC.css"
    ]
   ]
@@ -867,82 +901,86 @@
   "assets/Tutorials-DD6YNSEf.css",
   "assets/VideoKit-DGPiKzYC.css",
   "assets/index-D5xGZ9k7.css",
+  "assets/tajweed-BGLuK7Fd.css",
   "assets/tutorialVideos-OeWMojUn.css",
-  "chunk-Academics-DkyqX0yS.js",
-  "chunk-AccountPages-C2vdpSJy.js",
-  "chunk-AdminData-BBa6acXP.js",
-  "chunk-AdminMembers-jMZsA5cf.js",
-  "chunk-AdminTutorials-6TPpQCZt.js",
-  "chunk-AnnouncementDetail-DuaGO1dV.js",
-  "chunk-Announcements-DcuGyQhL.js",
-  "chunk-Apply-B-5dMyHs.js",
+  "chunk-Academics-idqKKbz0.js",
+  "chunk-AccountPages-D6xbG5oO.js",
+  "chunk-AdminData-vtOu8XxL.js",
+  "chunk-AdminMembers-Gl0aNxyz.js",
+  "chunk-AdminTutorials-Dcm3k4h9.js",
+  "chunk-AnnouncementDetail-9tGZAlt6.js",
+  "chunk-Announcements-DOARfDfy.js",
+  "chunk-Apply-Ddk081jB.js",
   "chunk-AuthShell-C5vsxDKF.js",
-  "chunk-Awards-C3WkhnSd.js",
-  "chunk-BusinessPages-B-oerFJY.js",
-  "chunk-CBTHome-DjLyLBZa.js",
-  "chunk-CBTTest-BXqnpKZl.js",
-  "chunk-CBTTest-ByOVOgop.js",
+  "chunk-Awards-CRJtqaQi.js",
+  "chunk-Board-o9PNac5Q.js",
+  "chunk-BusinessPages-DmjRbq2N.js",
+  "chunk-CBTHome-lU-BLp3y.js",
+  "chunk-CBTTest-7AaAMyCJ.js",
+  "chunk-CBTTest-BlKByfiK.js",
   "chunk-CertificateCard-Bj8SpnCe.js",
-  "chunk-Contact-nve6U-zE.js",
-  "chunk-CourseDetail-qg-dXAwy.js",
-  "chunk-CoursePages-Wi_RDp-P.js",
-  "chunk-Courses-ejaXHP-C.js",
-  "chunk-Dashboard-B7fn3AIG.js",
-  "chunk-DashboardShell-DJ7M2EZq.js",
-  "chunk-Duas-C5-M0oWq.js",
-  "chunk-EventDetail-C6Oh2Lxk.js",
-  "chunk-Events-Tllqvgc-.js",
-  "chunk-ExamPages-65MuP5d_.js",
-  "chunk-Guide-C4h7M10k.js",
-  "chunk-Hadith-BTCm-fST.js",
-  "chunk-Home-A9M6OTBw.js",
-  "chunk-IslamHub-7wnAl1aA.js",
-  "chunk-IslamShell-zQweM_Fb.js",
-  "chunk-Islamiyya-CAp0bBcc.js",
-  "chunk-IslamiyyaRegister-CMSW7wq6.js",
-  "chunk-Learn-Cs9eK-Cp.js",
+  "chunk-Contact-BoEIfoEz.js",
+  "chunk-CourseDetail-D9-hb_mk.js",
+  "chunk-CoursePages-BZv93vHM.js",
+  "chunk-Courses-D_3OeT3f.js",
+  "chunk-Dashboard-DuYb84ja.js",
+  "chunk-DashboardShell-DZ-X5OeN.js",
+  "chunk-Duas-B2FCkftn.js",
+  "chunk-EventDetail-D2Lo0lk1.js",
+  "chunk-Events-CwF35oDu.js",
+  "chunk-ExamPages-C32cxGEa.js",
+  "chunk-Guide-Ds6efyCS.js",
+  "chunk-Hadith-C36iISUy.js",
+  "chunk-Home-D_fxl-lw.js",
+  "chunk-IslamHub-ovqU9yip.js",
+  "chunk-IslamShell-CRsypwLS.js",
+  "chunk-Islamiyya-Dzhw1OQ1.js",
+  "chunk-IslamiyyaRegister-CdyN0I2B.js",
+  "chunk-Learn-NixTi3-D.js",
   "chunk-LegalPages-B70yLuVf.js",
-  "chunk-Library-DVvQKqiP.js",
-  "chunk-ListenButton-BS3sKpF1.js",
-  "chunk-LoaderPreview-BXAOzOYH.js",
-  "chunk-Login-CuQnWAj3.js",
+  "chunk-Library-BLU_VNJD.js",
+  "chunk-ListenButton-DWQmZy8g.js",
+  "chunk-LoaderPreview-Td58HImr.js",
+  "chunk-Login-C-QnqTin.js",
   "chunk-Markdown-CkDajnWe.js",
-  "chunk-MemberShell-DM-3iPd4.js",
-  "chunk-Memorize-C5GdiKvB.js",
-  "chunk-Miracles-CIjrDlAM.js",
-  "chunk-ModulePage-C6KkbtNt.js",
-  "chunk-MorePages-BOzYKOyo.js",
+  "chunk-MemberShell-BlJDh_qV.js",
+  "chunk-Memorize-CwAOEG3j.js",
+  "chunk-Miracles-HjbnwdlC.js",
+  "chunk-ModulePage-2KAYYaYn.js",
+  "chunk-MorePages-DOrvSvIE.js",
   "chunk-NarrationProgressRing-3p7uVmBP.js",
-  "chunk-Narrator-DOESyfr4.js",
+  "chunk-Narrator-CfhEMWMS.js",
   "chunk-PageHero-CyLUXCh9.js",
   "chunk-PdfPreviewModal-DfYMvZoO.js",
-  "chunk-Profile-CkOf6uqf.js",
-  "chunk-ProphetLanding-CRYfq2ox.js",
-  "chunk-PublicPages-CgEr5sbM.js",
-  "chunk-Quran-Ctod_sfK.js",
-  "chunk-QuranHistory-BJwPYipR.js",
-  "chunk-QuranScience-Q-ly1YOH.js",
-  "chunk-Settings-DKqQjDvR.js",
+  "chunk-Profile-BtUBHeWf.js",
+  "chunk-ProphetLanding-k5VoETvJ.js",
+  "chunk-PublicPages-BTxRFe3S.js",
+  "chunk-Quran-C9lw4UPY.js",
+  "chunk-QuranHistory-3OIIDjGo.js",
+  "chunk-QuranScience-DcRru3Ej.js",
+  "chunk-Settings-BLKsKaC0.js",
   "chunk-ShareButton-CcK_UbRl.js",
-  "chunk-Signup-BDRTKTaE.js",
-  "chunk-SirahPage-1IXCSMTn.js",
-  "chunk-Sources-CaYpPgSP.js",
-  "chunk-Stage-DYQYBtJp.js",
-  "chunk-StoryReader-DweyrzZl.js",
-  "chunk-StudyHubPage-BxrYeFDE.js",
-  "chunk-SubmitResource-DaykcKIg.js",
-  "chunk-Support-Di8zXgRF.js",
+  "chunk-Signup-DGGjgfyI.js",
+  "chunk-SirahPage-C4yo8Q5u.js",
+  "chunk-Sources-CSX9G0nv.js",
+  "chunk-Stage-D600caZw.js",
+  "chunk-StoryReader-Dn0Yjb4_.js",
+  "chunk-StudyHubPage-Cs0vUZW_.js",
+  "chunk-SubmitResource-CWFGHo5h.js",
+  "chunk-Support-D2y5k6-r.js",
+  "chunk-TajweedHome-oMR-Xxwp.js",
+  "chunk-TajweedLesson-D7C5S_ZM.js",
   "chunk-Timetable-CneeIVlC.js",
-  "chunk-TutorCbt-Bd25XQde.js",
-  "chunk-TutorialVideos-DXqBmXSt.js",
-  "chunk-Tutorials-DLYx0kR6.js",
-  "chunk-UnitPage-CWXFWCP8.js",
-  "chunk-VideoKit-DXqLQ_N_.js",
-  "chunk-app-CCZcpfbU.js",
-  "chunk-engine-RutJtJ-V.js",
+  "chunk-TutorCbt-BxfgUqLm.js",
+  "chunk-TutorialVideos-BVPXC07K.js",
+  "chunk-Tutorials-c3WQMZjQ.js",
+  "chunk-UnitPage-CVojDdCj.js",
+  "chunk-VideoKit-CtfgXBLQ.js",
+  "chunk-app-CxEtZPyn.js",
+  "chunk-engine-BZtAH5pp.js",
   "chunk-hadithAudio-BsMf2A75.js",
   "chunk-places-DTzmL81K.js",
-  "chunk-playback-Drixr8SE.js",
+  "chunk-playback-CJZA2WYw.js",
   "chunk-prophetsData-D8SA2w9B.js",
   "chunk-proxy-DQmhK0zJ.js",
   "chunk-react-B13sg9g0.js",
@@ -950,6 +988,7 @@
   "chunk-studyHubContent-I4MqEW6R.js",
   "chunk-supabase-me_urmBp.js",
   "chunk-support-DjI55nYU.js",
-  "chunk-three-D7NxUtP0.js"
+  "chunk-tajweed-CK4QVVIB.js",
+  "chunk-three-BrbCQPDv.js"
  ]
 }

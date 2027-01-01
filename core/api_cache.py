@@ -68,6 +68,7 @@ ACTIVITY_MODELS = {
     'islamcenter.userlevel', 'islamcenter.userbadge', 'islamcenter.enrollment',
     'islamcenter.memorizationplan', 'islamcenter.memorizationattempt',
     'islamcenter.hifzportion', 'islamcenter.hifzreview', 'islamcenter.learningplan',
+    'islamcenter.tajweedprogress', 'islamcenter.tajweedmistake', 'islamcenter.tajweedexam',
     'islamcenter.islamauditlog', 'business.paymentattempt',
     'communications.subscriber', 'core.datajob', 'core.emaillog',
     'core.dailyemailcounter', 'academics.cbtattempt', 'academics.cbtliveattempt',
