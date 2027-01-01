@@ -1,18 +1,14 @@
-import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../audio.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets.dart';
-
-Future<Map<String, dynamic>>? _course;
-
-/// The whole course is inside the app, so the letters work without a connection.
-Future<Map<String, dynamic>> letterCourse() => _course ??= rootBundle.loadString('assets/letters.json').then((t) => jsonDecode(t) as Map<String, dynamic>);
+import '../core/audio.dart';
+import '../core/data.dart';
+import '../core/store.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
+import 'mouth.dart';
 
 const _wood = [Color(0xFFB98750), Color(0xFFD2A671), Color(0xFFCDA06A), Color(0xFFAB7A45)];
 const _marks = {'a': ('َ', 'Fatḥah'), 'i': ('ِ', 'Kasrah'), 'u': ('ُ', 'Ḍammah')};
@@ -60,49 +56,72 @@ class _LettersPageState extends State<LettersPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('The Arabic letters')),
-    body: FutureBuilder(
-      future: letterCourse(),
-      builder: (context, s) {
-        if (!s.hasData) return const Center(child: CircularProgressIndicator());
-        final letters = s.data!['letters'] as List;
-        return ListenableBuilder(
+  Widget build(BuildContext context) => Leaf(
+    title: 'The Arabic letters',
+    note: 'Twenty-eight letters and hamzah. Hear each one, see its shapes, and trace it with your finger.',
+    src: art('study-hub/ornament-arch'),
+    tint: Pigment.vermilion,
+    tall: 250,
+    path: '/islam/tajweed/letters',
+    build: (context, d) {
+      final letters = (d as Map).l('letters');
+      return [
+        ListenableBuilder(
           listenable: Listenable.merge([store, voice]),
           builder: (context, _) {
-            final known = store.known, next = letters.indexWhere((l) => !known.contains(l['t']));
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-              children: [
-                Text(known.isEmpty ? 'Tap a letter to hear it and learn it fully.' : '${known.length} of ${letters.length} marked as known.', style: context.type.bodyLarge),
-                const SizedBox(height: 14),
-                _Slate(letters: letters, known: known, onTap: (i) => _open(letters, i)),
-                const SizedBox(height: 20),
-                FilledButton(
-                  onPressed: () => _open(letters, next < 0 ? 0 : next),
-                  child: Text(
-                    next < 0
-                        ? 'Go over them again'
-                        : known.isEmpty
-                        ? 'Start with Alif'
-                        : 'Continue with ${letters[next]['name']}',
+            final known = store.list('letters'), next = letters.indexWhere((l) => !known.contains(l['t']));
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(known.isEmpty ? 'Tap a letter to hear it and learn it fully.' : '${known.length} of ${letters.length} marked as known.', style: context.type.bodyLarge),
+                  const SizedBox(height: 14),
+                  _Slate(letters: letters, known: known, onTap: (i) => _open(letters, i)),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    onPressed: () => _open(letters, next < 0 ? 0 : next),
+                    child: Text(
+                      next < 0
+                          ? 'Go over them again'
+                          : known.isEmpty
+                          ? 'Start with Alif'
+                          : 'Continue with ${letters[next]['name']}',
+                    ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(onPressed: () => _sayAll(letters), icon: Icon(_all ? Icons.stop_rounded : Icons.play_arrow_rounded), label: Text(_all ? 'Stop' : 'Hear them all')),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => QuizPage(letters: letters))),
-                  child: const Text('Test yourself'),
-                ),
-                const SizedBox(height: 20),
-                Text('Letter names and short sounds are a computer voice and work offline. The words are Shaykh al-Husary’s teaching recitation and need a connection.', style: context.type.bodySmall),
-              ],
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(onPressed: () => _sayAll(letters), icon: Icon(_all ? Icons.stop_rounded : Icons.play_arrow_rounded), label: Text(_all ? 'Stop' : 'Hear them all')),
+                  const SizedBox(height: 10),
+                  OutlinedButton(
+                    onPressed: () => context.open(QuizPage(letters: letters)),
+                    child: const Text('Test yourself'),
+                  ),
+                ],
+              ),
             );
           },
-        );
-      },
-    ),
+        ),
+        for (final g in d.l('groups').cast<Map>()) ...[
+          Heading(g.s('title'), note: g.s('about')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(
+              textDirection: TextDirection.rtl,
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final c in g.l('letters'))
+                  if (letters.where((l) => l['t'] == c).firstOrNull case final Map l)
+                    Hear(name: '${l['code']}-n', label: 'Hear ${l['name']}', text: '$c', size: 66, tint: Pigment.vermilion, play: () => voice.letter(l.s('code'), 'n')),
+              ],
+            ),
+          ),
+        ],
+        const Heading('Letters that share a habit'),
+        Group([for (final t in d.m('traits').values.cast<Map>()) Line(t.s('title'), tail: Flexible(child: Arabic(t.l('letters').join(' '), size: 20, height: 1.5)))]),
+        const Say('The letter names and short sounds are a computer voice. The words are Shaykh al-Husary’s teaching recitation. Everything here works offline.', pad: EdgeInsets.fromLTRB(20, 22, 20, 0)),
+      ];
+    },
   );
 }
 
@@ -230,8 +249,8 @@ class _LetterPagesState extends State<LetterPages> {
                 child: ListenableBuilder(
                   listenable: store,
                   builder: (context, _) {
-                    final c = widget.letters[_at]['t'] as String, yes = store.known.contains(c);
-                    void flip() => store.know(c);
+                    final c = widget.letters[_at]['t'] as String, yes = store.has('letters', c);
+                    void flip() => store.flip('letters', c);
                     return yes ? OutlinedButton.icon(onPressed: flip, icon: const Icon(Icons.check), label: const Text('I know this one')) : FilledButton(onPressed: flip, child: const Text('Mark as known'));
                   },
                 ),
@@ -271,9 +290,9 @@ class LetterView extends StatelessWidget {
           child: Column(
             children: [
               MediaQuery.withNoTextScaling(child: Arabic(t, size: 132, height: 1.55, color: context.ink.primary)),
-              Say(name: '$code-n', label: 'Hear ${l['name']}', size: 78, play: () => voice.letter(code, 'n')),
+              Hear(name: '$code-n', label: 'Hear ${l['name']}', size: 78, play: () => voice.letter(code, 'n')),
               const SizedBox(height: 12),
-              Text('${l['name']}', style: context.type.headlineMedium),
+              Text('${l['name']}', style: context.type.displaySmall),
               Arabic('${l['ar']}', size: 24, height: 1.5, color: context.ink.onSurfaceVariant),
             ],
           ),
@@ -289,7 +308,7 @@ class LetterView extends StatelessWidget {
                   Expanded(
                     child: Column(
                       children: [
-                        Say(name: '$code-$v', label: 'Hear ${l['name']} with ${_marks[v]!.$2}', text: voiced(t, v), size: 68, play: () => voice.letter(code, v)),
+                        Hear(name: '$code-$v', label: 'Hear ${l['name']} with ${_marks[v]!.$2}', text: voiced(t, v), size: 68, play: () => voice.letter(code, v)),
                         const SizedBox(height: 6),
                         Text(_marks[v]!.$2, maxLines: 1, softWrap: false, overflow: TextOverflow.fade, style: context.type.bodySmall),
                       ],
@@ -298,6 +317,10 @@ class LetterView extends StatelessWidget {
               ],
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: Mouth(zone: '${l['zone']}', label: 'Where ${l['name']} is made'),
+        ),
         const Heading('What it looks like'),
         _pad(Text('${l['shape']}', style: context.type.bodyLarge)),
         Padding(
@@ -320,13 +343,13 @@ class LetterView extends StatelessWidget {
         if (words.isNotEmpty) const Heading('Find it in the Qur’an'),
         for (final (w, note) in words)
           ListTile(
-            leading: w['c'] == null ? null : Say(name: 'w${(w['c'] as List).join('-')}', label: 'Hear the word', play: () => voice.word(w['c'])),
+            leading: w['c'] == null ? null : Hear(name: 'w${(w['c'] as List).join('-')}', label: 'Hear the word', play: () => voice.word(w['c'])),
             title: Arabic('${w['t']}', quran: true, size: 28, height: 1.7, mark: w['h'], align: TextAlign.left),
             subtitle: note.isEmpty ? null : Text(note),
           ),
         ListenableBuilder(
           listenable: voice,
-          builder: (_, _) => voice.failed ? _pad(Text('The sound did not play. Words need a connection.', style: context.type.bodyMedium?.copyWith(color: context.ink.error))) : const SizedBox.shrink(),
+          builder: (_, _) => voice.failed ? _pad(Text('The sound did not play. Tap it again.', style: context.type.bodyMedium?.copyWith(color: context.ink.error))) : const SizedBox.shrink(),
         ),
         if (mixed.isNotEmpty) ...[
           const Heading('Do not mix it up with'),
@@ -336,7 +359,13 @@ class LetterView extends StatelessWidget {
               runSpacing: 10,
               children: [
                 for (final x in [l, ...mixed])
-                  Say(name: '${x['code']}-${x['t'] == 'ا' ? 'n' : 'a'}', label: 'Hear ${x['name']}', text: x['t'] == 'ا' ? 'ا' : voiced(x['t'], 'a'), size: 64, play: () => voice.letter(x['code'], x['t'] == 'ا' ? 'n' : 'a')),
+                  Hear(
+                    name: '${x['code']}-${x['t'] == 'ا' ? 'n' : 'a'}',
+                    label: 'Hear ${x['name']}',
+                    text: x['t'] == 'ا' ? 'ا' : voiced(x['t'], 'a'),
+                    size: 64,
+                    play: () => voice.letter(x['code'], x['t'] == 'ا' ? 'n' : 'a'),
+                  ),
               ],
             ),
           ),
@@ -495,7 +524,7 @@ class _QuizPageState extends State<QuizPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('$_score out of 10', style: context.type.headlineMedium),
+                Text('$_score out of 10', style: context.type.displaySmall),
                 const SizedBox(height: 10),
                 Text(_score == 10 ? 'Every one of them right.' : 'Go over the ones you missed, then try again.', style: context.type.bodyLarge, textAlign: TextAlign.center),
                 const SizedBox(height: 24),
@@ -519,14 +548,16 @@ class _QuizPageState extends State<QuizPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          LinearProgressIndicator(value: _at / 10, minHeight: 7, borderRadius: BorderRadius.circular(7), color: gold, backgroundColor: context.ink.outlineVariant),
+          LinearProgressIndicator(value: _at / 10, minHeight: 7, borderRadius: BorderRadius.circular(7), color: Pigment.gold, backgroundColor: context.ink.outlineVariant),
           const SizedBox(height: 26),
           Text(q.hear ? 'Which letter do you hear?' : 'What is this letter called?', style: context.type.titleLarge, textAlign: TextAlign.center),
           const SizedBox(height: 18),
           SizedBox(
             height: 130,
             child: Center(
-              child: q.hear ? Say(name: '$code-a', label: 'Hear it again', size: 88, play: () => voice.letter(code, 'a')) : MediaQuery.withNoTextScaling(child: Arabic(q.answer['t'], size: 84, height: 1.5, color: context.ink.primary)),
+              child: q.hear
+                  ? Hear(name: '$code-a', label: 'Hear it again', size: 88, play: () => voice.letter(code, 'a'))
+                  : MediaQuery.withNoTextScaling(child: Arabic(q.answer['t'], size: 84, height: 1.5, color: context.ink.primary)),
             ),
           ),
           const SizedBox(height: 18),

@@ -1,7 +1,7 @@
 name: namets
-description: "NAMETS ABU Zaria: prayer times, the Qur'an, the Arabic letters and duas."
+description: "NAMETS ABU Zaria: the whole website as an app, with its lessons, books and recitations inside."
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.0.0+2
 
 environment:
   sdk: ^3.10.0
@@ -9,11 +9,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  file_picker: ^8.3.7
+  flutter_secure_storage: ^9.2.4
   http: ^1.5.0
   just_audio: ^0.9.46
   path_provider: ^2.1.0
+  record: ^6.2.1
+  share_plus: ^10.1.4
   shared_preferences: ^2.5.0
   url_launcher: ^6.3.0
+  webview_flutter: ^4.13.0
 
 dev_dependencies:
   flutter_test:
@@ -22,17 +27,46 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Everything under pack, site and audio is written by tool/pack.py and is not in git.
   assets:
-    - assets/letters.json
-    - assets/letters/
     - assets/images/
+    - assets/letters/
+    - assets/pack/
+    - assets/pack/api/
+    - assets/pack/content/
+    - assets/pack/files/
+    - assets/pack/hadith/
+    - assets/pack/img/
+    - assets/pack/prophets/
+    - assets/pack/quran/
+    - assets/pack/tajweed/
+    - assets/audio/quran/
+    - assets/audio/words/
+    - assets/site/
+    - assets/site/spa/
+    - assets/site/spa/art/
+    - assets/site/spa/art/photos/
+    - assets/site/spa/art/study-hub/
+    - assets/site/spa/assets/
+    - assets/site/spa/page/
+    - assets/site/spa/world/
+    - assets/site/spa/world/posters/
   fonts:
-    - family: Lora
+    - family: Inter
       fonts:
-        - asset: assets/fonts/Lora-SemiBold.ttf
+        - asset: assets/fonts/Inter-400.ttf
+        - asset: assets/fonts/Inter-500.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-600.ttf
           weight: 600
-        - asset: assets/fonts/Lora-Bold.ttf
+        - asset: assets/fonts/Inter-700.ttf
           weight: 700
+    - family: Merriweather
+      fonts:
+        - asset: assets/fonts/Merriweather-700.ttf
+          weight: 700
+        - asset: assets/fonts/Merriweather-900.ttf
+          weight: 900
     - family: Hafs
       fonts:
         - asset: assets/fonts/Hafs_20.ttf

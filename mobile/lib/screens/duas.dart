@@ -1,133 +1,173 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
-import '../api.dart';
-import '../store.dart';
-import '../theme.dart';
-import '../widgets.dart';
+import '../core/audio.dart';
+import '../core/data.dart';
+import '../core/store.dart';
+import '../ui/kit.dart';
+import '../ui/theme.dart';
 
-class DuasPage extends StatelessWidget {
+const _tint = Pigment.plum;
+
+class DuasPage extends StatefulWidget {
   const DuasPage({super.key});
-
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Duas')),
-    body: Load('/islam/duas/categories', (context, d) {
-      final all = (d['results'] as List).where((c) => (c['count'] as int? ?? 0) > 0).toList();
-      return ListView.separated(
-        itemCount: all.length,
-        separatorBuilder: (_, _) => const Divider(indent: 20),
-        itemBuilder: (context, i) => ListTile(
-          title: Text('${all[i]['title']}'),
-          subtitle: Text(all[i]['count'] == 1 ? '1 dua' : '${all[i]['count']} duas'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => DuaList(slug: '${all[i]['slug']}', title: '${all[i]['title']}', count: all[i]['count']),
-            ),
-          ),
-        ),
-      );
-    }),
-  );
+  State<DuasPage> createState() => _DuasPageState();
 }
 
-class DuaList extends StatefulWidget {
-  const DuaList({super.key, required this.slug, required this.title, required this.count});
-  final String slug, title;
-  final int count;
+class _DuasPageState extends State<DuasPage> {
+  String _words = '';
+  List<Map> _all = const [];
 
   @override
-  State<DuaList> createState() => _DuaListState();
-}
-
-class _DuaListState extends State<DuaList> {
-  final List _more = [];
-  bool _busy = false;
-
-  String _path(int from) => '/islam/duas?category=${Uri.encodeQueryComponent(widget.slug)}&limit=50&offset=$from';
-
-  Future<void> _next(int from) async {
-    if (_busy) return;
-    _busy = true;
-    try {
-      final d = await api.fresh(_path(from)).onError((_, _) async => await api.saved(_path(from)) ?? {'results': const []});
-      if (mounted && (d['results'] as List).isNotEmpty) setState(() => _more.addAll(d['results']));
-    } finally {
-      _busy = false;
-    }
+  void initState() {
+    super.initState();
+    Pack.find('duas').then((d) => mounted ? setState(() => _all = rows(d)) : null);
   }
 
+  static IconData _icon(String s) => switch (s) {
+    _ when s.contains('morning') => Icons.wb_sunny_outlined,
+    _ when s.contains('sleep') || s.contains('night') => Icons.bedtime_outlined,
+    _ when s.contains('travel') => Icons.directions_bus_outlined,
+    _ when s.contains('food') || s.contains('eat') => Icons.restaurant_rounded,
+    _ when s.contains('prayer') || s.contains('salah') || s.contains('mosque') => Icons.mosque_outlined,
+    _ when s.contains('hajj') || s.contains('umrah') => Icons.explore_outlined,
+    _ when s.contains('sick') || s.contains('ill') || s.contains('heal') => Icons.healing_outlined,
+    _ when s.contains('rain') || s.contains('weather') => Icons.water_drop_outlined,
+    _ when s.contains('quran') => Icons.menu_book_outlined,
+    _ when s.contains('family') || s.contains('marri') || s.contains('parent') => Icons.family_restroom_rounded,
+    _ when s.contains('home') || s.contains('house') => Icons.home_outlined,
+    _ when s.contains('forgive') || s.contains('repent') => Icons.favorite_border_rounded,
+    _ => Icons.front_hand_outlined,
+  };
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(widget.title)),
-    body: Load(_path(0), (context, d) {
-      final seen = <Object?>{},
-          all = [
-            for (final x in [...d['results'] as List, ..._more])
-              if (seen.add(x['id'])) x,
-          ],
-          total = d['count'] as int;
-      return ListenableBuilder(
-        listenable: store,
-        builder: (context, _) => ListView.separated(
-          padding: const EdgeInsets.only(bottom: 32),
-          itemCount: all.length + (all.length < total ? 1 : 0),
-          separatorBuilder: (_, _) => const Divider(indent: 20, endIndent: 20),
-          itemBuilder: (context, i) => i == all.length
-              ? Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: OutlinedButton(onPressed: () => _next(all.length), child: Text('Show more (${total - all.length} left)')),
-                )
-              : DuaView(all[i]),
-        ),
-      );
-    }),
+  Widget build(BuildContext context) => Leaf(
+    title: 'Duas',
+    note: 'Supplications for waking, eating, travelling, worrying and giving thanks',
+    src: art('photos/sunrise'),
+    tint: _tint,
+    path: '/islam/duas/categories',
+    build: (context, d) {
+      final q = _words.toLowerCase();
+      final found = q.length < 2 ? const <Map>[] : _all.where((x) => '${x['title']} ${x['translation']} ${x['transliteration']}'.toLowerCase().contains(q)).toList();
+      final cats = rows(d).where((c) => c.i('count') > 0).toList();
+      return [
+        Find('Search all ${_all.length} duas', (v) => setState(() => _words = v)),
+        if (q.length >= 2) ...[
+          if (found.isEmpty) const Empty('No dua has those words.', icon: Icons.search_off_rounded),
+          Many(found.length, (context, i) => DuaCard(found[i])),
+        ] else ...[
+          ListenableBuilder(
+            listenable: store,
+            builder: (context, _) => store.list('duas').isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(bottom: 14),
+                    child: Group([
+                      Line(
+                        'Duas you kept',
+                        note: count(store.list('duas').length, 'dua'),
+                        icon: Icons.favorite_rounded,
+                        tint: Pigment.vermilion,
+                        onTap: () => context.open(DuaList('Duas you kept', (x) => store.has('duas', x['id']))),
+                      ),
+                    ]),
+                  ),
+          ),
+          Group([
+            for (final c in cats)
+              Line(c.s('title'), note: count(c.i('count'), 'dua'), icon: _icon(c.s('slug').toLowerCase()), tint: _tint, onTap: () => context.open(DuaList(c.s('title'), (x) => x['category'] == c['slug']))),
+          ]),
+        ],
+      ];
+    },
   );
 }
 
-class DuaView extends StatelessWidget {
-  const DuaView(this.d, {super.key});
-  final dynamic d;
+class DuaList extends StatelessWidget {
+  const DuaList(this.title, this.pick, {super.key});
+  final String title;
+  final bool Function(Map) pick;
+  @override
+  Widget build(BuildContext context) => Leaf(
+    title: title,
+    tint: _tint,
+    src: art('photos/sunrise'),
+    tall: 210,
+    pack: 'duas',
+    build: (context, d) {
+      final all = rows(d).where(pick).toList();
+      return [const SizedBox(height: 14), if (all.isEmpty) const Empty('Nothing here yet.'), Many(all.length, (context, i) => DuaCard(all[i]))];
+    },
+  );
+}
 
+class DuaCard extends StatefulWidget {
+  const DuaCard(this.d, {super.key});
+  final Map d;
+  @override
+  State<DuaCard> createState() => _DuaCardState();
+}
+
+class _DuaCardState extends State<DuaCard> {
+  int _said = 0;
   @override
   Widget build(BuildContext context) {
-    String part(String k) => '${d[k] ?? ''}'.trim();
-    final kept = store.kept.contains('${d['id']}');
+    final d = widget.d, name = 'dua${d['id']}';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(part('title'), style: context.type.titleMedium),
-          const SizedBox(height: 8),
-          Arabic(part('arabic'), size: 27 * store.arabic, height: 2),
-          if (part('transliteration').isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(part('transliteration'), style: context.type.bodyMedium),
-            ),
-          if (part('translation').isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(part('translation'), style: context.type.bodyLarge),
-            ),
-          Row(
-            children: [
-              Expanded(child: Text(part('reference').isEmpty ? 'No source recorded yet' : part('reference'), style: context.type.bodySmall)),
-              IconButton(
-                tooltip: 'Copy',
-                icon: const Icon(Icons.copy_rounded, size: 20),
-                onPressed: () {
-                  Clipboard.setData(ClipboardData(text: [part('arabic'), part('translation'), part('reference')].where((x) => x.isNotEmpty).join('\n\n')));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
-                },
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Panel(
+        padding: const EdgeInsets.fromLTRB(18, 18, 18, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(d.s('title'), style: context.type.titleLarge),
+            const SizedBox(height: 10),
+            Arabic(d.s('arabic'), size: 26),
+            if (d.s('transliteration').isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Text(
+                d.s('transliteration'),
+                style: context.type.bodyMedium!.copyWith(fontStyle: FontStyle.italic, color: context.ink.onSurfaceVariant),
               ),
-              IconButton(tooltip: kept ? 'Remove the mark' : 'Mark this dua', isSelected: kept, icon: const Icon(Icons.bookmark_border_rounded), selectedIcon: const Icon(Icons.bookmark_rounded), onPressed: () => store.keep(d['id'])),
             ],
-          ),
-        ],
+            const SizedBox(height: 10),
+            Text(d.s('translation'), style: context.type.bodyLarge),
+            if (d.s('reference').isNotEmpty) ...[const SizedBox(height: 8), Text(d.s('reference'), style: context.type.bodySmall)],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Hear(name: name, label: 'Hear it read', size: 44, tint: _tint, play: () => voice.on == name ? voice.hush() : voice.read(name, [('ar', d.s('arabic'))])),
+                const SizedBox(width: 8),
+                Tooltip(
+                  message: 'Count each time you say it',
+                  child: TextButton(
+                    onPressed: () {
+                      HapticFeedback.lightImpact();
+                      setState(() => _said++);
+                    },
+                    child: Text(_said == 0 ? 'Count' : '$_said'),
+                  ),
+                ),
+                const Spacer(),
+                ListenableBuilder(
+                  listenable: store,
+                  builder: (context, _) {
+                    final kept = store.has('duas', d['id']);
+                    return IconButton(
+                      tooltip: kept ? 'Kept. Tap to remove' : 'Keep this dua',
+                      onPressed: () => store.flip('duas', d['id']),
+                      icon: Icon(kept ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: kept ? context.ink.error : null),
+                    );
+                  },
+                ),
+                IconButton(tooltip: 'Share', onPressed: () => Share.share('${d['title']}\n\n${d['arabic']}\n\n${d['translation']}\n\n${d['reference']}'), icon: const Icon(Icons.ios_share_rounded)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

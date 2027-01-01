@@ -46,7 +46,10 @@ function Card({ p, onVisit }: { p: Prophet; onVisit: (slug: string) => void }) {
 }
 
 export function ProphetsIndex() {
-  const [stage, setStage] = useState<{ slug: string | null } | null>(null)
+  // `?world=` opens the 3D world straight away. The phone app uses it.
+  const [asked] = useState(() => new URLSearchParams(location.search).get('world'))
+  const [stage, setStage] = useState<{ slug: string | null } | null>(
+    asked === null ? null : { slug: BY_SLUG[asked] ? asked : null })
   const [last] = useState(latestProgress)
   const reading = last && storyMeta(last.slug)
 
@@ -75,7 +78,10 @@ export function ProphetsIndex() {
         </section>
       ))}
 
-      {stage && <Suspense fallback={null}><Stage initialSlug={stage.slug} onClose={() => setStage(null)} /></Suspense>}
+      {stage && <Suspense fallback={null}><Stage initialSlug={stage.slug} onClose={() => {
+        setStage(null)
+        if (asked !== null) (window as { NametsApp?: { postMessage: (m: string) => void } }).NametsApp?.postMessage('close')
+      }} /></Suspense>}
     </div>
   )
 }
