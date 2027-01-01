@@ -393,6 +393,9 @@ async function contentCache(request, url, env, ctx) {
  */
 const EDGE_FRESH_S = 60;
 const EDGE_STALE_S = 600;
+// Quran, hadith, duas and lessons hardly change: always answer at once.
+const LIBRARY_STALE_S = 24 * 3600;
+const staleLimit = (url) => (url.pathname.startsWith('/api/v1/islam/') ? LIBRARY_STALE_S : EDGE_STALE_S);
 const STORED_AT = 'x-namets-stored-at';
 
 function mayBeShared(request, url) {
@@ -432,7 +435,7 @@ async function sharedAtEdge(request, url, ctx) {
     headers.delete('set-cookie');
     headers.set(STORED_AT, String(Date.now()));
     const stored = new Headers(headers);
-    stored.set('cache-control', `public, max-age=${EDGE_STALE_S}`);
+    stored.set('cache-control', `public, max-age=${staleLimit(url)}`);
     stored.set('x-namets-browser-cache', headers.get('cache-control') || 'no-cache');
     const [toVisitor, toEdge] = response.body.tee();
     ctx.waitUntil(cache.put(key, new Response(toEdge, { status: 200, headers: stored })));
@@ -443,7 +446,7 @@ async function sharedAtEdge(request, url, ctx) {
 
   const hit = await cache.match(key).catch(() => undefined);
   const age = hit ? (Date.now() - Number(hit.headers.get(STORED_AT) || 0)) / 1000 : Infinity;
-  if (!hit || age > EDGE_STALE_S) return fetchAndStore(request);
+  if (!hit || age > staleLimit(url)) return fetchAndStore(request);
 
   if (age > EDGE_FRESH_S) {
     // Ask without the visitor's cookies: this copy is for everyone.

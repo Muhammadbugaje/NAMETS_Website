@@ -1313,6 +1313,7 @@ def duas(request, category: str = '', q: str = '', limit: int = 50, offset: int 
         qs = qs.filter(title_q)
     total = qs.count()
     limit = max(1, min(limit, 200))
+    offset = max(0, offset)
     return {
         'count': total,
         'results': [_dua(d) for d in qs[offset:offset + limit]],

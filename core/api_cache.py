@@ -12,6 +12,10 @@ Freshness: saving or deleting any content row starts a new "generation", which
 retires every stored answer at once. ``FRESH_SECONDS`` covers changes that
 send no signal (bulk updates, the clock). When an entry ages out, one request
 rebuilds it while the others keep getting the previous copy.
+
+The Islam Center (Quran, hadith, duas, lessons) has its own generation. Its
+text does not change, so an answer is rebuilt once a day, or as soon as someone
+edits Islam Center content. Edits elsewhere on the site leave it alone.
 """
 import re
 import time
@@ -22,6 +26,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse, HttpResponseNotModified
 from django.middleware.csrf import _get_new_csrf_string
+from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 
 PREFIX = '/api/v1'
@@ -30,6 +35,10 @@ GENERATION_KEY = 'api-cache:generation'
 FRESH_SECONDS = 120
 KEEP_SECONDS = 6 * 3600
 MAX_BYTES = 2 * 1024 * 1024
+LIBRARY_PREFIX = PREFIX + '/islam/'
+LIBRARY_GENERATION_KEY = 'api-cache:library-generation'
+LIBRARY_KEEP_SECONDS = 3 * 24 * 3600
+LIBRARY_MAX_BYTES = 8 * 1024 * 1024
 KEPT_HEADERS = (
     'Content-Type', 'Content-Encoding', 'Cache-Control', 'Vary', 'Permissions-Policy',
     'Content-Security-Policy', 'Content-Security-Policy-Report-Only',
@@ -97,18 +106,31 @@ def _storable(request):
     return is_shared(request) and not request.GET.get('q') and len(request.GET.urlencode()) < 200
 
 
-def generation():
-    return cache.get(GENERATION_KEY) or 0
+def generation(library=False):
+    return cache.get(LIBRARY_GENERATION_KEY if library else GENERATION_KEY) or 0
 
 
 def start_new_generation(**_kwargs):
     cache.set(GENERATION_KEY, time.time_ns(), None)
 
 
+def start_new_library_generation(**_kwargs):
+    """Retire every stored Islam Center answer."""
+    cache.set(LIBRARY_GENERATION_KEY, time.time_ns(), None)
+
+
+def on_m2m_change(sender, **_kwargs):
+    start_new_generation()
+    if sender._meta.app_label == 'islamcenter':
+        start_new_library_generation()
+
+
 def on_model_change(sender, **_kwargs):
     label = sender._meta.label_lower
     if sender._meta.app_label not in ACTIVITY_APPS and label not in ACTIVITY_MODELS:
         start_new_generation()
+        if sender._meta.app_label == 'islamcenter':
+            start_new_library_generation()
 
 
 class PublicApiCacheMiddleware:
@@ -123,26 +145,29 @@ class PublicApiCacheMiddleware:
         gz = 'gzip' in request.headers.get('Accept-Encoding', '')
         query = '&'.join(f'{k}={v}' for k in sorted(request.GET) for v in request.GET.getlist(k))
         digest = blake2b(f'{request.path}?{query}|{gz}'.encode(), digest_size=16).hexdigest()
-        now, current = time.time(), generation()
+        library = request.path.startswith(LIBRARY_PREFIX)
+        now, current = time.time(), generation(library)
+        today = timezone.localdate().isoformat()
         key = f'api-cache:{digest}'
         entry = cache.get(key)
         if entry and entry['generation'] == current:
-            fresh = now - entry['stored'] < FRESH_SECONDS
+            fresh = (entry.get('day') == today if library
+                     else now - entry['stored'] < FRESH_SECONDS)
             # Only the request that wins the lock rebuilds; the rest go on.
             if fresh or not cache.add(f'{key}:rebuild', 1, 30):
                 return self._serve(request, entry)
 
         response = self.get_response(request)
         if response.status_code == 200 and not response.streaming \
-                and len(response.content) <= MAX_BYTES \
+                and len(response.content) <= (LIBRARY_MAX_BYTES if library else MAX_BYTES) \
                 and 'public' in response.get('Cache-Control', ''):
             entry = {
-                'generation': current, 'stored': now, 'body': response.content,
+                'generation': current, 'stored': now, 'day': today, 'body': response.content,
                 'etag': f'W/"{blake2b(response.content if not gz else self._plain(response), digest_size=12).hexdigest()}"',
                 'headers': {h: response[h] for h in KEPT_HEADERS if response.has_header(h)},
             }
             entry['headers']['Vary'] = 'Accept-Encoding'
-            cache.set(key, entry, KEEP_SECONDS)
+            cache.set(key, entry, LIBRARY_KEEP_SECONDS if library else KEEP_SECONDS)
             cache.delete(f'{key}:rebuild')
             return self._serve(request, entry, 'MISS')
         return response

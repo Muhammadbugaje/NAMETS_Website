@@ -126,6 +126,9 @@ def _refresh_home_after_migrate(sender, **kwargs):
     """
     if getattr(sender, 'label', '') != 'core':
         return
+    from core.api_cache import start_new_generation, start_new_library_generation
+    start_new_generation()
+    start_new_library_generation()
     try:
         from core.supabase_cache import refresh_key
         refresh_key('home', '/api/v1/home')
@@ -140,10 +143,10 @@ def connect_cache_signals():
         dispatch_uid='namets-cache-refresh-home-post-migrate',
         weak=False,
     )
-    from core.api_cache import on_model_change, start_new_generation
+    from core.api_cache import on_m2m_change, on_model_change
     post_save.connect(on_model_change, dispatch_uid='namets-api-cache-save')
     post_delete.connect(on_model_change, dispatch_uid='namets-api-cache-delete')
-    m2m_changed.connect(start_new_generation, dispatch_uid='namets-api-cache-m2m')
+    m2m_changed.connect(on_m2m_change, dispatch_uid='namets-api-cache-m2m')
     wanted = set(MODEL_KEYS)
     for model in apps.get_models():
         label = f'{model._meta.app_label}.{model._meta.model_name}'

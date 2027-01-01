@@ -538,7 +538,7 @@ export const apiIslam = {
   hadith: (slug: string, number: number) => get<Hadith>(`/islam/hadith/collections/${slug}/${number}`),
   dailyHadith: () => get<Hadith>('/islam/hadith/daily'),
   duaCategories: () => get<{ results: DuaCategory[] }>('/islam/duas/categories'),
-  duas: (category = '', q = '') => get<{ count: number; results: Dua[] }>(`/islam/duas?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}`),
+  duas: (category = '', q = '', offset = 0) => get<{ count: number; results: Dua[] }>(`/islam/duas?category=${encodeURIComponent(category)}&q=${encodeURIComponent(q)}&limit=30&offset=${offset}`),
   hub: () => get<{ levels: HubLevel[] }>('/islam/learn/hub'),
   paths: () => get<{ results: LearningPath[] }>('/islam/learn/paths'),
   path: (slug: string) => get<LearningPath>(`/islam/learn/paths/${slug}`),

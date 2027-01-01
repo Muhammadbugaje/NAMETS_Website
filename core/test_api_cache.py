@@ -1,4 +1,5 @@
 """The shared API cache: fast for everyone, never leaking, never stuck."""
+from datetime import timedelta
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -8,7 +9,9 @@ from django.test import Client, TestCase
 from business.models import ShopItem
 from core import api_cache
 from core.supabase_auth import issue_django_token
-from islamcenter.models import QuranAyah, QuranEdition, QuranSurah, QuranTranslation
+from islamcenter.models import (
+    DuaCategory, QuranAyah, QuranEdition, QuranSurah, QuranTranslation, Streak,
+)
 
 SHOP = '/api/v1/business'
 
@@ -72,6 +75,30 @@ class ApiCacheTests(TestCase):
             'lookup_type': 'code', 'code': 'X', 'email': 'a@example.org',
             'csrfmiddlewaretoken': token})
         self.assertEqual(r.status_code, 200)
+
+    def test_islam_center_is_rebuilt_once_a_day_or_after_an_edit(self):
+        category = DuaCategory.objects.create(slug='night', title='Night')
+        path = '/api/v1/islam/duas/categories'
+        self.assertEqual(self.client.get(path)['X-Namets-Api-Cache'], 'MISS')
+        # Edits elsewhere, and the clock within the day, do not touch it.
+        self.item.save()
+        later = api_cache.time.time() + api_cache.FRESH_SECONDS * 20
+        with mock.patch('core.api_cache.time.time', return_value=later), self.assertNumQueries(0):
+            self.assertEqual(Client().get(path)['X-Namets-Api-Cache'], 'HIT')
+        tomorrow = api_cache.timezone.localdate() + timedelta(days=1)
+        with mock.patch('core.api_cache.timezone.localdate', return_value=tomorrow):
+            self.assertEqual(Client().get(path)['X-Namets-Api-Cache'], 'MISS')
+            self.assertEqual(Client().get(path)['X-Namets-Api-Cache'], 'HIT')
+            category.title = 'Night duas'
+            category.save()
+            self.assertContains(Client().get(path), 'Night duas')
+
+    def test_learning_activity_leaves_the_islam_center_cached(self):
+        path = '/api/v1/islam/duas/categories'
+        self.client.get(path)
+        user = get_user_model().objects.create_user(email='learner@example.org', password='x')
+        Streak.objects.create(user=user)
+        self.assertEqual(Client().get(path)['X-Namets-Api-Cache'], 'HIT')
 
     def test_personal_answers_are_never_shared_or_public(self):
         user = get_user_model().objects.create_superuser(email='s@example.org', password='x')
