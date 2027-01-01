@@ -1,0 +1,16 @@
+/* Cards that can be pushed to the side of the screen, and the tab that brings them back. */
+.tuck-tab { position: fixed; z-index: 10020; display: flex; align-items: center; gap: 5px; height: 60px; padding: 0 11px; border: 1px solid rgba(242, 195, 103, .55); background: #14281f; color: #f6ecd2; box-shadow: 0 6px 22px rgba(0, 0, 0, .34); cursor: pointer; touch-action: none; animation: tuck-in .28s ease-out both; }
+.tuck-tab.is-right { right: 0; border-right: 0; border-radius: 16px 0 0 16px; }
+.tuck-tab.is-left { left: 0; border-left: 0; border-radius: 0 16px 16px 0; flex-direction: row-reverse; }
+.tuck-tab.is-left { --from: -100%; }
+.tuck-tab:focus-visible { outline: 3px solid #f2c367; outline-offset: 2px; }
+@keyframes tuck-in { from { translate: var(--from, 100%) 0; } }
+.tuck-hint { position: fixed; z-index: 10021; left: 50%; top: max(84px, 12vh); transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: 12px; background: #14281f; color: #f6ecd2; font-size: .92rem; font-weight: 600; box-shadow: 0 6px 22px rgba(0, 0, 0, .3); pointer-events: none; animation: tuck-in-hint .3s ease-out; }
+@keyframes tuck-in-hint { from { opacity: 0; } }
+/* A tucked card stops holding the page. */
+:is(.quran-sheet-scrim, .quran-picker-overlay, .lesson-glossary-backdrop):has(> [data-tucked]) { background: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; pointer-events: none; }
+/* A quiet grip at the edge says that a card can be moved. */
+@media (pointer: coarse) {
+  :is(.pw-panel, .pth-player.is-open, .quran-console.is-open, .quran-sheet, .sh-narrate-player.is-open)::after { content: ''; position: absolute; right: 5px; top: 50%; width: 4px; height: 38px; margin-top: -19px; border-radius: 3px; background: rgba(244, 226, 178, .5); pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) { .tuck-tab, .tuck-hint { animation: none; } }

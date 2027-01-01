@@ -6,13 +6,13 @@
  * "bob-", "orbit-" or "drift-" for things that move on their own.
  */
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Fog, Group,
-  HemisphereLight, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshPhongMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PointLight, Points, Scene, ShaderMaterial,
-  SphereGeometry, Vector3, WebGLRenderer,
+  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group,
+  HemisphereLight, IcosahedronGeometry, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial,
+  MeshLambertMaterial, MeshPhongMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial,
+  Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { assetUrl } from '../storyLoader'
-import { LANTERNS, VERSION, type Place } from './places'
+import { LEAVES, MARKS, VERSION, type Place } from './places'
 
 export type Light = 'own' | 'day' | 'dusk' | 'night'
 export type Quality = 'low' | 'medium' | 'high'
@@ -26,8 +26,14 @@ export interface World {
   setWeather(on: boolean): void
   setQuality(q: Quality): void
   setStill(still: boolean): void
-  /** Lanterns that burn gold, because their place has been explored. */
+  /** Name leaves that turn gold, because their place has been explored. */
   setLit(indexes: number[]): void
+  /** Let the view circle the place slowly when nobody is touching it. */
+  setTurning(on: boolean): void
+  /** Walk: forward and sideways, in metres. */
+  walk(forward: number, side: number): void
+  /** The page's own scrolling turns the view: an angle and a distance. */
+  ride(yaw: number, zoom: number): void
   recentre(): void
   /** Turn the view with the keyboard. */
   turn(yaw: number, pitch: number, zoom?: number): void
@@ -37,9 +43,12 @@ export interface World {
 }
 
 export interface WorldOptions {
+  /** The names written on the leaves of the tree, in order. */
+  names: { en: string; ar: string }[]
   onLantern(index: number): void
   onHover(index: number, x: number, y: number): void
   onLost(): void
+  onThunder?(): void
   /** Even the smallest picture is too slow to keep moving. */
   onSlow?(): void
 }
@@ -110,10 +119,6 @@ function load(id: string): Promise<Piece[]> {
     }).then(readGlb)
     job.catch(() => files.delete(id))
     files.set(id, job)
-    if (files.size > 6) {
-      const oldest = files.keys().next().value as string
-      if (oldest !== 'tree') files.delete(oldest)
-    }
   }
   return job
 }
@@ -138,18 +143,21 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   const lamps = [0, 1, 2].map(() => new PointLight(0xffa85a, 0, 16, 1.6))
   scene.add(hemi, sun, sun.target, ...lamps)
 
-  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 }, uSea: { value: .06 }, uNight: { value: 0 } }
+  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 }, uSea: { value: .06 }, uNight: { value: 0 }, uBuild: { value: 1 } }
 
   /* Colours are stored as they look on screen; the shader makes them linear. */
-  const patch = <M extends Material>(material: M, move: string, declare = ''): M => {
+  const patch = <M extends Material>(material: M, move: string, declare = '', late = '0.'): M => {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind; uniform float uSea; uniform float uNight;\n${declare}`)
+        .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind; uniform float uSea; uniform float uNight; uniform float uBuild;\n${declare}`)
         .replace('#include <color_vertex>', '#include <color_vertex>\nfloat sway = vColor.a; vColor = vec4(pow(vColor.rgb, vec3(2.2)), 1.0);')
-        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 w = (modelMatrix * vec4(position, 1.0)).xyz;\n${move}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 w = (modelMatrix * vec4(position, 1.0)).xyz;\n${move}
+          // The place rises out of the ground, from the middle outwards.
+          float g = clamp((uBuild - ${late}) / (1. - ${late}) * 2.3 - length(w.xz) / 62., 0., 1.) - 1.;
+          transformed.y += w.y * (g * g * (2.1 * g + 1.1)) * .01;`)
     }
-    material.customProgramCacheKey = () => move
+    material.customProgramCacheKey = () => move + late
     return material
   }
   const sways = 'transformed.xz += vec2(sin(uTime * 1.5 + w.x * .5 + w.z * .3), cos(uTime * 1.2 + w.z * .5)) * sway * uWind * .0011 * clamp(w.y * .35, 0., 2.);'
@@ -160,9 +168,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     'transformed.y += (sin(w.x * .55 + uTime * 1.1) + sin(w.z * .7 - uTime * .9 + w.x * .2) + sin((w.x + w.z) * 1.3 + uTime * 1.6) * .4) * uSea * .01;')
   const wall = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 40, specular: 0x24363c }),
     'transformed.x += sin(w.y * 1.4 - uTime * 2.2 + w.z * .7) * .0016; transformed.y += sin(w.z * .8 + uTime * 1.4) * .0014 * step(.5, w.y);')
-  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), '')
+  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), '', '', '.25')
   const flame = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .92 }),
-    'transformed.x += sin(uTime * 7. + w.z * 4. + w.y * 3.) * .0011 * w.y; transformed.y *= 1. + sin(uTime * 9. + w.x * 5.) * .06;')
+    'transformed.x += sin(uTime * 7. + w.z * 4. + w.y * 3.) * .0011 * w.y; transformed.y *= 1. + sin(uTime * 9. + w.x * 5.) * .06;', '', '.55')
   const beam = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .1, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), '')
   const glass = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .42, shininess: 120, specular: 0xffffff, depthWrite: false }), '')
   const materials = [land, cloth, sea, wall, glow, flame, beam, glass]
@@ -173,12 +181,12 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   /* sky */
   const skyUniforms = {
     top: { value: new Color() }, mid: { value: new Color() }, low: { value: new Color() }, sunColor: { value: new Color() },
-    sunAt: { value: new Vector3(0, 1, 0) }, stars: { value: 0 }, disc: { value: 1 }, uTime: uniforms.uTime,
+    sunAt: { value: new Vector3(0, 1, 0) }, stars: { value: 0 }, disc: { value: 1 }, uTime: uniforms.uTime, veil: { value: 0 }, veilColor: { value: new Color() }, flash: { value: 0 },
   }
   const dome = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunColor, sunAt; uniform float stars, disc, uTime;
+    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunColor, sunAt, veilColor; uniform float stars, disc, uTime, veil, flash;
       float hash(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 v = normalize(d); float h = max(v.y, 0.);
@@ -193,6 +201,10 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
           c += near * step(.972 - band * .05, r) * (.55 + .45 * sin(uTime * (1. + r * 2.) + r * 90.)) * stars * smoothstep(.02, .3, h);
           c += vec3(.13, .15, .25) * band * stars * .5;
         }
+        c += vec3(.5, .55, .7) * flash * (1. - h * .5);
+        if (stars > .3) { float n = floor(uTime / 7.); vec3 m = normalize(vec3(sin(n * 3.1), .55, cos(n * 5.3))); vec3 o = v - m; float a = fract(uTime / 7.) * 9.;
+          float along = dot(o, normalize(vec3(.7, -.35, .2))); c += vec3(1.) * (1. - smoothstep(0., .004, length(o - normalize(vec3(.7, -.35, .2)) * along))) * smoothstep(a * .5 - .22, a * .5, along) * step(along, a * .5) * step(a, 1.); }
+        c = mix(c, veilColor, veil);
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -250,8 +262,12 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
 
   /* state */
   let place: Place | null = null
+  /* 0 is bare ground, 1 is the finished place. The veil is the dust between two places. */
+  let build = 1, buildTo = 1, buildSpeed = 1, veil = 0, veilTo = 0, turning = true
+  const point = new Vector3()
   let stage = new Group()
-  let lanternGlow: InstancedMesh | null = null
+  const leaves: Mesh[] = []
+  const tree = new Group()
   let lit = new Set<number>()
   let hover = -1
   let light: Light = 'own'
@@ -266,16 +282,18 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   scene.add(stage)
 
   /* camera: turns around the subject, within limits, and drifts when left alone */
-  const view = { yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, base: 1, baseYaw: 0, basePitch: 0, look: new Vector3(), intro: 1, introAt: 0, touched: 0 }
+  const LEAF_SIZE = 1.02
+  const view = { yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, base: 1, baseYaw: 0, basePitch: 0, look: new Vector3(), home: new Vector3(), lookTo: new Vector3(), low: 0, intro: 1, introAt: 0, touched: 0 }
   function frame(p: Place) {
-    view.look.set(...p.look)
+    view.look.set(...p.look); view.home.copy(view.look); view.lookTo.copy(view.look)
     const d = new Vector3(...p.eye).sub(view.look)
     view.base = d.length()
     view.baseYaw = Math.atan2(d.x, d.z)
     view.basePitch = Math.asin(d.y / view.base)
+    view.low = camera.position.y
     Object.assign(view, { yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, intro: still ? 1 : 0, introAt: performance.now() })
   }
-  const limits = () => (place?.id === 'tree' ? { yaw: .55, up: .35, down: .2 } : { yaw: .7, up: .55, down: .22 })
+  const limits = () => (place?.inside ? { yaw: .75, up: .5, down: .3, near: .3, far: 1.2, roam: 5 } : { yaw: Infinity, up: .95, down: .55, near: .14, far: 1.55, roam: place?.id === 'tree' ? 34 : 20 })
 
   /* colours glide from one sky to the next */
   const now = { ...SKIES.day }
@@ -295,14 +313,19 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     skyUniforms.top.value.copy(colors.top); skyUniforms.mid.value.copy(colors.mid); skyUniforms.low.value.copy(colors.low)
     skyUniforms.sunColor.value.copy(colors.sun); skyUniforms.sunAt.value.copy(colors.sunAt)
     skyUniforms.stars.value = now.stars; skyUniforms.disc.value = now.disc
-    fog.color.copy(colors.low).lerp(colors.mid, .35); fog.near = now.near; fog.far = now.far
+    const wide = place?.id === 'tree' ? 1.9 : 1.15
+    fog.color.copy(colors.low).lerp(colors.mid, .35); fog.near = now.near * wide * (1 - veil); fog.far = now.far * wide * (1 - veil) + 3 * veil
+    skyUniforms.veil.value = veil ** .6; skyUniforms.veilColor.value.copy(fog.color)
     hemi.color.copy(colors.above); hemi.groundColor.copy(colors.below); hemi.intensity = now.fill * 1.75
-    sun.color.copy(colors.sun); sun.intensity = now.sunPower
+    sun.color.copy(colors.sun); sun.intensity = now.sunPower * (1 + flash * .6); hemi.intensity += flash ** 2 * 3
+    sun.shadow.intensity = clamp(build * 1.6 - .6, 0, 1)
     sun.position.copy(colors.sunAt).multiplyScalar(55).add(sun.target.position)
     uniforms.uSea.value = now.sea
     const dark = clamp(1.6 - now.sunPower * .55 + now.stars * .5, .25, 1.4)
     haloMaterial.uniforms.uPower.value = .35 + dark * .45
-    lamps.forEach((l) => { l.intensity = (l.userData.power ?? 0) * dark })
+    lamps.forEach((l) => { l.intensity = (l.userData.power ?? 0) * dark * clamp(build * 3 - 2, 0, 1) })
+    haloMaterial.uniforms.uPower.value *= clamp(build * 3 - 2, 0, 1)
+    rayMaterial.uniforms.uPower.value = clamp(build * 4 - 3, 0, 1) * (.42 + dark * .5) * (.9 + .1 * Math.sin(uniforms.uTime.value * .8))
   }
 
   function setAir(fade: number) {
@@ -334,21 +357,14 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     return [...cells.values()].map((c) => ({ ...c, x: c.x / c.n, y: c.y / c.n, z: c.z / c.n, r: c.r / c.n, g: c.g / c.n, b: c.b / c.n }))
   }
 
-  function build(p: Place, pieces: Piece[]) {
+  function raise(p: Place, pieces: Piece[]) {
     scene.remove(stage)
     stage.traverse((o) => { if (o instanceof Points || o instanceof InstancedMesh) { o.geometry.dispose(); if (o instanceof InstancedMesh) o.dispose() } })
     stage = new Group()
     moving = []
-    lanternGlow = null
+    leaves.length = 0
+    tree.clear()
     for (const piece of pieces) {
-      if (piece.name.startsWith('lantern')) {
-        const mesh = new InstancedMesh(piece.geometry, piece.name === 'lantern' ? land : new MeshBasicMaterial({ fog: false }), LANTERNS.length)
-        LANTERNS.forEach((at, i) => mesh.setMatrixAt(i, new Matrix4().makeScale(100, 100, 100).setPosition(...at)))
-        mesh.frustumCulled = false
-        if (piece.name === 'lanternglow') lanternGlow = mesh
-        stage.add(mesh)
-        continue
-      }
       const mesh = new Mesh(piece.geometry, dress(piece.name))
       mesh.scale.setScalar(100)
       mesh.position.copy(piece.at)
@@ -358,11 +374,14 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       mesh.receiveShadow = solid || mesh.material === sea
       const kind = piece.name.split('-')[0]
       if (piece.name.includes('-') || kind === 'whale') moving.push({ mesh, kind, x: piece.at.x, y: piece.at.y })
-      stage.add(mesh)
+      if (kind === 'grow') tree.add(mesh)
+      else stage.add(mesh)
     }
-    const spots = p.id === 'tree'
-      ? LANTERNS.map(([x, y, z]) => ({ x, y: y - .1, z, n: 14, r: 1, g: .74, b: .36, fire: false }))
-      : lampsFrom(pieces).slice(0, 90)
+    if (p.id === 'tree') { hangLeaves(); stage.add(tree) }
+    const spots = lampsFrom(pieces).slice(0, 90)
+    readGround(pieces)
+    setRay(p)
+    dressSky(p)
     if (spots.length) {
       const g = new BufferGeometry()
       g.setAttribute('position', new BufferAttribute(new Float32Array(spots.flatMap((s) => [s.x, s.y, s.z])), 3))
@@ -380,18 +399,178 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       if (s) { l.position.set(s.x, s.y + .5, s.z + .4); l.color.setRGB(1, .62 + s.g * .15, .3 + s.b * .25) }
     })
     scene.add(stage)
-    paintLanterns()
     shadowsDue = 2
   }
 
-  function paintLanterns() {
-    if (!lanternGlow) return
-    LANTERNS.forEach((_, i) => {
-      const c = new Color(lit.has(i) ? 0xffc24a : 0xffefcf)
-      if (i === hover) c.multiplyScalar(1.6)
-      lanternGlow!.setColorAt(i, c)
+  /* The names, written once on one picture and cut out as leaves. */
+  const leafShape = new Shape()
+  leafShape.moveTo(-1.5, 0); leafShape.bezierCurveTo(-1, .18, -.72, .5, -.05, .46); leafShape.bezierCurveTo(.62, .42, 1, .12, 1.5, .03)
+  leafShape.bezierCurveTo(1, -.06, .66, -.44, .02, -.46); leafShape.bezierCurveTo(-.66, -.47, -1.02, -.2, -1.5, 0)
+  const leafGeometry = new ShapeGeometry(leafShape, 9)
+  let names: CanvasTexture | null = null
+  const CELL = [400, 240]
+  function writeNames() {
+    const c = document.createElement('canvas')
+    c.width = CELL[0] * 5; c.height = CELL[1] * 5
+    const g = c.getContext('2d')!
+    options.names.forEach((n, i) => {
+      const x = (i % 5) * CELL[0], y = Math.floor(i / 5) * CELL[1], cx = x + CELL[0] / 2, gold = lit.has(i)
+      const fill = g.createLinearGradient(x, y, x, y + CELL[1])
+      fill.addColorStop(0, gold ? '#b9852c' : '#1d6a55'); fill.addColorStop(1, gold ? '#7c5212' : '#0b3b32')
+      g.fillStyle = fill; g.fillRect(x, y, CELL[0], CELL[1])
+      g.strokeStyle = 'rgba(244,214,140,.34)'; g.lineWidth = 2
+      for (const d of [-1, 1]) { g.beginPath(); g.moveTo(x + 24, cx * 0 + y + 120); g.quadraticCurveTo(cx, y + 120 + d * 84, x + 376, y + 118); g.stroke() }
+      g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff1cf'
+      let size = 54
+      do { g.font = `700 ${size}px Merriweather, Georgia, serif`; size -= 2 } while (g.measureText(n.en).width > 262)
+      g.fillText(n.en, cx, y + 108)
+      g.font = '700 32px Amiri, serif'; g.fillStyle = '#f0cf86'; g.fillText(n.ar, cx, y + 160)
     })
-    if (lanternGlow.instanceColor) lanternGlow.instanceColor.needsUpdate = true
+    names?.dispose()
+    names = new CanvasTexture(c)
+    names.colorSpace = SRGBColorSpace; names.anisotropy = 4
+    leafFace.map = names; leafFace.needsUpdate = true
+  }
+  const leafFace = new MeshBasicMaterial({ side: DoubleSide, fog: false })
+  const leafEdge = new MeshBasicMaterial({ color: 0xd9a441, side: DoubleSide, fog: false })
+  function hangLeaves() {
+    writeNames()
+    LEAVES.forEach(([x, y, z], i) => {
+      const face = leafGeometry.clone(), at = face.getAttribute('position'), uv = face.getAttribute('uv')
+      for (let k = 0; k < at.count; k++) uv.setXY(k, ((i % 5) + (at.getX(k) + 1.5) / 3) / 5, 1 - (Math.floor(i / 5) + (1 - (at.getY(k) + .9) / 1.8)) / 5)
+      const leaf = new Mesh(face, leafFace), edge = new Mesh(leafGeometry, leafEdge)
+      edge.scale.set(1.045, 1.13, 1); edge.position.z = -.03
+      leaf.add(edge)
+      leaf.position.set(x, y, z)
+      leaf.rotation.x = -.06
+      leaves.push(leaf); tree.add(leaf)
+    })
+  }
+
+  /* Where the ground is, so the view never sinks into it. */
+  const GRID = 48, STEP = 2.5
+  const floor = new Float32Array(GRID * GRID)
+  function readGround(pieces: Piece[]) {
+    floor.fill(Infinity)
+    const land = pieces.find((x) => x.name === 'land')
+    if (!land) { floor.fill(0); return }
+    const pos = land.geometry.getAttribute('position')
+    for (let i = 0; i < pos.count; i++) {
+      const cx = Math.floor((pos.getX(i) * 100 + land.at.x) / STEP + GRID / 2), cz = Math.floor((pos.getZ(i) * 100 + land.at.z) / STEP + GRID / 2)
+      if (cx >= 0 && cz >= 0 && cx < GRID && cz < GRID) { const k = cz * GRID + cx; floor[k] = Math.min(floor[k], pos.getY(i) * 100 + land.at.y) }
+    }
+    for (let pass = 0; pass < 6; pass++) {
+      for (let k = 0; k < floor.length; k++) {
+        if (floor[k] !== Infinity) continue
+        const around = [k - 1, k + 1, k - GRID, k + GRID].map((q) => floor[q]).filter((v) => v !== undefined && v !== Infinity)
+        if (around.length) floor[k] = around.reduce((a, b) => a + b, 0) / around.length
+      }
+    }
+  }
+  function groundAt(x: number, z: number) {
+    const fx = clamp(x / STEP + GRID / 2 - .5, 0, GRID - 1.01), fz = clamp(z / STEP + GRID / 2 - .5, 0, GRID - 1.01)
+    const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, at = (a: number, b: number) => { const q = floor[b * GRID + a]; return q === Infinity ? 0 : q }
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+  }
+
+  /* A ray of light stands where the story happened. Nobody is ever drawn. */
+  const rayMaterial = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, uniforms: { uTime: uniforms.uTime, uPower: { value: 0 } },
+    vertexShader: 'varying vec3 n; varying vec3 e; varying float h; varying vec3 q; void main(){ h = uv.y; q = position; vec4 m = modelViewMatrix * vec4(position, 1.); n = normalize(normalMatrix * normal); e = normalize(-m.xyz); gl_Position = projectionMatrix * m; }',
+    fragmentShader: `varying vec3 n; varying vec3 e; varying float h; varying vec3 q; uniform float uTime, uPower;
+      void main(){ float core = pow(abs(dot(n, e)), 2.6); float a = atan(q.x, q.z);
+        float shafts = .72 + .28 * sin(a * 7. + uTime * .5) * sin(a * 4. - uTime * .35);
+        float k = core * shafts * pow(1. - h, 1.25) * smoothstep(0., .03, h) * uPower;
+        gl_FragColor = vec4(vec3(1., .86, .56) * k, k);
+        #include <colorspace_fragment>
+      }`,
+  })
+  const ray = new Group()
+  const shaft = new Mesh(new CylinderGeometry(1.5, .6, 30, 28, 1, true), rayMaterial), core = new Mesh(new CylinderGeometry(.55, .2, 30, 20, 1, true), rayMaterial)
+  shaft.position.y = core.position.y = 15
+  const sparks = new BufferGeometry()
+  const sparkSeeds = new Float32Array(70 * 3).map(() => Math.random())
+  sparks.setAttribute('position', new BufferAttribute(sparkSeeds, 3))
+  const sparkMaterial = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: uniforms.uTime, uPower: rayMaterial.uniforms.uPower, uScale: airUniforms.uScale },
+    vertexShader: `uniform float uTime, uScale; varying float a; void main(){ float h = fract(position.y + uTime * (.03 + position.x * .05)); float t = position.z * 6.28 + uTime * (.3 + position.x * .5); float r = .25 + position.x * 1.1 * (1. - h * .5);
+      a = smoothstep(0., .08, h) * (1. - h); vec4 m = modelViewMatrix * vec4(cos(t) * r, h * 9., sin(t) * r, 1.); gl_Position = projectionMatrix * m; gl_PointSize = min(uScale * (1. + position.x * 2.) * 46. / max(-m.z, 1.), 40.); }`,
+    fragmentShader: 'varying float a; uniform float uPower; void main(){ float k = pow(max(1. - length(gl_PointCoord - .5) * 2., 0.), 2.) * a * min(uPower * 2., 1.); gl_FragColor = vec4(vec3(1., .88, .6) * k, k); }',
+  })
+  const sparkle = new Points(sparks, sparkMaterial)
+  sparkle.frustumCulled = shaft.frustumCulled = core.frustumCulled = false
+  ray.add(shaft, core, sparkle)
+  scene.add(ray)
+  function setRay(p: Place) {
+    ray.visible = !!p.ray
+    if (p.ray) ray.position.set(...p.ray)
+  }
+
+  /* Clouds and birds are the same few shapes, drawn many times. */
+  const cloudMesh = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshLambertMaterial({ flatShading: true, fog: false, transparent: true, opacity: .93 }), 54)
+  cloudMesh.frustumCulled = false
+  const cloudSeeds = Array.from({ length: 54 }, () => [Math.random(), Math.random(), Math.random()])
+  const birdShape = new BufferGeometry()
+  birdShape.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, .5, 0, 0, -.5, .95, .1, -.1, 0, 0, .5, -.95, .1, -.1, 0, 0, -.5]), 3))
+  const birdMaterial = new ShaderMaterial({
+    side: DoubleSide, uniforms: { uTime: uniforms.uTime, uColor: { value: new Color() } },
+    vertexShader: `uniform float uTime; void main(){ vec3 q = position; float s = instanceMatrix[3][0] * .7 + instanceMatrix[3][2]; q.y += abs(q.x) * sin(uTime * (7. + fract(s) * 3.) + s) * .75 * smoothstep(-.4, .6, sin(uTime * .8 + s)); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(q, 1.); }`,
+    fragmentShader: 'uniform vec3 uColor; void main(){ gl_FragColor = vec4(uColor, 1.);\n#include <colorspace_fragment>\n }',
+  })
+  const birds = new InstancedMesh(birdShape, birdMaterial, 16)
+  birds.frustumCulled = false
+  scene.add(cloudMesh, birds)
+  const matrix = new Matrix4()
+  let cloudy = 0, flying = false
+  function dressSky(p: Place) {
+    cloudy = p.sky === 'cave' || p.sky === 'deep' ? 0 : p.sky === 'storm' ? 54 : p.sky === 'night' ? 18 : 36
+    cloudMesh.count = quality === 'low' ? cloudy / 2 : cloudy
+    cloudMesh.visible = cloudy > 0
+    flying = p.sky === 'day' || p.sky === 'dawn' || p.sky === 'dusk'
+    birds.visible = flying
+    ;(cloudMesh.material as MeshLambertMaterial).color.set(p.sky === 'storm' ? 0x5d6a74 : p.sky === 'night' ? 0x2b3a5e : p.sky === 'dusk' ? 0xffc9a8 : 0xffffff)
+    birdMaterial.uniforms.uColor.value.set(p.sky === 'dusk' ? 0x3a2b3d : 0x46515a)
+  }
+  function moveSky(t: number) {
+    if (cloudy) {
+      for (let i = 0; i < cloudMesh.count; i++) {
+        const group = Math.floor(i / 6), s = cloudSeeds[i], c = cloudSeeds[group], a = group * 2.4 + t * (.004 + c[0] * .004), d = 95 + c[1] * 70, size = (4 + s[0] * 6) * (i % 6 === 0 ? 1.4 : 1)
+        matrix.makeScale(size * 1.7, size * .62, size).setPosition(Math.cos(a) * d + (s[1] - .5) * 26, 44 + c[2] * 30 + (s[2] - .5) * 4, Math.sin(a) * d + (s[0] - .5) * 18)
+        cloudMesh.setMatrixAt(i, matrix)
+      }
+      cloudMesh.instanceMatrix.needsUpdate = true
+    }
+    if (flying) {
+      for (let i = 0; i < 16; i++) {
+        const flock = i < 9 ? 0 : 1, row = flock ? i - 9 : i, side = row % 2 ? 1 : -1, back = Math.ceil(row / 2)
+        const a = -(t * .07 + flock * 2.6) + back * .045, d = 30 + flock * 9 + side * back * 1.3
+        matrix.makeRotationY(-a + Math.PI).scale(point.setScalar(.8)).setPosition(Math.cos(a) * d, 17 + flock * 5 + Math.sin(t * .4 + i) * .5, Math.sin(a) * d)
+        birds.setMatrixAt(i, matrix)
+      }
+      birds.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  /* Lightning: a forked line, a flash on the ground, and the sound after it. */
+  const bolt = new Mesh(new PlaneGeometry(1, 1, 1, 14), new MeshBasicMaterial({ color: 0xe9f1ff, fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }))
+  bolt.visible = false; bolt.frustumCulled = false
+  scene.add(bolt)
+  let flash = 0, strikeAt = 4
+  function storm(dt: number, t: number) {
+    flash = Math.max(0, flash - dt * 2.6)
+    if (place?.sky === 'storm' && weatherOn && build >= 1 && t > strikeAt) {
+      strikeAt = t + 5 + Math.random() * 8
+      flash = 1
+      const a = view.baseYaw + Math.PI + (Math.random() - .5) * 1.6, d = 60 + Math.random() * 20, pos = bolt.geometry.getAttribute('position')
+      let x = 0
+      for (let i = 0; i <= 14; i++) { if (i) x += (Math.random() - .5) * 5; const w = .34 * (1 - i / 17); pos.setXYZ(i * 2, x - w, 46 - i * 3.3, 0); pos.setXYZ(i * 2 + 1, x + w, 46 - i * 3.3, 0) }
+      pos.needsUpdate = true
+      bolt.position.set(Math.sin(a) * d, 0, Math.cos(a) * d); bolt.rotation.y = a
+      setTimeout(() => { if (!gone) options.onThunder?.() }, 500 + Math.random() * 900)
+    }
+    bolt.visible = flash > .35
+    ;(bolt.material as MeshBasicMaterial).opacity = flash
+    skyUniforms.flash.value = flash ** 2 * (Math.sin(t * 60) > -.4 ? 1 : .3)
   }
 
   /* drawing */
@@ -428,7 +607,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   function step(time: number) {
     raf = 0
     if (gone) return
-    const real = Math.min(1, (time - last) / 1000), dt = Math.min(.1, real)
+    const real = clamp((time - last) / 1000, 0, 1), dt = Math.min(.1, real)
     last = time
     if (!still) uniforms.uTime.value += dt
     // On a struggling device, draw fewer pixels; if that is not enough, stop
@@ -444,27 +623,49 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
         }
       }
     }
-    if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt * .9); paintSky(still ? 1 : .09); shadowsDue = Math.max(shadowsDue, 1) }
-    draw()
-    if (!still || skyMix < 1 || Math.abs(view.yaw - view.yawTo) + Math.abs(view.pitch - view.pitchTo) + Math.abs(view.zoom - view.zoomTo) > .001) schedule()
+    if (build !== buildTo) { build = buildTo > build ? Math.min(buildTo, build + dt * buildSpeed) : Math.max(buildTo, build - dt * buildSpeed); setAir(weatherOn ? clamp(build * 3 - 2, 0, 1) : 0) }
+    if (veil !== veilTo) veil = veilTo > veil ? Math.min(veilTo, veil + dt * 1.7) : Math.max(veilTo, veil - dt * .75)
+    uniforms.uBuild.value = build
+    storm(dt, uniforms.uTime.value)
+    if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt * .9); shadowsDue = Math.max(shadowsDue, 1) }
+    paintSky(still ? 1 : skyMix < 1 ? .09 : 0)
+    if (turning && !still && !pointers.size && !place?.inside && build >= 1 && performance.now() - view.touched > 3500) { const d = dt * .055; view.yaw += d; view.yawTo += d }
+    draw(dt)
+    if (!still || skyMix < 1 || build !== buildTo || veil !== veilTo || view.look.distanceToSquared(view.lookTo) > .0004 || Math.abs(view.yaw - view.yawTo) + Math.abs(view.pitch - view.pitchTo) + Math.abs(view.zoom - view.zoomTo) > .001) schedule()
   }
   function schedule() { if (!raf && !gone && !document.hidden) { raf = requestAnimationFrame(step) } }
   function wake() { last = performance.now(); schedule() }
 
-  function draw() {
+  function draw(dt = .016) {
     const t = uniforms.uTime.value
-    if (view.intro < 1) view.intro = clamp((performance.now() - view.introAt) / 3600, 0, 1)
-    const k = still ? 1 : .09
+    if (view.intro < 1) view.intro = clamp((performance.now() - view.introAt) / 5200, 0, 1)
+    const k = still ? 1 : 1 - Math.exp(-dt * 6)
+    view.look.lerp(view.lookTo, k)
     view.yaw += (view.yawTo - view.yaw) * k; view.pitch += (view.pitchTo - view.pitch) * k; view.zoom += (view.zoomTo - view.zoom) * k
     const e = 1 - ease(view.intro)
     const idle = still ? 0 : Math.min(1, Math.max(0, (performance.now() - view.touched) / 4000 - 1))
-    const yaw = view.baseYaw + view.yaw + e * .5 + Math.sin(t * .11) * .05 * idle
+    const yaw = view.baseYaw + view.yaw + e * 1.1 + (place?.inside || !turning ? Math.sin(t * .11) * .05 * idle : 0)
     const pitch = clamp(view.basePitch + view.pitch + e * .16 + Math.sin(t * .08) * .012 * idle, .02, 1.3)
-    const d = view.base * view.zoom * (1 + e * .55)
+    const d = view.base * view.zoom * (1 + e * .5)
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d).add(view.look)
-    camera.position.y = Math.max(camera.position.y, .9)
+    // Stay above the ground, gliding over hills instead of jumping.
+    const want = groundAt(camera.position.x, camera.position.z) * build + .75
+    view.low += (want - view.low) * Math.min(1, k * 1.5)
+    camera.position.y = Math.max(camera.position.y, view.low, .35)
     camera.lookAt(view.look)
     dome.position.copy(camera.position)
+    moveSky(t)
+    if (leaves.length) {
+      // The tree keeps its names toward the visitor while the land turns around it.
+      tree.rotation.y = yaw
+      const grown = 1 - (1 - clamp(build * 1.15, 0, 1)) ** 3
+      tree.scale.setScalar(Math.max(.02, grown))
+      leaves.forEach((m, i) => {
+        const on = clamp(build * 2.6 - 1.2 - i * .016, 0, 1), back = 1 + 2.2 * (on - 1) ** 3 + 1.2 * (on - 1) ** 2
+        m.scale.setScalar(Math.max(.001, back * (i === hover ? 1.16 : 1)) * LEAF_SIZE)
+        m.rotation.z = Math.sin(t * .8 + i * 1.7) * .035; m.rotation.y = Math.sin(t * .6 + i) * .07
+      })
+    }
     for (const m of moving) {
       const s = m.mesh
       if (m.kind === 'bob') { s.position.y = m.y + Math.sin(t * .9) * .12 * (1 + now.sea * 6); s.rotation.z = Math.sin(t * .7) * (.02 + now.sea * .16); s.rotation.x = Math.cos(t * .55) * (.015 + now.sea * .09) }
@@ -473,6 +674,10 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       else if (m.kind === 'swim') { s.position.x = m.x + Math.sin(t * .16) * 1.6; s.position.y = m.y + Math.sin(t * .4) * .35; s.rotation.z = Math.sin(t * .4 + 1) * .04; s.rotation.y = Math.sin(t * .16 + 1.5) * .12 }
       else if (m.kind === 'hover') { s.position.y = m.y + Math.sin(t * 1.6) * .22; s.position.x = m.x + Math.sin(t * .5) * .3 }
       else if (m.kind === 'peck') s.rotation.z = Math.max(0, Math.sin(t * 2.6)) ** 6 * .5 * (Math.sin(t * .4) > 0 ? 1 : .1)
+      else if (m.kind === 'walk') { s.rotation.y = -t * .035; s.position.y = m.y + Math.abs(Math.sin(t * 2.4)) * .05 }
+      else if (m.kind === 'sail') { s.rotation.y = t * .018; s.position.y = m.y + Math.sin(t * .8) * .14 }
+      else if (m.kind === 'spin') s.rotation.y = t * .5
+      else if (m.kind === 'march') s.position.x = m.x + Math.sin(t * .12) * 3.2
       else if (m.kind === 'whale') s.position.y = m.y + Math.sin(t * .35) * .8 - .3
     }
     if (shadowsDue > 0 && renderer.shadowMap.enabled) { renderer.shadowMap.needsUpdate = true; shadowsDue-- }
@@ -481,57 +686,105 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
 
   /* touch, mouse, wheel */
   const pointers = new Map<number, { x: number; y: number }>()
-  let travel = 0, spread = 0
+  let travel = 0, spread = 0, tapAt = 0, sliding = false, mid = { x: 0, y: 0 }
   function turn(yaw: number, pitch: number, zoom = 0) {
     const l = limits()
     view.yawTo = clamp(view.yawTo + yaw, -l.yaw, l.yaw)
+    if (view.intro < 1 && (yaw || pitch || zoom)) view.introAt -= 400
     view.pitchTo = clamp(view.pitchTo + pitch, -l.down, l.up)
-    view.zoomTo = clamp(view.zoomTo * (1 + zoom), .5, 1.3)
+    view.zoomTo = clamp(view.zoomTo * (1 + zoom), l.near, l.far)
     view.touched = performance.now()
     wake()
   }
-  const point = new Vector3()
-  function lanternAt(x: number, y: number): number {
-    if (!lanternGlow) return -1
+  /** Move the point the view turns around, staying near the place. */
+  function roam(forward: number, side: number) {
+    const a = view.baseYaw + view.yaw, l = limits()
+    view.lookTo.x += -Math.sin(a) * forward + Math.cos(a) * side
+    view.lookTo.z += -Math.cos(a) * forward - Math.sin(a) * side
+    const dx = view.lookTo.x - view.home.x, dz = view.lookTo.z - view.home.z, d = Math.hypot(dx, dz)
+    if (d > l.roam) { view.lookTo.x = view.home.x + dx / d * l.roam; view.lookTo.z = view.home.z + dz / d * l.roam }
+    const far = Math.min(1, Math.hypot(view.lookTo.x - view.home.x, view.lookTo.z - view.home.z) / 7)
+    view.lookTo.y = view.home.y * (1 - far) + (groundAt(view.lookTo.x, view.lookTo.z) + 1.3) * far
+    view.touched = performance.now()
+    wake()
+  }
+  /** Double tap: go and look at whatever is there. */
+  function approach(x: number, y: number) {
     const box = canvas.getBoundingClientRect()
-    let best = -1, near = 34
-    LANTERNS.forEach((at, i) => {
-      point.set(...at).project(camera)
-      const d = Math.hypot((point.x + 1) / 2 * box.width - x, (1 - point.y) / 2 * box.height - y)
+    point.set(0, 0, 0)
+    const nx = (x - inset.left) / Math.max(1, box.width - inset.left) * 2 - 1, ny = 1 - y / Math.max(1, box.height - inset.bottom) * 2
+    const way = new Vector3(nx, ny, .5).unproject(camera).sub(camera.position).normalize()
+    let t = 2
+    for (; t < 70; t += .5) { point.copy(camera.position).addScaledVector(way, t); if (point.y < groundAt(point.x, point.z) + .2) break }
+    if (t >= 70) return turn(0, 0, -.35)
+    const l = limits(), dx = point.x - view.home.x, dz = point.z - view.home.z, d = Math.hypot(dx, dz), f = d > l.roam ? l.roam / d : 1
+    view.lookTo.set(view.home.x + dx * f, groundAt(point.x, point.z) + 1, view.home.z + dz * f)
+    view.zoomTo = clamp(Math.min(view.zoomTo, 7 / view.base), l.near, l.far)
+    view.touched = performance.now() + 4000
+    wake()
+  }
+  function lanternAt(x: number, y: number): number {
+    if (!leaves.length || build < .9) return -1
+    const box = canvas.getBoundingClientRect()
+    let best = -1, near = 1
+    leaves.forEach((m, i) => {
+      m.getWorldPosition(point)
+      const size = box.height / (2 * Math.tan(camera.fov * Math.PI / 360) * point.distanceTo(camera.position)) * (box.height - inset.bottom) / box.height
+      point.project(camera)
+      // Measured as a leaf: wide, not tall.
+      const d = Math.hypot(((point.x + 1) / 2 * box.width - x) / Math.max(20, size * 1.5), ((1 - point.y) / 2 * box.height - y) / Math.max(15, size * .55))
       if (d < near) { near = d; best = i }
     })
+    if (best < 0) {
+      // The things standing around the tree belong to prophets too.
+      near = 30
+      MARKS.forEach((at, i) => {
+        point.set(at[0], at[1] + 1, at[2]).project(camera)
+        if (point.z > 1) return
+        const d = Math.hypot((point.x + 1) / 2 * box.width - x, (1 - point.y) / 2 * box.height - y)
+        if (d < near) { near = d; best = i }
+      })
+    }
     return best
   }
   const local = (e: PointerEvent) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top } }
   const down = (e: PointerEvent) => {
-    canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, local(e)); if (pointers.size === 1) travel = 0
-    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; spread = Math.hypot(a.x - b.x, a.y - b.y) }
+    canvas.setPointerCapture(e.pointerId); pointers.set(e.pointerId, local(e)); if (pointers.size === 1) { travel = 0; sliding = e.button === 2 || e.shiftKey }
+    if (pointers.size === 2) { const [a, b] = [...pointers.values()]; spread = Math.hypot(a.x - b.x, a.y - b.y); mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } }
   }
+  const reach = () => view.base * view.zoom * .0016
   const move = (e: PointerEvent) => {
     const p = local(e), was = pointers.get(e.pointerId)
     if (!was) {
       const i = lanternAt(p.x, p.y)
-      if (i !== hover) { hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : ''; paintLanterns(); options.onHover(i, p.x, p.y); wake() }
+      if (i !== hover) { hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : ''; options.onHover(i, p.x, p.y); wake() }
       return
     }
     pointers.set(e.pointerId, p)
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()], s = Math.hypot(a.x - b.x, a.y - b.y)
       if (spread) turn(0, 0, (spread - s) * .004)
-      spread = s; travel = 99
+      const m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
+      roam((m.y - mid.y) * reach(), -(m.x - mid.x) * reach())
+      spread = s; mid = m; travel = 99
       return
     }
     travel += Math.abs(p.x - was.x) + Math.abs(p.y - was.y)
-    if (travel > 5) turn(-(p.x - was.x) * .004, (p.y - was.y) * .003)
+    if (travel > 5 && sliding) roam((p.y - was.y) * reach(), -(p.x - was.x) * reach())
+    else if (travel > 5) turn(-(p.x - was.x) * .004, (p.y - was.y) * .003)
   }
   const up = (e: PointerEvent) => {
     if (pointers.delete(e.pointerId) && travel <= 5 && e.type === 'pointerup') {
       const p = local(e), i = lanternAt(p.x, p.y)
-      if (i >= 0) options.onLantern(i)
+      if (i >= 0) { const at = MARKS[i]; if (at && !still) { view.lookTo.set(at[0], at[1] + 2, at[2]); view.zoomTo = .5; view.touched = performance.now() + 4000 } options.onLantern(i) }
+      else if (e.timeStamp - tapAt < 340) { tapAt = 0; approach(p.x, p.y) }
+      else tapAt = e.timeStamp
     }
   }
   const wheel = (e: WheelEvent) => { e.preventDefault(); turn(0, 0, clamp(e.deltaY * .0009, -.12, .12)) }
   const lost = (e: Event) => { e.preventDefault(); options.onLost() }
+  const noMenu = (e: Event) => e.preventDefault()
+  canvas.addEventListener('contextmenu', noMenu)
   canvas.addEventListener('pointerdown', down); canvas.addEventListener('pointermove', move)
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up)
   canvas.addEventListener('wheel', wheel, { passive: false }); canvas.addEventListener('webglcontextlost', lost)
@@ -543,16 +796,27 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   return {
     async go(next) {
       const mine = ++ticket
-      const pieces = await load(next.id)
-      if (gone || mine !== ticket) return
+      const file = load(next.id)
       const first = !place
+      if (!first && !still) {
+        // The old place sinks back into the dust before the new one rises from it.
+        buildTo = 0; buildSpeed = 1.25; veilTo = 1; wake()
+        await Promise.all([file, new Promise((r) => setTimeout(r, 950))])
+      }
+      const pieces = await file
+      if (gone || mine !== ticket) return
       place = next
       hover = -1
-      build(next, pieces)
+      for (const k of files.keys()) if (files.size > 6 && k !== 'tree' && k !== next.id) { files.delete(k); break }
+      raise(next, pieces)
       frame(next)
+      build = still ? 1 : 0; buildTo = 1; buildSpeed = next.id === 'tree' ? .34 : .42
+      veil = first || still ? 0 : 1; veilTo = 0
+      uniforms.uBuild.value = build
+      flash = 0; strikeAt = uniforms.uTime.value + 4
       skyMix = 0
       paintSky(1); skyMix = 1
-      setAir(weatherOn ? 1 : 0)
+      setAir(weatherOn ? build : 0)
       if (first) resize()
       last = performance.now(); count = 0; slow = 0
       draw(); schedule()
@@ -561,9 +825,12 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     setLight(next) { light = next; skyMix = 0; shadowsDue = 2; wake() },
     setWeather(on) { weatherOn = on; setAir(on ? 1 : 0); uniforms.uWind.value = on ? 1 : .25; wake() },
     setQuality(next) { quality = next; applyQuality(); setAir(weatherOn ? 1 : 0); wake() },
-    setStill(on) { still = on; if (on) view.intro = 1; wake() },
-    setLit(indexes) { lit = new Set(indexes); paintLanterns(); wake() },
-    recentre() { Object.assign(view, { yawTo: 0, pitchTo: 0, zoomTo: 1 }); wake() },
+    setStill(on) { still = on; if (on) { view.intro = 1; build = buildTo; veil = veilTo; uniforms.uBuild.value = build; setAir(weatherOn ? build : 0) } wake() },
+    setLit(indexes) { lit = new Set(indexes); if (leaves.length) writeNames(); wake() },
+    setTurning(on) { turning = on; wake() },
+    walk: roam,
+    ride(yaw, zoom) { view.yawTo = yaw; view.zoomTo = zoom; view.touched = performance.now(); schedule() },
+    recentre() { view.yawTo = Math.round(view.yaw / (Math.PI * 2)) * Math.PI * 2; view.pitchTo = 0; view.zoomTo = 1; view.lookTo.copy(view.home); view.touched = performance.now(); wake() },
     turn,
     setInsets(left, bottom) { if (inset.left === left && inset.bottom === bottom) return; inset = { left, bottom }; resize() },
     dispose() {
@@ -571,6 +838,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       cancelAnimationFrame(raf)
       watch.disconnect()
       document.removeEventListener('visibilitychange', wake)
+      canvas.removeEventListener('contextmenu', noMenu)
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up)
       canvas.removeEventListener('wheel', wheel); canvas.removeEventListener('webglcontextlost', lost)
@@ -578,6 +846,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       files.clear()
       materials.forEach((m) => m.dispose())
       dome.geometry.dispose(); (dome.material as Material).dispose(); airGeometry.dispose(); airMaterial.dispose(); haloMaterial.dispose()
+      names?.dispose(); [leafFace, leafEdge, rayMaterial, sparkMaterial, birdMaterial].forEach((m) => m.dispose()); [leafGeometry, sparks, birdShape, shaft.geometry, core.geometry, cloudMesh.geometry, bolt.geometry].forEach((g) => g.dispose())
       renderer.dispose()
     },
   }

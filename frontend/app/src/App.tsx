@@ -8,6 +8,7 @@ import { initBrowserNotifications } from './lib/notify'
 import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
 import MotionLayer from './components/MotionLayer'
+import TuckAway from './components/TuckAway'
 import PageLoading from './components/PageSkeleton'
 import AdminGate from './components/AdminGate'
 import NotFound from './pages/NotFound'
@@ -175,6 +176,7 @@ export default function App() {
     <ErrorBoundary>
     <AuthModalProvider>
     <MotionLayer />
+    <TuckAway />
     <Layout>
       <ExcoProfileProvider>
       <Suspense fallback={<PageLoading label="Opening…" />}>

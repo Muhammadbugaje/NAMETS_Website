@@ -1,1 +1,0 @@
-import{b as t,j as a}from"./chunk-react-B13sg9g0.js";import{B as s}from"./chunk-app-D1we9b3L.js";import"./chunk-supabase-me_urmBp.js";function i(){const[e]=t(),r=Math.min(200,Math.max(50,Number(e.get("speed"))||100));return a.jsx(s,{style:e.get("style")==="sweep"?"sweep":"cube",speed:r,layer:!0,label:"Loader preview"})}export{i as default};

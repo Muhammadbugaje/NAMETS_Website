@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { apiIslam } from '../../../lib/islam'
+import { cardMoved } from '../../../components/TuckAway'
 import { ambience, startAmbience } from '../ambience'
 import Icon from '../Icon'
 import { PROPHETS } from '../prophetsData'
@@ -44,6 +45,9 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
   const [light, setLight] = useState<Light>('own')
   const [weather, setWeather] = useState(true)
   const [quality, setQuality] = useState<Quality>(() => { const q = recall('quality'); return q === 'low' || q === 'high' ? q : 'medium' })
+  const [turning, setTurning] = useState(() => recall('turning') !== '0')
+  const [tip, setTip] = useState(() => !recall('tip'))
+  useEffect(() => { if (!tip || covered) return; const t = setTimeout(() => { setTip(false); remember('tip', '1') }, 9000); return () => clearTimeout(t) }, [tip, covered])
   const [still, setStill] = useState(() => { const s = recall('reduced-motion'); return s === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : s === '1' })
   const [muted, setMuted] = useState(() => ambience.isMuted())
   const [done, setDone] = useState(recallDone)
@@ -80,6 +84,8 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
         const { createWorld } = await import('./engine')
         if (!live || !canvas.current) return
         world.current = createWorld(canvas.current, {
+          names: ORDER.map((p) => ({ en: p.name_en, ar: p.name_ar })),
+          onThunder: () => ambience.playThunder(0),
           onLantern: (i) => visit(ORDER[i].slug),
           onHover: (i, x, y) => setHover(i < 0 ? null : { i, x, y }),
           onLost: () => setFlat(true),
@@ -94,18 +100,20 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
   /* the settings reach the engine before the first place is drawn */
   useEffect(() => { world.current?.setQuality(quality); remember('quality', quality) }, [quality, flat])
   useEffect(() => { world.current?.setStill(still) }, [still, flat])
+  useEffect(() => { world.current?.setTurning(turning); remember('turning', turning ? '1' : '0') }, [turning, flat])
   useEffect(() => { world.current?.setLight(light) }, [light, flat])
   useEffect(() => { world.current?.setWeather(weather) }, [weather, flat])
   useEffect(() => { world.current?.setLit(done.map((s) => ORDER.findIndex((p) => p.slug === s)).filter((i) => i >= 0)) }, [done, flat])
 
-  /* go to the chosen place behind a short fade */
+  /* the old place sinks into the dust and the new one rises out of it */
   useEffect(() => {
     if (flat === null) return
     if (features['islam.audio'] !== false) startAmbience(place.sound)
     if (flat) { setCovered(false); return }
     let live = true
-    setFailed(false); setCovered(true)
-    const wait = new Promise((r) => setTimeout(r, still ? 0 : 320))
+    setFailed(false)
+    // Leave a click on the tree a moment to fly toward it.
+    const wait = new Promise((r) => setTimeout(r, still || covered ? 0 : 420))
     world.current?.warm(place)
     wait.then(() => (live ? world.current?.go(place) : undefined))
       .then(() => { if (live) setCovered(false) })
@@ -122,13 +130,15 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
     const measure = () => {
       const wide = window.innerWidth >= 900
       const p = panel.current?.getBoundingClientRect(), r = rail.current?.getBoundingClientRect()
-      world.current?.setInsets(wide && p ? p.right : 0, wide ? (r?.height ?? 0) : window.innerHeight - (p?.top ?? window.innerHeight))
+      const gone = !!panel.current?.dataset.tucked
+      world.current?.setInsets(wide && p && !gone ? p.right : 0, wide || gone ? (r?.height ?? 0) : window.innerHeight - (p?.top ?? window.innerHeight))
     }
     measure()
     const watch = new ResizeObserver(measure)
     if (panel.current) watch.observe(panel.current)
     if (root.current) watch.observe(root.current)
-    return () => watch.disconnect()
+    window.addEventListener('namets:tuck', measure)
+    return () => { watch.disconnect(); window.removeEventListener('namets:tuck', measure) }
   }, [flat, place, folded, covered])
 
   useEffect(() => {
@@ -158,7 +168,8 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
   }
   const onCanvasKey = (e: React.KeyboardEvent) => {
     const by: Record<string, [number, number, number]> = { ArrowLeft: [-.12, 0, 0], ArrowRight: [.12, 0, 0], ArrowUp: [0, .08, 0], ArrowDown: [0, -.08, 0], '+': [0, 0, -.1], '=': [0, 0, -.1], '-': [0, 0, .1] }
-    const t = by[e.key]
+    const t = by[e.key], walk = ({ w: [1, 0], s: [-1, 0], a: [0, -1], d: [0, 1] } as Record<string, [number, number]>)[e.key.toLowerCase()]
+    if (walk) { e.preventDefault(); e.stopPropagation(); world.current?.walk(walk[0] * 1.2, walk[1] * 1.2); return }
     if (t) { e.preventDefault(); e.stopPropagation(); world.current?.turn(...t) }
   }
 
@@ -181,9 +192,9 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
       {flat
         ? <img className="pw-still" src={assetUrl(`world/posters/${place.id}.webp?v=${VERSION}`)} alt="" />
         : <canvas ref={canvas} className="pw-canvas" tabIndex={0} onKeyDown={onCanvasKey}
-                  aria-label={`${place.title}, in 3D. Use the arrow keys to look around, plus and minus to move closer or away.`} />}
+                  aria-label={`${place.title}, in 3D. Use the arrow keys to look around, W A S D to walk, plus and minus to move closer or away.`} />}
       <div className={`pw-cover${covered ? ' is-on' : ''}`} aria-hidden="true" />
-      {covered && !failed && <p className="pw-wait" role="status">{place.id === 'tree' ? 'Lighting the lanterns' : place.title}</p>}
+      {covered && !failed && <p className="pw-wait" role="status">{place.id === 'tree' ? 'Growing the tree' : place.title}</p>}
       {failed && (
         <div className="pw-wait" role="alert">
           <p>This place did not load. Check your connection and try again.</p>
@@ -194,7 +205,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
 
       <header className="pw-top">
         {spot
-          ? <button type="button" className="pw-btn is-glass" onClick={() => setSpot(null)}><Icon name="tree" size={17} /> All lanterns</button>
+          ? <button type="button" className="pw-btn is-glass" onClick={() => setSpot(null)}><Icon name="tree" size={17} /> The tree</button>
           : <span />}
         <div>
           <button type="button" className="pw-btn is-glass is-round" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls="pw-settings" aria-label="Settings"><Icon name="sliders" size={18} /></button>
@@ -216,6 +227,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
           </label>
           <Switch on={!muted && !audioOff} disabled={audioOff} onChange={(on) => { setMuted(!on); ambience.setMuted(!on); if (on) startAmbience(place.sound) }}>Sound</Switch>
           <Switch on={weather} disabled={features['islam.weather'] === false || !!flat} onChange={setWeather}>Wind and weather</Switch>
+          <Switch on={turning} disabled={!!flat || still} onChange={setTurning}>Turn by itself</Switch>
           <Switch on={!still} disabled={!!flat} onChange={(on) => { setStill(!on); remember('reduced-motion', on ? '0' : '1') }}>Movement</Switch>
           {!flat && <button type="button" className="pw-btn" onClick={() => world.current?.recentre()}><Icon name="compass" size={16} /> Reset the view</button>}
           <details onToggle={(e) => { if (e.currentTarget.open && !credits) fetch(assetUrl('credits.json')).then((r) => r.json()).then(setCredits).catch(() => setCredits([])) }}>
@@ -225,8 +237,15 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
         </section>
       )}
 
+      {!flat && !covered && <Stick onWalk={(f, s) => { world.current?.walk(f, s); if (tip) { setTip(false); remember('tip', '1') } }} />}
+      {tip && !flat && !covered && (
+        <p className="pw-tip" role="status">Drag to look all the way round. Pinch to come closer. Tap twice to go somewhere, or use the round control to walk.
+          <button type="button" onClick={() => { setTip(false); remember('tip', '1') }}>Got it</button>
+        </p>
+      )}
+
       <section ref={panel} className="pw-panel" aria-live="polite">
-        <button type="button" className="pw-fold" onClick={() => setFolded((v) => !v)} aria-expanded={!folded} aria-label={folded ? 'Show the text' : 'Hide the text'}>
+        <button type="button" className="pw-fold" onClick={() => { setFolded((v) => !v); setTimeout(cardMoved, 20) }} aria-expanded={!folded} aria-label={folded ? 'Show the text' : 'Hide the text'}>
           <Icon name={folded ? 'chevron-up' : 'chevron-down'} size={18} />
         </button>
         {prophet && places ? (
@@ -252,10 +271,10 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
           </>
         ) : (
           <>
-            <h2>Choose a lantern</h2>
+            <h2>The tree of the prophets</h2>
             {!folded && <>
-              <p>Each one is a prophet named in the Qur’an, from Adam on the lowest bough to Muhammad ﷺ at the top. Open it to stand where the story happened.</p>
-              <p className="pw-ref">These are places and things only. No person, prophet or angel is shown.</p>
+              <p>Each leaf carries the name of a prophet in the Qur’an, from Adam on the lowest bough to Muhammad ﷺ at the top. Around the tree lie the lands of their stories. Open a leaf and the land becomes that prophet’s world.</p>
+              <p className="pw-ref">No person, prophet or angel is drawn. Where a prophet stood there is only a ray of light.</p>
               <div className="pw-acts">
                 <button type="button" className="pw-btn is-main" onClick={() => { const n = ORDER.find((p) => !seen.has(p.slug)) ?? ORDER[0]; visit(n.slug) }}>
                   {done.length ? `Continue with ${(ORDER.find((p) => !seen.has(p.slug)) ?? ORDER[0]).name_en}` : 'Start with Adam'}
@@ -285,5 +304,39 @@ function Switch({ on, disabled, onChange, children }: { on: boolean; disabled?: 
     <button type="button" className="pw-switch" role="switch" aria-checked={on} disabled={disabled} onClick={() => onChange(!on)}>
       {children}<i aria-hidden="true" />
     </button>
+  )
+}
+
+/** A small thumb control: push it and walk that way, for as long as it is held. */
+function Stick({ onWalk }: { onWalk: (forward: number, side: number) => void }) {
+  const base = useRef<HTMLDivElement>(null)
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null)
+  const push = useRef(at), walk = useRef(onWalk)
+  push.current = at
+  walk.current = onWalk
+  const held = !!at
+  useEffect(() => {
+    if (!held) return
+    let raf = 0, last = performance.now()
+    const go = (t: number) => {
+      const dt = Math.min(.06, (t - last) / 1000), p = push.current
+      last = t
+      if (p) walk.current(-p.y * dt * 9, p.x * dt * 9)
+      raf = requestAnimationFrame(go)
+    }
+    raf = requestAnimationFrame(go)
+    return () => cancelAnimationFrame(raf)
+  }, [held])
+  const read = (e: React.PointerEvent) => {
+    const b = base.current!.getBoundingClientRect(), r = b.width / 2
+    const x = (e.clientX - b.left - r) / r, y = (e.clientY - b.top - r) / r, d = Math.max(1, Math.hypot(x, y))
+    setAt({ x: x / d, y: y / d })
+  }
+  return (
+    <div ref={base} className={`pw-stick${held ? ' is-held' : ''}`} aria-hidden="true"
+         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); read(e) }} onPointerMove={(e) => { if (held) read(e) }}
+         onPointerUp={() => setAt(null)} onPointerCancel={() => setAt(null)}>
+      <i style={{ translate: at ? `${at.x * 26}px ${at.y * 26}px` : undefined }} />
+    </div>
   )
 }

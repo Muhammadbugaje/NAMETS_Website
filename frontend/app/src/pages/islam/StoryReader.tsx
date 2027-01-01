@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link, useParams } from 'react-router-dom'
@@ -12,21 +12,23 @@ import { startAmbience } from './ambience'
 import {
   loadProgress, loadStory, markChapterDone, saveProgress, type ProphetStory, type StoryChapter,
 } from './storyLoader'
-import { assetUrl } from './storyLoader'
-import { PLACES, VERSION } from './world/places'
+import { PLACES, TREE, type Place } from './world/places'
+import Backdrop, { type BackdropHandle } from './world/Backdrop'
+import { PROPHETS } from './prophetsData'
+import './storyScroll.css'
 import { loadNarratorConfig, saveNarratorConfig } from './Narrator'
 import NarrationProgressRing from './NarrationProgressRing'
-import { scrollElementIntoView, scrollToY } from '../../lib/scrollMemory'
+import { scrollElementIntoView } from '../../lib/scrollMemory'
 import Icon from './Icon'
 
 /* ============================================================ helpers */
-/** The picture for a chapter: its own place, or the last one the story passed. */
-function chapterPicture(slug: string, chapters: { title: string }[], index: number): string {
+/** Where a chapter happens: its own place, or the last one the story passed. */
+function chapterPlace(slug: string, chapters: { title: string }[], index: number): Place {
   const places = PLACES[slug] ?? []
   const own = (i: number) => places.find((p) => p.chapter === chapters[i]?.title)
   let place = own(index)
   for (let i = index - 1; !place && i >= 0; i--) place = own(i)
-  return assetUrl(`world/posters/${(place ?? places[0])?.id ?? 'tree'}.webp?v=${VERSION}`)
+  return place ?? places[0] ?? TREE
 }
 
 const isArabic = (text: string) => {
@@ -145,6 +147,12 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   const [chapterIdx, setChapterIdx] = useState(initial.chapter)
   const [paraIdx, setParaIdx] = useState(initial.paragraph)
   const [playing, setPlaying] = useState(false)
+  /** The chapters on the page. It grows as the reader scrolls, so the story never stops for a button. */
+  const [range, setRange] = useState(() => ({ first: initial.chapter, last: Math.min(initial.chapter + 1, story.chapters.length - 1) }))
+  /** The passage in front of the reader, which is not always the one being narrated. */
+  const [view, setView] = useState({ chapter: initial.chapter, paragraph: initial.paragraph })
+  const [apart, setApart] = useState(false)
+  const [moving, setMoving] = useState(() => { try { return localStorage.getItem('namets:story-scenes') !== '0' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches } catch { return true } })
   const [paraProgress, setParaProgress] = useState(() => initial.ratio || 0)
   const [activeChunk, setActiveChunk] = useState<string | null>(null)
   const [cfg, setCfg] = useState(() => {
@@ -284,28 +292,58 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     return () => { /* stop handled by unmount of next ambience start */ }
   }, [chapter?.ambience, ambientOn])
 
-  // continuous reading: a new chapter opens at the top of the page
-  const prevChapterRef = useRef(chapterIdx)
-  useEffect(() => {
-    if (prevChapterRef.current !== chapterIdx) {
-      prevChapterRef.current = chapterIdx
-      scrollToY(0)
-    }
-  }, [chapterIdx])
+  /* ---- scrolling: the page and the voice keep each other's place ---- */
+  const playingRef = useRef(playing)
+  playingRef.current = playing
+  const spoken = useRef({ chapter: chapterIdx, paragraph: paraIdx })
+  spoken.current = { chapter: chapterIdx, paragraph: paraIdx }
+  const viewRef = useRef(view)
+  viewRef.current = view
+  /** True once the reader has scrolled by hand since the page last moved itself. */
+  const byHand = useRef(false)
+  const scene = useRef<BackdropHandle | null>(null)
+  const page = useRef<HTMLDivElement>(null)
 
-  // auto-scroll to the passage being narrated — cancellable on any tap/scroll
-  const lastScrollRef = useRef({ chapter: -1, para: -1 })
   useEffect(() => {
-    if (!autoScroll || !para) return
-    const last = lastScrollRef.current
-    lastScrollRef.current = { chapter: chapterIdx, para: paraIdx }
-    // A fresh chapter starts at the top; don't yank the reader to its first passage.
-    if (last.chapter !== chapterIdx && paraIdx === 0) return
-    if (last.chapter === -1 && paraIdx === 0) return
-    const el = document.getElementById(`p-${chapterIdx}-${paraIdx}`)
-    if (!el) return
-    scrollElementIntoView(el, { block: 'start', offset: -110 })
-  }, [chapterIdx, paraIdx, autoScroll, para])
+    const hand = () => { byHand.current = true }
+    const keys = (e: KeyboardEvent) => { if (['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', ' ', 'Home', 'End'].includes(e.key)) hand() }
+    window.addEventListener('wheel', hand, { passive: true }); window.addEventListener('touchmove', hand, { passive: true }); window.addEventListener('keydown', keys)
+    return () => { window.removeEventListener('wheel', hand); window.removeEventListener('touchmove', hand); window.removeEventListener('keydown', keys) }
+  }, [])
+
+  // the chapter being read is always on the page; a far one starts a new page
+  useLayoutEffect(() => {
+    setRange((was) => {
+      const end = Math.min(chapterIdx + 1, story.chapters.length - 1)
+      if (chapterIdx >= was.first && chapterIdx <= was.last) return end > was.last ? { ...was, last: end } : was
+      return chapterIdx === was.last + 1 ? { ...was, last: end } : { first: chapterIdx, last: end }
+    })
+  }, [chapterIdx, story.chapters.length])
+
+  // the page follows the voice, and a chosen chapter opens on its title
+  const arrived = useRef(false)
+  useEffect(() => {
+    const first = !arrived.current
+    arrived.current = true
+    if (first && chapterIdx === range.first && paraIdx === 0) return
+    // The reader scrolled here themselves, so the page is already in place.
+    if (viewRef.current.chapter === chapterIdx && viewRef.current.paragraph === paraIdx && !first) { setApart(false); return }
+    if (!first && playingRef.current && byHand.current && (!autoScroll || apart)) return
+    if (!autoScroll && playingRef.current) return
+    const title = paraIdx === 0
+    const go = (id: string, offset: number) => {
+      const el = document.getElementById(id)
+      if (!el) return
+      byHand.current = false
+      scrollElementIntoView(el, { block: 'start', offset })
+    }
+    setView({ chapter: chapterIdx, paragraph: paraIdx })
+    const timers = [window.setTimeout(() => go(title ? `c-${chapterIdx}` : `p-${chapterIdx}-${paraIdx}`, title ? 0 : -window.innerHeight * .24), 60)]
+    // While listening, the title has its moment and then the words arrive.
+    if (title && playingRef.current) timers.push(window.setTimeout(() => { if (!byHand.current) go(`p-${chapterIdx}-0`, -window.innerHeight * .24) }, 3200))
+    return () => timers.forEach(clearTimeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapterIdx, paraIdx, autoScroll])
 
   const clearAdvance = () => {
     if (advanceTimer.current != null) {
@@ -438,22 +476,75 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     }
   }, [chapterIdx, paraIdx])
 
-  // mark a chapter complete when the reader reaches the end-of-chapter nav
-  const chapterEndRef = useRef<HTMLElement | null>(null)
+  // which passage is in front of the reader, and which have appeared
   useEffect(() => {
-    const el = chapterEndRef.current
+    const root = page.current
+    if (!root || typeof IntersectionObserver === 'undefined') return
+    const passages = [...root.querySelectorAll<HTMLElement>('.st-para')]
+    const reveal = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); reveal.unobserve(e.target) } }), { rootMargin: '0px 0px -12% 0px' })
+    const reading = new IntersectionObserver((entries) => {
+      const hit = entries.filter((e) => e.isIntersecting).pop()
+      if (!hit || !byHand.current) return
+      const { ch, i } = (hit.target as HTMLElement).dataset
+      const at = { chapter: Number(ch), paragraph: Number(i) }, voice = spoken.current
+      setView(at)
+      if (at.chapter === voice.chapter + 1) markDone(voice.chapter)
+      const same = at.chapter === voice.chapter && at.paragraph === voice.paragraph
+      if (playingRef.current) setApart(!same)
+      else if (!same) { userMovedRef.current = true; viewRef.current = at; moveTo(at.chapter, at.paragraph) }
+    }, { rootMargin: '-42% 0px -56% 0px' })
+    passages.forEach((el) => { reveal.observe(el); reading.observe(el) })
+    return () => { reveal.disconnect(); reading.disconnect() }
+  }, [range, moveTo, markDone])
+
+  // the next chapter is put in place long before the reader gets there
+  const endRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = endRef.current
     if (!el || typeof IntersectionObserver === 'undefined') return
-    let marked = -1
-    const observer = new IntersectionObserver((entries) => {
-      if (marked === chapterIdx) return
-      if (entries.some((e) => e.isIntersecting)) {
-        marked = chapterIdx
-        markDone(chapterIdx)
-      }
-    }, { threshold: 0.25 })
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [chapterIdx, markDone])
+    const more = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      if (range.last + 1 < story.chapters.length) setRange((was) => ({ ...was, last: was.last + 1 }))
+      else if (byHand.current) markDone(story.chapters.length - 1)
+    }, { rootMargin: range.last + 1 < story.chapters.length ? '0px 0px 160% 0px' : '0px' })
+    more.observe(el)
+    return () => more.disconnect()
+  }, [range, story.chapters.length, markDone])
+
+  // scrolling through a chapter walks the camera around its place
+  useEffect(() => {
+    let raf = 0
+    const read = () => {
+      raf = 0
+      const ch = viewRef.current.chapter, el = document.getElementById(`c-${ch}`)
+      if (!el) return
+      const box = el.getBoundingClientRect(), h = window.innerHeight
+      const p = Math.max(0, Math.min(1, -box.top / Math.max(1, box.height - h)))
+      const at = chapterPlace(story.slug, story.chapters, ch), inside = at.inside
+      // Its own place is met from the front; a chapter that shares one sees it from a new side.
+      const from = at.chapter === story.chapters[ch]?.title ? -.3 : ch * .7
+      scene.current?.ride(inside ? Math.sin(p * Math.PI * 2) * .5 : from + p * 2.3, inside ? 1 - p * .3 : .92 - .36 * Math.sin(p * Math.PI))
+      el.style.setProperty('--gone', String(Math.max(0, Math.min(1, -box.top / (h * .62)))))
+    }
+    const on = () => { if (!raf) raf = requestAnimationFrame(read) }
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf) }
+  }, [story, view.chapter])
+
+  const keepPlace = useRef(0)
+  const earlier = () => {
+    keepPlace.current = document.documentElement.scrollHeight
+    byHand.current = true
+    setRange((was) => ({ ...was, first: Math.max(0, was.first - 1) }))
+  }
+  useLayoutEffect(() => {
+    if (!keepPlace.current) return
+    window.scrollBy({ top: document.documentElement.scrollHeight - keepPlace.current, behavior: 'instant' as ScrollBehavior })
+    keepPlace.current = 0
+  }, [range])
+  const readAlong = () => { setApart(false); byHand.current = false; setView({ chapter: chapterIdx, paragraph: paraIdx }); const el = document.getElementById(`p-${chapterIdx}-${paraIdx}`); if (el) scrollElementIntoView(el, { block: 'start', offset: -window.innerHeight * .24 }) }
+  const listenHere = () => { const at = viewRef.current; setApart(false); userMovedRef.current = true; moveTo(at.chapter, at.paragraph) }
 
   // timed sleep
   useEffect(() => {
@@ -474,19 +565,18 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
   const goChapter = useCallback((i: number) => {
     if (i < 0 || i >= story.chapters.length) return
     userMovedRef.current = true
+    byHand.current = false
+    viewRef.current = { chapter: -1, paragraph: -1 }
+    setApart(false)
     moveTo(i, 0)
   }, [story.chapters.length, moveTo])
-
-  const goNextChapter = useCallback(() => {
-    if (chapterIdx + 1 >= story.chapters.length) return
-    markDone(chapterIdx)
-    goChapter(chapterIdx + 1)
-  }, [chapterIdx, story.chapters.length, markDone, goChapter])
 
   /** Step a passage, crossing chapter boundaries in either direction. */
   const jumpPassage = useCallback((delta: number) => {
     if (!chapter) return
     userMovedRef.current = true
+    byHand.current = false
+    setApart(false)
     const next = paraIdx + delta
     if (next >= 0 && next < chapter.paragraphs.length) { moveTo(chapterIdx, next); return }
     if (next < 0 && chapterIdx > 0) {
@@ -781,6 +871,11 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
                     onClick={() => setAutoScroll((v) => !v)}>
               <Icon name="book-open" size={13} /> Follow text {autoScroll ? 'on' : 'off'}
             </button>
+            <button type="button" aria-pressed={moving}
+                    className={moving ? 'active' : ''}
+                    onClick={() => setMoving((v) => { try { localStorage.setItem('namets:story-scenes', v ? '0' : '1') } catch { /* private window */ } return !v })}>
+              <Icon name="tree" size={13} /> Moving scenes {moving ? 'on' : 'off'}
+            </button>
           </div>
         </section>
 
@@ -794,20 +889,23 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
     </motion.div>
   )
 
-  const prevChapter = chapterIdx > 0 ? story.chapters[chapterIdx - 1] : null
-  const nextChapter = chapterIdx + 1 < story.chapters.length ? story.chapters[chapterIdx + 1] : null
+  const seenChapter = story.chapters[view.chapter] ?? chapter
+  const place = chapterPlace(story.slug, story.chapters, view.chapter)
+  const nextPlace = view.chapter + 1 < story.chapters.length ? chapterPlace(story.slug, story.chapters, view.chapter + 1) : undefined
+  const after = [...PROPHETS].sort((a, b) => a.order - b.order).find((p) => p.order === story.order + 1)
+  const atEnd = range.last >= story.chapters.length - 1
 
   return (
-    <div className="pth-reader">
+    <div className="pth-reader st" ref={page}>
       {/* top bar */}
       <div className="pth-reader-top">
         <div className="pth-reader-top-inner">
           <Link to="/islam/prophets" className="pth-reader-back"><Icon name="arrow-left" size={15} /> Prophets</Link>
           <div className="pth-reader-title">
             <strong>{story.nameEn}<em className="pth-reader-ar" dir="rtl" lang="ar">{story.nameAr}</em></strong>
-            <span>Chapter {chapterIdx + 1} of {story.chapters.length} · {chapter?.title}</span>
+            <span>Chapter {view.chapter + 1} of {story.chapters.length}, {completedCount} read</span>
           </div>
-          <select className="pth-reader-chapters" value={chapterIdx}
+          <select className="pth-reader-chapters" value={view.chapter}
                   onChange={(e) => goChapter(Number(e.target.value))}
                   aria-label="Choose a chapter">
             {story.chapters.map((c, i) => (
@@ -817,131 +915,70 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
             ))}
           </select>
           <button type="button" className="islam-btn ghost pth-reader-listen" onClick={togglePlay}
-                  aria-label={playing ? 'Pause narration' : 'Listen to this chapter'}>
+                  aria-label={playing ? 'Pause narration' : 'Listen to the story'}>
             <Icon name={voiceLoad ? 'clock' : playing ? 'pause' : 'play'} size={15} />
             <span className="pth-reader-listen-label">
               {voiceLoad ? `${voiceLoad.pct}%` : playing ? 'Pause' : 'Listen'}
             </span>
           </button>
         </div>
-        <div className="pth-reader-progress"><i style={{ width: `${((chapterIdx + 1) / story.chapters.length) * 100}%` }} /></div>
+        <div className="pth-reader-progress"><i style={{ width: `${((view.chapter + (seenChapter ? (view.paragraph + 1) / seenChapter.paragraphs.length : 0)) / story.chapters.length) * 100}%` }} /></div>
       </div>
 
-      <div className="pth-reader-layout">
-        {/* chapter rail */}
-        <aside className="pth-rail" aria-label="Chapters">
-          <div className="pth-rail-head">
-            <span>Chapters</span>
-            <small>{completedCount} of {story.chapters.length} read</small>
-          </div>
-          {story.chapters.map((c, i) => {
-            const done = completed >= i
-            return (
-              <button key={c.id} type="button"
-                      className={`pth-rail-item${i === chapterIdx ? ' is-current' : ''}${done ? ' is-done' : ''}`}
-                      aria-current={i === chapterIdx ? 'page' : undefined}
-                      onClick={() => goChapter(i)}>
-                <span className="pth-rail-num">{done && i !== chapterIdx ? <Icon name="check" size={12} /> : i + 1}</span>
-                <span className="pth-rail-body">
-                  <span className="pth-rail-title">{c.title}</span>
-                  <span className="pth-rail-meta">
-                    {c.minutes} min{c.extra ? ' · deep dive' : ''}{done ? ' · read' : ''}
-                  </span>
-                </span>
-              </button>
-            )
-          })}
-        </aside>
+      <Backdrop place={place} next={nextPlace} moving={moving} handle={scene} />
 
-        {/* main */}
-        <main className="pth-reader-main">
-          {/* chapter hero */}
-          <motion.section className="pth-chapter-hero"
-                          initial={{ opacity: 0, y: 22 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          transition={{ duration: 0.7, ease: 'easeOut' }}>
-            <img src={chapterPicture(story.slug, story.chapters, chapterIdx)} alt="" width={960} height={600} />
-            <div className="pth-chapter-veil" />
-            <div className="pth-chapter-info">
-              <span className="pth-chapter-count">Chapter {chapterIdx + 1} of {story.chapters.length}</span>
-              <h2 className="pth-chapter-title">{chapter?.title}</h2>
-              <p className="pth-chapter-summary">{chapter?.summary}</p>
-              <div className="pth-chapter-meta">
-                <span>{chapter?.minutes} min</span>
-                <span>·</span>
-                <span>{chapter?.paragraphs.length} passages</span>
-                {chapter?.quranRefs?.map((r) => <span key={r} className="islam-chip gold">{`Q ${r}`}</span>)}
-              </div>
-            </div>
-          </motion.section>
-
-          {/* paragraphs */}
-          <article className="pth-chapter-body">
-            {chapter?.paragraphs.map((p, i) => (
-              <section key={i} id={`p-${chapterIdx}-${i}`} className={`pth-para${i === paraIdx ? ' is-current' : ''}${headingOf(p.en) ? ' is-title' : ''}`}>
-                {chapter.extra && p.ar && <p className="pth-verse-ar" dir="rtl" lang="ar">{p.ar}</p>}
-                {headingOf(p.en) ? <h3 className="pth-para-title">{headingOf(p.en)}</h3>
-                  : isArabic(p.en) ? <p className="pth-verse-ar" dir="rtl" lang="ar">{p.en}</p>
-                  : splitSentences(p.en).map((s, j) => {
-                  const active = i === paraIdx && j === activeSentenceIndex(p.en, activeChunk)
+      <main className="st-main">
+        {range.first > 0 && (
+          <button type="button" className="st-earlier" onClick={earlier}>
+            <Icon name="chevron-up" size={16} /> Chapter {range.first}: {story.chapters[range.first - 1].title}
+          </button>
+        )}
+        {story.chapters.slice(range.first, range.last + 1).map((c, k) => {
+          const ci = range.first + k
+          return (
+            <section key={c.id} id={`c-${ci}`} className="st-chapter" aria-labelledby={`t-${ci}`}>
+              <header className="st-title">
+                <div>
+                  <p>Chapter {ci + 1} of {story.chapters.length}, {c.minutes} min</p>
+                  <h2 id={`t-${ci}`}>{c.title}</h2>
+                  <p className="st-sum">{c.summary}</p>
+                  {!!c.quranRefs?.length && <p className="st-refs">{c.quranRefs.map((r) => `Qur’an ${r}`).join(', ')}</p>}
+                </div>
+              </header>
+              <article className="st-body">
+                {c.paragraphs.map((p, i) => {
+                  const here = ci === chapterIdx && i === paraIdx
+                  const spokenAt = here && activeChunk ? activeSentenceIndex(p.en, activeChunk) : -1
                   return (
-                    <p key={j} className={`pth-sentence${active ? ' is-active' : ''}`}>{s}</p>
+                    <section key={i} id={`p-${ci}-${i}`} data-ch={ci} data-i={i}
+                             className={`st-para${here ? ' is-current' : ''}${headingOf(p.en) ? ' is-title' : ''}`}>
+                      {c.extra && p.ar && <p className="pth-verse-ar" dir="rtl" lang="ar">{p.ar}</p>}
+                      {headingOf(p.en) ? <h3>{headingOf(p.en)}</h3>
+                        : isArabic(p.en) ? <p className="pth-verse-ar" dir="rtl" lang="ar">{p.en}</p>
+                        : <p>{splitSentences(p.en).map((t, j) => <Fragment key={j}><span className={j === spokenAt ? 'is-spoken' : undefined}>{t}</span>{' '}</Fragment>)}</p>}
+                      {p.ref && (quranLink(p.ref)
+                        ? <a className="st-ref" href={quranLink(p.ref)!} target="_blank" rel="noreferrer noopener">{p.ref} <Icon name="external" size={11} /></a>
+                        : <span className="st-ref">{p.ref}</span>)}
+                    </section>
                   )
                 })}
-                {p.ref && (quranLink(p.ref)
-                  ? <a className="pth-ref" href={quranLink(p.ref)!} target="_blank" rel="noreferrer noopener">{p.ref} <Icon name="external" size={10} /></a>
-                  : <span className="pth-ref">{p.ref}</span>)}
-              </section>
-            ))}
-            {chapter?.sourceNote && <p className="pth-source-note">Sources: {chapter.sourceNote}</p>}
-          </article>
+                {c.sourceNote && <p className="st-note">Sources: {c.sourceNote}</p>}
+              </article>
+            </section>
+          )
+        })}
+        <div ref={endRef} className="st-end" aria-hidden="true" />
 
-          {/* continuous reading: chapter checkpoints + Previous / Next cards */}
-          <nav className="pth-chapter-nav" aria-label="Chapter navigation" ref={chapterEndRef}>
-            <div className="pth-chapter-nav-head">
-              <span className="islam-eyebrow">Continue reading</span>
-              <span className="pth-chapter-nav-progress">
-                <i style={{ width: `${((chapterIdx + 1) / story.chapters.length) * 100}%` }} />
-              </span>
-              <small>Chapter {chapterIdx + 1} of {story.chapters.length} · {completedCount} read</small>
+        {atEnd && <div className="st-after">
+          <section className="st-next">
+            <h2>{story.nameEn}, peace be upon him</h2>
+            <p>You have reached the end of this story.</p>
+            <div>
+              {after && <Link className="islam-btn primary" to={`/islam/prophets/${after.slug}`}>Continue with {after.name_en}</Link>}
+              <button type="button" className="islam-btn ghost" onClick={() => goChapter(0)}>Start again</button>
+              <Link className="islam-btn ghost" to="/islam/prophets">All the prophets</Link>
             </div>
-            <div className="pth-chapter-nav-grid">
-              {prevChapter ? (
-                <button type="button" className="pth-chapter-nav-card is-prev"
-                        onClick={() => goChapter(chapterIdx - 1)}>
-                  <span className="pth-chapter-nav-kicker"><Icon name="arrow-left" size={14} /> Previous chapter</span>
-                  <strong>{prevChapter.title}</strong>
-                  <small>{prevChapter.minutes} min · Chapter {chapterIdx}</small>
-                </button>
-              ) : (
-                <span className="pth-chapter-nav-card is-prev is-disabled" aria-disabled="true">
-                  <span className="pth-chapter-nav-kicker"><Icon name="arrow-left" size={14} /> Previous chapter</span>
-                  <strong>You are at the beginning</strong>
-                  <small>{story.nameEn}</small>
-                </span>
-              )}
-              {nextChapter ? (
-                <button type="button" className="pth-chapter-nav-card is-next"
-                        onClick={goNextChapter}>
-                  <span className="pth-chapter-nav-kicker">Next chapter <Icon name="arrow-right" size={14} /></span>
-                  <strong>{nextChapter.title}</strong>
-                  <small>Chapter {chapterIdx + 2} · {nextChapter.minutes} min</small>
-                </button>
-              ) : (
-                <Link to="/islam/prophets" className="pth-chapter-nav-card is-next is-finish">
-                  <span className="pth-chapter-nav-kicker">Story complete <Icon name="check" size={14} /></span>
-                  <strong>Return to the prophets</strong>
-                  <small>May peace be upon him</small>
-                </Link>
-              )}
-            </div>
-            {chapterIdx > 0 && (
-              <button type="button" className="pth-chapter-nav-restart"
-                      onClick={() => goChapter(0)}>
-                <Icon name="book-open" size={13} /> Start from the beginning
-              </button>
-            )}
-          </nav>
+          </section>
 
           {/* art direction: every scene is illustrated without human figures */}
           <section className="pth-art namets-glass-soft">
@@ -976,8 +1013,14 @@ function StoryReaderInner({ story }: { story: ProphetStory }) {
               </a>
             </div>
           </section>
-        </main>
-      </div>
+        </div>}
+      </main>
+
+      {playing && apart && createPortal(
+        <div className="st-apart" role="status">
+          <button type="button" onClick={readAlong}>Back to the voice</button>
+          <button type="button" onClick={listenHere}>Listen from here</button>
+        </div>, document.body)}
 
       {/* narrator dock — same six-slot glass strip as the Qur'an console */}
       {createPortal((
