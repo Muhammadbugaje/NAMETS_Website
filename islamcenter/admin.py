@@ -60,6 +60,8 @@ class IslamBlockInline(admin.TabularInline):
 class IslamUnitAdmin(admin.ModelAdmin):
     list_display = ('title', 'module', 'content_type', 'language', 'is_published', 'order', 'est_minutes')
     list_editable = ('is_published', 'order')
+    list_select_related = ('module',)
+    list_per_page = 50
     list_filter = ('module', 'content_type', 'language', 'is_published')
     search_fields = ('title', 'slug', 'summary', 'body_md')
     prepopulated_fields = {'slug': ('title',)}
@@ -146,6 +148,9 @@ class HadithAdmin(admin.ModelAdmin):
     list_filter = ('collection', 'is_publishable', 'grade')
     search_fields = ('translation', 'arabic')
     raw_id_fields = ('chapter',)
+    list_select_related = ('collection',)
+    list_per_page = 50
+    show_full_result_count = False
 
 
 @admin.register(DuaCategory)
@@ -267,6 +272,7 @@ class CertificateAdmin(admin.ModelAdmin):
 @admin.register(CertificateReview)
 class CertificateReviewAdmin(ReadOnlyAdmin):
     list_display = ('certificate', 'reviewer', 'decision', 'created_at')
+    list_select_related = ('certificate', 'certificate__user', 'reviewer')
     list_filter = ('decision',)
 
 

@@ -17,7 +17,7 @@ const CARDS: [selector: string, name: string, icon: string][] = [
   ['.sh-narrate-player', 'the narrator', 'volume'],
   ['.lesson-glossary-pop', 'the key term', 'book'],
   ['.mem-tray', 'the recitation controls', 'volume'],
-  ['.guide-panel', 'the guide', 'compass'],
+  ['.lg-card', 'the guide', 'compass'],
 ]
 const ALL = CARDS.map((c) => c[0]).join(',')
 const CONTROL = 'input, select, textarea, [contenteditable]'

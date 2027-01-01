@@ -21,7 +21,7 @@
         <span class="count" style="font-size:1.2rem;">New</span>
         <span class="label">Create Announcement</span>
         <div class="action">
-            <a href="{% url 'admin:communications_announcement_add' %}"><i class="fas fa-arrow-right"></i> Create</a>
+            <a href="{% url 'communications:announcement_create' %}"><i class="fas fa-arrow-right"></i> Create</a>
         </div>
     </div>
     {% endif %}
@@ -45,7 +45,7 @@
         <span class="count">{{ pending_islamiyya|default:0 }}</span>
         <span class="label">Pending Islamiyya Registrations</span>
         <div class="action">
-            <a href="{% url 'admin:academics_islamiyyaregistration_changelist' %}"><i class="fas fa-arrow-right"></i> Review</a>
+            <a href="{% url 'academics:admin_islamiyya_registration_list' %}"><i class="fas fa-arrow-right"></i> Review</a>
         </div>
     </div>
     {% endif %}
@@ -57,7 +57,7 @@
         <span class="count">{{ pending_resources|default:0 }}</span>
         <span class="label">Pending Resource Submissions</span>
         <div class="action">
-            <a href="{% url 'admin:academics_userresourcesubmission_changelist' %}"><i class="fas fa-arrow-right"></i> Review</a>
+            <a href="{% url 'academics:admin_resource_list' %}"><i class="fas fa-arrow-right"></i> Review</a>
         </div>
     </div>
     {% endif %}
@@ -69,7 +69,7 @@
         <span class="count">{{ subscribers_count|default:0 }}</span>
         <span class="label">Subscribers</span>
         <div class="action">
-            <a href="{% url 'admin:communications_subscriber_changelist' %}"><i class="fas fa-arrow-right"></i> Manage</a>
+            <a href="{% url 'communications:admin_subscriber_list' %}"><i class="fas fa-arrow-right"></i> Manage</a>
         </div>
     </div>
     {% endif %}

@@ -302,8 +302,8 @@ class IslamiyyaSettingsAdmin(ModelAdmin):
 
     def is_currently_open_display(self, obj):
         if obj.is_currently_open:
-            return format_html('<span style="color:#28a745; font-weight:600;">✓ Open</span>')
-        return format_html('<span style="color:#dc3545; font-weight:600;">✗ Closed</span>')
+            return mark_safe('<span style="color:#28a745; font-weight:600;">✓ Open</span>')
+        return mark_safe('<span style="color:#dc3545; font-weight:600;">✗ Closed</span>')
     is_currently_open_display.short_description = "Currently"
 
     def paid_count_display(self, obj):
@@ -519,7 +519,8 @@ class IslamiyyaRegistrationAdmin(ModelAdmin):
         color = colors.get(obj.payment_status, '#6c757d')
         icon = icons.get(obj.payment_status, '')
         return format_html(
-            f'<span style="color:{color}; font-weight:600;">{icon} {obj.get_payment_status_display()}</span>'
+            '<span style="color:{}; font-weight:600;">{} {}</span>',
+            color, icon, obj.get_payment_status_display()
         )
     payment_status_display.short_description = "Payment"
 

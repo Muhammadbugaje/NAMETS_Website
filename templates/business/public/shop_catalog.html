@@ -178,7 +178,7 @@
                     {% if item.is_free %}
                     Free
                     {% else %}
-                    ₦{{ item.price|floatformat:2 }}
+                    ₦{{ item.price|floatformat:"2g" }}
                     {% endif %}
                 </div>
                 <div class="desc">{{ item.description|default:"No description provided."|truncatechars:80 }}</div>

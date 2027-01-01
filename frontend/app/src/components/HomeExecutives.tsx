@@ -16,16 +16,10 @@ export default function HomeExecutives({ people, session }: { people: HomeExecut
         {people.map((x) => (
           <li key={x.id}>
             <Link to={`/executives/${x.slug}`} className="hx-card">
-              <span className="hx-frame">
-                <span className="hx-arch">
-                  {x.photo
-                    ? <img src={x.photo} alt="" width={420} height={560} loading="lazy" decoding="async"
-                           onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />
-                    : <span className="hx-initial" aria-hidden="true">{x.name.charAt(0)}</span>}
-                </span>
-              </span>
-              <strong>{x.name}</strong>
-              <small>{x.role}</small>
+              <span className="hx-initial" aria-hidden="true">{x.name.charAt(0)}</span>
+              {x.photo && <img src={x.photo} alt="" width={420} height={560} loading="lazy" decoding="async"
+                               onError={(e) => { e.currentTarget.style.visibility = 'hidden' }} />}
+              <span className="hx-name"><strong>{x.name}</strong><small>{x.role}</small></span>
             </Link>
           </li>
         ))}

@@ -498,13 +498,13 @@
     {% if perms.communications.add_announcement or perms.events.add_event or perms.academics.add_userresourcesubmission or perms.core.add_import or perms.business.add_inventoryitem or request.user.is_superuser or request.user.is_staff %}
     <div class="quick-actions-row">
         {% if perms.communications.add_announcement %}
-            <a href="{% url 'admin:communications_announcement_add' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> New Announcement</a>
+            <a href="{% url 'communications:announcement_create' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> New Announcement</a>
         {% endif %}
         {% if perms.events.add_event %}
-            <a href="{% url 'admin:events_event_add' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> New Event</a>
+            <a href="{% url 'events:event_create' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> New Event</a>
         {% endif %}
         {% if perms.academics.add_userresourcesubmission %}
-            <a href="{% url 'admin:academics_userresourcesubmission_add' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> Submit Resource</a>
+            <a href="{% url 'academics:admin_resource_list' %}" class="quick-btn"><i class="fas fa-plus-circle"></i> Review resources</a>
         {% endif %}
         {% if perms.core.add_import %}
             <a href="{% url 'importers:upload' 'exco' %}" class="quick-btn"><i class="fas fa-file-upload"></i> Import EXCO</a>

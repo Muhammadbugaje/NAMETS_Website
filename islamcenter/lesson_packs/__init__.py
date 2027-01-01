@@ -44,6 +44,7 @@ _MODULES = (
     'level4_a', 'level4_b', 'level4_c',
     'level5_a', 'level5_b', 'level5_c',
     'level6_a', 'level6_b', 'level6_c',
+    'extra',
 )
 PACKS = {}
 for _name in _MODULES:

@@ -63,7 +63,7 @@ form input:focus { border-color: #C8A951; outline: none; box-shadow: 0 0 0 3px r
 
         <div class="summary-box">
             <div class="field"><span class="label">Form</span><span class="value">{{ form.title }}</span></div>
-            <div class="field"><span class="label">Price</span><span class="value">₦{{ form.price|floatformat:2 }}</span></div>
+            <div class="field"><span class="label">Price</span><span class="value">₦{{ form.price|floatformat:"2g" }}</span></div>
             <div class="field"><span class="label">Payment</span><span class="value">{{ form.get_payment_methods_display }}</span></div>
         </div>
 

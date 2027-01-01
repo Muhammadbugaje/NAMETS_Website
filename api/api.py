@@ -292,9 +292,9 @@ def _media(field, width=None):
 
 
 def _portrait(field, width=420, height=560):
-    """A photo cropped to one shape around the face, so a row of people lines up."""
+    """One shape, with every face about the same size, so a row of people lines up."""
     url = _media(field, width=width)
-    return url.replace('/c_limit,', f'/c_fill,g_auto:face,h_{height},', 1)
+    return url.replace('/c_limit,', f'/c_thumb,g_face,z_0.5,h_{height},', 1)
 
 
 @api.get('/announcements/{slug}', response=dict, auth=None)
@@ -6150,7 +6150,7 @@ def admin_site_settings_save(request):
             st.default_layout = value
         elif field == 'hero_style' and value in ('slides', 'glass'):
             st.hero_style = value
-        elif field == 'loader_style' and value in ('cube', 'sweep'):
+        elif field == 'loader_style' and value in dict(SiteSettings.LOADER_CHOICES):
             st.loader_style = value
         elif field == 'loader_speed':
             try:

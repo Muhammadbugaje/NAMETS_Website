@@ -907,7 +907,7 @@ class BookCategory(models.Model):
 
     @property
     def book_count(self):
-        return self.books.filter(inventory_item__is_active=True).count()
+        return self.books.filter(is_published=True).count()
 
 
 class Book(models.Model):

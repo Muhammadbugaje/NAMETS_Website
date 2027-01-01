@@ -4,6 +4,8 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import KaabaScene from './KaabaScene'
 import NightKaaba from './NightKaaba'
+import OpeningCanvas from './OpeningCanvas'
+import type { Scene } from '../lib/opening'
 
 /**
  * Loading screens.
@@ -55,7 +57,7 @@ function speedStyle(speed: number, timingScale = 1): CSSProperties {
 /** Landing-page / admin-preview brand entrance: the night courtyard with
  *  the Kaaba at its heart. Never used for inner-page route loading. */
 export function BrandLoader({
-  style,
+  scene,
   speed = 100,
   timingScale = 1,
   label = 'Loading NAMETS…',
@@ -65,7 +67,7 @@ export function BrandLoader({
   onReady,
   onSkip,
 }: {
-  style: 'cube' | 'sweep'
+  scene: Scene
   speed?: number
   timingScale?: number
   label?: string
@@ -77,15 +79,17 @@ export function BrandLoader({
 }) {
   return (
     <div
-      className={`nm-brand-loader nm-night nm-brand-loader--${style}${layer ? ' is-layer' : ''}${embedded ? ' is-embedded' : ''}${leaving ? ' is-leaving' : ''}`}
+      className={`nm-brand-loader nm-night nm-scene-${scene}${layer ? ' is-layer' : ''}${embedded ? ' is-embedded' : ''}${leaving ? ' is-leaving' : ''}`}
       style={speedStyle(speed, timingScale)}
       role="status"
       aria-live="polite"
       aria-label={label}
     >
       <div className="nm-night-stage" aria-hidden="true">
+        {scene === 'lanterns' || scene === 'pattern' ? <OpeningCanvas scene={scene} speed={speed} onReady={onReady} /> : <>
         <NightKaaba />
-        <KaabaScene speed={speed} leaving={leaving} interactive={!leaving} className="nm-night-scene" onReady={onReady} />
+        <KaabaScene sky={scene} speed={speed} leaving={leaving} interactive={!leaving} className="nm-night-scene" onReady={onReady} />
+        </>}
         <span className="nm-night-shade" />
       </div>
       <div className="nm-night-copy" aria-hidden="true">
@@ -108,11 +112,11 @@ export function BrandLoader({
 
 /** Full-viewport homepage boot loader with entrance/exit lifecycle. */
 export function HomeBootLoader({
-  show, leaving, style, speed, timeFactor = 1, onReady, onSkip,
+  show, leaving, scene, speed, timeFactor = 1, onReady, onSkip,
 }: {
   show: boolean
   leaving: boolean
-  style: 'cube' | 'sweep'
+  scene: Scene
   speed: number
   timeFactor?: number
   onReady?: () => void
@@ -120,7 +124,7 @@ export function HomeBootLoader({
 }) {
   if (!show) return null
   return createPortal(
-    <BrandLoader style={style} speed={speed} timingScale={timeFactor} leaving={leaving} layer
+    <BrandLoader scene={scene} speed={speed} timingScale={timeFactor} leaving={leaving} layer
                  onReady={onReady} onSkip={onSkip} label="Loading the NAMETS homepage…" />,
     document.body,
   )

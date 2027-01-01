@@ -55,7 +55,7 @@
         <div class="info">
             <div class="field"><span class="label">Name</span><span class="value">{{ account.name }}</span></div>
             <div class="field"><span class="label">Type</span><span class="value">{{ account.get_account_type_display }}</span></div>
-            <div class="field"><span class="label">Balance</span><span class="value">₦{{ account.current_balance|floatformat:2 }}</span></div>
+            <div class="field"><span class="label">Balance</span><span class="value">₦{{ account.current_balance|floatformat:"2g" }}</span></div>
         </div>
         <p>Are you sure you want to permanently delete this bank account?</p>
         <div class="delete-actions">

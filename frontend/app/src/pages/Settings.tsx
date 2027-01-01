@@ -13,6 +13,7 @@ import {
   ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
 } from '../lib/prefs'
 import { runThemeReveal } from '../lib/themeReveal'
+import OpeningSettings from '../components/OpeningSettings'
 import '../styles/Settings.css'
 
 const LABELS: Record<string, string> = {
@@ -324,6 +325,8 @@ export default function Settings() {
             </label>
           </div>
         </div>
+
+        <OpeningSettings />
 
         <div className="glass-card card-reveal">
           <div className="card-body">

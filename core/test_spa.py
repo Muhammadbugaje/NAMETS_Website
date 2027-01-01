@@ -47,9 +47,34 @@ class SPAShellTests(TestCase):
 
     def test_loader_config_injected_from_site_settings(self):
         from core.models import SiteSettings
-        SiteSettings.objects.create(loader_enabled=True, loader_style='sweep', loader_speed=140)
+        SiteSettings.objects.create(loader_enabled=True, loader_style='dawn', loader_speed=140)
         r = self.client.get('/app/')
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, '"style": "sweep"')
+        self.assertContains(r, '"style": "dawn"')
         self.assertContains(r, '"speed": 140')
         self.assertContains(r, '"enabled": true')
+
+
+class AdminPagesOpenTests(TestCase):
+    """Every Django admin list and add page must open, with a record of its own to show where we have one."""
+
+    def test_lists_and_forms_open(self):
+        from django.contrib import admin
+        from django.contrib.auth import get_user_model
+        from django.urls import reverse
+        from academics.models import BookCategory, IslamiyyaSettings
+        BookCategory.objects.create(name='Fiqh')
+        IslamiyyaSettings.objects.get_or_create(pk=1)
+        boss = get_user_model().objects.create_superuser(email='boss@example.com', password='x-Pass-12345')
+        self.client.force_login(boss)
+        bad = []
+        for model, page in admin.site._registry.items():
+            base = f'admin:{model._meta.app_label}_{model._meta.model_name}_'
+            for kind in ('changelist', 'add'):
+                try:
+                    code = self.client.get(reverse(base + kind)).status_code
+                except Exception as e:  # the test client raises what the page raised
+                    code = repr(e)[:160]
+                if code not in (200, 302) and not (kind == 'add' and code == 403):
+                    bad.append((base + kind, code))
+        self.assertEqual(bad, [])

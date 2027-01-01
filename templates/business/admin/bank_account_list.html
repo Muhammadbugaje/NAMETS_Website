@@ -123,7 +123,7 @@
     <div class="ba-card">
         <div class="name">{{ account.name }}</div>
         <div class="type">{{ account.get_account_type_display }}</div>
-        <div class="balance">₦{{ account.current_balance|floatformat:2 }}</div>
+        <div class="balance">₦{{ account.current_balance|floatformat:"2g" }}</div>
         <div class="meta">
             {% if account.account_number %}{{ account.account_number }} · {{ account.bank_name }}{% endif %}
             {% if account.is_public %}<span class="badge-public">Public</span>{% endif %}

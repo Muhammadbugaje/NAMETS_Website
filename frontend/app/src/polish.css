@@ -84,7 +84,10 @@ html body .page-hero .page-hero-actions { justify-content: flex-start; align-ite
 @media (prefers-reduced-motion: reduce) {
   .nm-night *, .nk * { animation: none !important; }
 }
-.nm-brand-loader--sweep .nm-night-stage { filter: sepia(.5) saturate(1.6); }
+.nm-opening-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.nm-scene-dawn .nk { filter: sepia(.7) saturate(1.5) brightness(1.7); }
+.nm-scene-dawn .nm-night-shade { background: linear-gradient(180deg, transparent 56%, rgba(40, 18, 12, .5) 78%, rgba(28, 12, 8, .88)); }
+.nm-scene-pattern .nm-night-shade { background: linear-gradient(180deg, transparent 50%, rgba(3, 20, 14, .72) 74%, rgba(3, 20, 14, .94)); }
 
 /* Headers keep a clear gap from whatever follows them. */
 html body .page-hero { margin-bottom: 28px !important; }

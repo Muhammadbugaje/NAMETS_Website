@@ -285,7 +285,7 @@
                 {% if amount > 0 %}
                 <div class="qr-info-row">
                     <span class="lbl">Amount</span>
-                    <span class="val">₦{{ amount|floatformat:2 }}</span>
+                    <span class="val">₦{{ amount|floatformat:"2g" }}</span>
                 </div>
                 {% endif %}
                 <div class="qr-info-row">
@@ -360,7 +360,7 @@
                     {% if amount > 0 %}
                     <div class="dt-row">
                         <span class="dt-lbl">Amount</span>
-                        <span class="dt-val">₦{{ amount|floatformat:2 }}</span>
+                        <span class="dt-val">₦{{ amount|floatformat:"2g" }}</span>
                     </div>
                     {% endif %}
                     <div class="dt-row">

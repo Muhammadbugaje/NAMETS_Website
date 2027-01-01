@@ -9,116 +9,79 @@ import {
   apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundDetail,
   apiMagazines, apiQuestions, apiResources, BusinessPayload,
   CompetitionResult, DonationCampaign, LostFoundDetail as LFDetail,
-  MagazineItem, QuestionItem, ResourceItem, ShopItem,
+  MagazineItem, QuestionItem, ResourceItem, ShopItem, apiSellableForms, SellableForm,
 } from '../lib/api'
 import '../styles/MorePages.css'
 
 const Err = ({ error }: { error: string }) => error ? <p className="text-danger">{error}</p> : null
 
+type Selling = { key: string; kind: 'shop' | 'free' | 'booking' | 'form'; to: string; name: string; text: string; price: string; image: string; note: string; gone: boolean }
+const KINDS: [Selling['kind'] | '', string][] = [['', 'Everything'], ['shop', 'Shop'], ['free', 'Free'], ['booking', 'Events and trips'], ['form', 'Forms']]
+const naira = (v: string | number) => `₦${Number(v).toLocaleString()}`
+
 export function Business() {
   const [query, setQuery] = useState('')
+  const [kind, setKind] = useState<Selling['kind'] | ''>('')
   const { data, error } = useCachedData<BusinessPayload>('business', apiBusiness)
-  const q = query.trim().toLowerCase()
-  const matchQ = (t: string, d: string) => !q || `${t} ${d}`.toLowerCase().includes(q)
-  const shopItems = (data?.shop_items ?? []).filter((x) => matchQ(x.name, x.description))
-  const bookings = (data?.bookings ?? []).filter((b) => matchQ(b.title, b.description || ''))
-  const services: { icon: string; tone: string; title: string; desc: string; cta: string; href: string }[] = [
-    { icon: '🛒', tone: 'green', title: 'Shop', desc: 'Browse merchandise, stationery, books, lab coats and more — pay online and collect at your convenience.', cta: 'Visit Shop', href: '#featured-shop' },
-    { icon: '🎁', tone: 'teal', title: 'Free Claims', desc: 'Claim free items on a first-come basis. Reserve yours now and pick it up from any collection center.', cta: 'Claim Free Items', href: '/business/free-claims' },
-    { icon: '🎟️', tone: 'purple', title: 'Bookings & Tickets', desc: 'Reserve your spot for events, workshops, and travel slots. Get a QR-code ticket for entry.', cta: 'Browse Bookings', href: '/business/bookings' },
-    { icon: '📄', tone: 'blue', title: 'Forms & Registration', desc: 'Purchase access to registration forms for Islamiyyah, workshops, and other NAMETS programs.', cta: 'View Forms', href: '/business/forms' },
-    { icon: '🤲', tone: 'orange', title: 'Donate', desc: 'Support NAMETS programs and campaigns. View verified bank accounts and contribute securely.', cta: 'Donate Now', href: '/donations' },
+  const { data: forms } = useCachedData<{ results: SellableForm[] }>('sellable-forms', apiSellableForms)
+  const left = (n: number) => (n > 0 ? `${n} left` : 'Sold out')
+  const all: Selling[] = [
+    ...[...new Map([...(data?.shop_items ?? []), ...(data?.free_items ?? [])].map((x) => [x.id, x])).values()].map((x): Selling => ({
+      key: `s${x.id}`, kind: x.is_free ? 'free' : 'shop', to: `/business/shop/${x.id}`, name: x.name, text: x.description, price: x.is_free ? 'Free' : naira(x.price), image: x.image, note: left(x.stock), gone: x.stock <= 0 })),
+    ...(data?.bookings ?? []).map((b): Selling => ({
+      key: `b${b.id}`, kind: 'booking', to: `/business/bookings/${b.id}`, name: b.title, text: `${b.description || ''} ${b.venue || ''}`, price: Number(b.price) ? naira(b.price) : 'Free', image: b.image,
+      note: [b.date_time && new Date(b.date_time).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }), typeof b.available === 'number' && left(b.available)].filter(Boolean).join(', '), gone: b.available === 0 })),
+    ...(forms?.results ?? []).map((f): Selling => ({ key: `f${f.id}`, kind: 'form', to: `/business/forms/${f.id}`, name: f.title, text: f.description, price: Number(f.price) ? naira(f.price) : 'Free', image: f.image, note: 'Form', gone: false })),
   ]
-  return (<>
-    <PageHero badge="Business & Services" title="Everything NAMETS offers, in one place"
-              subtitle="Browse our shop, claim free items, book events and workshops, buy registration forms and support our mission.">
-      <a href="#featured-shop" className="btn btn-gold">Browse shop</a>
-      <Link to="/donations" className="btn btn-on-dark">Donate</Link>
-    </PageHero>
-    <div className="landing-page">
-      <h2 className="section-title" id="explore-services">Explore our services</h2>
-      <div className="services-grid">
-        {services.map((svc) => (
-          svc.href.startsWith('#') ? (
-            <a key={svc.title} href={svc.href} className="service-card">
-              <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
-              <div className="svc-title">{svc.title}</div>
-              <div className="svc-desc">{svc.desc}</div>
-              <span className="svc-link">{svc.cta} <i className="fas fa-arrow-right"></i></span>
-            </a>
-          ) : (
-            <Link key={svc.title} to={svc.href} className="service-card">
-              <div className={`svc-icon ${svc.tone}`}>{svc.icon}</div>
-              <div className="svc-title">{svc.title}</div>
-              <div className="svc-desc">{svc.desc}</div>
-              <span className="svc-link">{svc.cta} <i className="fas fa-arrow-right"></i></span>
-            </Link>
-          )
-        ))}
-      </div>
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const found = all.filter((x) => words.every((w) => `${x.name} ${x.text}`.toLowerCase().includes(w)))
+  const items = found.filter((x) => !kind || x.kind === kind).sort((a, b) => Number(a.gone) - Number(b.gone))
+  const more: [string, string, string][] = [
+    ['Your orders and claims', 'Codes, receipts and what is ready to collect.', '/dashboard#dash-purchases'],
+    ['Free claims', 'Items you can reserve without paying.', '/business/free-claims'],
+    ['Bookings and tickets', 'Events, workshops and travel, with a code for entry.', '/business/bookings'],
+    ['Forms', 'Registration forms for NAMETS programmes.', '/business/forms'],
+    ['Donate', 'The official accounts for NAMETS campaigns.', '/donations'],
+  ]
+  return (
+    <div className="biz">
+      <PageHero badge="Business" title="Business hub" subtitle="Order online, pay safely and collect on campus.">
+        <label className="biz-find">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search items, events and forms" aria-label="Search items, events and forms" />
+        </label>
+      </PageHero>
 
-      <Err error={error} />
-      {!data ? <p>Loading…</p> : (<>
-        <div className="filter-bar biz-search" style={{ marginTop: 26 }}>
-          <input type="text" className="search-input" placeholder="Search shop items & bookings…"
-                 value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search shop items and bookings" />
-          <span className="result-count">{shopItems.length + bookings.length} result{shopItems.length + bookings.length === 1 ? '' : 's'}</span>
+      <section id="featured-shop" aria-label="Available now">
+        <div className="biz-kinds" role="group" aria-label="Show">
+          {KINDS.map(([k, label]) => {
+            const n = k ? found.filter((x) => x.kind === k).length : found.length
+            return (!k || n > 0 || kind === k) && <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label} <span>{n}</span></button>
+          })}
         </div>
+        <Err error={data ? '' : error} />
+        {!data && !error ? <div className="biz-grid" aria-label="Loading">{[0, 1, 2, 3].map((i) => <div key={i} className="biz-wait" />)}</div>
+          : items.length ? (
+            <div className="biz-grid">
+              {items.map((x) => (
+                <Link key={x.key} to={x.to} className={`featured-card biz-card${x.gone ? ' is-gone' : ''}`}>
+                  <span className="biz-pic">
+                    <i aria-hidden="true">{x.name.trim().charAt(0)}</i>
+                    {x.image && <img src={x.image} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />}
+                  </span>
+                  <span className="biz-info"><strong>{x.name}</strong><b>{x.price}</b><small>{x.note}</small></span>
+                </Link>
+              ))}
+            </div>
+          ) : data && <EmptyState icon="" title={query || kind ? 'Nothing matches that' : 'Nothing is on sale right now'}
+                         message={query || kind ? 'Try another word, or choose Everything.' : 'New items show here as soon as they are added.'} />}
+      </section>
 
-        <h2 className="section-title" id="featured-shop">🛍️ Featured Shop Items</h2>
-        {shopItems.length ? (
-          <div className="featured-grid">
-            {shopItems.map((x) => (
-              <Link key={x.id} to={`/business/shop/${x.id}`} className="featured-card">
-                <div className="fc-image">
-                  {x.image
-                    ? <img src={x.image} alt={x.name} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                    : '🛍️'}
-                </div>
-                <div className="fc-body">
-                  <div className="fc-name">{x.name}</div>
-                  <div className="fc-price">
-                    {x.is_free ? <span className="free">🆓 Free</span> : `₦${Number(x.price).toLocaleString()}`}
-                  </div>
-                  <div className="fc-meta">{x.stock} in stock · View item →</div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="🛍️" title={q ? 'No shop items match your search' : 'No shop items right now'}
-                      message={q ? 'Try a different search term.' : 'New items will appear here as soon as they are added to the shop.'} />
-        )}
-
-        <h2 className="section-title">🎟️ Upcoming Bookings</h2>
-        {bookings.length ? (
-          <div className="featured-grid">
-            {bookings.map((b) => (
-              <Link key={b.id} to={`/business/bookings/${b.id}`} className="featured-card">
-                <div className="fc-image">
-                  {b.image
-                    ? <img src={b.image} alt={b.title} loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none' }} />
-                    : '🎟️'}
-                </div>
-                <div className="fc-body">
-                  <div className="fc-name">{b.title.length > 34 ? `${b.title.slice(0, 34)}…` : b.title}</div>
-                  <div className="fc-price">₦{Number(b.price).toLocaleString()}</div>
-                  <div className="fc-meta">
-                    {b.date_time ? new Date(b.date_time).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''}
-                    {b.venue ? ` · ${b.venue}` : ''}
-                    {typeof b.available === 'number' ? ` · ${b.available} left` : ''} · Book →
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon="🎟️" title={q ? 'No bookings match your search' : 'No bookings available right now'}
-                      message={q ? 'Try a different search term.' : 'Event tickets and travel slots will appear here once they are published.'} />
-        )}
-      </>)}
+      <nav className="biz-more" aria-label="More in business">
+        {more.map(([title, text, to]) => <Link key={title} to={to}><strong>{title}</strong><span>{text}</span></Link>)}
+      </nav>
     </div>
-  </>)
+  )
 }
 
 export function Donations() {

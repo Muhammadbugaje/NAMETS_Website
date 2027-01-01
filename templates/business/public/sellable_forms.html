@@ -88,7 +88,7 @@
             <div class="icon">📄</div>
             <div class="title">{{ form.title }}</div>
             <div class="desc">{{ form.description|default:"Click to purchase and get access."|truncatechars:100 }}</div>
-            <div class="price">₦{{ form.price|floatformat:2 }}</div>
+            <div class="price">₦{{ form.price|floatformat:"2g" }}</div>
             <a href="{% url 'business:sellable_form_purchase' form.id %}" class="btn-buy">Purchase →</a>
             <div class="methods">{{ form.get_payment_methods_display }}</div>
         </div>

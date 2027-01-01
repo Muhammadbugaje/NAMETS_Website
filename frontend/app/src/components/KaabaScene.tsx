@@ -16,6 +16,7 @@ export default function KaabaScene({
   leaving = false,
   interactive = true,
   quality = 'full',
+  sky: hour = 'night',
   className = '',
   onReady,
 }: {
@@ -24,6 +25,7 @@ export default function KaabaScene({
   leaving?: boolean
   interactive?: boolean
   quality?: 'full' | 'compact'
+  sky?: 'night' | 'dawn'
   className?: string
   /** Fires once: after the first painted frame, or when WebGL is unavailable. */
   onReady?: () => void
@@ -74,8 +76,8 @@ export default function KaabaScene({
       const reduced = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       const compact = compactEarly
-      const maxDpr = compact ? 1.4 : 2
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr))
+      let ratio = Math.min(window.devicePixelRatio || 1, compact ? 1.4 : 1.5)
+      renderer.setPixelRatio(ratio)
       renderer.outputColorSpace = THREE.SRGBColorSpace
       renderer.toneMapping = THREE.ACESFilmicToneMapping
       renderer.toneMappingExposure = 1.12
@@ -87,7 +89,8 @@ export default function KaabaScene({
       host.appendChild(canvas)
 
       const scene = new THREE.Scene()
-      scene.fog = new THREE.FogExp2(0x050a12, 0.018)
+      const dawn = hour === 'dawn'
+      scene.fog = new THREE.FogExp2(dawn ? 0xc98f78 : 0x050a12, dawn ? 0.012 : 0.018)
       const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 220)
       const lookTarget = new THREE.Vector3(0, 1.45, 0)
 
@@ -138,9 +141,9 @@ export default function KaabaScene({
         side: THREE.BackSide,
         depthWrite: false,
         uniforms: {
-          top: { value: new THREE.Color(0x040812) },
-          mid: { value: new THREE.Color(0x0a1a2e) },
-          low: { value: new THREE.Color(0x1c2b35) },
+          top: { value: new THREE.Color(dawn ? 0x27477e : 0x040812) },
+          mid: { value: new THREE.Color(dawn ? 0xc98aa0 : 0x0a1a2e) },
+          low: { value: new THREE.Color(dawn ? 0xffbf7d : 0x1c2b35) },
         },
         vertexShader: `varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
         fragmentShader: `varying vec3 vP; uniform vec3 top; uniform vec3 mid; uniform vec3 low;
@@ -200,29 +203,30 @@ export default function KaabaScene({
         return canvasTexture(c)
       })()
       const moonMat = track(new THREE.SpriteMaterial({
-        map: moonTexture,
+        map: dawn ? glowTexture : moonTexture,
+        color: dawn ? 0xffc27a : 0xffffff,
         transparent: true,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
         opacity: 0.98,
       }))
       const moon = new THREE.Sprite(moonMat)
-      moon.scale.set(11, 11, 1)
+      moon.scale.setScalar(dawn ? 62 : 11)
       moon.position.set(17, 21, -38)
       scene.add(moon)
 
       // ------------------------------------------------------------ lighting
-      scene.add(new THREE.HemisphereLight(0x9db8e8, 0x2a1c0e, 0.75))
-      const moonLight = new THREE.DirectionalLight(0xbcd2ff, 1.25)
+      scene.add(new THREE.HemisphereLight(dawn ? 0xffd9c0 : 0x9db8e8, dawn ? 0x8a6a4c : 0x2a1c0e, dawn ? 1.9 : 0.75))
+      const moonLight = new THREE.DirectionalLight(dawn ? 0xffc48a : 0xbcd2ff, dawn ? 2.6 : 1.25)
       moonLight.position.set(10, 18, 8)
       scene.add(moonLight)
 
       const warmLights: any[] = []
       const warmPositions: [number, number, number][] = [
-        [4.8, 2.6, 4.6], [-4.8, 2.6, 4.2], [4.4, 2.4, -4.8], [-4.4, 2.4, -4.8],
+        [5.2, 2.8, 4.8], [-5.2, 2.8, 3.6],
       ]
       for (const [x, y, z] of warmPositions) {
-        const pl = new THREE.PointLight(0xffce78, compact ? 34 : 42, 22, 2)
+        const pl = new THREE.PointLight(0xffce78, compact ? 44 : 54, 26, 2)
         pl.position.set(x, y, z)
         scene.add(pl)
         warmLights.push(pl)
@@ -267,10 +271,8 @@ export default function KaabaScene({
         return canvasTexture(c)
       })()
       const floorGeo = track(new THREE.CircleGeometry(40, 96))
-      const floorMat = track(new THREE.MeshStandardMaterial({
+      const floorMat = track(new THREE.MeshLambertMaterial({
         map: floorTexture,
-        roughness: 0.62,
-        metalness: 0.18,
         color: 0xbfb3a0,
       }))
       const floor = new THREE.Mesh(floorGeo, floorMat)
@@ -280,10 +282,8 @@ export default function KaabaScene({
 
       // Polished outer ring to catch golden light.
       const ringFloorGeo = track(new THREE.RingGeometry(6.4, 11.4, 96))
-      const ringFloorMat = track(new THREE.MeshStandardMaterial({
+      const ringFloorMat = track(new THREE.MeshLambertMaterial({
         color: 0x8f8474,
-        roughness: 0.38,
-        metalness: 0.42,
         side: THREE.DoubleSide,
       }))
       const ringFloor = new THREE.Mesh(ringFloorGeo, ringFloorMat)
@@ -406,8 +406,8 @@ export default function KaabaScene({
       }
 
       // 3D columns + arches in front for depth.
-      const colMat = track(new THREE.MeshStandardMaterial({
-        color: 0xd9c9a5, roughness: 0.5, metalness: 0.35, emissive: 0x2a1e0e, emissiveIntensity: 0.5,
+      const colMat = track(new THREE.MeshLambertMaterial({
+        color: 0xd9c9a5, emissive: 0x2a1e0e, emissiveIntensity: 0.5,
       }))
       const colGeo = track(new THREE.CylinderGeometry(0.11, 0.14, 3.8, 10))
       const colCount = compact ? 20 : 30
@@ -440,8 +440,8 @@ export default function KaabaScene({
       scene.add(archInst)
 
       // --------------------------------------------------- minarets + clock tower
-      const towerMat = track(new THREE.MeshStandardMaterial({
-        color: 0x6f6858, roughness: 0.72, metalness: 0.2, emissive: 0x1f1a12, emissiveIntensity: 0.5,
+      const towerMat = track(new THREE.MeshLambertMaterial({
+        color: 0x6f6858, emissive: 0x1f1a12, emissiveIntensity: 0.5,
       }))
       const towerGold = track(new THREE.MeshStandardMaterial({
         color: 0xd8b465, roughness: 0.35, metalness: 0.8, emissive: 0x4a340e, emissiveIntensity: 0.7,
@@ -770,8 +770,8 @@ export default function KaabaScene({
       kaabaGroup.position.y = 0.06
       scene.add(kaabaGroup)
 
-      const baseMat = track(new THREE.MeshStandardMaterial({
-        color: 0xbfb29b, roughness: 0.46, metalness: 0.35, emissive: 0x18120b, emissiveIntensity: 0.5,
+      const baseMat = track(new THREE.MeshLambertMaterial({
+        color: 0xbfb29b, emissive: 0x18120b, emissiveIntensity: 0.5,
       }))
       const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(3.82, 0.22, 3.82)), baseMat)
       plinth.position.y = 0.11
@@ -906,7 +906,7 @@ export default function KaabaScene({
         { rx: 6.15, rz: 5.3, y: 0.085, w: 0.038, op: 0.6, tilt: -0.35, phase: 1.4 },
         { rx: 7.05, rz: 6.1, y: 0.06, w: 0.03, op: 0.44, tilt: 0.55, phase: 2.6 },
       ]
-      const trails: { mesh: any; mat: any; curve: any; sparks: any; sparkGeo: any; phase: number; speedMul: number }[] = []
+      const trails: { mesh: any; mat: any; path: any[]; sparks: any; sparkGeo: any; phase: number; speedMul: number }[] = []
       const sparkCountPerTrail = compact ? 20 : 34
       for (let ti = 0; ti < trailConfigs.length; ti++) {
         const cfg = trailConfigs[ti]
@@ -958,7 +958,8 @@ export default function KaabaScene({
         }))
         const sparks = new THREE.Points(sparkGeo, sparkMat)
         trailGroup.add(sparks)
-        trails.push({ mesh, mat, curve, sparks, sparkGeo, phase: ti * 0.33, speedMul: 0.045 + ti * 0.014 })
+        const path = curve.getPoints(360)
+        trails.push({ mesh, mat, path, sparks, sparkGeo, phase: ti * 0.33, speedMul: 0.045 + ti * 0.014 })
       }
 
       // Orbiting worshipper / lamp glints around the Mataf.
@@ -1146,7 +1147,8 @@ export default function KaabaScene({
         // Portrait phones get a wider lens instead of a longer walk back.
         const portrait = camera.aspect < 0.8
         camera.fov = portrait ? 60 : 43
-        moon.position.set(portrait ? -10 : 2, portrait ? 24 : 18, portrait ? -50 : -54)
+        if (dawn) moon.position.set(portrait ? -6 : -20, 6, -60)
+        else moon.position.set(portrait ? -10 : 2, portrait ? 24 : 18, portrait ? -50 : -54)
         camera.updateProjectionMatrix()
       }
       resize()
@@ -1164,7 +1166,9 @@ export default function KaabaScene({
       let elapsed = 0
       let ready = false
       let leaveAmount = 0
-      const speedFactor = 100 / Math.max(50, Math.min(200, speed || 100))
+      let slow = 0
+      let drawn = -25 // the first frames are always slow: they say nothing about the device
+      const speedFactor = Math.max(50, Math.min(200, speed || 100)) / 100
 
       const updateScene = (dt: number, t: number) => {
         // The Kaaba rises out of the marble, then hovers and turns slowly.
@@ -1177,7 +1181,7 @@ export default function KaabaScene({
         haloMat.opacity = 0.26 + Math.sin(t * 1.25) * 0.06
         // stars rotate slowly and twinkle as a field
         stars.rotation.y = t * 0.004
-        starMat.opacity = 0.8 + Math.sin(t * 1.7) * 0.12
+        starMat.opacity = (0.8 + Math.sin(t * 1.7) * 0.12) * (dawn ? 0.22 : 1)
         // trails pulse and drift
         for (const tr of trails) {
           tr.mesh.rotation.y = t * 0.018 + tr.phase
@@ -1186,7 +1190,7 @@ export default function KaabaScene({
           const arr = posAttr.array as Float32Array
           for (let i = 0; i < sparkCountPerTrail; i++) {
             const u = ((i / sparkCountPerTrail) + t * tr.speedMul + tr.phase * 0.13) % 1
-            const p = tr.curve.getPoint(u)
+            const p = tr.path[Math.floor(u * 360)]
             const local = Math.cos(tr.mesh.rotation.y) * p.x - Math.sin(tr.mesh.rotation.y) * p.z
             const localZ = Math.sin(tr.mesh.rotation.y) * p.x + Math.cos(tr.mesh.rotation.y) * p.z
             arr[i * 3] = local
@@ -1220,7 +1224,7 @@ export default function KaabaScene({
         dpos.needsUpdate = true
         // warm lights breathing
         for (let i = 0; i < warmLights.length; i++) {
-          const base = 34 + (i % 2) * 5
+          const base = 48 + (i % 2) * 6
           warmLights[i].intensity = base + Math.sin(t * 1.8 + i * 1.7) * 5
         }
         kaabaKey.intensity = 28 + Math.sin(t * 1.3) * 4
@@ -1256,6 +1260,13 @@ export default function KaabaScene({
           updateScene(dt, elapsed)
         }
         renderer.render(scene, camera)
+        // A slow graphics chip gets a smaller picture rather than a slide show.
+        slow = ready ? slow + Math.min(dt, 0.12) : 0
+        if (ready && ++drawn === 20) {
+          slow /= 20
+          if (slow > 0.03 && ratio > 0.7) { ratio = Math.max(0.7, ratio * (slow > 0.07 ? 0.5 : 0.72)); renderer.setPixelRatio(ratio); renderer.setSize(width, height, false) }
+          drawn = 0; slow = 0
+        }
         if (!ready) {
           ready = true
           host.dataset.ready = 'true'
@@ -1270,7 +1281,10 @@ export default function KaabaScene({
         host.dataset.ready = 'true'
         readyRef.current?.()
       } else {
-        raf = requestAnimationFrame(frame)
+        // Prepare the materials off to the side, so the page stays alive meanwhile.
+        updateScene(0, 0)
+        const begin = () => { if (!disposed) { clock.getDelta(); raf = requestAnimationFrame(frame) } }
+        renderer.compileAsync(scene, camera).then(begin, begin)
       }
       // Pause the loop entirely while the tab is hidden; resume on return.
       const onVisibility = () => {
@@ -1310,7 +1324,7 @@ export default function KaabaScene({
       cleanup()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [speed, interactive, quality])
+  }, [speed, interactive, quality, hour])
 
   return (
     <div

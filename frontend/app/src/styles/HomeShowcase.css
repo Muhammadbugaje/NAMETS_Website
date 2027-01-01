@@ -11,30 +11,18 @@ html[data-theme=dark] .hx-head p { color: rgba(232, 241, 235, .72); }
 }
 .hx-all:hover { background: #166e4e; color: #fff; }
 
-/* Portraits stand in a mihrab arch with a fine gold line, like the award frames. */
+/* Portraits fill the card; the name sits on the photo, over a deep green fade. */
 .home-block.hx, .home-block.hg { margin: 48px 0 8px; }
-.hx-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
+.hx-row { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
 .hx-row li { min-width: 0; }
-.hx-card { display: block; text-align: center; text-decoration: none; color: #14231c; }
-.hx-frame {
-  display: block; padding: 6px; border-radius: 50% 50% 16px 16px / 38% 38% 5% 5%;
-  background: linear-gradient(170deg, #14513c, #0b2f23); box-shadow: 0 12px 26px -14px rgba(8, 40, 28, .55);
-  transition: transform .35s cubic-bezier(.22, 1, .36, 1), box-shadow .35s ease;
-}
-.hx-arch {
-  position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden;
-  border-radius: 50% 50% 12px 12px / 38% 38% 4% 4%; border: 1.5px solid #d8b75f; background: #e9efe9;
-}
-.hx-arch img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s cubic-bezier(.22, 1, .36, 1); }
-.hx-initial { position: absolute; inset: 0; display: grid; place-items: center; font: 800 44px 'Merriweather', Georgia, serif; color: #0F3D2E; }
-.hx-card strong { display: block; margin-top: 11px; font-size: 14px; font-weight: 750; line-height: 1.28; overflow-wrap: anywhere; }
-.hx-card small { display: block; margin-top: 3px; font-size: 12.5px; line-height: 1.3; color: #7a6021; }
-html[data-theme=dark] .hx-card { color: #f2f8f4; }
-html[data-theme=dark] .hx-card small { color: #e0c885; }
-@media (hover: hover) {
-  .hx-card:hover .hx-frame { transform: translateY(-4px); box-shadow: 0 22px 34px -16px rgba(8, 40, 28, .6); }
-  .hx-card:hover .hx-arch img { transform: scale(1.04); }
-}
+.hx-card { position: relative; display: block; aspect-ratio: 3 / 4.25; overflow: hidden; border-radius: 18px; background: #12503b; color: #fff; text-decoration: none; isolation: isolate; }
+.hx-card img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
+.hx-card::after { content: ''; position: absolute; inset: 38% 0 0; background: linear-gradient(180deg, rgba(6, 38, 27, 0), rgba(6, 38, 27, .72) 52%, rgba(5, 32, 23, .96)); }
+.hx-name { position: absolute; z-index: 1; inset: auto 0 0; padding: 0 14px 14px; text-align: left; }
+.hx-name strong { display: block; font-size: 15.5px; font-weight: 700; line-height: 1.25; letter-spacing: -.005em; text-wrap: balance; color: #fff; }
+.hx-name small { display: block; margin-top: 3px; font-size: 13.5px; line-height: 1.3; color: #f0d797; }
+.hx-initial { position: absolute; inset: 0 0 22%; display: grid; place-items: center; font: 700 56px 'Merriweather', Georgia, serif; color: #f0d797; }
+@media (hover: hover) { .hx-card:hover img { transform: scale(1.05); } }
 .hx-card:focus-visible, .hg-tile:focus-visible { outline: 3px solid #C8A951; outline-offset: 4px; border-radius: 20px; }
 
 /* Categories fill each line whatever their number, so no gap is left. */
@@ -88,17 +76,14 @@ html[data-theme=dark] .hx-card small { color: #e0c885; }
 .hg-thumbs button.is-on { border-color: #d8b75f; opacity: 1; }
 .hg-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-@media (max-width: 900px) { .hx-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 14px; } }
+@media (max-width: 900px) { .hx-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } }
 @media (max-width: 767px) {
   .home-block.hx, .home-block.hg { margin: 38px 0 6px; }
-  .hx-row { gap: 18px 10px; }
-  .hx-frame { padding: 4px; }
-  .hx-card strong { font-size: 12.5px; margin-top: 8px; }
-  .hx-card small { font-size: 11.5px; }
+  .hx-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .hg-grid { gap: 10px; }
   .hg-tile { flex: 1 1 calc(50% - 5px); height: 168px; border-radius: 16px; }
   .hg-tile.is-wide { flex: 1 1 100%; height: 210px; }
   .hg-label { font-size: 14.5px; padding: 36px 12px 10px; }
   .hg-modal { padding: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .hg-shot img, .hg-modal, .hg-panel { animation: none !important; } .hx-frame, .hx-arch img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hg-shot img, .hg-modal, .hg-panel { animation: none !important; } .hx-card img { transition: none; } }

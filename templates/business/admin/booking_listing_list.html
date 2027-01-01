@@ -215,7 +215,7 @@
         {% if listing.venue %}
         <div class="meta"><i class="fas fa-map-marker-alt"></i> {{ listing.venue|truncatechars:30 }}</div>
         {% endif %}
-        <div class="price">₦{{ listing.price|floatformat:2 }}</div>
+        <div class="price">₦{{ listing.price|floatformat:"2g" }}</div>
         <div class="stock">
             {% if listing.quantity_available > 0 %}
             <span class="avail">{{ listing.quantity_available }}</span> spot(s) available

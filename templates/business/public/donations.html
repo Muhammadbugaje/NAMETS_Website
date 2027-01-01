@@ -130,7 +130,7 @@
             {% endif %}
             <div class="balance">
                 <span>Current Balance</span>
-                <span class="amount">₦{{ account.current_balance|floatformat:2 }}</span>
+                <span class="amount">₦{{ account.current_balance|floatformat:"2g" }}</span>
             </div>
         </div>
         {% endfor %}
@@ -145,7 +145,7 @@
             <h3>{{ campaign.title }}</h3>
             <p>{{ campaign.description|truncatechars:100 }}</p>
             {% if campaign.goal_amount %}
-            <div class="goal">🎯 Goal: ₦{{ campaign.goal_amount|floatformat:2 }}</div>
+            <div class="goal">🎯 Goal: ₦{{ campaign.goal_amount|floatformat:"2g" }}</div>
             {% endif %}
         </div>
         {% endfor %}

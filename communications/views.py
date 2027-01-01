@@ -74,7 +74,9 @@ def announcement_list(request):
 
 
 def announcement_detail(request, slug):
-    announcement = get_object_or_404(Announcement, slug=slug, is_active=True)
+    # Staff can preview one that is hidden or has ended.
+    visible = {} if request.user.is_staff else {'is_active': True}
+    announcement = get_object_or_404(Announcement, slug=slug, **visible)
     return render(request, 'communications/announcement_detail.html', {'announcement': announcement})
 
 

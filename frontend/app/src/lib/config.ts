@@ -1,6 +1,8 @@
+import { openingPrefs } from './opening'
+
 export interface LoaderConfig {
   enabled: boolean
-  style: 'cube' | 'sweep'
+  style: string
   speed: number
   /** Adapt the animation timing to measured network latency. */
   adaptive: boolean
@@ -13,9 +15,6 @@ export interface LoaderConfig {
   /** Base loader hold (seconds at 100% speed) on a slow network. */
   slowSeconds: number
 }
-
-/** Session flag: homepage boot animation runs once per browser tab. */
-export const BOOT_PLAYED_KEY = 'namets:bootPlayed'
 
 export interface AppConfig {
   supabaseUrl: string
@@ -50,8 +49,8 @@ export const supabaseConfigured = Boolean(
 /** Effective homepage loader settings with safe defaults. */
 export function loaderConfig(): LoaderConfig {
   const raw = config.loader || {}
-  const style = raw.style === 'sweep' ? 'sweep' : 'cube'
-  const speedNum = Number(raw.speed)
+  const own = openingPrefs()
+  const speedNum = Number(own.speed ?? raw.speed)
   const speed = Number.isFinite(speedNum) ? Math.max(50, Math.min(200, speedNum)) : 100
   const num = (value: unknown, fallback: number, min: number, max: number) => {
     const n = Number(value)
@@ -60,8 +59,8 @@ export function loaderConfig(): LoaderConfig {
   const fastMs = Math.round(num(raw.fastMs, 150, 20, 5000))
   const slowMs = Math.round(num(raw.slowMs, 600, fastMs + 40, 10000))
   return {
-    enabled: raw.enabled !== false,
-    style,
+    enabled: raw.enabled !== false || !!own.when,
+    style: String(raw.style || 'mix'),
     speed,
     adaptive: raw.adaptive !== false,
     fastMs,

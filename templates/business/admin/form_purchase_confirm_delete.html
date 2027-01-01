@@ -50,7 +50,7 @@
         <div class="info">
             <div class="field"><span class="label">Form</span><span class="value">{{ purchase.form.title }}</span></div>
             <div class="field"><span class="label">Buyer</span><span class="value">{{ purchase.buyer_name }}</span></div>
-            <div class="field"><span class="label">Amount</span><span class="value">₦{{ purchase.amount_paid|floatformat:2 }}</span></div>
+            <div class="field"><span class="label">Amount</span><span class="value">₦{{ purchase.amount_paid|floatformat:"2g" }}</span></div>
             <div class="field"><span class="label">Status</span><span class="value">{{ purchase.get_status_display }}</span></div>
         </div>
         <p>Are you sure you want to permanently delete this form purchase?</p>

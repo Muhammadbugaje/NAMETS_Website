@@ -329,7 +329,7 @@
         </select>
         <button type="button" class="btn-sm" id="bulkApplyBtn">Apply</button>
         <span style="font-size:0.7rem; color:var(--text-muted); margin-left:auto;">
-            <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
+            <button type="button" class="bulk-link" onclick="toggleSelectAll()">Select all</button> <button type="button" class="bulk-link" onclick="deselectAll()">Clear</button>
         </span>
     </div>
 
@@ -356,7 +356,7 @@
                     <td>{{ tx.description|truncatechars:25 }}</td>
                     <td>{{ tx.account.name }}</td>
                     <td class="amount {% if tx.is_income %}income{% else %}expense{% endif %}">
-                        {% if tx.is_income %}+{% else %}-{% endif %}₦{{ tx.amount|floatformat:2 }}
+                        {% if tx.is_income %}+{% else %}-{% endif %}₦{{ tx.amount|floatformat:"2g" }}
                     </td>
                     <td>
                         {% if tx.is_correction %}
@@ -375,7 +375,7 @@
                                     onclick="openDeleteModal(
                                         '{{ tx.pk }}',
                                         '{{ tx.description|escapejs }}',
-                                        '{% if tx.is_income %}+{% else %}-{% endif %}₦{{ tx.amount|floatformat:2 }}'
+                                        '{% if tx.is_income %}+{% else %}-{% endif %}₦{{ tx.amount|floatformat:"2g" }}'
                                     )">
                                 <i class="fas fa-trash"></i>
                             </button>

@@ -111,7 +111,7 @@
                 {% endif %}
             </div>
 
-            <div class="price">₦{{ listing.price|floatformat:2 }}</div>
+            <div class="price">₦{{ listing.price|floatformat:"2g" }}</div>
 
             <div class="description">{{ listing.description|default:"No description provided." }}</div>
 

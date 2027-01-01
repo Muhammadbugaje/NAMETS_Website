@@ -143,7 +143,7 @@
     {% for form in forms %}
     <div class="sf-card">
         <div class="title">{{ form.title }}</div>
-        <div class="price">₦{{ form.price|floatformat:2 }}</div>
+        <div class="price">₦{{ form.price|floatformat:"2g" }}</div>
         <div class="methods">{{ form.get_payment_methods_display }}</div>
         <div style="font-size:0.7rem; color:var(--text-muted);">
             {% if form.is_active %}Active{% else %}Inactive{% endif %}

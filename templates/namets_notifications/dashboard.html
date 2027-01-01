@@ -396,7 +396,7 @@
     </a>
     {% endif %}
     {% if stats.pending_resources is not None %}
-    <a href="/admin/academics/userresourcesubmission/?status=pending" class="kpi">
+    <a href="/academics/admin/resources/?status=pending" class="kpi">
       <div class="kpi-ic teal">📂</div>
       <div><div class="kpi-num">{{ stats.pending_resources }}</div><div class="kpi-lbl">Pending Resources</div></div>
     </a>
@@ -426,7 +426,7 @@
     </a>
     {% endif %}
     {% if stats.qa_questions is not None %}
-    <a href="/admin/community/question/" class="kpi">
+    <a href="/community/admin/questions/" class="kpi">
       <div class="kpi-ic teal">❓</div>
       <div><div class="kpi-num">{{ stats.qa_questions }}</div><div class="kpi-lbl">Pending Q&amp;A</div></div>
     </a>
@@ -527,7 +527,7 @@
       <div class="wg">
         <div class="wg-head">
           <h3>📂 Pending Resource Submissions</h3>
-          <a href="/admin/academics/userresourcesubmission/?status=pending">Review all →</a>
+          <a href="/academics/admin/resources/?status=pending">Review all →</a>
         </div>
         <div class="wg-body">
           {% if recent_resources %}
@@ -570,7 +570,7 @@
             </a>
             {% endif %}
             {% if perms.academics.view_userresourcesubmission %}
-            <a href="/admin/academics/userresourcesubmission/?status=pending" class="qa-btn">
+            <a href="/academics/admin/resources/?status=pending" class="qa-btn">
               <span class="qi">✅</span>Review Resources
             </a>
             {% endif %}
@@ -590,12 +590,12 @@
             </a>
             {% endif %}
             {% if perms.community.view_question %}
-            <a href="/admin/community/question/" class="qa-btn">
+            <a href="/community/admin/questions/" class="qa-btn">
               <span class="qi">❓</span>Moderate Q&amp;A
             </a>
             {% endif %}
             {% if request.user.is_superuser %}
-            <a href="/admin/auth/user/" class="qa-btn">
+            <a href="/admin/accounts/user/" class="qa-btn">
               <span class="qi">👤</span>Manage Users
             </a>
             {% endif %}

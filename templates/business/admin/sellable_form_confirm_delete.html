@@ -49,7 +49,7 @@
         <p class="warning">This action cannot be undone. All associated purchases will also be deleted.</p>
         <div class="info">
             <div class="field"><span class="label">Title</span><span class="value">{{ sellable_form.title }}</span></div>
-            <div class="field"><span class="label">Price</span><span class="value">₦{{ sellable_form.price|floatformat:2 }}</span></div>
+            <div class="field"><span class="label">Price</span><span class="value">₦{{ sellable_form.price|floatformat:"2g" }}</span></div>
             <div class="field"><span class="label">Status</span><span class="value">{% if sellable_form.is_active %}Active{% else %}Inactive{% endif %}</span></div>
         </div>
         <p>Are you sure you want to permanently delete this sellable form?</p>

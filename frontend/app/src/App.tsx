@@ -9,6 +9,7 @@ import { AuthModalProvider } from './components/SignInModal'
 import ErrorBoundary from './components/ErrorBoundary'
 import MotionLayer from './components/MotionLayer'
 import TuckAway from './components/TuckAway'
+import GuideDock from './components/GuideDock'
 import PageLoading from './components/PageSkeleton'
 import AdminGate from './components/AdminGate'
 import NotFound from './pages/NotFound'
@@ -177,6 +178,7 @@ export default function App() {
     <AuthModalProvider>
     <MotionLayer />
     <TuckAway />
+    <GuideDock />
     <Layout>
       <ExcoProfileProvider>
       <Suspense fallback={<PageLoading label="Opening…" />}>

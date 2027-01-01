@@ -7,6 +7,16 @@
   // fall back to a normal full navigation.
   // ============================================================
   (function () {
+    // Pages that set no top bar title of their own take it from their heading.
+    function barTitle(page) {
+      var own = page.querySelector('.dash-topbar-title strong');
+      if (own && own.textContent.trim()) return own.textContent.trim();
+      var h = page.querySelector('.dash-content h1');
+      var t = h ? h.textContent.replace(/[^\p{L}\p{N}\p{P}\s]/gu, '').replace(/\s+/g, ' ').trim() : '';
+      return t && t.length < 40 && !/^(assalamu|salam|welcome)/i.test(t) ? t : 'Dashboard';
+    }
+    var bar = document.querySelector('.dash-topbar-title strong');
+    if (bar) bar.textContent = barTitle(document);
     // ---- theme toggle (shares namets:theme with the member portal) ----
     var themeBtn = document.getElementById('dashThemeToggle');
     function paintThemeIcon() {
@@ -197,7 +207,7 @@
         if (doc.title) document.title = doc.title;
         var nextTitle = doc.querySelector('.dash-topbar-title strong');
         var curTitle = document.querySelector('.dash-topbar-title strong');
-        if (nextTitle && curTitle) curTitle.textContent = nextTitle.textContent;
+        if (nextTitle && curTitle) curTitle.textContent = barTitle(doc);
         var tok = document.querySelector('meta[name="csrf-token"]');
         if (tok) content.querySelectorAll('input[name="csrfmiddlewaretoken"]').forEach(function (i) { i.value = tok.content; });
         // Update URL + currentPath before page init so scripts read the new

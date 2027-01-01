@@ -2,6 +2,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from '
 import { createPortal } from 'react-dom'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BrandLoader } from '../components/NametsLoader'
+import { SCENES, asScene, type Scene } from '../lib/opening'
 import DashboardShell from '../components/DashboardShell'
 import { useExcoProfile } from '../lib/excoProfile'
 import PageLoading from '../components/PageSkeleton'
@@ -422,7 +423,7 @@ function ScaledLoaderPreview({
 }: {
   naturalW: number
   naturalH: number
-  style: 'cube' | 'sweep'
+  style: Scene
   speed: number
   replayKey: number
 }) {
@@ -454,7 +455,7 @@ function ScaledLoaderPreview({
         className="exco-preview-viewport"
         style={{ width: naturalW, height: naturalH, transform: `scale(${scale})` }}
       >
-        <BrandLoader key={replayKey} embedded style={style} speed={speed} label="Previewing the NAMETS loader…" />
+        <BrandLoader key={replayKey} embedded scene={style} speed={speed} label="Previewing the NAMETS loader…" />
       </div>
     </div>
   )
@@ -465,7 +466,7 @@ function LoaderPreviewModal({
 }: {
   open: boolean
   onClose: () => void
-  style: 'cube' | 'sweep'
+  style: Scene
   speed: number
   enabled: boolean
 }) {
@@ -490,7 +491,7 @@ function LoaderPreviewModal({
         <header className="exco-preview-head">
           <div>
             <span className="exco-preview-eyebrow">Live preview</span>
-            <h3>Homepage loader · {style === 'cube' ? 'Kaaba courtyard' : 'Golden sweep'}</h3>
+            <h3>Homepage loader · {style !== 'dawn' ? 'Kaaba courtyard' : 'Golden sweep'}</h3>
             <p>{enabled ? `Speed ${speed}% · drag inside either screen to orbit the courtyard.` : 'The loader is currently hidden on the homepage — this preview still shows how it would look when enabled.'}</p>
           </div>
           <div className="exco-preview-actions">
@@ -755,10 +756,7 @@ function SiteTab() {
           </label>
           <div className="exco-form-grid" style={{ marginTop: 14 }}>
             <label>Loader style
-              <select value={form.loader_style} onChange={(e) => setField('loader_style', e.target.value)}>
-                <option value="cube">Kaaba courtyard (night)</option>
-                <option value="sweep">Kaaba courtyard (golden)</option>
-              </select>
+              <select value={form.loader_style} onChange={(e) => setField('loader_style', e.target.value)}>{SCENES.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}</select>
             </label>
             <label>Speed — {form.loader_speed}%
               <input type="range" min={50} max={200} step={10} value={form.loader_speed}
@@ -835,7 +833,7 @@ function SiteTab() {
       <LoaderPreviewModal
         open={loaderPreviewOpen}
         onClose={() => setLoaderPreviewOpen(false)}
-        style={(form.loader_style === 'sweep' ? 'sweep' : 'cube')}
+        style={((s) => (s === 'mix' ? 'night' : s))(asScene(form.loader_style))}
         speed={Number(form.loader_speed) || 100}
         enabled={Boolean(form.loader_enabled)}
       />

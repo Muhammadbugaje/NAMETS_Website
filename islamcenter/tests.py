@@ -295,7 +295,7 @@ class SeedStudyHubLevelTests(TestCase):
         self.assertFalse(IslamQuiz.objects.filter(title__icontains='placement').exists())
         units = IslamUnit.objects.filter(
             module__slug='study-level-2', content_type=IslamUnit.TYPE_LESSON)
-        self.assertEqual(units.count(), 34)
+        self.assertEqual(units.count(), 35)
         authored = [u for u in units if u.objectives]
         self.assertGreater(len(authored), 0)
 
@@ -2054,3 +2054,25 @@ class VotdEndpointTests(TestCase):
         self.assertIn('public', first['Cache-Control'])
         self.assertIn('max-age=', first['Cache-Control'])
         self.assertEqual(first.json(), second.json())
+
+
+class ExtraLessonTests(TestCase):
+    def test_one_lesson_can_be_written_on_its_own(self):
+        from io import StringIO
+        from django.core.management import call_command
+        from .models import IslamQuiz, IslamUnit
+        call_command('seed_study_hub', level=4, lesson=['Tajweed basics'], stdout=StringIO())
+        lessons = IslamUnit.objects.filter(content_type=IslamUnit.TYPE_LESSON)
+        self.assertEqual([u.title for u in lessons], ['Tajweed basics'])
+        self.assertIn('قُطْبُ جَدٍّ', lessons[0].body_md)
+        self.assertEqual(IslamQuiz.objects.get(title__icontains='Level 4 exam').questions.count(), 20)
+
+    def test_new_lesson_quizzes_are_well_formed(self):
+        from .lesson_packs.extra import PACKS
+        for title, pack in PACKS.items():
+            places = set()
+            for q in pack['quiz']:
+                self.assertEqual(len(set(q['options'])), 4, title)
+                places.add(q['correct_index'])
+                self.assertIn(q['section'], [b[0] for b in pack['beats']] + ['What this asks of you', 'Practise this week'])
+            self.assertGreater(len(places), 1, title)

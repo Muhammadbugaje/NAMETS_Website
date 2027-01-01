@@ -1684,6 +1684,10 @@ a:focus-visible, button:focus-visible { outline: 2px solid #C8A951; outline-offs
 .guide-dock.ducked .guide-dock-btn { transform: translateY(30%) scale(.97); opacity: .96; }
 .guide-dock.ducked .guide-dot { display: none; }
 .guide-dock.ducked:hover .guide-dock-btn { transform: translateY(12%) scale(.98); opacity: 1; }
+.guide-invite { width: min(300px, calc(100vw - 32px)); margin: 0 0 10px; padding: 14px 16px; border-radius: 16px; background: #fffdf8; color: #14231c; box-shadow: 0 12px 34px rgba(0, 0, 0, .22); font-size: 15.5px; line-height: 1.5; }
+.guide-invite p { margin: 0 0 10px; }
+.guide-invite div { display: flex; gap: 8px; }
+html[data-theme=dark] .guide-invite { background: #1b2a22; color: #f1ede2; }
 .guide-hide-btn {
   background: var(--surface, #fff); color: var(--text-muted, #5c6b62);
   border: 1px solid var(--border, rgba(15,61,46,.15)); border-radius: 999px;

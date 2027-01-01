@@ -132,11 +132,11 @@
             {% endif %}
             <div class="field"><span class="label">Customer</span><span class="value">{{ customer_name }}</span></div>
             <div class="field"><span class="label">Email</span><span class="value">{{ customer_email }}</span></div>
-            <div class="field total"><span class="label">Total</span><span class="value">₦{{ order_total|floatformat:2 }}</span></div>
+            <div class="field total"><span class="label">Total</span><span class="value">₦{{ order_total|floatformat:"2g" }}</span></div>
         </div>
 
         <button type="button" class="btn-pay" onclick="payWithPaystack()">
-            <i class="fas fa-credit-card"></i> Pay ₦{{ order_total|floatformat:2 }}
+            <i class="fas fa-credit-card"></i> Pay ₦{{ order_total|floatformat:"2g" }}
         </button>
 
         <div class="secure-note">

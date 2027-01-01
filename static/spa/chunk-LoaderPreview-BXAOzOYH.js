@@ -1,0 +1,1 @@
+import{b as s,j as t}from"./chunk-react-B13sg9g0.js";import{j as n,B as o,n as m}from"./chunk-app-CCZcpfbU.js";import"./chunk-supabase-me_urmBp.js";function d(){const[e]=s(),r=Math.min(200,Math.max(50,Number(e.get("speed"))||100)),a=n(e.get("style"));return t.jsx(o,{scene:a==="mix"?m("night"):a,speed:r,layer:!0,label:"Loader preview"})}export{d as default};

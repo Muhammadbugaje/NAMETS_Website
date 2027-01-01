@@ -1,155 +1,174 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { TutorialVideoCard, VideoModal, useTutorialVideos } from '../components/VideoKit'
 import type { IslamVideoItem } from '../lib/islam'
+import { liveGuide, type LiveTour } from '../lib/liveGuide'
 import './tutorialVideos.css'
+import '../styles/Guide.css'
 
-const SECTIONS: { icon: string; title: string; to: string; cta: string; steps: string[] }[] = [
+const SECTIONS: { title: string; to: string; cta: string; steps: string[] }[] = [
   {
-    icon: '👤', title: '1. Create your account & complete your profile', to: '/signup', cta: 'Create an account',
+    title: 'Create your account & complete your profile', to: '/signup', cta: 'Create an account',
     steps: [
       'Tap Sign in (top right) and choose “Continue with Google” or register with your email.',
-      'On your dashboard, complete your full name, matric number, department, level, gender and phone — this links your results and applications to you automatically.',
+      'On your dashboard, complete your full name, matric number, department, level, gender and phone so that it links your results and applications to you automatically.',
     ],
   },
   {
-    icon: '📬', title: '2. Manage your subscriptions', to: '/dashboard', cta: 'Open my dashboard',
+    title: 'Manage your subscriptions', to: '/dashboard', cta: 'Open my dashboard',
     steps: [
       'In the Subscription card, choose what reaches you: announcements, events, or prayer-time changes.',
-      'Results-release notices and class reminders appear under Notifications (bell at the top) — no email needed.',
+      'Results-release notices and class reminders appear under Notifications (bell at the top) without any email.',
     ],
   },
   {
-    icon: '🎓', title: '3. Enrol in tutorials', to: '/academics/tutorials', cta: 'Browse tutorials',
+    title: 'Enrol in tutorials', to: '/academics/tutorials', cta: 'Browse tutorials',
     steps: [
-      'Open a course and press “Enroll in this tutorial”.',
+      'Open a course and press “Register for this tutorial”.',
       'Your classes then appear under “Class Reminders” on your dashboard so you never miss a session.',
     ],
   },
   {
-    icon: '🧠', title: '4. Practise with CBT', to: '/academics/cbt', cta: 'Start CBT practice',
+    title: 'Practise with CBT', to: '/academics/cbt', cta: 'Start CBT practice',
     steps: [
-      'Choose a course, difficulty and number of questions — every test is randomised.',
+      'Choose a course, difficulty and number of questions. Every test is different.',
       'Scores save to your dashboard (CBT Results) until you clear them with the Clear button.',
     ],
   },
   {
-    icon: '📊', title: '5. Check your results', to: '/academics/exams', cta: 'Open the Exam Centre',
+    title: 'Check your results', to: '/academics/exams', cta: 'Open the Exam Centre',
     steps: [
       'Your exam results, competition positions and purchases appear on your dashboard automatically once published.',
       'Use “Print results” to keep a copy. Everyone can also browse the public Exam Centre.',
     ],
   },
   {
-    icon: '📖', title: '6. Register for Islamiyya', to: '/academics/islamiyya/register', cta: 'Register for Islamiyya',
+    title: 'Register for Islamiyya', to: '/academics/islamiyya/register', cta: 'Register for Islamiyya',
     steps: [
-      'Registration opens each session — your application ID and pending/paid status stay on your dashboard.',
+      'Registration opens each session. Your application ID and pending/paid status stay on your dashboard.',
       'Check your status any time, even without an account, on the Islamiyya status page.',
     ],
   },
   {
-    icon: '🙋', title: '7. Apply — tutor or membership', to: '/dashboard', cta: 'See open applications',
+    title: 'Apply to be a tutor or a member', to: '/dashboard', cta: 'See open applications',
     steps: [
-      'When tutor or membership applications are open, the Quick Actions tiles on your dashboard say “● Open”.',
+      'When tutor or membership applications are open, the Quick Actions tiles on your dashboard say “Open”.',
       'Your application status and dates are tracked under “Applications” on your dashboard.',
     ],
   },
   {
-    icon: '🏛️', title: '8. Executives: the Exco Panel', to: '/dashboard', cta: 'Go to my dashboard',
+    title: 'Executives: your dashboard', to: '/dashboard', cta: 'Go to my dashboard',
     steps: [
-      'Office holders see “🏛️ Exco Panel” in their account menu — that opens the NAMETS Exco admin panel.',
-      'There you grant offices to existing members, manage the Data Centre, tutorial rosters and site content.',
+      'Office holders see “Exco Panel” in their account menu. It opens the executive dashboard.',
+      'Every page there has its own live guides. Open the compass button at the bottom of the screen.',
     ],
   },
 ]
+
+type Player = Awaited<ReturnType<typeof liveGuide>>
 
 export default function Guide() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [playing, setPlaying] = useState<IslamVideoItem | null>(null)
-  const { loading, error, videos, categories } = useTutorialVideos(query.trim(), category)
-  const hasVideos = !loading && !error && videos.length > 0
+  const [player, setPlayer] = useState<Player | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [, refresh] = useState(0)
+  const q = query.trim()
+  const { loading, error, videos, categories } = useTutorialVideos(q, category)
+
+  useEffect(() => {
+    liveGuide().then(setPlayer).catch(() => setFailed(true))
+    const again = () => refresh((n) => n + 1)
+    window.addEventListener('namets:guide', again)
+    return () => window.removeEventListener('namets:guide', again)
+  }, [])
+
+  const all = player?.list() ?? []
+  const tours = q && player ? all.filter((t) => player.match(t, q)) : all
+  const done = player?.done() ?? []
+  const groups = [...new Set(tours.map((t) => t.group))]
+  const written = SECTIONS.filter((s) => !q || `${s.title} ${s.steps.join(' ')}`.toLowerCase().includes(q.toLowerCase()))
+  const finished = all.filter((t) => done.includes(t.id)).length
 
   return (
-    <>
-      <PageHero badge="Student Guide" title="How NAMETS Works"
-        subtitle="Everything you can do with your account, step by step. New here? Start at step 1." />
-      {SECTIONS.map((s) => (
-        <div key={s.title} className="glass-card card-reveal mt-md">
-          <div className="card-body">
-            <h3 className="card-title">{s.icon} {s.title}</h3>
-            <ol className="guide-steps">
-              {s.steps.map((step) => <li key={step}>{step}</li>)}
-            </ol>
-            <div className="mt-md">
-              <Link to={s.to} className="btn btn-primary btn-sm">{s.cta} →</Link>
-            </div>
-          </div>
-        </div>
-      ))}
-      <p className="card-desc mt-lg" style={{ textAlign: 'center' }}>
-        Still stuck? <Link to="/ask">Ask a question</Link> and the NAMETS team will answer on your dashboard.
-      </p>
+    <div className="gd">
+      <PageHero badge="Student guide" title="How can we help?"
+        subtitle="Watch a short video, or start a live guide and see it done on the real page.">
+        <label className="gd-find">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try results, profile or Quran" aria-label="Search videos and guides" />
+          {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}
+        </label>
+      </PageHero>
 
-      <section id="tutorial-videos" className="tut-videos" aria-labelledby="guide-tutorial-videos-title">
-        <div className="guide-videos-cta">
-          <div>
-            <h2 id="guide-tutorial-videos-title">🎬 Tutorial Videos</h2>
-            <p>Watch short screen recordings that show each step in action — sign-in, profile, subscriptions, CBT, Islam Center and more.</p>
-          </div>
-          <div className="guide-videos-cta-actions">
-            <Link to="/tutorial-videos" className="btn btn-primary btn-sm">All tutorial videos →</Link>
-          </div>
-        </div>
-
-        <div className="tv-toolbar glass-card">
-          <div className="tv-search">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search tutorial videos…"
-              aria-label="Search tutorial videos"
-            />
-            {query && <button type="button" onClick={() => setQuery('')} aria-label="Clear search">×</button>}
-          </div>
-          <label className="tv-filter">
-            <span>Category</span>
-            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter tutorial videos by category">
+      <section id="tutorial-videos" className="gd-part" aria-labelledby="gd-videos">
+        <div className="gd-head">
+          <h2 id="gd-videos">Tutorial videos</h2>
+          {categories.length > 1 && (
+            <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Filter videos by category">
               <option value="">All categories</option>
               {categories.map((c) => <option key={c} value={c}>{c}</option>)}
             </select>
-          </label>
+          )}
+          <Link to="/tutorial-videos">All videos</Link>
         </div>
-
-        {loading ? (
-          <div className="vk-grid" aria-hidden="true">
-            {[0, 1, 2].map((i) => <div key={i} className="tv-skeleton" />)}
-          </div>
-        ) : error ? (
-          <div className="tv-empty glass-card">
-            <strong>Tutorial videos are unavailable right now</strong>
-            <p>{error}</p>
-          </div>
-        ) : hasVideos ? (
-          <div className="vk-grid guide-tut-embed">
-            {videos.slice(0, 6).map((v) => <TutorialVideoCard key={v.id} video={v} onPlay={setPlaying} />)}
-          </div>
-        ) : (
-          <div className="tv-empty glass-card">
-            <strong>No tutorial videos match your search</strong>
-            <p>{query || category ? 'Try a different search or category.' : 'New tutorial recordings will be published here soon.'}</p>
-          </div>
-        )}
-        {!loading && !error && videos.length > 6 && (
-          <div style={{ textAlign: 'center' }}>
-            <Link to="/tutorial-videos" className="btn btn-secondary btn-sm">View all {videos.length} tutorial videos →</Link>
-          </div>
-        )}
+        {loading ? <div className="vk-grid" aria-hidden="true">{[0, 1, 2].map((i) => <div key={i} className="tv-skeleton" />)}</div>
+          : error ? <p className="gd-note">The videos did not load. Check your connection and reload the page. The live guides below still work.</p>
+          : videos.length ? <div className="vk-grid guide-tut-embed">{videos.slice(0, q ? 9 : 3).map((v) => <TutorialVideoCard key={v.id} video={v} onPlay={setPlaying} />)}</div>
+          : <p className="gd-note">{q || category ? 'No video matches that.' : 'No videos yet.'} The live guides below show every step on the real page.</p>}
       </section>
+
+      <section className="gd-part" aria-labelledby="gd-live">
+        <div className="gd-head">
+          <h2 id="gd-live">Live guides</h2>
+          {!!finished && !q && <span>{finished} of {all.length} finished</span>}
+        </div>
+        <p className="gd-lead">A guide opens the page, moves the pointer and explains as it goes. Pause it, go back, or press “Let me do it” and take over. It never sends, pays or deletes anything for you.</p>
+        {failed && <p className="gd-note" role="alert">The live guides did not load. Check your connection and reload the page.</p>}
+        {!player && !failed && <div className="gd-list" aria-hidden="true">{[0, 1, 2, 3].map((i) => <div key={i} className="gd-wait" />)}</div>}
+        {player && !tours.length && <p className="gd-note">No guide matches “{q}”. <Link to="/ask">Ask the team</Link> and we will help you.</p>}
+        {groups.map((g) => (
+          <div key={g} className="gd-group">
+            <h3>{g}</h3>
+            <ul className="gd-list">
+              {tours.filter((t) => t.group === g).map((t) => <Tour key={t.id} tour={t} time={player!.time(t)} done={done.includes(t.id)} start={(m) => player!.start(t.id, m)} />)}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      {!!written.length && (
+        <section className="gd-part" aria-labelledby="gd-written">
+          <div className="gd-head"><h2 id="gd-written">Read it instead</h2></div>
+          {written.map((s) => (
+            <details key={s.title} className="gd-read">
+              <summary>{s.title}</summary>
+              <ol className="guide-steps">{s.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+              <Link to={s.to} className="btn btn-secondary btn-sm">{s.cta}</Link>
+            </details>
+          ))}
+        </section>
+      )}
+      <p className="gd-foot">Still stuck? <Link to="/ask">Ask a question</Link> and the team will answer on your dashboard.</p>
       <VideoModal video={playing} onClose={() => setPlaying(null)} />
-    </>
+    </div>
+  )
+}
+
+function Tour({ tour, time, done, start }: { tour: LiveTour; time: string; done: boolean; start: (mode: 'watch' | 'try') => void }) {
+  return (
+    <li className={`gd-tour${done ? ' is-done' : ''}`}>
+      <div>
+        <strong>{tour.title}</strong>
+        <p>{tour.sum}</p>
+        <small>{tour.steps.length} steps, {time}{done ? ', finished' : ''}</small>
+      </div>
+      <div className="gd-acts">
+        <button type="button" className="btn btn-primary btn-sm" onClick={() => start('watch')} aria-label={`Show me: ${tour.title}`}>Show me</button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => start('try')} aria-label={`Let me do it: ${tour.title}`}>Let me do it</button>
+      </div>
+    </li>
   )
 }

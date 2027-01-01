@@ -50,7 +50,7 @@
         <div class="info">
             <div class="field"><span class="label">Name</span><span class="value">{{ item.name }}</span></div>
             <div class="field"><span class="label">Category</span><span class="value">{{ item.get_category_display }}</span></div>
-            <div class="field"><span class="label">Price</span><span class="value">{% if item.is_free %}Free{% else %}₦{{ item.price|floatformat:2 }}{% endif %}</span></div>
+            <div class="field"><span class="label">Price</span><span class="value">{% if item.is_free %}Free{% else %}₦{{ item.price|floatformat:"2g" }}{% endif %}</span></div>
             <div class="field"><span class="label">Stock</span><span class="value">{{ item.available_quantity }} / {{ item.quantity_in_stock }}</span></div>
         </div>
         <p>Are you sure you want to permanently delete this shop item?</p>

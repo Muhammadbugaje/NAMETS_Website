@@ -40,7 +40,7 @@ def connect_signals():
     def on_announcement(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:communications_announcement_change", args=[instance.pk])
+        try: link = reverse("communications:announcement_edit", args=[instance.slug])
         except: link = ""
         notify_group("Communications Team", Notification.Type.ANNOUNCEMENT,
             f"New announcement: {instance.title}", f"Category: {getattr(instance,'category','General')}", link)
@@ -51,7 +51,7 @@ def connect_signals():
     def on_event(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:events_event_change", args=[instance.pk])
+        try: link = reverse("events:event_edit", args=[instance.slug])
         except: link = ""
         notify_group("Events Team", Notification.Type.EVENT,
             f"New event: {instance.title}", f"Scheduled: {getattr(instance,'date','TBD')}", link)
@@ -62,7 +62,7 @@ def connect_signals():
     def on_membership(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:community_membershipapplication_change", args=[instance.pk])
+        try: link = reverse("community:admin_membership_application_detail", args=[instance.pk])
         except: link = ""
         notify_group("Community Team", Notification.Type.MEMBERSHIP,
             f"New membership application: {getattr(instance,'name','Unknown')}",
@@ -74,10 +74,10 @@ def connect_signals():
     def on_tutor_app(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:community_tutorapplication_change", args=[instance.pk])
+        try: link = reverse("community:admin_tutor_application_detail", args=[instance.pk])
         except: link = ""
         notify_group("Community Team", Notification.Type.TUTOR_APP,
-            f"New tutor application: {getattr(instance,'name','Unknown')}", "Review in admin panel.", link)
+            f"New tutor application: {getattr(instance,'name','Unknown')}", "Open it to review.", link)
         log_action("created", "Tutor Application", getattr(instance, 'name', str(instance)), link)
 
     # ── Islamiyyah Registrations ───────────────────────────────
@@ -85,7 +85,7 @@ def connect_signals():
     def on_islamiyya(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:academics_islamiyyaregistration_change", args=[instance.pk])
+        try: link = reverse("academics:admin_islamiyya_registration_detail", args=[instance.pk])
         except: link = ""
         notify_group("Academics Team", Notification.Type.ISLAMIYYA,
             f"New Islamiyyah registration: {getattr(instance,'name','Unknown')}",
@@ -97,7 +97,7 @@ def connect_signals():
     def on_lostfound(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:lostfound_item_change", args=[instance.pk])
+        try: link = reverse("lostfound:admin_item_edit", args=[instance.pk])
         except: link = ""
         notify_group("Gallery Team", Notification.Type.LOST_FOUND,
             f"New lost & found item: {getattr(instance,'name',str(instance))}",
@@ -109,7 +109,7 @@ def connect_signals():
     def on_question(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:community_question_change", args=[instance.pk])
+        try: link = reverse("community:admin_question_answer", args=[instance.pk])
         except: link = ""
         notify_group("Community Team", Notification.Type.QA,
             "New Q&A question submitted",
@@ -121,7 +121,7 @@ def connect_signals():
     def on_gallery(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:gallery_gallery_change", args=[instance.pk])
+        try: link = reverse("gallery:admin_gallery_edit", args=[instance.pk])
         except: link = ""
         notify_group("Gallery Team", Notification.Type.GALLERY,
             f"New gallery album: {getattr(instance,'title','Untitled')}",
@@ -133,7 +133,7 @@ def connect_signals():
     def on_resource_submission(sender, instance, created, **kwargs):
         if not created:
             return
-        try: link = reverse("admin:academics_userresourcesubmission_change", args=[instance.pk])
+        try: link = reverse("academics:admin_resource_review", args=[instance.pk])
         except: link = ""
         notify_group(
             "Academics Team",

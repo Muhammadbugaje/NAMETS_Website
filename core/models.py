@@ -134,15 +134,18 @@ class SiteSettings(models.Model):
 
     # ============ HOMEPAGE LOADER ============
     LOADER_CHOICES = [
-        ('cube', 'Spinning NAMETS cube'),
-        ('sweep', 'Gradient sweep'),
+        ('mix', 'A different one each time'),
+        ('night', 'The Kaaba at night'),
+        ('dawn', 'The Kaaba at dawn'),
+        ('lanterns', 'Lanterns'),
+        ('pattern', 'Gold star pattern'),
     ]
     loader_enabled = models.BooleanField(
         default=True,
-        help_text='Show the branded loading animation on a first visit or refresh of the homepage.')
+        help_text='Play the opening animation when the home page loads.')
     loader_style = models.CharField(
-        max_length=8, choices=LOADER_CHOICES, default='cube',
-        help_text='Cube spins the NAMETS emblem in 3D; sweep glides an emerald/gold light band across the wordmark.')
+        max_length=8, choices=LOADER_CHOICES, default='mix',
+        help_text='The opening animation of the home page. Members can choose their own in Settings.')
     loader_speed = models.PositiveSmallIntegerField(
         default=100, help_text='Animation speed in percent (50 slow to 200 fast).')
     loader_adaptive = models.BooleanField(

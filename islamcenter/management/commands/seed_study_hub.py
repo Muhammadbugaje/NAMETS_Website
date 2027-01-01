@@ -39,11 +39,11 @@ LEVElS = [
 
 MODULE_TITLES = {
     1: """What is Islam?|Who is a Muslim?|The word Allah|Muslims in the world|The Quran in brief|The Prophet in brief|Islam and other faiths|The Arabic language|The Hijri calendar|Mosque etiquette|Greetings and manners|The five pillars|The six articles|Common misconceptions|Halal and haram basics|Ramadan overview|Eid al-Fitr|Eid al-Adha|Friday prayer|Names of God (selected)|Prayer for beginners|Ablution (wudu)|Direction of prayer (qibla)|Charity in Islam|Family in Islam|Neighbours and community|Honesty in trade|Kindness to parents|Kindness to animals|Environment in Islam|Death and burial|Marriage basics|Islamic greetings in Hausa and Arabic|Glossary""",
-    2: """Oneness of God|Surah al-Ikhlas|Ayat al-Kursi|The names and attributes|Shirk and its forms|The unseen|Angels|Jibril, Mika'il, Israfil|Jinn|Iblis and Adam|The revealed books|The Torah and Gospel in Islam|The role of messengers|Prophethood|Finality of prophethood|The Last Day|Death and the grave|Resurrection|The Scale and the Bridge|Paradise|Hell|Divine decree|Free will|Faith and deeds|Increase and decrease of faith|Repentance|Intercession|Signs of the Hour|Dajjal and the return of Isa|Doubt and reason in Islam|Evidence for belief|The Muslim response to atheism|Islam and science: the debate|Common disagreements among schools""",
+    2: """Oneness of God|Surah al-Ikhlas|Ayat al-Kursi|The names and attributes|Shirk and its forms|The unseen|Angels|Jibril, Mika'il, Israfil|Jinn|Iblis and Adam|The revealed books|The Torah and Gospel in Islam|The role of messengers|Prophethood|Finality of prophethood|The Last Day|Death and the grave|Resurrection|The Scale and the Bridge|Paradise|Hell|Divine decree|Free will|Faith and deeds|Increase and decrease of faith|Repentance|Intercession|Signs of the Hour|Dajjal and the return of Isa|Doubt and reason in Islam|Evidence for belief|The Muslim response to atheism|Islam and science: the debate|Common disagreements among schools|The conditions of the shahadah""",
     3: """Purification|Types of water|Ablution in detail|Ghusl|Prayer times|How to pray, step by step|Recitation in prayer|Prayer of the traveller|Prayer of the sick|Congregation|Jumu'ah|Eid prayers|Funeral prayer|Night prayer|Supplication (dua)|Remembrance (dhikr)|Zakat: who pays|Zakat: who receives|Sadaqah|Waqf|Fasting rules|Exemptions from fasting|Itikaf|Laylat al-Qadr|Hajj: the steps|Umrah|Qurbani|Business ethics|Riba and interest|Contracts|Marriage|Divorce and family law|Inheritance|Dress and modesty""",
-    4: """Revelation|Makki and Madani surahs|Structure of the Quran|Names of the Quran|The compilation under Abu Bakr|The standard text under Uthman|Seven ahruf|Recitation styles (qira'at)|Tajweed basics|Memorization|Translation and its limits|Tafsir: what it is|Major tafsirs (Tabari, Ibn Kathir, Qurtubi)|Reasons of revelation|Abrogation|Literary challenge (i'jaz)|Style of the Quran|Surah al-Fatihah|Surah al-Baqarah overview|Ali Imran|An-Nisa|Al-Ma'idah|Al-An'am|Al-A'raf|Yusuf|Maryam|Al-Kahf|Ya-Sin|Ar-Rahman|Al-Mulk|Juz Amma|Quranic themes: justice|Quranic themes: mercy|Quranic stories""",
+    4: """Revelation|Makki and Madani surahs|Structure of the Quran|Names of the Quran|The compilation under Abu Bakr|The standard text under Uthman|Seven ahruf|Recitation styles (qira'at)|Tajweed basics|Memorization|Translation and its limits|Tafsir: what it is|Major tafsirs (Tabari, Ibn Kathir, Qurtubi)|Reasons of revelation|Abrogation|Literary challenge (i'jaz)|Style of the Quran|Surah al-Fatihah|Surah al-Baqarah overview|Ali Imran|An-Nisa|Al-Ma'idah|Al-An'am|Al-A'raf|Yusuf|Maryam|Al-Kahf|Ya-Sin|Ar-Rahman|Al-Mulk|Juz Amma|Quranic themes: justice|Quranic themes: mercy|Quranic stories|Tajweed: noon and meem|Tajweed: the long vowels""",
     5: """Why prophets?|The first human|Idris|Nuh|Hud|Salih|Ibrahim: early life|Ibrahim: the tests|Hajar, Ismail and Zamzam|Building the Kaaba|Lut|Ishaq and Yaqub|Yusuf: the dream|Yusuf: Egypt|Ayyub|Shuayb|Musa: birth and youth|Musa: Pharaoh|Musa: the Exodus|Musa and Khidr|Harun|Dhul-Kifl|Dawud|Sulayman|Ilyas and Alyasa|Yunus|Zakariyya and Yahya|Maryam|Isa|Muhammad: overview|Prophets in the Quran: a map|Common themes in prophetic stories|Israelite narrations: how scholars treat them|Prophets and women""",
-    6: """Arabia before Islam|Makkah and the Kaaba|The Prophet's early life|The first revelation|Persecution in Makkah|Abyssinia|Isra and Mi'raj|The Hijra|Building Madinah|Badr|Uhud|The Trench|Hudaybiyyah|Conquest of Makkah|The Farewell Pilgrimage|The rightly guided caliphs|The Umayyads|The Abbasids|Baghdad and the House of Wisdom|Andalusia|Science and medicine|Education and libraries|The Crusades|The Mongols|The Ottomans|Mughal and Safavid states|Sunni and Shia: history|Sufism: history|Islamic law: development|Islam in West Africa|Kano and Katsina|Usman dan Fodio and the Sokoto Caliphate|Colonial period and after|Muslims today""",
+    6: """Arabia before Islam|Makkah and the Kaaba|The Prophet's early life|The first revelation|Persecution in Makkah|Abyssinia|Isra and Mi'raj|The Hijra|Building Madinah|Badr|Uhud|The Trench|Hudaybiyyah|Conquest of Makkah|The Farewell Pilgrimage|The rightly guided caliphs|The Umayyads|The Abbasids|Baghdad and the House of Wisdom|Andalusia|Science and medicine|Education and libraries|The Crusades|The Mongols|The Ottomans|Mughal and Safavid states|Sunni and Shia: history|Sufism: history|Islamic law: development|Islam in West Africa|Kano and Katsina|Usman dan Fodio and the Sokoto Caliphate|Colonial period and after|Muslims today|The Prophet's ancestors|Scholars and manuscripts of our region""",
 }
 
 LEVEL_THEMES = {
@@ -990,6 +990,10 @@ class Command(BaseCommand):
             '--level', type=int, choices=range(1, 7), default=None,
             help='Reseed only one level. Skips the placement quiz and leaves '
                  'the other levels untouched.')
+        parser.add_argument(
+            '--lesson', action='append', default=None,
+            help='With --level: write only this lesson (may be repeated), then '
+                 'rebuild that level\'s exam.')
 
     def handle(self, *args, **options):
         rng = random.Random(18)
@@ -1028,6 +1032,8 @@ class Command(BaseCommand):
                 path=path, module=module, defaults={'order': 1, 'is_required': True})
 
             for idx, title in enumerate(titles, start=1):
+                if options.get('lesson') and title not in options['lesson']:
+                    continue
                 body_md = lesson_body(level, idx, title)
                 pack = get_pack(title)
                 words = len(body_md.split())

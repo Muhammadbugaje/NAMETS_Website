@@ -747,4 +747,5 @@
     html[data-theme="dark"] input[type="number"], html[data-theme="dark"] input[type="search"],
     html[data-theme="dark"] select, html[data-theme="dark"] textarea {
       background: #0d1b15; border-color: rgba(255,255,255,.14); color: var(--text-primary);
-    }
+    }.bulk-link { min-height: 36px; padding: 0 12px; border: 1px solid rgba(20, 97, 74, .22); border-radius: 10px; background: none; color: inherit; font: 600 14px/1 inherit; font-family: inherit; cursor: pointer; }
+.bulk-link:hover { background: rgba(20, 97, 74, .08); }

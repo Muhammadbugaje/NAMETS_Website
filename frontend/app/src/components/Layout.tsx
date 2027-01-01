@@ -15,7 +15,6 @@ import { runThemeReveal } from '../lib/themeReveal'
 import { I18nProvider, LANGUAGES, LangCode, useI18n } from '../lib/i18n'
 import { useAuthModal } from './SignInModal'
 import NotificationBell from './NotificationBell'
-import GuideDock from './GuideDock'
 import PrayerBar from './PrayerBar'
 import TopLoader from './TopLoader'
 import NametsWordmark from './NametsWordmark'
@@ -966,7 +965,6 @@ function LayoutInner({ children }: { children: ReactNode }) {
           </div>
         </div>
       </footer>
-      <GuideDock />
     </>
   )
 }

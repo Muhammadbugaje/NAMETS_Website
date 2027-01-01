@@ -12,24 +12,30 @@ import HomeGallery, { type GalleryGroup } from '../components/HomeGallery'
 import HomeExecutives from '../components/HomeExecutives'
 import CertificateCard from '../components/certificate/CertificateCard'
 import { useI18n } from '../lib/i18n'
-import { BOOT_PLAYED_KEY, LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
+import { nextScene, openingDue, openingPlayed, type Scene } from '../lib/opening'
+import { LoaderConfig, loaderConfig, loaderTiming, prefersReducedMotion, probeNetworkLatency } from '../lib/config'
 import '../styles/Home.css'
 import '../styles/HomeShowcase.css'
 
-/** Module-scoped + sessionStorage guarded so the boot animation plays once
- *  per browser tab: in-app navigation and reloads never replay it, while a
- *  brand-new tab still gets the full entrance. */
+/** The opening plays each time the home page is loaded (or as often as the visitor
+ *  chose in Settings). Coming back to it from another page never replays it. */
 let homeBootPlayed = false
+/** Calls back after `ms` of time the visitor has really been able to watch.
+ *  A plain timer also runs while a slow device is busy building the 3D scene,
+ *  and would end the opening before its first picture. */
+function afterWatching(ms: number, done: () => void): () => void {
+  let seen = 0, last = performance.now(), raf = 0
+  const tick = (now: number) => {
+    seen += Math.min(250, Math.max(0, now - last))
+    last = now
+    if (seen >= ms) done()
+    else raf = requestAnimationFrame(tick)
+  }
+  raf = requestAnimationFrame(tick)
+  return () => cancelAnimationFrame(raf)
+}
 /** Longest we wait for the 3D scene before carrying on without it. */
 const BOOT_SCENE_WAIT_MS = 3500
-function bootPlayedInTab(): boolean {
-  if (homeBootPlayed) return true
-  try { return window.sessionStorage.getItem(BOOT_PLAYED_KEY) === '1' } catch { return false }
-}
-function markBootPlayed() {
-  homeBootPlayed = true
-  try { window.sessionStorage.setItem(BOOT_PLAYED_KEY, '1') } catch { /* storage may be blocked */ }
-}
 
 /* Smart shared Verse of the Day. The backend rotates the verse, hijri date,
    occasion theme and Friday Al-Kahf reminder every 12 hours and caches the
@@ -651,6 +657,7 @@ export default function Home() {
   const [bootCfg, setBootCfg] = useState<LoaderConfig>(() => loaderConfig())
   const [bootLatency, setBootLatency] = useState<number | null>(null)
   const [bootSceneReady, setBootSceneReady] = useState(false)
+  const [bootScene, setBootScene] = useState<Scene>('night')
   const bootTiming = loaderTiming(bootCfg, bootLatency)
   const bootHoldMs = bootTiming.holdMs
   const bootExitMs = bootTiming.exitMs
@@ -658,8 +665,8 @@ export default function Home() {
   useEffect(() => {
     if (bootStarted.current) return
     bootStarted.current = true
-    // Once per browser tab: reloads and in-app returns never replay the boot.
-    if (bootPlayedInTab()) {
+    const first = window.location.pathname.replace(/\/$/, '') === '/app' && !homeBootPlayed && !document.documentElement.classList.contains('nm-boot-skip')
+    if (!first || !openingDue()) {
       homeBootPlayed = true
       document.documentElement.classList.remove('nm-booting')
       document.documentElement.classList.add('nm-boot-ready', 'nm-boot-skip')
@@ -671,7 +678,9 @@ export default function Home() {
       document.documentElement.classList.add('nm-boot-ready', 'nm-boot-skip')
       return
     }
-    markBootPlayed()
+    homeBootPlayed = true
+    openingPlayed()
+    setBootScene(nextScene(cfg.style))
     setBootCfg(cfg)
     setBootOn(true)
     if (cfg.adaptive) {
@@ -700,14 +709,12 @@ export default function Home() {
     if (!bootOn) return
     // three.js downloads separately; do not start the clock until its first
     // frame is on screen, or the entrance ends before anyone has seen it.
-    const t = window.setTimeout(() => setBootSceneReady(true), BOOT_SCENE_WAIT_MS)
-    return () => window.clearTimeout(t)
+    return afterWatching(BOOT_SCENE_WAIT_MS, () => setBootSceneReady(true))
   }, [bootOn])
 
   useEffect(() => {
     if (!bootOn || !bootSceneReady) return
-    const t = window.setTimeout(() => setBootMinElapsed(true), bootHoldMs)
-    return () => window.clearTimeout(t)
+    return afterWatching(bootHoldMs, () => setBootMinElapsed(true))
   }, [bootOn, bootSceneReady, bootHoldMs])
 
   useEffect(() => {
@@ -721,9 +728,12 @@ export default function Home() {
   useEffect(() => {
     if (!bootOn) return
     // Hard ceiling: never leave the visitor behind a loading curtain.
-    const t1 = window.setTimeout(() => setBootLeaving(true), BOOT_SCENE_WAIT_MS + bootHoldMs + 2600)
-    const t2 = window.setTimeout(() => setBootOn(false), BOOT_SCENE_WAIT_MS + bootHoldMs + 2600 + bootExitMs)
-    return () => { window.clearTimeout(t1); window.clearTimeout(t2) }
+    let t = 0
+    const stop = afterWatching(BOOT_SCENE_WAIT_MS + bootHoldMs + 2600, () => {
+      setBootLeaving(true)
+      t = window.setTimeout(() => setBootOn(false), bootExitMs)
+    })
+    return () => { stop(); window.clearTimeout(t) }
   }, [bootOn, bootHoldMs, bootExitMs])
 
   // Warm the landing art (first two hero images) while the loader is still
@@ -816,7 +826,7 @@ export default function Home() {
 
   return (
     <>
-      <HomeBootLoader show={bootOn} leaving={bootLeaving} style={bootCfg.style} speed={bootCfg.speed}
+      <HomeBootLoader show={bootOn} leaving={bootLeaving} scene={bootScene} speed={bootCfg.speed}
                       timeFactor={bootTiming.timeFactor}
                       onReady={() => setBootSceneReady(true)}
                       onSkip={() => { setBootLeaving(true); window.setTimeout(() => setBootOn(false), bootExitMs) }} />

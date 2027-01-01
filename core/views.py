@@ -84,7 +84,7 @@ def _loader_settings():
     loader = cache.get(LOADER_CACHE_KEY)
     if loader is not None:
         return loader
-    loader = {'enabled': True, 'style': 'cube', 'speed': 100}
+    loader = {'enabled': True, 'style': 'mix', 'speed': 100}
     try:
         st = SiteSettings.objects.only(
             'loader_enabled', 'loader_style', 'loader_speed',
@@ -97,7 +97,7 @@ def _loader_settings():
                 slow_ms = min(10000, fast_ms + 200)
             loader = {
                 'enabled': bool(st.loader_enabled),
-                'style': st.loader_style if st.loader_style in ('cube', 'sweep') else 'cube',
+                'style': st.loader_style if st.loader_style in dict(SiteSettings.LOADER_CHOICES) else 'mix',
                 'speed': max(50, min(200, int(st.loader_speed or 100))),
                 'adaptive': bool(st.loader_adaptive),
                 'fastMs': max(20, min(5000, fast_ms)),

@@ -346,7 +346,7 @@
                     {% if item.is_free %}
                     <span class="free">🆓 Free</span>
                     {% else %}
-                    ₦{{ item.price|floatformat:2 }}
+                    ₦{{ item.price|floatformat:"2g" }}
                     {% endif %}
                 </div>
             </div>
@@ -370,7 +370,7 @@
             </div>
             <div class="fc-body">
                 <div class="fc-name">{{ listing.title|truncatechars:28 }}</div>
-                <div class="fc-price">₦{{ listing.price|floatformat:2 }}</div>
+                <div class="fc-price">₦{{ listing.price|floatformat:"2g" }}</div>
             </div>
         </a>
         {% endfor %}

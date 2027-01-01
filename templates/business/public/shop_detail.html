@@ -111,7 +111,7 @@
                 {% if item.is_free %}
                 <span class="free-badge">🆓 Free</span>
                 {% else %}
-                ₦{{ item.price|floatformat:2 }}
+                ₦{{ item.price|floatformat:"2g" }}
                 {% endif %}
             </div>
 

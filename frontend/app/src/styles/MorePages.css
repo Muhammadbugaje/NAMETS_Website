@@ -246,3 +246,31 @@ html[data-theme=dark] .donation-bank-details { border-color: rgba(230,211,154,.4
 }
 .btn.btn-on-dark { background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .4); color: #fff; }
 .btn.btn-on-dark:hover { background: rgba(255, 255, 255, .2); color: #fff; }
+
+
+/* ===== Business hub: the things on sale come first ===== */
+.biz-find, .gd-find { display: flex; align-items: center; gap: 10px; box-sizing: border-box; width: min(560px, calc(100vw - 88px)); padding: 0 16px; border-radius: 14px; background: #fff; color: #4d5f56; }
+.biz-find input, .gd-find input { flex: 1; min-width: 0; height: 54px; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; outline: none; color: #14231c !important; font: 400 17px/1.3 inherit; font-family: inherit; }
+.biz-find input::-webkit-search-cancel-button, .gd-find input::-webkit-search-cancel-button { display: none; }
+.biz-find:focus-within, .gd-find:focus-within { box-shadow: 0 0 0 3px #e2ae45; }
+.biz { --b-ink: #14231c; --b-soft: #56665e; --b-line: #e0e3da; --b-card: #fff; --b-main: #0f5a40; }
+html[data-theme=dark] .biz { --b-ink: #f1ede2; --b-soft: #b0bdb5; --b-line: #2b3b33; --b-card: #16221c; --b-main: #e2ae45; }
+.biz-kinds { display: flex; gap: 8px; margin: 20px 0 16px; overflow-x: auto; scrollbar-width: none; }
+.biz-kinds button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--b-line); border-radius: 22px; background: var(--b-card); color: var(--b-ink); font: 600 15px/1 inherit; font-family: inherit; cursor: pointer; }
+.biz-kinds button span { margin-left: 4px; color: var(--b-soft); font-weight: 400; }
+.biz-kinds button[aria-pressed=true] { border-color: #0f5a40; background: #0f5a40; color: #fff; } .biz-kinds button[aria-pressed=true] span { color: #cfe3d9; }
+.biz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px; }
+.biz .biz-card { display: flex; flex-direction: column; border: 1px solid var(--b-line); border-radius: 16px; background: var(--b-card); box-shadow: none; backdrop-filter: none; overflow: hidden; transition: border-color .2s; }
+.biz .biz-card:hover { transform: none; border-color: #c8a951; box-shadow: none; }
+.biz-pic { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 3; background: #e6ece5; overflow: hidden; } html[data-theme=dark] .biz-pic { background: #21312a; }
+.biz-pic i { color: #0f5a40; font: 700 54px/1 Merriweather, serif; opacity: .45; } html[data-theme=dark] .biz-pic i { color: #e2ae45; }
+.biz-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: scale .4s; } .biz-card:hover img { scale: 1.04; }
+.biz-info { display: grid; gap: 3px; padding: 14px 16px 16px; color: var(--b-ink); }
+.biz-info strong { font-size: 16px; line-height: 1.35; } .biz-info b { color: var(--b-main); font-size: 18px; } .biz-info small { color: var(--b-soft); font-size: 14px; }
+.biz-card.is-gone { opacity: .62; }
+.biz-wait { aspect-ratio: 4 / 5; border-radius: 16px; background: var(--b-line); animation: biz-wait 1.3s ease-in-out infinite alternate; } @keyframes biz-wait { to { opacity: .45; } }
+.biz-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 0 32px; margin-top: 40px; border-top: 1px solid var(--b-line); }
+.biz-more a { display: grid; gap: 2px; padding: 16px 0; border-bottom: 1px solid var(--b-line); color: var(--b-ink); text-decoration: none; }
+.biz-more a:hover strong { text-decoration: underline; } .biz-more strong { font-size: 16px; } .biz-more span { color: var(--b-soft); font-size: 15px; }
+@media (max-width: 560px) { .biz-grid { grid-template-columns: 1fr 1fr; gap: 12px; } .biz-info { padding: 10px 12px 12px; } .biz-info strong { font-size: 15px; } .biz-info b { font-size: 16px; } }
+@media (prefers-reduced-motion: reduce) { .biz-wait, .biz-pic img { animation: none; transition: none; } }

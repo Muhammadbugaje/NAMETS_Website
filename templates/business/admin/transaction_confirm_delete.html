@@ -84,7 +84,7 @@
         <div class="info">
             <div class="field"><span class="label">Description</span><span class="value">{{ transaction.description }}</span></div>
             <div class="field"><span class="label">Category</span><span class="value">{{ transaction.get_category_display }}</span></div>
-            <div class="field"><span class="label">Amount</span><span class="value">₦{{ transaction.amount|floatformat:2 }}</span></div>
+            <div class="field"><span class="label">Amount</span><span class="value">₦{{ transaction.amount|floatformat:"2g" }}</span></div>
             <div class="field"><span class="label">Account</span><span class="value">{{ transaction.account.name }}</span></div>
             <div class="field"><span class="label">Date</span><span class="value">{{ transaction.date|date:"M d, Y H:i" }}</span></div>
             {% if transaction.is_correction %}

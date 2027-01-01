@@ -2436,7 +2436,7 @@
           field('hero_glass_headline', 'Glass hero headline', s.hero_glass_headline) +
           field('hero_glass_text', 'Glass hero text', s.hero_glass_text) +
           '<div class="xw-field"><label>Homepage loader</label><select class="xw-select" data-site-field="loader_style">' +
-          optionRows([['cube', 'Kaaba courtyard'], ['sweep', 'Kaaba courtyard (golden)']], s.loader_style) + '</select>' +
+          optionRows([['mix', 'A different one each time'], ['night', 'The Kaaba at night'], ['dawn', 'The Kaaba at dawn'], ['lanterns', 'Lanterns'], ['pattern', 'Gold star pattern']], s.loader_style) + '</select>' +
           '<button type="button" class="xw-btn" data-loader-preview style="margin-top:8px">' + icon('fa-play') + ' Preview animation</button></div>' +
           field('loader_speed', 'Loader speed (%)', s.loader_speed, 'number', 'min="50" max="200" step="10"') +
           field('loader_fast_ms', 'Fast network threshold (ms)', s.loader_fast_ms, 'number', 'min="20" max="5000" step="10"') +
@@ -3762,7 +3762,7 @@
         }).join('') + '</div></section>' +
         '<section class=\"xw-card\"><div class=\"xw-card-head\"><div><h2 class=\"xw-panel-title\">' + icon('fa-book') +
         ' Courses</h2></div></div><div class=\"xw-stack\">' + (courses.length ? courses.map(function (c) {
-          return '<div class=\"xw-meta-row\"><span><strong>' + esc(c.name) + '</strong><small class=\"xw-muted\"> · ' +
+          return '<div class=\"xw-meta-row\"><span><strong>' + esc(c.name || c.title || c.code) + '</strong><small class=\"xw-muted\"> · ' +
             (c.questions || 0) + ' questions</small></span><label class=\"xw-switch-row compact\"><input type=\"checkbox\" data-course-toggle=\"' +
             c.id + '\"' + (c.is_active ? ' checked' : '') + '><span class=\"xw-switch\" aria-hidden=\"true\"></span></label></div>';
         }).join('') : '<p class=\"xw-muted\">No courses yet.</p>') + '</div></section></div>' +

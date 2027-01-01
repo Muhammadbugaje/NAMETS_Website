@@ -188,7 +188,7 @@
         </select>
         <button type="button" class="btn-sm" id="bulkApplyBtn">Apply</button>
         <span style="font-size:0.7rem; color:var(--text-muted); margin-left:auto;">
-            <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
+            <button type="button" class="bulk-link" onclick="toggleSelectAll()">Select all</button> <button type="button" class="bulk-link" onclick="deselectAll()">Clear</button>
         </span>
     </div>
 
@@ -215,7 +215,7 @@
                     <td>{{ order.item.name }}</td>
                     <td>{{ order.buyer_name }}</td>
                     <td>{{ order.quantity }}</td>
-                    <td>₦{{ order.total_amount|floatformat:2 }}</td>
+                    <td>₦{{ order.total_amount|floatformat:"2g" }}</td>
                     <td><span class="badge-sm {{ order.status }}">{{ order.get_status_display }}</span></td>
                     <td>{{ order.created_at|date:"M d, Y" }}</td>
                     <td>

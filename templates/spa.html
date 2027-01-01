@@ -22,7 +22,8 @@
         supabaseUrl: "{{ supabase_url|escapejs }}",
         supabaseAnonKey: "{{ supabase_anon_key|escapejs }}",
         publicOrigin: "{{ public_origin|escapejs }}",
-        loader: {{ spa_loader_json|default:"{}"|safe }}
+        loader: {{ spa_loader_json|default:"{}"|safe }},
+        guide: { css: "{% static 'guide/live-guide.css' %}", tours: "{% static 'guide/tours.js' %}", js: "{% static 'guide/live-guide.js' %}" }
       };
     </script>
     <style id="nm-boot-critical">
@@ -45,6 +46,10 @@
         -webkit-user-select: none; user-select: none;
       }
       html.nm-booting #nm-boot-preview { display: block; }
+      html.nm-first-dawn #nm-boot-preview .nbp-svg { filter: sepia(.7) saturate(1.5) brightness(1.6); }
+      html.nm-first-lanterns #nm-boot-preview, html.nm-first-pattern #nm-boot-preview { background: linear-gradient(#081226, #1d2a52 45%, #6a4664 72%, #c87a55); }
+      html.nm-first-pattern #nm-boot-preview { background: radial-gradient(circle at 50% 42%, #14614a, #0b3a2c 50%, #041811); }
+      html.nm-first-lanterns .nbp-svg, html.nm-first-pattern .nbp-svg, html.nm-first-lanterns #nm-boot-preview::before, html.nm-first-lanterns #nm-boot-preview::after, html.nm-first-pattern #nm-boot-preview::before, html.nm-first-pattern #nm-boot-preview::after { display: none; }
       html.nm-boot-handoff #nm-boot-preview {
         display: block !important; z-index: 10090; pointer-events: none; opacity: 0;
         transition: opacity .5s ease;
@@ -177,13 +182,17 @@
           var path = location.pathname.replace(/\/index\.html$/, '/');
           var isHome = path === '/' || path === '/app' || path === '/app/';
           var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          var played = false;
-          try { played = window.sessionStorage.getItem('namets:bootPlayed') === '1'; } catch (e) {}
-          if (!isHome || cfg.enabled === false || reduce || played) {
+          var mine = {}, last = '', turn = 0, all = ['night', 'dawn', 'lanterns', 'pattern'];
+          try { mine = JSON.parse(localStorage.getItem('namets.opening') || '{}') || {}; last = localStorage.getItem('namets.opening.last'); turn = Number(localStorage.getItem('namets.opening.turn')) || 0; } catch (e) {}
+          var notNow = mine.when === 'never' || (mine.when === 'daily' && last === new Date().toDateString());
+          if (!isHome || (cfg.enabled === false && !mine.when) || reduce || notNow) {
             document.documentElement.classList.add('nm-boot-skip', 'nm-boot-ready');
             return;
           }
-          document.documentElement.classList.add('nm-booting');
+          var scene = mine.scene || cfg.style;
+          if (all.indexOf(scene) < 0) { scene = all[turn % 4]; try { localStorage.setItem('namets.opening.turn', String((turn + 1) % 4)); } catch (e) {} }
+          window.NAMETS_OPENING = scene;
+          document.documentElement.classList.add('nm-booting', 'nm-first-' + scene);
         } catch (e) { /* never block the page on the preview */ }
       })();
     </script>

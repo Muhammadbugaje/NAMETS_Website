@@ -318,7 +318,9 @@ class EquipmentBorrow(models.Model):
         return f"{self.item.name} → {self.borrower_name}"
 
     def is_overdue(self):
-        return self.status in ('borrowed', 'overdue') and self.expected_return_date < timezone.now()
+        # A new record that is still being filled in has no return date yet.
+        return bool(self.expected_return_date and self.status in ('borrowed', 'overdue')
+                    and self.expected_return_date < timezone.now())
 
     def mark_returned(self):
         if self.status == 'returned':

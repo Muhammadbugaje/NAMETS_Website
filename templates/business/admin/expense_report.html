@@ -173,7 +173,7 @@
 <div class="total-card">
     <div>
         <div class="label">Total Expenses</div>
-        <div class="value">₦{{ total|floatformat:2 }}</div>
+        <div class="value">₦{{ total|floatformat:"2g" }}</div>
         <div class="sub">{% if date_from or date_to %}Filtered period{% else %}All time{% endif %}</div>
     </div>
 </div>
@@ -196,7 +196,7 @@
                 <tr>
                     <td><span class="cat-chip">{{ c.label }}</span></td>
                     <td class="hide-sm" style="text-align:right;"><span class="badge-count">{{ c.count }}</span></td>
-                    <td class="amount">₦{{ c.total|floatformat:2 }}</td>
+                    <td class="amount">₦{{ c.total|floatformat:"2g" }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -228,7 +228,7 @@
                         {% if a.account__bank_name %}<div style="font-size:0.72rem; color:#8a9b95;">{{ a.account__bank_name }}</div>{% endif %}
                     </td>
                     <td class="hide-sm" style="text-align:right;"><span class="badge-count">{{ a.count }}</span></td>
-                    <td class="amount">₦{{ a.total|floatformat:2 }}</td>
+                    <td class="amount">₦{{ a.total|floatformat:"2g" }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -261,7 +261,7 @@
                     <td class="hide-sm"><span class="cat-chip">{{ tx.get_category_display }}</span></td>
                     <td>{{ tx.description|truncatechars:50 }}</td>
                     <td class="hide-sm">{{ tx.account.name }}</td>
-                    <td class="amount">-₦{{ tx.amount|floatformat:2 }}</td>
+                    <td class="amount">-₦{{ tx.amount|floatformat:"2g" }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

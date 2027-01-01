@@ -3381,3 +3381,6 @@ html[data-theme='dark'] .xw-lp-box { background: #1b211e; color: #eef4f0; }
   .xis-hero-pill { column-gap: 6px !important; }
   .xis-hero-pill small { white-space: normal !important; font-size: 9.5px !important; line-height: 1.2; letter-spacing: 0 !important; }
 }
+
+/* Numbers sit under their icon, on the same left edge. */
+.xw-stat { align-items: flex-start; text-align: left; }

@@ -252,20 +252,20 @@
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0.85rem; margin-top: 0.5rem;">
         <div style="background:#fff; border-radius:12px; padding:0.9rem 1rem; box-shadow:0 2px 8px rgba(0,0,0,0.04);">
             <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#8a9b95; margin-bottom:0.3rem;">Total</div>
-            <div style="font-size:1.25rem; font-weight:800; color:#0F3D2E; line-height:1.2;">₦{{ revenue_total|floatformat:2 }}</div>
-            <div style="font-size:0.68rem; color:#8a9b95; margin-top:0.15rem;">All-time: ₦{{ all_time_revenue|floatformat:2 }}</div>
+            <div style="font-size:1.25rem; font-weight:800; color:#0F3D2E; line-height:1.2;">₦{{ revenue_total|floatformat:"2g" }}</div>
+            <div style="font-size:0.68rem; color:#8a9b95; margin-top:0.15rem;">All-time: ₦{{ all_time_revenue|floatformat:"2g" }}</div>
         </div>
         <div style="background:#fff; border-radius:12px; padding:0.9rem 1rem; box-shadow:0 2px 8px rgba(0,0,0,0.04); border-top:3px solid #38a169;">
             <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#8a9b95; margin-bottom:0.3rem;">🛒 Shop</div>
-            <div style="font-size:1.15rem; font-weight:800; color:#1a3c2e; line-height:1.2;">₦{{ revenue_shop|floatformat:2 }}</div>
+            <div style="font-size:1.15rem; font-weight:800; color:#1a3c2e; line-height:1.2;">₦{{ revenue_shop|floatformat:"2g" }}</div>
         </div>
         <div style="background:#fff; border-radius:12px; padding:0.9rem 1rem; box-shadow:0 2px 8px rgba(0,0,0,0.04); border-top:3px solid #6b21a8;">
             <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#8a9b95; margin-bottom:0.3rem;">🎟️ Bookings</div>
-            <div style="font-size:1.15rem; font-weight:800; color:#6b21a8; line-height:1.2;">₦{{ revenue_bookings|floatformat:2 }}</div>
+            <div style="font-size:1.15rem; font-weight:800; color:#6b21a8; line-height:1.2;">₦{{ revenue_bookings|floatformat:"2g" }}</div>
         </div>
         <div style="background:#fff; border-radius:12px; padding:0.9rem 1rem; box-shadow:0 2px 8px rgba(0,0,0,0.04); border-top:3px solid #185fa5;">
             <div style="font-size:0.65rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:#8a9b95; margin-bottom:0.3rem;">📄 Forms</div>
-            <div style="font-size:1.15rem; font-weight:800; color:#185fa5; line-height:1.2;">₦{{ revenue_forms|floatformat:2 }}</div>
+            <div style="font-size:1.15rem; font-weight:800; color:#185fa5; line-height:1.2;">₦{{ revenue_forms|floatformat:"2g" }}</div>
         </div>
     </div>
 </div>
@@ -286,7 +286,7 @@
                     <strong>{{ tx.get_category_display }}</strong>
                     {{ tx.description|truncatechars:25 }}
                 </span>
-                <span class="time">₦{{ tx.amount|floatformat:2 }}</span>
+                <span class="time">₦{{ tx.amount|floatformat:"2g" }}</span>
             </li>
             {% empty %}
             <li style="color:var(--text-muted); justify-content:center;">No recent transactions</li>
@@ -301,7 +301,7 @@
         {% for acc in bank_accounts %}
         <div class="bank-row">
             <span class="name">{{ acc.name }}</span>
-            <span class="balance">₦{{ acc.current_balance|floatformat:2 }}</span>
+            <span class="balance">₦{{ acc.current_balance|floatformat:"2g" }}</span>
         </div>
         {% empty %}
         <div style="color:var(--text-muted); text-align:center; padding:0.5rem 0;">No accounts set up</div>

@@ -297,22 +297,22 @@
 <div class="summary-grid">
     <div class="sum-card total">
         <div class="sum-label"><i class="fas fa-coins"></i> Total Revenue</div>
-        <div class="sum-value">₦{{ totals|floatformat:2 }}</div>
+        <div class="sum-value">₦{{ totals|floatformat:"2g" }}</div>
         <div class="sum-sub">All sources combined</div>
     </div>
     <div class="sum-card shop">
         <div class="sum-label"><i class="fas fa-shopping-bag"></i> Shop Sales</div>
-        <div class="sum-value">₦{{ shop_total|floatformat:2 }}</div>
+        <div class="sum-value">₦{{ shop_total|floatformat:"2g" }}</div>
         <div class="sum-sub">Merchandise revenue</div>
     </div>
     <div class="sum-card booking">
         <div class="sum-label"><i class="fas fa-ticket-alt"></i> Bookings</div>
-        <div class="sum-value">₦{{ booking_total|floatformat:2 }}</div>
+        <div class="sum-value">₦{{ booking_total|floatformat:"2g" }}</div>
         <div class="sum-sub">Event & travel tickets</div>
     </div>
     <div class="sum-card form">
         <div class="sum-label"><i class="fas fa-file-invoice"></i> Forms</div>
-        <div class="sum-value">₦{{ form_total|floatformat:2 }}</div>
+        <div class="sum-value">₦{{ form_total|floatformat:"2g" }}</div>
         <div class="sum-sub">Registration & paid forms</div>
     </div>
 </div>
@@ -344,15 +344,15 @@
                     </td>
                     <td class="hide-sm"><span class="badge-count">{{ a.count }}</span></td>
                     <td class="amount shop">
-                        {% if a.shop %}₦{{ a.shop|floatformat:2 }}{% else %}<span class="zero">—</span>{% endif %}
+                        {% if a.shop %}₦{{ a.shop|floatformat:"2g" }}{% else %}<span class="zero">—</span>{% endif %}
                     </td>
                     <td class="amount booking">
-                        {% if a.bookings %}₦{{ a.bookings|floatformat:2 }}{% else %}<span class="zero">—</span>{% endif %}
+                        {% if a.bookings %}₦{{ a.bookings|floatformat:"2g" }}{% else %}<span class="zero">—</span>{% endif %}
                     </td>
                     <td class="amount form">
-                        {% if a.forms %}₦{{ a.forms|floatformat:2 }}{% else %}<span class="zero">—</span>{% endif %}
+                        {% if a.forms %}₦{{ a.forms|floatformat:"2g" }}{% else %}<span class="zero">—</span>{% endif %}
                     </td>
-                    <td class="amount" style="font-size:0.95rem;">₦{{ a.total|floatformat:2 }}</td>
+                    <td class="amount" style="font-size:0.95rem;">₦{{ a.total|floatformat:"2g" }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -371,7 +371,7 @@
             {% for s in booking_sales %}
             <div class="source-item">
                 <span class="src-desc">{{ s.description|truncatechars:45 }}</span>
-                <span class="src-total">₦{{ s.total|floatformat:2 }}<span class="src-count">· {{ s.count }}</span></span>
+                <span class="src-total">₦{{ s.total|floatformat:"2g" }}<span class="src-count">· {{ s.count }}</span></span>
             </div>
             {% empty %}
             <div class="empty-row">No booking revenue yet.</div>
@@ -384,7 +384,7 @@
             {% for s in shop_sales %}
             <div class="source-item">
                 <span class="src-desc">{{ s.description|truncatechars:45 }}</span>
-                <span class="src-total">₦{{ s.total|floatformat:2 }}<span class="src-count">· {{ s.count }}</span></span>
+                <span class="src-total">₦{{ s.total|floatformat:"2g" }}<span class="src-count">· {{ s.count }}</span></span>
             </div>
             {% empty %}
             <div class="empty-row">No shop revenue yet.</div>
@@ -399,7 +399,7 @@
         {% for s in form_sales %}
         <div class="source-item">
             <span class="src-desc">{{ s.description|truncatechars:60 }}</span>
-            <span class="src-total">₦{{ s.total|floatformat:2 }}<span class="src-count">· {{ s.count }}</span></span>
+            <span class="src-total">₦{{ s.total|floatformat:"2g" }}<span class="src-count">· {{ s.count }}</span></span>
         </div>
         {% empty %}
         <div class="empty-row">No form revenue yet.</div>
@@ -422,7 +422,7 @@
                     {% endif %}
                 </div>
             </div>
-            <div class="r-amt">+₦{{ tx.amount|floatformat:2 }}</div>
+            <div class="r-amt">+₦{{ tx.amount|floatformat:"2g" }}</div>
         </div>
         {% empty %}
         <div class="empty-row">No revenue entries yet.</div>

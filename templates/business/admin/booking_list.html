@@ -273,7 +273,7 @@
         </select>
         <button type="button" class="btn-sm" id="bulkApplyBtn">Apply</button>
         <span style="font-size:0.7rem; color:var(--text-muted); margin-left:auto;">
-            <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
+            <button type="button" class="bulk-link" onclick="toggleSelectAll()">Select all</button> <button type="button" class="bulk-link" onclick="deselectAll()">Clear</button>
         </span>
     </div>
 
@@ -300,7 +300,7 @@
                     <td>{{ booking.listing.title|truncatechars:20 }}</td>
                     <td>{{ booking.booker_name }}</td>
                     <td>{{ booking.quantity }}</td>
-                    <td>₦{{ booking.total_amount|floatformat:2 }}</td>
+                    <td>₦{{ booking.total_amount|floatformat:"2g" }}</td>
                     <td><span class="badge-sm {{ booking.status }}">{{ booking.get_status_display }}</span></td>
                     <td>{{ booking.created_at|date:"M d, Y" }}</td>
                     <td>
@@ -314,7 +314,7 @@
                                         '{{ booking.booker_name|escapejs }}',
                                         '{{ booking.listing.title|escapejs }}',
                                         '{{ booking.quantity }}',
-                                        '₦{{ booking.total_amount|floatformat:2 }}'
+                                        '₦{{ booking.total_amount|floatformat:"2g" }}'
                                     )">
                                 <i class="fas fa-check"></i>
                             </button>

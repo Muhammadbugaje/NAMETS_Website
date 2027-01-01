@@ -511,7 +511,7 @@
                                     '{{ r.object.pk }}',
                                     '{{ r.type|escapejs }}',
                                     '{% if r.type == 'Booking' %}{{ r.object.listing.title|escapejs }}{% elif r.type == 'Shop Order' %}{{ r.object.item.name|escapejs }}{% elif r.type == 'Free Claim' %}{{ r.object.item.name|escapejs }}{% elif r.type == 'Form Purchase' %}{{ r.object.form.title|escapejs }}{% endif %}',
-                                    '{% if r.type == 'Booking' %}₦{{ r.object.total_amount|floatformat:2 }}{% elif r.type == 'Shop Order' %}₦{{ r.object.total_amount|floatformat:2 }}{% elif r.type == 'Form Purchase' %}₦{{ r.object.amount_paid|floatformat:2 }}{% else %}Free{% endif %}'
+                                    '{% if r.type == 'Booking' %}₦{{ r.object.total_amount|floatformat:"2g" }}{% elif r.type == 'Shop Order' %}₦{{ r.object.total_amount|floatformat:"2g" }}{% elif r.type == 'Form Purchase' %}₦{{ r.object.amount_paid|floatformat:"2g" }}{% else %}Free{% endif %}'
                                 )">
                             <i class="fas fa-times"></i> Cancel
                         </button>

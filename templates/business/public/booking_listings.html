@@ -121,7 +121,7 @@
                 </div>
                 <div class="desc">{{ listing.description|default:"No description provided."|truncatechars:100 }}</div>
                 <div class="footer">
-                    <span class="price">₦{{ listing.price|floatformat:2 }}</span>
+                    <span class="price">₦{{ listing.price|floatformat:"2g" }}</span>
                     <a href="{% url 'business:booking_detail' listing.id %}" class="btn-book">Book →</a>
                 </div>
             </div>

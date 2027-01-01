@@ -63,13 +63,13 @@
         <span class="count" style="font-size:1.2rem;">Quick</span>
         <span class="label">Actions</span>
         <div class="action" style="display:flex; flex-wrap:wrap; gap:0.5rem; margin-top:0.5rem;">
-            <a href="{% url 'admin:communications_announcement_add' %}" style="background:#0F3D2E; color:#fff; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
+            <a href="{% url 'communications:announcement_create' %}" style="background:#0F3D2E; color:#fff; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
                 <i class="fas fa-plus"></i> Announcement
             </a>
-            <a href="{% url 'admin:events_event_add' %}" style="background:#C8A951; color:#0F3D2E; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
+            <a href="{% url 'events:event_create' %}" style="background:#C8A951; color:#0F3D2E; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
                 <i class="fas fa-plus"></i> Event
             </a>
-            <a href="{% url 'admin:governance_proposal_add' %}" style="background:#2b6cb0; color:#fff; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
+            <a href="{% url 'governance:proposal_create' %}" style="background:#2b6cb0; color:#fff; padding:0.3rem 0.8rem; border-radius:20px; font-size:0.75rem; text-decoration:none;">
                 <i class="fas fa-plus"></i> Proposal
             </a>
         </div>

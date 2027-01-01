@@ -194,7 +194,7 @@
         </select>
         <button type="button" class="btn-sm" id="bulkApplyBtn">Apply</button>
         <span style="font-size:0.7rem; color:var(--text-muted); margin-left:auto;">
-            <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
+            <button type="button" class="bulk-link" onclick="toggleSelectAll()">Select all</button> <button type="button" class="bulk-link" onclick="deselectAll()">Clear</button>
         </span>
     </div>
 
@@ -220,7 +220,7 @@
                     <td><span style="font-size:0.7rem; font-weight:600; color:var(--text-muted);">{{ purchase.access_code }}</span></td>
                     <td>{{ purchase.form.title|truncatechars:15 }}</td>
                     <td>{{ purchase.buyer_name }}</td>
-                    <td>₦{{ purchase.amount_paid|floatformat:2 }}</td>
+                    <td>₦{{ purchase.amount_paid|floatformat:"2g" }}</td>
                     <td>{{ purchase.get_payment_method_display }}</td>
                     <td><span class="badge-sm {{ purchase.status }}">{{ purchase.get_status_display }}</span></td>
                     <td>{{ purchase.created_at|date:"M d, Y" }}</td>
@@ -232,7 +232,7 @@
                                         '{{ purchase.pk }}',
                                         '{{ purchase.access_code|escapejs }}',
                                         '{{ purchase.buyer_name|escapejs }}',
-                                        '₦{{ purchase.amount_paid|floatformat:2 }}')">
+                                        '₦{{ purchase.amount_paid|floatformat:"2g" }}')">
                                 <i class="fas fa-check"></i>
                             </button>
                             {% endif %}
@@ -242,7 +242,7 @@
                                         '{{ purchase.pk }}',
                                         '{{ purchase.access_code|escapejs }}',
                                         '{{ purchase.buyer_name|escapejs }}',
-                                        '₦{{ purchase.amount_paid|floatformat:2 }}')">
+                                        '₦{{ purchase.amount_paid|floatformat:"2g" }}')">
                                 <i class="fas fa-shield"></i>
                             </button>
                             {% endif %}
@@ -252,7 +252,7 @@
                                         '{{ purchase.pk }}',
                                         '{{ purchase.access_code|escapejs }}',
                                         '{{ purchase.buyer_name|escapejs }}',
-                                        '₦{{ purchase.amount_paid|floatformat:2 }}')">
+                                        '₦{{ purchase.amount_paid|floatformat:"2g" }}')">
                                 <i class="fas fa-trash"></i>
                             </button>
                         </div>
