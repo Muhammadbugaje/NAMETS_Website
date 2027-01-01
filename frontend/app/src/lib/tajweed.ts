@@ -4,6 +4,19 @@ import { get, post } from './api'
 export interface Example { t: string; h: [number, number]; c: [number, number, number, number] | null; r: string }
 export interface Box { t?: string; ar?: string; ex?: Example }
 export interface LetterCard { t: string; name: string; ar: string; latin: string; zone: string; forms: string[]; words: Example[]; heavy: boolean }
+export interface Letter extends LetterCard {
+  code: string; how: string; shape: string; mixed: string[]; joins: boolean; traits: string[]
+  /** Words where it stands at the start, in the middle and at the end. */
+  places: Partial<Record<'s' | 'm' | 'e', Example | null>>
+  /** With fathah, kasrah, dammah, sukoon and shaddah. */
+  marks: Partial<Record<'a' | 'i' | 'u' | 'o' | 'd', Example | null>>
+  al: Example | null
+}
+export interface Alphabet {
+  letters: Letter[]; groups: { title: string; about: string; letters: string[] }[]; traits: Record<string, { title: string; letters: string[] }>
+  zones: Record<string, { title: string; arabic: string; text: string; letters: string[] }>
+  long: Record<'a' | 'i' | 'u', Example[]>; tanween: Record<'a' | 'i' | 'u', Example[]>; round: Example[]
+}
 export interface Exercise {
   k: 'teach' | 'pick' | 'match' | 'sort' | 'build' | 'tap' | 'mouth' | 'trace' | 'hold' | 'say'
   q?: string; why?: string; a?: any; id?: number
@@ -33,6 +46,7 @@ export interface ExamResult {
 
 const root = '/islam/tajweed'
 export const apiTajweed = {
+  letters: () => get<Alphabet>(`${root}/letters`),
   outline: () => get<Outline>(root),
   me: () => get<Me>(`${root}/me`, true),
   lesson: (key: string, seed: number) => get<Lesson>(`${root}/lesson?key=${encodeURIComponent(key)}&seed=${seed}`),

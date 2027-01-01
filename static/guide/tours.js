@@ -92,6 +92,12 @@ window.NAMETS_TOURS = [
     { at: '/app/islam/quran/112', sel: ['main button::Learn', 'button::Learn', '.qc-expand'], title: 'Start from a surah', say: 'Open a short surah, such as Al-Ikhlas, and press Learn. Choose how many verses a day and your plan is made. On a phone, Learn is in the player settings.' },
     { at: '/app/islam/memorize/112', sel: ['.mem-act-recite', '.mem-card-actions', '.islam-app main', '.islam-app'], title: 'Listen, then recite', say: 'Play an ayah until you know it. Then press Recite and say it aloud. The words you get right light up. Your voice stays on your device.' }
   ] },
+  { id: 'letters', group: 'Islam Center', title: 'Learn the Arabic letters', sum: 'Hear, see and write all the letters before tajweed.', words: 'arabic alphabet alif baa taa letters sound pronunciation write trace vowels read beginner', on: ['/app/islam/letters'], next: 'tajweed', steps: [
+    { at: '/app/islam/letters', sel: ['.lt-board'], title: 'Tap any letter', say: 'Each letter on the slate says its own name. A green dot marks the ones you know.' },
+    { at: '/app/islam/letters', sel: ['.lt-hero .tj-btn'], title: 'One letter at a time', say: 'This opens the next letter you have not marked yet: how to say it, where your mouth makes it, its shapes and words from the Qur’an.' },
+    { at: '/app/islam/letters', sel: ['.lt-pick'], title: 'Add the vowels', say: 'Choose a letter and see it with every mark.' },
+    { at: '/app/islam/letters', sel: ['.lt-quiz'], title: 'Test yourself', say: 'Ten quick questions, as many times as you like. When they feel easy, open the tajweed course.' }
+  ] },
   { id: 'tajweed', group: 'Islam Center', title: 'Learn tajweed from the first letter', sum: 'Short lessons, a weekly leaderboard and a certificate.', words: 'arabic alphabet letters pronunciation makharij rules xp streak leaderboard exam', on: ['/app/islam/tajweed', '/app/islam/leaderboard'], next: 'memorise', steps: [
     { at: '/app/islam/tajweed', sel: ['.tj-hero .tj-btn'], title: 'Start or continue', say: 'This always opens your next lesson. Each one takes a few minutes: listen, tap, trace and say.' },
     { at: '/app/islam/tajweed', sel: ['.tj-node.is-now > a', '.tj-node > a'], title: 'The path', say: 'Every flower is a lesson. It fills with gold as you finish, and three gold rings mean no mistakes.' },

@@ -12,6 +12,7 @@ import {
   Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
 } from 'three'
 import { assetUrl } from '../storyLoader'
+import { skinOf, stageActs, type Show } from './acts'
 import { LEAVES, MARKS, VERSION, type Place } from './places'
 
 export type Light = 'own' | 'day' | 'dusk' | 'night'
@@ -35,6 +36,11 @@ export interface World {
   /** The page's own scrolling turns the view: an angle and a distance. */
   ride(yaw: number, zoom: number): void
   recentre(): void
+  /** Something happens in this place, and it can be watched again. */
+  storied(): boolean
+  replay(): void
+  /** Jump to a moment of the story, in seconds. */
+  seek(seconds: number): void
   /** Turn the view with the keyboard. */
   turn(yaw: number, pitch: number, zoom?: number): void
   /** Space taken by panels, in pixels, so the subject sits in what is left. */
@@ -143,14 +149,14 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   const lamps = [0, 1, 2].map(() => new PointLight(0xffa85a, 0, 16, 1.6))
   scene.add(hemi, sun, sun.target, ...lamps)
 
-  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 }, uSea: { value: .06 }, uNight: { value: 0 }, uBuild: { value: 1 } }
+  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 }, uSea: { value: .06 }, uNight: { value: 0 }, uBuild: { value: 1 }, uSwell: { value: 0 } }
 
   /* Colours are stored as they look on screen; the shader makes them linear. */
   const patch = <M extends Material>(material: M, move: string, declare = '', late = '0.'): M => {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind; uniform float uSea; uniform float uNight; uniform float uBuild;\n${declare}`)
+        .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind; uniform float uSea; uniform float uNight; uniform float uBuild; uniform float uSwell;\n${declare}`)
         .replace('#include <color_vertex>', '#include <color_vertex>\nfloat sway = vColor.a; vColor = vec4(pow(vColor.rgb, vec3(2.2)), 1.0);')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 w = (modelMatrix * vec4(position, 1.0)).xyz;\n${move}
           // The place rises out of the ground, from the middle outwards.
@@ -165,18 +171,26 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   const cloth = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }),
     'transformed.z += sin(uTime * 2.2 + w.x * 1.6 + w.y * 2.) * .0016 * uWind * clamp(3.4 - w.y, .2, 3.);')
   const sea = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x8fa9b0 }),
-    'transformed.y += (sin(w.x * .55 + uTime * 1.1) + sin(w.z * .7 - uTime * .9 + w.x * .2) + sin((w.x + w.z) * 1.3 + uTime * 1.6) * .4) * uSea * .01;')
+    'transformed.y += (sin(w.x * .55 + uTime * 1.1) + sin(w.z * .7 - uTime * .9 + w.x * .2) + sin((w.x + w.z) * 1.3 + uTime * 1.6) * .4) * uSea * .01; float big = sin(w.x * .11 + uTime * .75) + sin(w.z * .14 - uTime * .6 + w.x * .05) * .8; transformed.y += big * uSwell * .01; vColor.rgb = mix(vColor.rgb, vec3(.42, .58, .63), smoothstep(1.25, 1.8, big + sin(w.x * 2.1 + w.z * 2.7 + uTime) * .34) * step(.5, uSwell) * .6);')
   const wall = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 40, specular: 0x24363c }),
     'transformed.x += sin(w.y * 1.4 - uTime * 2.2 + w.z * .7) * .0016; transformed.y += sin(w.z * .8 + uTime * 1.4) * .0014 * step(.5, w.y);')
-  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), '', '', '.25')
+  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), 'vColor.rgb *= .86 + .14 * sin(uTime * 2.6 + w.x * 1.7 + w.z * 2.3) * sin(uTime * 1.1 + w.z);', '', '.25')
   const flame = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .92 }),
     'transformed.x += sin(uTime * 7. + w.z * 4. + w.y * 3.) * .0011 * w.y; transformed.y *= 1. + sin(uTime * 9. + w.x * 5.) * .06;', '', '.55')
+  // Legs swing from the hip, the two sides against each other; the animal faces +x.
+  const legs = (hip: string, reach: string) => `float down = clamp(1. - position.y / ${hip}, 0., 1.); transformed.x += sin(uTime * 5.2 + step(0., position.x) * 3.14 + step(0., position.z) * 3.14) * ${reach} * down; transformed.y += max(0., cos(uTime * 5.2 + step(0., position.x) * 3.14 + step(0., position.z) * 3.14)) * ${reach} * .4 * down; transformed.y += sin(uTime * 5.2) * .0006 * (1. - down);`
+  const camel = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), legs('.0135', '.0035')), sheep = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), legs('.0045', '.0014'))
+  // A great fish beats its tail up and down; its head leads along +x.
+  const whale = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'float tail = clamp(-position.x * 13. - .1, 0., 1.3); transformed.y += sin(uTime * 1.9 + position.x * 30.) * .0085 * tail * tail;')
   const beam = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .1, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), '')
   const glass = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .42, shininess: 120, specular: 0xffffff, depthWrite: false }), '')
-  const materials = [land, cloth, sea, wall, glow, flame, beam, glass]
-  const dress = (name: string): Material =>
-    name === 'water' ? sea : name === 'glow' ? glow : name === 'flame' ? flame : name === 'beam' ? beam
+  const materials = [land, camel, sheep, whale, cloth, sea, wall, glow, flame, beam, glass]
+  const dress = (name: string): Material => {
+    const skin = skinOf(name)
+    if (skin) return skin === 'water' ? sea : skin === 'cloth' ? cloth : land
+    return name.endsWith('-whale') ? whale : name === 'water' ? sea : name === 'glow' ? glow : name === 'flame' ? flame : name === 'beam' ? beam
       : name === 'glass' ? glass : name === 'seawall' ? wall : name.startsWith('cloth') ? cloth : land
+  }
 
   /* sky */
   const skyUniforms = {
@@ -275,6 +289,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   let still = false
   let quality: Quality = 'medium'
   let shadowsDue = 2
+  let show: Show | null = null, story = 0, covering = false, frames = 0
   let moving: { mesh: Mesh; kind: string; y: number; x: number }[] = []
   let gone = false
   let ticket = 0
@@ -293,7 +308,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     view.low = camera.position.y
     Object.assign(view, { yaw: 0, pitch: 0, zoom: 1, yawTo: 0, pitchTo: 0, zoomTo: 1, intro: still ? 1 : 0, introAt: performance.now() })
   }
-  const limits = () => (place?.inside ? { yaw: .75, up: .5, down: .3, near: .3, far: 1.2, roam: 5 } : { yaw: Infinity, up: .95, down: .55, near: .14, far: 1.55, roam: place?.id === 'tree' ? 34 : 20 })
+  const limits = () => (place?.inside ? { yaw: .75, up: .5, down: .3, near: .3, far: 1.2, roam: 5 } : show?.facing ? { yaw: 1.05, up: .7, down: .3, near: .2, far: 1.3, roam: 24 } : { yaw: Infinity, up: .95, down: .55, near: .14, far: 1.55, roam: place?.id === 'tree' ? 34 : 20 })
 
   /* colours glide from one sky to the next */
   const now = { ...SKIES.day }
@@ -302,24 +317,26 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   }
   let skyMix = 0
   function skyName(): string {
-    const own = place?.sky ?? 'day'
+    const own = show?.sky?.(story).name ?? place?.sky ?? 'day'
     return light === 'own' || own === 'cave' || own === 'deep' ? own : light
   }
   function paintSky(t: number) {
     const s = SKIES[skyName()]
     for (const k of ['top', 'mid', 'low', 'sun', 'above', 'below'] as const) colors[k].lerp(new Color(s[k]), t)
-    colors.sunAt.lerp(new Vector3(...s.sunAt).normalize(), t).normalize()
+    const cue = light === 'own' ? show?.sky?.(story) : undefined
+    colors.sunAt.lerp(new Vector3(...(cue?.sunAt ?? s.sunAt)).normalize(), cue?.sunAt ? Math.max(t, .2) : t).normalize()
     for (const k of ['sunPower', 'fill', 'near', 'far', 'stars', 'disc', 'sea'] as const) now[k] += (s[k] - now[k]) * t
     skyUniforms.top.value.copy(colors.top); skyUniforms.mid.value.copy(colors.mid); skyUniforms.low.value.copy(colors.low)
     skyUniforms.sunColor.value.copy(colors.sun); skyUniforms.sunAt.value.copy(colors.sunAt)
-    skyUniforms.stars.value = now.stars; skyUniforms.disc.value = now.disc
+    skyUniforms.stars.value = now.stars; skyUniforms.disc.value = cue?.disc ?? now.disc
     const wide = place?.id === 'tree' ? 1.9 : 1.15
     fog.color.copy(colors.low).lerp(colors.mid, .35); fog.near = now.near * wide * (1 - veil); fog.far = now.far * wide * (1 - veil) + 3 * veil
     skyUniforms.veil.value = veil ** .6; skyUniforms.veilColor.value.copy(fog.color)
     hemi.color.copy(colors.above); hemi.groundColor.copy(colors.below); hemi.intensity = now.fill * 1.75
     sun.color.copy(colors.sun); sun.intensity = now.sunPower * (1 + flash * .6); hemi.intensity += flash ** 2 * 3
     sun.shadow.intensity = clamp(build * 1.6 - .6, 0, 1)
-    sun.position.copy(colors.sunAt).multiplyScalar(55).add(sun.target.position)
+    sun.position.copy(colors.sunAt); if (cue) sun.position.setY(Math.max(.35, sun.position.y)).normalize()
+    sun.position.multiplyScalar(55).add(sun.target.position)
     uniforms.uSea.value = now.sea
     const dark = clamp(1.6 - now.sunPower * .55 + now.stars * .5, .25, 1.4)
     haloMaterial.uniforms.uPower.value = .35 + dark * .45
@@ -360,7 +377,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   function raise(p: Place, pieces: Piece[]) {
     scene.remove(stage)
     stage.traverse((o) => { if (o instanceof Points || o instanceof InstancedMesh) { o.geometry.dispose(); if (o instanceof InstancedMesh) o.dispose() } })
+    show?.dispose(); show = null
     stage = new Group()
+    const named = new Map<string, Mesh>()
     moving = []
     leaves.length = 0
     tree.clear()
@@ -372,8 +391,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       const solid = mesh.material === land || mesh.material === cloth || mesh.material === wall
       mesh.castShadow = solid
       mesh.receiveShadow = solid || mesh.material === sea
-      const kind = piece.name.split('-')[0]
-      if (piece.name.includes('-') || kind === 'whale') moving.push({ mesh, kind, x: piece.at.x, y: piece.at.y })
+      named.set(piece.name, mesh)
+      const kind = piece.name[0] === '@' ? '' : piece.name.split('-')[0]
+      if (kind && piece.name.includes('-') || kind === 'whale') moving.push({ mesh, kind, x: piece.at.x, y: piece.at.y })
       if (kind === 'grow') tree.add(mesh)
       else stage.add(mesh)
     }
@@ -398,8 +418,25 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       l.userData.power = s && p.sky !== 'storm' ? (s.fire ? 34 : 16) : 0
       if (s) { l.position.set(s.x, s.y + .5, s.z + .4); l.color.setRGB(1, .62 + s.g * .15, .3 + s.b * .25) }
     })
+    uniforms.uWind.value = weatherOn ? 1 : .25
+    show = stageActs(p, named, {
+      stage, land, camel, sheep, ray, groundAt, uniforms: { ...uniforms, uScale: airUniforms.uScale },
+      flash() { flash = 1; if (!gone) options.onThunder?.() },
+      look(x, y, z, zoom) { if (!still && build >= 1 && performance.now() - view.touched > 2500) { view.lookTo.set(x, y, z); view.zoomTo = zoom } },
+    })
+    begin()
     scene.add(stage)
     shadowsDue = 2
+  }
+
+  /** Put the story at its first moment, or at the one that is worth a picture. */
+  function begin() {
+    story = 0; covering = false
+    if (!show) return
+    if (!still) { show.update(0, 0, true); return }
+    // Bodies that bend are followed step by step, so the picture is one that could have happened.
+    for (let t = 0; t < show.still; t += .05) show.update(t, .05, true)
+    story = show.still
   }
 
   /* The names, written once on one picture and cut out as leaves. */
@@ -525,6 +562,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   function dressSky(p: Place) {
     cloudy = p.sky === 'cave' || p.sky === 'deep' ? 0 : p.sky === 'storm' ? 54 : p.sky === 'night' ? 18 : 36
     cloudMesh.count = quality === 'low' ? cloudy / 2 : cloudy
+    if (p.id === 'ibrahim-stars') cloudy = 0   // nothing may cover the moon
     cloudMesh.visible = cloudy > 0
     flying = p.sky === 'day' || p.sky === 'dawn' || p.sky === 'dusk'
     birds.visible = flying
@@ -626,10 +664,25 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     if (build !== buildTo) { build = buildTo > build ? Math.min(buildTo, build + dt * buildSpeed) : Math.max(buildTo, build - dt * buildSpeed); setAir(weatherOn ? clamp(build * 3 - 2, 0, 1) : 0) }
     if (veil !== veilTo) veil = veilTo > veil ? Math.min(veilTo, veil + dt * 1.7) : Math.max(veilTo, veil - dt * .75)
     uniforms.uBuild.value = build
+    if (show && !still && build >= 1 && buildTo === 1) {
+      const name = skyName()
+      story += dt
+      if (show.storied && story > show.length) {
+        if (show.seamless) story -= show.length
+        else if (!covering) { covering = true; veilTo = 1 }
+        else if (veil >= 1) { begin(); veilTo = 0 }
+      }
+      // The ground light follows what moves, at half the pace of the picture.
+      if (show.update(story, dt, false) && ++frames % (quality === 'high' ? 2 : 4) === 0) shadowsDue = Math.max(shadowsDue, 1)
+      const air = show.sky?.(story).air
+      if (air !== undefined && weatherOn) airUniforms.uFade.value = air
+      if (skyName() !== name) skyMix = 0
+      else if (show.sky && skyMix >= 1) paintSky(.03)
+    }
     storm(dt, uniforms.uTime.value)
     if (skyMix < 1) { skyMix = Math.min(1, skyMix + dt * .9); shadowsDue = Math.max(shadowsDue, 1) }
     paintSky(still ? 1 : skyMix < 1 ? .09 : 0)
-    if (turning && !still && !pointers.size && !place?.inside && build >= 1 && performance.now() - view.touched > 3500) { const d = dt * .055; view.yaw += d; view.yawTo += d }
+    if (turning && !still && !pointers.size && !place?.inside && !show?.facing && build >= 1 && performance.now() - view.touched > 3500) { const d = dt * .055; view.yaw += d; view.yawTo += d }
     draw(dt)
     if (!still || skyMix < 1 || build !== buildTo || veil !== veilTo || view.look.distanceToSquared(view.lookTo) > .0004 || Math.abs(view.yaw - view.yawTo) + Math.abs(view.pitch - view.pitchTo) + Math.abs(view.zoom - view.zoomTo) > .001) schedule()
   }
@@ -644,7 +697,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     view.yaw += (view.yawTo - view.yaw) * k; view.pitch += (view.pitchTo - view.pitch) * k; view.zoom += (view.zoomTo - view.zoom) * k
     const e = 1 - ease(view.intro)
     const idle = still ? 0 : Math.min(1, Math.max(0, (performance.now() - view.touched) / 4000 - 1))
-    const yaw = view.baseYaw + view.yaw + e * 1.1 + (place?.inside || !turning ? Math.sin(t * .11) * .05 * idle : 0)
+    const yaw = view.baseYaw + view.yaw + e * 1.1 + (place?.inside || show?.facing || !turning ? Math.sin(t * .11) * .05 * idle : 0)
     const pitch = clamp(view.basePitch + view.pitch + e * .16 + Math.sin(t * .08) * .012 * idle, .02, 1.3)
     const d = view.base * view.zoom * (1 + e * .5)
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d).add(view.look)
@@ -824,8 +877,11 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     warm(next) { load(next.id).catch(() => { /* it will be tried again when opened */ }) },
     setLight(next) { light = next; skyMix = 0; shadowsDue = 2; wake() },
     setWeather(on) { weatherOn = on; setAir(on ? 1 : 0); uniforms.uWind.value = on ? 1 : .25; wake() },
+    storied: () => !!show?.storied,
+    replay() { if (show && !still) { covering = true; story = show.length + 1; veilTo = 1; if (show.seamless) { begin(); veilTo = 0 } wake() } },
+    seek(seconds) { if (!show) return; begin(); while (story < seconds) { const d = Math.min(.05, seconds - story); story += d; show.update(story, d, true) } skyMix = 0; wake() },
     setQuality(next) { quality = next; applyQuality(); setAir(weatherOn ? 1 : 0); wake() },
-    setStill(on) { still = on; if (on) { view.intro = 1; build = buildTo; veil = veilTo; uniforms.uBuild.value = build; setAir(weatherOn ? build : 0) } wake() },
+    setStill(on) { still = on; if (on) { view.intro = 1; build = buildTo; veil = veilTo; uniforms.uBuild.value = build; setAir(weatherOn ? build : 0) } if (place) begin(); shadowsDue = 2; wake() },
     setLit(indexes) { lit = new Set(indexes); if (leaves.length) writeNames(); wake() },
     setTurning(on) { turning = on; wake() },
     walk: roam,
@@ -835,6 +891,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     setInsets(left, bottom) { if (inset.left === left && inset.bottom === bottom) return; inset = { left, bottom }; resize() },
     dispose() {
       gone = true
+      show?.dispose()
       cancelAnimationFrame(raf)
       watch.disconnect()
       document.removeEventListener('visibilitychange', wake)

@@ -1,8 +1,10 @@
 """The tajweed course, its exam and certificate, and the weekly leaderboard."""
 import json
+import pathlib
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
@@ -21,6 +23,24 @@ def answer(q):
 
 
 class CourseTests(SimpleTestCase):
+    def test_the_letters_page_has_everything_for_every_letter(self):
+        page = course.alphabet()
+        letters = {x['t']: x for x in page['letters']}
+        self.assertEqual(len(letters), 29)
+        self.assertEqual(sorted(c for g in page['groups'] for c in g['letters']), sorted(letters))
+        sounds = pathlib.Path(settings.BASE_DIR) / 'static/audio/letters'
+        for c, x in letters.items():
+            self.assertTrue(x['how'] and x['shape'] and x['mixed'] and x['zone'] in page['zones'], c)
+            self.assertTrue(set(x['mixed']) <= set(letters), c)
+            for kind in 'n' if c == 'ا' else 'naiu':
+                self.assertGreater((sounds / f"{x['code']}-{kind}.mp3").stat().st_size, 1000, c)
+            if c == 'ا':
+                continue
+            self.assertTrue(all(x['places'].values()), c)
+            self.assertTrue(x['marks']['a'] and x['marks']['u'] and x['marks']['o'], c)
+            self.assertIn(c, x['places']['m']['t'].replace('أ', 'ء').replace('إ', 'ء').replace('ؤ', 'ء').replace('ئ', 'ء').replace('ىٰ', 'ي'), c)
+        self.assertEqual(set(page['traits']['sun']['letters']) | set(page['traits']['moon']['letters']), set(letters) - {'ا'})
+
     def test_every_lesson_builds_with_valid_answers(self):
         for key in course.path():
             _, hearts, exercises = course.build(key, 3)

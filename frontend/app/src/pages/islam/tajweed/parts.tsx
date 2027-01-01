@@ -4,14 +4,15 @@ import { prefersReducedMotion } from '../../../lib/config'
 import type { Box, Example, Exercise } from '../../../lib/tajweed'
 import Icon from '../Icon'
 import Mouth from './Mouth'
-import { hush, play, tell, useClip } from './sound'
+import { hush, play, sayLetter, tell, useClip } from './sound'
 
 export const GRADED = ['pick', 'tap', 'sort', 'build', 'mouth']
 
 /** Arabic with one part coloured. */
 export function Ar({ ex, text, mark = true }: { ex?: Example; text?: string; mark?: boolean }) {
   const t = ex ? ex.t : text || '', [a, b] = ex && mark ? ex.h : [0, 0]
-  return <span className="tj-ar" lang="ar" dir="rtl">{b > a ? <>{t.slice(0, a)}<em>{t.slice(a, b)}</em>{t.slice(b)}</> : t}</span>
+  // The Qur'an font leaves the dots off a final yaa. A bare letter being taught needs them.
+  return <span className={`tj-ar${!ex && t.includes('ي') ? ' has-dots' : ''}`} lang="ar" dir="rtl">{b > a ? <>{t.slice(0, a)}<em>{t.slice(a, b)}</em>{t.slice(b)}</> : t}</span>
 }
 
 export function Listen({ ex, auto, big }: { ex: Example; auto?: boolean; big?: boolean }) {
@@ -24,6 +25,29 @@ export function Listen({ ex, auto, big }: { ex: Example; auto?: boolean; big?: b
     </span>
   )
 }
+
+/** Hear a letter: its name, or the letter with a short vowel. */
+export function Sound({ c, kind = 'n', name, auto, big, text }: { c: string; kind?: 'n' | 'a' | 'i' | 'u'; name: string; auto?: boolean; big?: boolean; text?: string }) {
+  const [state, setState] = useState<'idle' | 'on' | 'failed'>('idle')
+  const alive = useRef(true)
+  // A browser may refuse a sound nobody asked for yet; that is not worth a message.
+  const run = (asked: boolean) => { setState('on'); sayLetter(c, kind, (ok) => { if (alive.current) setState(ok || !asked ? 'idle' : 'failed') }) }
+  useEffect(() => {
+    alive.current = true
+    const t = auto ? setTimeout(() => run(false), 500) : 0
+    return () => { clearTimeout(t); alive.current = false; if (auto) hush() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c, kind, auto])
+  return (
+    <span className={`tj-listen${big ? ' is-big' : ''}${state === 'on' ? ' is-on' : ''}${text ? ' has-text' : ''}`}>
+      <button type="button" className="tj-play" data-no-ripple onClick={() => run(true)} aria-label={`Hear ${name}`}>{text ? <Ar text={text} /> : <Icon name="volume" size={big ? 30 : 18} />}<i /><i /><i /></button>
+      {state === 'failed' && <small role="status">The sound did not play. Tap again.</small>}
+    </span>
+  )
+}
+
+/** A letter wearing a short vowel. Hamzah sits on its seat. */
+export const voiced = (c: string, v: 'a' | 'i' | 'u') => (c === 'ء' ? { a: 'أَ', i: 'إِ', u: 'أُ' }[v] : c + { a: 'َ', i: 'ِ', u: 'ُ' }[v])
 
 function Face({ box }: { box: Box }) {
   if (box.ex) return <Ar ex={box.ex} />
@@ -52,6 +76,7 @@ export function Teach({ ex }: { ex: Exercise }) {
   return (
     <div className="tj-teach" ref={root}>
       <div className={`tj-big${l ? ' is-letter' : ''}`}>{l ? <Ar text={l.t} /> : ex.ex ? <Ar ex={ex.ex} /> : <Ar text={(ex as Box).ar} />}</div>
+      {l && <div className="tj-voices"><Sound c={l.t} name={l.name} auto big />{l.t !== 'ا' && (['a', 'i', 'u'] as const).map((v) => <Sound key={v} c={l.t} kind={v} name={`${l.name} with ${{ a: 'fatḥah', i: 'kasrah', u: 'ḍammah' }[v]}`} text={voiced(l.t, v)} />)}</div>}
       {ex.ex?.c && <Listen ex={ex.ex} auto big />}
       <h2>{ex.title}{l && <small lang="ar" dir="rtl">{l.ar}</small>}</h2>
       <p dir="auto">{ex.text}</p>
@@ -70,7 +95,7 @@ export function Teach({ ex }: { ex: Exercise }) {
 }
 
 /* ---------------------------------------------------------------- pick */
-function Pick({ ex, value, set, locked }: Play) {
+function Choose({ ex, value, set, locked }: Play) {
   const long = ex.options!.some((o) => (o.t || '').length > 34)
   const big = ex.options!.every((o) => o.ar && o.ar.length <= 4)
   return (
@@ -194,7 +219,7 @@ function Place({ ex, value, set, locked, zones }: Play & { zones: Record<string,
 }
 
 /* ---------------------------------------------------------------- trace */
-function Trace({ ex, onDone, locked }: Play) {
+export function Trace({ ex, onDone, locked }: Pick<Play, 'ex' | 'onDone' | 'locked'>) {
   const ref = useRef<HTMLCanvasElement>(null)
   const [msg, setMsg] = useState('Trace over the grey letter')
   const wipe = useRef(() => {})
@@ -315,7 +340,7 @@ function Say({ ex, onDone }: Play) {
   )
 }
 
-const KINDS: Record<string, (p: any) => ReactNode> = { pick: Pick, match: Match, sort: Sort, build: Build, tap: Tap, mouth: Place, trace: Trace, hold: Hold, say: Say }
+const KINDS: Record<string, (p: any) => ReactNode> = { pick: Choose, match: Match, sort: Sort, build: Build, tap: Tap, mouth: Place, trace: Trace, hold: Hold, say: Say }
 export function Exercise_({ zones, ...p }: Play & { zones: Record<string, { title: string }> }) {
   const K = KINDS[p.ex.k] as any
   return p.ex.k === 'teach' ? <Teach ex={p.ex} /> : <><h2 className="tj-q" dir="auto">{p.ex.q}</h2><K {...p} zones={zones} /></>

@@ -14,7 +14,8 @@ import re
 
 from .content import LABEL, SECTIONS
 from .letters import (
-    CLOSED, HEAVY, LETTERS, MIDDLE, NOT_JOINING, ORDER, SUN, VOWELS, ZONES, forms, name,
+    CLOSED, HEAVY, LETTERS, MIDDLE, MOON, NOT_JOINING, ORDER, QALQALAH, SHAPES, SUN, THROAT, VOWELS, WHISPERED,
+    WHISTLING, ZONES, forms, name,
 )
 
 HEARTS = 5
@@ -50,6 +51,38 @@ def letter_card(c):
         sound = bank()['rules']['long_a'][1:]
     return {'t': c, 'name': n, 'ar': ar, 'latin': latin, 'zone': zone, 'forms': forms(c),
             'words': [example(r) for r in sound[:3]], 'heavy': c in HEAVY}
+
+
+TRAITS = [
+    ('heavy', 'Heavy', HEAVY), ('throat', 'From the throat', THROAT), ('echo', 'Echoes when it rests', QALQALAH), ('whistle', 'Whistles', WHISTLING),
+    ('breath', 'Breath flows', WHISPERED), ('sun', 'Sun letter', SUN), ('moon', 'Moon letter', MOON.replace('ا', 'ء')), ('alone', 'Never joins on the left', NOT_JOINING),
+]
+
+
+def alphabet():
+    """Everything the letters page teaches: every letter, its shapes, marks, twins and words from the Qur'an."""
+    rules = bank()['rules']
+    first = lambda key, n=0: example(rules[key][n]) if len(rules.get(key, ())) > n else None
+    by = lambda key, x: [example(r) for r in rules[key] if r[6] == x][:3]
+    groups, seen = [], set()  # the course meets alif twice; a page lists it once
+    for u in (u for s in SECTIONS for u in s['units'] if u['kind'] == 'letters'):
+        again = any(c in seen for c in u['letters'])
+        fresh = [c for c in u['letters'] if c not in seen]
+        seen.update(fresh)
+        groups.append((u['title'].split(' and Alif again')[0].replace(', ', ' and ') if again else u['title'], u['goal'], fresh))
+    out = []
+    for c in ORDER:
+        card = letter_card(c)
+        out.append({**card, 'code': f'{ord(c):x}', 'how': LETTERS[c][4], 'shape': SHAPES[c], 'mixed': list(LETTERS[c][5]), 'joins': c not in NOT_JOINING,
+                    'traits': [k for k, _, s in TRAITS if c in s],
+                    'places': {k: first(f'P{c}{k}') for k in 'sme'} if c != 'ا' else {},
+                    'marks': {k: first(f'L{c}{k}', 1) or first(f'L{c}{k}') for k in 'aiuod'} if c != 'ا' else {},
+                    'al': (by('sun', c) or by('moon', c) or [None])[0]})
+    return {'letters': out, 'groups': [{'title': t, 'about': g, 'letters': list(s)} for t, g, s in groups],
+            'traits': {k: {'title': t, 'letters': list(s)} for k, t, s in TRAITS},
+            'zones': {k: {'title': t, 'arabic': a, 'text': x, 'letters': [c for c in ORDER if LETTERS[c][3] == k]} for k, (t, a, x) in ZONES.items()},
+            'long': {k: by('natural', k) for k in 'aiu'}, 'tanween': {k: [example(r) for r in rules[f'tan_{k}'][:2]] for k in 'aiu'},
+            'round': [example(r) for r in rules['ta_marbuta'][:3]]}
 
 
 def resolve(ref):

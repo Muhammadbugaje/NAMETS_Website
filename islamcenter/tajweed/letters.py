@@ -74,6 +74,40 @@ THROAT = 'ءهعحغخ'
 VOWELS = {'a': ('َ', 'Fatḥah'), 'i': ('ِ', 'Kasrah'), 'u': ('ُ', 'Ḍammah')}
 
 
+# How to recognise each one on the page.
+SHAPES = {
+    'ا': 'One straight stroke from top to bottom.',
+    'ب': 'A shallow boat with one dot below.',
+    'ت': 'The same boat with two dots above.',
+    'ث': 'The same boat with three dots above.',
+    'ج': 'A hook and a deep bowl, with one dot inside the bowl.',
+    'ح': 'The hook and bowl with no dot.',
+    'خ': 'The hook and bowl with one dot above.',
+    'د': 'A small corner that sits on the line.',
+    'ذ': 'The same corner with one dot above.',
+    'ر': 'A short curve that slides below the line.',
+    'ز': 'The same curve with one dot above.',
+    'س': 'Three small teeth and a round tail.',
+    'ش': 'Three teeth and a tail, with three dots above.',
+    'ص': 'A long loop, one small tooth and a round tail.',
+    'ض': 'The same loop and tail with one dot above.',
+    'ط': 'A long loop with a tall stick standing on it.',
+    'ظ': 'The loop and stick with one dot above.',
+    'ع': 'A small open mouth over a deep bowl.',
+    'غ': 'The same mouth and bowl with one dot above.',
+    'ف': 'A small round head on a long flat boat, with one dot above.',
+    'ق': 'A small round head on a deep bowl, with two dots above.',
+    'ك': 'A tall back and a flat base, with a small mark inside.',
+    'ل': 'A tall stroke that curves into a hook below.',
+    'م': 'A small knot with a tail that drops straight down.',
+    'ن': 'A deep bowl with one dot above.',
+    'ه': 'A small loop on its own. In the middle of a word it becomes two loops.',
+    'و': 'A small round head with a tail that curls below the line.',
+    'ي': 'A double curve like a swan, with two dots below.',
+    'ء': 'A tiny hook that stands alone, or sits on alif, waaw or a yaa without dots.',
+}
+
+
 def name(c):
     return LETTERS[c][0]
 

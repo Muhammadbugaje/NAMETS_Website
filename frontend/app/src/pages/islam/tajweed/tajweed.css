@@ -8,6 +8,7 @@ html[data-theme=dark] .tj { --lapis: #6f9fe0; --verdigris: #45b690; --vermilion:
 .tj button { font: inherit; box-shadow: none; } .tj a { color: var(--hue); }
 .tj :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
 .tj-ar { font-family: 'Hafs20', 'Amiri', serif; font-size: 1.5em; line-height: 1.9; direction: rtl; }
+.tj-ar.has-dots { font-family: 'Amiri', serif; }
 .tj-ar em { font-style: normal; color: var(--vermilion); }
 .tj-hint { color: var(--soft); font-size: 14.5px; } .tj-fine { color: var(--soft); font-size: 13px; }
 .tj-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
@@ -28,6 +29,7 @@ html[data-theme=dark] .tj { --lapis: #6f9fe0; --verdigris: #45b690; --vermilion:
 .tj-ros.s1 .r0, .tj-ros.s2 .r0, .tj-ros.s3 .r0 { stroke: var(--gold); }
 .tj-ros:is(.s1, .s2, .s3) .p3 { fill: var(--gold); stroke: #9a6a10; } .tj-ros:is(.s2, .s3) .p2 { fill: var(--hue); stroke: var(--gold); } .tj-ros.s3 .p1 { fill: #e9bf62; stroke: #9a6a10; } .tj-ros:is(.s1, .s2, .s3) .c { stroke: var(--gold); }
 .tj-stage { position: relative; } .tj-stage canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; } .tj-stage > .tj-ros { margin: auto; width: 62%; height: 100%; }
+.tj .tj-hero-first { color: #fff; font-weight: 700; padding: 12px 4px; text-underline-offset: 4px; } .tj-voices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px; margin: 26px 0 18px; } .tj-voices > .is-big { flex-basis: 100%; }
 
 /* path page */
 .tj-home, .tj-board { padding: 4px 0 40px; }

@@ -51,6 +51,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
   const [still, setStill] = useState(() => { const s = recall('reduced-motion'); return s === null ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : s === '1' })
   const [muted, setMuted] = useState(() => ambience.isMuted())
   const [done, setDone] = useState(recallDone)
+  const [storied, setStoried] = useState(false)
   const [notice, setNotice] = useState('')
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null)
   const [credits, setCredits] = useState<Credit[] | null>(null)
@@ -91,6 +92,8 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
           onLost: () => setFlat(true),
           onSlow: () => setStill(true),
         })
+        // Lets a test or a poster jump to one moment of a story.
+        Object.assign(canvas.current, { world: world.current })
         setFlat(false)
       } catch { if (live) setFlat(true) }
     })
@@ -116,7 +119,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
     const wait = new Promise((r) => setTimeout(r, still || covered ? 0 : 420))
     world.current?.warm(place)
     wait.then(() => (live ? world.current?.go(place) : undefined))
-      .then(() => { if (live) setCovered(false) })
+      .then(() => { if (live) { setCovered(false); setStoried(!!world.current?.storied()) } })
       .catch(() => { if (live) setFailed(true) })
     const next = STEPS[(step + 1) % STEPS.length].place
     const ahead = setTimeout(() => world.current?.warm(next), 1800)
@@ -257,6 +260,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
               <p className="pw-ref">{place.ref}</p>
               <div className="pw-acts">
                 <Link className="pw-btn is-main" to={`/islam/prophets/${prophet.slug}?chapter=${encodeURIComponent(place.chapter)}`}><Icon name="book-open" size={16} /> Read this chapter</Link>
+                {storied && !flat && !still && <button type="button" className="pw-btn" onClick={() => world.current?.replay()}><Icon name="play" size={16} /> Watch again</button>}
                 {seen.has(prophet.slug)
                   ? <span className="pw-done"><Icon name="check" size={16} /> Explored</span>
                   : spot!.i === places.length - 1 && <button type="button" className="pw-btn" onClick={explored}>Mark as explored</button>}

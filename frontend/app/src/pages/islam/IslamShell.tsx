@@ -12,6 +12,7 @@ import './studyHubBase.css'
 const TABS: { to: string; label: string; icon: string }[] = [
   { to: '/islam/studyhub', label: 'Study Hub', icon: 'graduation' },
   { to: '/islam/quran', label: 'Quran', icon: 'book-open' },
+  { to: '/islam/letters', label: 'Arabic letters', icon: 'pen' },
   { to: '/islam/tajweed', label: 'Tajweed', icon: 'mic' },
   { to: '/islam/hadith', label: 'Hadith', icon: 'scroll' },
   { to: '/islam/prophets', label: 'Prophets', icon: 'users' },
@@ -30,7 +31,7 @@ export default function IslamShell() {
   // The story reader is an immersive reading surface with its own top bar.
   const isStory = pathname.startsWith('/islam/prophets/')
   // These pages open with their own banner.
-  const ownsHero = pathname.startsWith('/islam/tajweed') || pathname.startsWith('/islam/leaderboard')
+  const ownsHero = pathname.startsWith('/islam/tajweed') || pathname.startsWith('/islam/letters') || pathname.startsWith('/islam/leaderboard')
   // Lessons are a focused reader; on phones their own hero replaces the banner.
   const isLesson = pathname.startsWith('/islam/lesson/')
   const trackRef = useRef<HTMLDivElement>(null)

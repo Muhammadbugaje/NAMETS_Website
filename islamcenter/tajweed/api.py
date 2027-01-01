@@ -37,6 +37,11 @@ def outline(request):
             'exam': {'questions': course.EXAM_LENGTH, 'pass': course.EXAM_PASS}}
 
 
+@router.get('/letters', auth=None)
+def letters(request):
+    return course.alphabet()
+
+
 @router.get('/lesson', auth=None)
 def lesson(request, key: str, seed: int = 0):
     if not course.exists(key) or not 0 <= seed < SEEDS:

@@ -65,6 +65,7 @@ class Scene:
         self.m = Matrix()
         self.stack = []
         self.sway = 0.0
+        self.acts = 0
         self.height = lambda x, y: 0.0
 
     # ------------------------------------------------------------ placing
@@ -89,6 +90,32 @@ class Scene:
         """Start a separately moving piece. Its name tells the engine how it moves."""
         self.group = name
         self.at[name] = at
+
+    def act(self, kind, start=0, dur=1, a=0, b=0, at=(0, 0, 0), skin=''):
+        """Start a piece that plays a part in the story, from `start` for `dur` seconds.
+
+        acts.ts reads the name: grow, tall, drop, lower, rise, topple, come, sail,
+        slide, show, hide, turn, tilt, dip, stroll. `skin` is water, cloth, camel or sheep.
+        """
+        self.acts += 1
+        p = self.m @ Vector(at)
+        self.part(f'@{kind}:{start:g}:{dur:g}:{a:g}:{b:g}#{skin}{self.acts}', (p.x, p.y, p.z))
+
+    def walker(self, kind, x, y, s=1, c=None, start=0, dur=10, a=0, b=0, act='come', load=None):
+        """An animal that walks here from (a, b) away, or strolls around this spot. It is built facing +x; acts.ts turns it."""
+        self.act(act, start, dur, a, b, at=(x, y, self.height(x, y)), skin=kind)
+        args = {} if c is None else {'c': c}
+        (self.camel if kind == 'camel' else self.sheep)(x, y, 0, s, **args)
+        if load is not None:
+            with self.on(x, y, 0, s):
+                self.box(1, .9, .5, load, z=2.0, taper=.7)
+        self.group = 'land'
+
+    def disc(self, x, y, z, r, c, n=14):
+        """A flat round sheet in whatever piece is being built."""
+        for i in range(n):
+            a, b = TAU * i / n, TAU * (i + 1) / n
+            self.face([(x, y, z), (x + math.cos(a) * r, y + math.sin(a) * r, z), (x + math.cos(b) * r, y + math.sin(b) * r, z)], c)
 
     # ------------------------------------------------------------- faces
     def face(self, pts, color, jitter=.045):
@@ -458,7 +485,7 @@ class Scene:
                 self.face([p(a, hi * .93, z1), p(b, hi * .93, z1), p(b, lo * .9, z0 + .05), p(a, lo * .9, z0 + .05)], mix(c, DARK, .35))
         self.face([(math.cos(TAU * i / n) * w * .36, math.sin(TAU * i / n) * d * .36, .06) for i in range(n)], mix(c, WHITE, .55))
 
-    def well(self, x, y, s=1, frame=True, c=ROCK):
+    def well(self, x, y, s=1, frame=True, c=ROCK, alive=False):
         with self.on(x, y, 0, s):
             for ring in range(3):
                 for k in range(12):
@@ -471,8 +498,12 @@ class Scene:
                 for q in (-1.25, 1.25):
                     self.path([(q, 0, -.1), (q * .92, 0, 2.5)], .09, WOOD, 5)
                 self.path([(-1.35, 0, 2.4), (1.35, 0, 2.4)], .09, WOOD, 5)
+                was = self.group
+                if alive:
+                    self.act('dip', 3, 14, 1.9, at=(0, 0, 2.4))
                 self.path([(.1, 0, 2.4), (.12, 0, 1.25)], .025, LIME2, 3)
                 self.tube(8, .15, .22, .32, WOOD, .12, 0, .95, top=DARK)
+                self.group = was
 
     def pool_here(self, r, z, c=SEA2):
         p = self.m @ Vector((0, 0, z))
@@ -480,18 +511,22 @@ class Scene:
         self.pool(p.x, p.y, p.z, r * m.to_scale().x, c)
         self.m = m
 
-    def scales(self, x, y, s=1, z=None, tip=0.0):
+    def scales(self, x, y, s=1, z=None, tip=0.0, alive=False):
         with (self.on(x, y, 0, s) if z is None else self.push(x, y, z, 0, s)):
             self.tube(8, .5, .4, .14, GOLD)
             self.path([(0, 0, .1), (0, 0, 2.4)], .06, GOLD, 6)
             self.blob(.1, GOLD, z=2.45, rough=0)
             a, b = (-1.1, 0, 2.3 - tip), (1.1, 0, 2.3 + tip)
+            was = self.group
+            if alive:
+                self.act('tilt', 9, 2, 0, 0, at=(0, 0, 2.3))
             self.path([a, b], .05, GOLD, 5)
             for p in (a, b):
                 for k in range(3):
                     t = TAU * k / 3
                     self.path([p, (p[0] + math.cos(t) * .42, math.sin(t) * .42, p[2] - 1.15)], .012, GOLD, 3)
                 self.tube(10, .28, .48, .12, GOLD, p[0], 0, p[2] - 1.25, top=mix(GOLD, WOOD, .5))
+            self.group = was
 
     def sheep(self, x, y, rot=0, s=1, c=WHITE):
         with self.on(x, y, rot, s):
@@ -556,9 +591,11 @@ class Scene:
             r, a = math.sqrt(1 - z * z), i * 2.399963
             dirs.append(Vector((math.cos(a) * r, math.sin(a) * r, z)))
         out = {}
-        names = [n for n in self.parts if n not in ('water', 'glow', 'flame')]
+        names = [n for n in self.parts if n not in ('water', 'glow', 'flame') and not any(k in n for k in ('#water', '#glow', '#flame'))]
         verts, polys = [], []
         for n in names:
+            if n[0] == '@':
+                continue        # it will move, so it leaves no shadow baked in the ground
             base = len(verts)
             verts += self.parts[n][0]
             polys += [(a + base, b + base, c + base) for a, b, c, *_ in self.parts[n][1]]

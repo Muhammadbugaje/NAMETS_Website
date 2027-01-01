@@ -77,6 +77,7 @@ const ProphetsIndex = page(() => import('./pages/islam/ProphetLanding'), 'Prophe
 const SirahPage = page(() => import('./pages/islam/SirahPage'), 'default', '/islam/sirah')
 const Miracles = page(() => import('./pages/islam/Miracles'), 'default', '/islam/miracles')
 const TajweedHome = page(() => import('./pages/islam/tajweed/TajweedHome'), 'default', '/islam/tajweed')
+const Letters = page(() => import('./pages/islam/letters/Letters'), 'default', '/islam/letters')
 const TajweedLesson = page(() => import('./pages/islam/tajweed/TajweedLesson'), 'default', '/islam/tajweed/:part/*')
 const Leaderboard = page(() => import('./pages/islam/tajweed/Board'), 'default', '/islam/leaderboard')
 const StudyHubPage = page(() => import('./pages/islam/StudyHubPage'), 'StudyHubPage', '/islam/studyhub')
@@ -293,6 +294,7 @@ export default function App() {
           <Route path="prophets/:slug" element={<ProphetStoryPage />} />
           <Route path="sirah" element={<SirahPage />} />
           <Route path="miracles" element={<Miracles />} />
+          <Route path="letters" element={<Letters />} />
           <Route path="tajweed" element={<TajweedHome />} />
           <Route path="tajweed/:part/*" element={<TajweedLesson />} />
           <Route path="leaderboard" element={<Leaderboard />} />

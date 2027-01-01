@@ -5,9 +5,10 @@ type IconName =
   | 'hands' | 'graduation' | 'star' | 'search' | 'play' | 'pause' | 'bookmark'
   | 'arrow-right' | 'arrow-left' | 'check' | 'close' | 'sun' | 'moon' | 'copy'
   | 'chevron-down' | 'chevron-up' | 'chevron-left' | 'chevron-right' | 'sparkle' | 'award' | 'flame' | 'clock' | 'lock' | 'mute' | 'menu' | 'external'
-  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave' | 'stop' | 'more'
+  | 'book' | 'info' | 'quote' | 'download' | 'expand' | 'mic' | 'sliders' | 'volume' | 'tree' | 'ark' | 'cave' | 'stop' | 'more' | 'pen'
 
 const paths: Record<IconName, JSX.Element> = {
+  pen: <><path d="M4 20l1.2-4.6L16.6 4a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" /><path d="M14.6 6l3.4 3.4" /></>,
   stop: <rect x="6" y="6" width="12" height="12" rx="2.5" />,
   more: <><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></>,
   'book-open': <><path d="M12 6.5C10.5 5.2 8.6 4.5 6.5 4.5H3v13h3.5c2.1 0 4 .7 5.5 2 1.5-1.3 3.4-2 5.5-2H21v-13h-3.5c-2.1 0-4 .7-5.5 2Z" /><path d="M12 6.5v13" /></>,

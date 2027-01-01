@@ -41,6 +41,20 @@ export function play(ex: Example, slow = false, done?: (ok: boolean) => void) {
   if (el.src !== url) { el.src = url; el.preload = 'auto'; el.onloadedmetadata = go; el.load() } else if (el.readyState >= 1) go(); else el.onloadedmetadata = go
 }
 
+/** The name of a letter, or the letter with a short vowel: 'n', 'a', 'i' or 'u'. A computer voice, kept with the site. */
+export function sayLetter(c: string, kind: 'n' | 'a' | 'i' | 'u' = 'n', done?: (ok: boolean) => void) {
+  hush()
+  audio = audio || new Audio()
+  const el = audio
+  let over = false
+  const finish = (ok: boolean) => { if (over) return; over = true; ended = null; el.pause(); el.onerror = el.onended = null; done?.(ok) }
+  ended = () => finish(true)
+  el.onloadedmetadata = null; el.onerror = () => finish(false); el.onended = () => finish(true)
+  el.src = `/static/audio/letters/${c.codePointAt(0)!.toString(16)}-${kind}.mp3`
+  el.playbackRate = 1
+  el.play().catch(() => finish(false))
+}
+
 export function useClip(ex?: Example | null, auto = false) {
   const [state, setState] = useState<'idle' | 'on' | 'failed'>('idle')
   const alive = useRef(true)

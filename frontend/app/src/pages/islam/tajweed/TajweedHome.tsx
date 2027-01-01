@@ -49,10 +49,11 @@ export default function TajweedHome() {
       <section className="tj-hero" ref={hero}>
         <div className="tj-hero-copy">
           <h2>Read the Qur’an the way it was taught</h2>
-          <p>Start with the first letter and finish with a certificate. Every sound you hear is Shaykh al-Husary’s teaching recitation.</p>
+          <p>Start with the first letter and finish with a certificate. Every word you hear is Shaykh al-Husary’s teaching recitation.</p>
           <div className="tj-row">
             {next ? <button type="button" className="tj-btn is-gold" disabled={waiting} onClick={() => go(`/islam/tajweed/lesson/${next}`)}>{begun ? 'Continue' : 'Start with Alif'}</button>
               : sections && <button type="button" className="tj-btn is-gold" onClick={() => go('/islam/tajweed/exam')}>Take the exam</button>}
+            {!begun && <Link className="tj-hero-first" to="/islam/letters">New to Arabic? Learn the letters first</Link>}
             {begun && nextTitle && <span className="tj-hero-next">Next: {nextTitle.title}</span>}
           </div>
         </div>
