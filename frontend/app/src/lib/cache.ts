@@ -45,6 +45,13 @@ interface Entry<T> {
 const memory = new Map<string, Entry<unknown>>()
 const inflight = new Map<string, Promise<unknown>>()
 
+// Lost-and-found pages saved before January 2027 included the claimer's contact.
+try {
+  for (const key of Object.keys(window.localStorage)) {
+    if (/^namets:v2:lostfound-\d+$/.test(key)) window.localStorage.removeItem(key)
+  }
+} catch { /* storage blocked */ }
+
 /* --------------------------------------------------------------- storage */
 function isPublic(key: string): boolean {
   return PUBLIC_PREFIXES.some((p) => key === p || key.startsWith(p))

@@ -24,9 +24,14 @@
 
         {% if item.status == 'claimed' %}
             <div class="lf-claimant-info">
+                {% if user.is_authenticated %}
                 <h3>Claimed by:</h3>
                 <p><strong>Name:</strong> {{ item.claimed_by_name|default:"Not provided" }}</p>
                 <p><strong>Contact:</strong> {{ item.claimed_by_contact|default:"Not provided" }}</p>
+                {% else %}
+                <h3>This item has been claimed</h3>
+                <p><a href="/app/login">Sign in</a> to see who collected it.</p>
+                {% endif %}
                 <p><strong>Date claimed:</strong> {{ item.claimed_at|date:"F j, Y" }}</p>
             </div>
         {% endif %}

@@ -2,11 +2,12 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useAuth } from '../lib/auth'
+import { useAuthModal } from '../components/SignInModal'
 import { useCachedData } from '../lib/cache'
 import EmptyState from '../components/EmptyState'
 import PageLoading from '../components/PageSkeleton'
 import {
-  apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundDetail,
+  apiBusiness, apiCompetitionResults, apiDonations, apiLostFoundClaim, apiLostFoundDetail,
   apiMagazines, apiQuestions, apiResources, BusinessPayload,
   CompetitionResult, DonationCampaign, LostFoundDetail as LFDetail,
   MagazineItem, QuestionItem, ResourceItem, ShopItem, apiSellableForms, SellableForm,
@@ -307,7 +308,23 @@ export function CompetitionResults() {
 
 export function LostFoundDetail() {
   const { id } = useParams()
-  const { data, error } = useCachedData<LFDetail>(`lostfound-${id}`, () => apiLostFoundDetail(Number(id)))
+  const { data, error } = useCachedData<LFDetail>(`lostfound-item-${id}`, () => apiLostFoundDetail(Number(id)))
+  const { user } = useAuth()
+  const { signInHere } = useAuthModal()
+  const [claim, setClaim] = useState<{ claimed_by_name: string; claimed_by_contact: string } | null>(null)
+  const [claimError, setClaimError] = useState(false)
+  const member = user?.email
+  const claimed = data?.status === 'claimed'
+  useEffect(() => {
+    let alive = true
+    setClaim(null)
+    setClaimError(false)
+    if (!member || !claimed) return
+    apiLostFoundClaim(Number(id))
+      .then((d) => { if (alive) setClaim(d) })
+      .catch(() => { if (alive) setClaimError(true) })
+    return () => { alive = false }
+  }, [id, member, claimed])
   if (error) return <p className="text-danger">{error}</p>
   if (!data) return <p>Loading…</p>
   return (<>
@@ -323,9 +340,15 @@ export function LostFoundDetail() {
         <p className="text-muted">Reported: {new Date(data.reported_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}</p>
         {data.status === 'claimed' && (
           <div className="lf-claimant-info">
-            <h3>Claimed by:</h3>
-            <p><strong>Name:</strong> {data.claimed_by_name || 'Not provided'}</p>
-            <p><strong>Contact:</strong> {data.claimed_by_contact || 'Not provided'}</p>
+            <h3>{member ? 'Claimed by' : 'This item has been claimed'}</h3>
+            {!member ? (
+              <p><button type="button" className="linklike" onClick={signInHere}>Sign in</button> to see who collected it.</p>
+            ) : claimError ? (
+              <p>The claimer's details could not be loaded. Reload the page or sign in again.</p>
+            ) : (<>
+              <p><strong>Name:</strong> {claim ? claim.claimed_by_name || 'Not provided' : 'Loading…'}</p>
+              <p><strong>Contact:</strong> {claim ? claim.claimed_by_contact || 'Not provided' : 'Loading…'}</p>
+            </>)}
             <p><strong>Date claimed:</strong> {data.claimed_at ? new Date(data.claimed_at).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }) : '—'}</p>
           </div>
         )}

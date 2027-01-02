@@ -193,7 +193,8 @@ def islamia_list(request):
 
 def exam_detail(request, exam_id):
     exam = get_object_or_404(Evaluation, id=exam_id, is_active=True)
-    results = exam.results.all()
+    # Names and marks are for signed-in people only.
+    results = exam.results.all() if request.user.is_authenticated else exam.results.none()
     student_name = request.GET.get('student', '')
     if student_name:
         results = results.filter(student_name__icontains=student_name)

@@ -3,7 +3,9 @@ import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
 import { useCachedData } from '../lib/cache'
-import { api, apiExam, apiExams, Course, ExamDetailPayload } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { useAuthModal } from '../components/SignInModal'
+import { api, apiExam, apiExamResults, apiExams, Course, ExamDetailPayload, ExamResultRow } from '../lib/api'
 
 export function ExamsIndex() {
   const [course, setCourse] = useState('')
@@ -62,17 +64,32 @@ export function ExamDetail() {
   const { id } = useParams()
   const [student, setStudent] = useState('')
   const [applied, setApplied] = useState('')
+  const { user, ready } = useAuth()
+  const { signInHere } = useAuthModal()
   const [data, setData] = useState<ExamDetailPayload | null>(null)
+  const [rows, setRows] = useState<ExamResultRow[] | null>(null)
   const [error, setError] = useState('')
+  const member = user?.email
 
   useEffect(() => {
     let alive = true
     setError('')
-    apiExam(String(id), applied)
+    apiExam(String(id))
       .then((d) => { if (alive) setData(d) })
-      .catch((e) => { if (alive) setError(e instanceof Error ? e.message : 'Could not load this exam.') })
+      .catch(() => { if (alive) setError('This exam could not be loaded. Check your connection and try again.') })
     return () => { alive = false }
-  }, [id, applied])
+  }, [id])
+
+  // Names and marks are only asked for, and only held, while someone is signed in.
+  useEffect(() => {
+    let alive = true
+    setRows(null)
+    if (!member) return
+    apiExamResults(String(id), applied)
+      .then((d) => { if (alive) setRows(d.results) })
+      .catch(() => { if (alive) setError('The results could not be loaded. Reload the page or sign in again.') })
+    return () => { alive = false }
+  }, [id, applied, member])
 
   function search(e: FormEvent) {
     e.preventDefault()
@@ -89,6 +106,19 @@ export function ExamDetail() {
     {error && <p className="text-danger">{error}</p>}
     {!data ? <p>Loading…</p> : (<>
       {data.description && <p className="card-desc" style={{ marginBottom: 16 }}>{data.description}</p>}
+      {!ready ? <p>Loading…</p> : !member ? (
+        <div className="glass-card"><div className="card-body">
+          <h2 className="card-title">{data.results_count ? 'Sign in to see the results' : 'No results yet'}</h2>
+          <p className="card-desc">
+            {data.results_count
+              ? `Results are out for ${data.results_count} student${data.results_count === 1 ? '' : 's'}. They show names and marks, so only signed-in members can see them.`
+              : 'Results for this exam have not been published.'}
+          </p>
+          {data.results_count > 0 && (
+            <button type="button" className="btn btn-primary" style={{ marginTop: 14 }} onClick={signInHere}>Sign in</button>
+          )}
+        </div></div>
+      ) : (<>
       <form className="filter-bar" onSubmit={search} style={{ marginBottom: 20 }}>
         <input type="text" className="search-input" placeholder="Search by student name…" aria-label="Search by student name"
                value={student} onChange={(e) => setStudent(e.target.value)} />
@@ -100,18 +130,18 @@ export function ExamDetail() {
           </button>
         )}
         <span className="result-count">
-          {data.results.length} result{data.results.length === 1 ? '' : 's'}
+          {rows ? `${rows.length} result${rows.length === 1 ? '' : 's'}` : ''}
         </span>
       </form>
       <div className="glass-card card-reveal"><div className="card-body">
-        {data.results.length ? (
+        {!rows ? <p>{error ? '' : 'Loading results…'}</p> : rows.length ? (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr><th>Student</th><th>Reg. Number</th><th>Marks</th><th>Grade</th><th>Remarks</th></tr>
               </thead>
               <tbody>
-                {data.results.map((r) => (
+                {rows.map((r) => (
                   <tr key={r.id}>
                     <td>{r.student_name}</td>
                     <td>{r.registration_number}</td>
@@ -129,6 +159,7 @@ export function ExamDetail() {
           </p>
         )}
       </div></div>
+      </>)}
       <div className="mt-md">
         <Link to="/academics/exams" className="btn btn-secondary btn-sm">← All exams</Link>
         <Link to={`/academics/courses/${data.course_slug}`} className="btn btn-secondary btn-sm" style={{ marginLeft: 8 }}>

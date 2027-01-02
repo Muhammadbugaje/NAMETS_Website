@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 
 from django.db import connection
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from ninja import NinjaAPI
 from ninja.security import django_auth
 from core.supabase_auth import SupabaseJWTAuth, DjangoTokenAuth, issue_django_token
@@ -428,27 +428,45 @@ def exams(request, course: str = '', limit: int = 100, offset: int = 0):
     return page
 
 
+def _private_json(payload):
+    """An answer with people's details: no browser, edge or app may keep it."""
+    response = JsonResponse(payload)
+    response['Cache-Control'] = 'private, no-store'
+    return response
+
+
 @api.get('/exams/{exam_id}', response=dict, auth=None)
-def exam_detail_api(request, exam_id: int, student: str = ''):
+def exam_detail_api(request, exam_id: int):
+    """The exam itself. Names and marks need a sign-in: see ``exam_results_api``."""
     from academics.models import Evaluation
     ev = (Evaluation.objects.filter(pk=exam_id, is_active=True)
           .select_related('course').first())
     if not ev:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
-    results = ev.results.all().order_by('student_name')
-    if student:
-        results = results.filter(student_name__icontains=student)
     return {
         'id': ev.id, 'title': ev.title, 'description': ev.description,
         'date': ev.date, 'total_marks': str(ev.total_marks),
         'course_name': ev.course.name, 'course_slug': ev.course.slug,
-        'results': [{
-            'id': r.id, 'student_name': r.student_name,
-            'registration_number': r.registration_number,
-            'marks_obtained': str(r.marks_obtained), 'grade': r.grade,
-            'remarks': r.remarks,
-        } for r in results[:500]],
+        'results_count': ev.results.count(),
+        'results': [],  # older copies of the phone app read this list
     }
+
+
+@api.get('/exams/{exam_id}/results', auth=AUTH)
+def exam_results_api(request, exam_id: int, student: str = ''):
+    from academics.models import Evaluation
+    ev = Evaluation.objects.filter(pk=exam_id, is_active=True).first()
+    if not ev:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    results = ev.results.all().order_by('student_name')
+    if student:
+        results = results.filter(student_name__icontains=student)
+    return _private_json({'results': [{
+        'id': r.id, 'student_name': r.student_name,
+        'registration_number': r.registration_number,
+        'marks_obtained': str(r.marks_obtained), 'grade': r.grade,
+        'remarks': r.remarks,
+    } for r in results[:500]]})
 
 
 @api.get('/patrons', response=dict, auth=None)
@@ -967,9 +985,18 @@ def lostfound_detail(request, item_id: int):
             'status_display': i.get_status_display(), 'category': i.category,
             'category_display': i.get_category_display(),
             'reported_at': i.reported_at,
-            'claimed_by_name': i.claimed_by_name,
-            'claimed_by_contact': i.claimed_by_contact,
             'claimed_at': i.claimed_at}
+
+
+@api.get('/lostfound/{item_id}/claim', auth=AUTH)
+def lostfound_claim(request, item_id: int):
+    """Who collected the item. Kept apart because the item page is public."""
+    from lostfound.models import Item
+    i = Item.objects.filter(pk=item_id, is_active=True, status='claimed').first()
+    if not i:
+        return api.create_response(request, {'detail': 'Not found'}, status=404)
+    return _private_json({'claimed_by_name': i.claimed_by_name,
+                          'claimed_by_contact': i.claimed_by_contact})
 
 
 @api.get('/library/{book_id}', response=dict, auth=None)

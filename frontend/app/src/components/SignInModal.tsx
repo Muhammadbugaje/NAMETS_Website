@@ -2,7 +2,7 @@ import { ReactNode, createContext, useCallback, useContext, useEffect, useRef, u
 import { useNavigate } from 'react-router-dom'
 import AuthForm from './AuthForm'
 
-const ModalCtx = createContext<{ openSignIn: () => void }>({ openSignIn: () => {} })
+const ModalCtx = createContext<{ openSignIn: () => void; signInHere: () => void }>({ openSignIn: () => {}, signInHere: () => {} })
 export const useAuthModal = () => useContext(ModalCtx)
 
 const FOCUSABLE = [
@@ -16,7 +16,10 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const cardRef = useRef<HTMLDivElement>(null)
   const restoreRef = useRef<HTMLElement | null>(null)
-  const openSignIn = useCallback(() => setOpen(true), [])
+  const stayRef = useRef(false)
+  const openSignIn = useCallback(() => { stayRef.current = false; setOpen(true) }, [])
+  /** Sign in without leaving the page, for pages that show more to members. */
+  const signInHere = useCallback(() => { stayRef.current = true; setOpen(true) }, [])
   const close = useCallback(() => setOpen(false), [])
 
   useEffect(() => {
@@ -63,7 +66,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
   }, [open, close])
 
   return (
-    <ModalCtx.Provider value={{ openSignIn }}>
+    <ModalCtx.Provider value={{ openSignIn, signInHere }}>
       {children}
       {open && (
         <div className="auth-modal-backdrop" role="presentation" onClick={close}>
@@ -83,7 +86,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
               <span className="brand-logo has-dark"><img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light logo-icon" alt="" /><img src="/static/images/logo/namets-mark-light.svg" className="brand-logo__img brand-logo__dark logo-icon" alt="" /></span>
               <span>NAMETS</span>
             </div>
-            <AuthForm onSuccess={() => { close(); navigate('/dashboard') }} />
+            <AuthForm onSuccess={() => { close(); if (!stayRef.current) navigate('/dashboard') }} />
           </div>
         </div>
       )}

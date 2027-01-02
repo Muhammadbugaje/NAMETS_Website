@@ -17,7 +17,8 @@
  */
 const SHELL_CACHE = 'namets-shell-v7';
 const STATIC_CACHE = 'namets-static-v7';
-const API_CACHE = 'namets-api-v2';
+// v3 drops copies of exam pages saved while they still listed names and marks.
+const API_CACHE = 'namets-api-v3';
 const STUDY_CACHE = 'namets-study-json-v2';
 const AUDIO_CACHE = 'namets-quran-audio-v1';
 const NARRATION_CACHE = 'namets-audio-store-v1';
@@ -138,6 +139,7 @@ function isPublicApi(url) {
   if (root === 'cbt') return rest === 'cbt';
   if (!PUBLIC_API_ROOTS.has(root)) return false;
   if (path.includes('/enrollment')) return false;
+  if (root === 'exams' && path.endsWith('/results')) return false;
   return true;
 }
 
