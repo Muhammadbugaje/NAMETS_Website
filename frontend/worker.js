@@ -468,30 +468,30 @@ async function sharedAtEdge(request, url, ctx) {
 }
 
 /* ----------------------------------------------------------------- proxy */
+/**
+ * Everything the browser said reaches Django. This was once a short list, and it
+ * left out X-Requested-With: the executives' buttons saved their change, got a
+ * whole page back instead of an answer, and reported a failure that never was.
+ */
+function forwardedHeaders(request) {
+  const headers = new Headers(request.headers);
+  const own = /^(cf-|x-forwarded-|x-real-ip$|true-client-ip$|forwarded$|host$|connection$|keep-alive$|upgrade$|te$|transfer-encoding$|content-length$)/;
+  // The edge keeps whole copies, so it never asks for a part or for "has it changed?".
+  const partial = /^(range|if-none-match|if-modified-since|if-match|if-unmodified-since|if-range)$/;
+  for (const name of [...headers.keys()]) {
+    if (own.test(name) || partial.test(name)) headers.delete(name);
+  }
+  headers.set('host', new URL(DJANGO_ORIGIN).host);
+  if (!headers.has('accept')) headers.set('accept', '*/*');
+  if (!headers.has('user-agent')) headers.set('user-agent', 'namets-worker');
+  headers.set('x-forwarded-for', request.headers.get('cf-connecting-ip') || '');
+  headers.set('x-forwarded-proto', 'https');
+  return headers;
+}
+
 async function proxy(request, url, ctx) {
   const target = DJANGO_ORIGIN + url.pathname + url.search;
-  const init = {
-    method: request.method,
-    headers: {
-      host: new URL(DJANGO_ORIGIN).host,
-      accept: request.headers.get('accept') || '*/*',
-      'accept-encoding': request.headers.get('accept-encoding') || 'gzip',
-      'content-type': request.headers.get('content-type') || '',
-      cookie: request.headers.get('cookie') || '',
-      // Bearer tokens for the Supabase-authenticated API must reach Django.
-      authorization: request.headers.get('authorization') || '',
-      // CSRF: Django on HTTPS requires Referer + Origin — forward both or
-      // every form POST through the Worker dies with 403.
-      origin: request.headers.get('origin') || '',
-      referer: request.headers.get('referer') || '',
-      // Django's JS CSRF (fetch/XHR) sends the token as a header, not body.
-      'x-csrftoken': request.headers.get('x-csrftoken') || '',
-      'user-agent': request.headers.get('user-agent') || 'namets-worker',
-      'x-forwarded-for': request.headers.get('cf-connecting-ip') || '',
-      'x-forwarded-proto': 'https',
-    },
-    redirect: 'manual',
-  };
+  const init = { method: request.method, headers: forwardedHeaders(request), redirect: 'manual' };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     init.body = request.body;
     init.duplex = 'half';
@@ -718,9 +718,13 @@ export default {
     ];
     const LEGACY_EXCLUDED = [
       '/academics/admin/', '/academics/students/', '/academics/material/',
-      '/academics/download/', '/academics/islamiyya/pay',
+      '/academics/download/', '/academics/islamiyya/pay', '/academics/islamiyya/slip/',
+      '/academics/library/', '/events/calendar/',
     ];
-    if (!LEGACY_EXCLUDED.some((pre) => url.pathname.startsWith(pre))
+    // Only reading moves: a form sent to an old address must reach Django.
+    if ((request.method === 'GET' || request.method === 'HEAD')
+        && !LEGACY_EXCLUDED.some((pre) => url.pathname.startsWith(pre))
+        && !/^\/academics\/islamiyya\/[^/]+\/pay\//.test(url.pathname)
         && !url.pathname.includes('/admin/')
         && !url.pathname.startsWith('/dashboard/')
         && !url.pathname.startsWith('/app/')
