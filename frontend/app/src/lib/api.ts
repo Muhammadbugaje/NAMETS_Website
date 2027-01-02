@@ -451,9 +451,9 @@ export interface ExamDetailPayload extends ExamListItem { results_count: number 
 export const apiExams = (course = '') =>
   get<{ results: ExamListItem[]; count: number }>(`/exams${course ? `?course=${encodeURIComponent(course)}` : ''}`)
 export const apiExam = (id: number | string) => get<ExamDetailPayload>(`/exams/${id}`)
-/** Names and marks: members only. */
+/** A member gets their own row; Exco and the course's tutors get everyone's. */
 export const apiExamResults = (id: number | string, student = '') =>
-  get<{ results: ExamResultRow[] }>(`/exams/${id}/results${student ? `?student=${encodeURIComponent(student)}` : ''}`, true)
+  get<{ everyone: boolean; results: ExamResultRow[] }>(`/exams/${id}/results${student ? `?student=${encodeURIComponent(student)}` : ''}`, true)
 
 export interface Patron { id: number; name: string; slug: string; designation: string; bio: string; image: string }
 export interface Executive { id: number; name: string; role: string; slug?: string; photo: string; year: string; bio?: string; manifesto?: string; contributions?: string; contribution_summary: string }

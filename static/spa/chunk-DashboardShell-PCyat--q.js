@@ -1,1 +1,0 @@
-import{j as o}from"./chunk-react-CxmAKWZF.js";import{M as a}from"./chunk-MemberShell-iY9sBkz-.js";function m({title:r,children:e}){return o.jsx(a,{title:r,legacyDashboard:!0,children:e})}export{m as D};

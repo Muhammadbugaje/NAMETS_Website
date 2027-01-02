@@ -458,10 +458,12 @@ def exam_results_api(request, exam_id: int, student: str = ''):
     ev = Evaluation.objects.filter(pk=exam_id, is_active=True).first()
     if not ev:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
-    results = ev.results.all().order_by('student_name')
-    if student:
+    from academics.result_access import sees_whole_course, visible_results
+    results = visible_results(request.user, ev.results.all()).order_by('student_name')
+    everyone = sees_whole_course(request.user, ev.course_id)
+    if student and everyone:
         results = results.filter(student_name__icontains=student)
-    return _private_json({'results': [{
+    return _private_json({'everyone': everyone, 'results': [{
         'id': r.id, 'student_name': r.student_name,
         'registration_number': r.registration_number,
         'marks_obtained': str(r.marks_obtained), 'grade': r.grade,
@@ -1418,17 +1420,9 @@ def me(request):
 @api.get('/results', response=dict, auth=AUTH)
 def results(request, limit: int = 50, offset: int = 0):
     """Own results only: matched by matric number or e-mail (S-06 privacy)."""
-    u = request.user
-    matches = Q()
-    if getattr(u, 'matric_number', ''):
-        matches |= Q(registration_number=u.matric_number)
-    if u.email:
-        matches |= Q(student_email=u.email)
-    qs = (
-        Result.objects.filter(matches)
-        .select_related('evaluation__course')
-        .order_by('-created_at')
-    )
+    from academics.result_access import own_results
+    qs = (own_results(request.user).select_related('evaluation__course')
+          .order_by('-created_at'))
     page = _page(qs, request, limit, offset)
     page['results'] = [
         {
@@ -2436,8 +2430,11 @@ def _norm_course_key(value):
 def _tutor_cbt_course_ids(user):
     if _can_cbt_admin(user):
         return list(CBTCourse.objects.values_list('id', flat=True))
-    if not getattr(user, 'is_authenticated', False) or not (user.email or '').strip():
+    if not getattr(user, 'is_authenticated', False):
         return []
+    from academics.result_access import email_is_theirs
+    if not email_is_theirs(user):
+        return []  # an unconfirmed address proves nothing about who this is
     from academics.models import Course, Tutor
     general_ids = list(
         Tutor.objects.filter(email__iexact=user.email)
@@ -3316,6 +3313,11 @@ def update_profile(request):
 
     text_fields = ('first_name', 'middle_name', 'last_name',
                    'phone_number', 'matric_number', 'address')
+    if 'matric_number' in payload:
+        from academics.result_access import matric_change_problem
+        problem = matric_change_problem(u, str(payload['matric_number'] or ''))
+        if problem:
+            return api.create_response(request, {'error': problem}, status=400)
     for field in text_fields:
         if field in payload:
             setattr(u, field, str(payload[field] or '').strip()[:200])
@@ -3670,7 +3672,7 @@ def member_dashboard(request):
 def _member_dashboard_build(request):
     from accounts.models import OfficeAssignment
     from academics.models import (CBTAttempt, CompetitionResult,
-                                  IslamiyyaRegistration, Result)
+                                  IslamiyyaRegistration)
     from business.models import Booking, FormPurchase, FreeClaim, ShopOrder
     from communications.models import Subscriber
     from community.models import Answer, MembershipApplication, Question, TutorApplication
@@ -3687,13 +3689,9 @@ def _member_dashboard_build(request):
     attempts = CBTAttempt.objects.filter(is_cleared=False).filter(
         Q(user=u) | Q(student_email__iexact=email)).distinct()[:20]
 
-    result_q = Q()
-    if matric:
-        result_q |= Q(registration_number__iexact=matric)
-    if email:
-        result_q |= Q(student_email__iexact=email)
-    results = (Result.objects.filter(result_q).select_related('evaluation__course')
-               .order_by('-created_at')[:50] if result_q else Result.objects.none())
+    from academics.result_access import own_results
+    results = (own_results(u).select_related('evaluation__course')
+               .order_by('-created_at')[:50])
 
     full_name = u.get_full_name()
     comp = CompetitionResult.objects.filter(is_active=True)

@@ -274,7 +274,7 @@
                         {% if search_query %}
                             We couldn’t find anything matching “<strong>{{ search_query }}</strong>”.
                         {% else %}
-                            No results have been published for this course yet.
+                            {% if everyone %}No results have been published for this course yet.{% else %}There is no result under your matric number. Check the number in your profile.{% endif %}
                         {% endif %}
                     </p>
                     {% if search_query %}

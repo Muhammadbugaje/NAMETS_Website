@@ -697,7 +697,7 @@ class TutorHostedCbtTests(TestCase):
         self.admin = User.objects.create_user(email='admin@example.com', password='pw123456')
         self.admin.is_superuser = True
         self.admin.save()
-        self.tutor_user = User.objects.create_user(email='tutor@example.com', password='pw123456')
+        self.tutor_user = User.objects.create_user(email='tutor@example.com', password='pw123456', email_verified=True)
         self.tutor_user.matric_number = 'TUT001'
         self.tutor_user.save()
         self.other_user = User.objects.create_user(email='other@example.com', password='pw123456')

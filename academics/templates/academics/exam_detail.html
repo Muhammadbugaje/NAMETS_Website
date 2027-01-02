@@ -18,6 +18,7 @@
   </div>
 
   {% if user.is_authenticated %}
+  {% if everyone %}
   <form method="get" class="filter-form">
     <input type="text" name="student" placeholder="Filter by student name" value="{{ student_name }}">
     <button type="submit" class="btn btn-primary">Filter</button>
@@ -25,6 +26,7 @@
       <a href="{% url 'academics:exam_detail' exam.id %}">Clear</a>
     {% endif %}
   </form>
+  {% endif %}
 
   <table class="results-table">
     <thead>
@@ -39,12 +41,12 @@
         <td>{{ result.remarks|default:"—" }}</td>
       </tr>
       {% empty %}
-      <tr><td colspan="4">No results found for this exam.</td></tr>
+      <tr><td colspan="4">{% if everyone %}No results found for this exam.{% else %}There is no result under your matric number. Check the number in your profile.{% endif %}</td></tr>
       {% endfor %}
     </tbody>
   </table>
   {% else %}
-  <p>Results show students' names and marks. <a href="/app/login">Sign in</a> to see them.</p>
+  <p><a href="/app/login">Sign in</a> to see your own result.</p>
   {% endif %}
 
   <a href="{% url 'academics:exam_list' %}" class="btn btn-secondary" style="margin-top: 1.5rem;">← Back to all exams</a>

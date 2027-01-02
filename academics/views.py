@@ -39,6 +39,7 @@ from business import payments
 from business.views import _verify_paystack_reference, generate_paystack_reference
 
 from . import selectors
+from .result_access import sees_whole_course, visible_results
 from .models import (
     Course, Tutor, Session, Material, Evaluation, Result,
     TutorEvaluation, TimetableEntry, IslamiyyaCourse,
@@ -112,7 +113,8 @@ def course_detail(request, slug):
 def course_results(request, slug):
     course = get_object_or_404(Course, slug=slug, is_active=True)
     search_query = request.GET.get('q', '').strip()
-    results = selectors.get_results_for_course(course, '')
+    everyone = sees_whole_course(request.user, course.pk)
+    results = visible_results(request.user, selectors.get_results_for_course(course, ''))
     if search_query:
         results = results.filter(
             Q(student_name__icontains=search_query) |
@@ -124,6 +126,7 @@ def course_results(request, slug):
         'results': results,
         'search_query': search_query,
         'total_mark': exam.total_marks if exam else None,
+        'everyone': everyone,
     }
     return render(request, 'academics/course_results.html', context)
 
@@ -134,8 +137,8 @@ def student_search(request):
     results = None
     summary = None
     if query:
-        results = selectors.search_student_results(query)
-        summary = selectors.get_student_summary(query)
+        results = visible_results(request.user, selectors.results_for_number(query))
+        summary = {'count': len(results), 'total': sum(r.marks_obtained for r in results)}
     context = {
         'query': query,
         'results': results,
@@ -193,13 +196,15 @@ def islamia_list(request):
 
 def exam_detail(request, exam_id):
     exam = get_object_or_404(Evaluation, id=exam_id, is_active=True)
-    # Names and marks are for signed-in people only.
-    results = exam.results.all() if request.user.is_authenticated else exam.results.none()
+    # A student sees their own row; Exco and the course's tutors see them all.
+    results = visible_results(request.user, exam.results.all())
+    everyone = sees_whole_course(request.user, exam.course_id)
     student_name = request.GET.get('student', '')
     if student_name:
         results = results.filter(student_name__icontains=student_name)
     context = {
         'exam': exam,
+        'everyone': everyone,
         'results': results,
         'student_name': student_name,
     }
@@ -213,7 +218,8 @@ def all_results(request):
     course_id = request.GET.get('course')
     reg_no = request.GET.get('reg_no')
     student_name = request.GET.get('student_name')
-    results = selectors.get_all_results(course_id, reg_no, student_name)
+    results = visible_results(
+        request.user, selectors.get_all_results(course_id, reg_no, student_name))
     courses = Course.objects.filter(is_active=True)
     context = {
         'results': results,

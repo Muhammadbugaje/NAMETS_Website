@@ -29,18 +29,12 @@ def get_results_for_course(course, student_name=None):
         qs = qs.filter(student_name__icontains=student_name)
     return qs.select_related('evaluation')
 
-def search_student_results(student_name):
-    return Result.objects.filter(student_name__icontains=student_name).select_related('evaluation__course')
+def results_for_number(registration_number):
+    """Exact number only: names and partial numbers cannot be searched."""
+    return (Result.objects.filter(registration_number__iexact=registration_number.strip())
+            .select_related('evaluation__course'))
 
-def get_student_summary(student_name):
-    results = Result.objects.filter(student_name=student_name)
-    total_marks = results.aggregate(total=Sum('marks_obtained'))['total']
-    return {
-        'results': results,
-        'total': total_marks,
-        'count': results.count(),
-    }
-        
+
 def get_featured_materials(course):
     return Material.objects.filter(course=course, is_active=True, is_featured=True)
 

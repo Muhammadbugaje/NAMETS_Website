@@ -68,6 +68,7 @@ export function ExamDetail() {
   const { signInHere } = useAuthModal()
   const [data, setData] = useState<ExamDetailPayload | null>(null)
   const [rows, setRows] = useState<ExamResultRow[] | null>(null)
+  const [everyone, setEveryone] = useState(false)
   const [error, setError] = useState('')
   const member = user?.email
 
@@ -86,7 +87,7 @@ export function ExamDetail() {
     setRows(null)
     if (!member) return
     apiExamResults(String(id), applied)
-      .then((d) => { if (alive) setRows(d.results) })
+      .then((d) => { if (alive) { setRows(d.results); setEveryone(d.everyone) } })
       .catch(() => { if (alive) setError('The results could not be loaded. Reload the page or sign in again.') })
     return () => { alive = false }
   }, [id, applied, member])
@@ -108,10 +109,10 @@ export function ExamDetail() {
       {data.description && <p className="card-desc" style={{ marginBottom: 16 }}>{data.description}</p>}
       {!ready ? <p>Loading…</p> : !member ? (
         <div className="glass-card"><div className="card-body">
-          <h2 className="card-title">{data.results_count ? 'Sign in to see the results' : 'No results yet'}</h2>
+          <h2 className="card-title">{data.results_count ? 'Sign in to see your result' : 'No results yet'}</h2>
           <p className="card-desc">
             {data.results_count
-              ? `Results are out for ${data.results_count} student${data.results_count === 1 ? '' : 's'}. They show names and marks, so only signed-in members can see them.`
+              ? `Results are out for ${data.results_count} student${data.results_count === 1 ? '' : 's'}. You can see your own after you sign in.`
               : 'Results for this exam have not been published.'}
           </p>
           {data.results_count > 0 && (
@@ -119,7 +120,7 @@ export function ExamDetail() {
           )}
         </div></div>
       ) : (<>
-      <form className="filter-bar" onSubmit={search} style={{ marginBottom: 20 }}>
+      {everyone && <form className="filter-bar" onSubmit={search} style={{ marginBottom: 20 }}>
         <input type="text" className="search-input" placeholder="Search by student name…" aria-label="Search by student name"
                value={student} onChange={(e) => setStudent(e.target.value)} />
         <button type="submit" className="btn btn-primary btn-sm">Search</button>
@@ -132,9 +133,16 @@ export function ExamDetail() {
         <span className="result-count">
           {rows ? `${rows.length} result${rows.length === 1 ? '' : 's'}` : ''}
         </span>
-      </form>
+      </form>}
       <div className="glass-card card-reveal"><div className="card-body">
-        {!rows ? <p>{error ? '' : 'Loading results…'}</p> : rows.length ? (
+        {!rows ? <p>{error ? '' : 'Loading results…'}</p> : rows.length && !everyone ? rows.map((r) => (
+          <div key={r.id}>
+            <h2 className="card-title">You scored {Number(r.marks_obtained)} out of {Number(data.total_marks)}</h2>
+            {r.grade && <p className="card-desc">Grade {r.grade}</p>}
+            {r.remarks && <p className="card-desc">{r.remarks}</p>}
+            <p className="card-desc">{r.student_name}, {r.registration_number || 'no registration number'}</p>
+          </div>
+        )) : rows.length ? (
           <div className="table-wrap">
             <table className="table">
               <thead>
@@ -155,7 +163,9 @@ export function ExamDetail() {
           </div>
         ) : (
           <p className="card-desc">
-            {applied ? 'No results matched that name.' : 'No results published for this exam yet.'}
+            {applied ? 'No results matched that name.'
+              : everyone || !data.results_count ? 'No results published for this exam yet.'
+                : <>There is no result for you in this exam. Results are matched by matric number, so check the one in <Link to="/profile">your profile</Link>.</>}
           </p>
         )}
       </div></div>

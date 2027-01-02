@@ -236,7 +236,7 @@ export default function Profile() {
         ? 'Profile complete. Your dashboard, applications and results are unlocked.'
         : `Saved. Still needed: ${r.profile.missing.join(', ')}.`)
     } catch (err) {
-      setError(String(err))
+      setError(err instanceof Error ? err.message : 'Could not save your profile. Try again.')
     } finally {
       setSaving(false)
     }
