@@ -193,7 +193,7 @@
         <div class="sel-stats">
             <span><i class="fas fa-users"></i> <strong>{{ r.snapshot|length|default:0 }}</strong> entries</span>
             {% if r.finalized_by %}
-            <span><i class="fas fa-user-tie"></i> {{ r.finalized_by.get_full_name|default:r.finalized_by.username }}</span>
+            <span><i class="fas fa-user-tie"></i> {% firstof r.finalized_by.get_full_name r.finalized_by.username "Former member" %}</span>
             {% endif %}
             <span><i class="far fa-clock"></i> {{ r.finalized_at|date:"M d, Y" }}</span>
         </div>

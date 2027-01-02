@@ -74,7 +74,7 @@
         <h2 class="xw-panel-title"><i class="fas fa-check-circle" aria-hidden="true"></i> Completed</h2>
         <p>
           This task was completed
-          {% if task.completed_by %}by <strong>{{ task.completed_by.get_full_name|default:task.completed_by.username }}</strong>{% endif %}
+          {% if task.completed_by %}by <strong>{% firstof task.completed_by.get_full_name task.completed_by.username "Former member" %}</strong>{% endif %}
           {% if task.completed_at %}on {{ task.completed_at|date:"M d, Y · H:i" }}{% endif %}.
         </p>
         {% if task.completion_proof %}
@@ -103,7 +103,7 @@
             <span>Assigned by</span>
             <strong>
               {% if task.assigned_by %}
-                {{ task.assigned_by.get_full_name|default:task.assigned_by.username }}
+                {% firstof task.assigned_by.get_full_name task.assigned_by.username "Former member" %}
               {% else %}—{% endif %}
             </strong>
           </div>

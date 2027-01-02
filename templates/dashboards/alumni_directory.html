@@ -321,7 +321,7 @@
                         </div>
                         <div>
                             <div class="dir-name">
-                                {{ u.get_full_name|default:u.email }}
+                                {% firstof u.get_full_name u.email "Former member" %}
                                 {% if u.pk == request.user.pk %}<span style="color:#C8A951;font-size:0.7rem;"> (you)</span>{% endif %}
                             </div>
                             <div class="dir-email">{{ u.email }}</div>

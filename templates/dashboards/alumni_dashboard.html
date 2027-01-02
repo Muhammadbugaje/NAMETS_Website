@@ -610,7 +610,7 @@
                     {% endif %}
                 </div>
                 <div class="alu-person-info">
-                    <div class="alu-person-name">{{ person.get_full_name|default:person.email }}</div>
+                    <div class="alu-person-name">{% firstof person.get_full_name person.email "Former member" %}</div>
                     <div class="alu-person-role">
                         {% if person.year_of_graduation %}
                             Graduated {{ person.year_of_graduation }}

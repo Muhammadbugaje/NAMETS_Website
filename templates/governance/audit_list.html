@@ -284,7 +284,7 @@
                 <option value="">All Users</option>
                 {% for u in all_users %}
                 <option value="{{ u.pk }}" {% if user_filter == u.pk|stringformat:"s" %}selected{% endif %}>
-                    {{ u.get_full_name|default:u.username }}
+                    {% firstof u.get_full_name u.username "Former member" %}
                 </option>
                 {% endfor %}
             </select>

@@ -1,7 +1,7 @@
 {% extends "dashboards/base_dashboard.html" %}
 {% load static %}
 
-{% block title %}Edit {{ target.get_full_name|default:target.email }} · Governance{% endblock %}
+{% block title %}Edit {% firstof target.get_full_name target.email "Former member" %} · Governance{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -324,7 +324,7 @@
             </div>
             <div class="ue-info">
                 <span class="ue-eyebrow">User · #{{ target.pk }}</span>
-                <h1>{{ target.get_full_name|default:target.username }}</h1>
+                <h1>{% firstof target.get_full_name target.username "Former member" %}</h1>
                 <p>{{ target.email }}</p>
                 <div class="ue-badges">
                     {% if target.is_superuser %}<span class="ue-badge superuser">👑 Superuser</span>{% endif %}

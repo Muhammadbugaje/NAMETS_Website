@@ -240,7 +240,7 @@
         <div class="oath-avatar">
             {{ a.user.first_name|first|upper }}{{ a.user.last_name|first|upper }}
         </div>
-        <h3 class="oath-name">{{ a.user.get_full_name|default:a.user.username }}</h3>
+        <h3 class="oath-name">{% firstof a.user.get_full_name a.user.username "Former member" %}</h3>
         <span class="oath-session">{{ a.session_label }}</span>
         {% if a.notes %}
         <p class="oath-notes">{{ a.notes }}</p>
@@ -288,7 +288,7 @@
                 <select name="user" id="oath-user" required>
                     <option value="">— Select member —</option>
                     {% for u in all_users %}
-                    <option value="{{ u.pk }}">{{ u.get_full_name|default:u.username }} ({{ u.email }})</option>
+                    <option value="{{ u.pk }}">{% firstof u.get_full_name u.username "Former member" %} ({{ u.email }})</option>
                     {% endfor %}
                 </select>
             </div>

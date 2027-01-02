@@ -521,13 +521,13 @@
                 {% if u.profile_picture %}
                     <img src="{{ u.profile_picture|media_url:"96" }}" alt="{{ u.get_full_name }}">
                 {% else %}
-                    <span class="avatar-initials" data-avatar-seed="{{ u.get_full_name|default:u.username }}">
+                    <span class="avatar-initials" data-avatar-seed="{% firstof u.get_full_name u.username "Former member" %}">
                         {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
                     </span>
                 {% endif %}
             </div>
             <div class="user-card-info">
-                <h4><a href="{% url 'ict:user_detail' u.id %}">{{ u.get_full_name|default:u.username }}</a></h4>
+                <h4><a href="{% url 'ict:user_detail' u.id %}">{% firstof u.get_full_name u.username "Former member" %}</a></h4>
                 <div class="user-email-row">
                     <p class="user-email">{{ u.email }}</p>
                     <button type="button" class="copy-email-btn" data-copy-email="{{ u.email }}" aria-label="Copy email">
@@ -587,11 +587,11 @@
                             {% if u.profile_picture %}
                             <span class="avatar-mini"><img src="{{ u.profile_picture|media_url:"96" }}" alt="{{ u.get_full_name }}"></span>
                             {% else %}
-                            <span class="avatar-mini" data-avatar-seed="{{ u.get_full_name|default:u.username }}">
+                            <span class="avatar-mini" data-avatar-seed="{% firstof u.get_full_name u.username "Former member" %}">
                                 {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
                             </span>
                             {% endif %}
-                            <a href="{% url 'ict:user_detail' u.id %}" class="user-link">{{ u.get_full_name|default:u.username }}</a>
+                            <a href="{% url 'ict:user_detail' u.id %}" class="user-link">{% firstof u.get_full_name u.username "Former member" %}</a>
                         </div>
                     </td>
                     <td>

@@ -153,7 +153,7 @@
                 <h1>{{ record.session_label }}</h1>
                 <div class="sel-header-meta">
                     {% if record.finalized_by %}
-                    <span><i class="fas fa-user-tie"></i> Finalized by {{ record.finalized_by.get_full_name|default:record.finalized_by.username }}</span>
+                    <span><i class="fas fa-user-tie"></i> Finalized by {% firstof record.finalized_by.get_full_name record.finalized_by.username "Former member" %}</span>
                     {% endif %}
                     <span><i class="far fa-clock"></i> {{ record.finalized_at|date:"M d, Y · H:i" }}</span>
                     <span><i class="fas fa-users"></i> {{ record.snapshot|length|default:0 }} entries</span>

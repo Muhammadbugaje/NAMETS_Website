@@ -149,7 +149,7 @@
           <div class="imp-user-cell">
             <span class="imp-avatar" aria-hidden="true">{{ u.first_name|slice:":1"|upper }}{{ u.last_name|slice:":1"|upper }}</span>
             <span>
-              <span class="imp-user-name">{{ u.get_full_name|default:u.email }}</span>
+              <span class="imp-user-name">{% firstof u.get_full_name u.email "Former member" %}</span>
               <span class="imp-user-email" style="display:block;">{{ u.email }}</span>
             </span>
           </div>

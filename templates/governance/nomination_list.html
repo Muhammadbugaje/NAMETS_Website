@@ -300,7 +300,7 @@
             <span><i class="fas fa-calendar"></i> {{ n.session_label }}</span>
             {% endif %}
             {% if n.nominated_by %}
-            <span><i class="fas fa-user"></i> by {{ n.nominated_by.get_full_name|default:n.nominated_by.username }}</span>
+            <span><i class="fas fa-user"></i> by {% firstof n.nominated_by.get_full_name n.nominated_by.username "Former member" %}</span>
             {% endif %}
             <span><i class="far fa-clock"></i> {{ n.created_at|timesince }} ago</span>
         </div>

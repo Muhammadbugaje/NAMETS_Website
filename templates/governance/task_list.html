@@ -406,7 +406,7 @@
                 <span><i class="fas fa-clock"></i> {{ t.deadline|date:"M d, Y · H:i" }}</span>
                 {% endif %}
                 {% if t.assigned_by %}
-                <span><i class="fas fa-user-tie"></i> by {{ t.assigned_by.get_full_name|default:t.assigned_by.username }}</span>
+                <span><i class="fas fa-user-tie"></i> by {% firstof t.assigned_by.get_full_name t.assigned_by.username "Former member" %}</span>
                 {% endif %}
             </div>
         </div>

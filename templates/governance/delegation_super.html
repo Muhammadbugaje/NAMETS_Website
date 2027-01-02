@@ -211,7 +211,7 @@
                     {{ a.user.first_name|first|upper }}{{ a.user.last_name|first|upper }}
                 </div>
                 <div class="member-info">
-                    <div class="member-name">{{ a.user.get_full_name|default:a.user.email }}</div>
+                    <div class="member-name">{% firstof a.user.get_full_name a.user.email "Former member" %}</div>
                     <div class="member-email">{{ a.user.email }}</div>
                     {% if a.display_label %}
                     <div class="member-label">{{ a.display_label }}</div>
@@ -242,7 +242,7 @@
                     {{ u.first_name|first|upper }}{{ u.last_name|first|upper }}
                 </div>
                 <div class="member-info">
-                    <div class="member-name">{{ u.get_full_name|default:u.email }}</div>
+                    <div class="member-name">{% firstof u.get_full_name u.email "Former member" %}</div>
                     <div class="member-email">{{ u.email }}</div>
                 </div>
                 <a href="{% url 'governance:user_edit' u.pk %}" class="member-manage">

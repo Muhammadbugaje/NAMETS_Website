@@ -331,7 +331,7 @@
                     {{ a.user.first_name|first|upper }}{{ a.user.last_name|first|upper }}
                 </div>
                 <div class="people-body">
-                    <div class="people-name">{{ a.user.get_full_name|default:a.user.username }}</div>
+                    <div class="people-name">{% firstof a.user.get_full_name a.user.username "Former member" %}</div>
                     <div class="people-office">
                         <i class="fas fa-briefcase"></i>
                         {{ a.display_label|default:a.office.name }}
@@ -353,7 +353,7 @@
                     {{ a.user.first_name|first|upper }}{{ a.user.last_name|first|upper }}
                 </div>
                 <div class="people-body">
-                    <div class="people-name">{{ a.user.get_full_name|default:a.user.username }}</div>
+                    <div class="people-name">{% firstof a.user.get_full_name a.user.username "Former member" %}</div>
                     <div class="people-office">
                         <i class="fas fa-shield-alt"></i>
                         {{ a.display_label|default:a.office.name }}

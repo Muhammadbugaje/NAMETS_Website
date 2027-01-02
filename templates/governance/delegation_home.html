@@ -321,7 +321,7 @@
                         {{ c.user.first_name|first|upper }}{{ c.user.last_name|first|upper }}
                     </div>
                     <div>
-                        <div class="member-name">{{ c.user.get_full_name|default:c.user.username }}</div>
+                        <div class="member-name">{% firstof c.user.get_full_name c.user.username "Former member" %}</div>
                         <div class="member-role">
                             <i class="fas fa-briefcase"></i>
                             {{ c.assignment.display_label|default:office.name }}

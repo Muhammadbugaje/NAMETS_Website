@@ -202,7 +202,7 @@
                         </div>
                         <div class="tl-user">
                             <i class="fas fa-user-tie"></i>
-                            Initiated by {{ log.initiated_by.get_full_name|default:log.initiated_by.username|default:"System" }}
+                            Initiated by {% firstof log.initiated_by.get_full_name log.initiated_by.username "System" %}
                             · {{ log.timestamp|date:"H:i" }}
                         </div>
                     </div>

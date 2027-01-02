@@ -402,7 +402,7 @@
                             {% endif %}
                         </div>
                         <div class="mcx-pi-info">
-                            <div class="mcx-pi-name">{{ u.get_full_name|default:u.email }}</div>
+                            <div class="mcx-pi-name">{% firstof u.get_full_name u.email "Former member" %}</div>
                             <div class="mcx-pi-sub">
                                 {% if u.is_alumni %}Alumni{% else %}Current member{% endif %}
                                 · {{ u.email }}

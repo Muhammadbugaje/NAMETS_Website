@@ -985,7 +985,7 @@
 
                     <div
                         class="avatar-initials"
-                        data-avatar-seed="{{ target_user.get_full_name|default:target_user.username }}"
+                        data-avatar-seed="{% firstof target_user.get_full_name target_user.username "Former member" %}"
                     >
                         {{ target_user.first_name|first|upper }}{{ target_user.last_name|first|upper }}
                     </div>
@@ -998,7 +998,7 @@
             <div class="detail-title">
 
                 <h1>
-                    {{ target_user.get_full_name|default:target_user.username }}
+                    {% firstof target_user.get_full_name target_user.username "Former member" %}
                 </h1>
 
                 <p class="sub">

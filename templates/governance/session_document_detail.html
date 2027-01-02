@@ -268,7 +268,7 @@
             <div class="sdd-session-badge">
                 <i class="fas fa-calendar-alt"></i> {{ doc.session_label }}
                 {% if doc.uploaded_by %}
-                · Uploaded by {{ doc.uploaded_by.get_full_name|default:doc.uploaded_by.email }}
+                · Uploaded by {% firstof doc.uploaded_by.get_full_name doc.uploaded_by.email "Former member" %}
                 {% endif %}
             </div>
 

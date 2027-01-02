@@ -294,7 +294,7 @@
                         </div>
                         <div>
                             <div class="user-name">
-                                {{ u.get_full_name|default:u.username }}
+                                {% firstof u.get_full_name u.username "Former member" %}
                                 {% if u.pk == request.user.pk %}<span style="color:#C8A951;font-size:0.7rem;"> (you)</span>{% endif %}
                             </div>
                             <div class="user-email">{{ u.email }}</div>
@@ -332,8 +332,8 @@
                         <form method="post" action="{% url 'core:impersonate_start' u.pk %}" class="row-act-form">
                             {% csrf_token %}
                             <button type="submit" class="action-btn actas"
-                                    title="Act as {{ u.get_full_name|default:u.email }}"
-                                    aria-label="Act as {{ u.get_full_name|default:u.email }}">
+                                    title="Act as {% firstof u.get_full_name u.email "Former member" %}"
+                                    aria-label="Act as {% firstof u.get_full_name u.email "Former member" %}">
                                 <i class="fas fa-user-secret"></i>
                             </button>
                         </form>

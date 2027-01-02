@@ -34,7 +34,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # (DEBUG=False, not a test run) aborts without one; tests and local dev get
 # clearly-marked throwaway keys that `check --deploy` refuses to pass as prod.
 import sys as _sys
-_is_prod_boot = os.environ.get('DEBUG', 'False') != 'True' and 'test' not in _sys.argv
+# Render sets RENDER itself. Debug pages show our code and addresses to any
+# visitor, so the live site never turns them on, whatever DEBUG says there.
+_on_render = bool(os.environ.get('RENDER'))
+_is_prod_boot = (_on_render or os.environ.get('DEBUG', 'False') != 'True') and 'test' not in _sys.argv
 SECRET_KEY = os.environ.get('SECRET_KEY', '')
 if not SECRET_KEY and _is_prod_boot:
     from django.core.exceptions import ImproperlyConfigured
@@ -44,7 +47,7 @@ if not SECRET_KEY:
                   else 'dev-only-insecure-key-for-local-debug')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+DEBUG = os.environ.get('DEBUG', 'False') == 'True' and not _on_render
 #DEBUG = True
 # SITE_BASE_URL = 'http://127.0.0.1:8000'  # Change to https://yourdomain.com in production
 

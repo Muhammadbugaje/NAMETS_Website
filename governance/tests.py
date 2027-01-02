@@ -131,3 +131,16 @@ class LegacyTaskFormTests(TestCase):
         task = Task.objects.get(title='Office-less legacy task')
         self.assertEqual(task.assigned_to_id, self.admin.pk)
         self.assertEqual(task.assigned_by_id, self.admin.pk)
+
+
+class HandoverHistoryTests(TestCase):
+    def test_history_opens_when_the_person_who_ran_it_has_left(self):
+        from django.contrib.auth import get_user_model
+        from governance.models import HandoverLog
+        HandoverLog.objects.create(initiated_by=None, session_ending='2025/2026')
+        boss = get_user_model().objects.create_superuser(
+            username='boss', email='boss@example.test', password='Boss-12345')
+        self.client.force_login(boss)
+        r = self.client.get('/governance/handover/history/')
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'System')

@@ -392,7 +392,7 @@
             <div class="pc-title-wrap">
                 <a href="{% url 'governance:proposal_detail' p.pk %}" class="pc-title">{{ p.title }}</a>
                 <div class="pc-meta">
-                    <span><i class="fas fa-user"></i> {{ p.proposed_by.get_full_name|default:p.proposed_by.username }}</span>
+                    <span><i class="fas fa-user"></i> {% firstof p.proposed_by.get_full_name p.proposed_by.username "Former member" %}</span>
                     <span><i class="fas fa-calendar"></i> {{ p.created_at|date:"M d, Y" }}</span>
                     {% if p.proposed_budget %}
                     <span><i class="fas fa-coins"></i> ₦{{ p.proposed_budget|floatformat:0 }}</span>

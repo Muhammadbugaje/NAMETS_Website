@@ -19,7 +19,7 @@
                     <option value="">All Users</option>
                     {% for user in users %}
                         <option value="{{ user.id }}" {% if selected_user == user.id|stringformat:"s" %}selected{% endif %}>
-                            {{ user.get_full_name|default:user.username }}
+                            {% firstof user.get_full_name user.username "Former member" %}
                         </option>
                     {% endfor %}
                 </select>
@@ -84,7 +84,7 @@
                         {% if log.user %}
                             <a href="?user={{ log.user.id }}" class="user-link">
                                 <i class="fas fa-user-circle"></i>
-                                {{ log.user.get_full_name|default:log.user.username }}
+                                {% firstof log.user.get_full_name log.user.username "Former member" %}
                             </a>
                         {% else %}
                             <span class="system-label">System</span>

@@ -236,7 +236,7 @@
                     <option value="">— Select member —</option>
                     {% for u in active_users %}
                     <option value="{{ u.pk }}" {% if target_user and target_user.pk == u.pk %}selected{% endif %}>
-                        {{ u.get_full_name|default:u.username }} ({{ u.email }})
+                        {% firstof u.get_full_name u.username "Former member" %} ({{ u.email }})
                     </option>
                     {% endfor %}
                 </select>
@@ -283,7 +283,7 @@
                             {{ a.user.first_name|first|upper }}{{ a.user.last_name|first|upper }}
                         </div>
                         <div class="assign-info">
-                            <div class="assign-name">{{ a.user.get_full_name|default:a.user.username }}</div>
+                            <div class="assign-name">{% firstof a.user.get_full_name a.user.username "Former member" %}</div>
                             {% if a.display_label %}
                             <div class="assign-label">{{ a.display_label }}</div>
                             {% endif %}

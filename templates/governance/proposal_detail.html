@@ -430,7 +430,7 @@
             <span class="prop-eyebrow">Proposal</span>
             <h1>{{ proposal.title }}</h1>
             <div class="prop-meta">
-                <span><i class="fas fa-user"></i> {{ proposal.proposed_by.get_full_name|default:proposal.proposed_by.username }}</span>
+                <span><i class="fas fa-user"></i> {% firstof proposal.proposed_by.get_full_name proposal.proposed_by.username "Former member" %}</span>
                 <span><i class="fas fa-calendar"></i> {{ proposal.created_at|date:"M d, Y" }}</span>
                 {% if proposal.proposed_budget %}
                 <span><i class="fas fa-coins"></i> ₦{{ proposal.proposed_budget|floatformat:0 }}</span>
@@ -561,7 +561,7 @@
                         </div>
                         <div class="voter-info">
                             <div class="voter-name">
-                                {{ v.voter.get_full_name|default:v.voter.username }}
+                                {% firstof v.voter.get_full_name v.voter.username "Former member" %}
                             </div>
                             <div class="voter-time">{{ v.cast_at|timesince }} ago</div>
                         </div>

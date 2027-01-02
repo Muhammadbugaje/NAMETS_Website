@@ -391,7 +391,7 @@
 
                     <div class="mbx-body">
                         <div class="mbx-from">
-                            <span>{{ rec.message.sender.get_full_name|default:rec.message.sender.email }}</span>
+                            <span>{% firstof rec.message.sender.get_full_name rec.message.sender.email "Former member" %}</span>
                             {% if rec.message.is_pinned %}
                             <span class="mbx-pin">📌 Pinned</span>
                             {% endif %}

@@ -245,7 +245,7 @@
                     </div>
                     <div class="mdx-sender-info">
                         <div class="mdx-sender-name">
-                            {{ message.sender.get_full_name|default:message.sender.email }}
+                            {% firstof message.sender.get_full_name message.sender.email "Former member" %}
                         </div>
                         <div class="mdx-sender-meta">
                             <span>{{ message.sender.email }}</span>
@@ -318,7 +318,7 @@
                 {% for r in message.recipients.all %}
                 <span class="mdx-recipient-chip {% if r.is_read %}read{% endif %}">
                     <i class="fas {% if r.is_read %}fa-check-double{% else %}fa-clock{% endif %}"></i>
-                    {{ r.user.get_full_name|default:r.user.email }}
+                    {% firstof r.user.get_full_name r.user.email "Former member" %}
                 </span>
                 {% empty %}
                 <span style="color:#8a9b95; font-size:0.82rem;">No recipients recorded.</span>

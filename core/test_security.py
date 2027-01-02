@@ -355,6 +355,11 @@ class SettingsHardeningTests(SimpleTestCase):
         self.assertNotEqual(r.returncode, 0, 'wildcard hosts must abort a production boot')
         self.assertIn('ALLOWED_HOSTS', r.stderr)
 
+    def test_live_site_never_runs_in_debug(self):
+        r = self._run_settings({'DEBUG': 'True', 'RENDER': 'true', 'ALLOWED_HOSTS': 'example.com', 'SECRET_KEY': 'x' * 50},
+                               script="import namets.settings as s; assert s.DEBUG is False; print('OFF')")
+        self.assertIn('OFF', r.stdout, r.stderr)
+
     def test_debug_allows_wildcard_hosts(self):
         r = self._run_settings({'DEBUG': 'True', 'ALLOWED_HOSTS': '*'})
         self.assertEqual(r.returncode, 0, f"local dev must still boot: {r.stderr}")
