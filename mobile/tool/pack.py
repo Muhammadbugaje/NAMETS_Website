@@ -322,7 +322,7 @@ def site():
         same = list((to / 'spa').glob(re.sub(r'-[\w-]{8}(\.\w+)$', r'-????????\1', name)))
         if len(same) != 1:
             raise SystemExit(f'The page needs {name}, and the build has {len(same)} files like it')
-        return '/static/spa/' + same[0].name
+        return '/static/spa/' + same[0].relative_to(to / 'spa').as_posix()
     page = re.sub(r'/static/spa/(?!page/)([\w./-]+)', built, page)
     (to / 'index.html').write_text(page)
     (to / 'page.json').write_text(json.dumps(table, ensure_ascii=False))

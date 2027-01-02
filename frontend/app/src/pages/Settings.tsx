@@ -5,9 +5,10 @@ import { useAuth } from '../lib/auth'
 import { accessToken, supabase } from '../lib/supabase'
 import { apiChangePassword, apiSaveSettings, apiSettings, SettingsPayload } from '../lib/api'
 import { invalidateCache, readCache, userCacheKey, writeCache } from '../lib/cache'
+import { isApp } from '../native/bridge'
 import {
-  loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
-  NOTIFY_EVENT, NotifyPrefs,
+  canNotify, loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
+  NOTIFY_EVENT, NotifyCategory, NotifyPrefs,
 } from '../lib/notify'
 import {
   ACCENTS, DENSITIES, LAYOUTS, THEMES, UiPrefs, applyUiPrefs,
@@ -100,7 +101,7 @@ function PasswordCard() {
   )
 }
 
-const NOTIFY_CATEGORIES: { key: keyof NotifyPrefs; label: string; hint: string }[] = [
+const NOTIFY_CATEGORIES: { key: NotifyCategory; label: string; hint: string }[] = [
   { key: 'prayer', label: 'Prayer times', hint: 'Adhan alert as each prayer time enters, while NAMETS is open.' },
   { key: 'announcements', label: 'Announcements', hint: 'New association announcements for members.' },
   { key: 'events', label: 'Events', hint: 'New events and event updates.' },
@@ -134,10 +135,10 @@ function NotificationsCard({ adminEnabled }: { adminEnabled?: boolean }) {
 
   return (
     <div style={{ marginTop: 22 }}>
-      <h3 className="card-title" style={{ marginTop: 0 }}>Browser notifications</h3>
+      <h3 className="card-title" style={{ marginTop: 0 }}>{isApp ? 'Notifications' : 'Browser notifications'}</h3>
       <p className="card-desc">
-        Prayer-time alerts and the categories you choose, shown by your browser while
-        NAMETS is open. {adminEnabled === false
+        {isApp ? 'New announcements and events, shown by your phone even when the app is closed.'
+          : 'Prayer-time alerts and the categories you choose, shown by your browser while NAMETS is open.'}{' '}{adminEnabled === false
           ? 'The association has currently paused browser notifications (for example during examinations or holidays). Your choices below are kept and will apply when they switch it back on.'
           : 'The association can pause these site-wide during examinations or holidays; your choices stay saved.'}
       </p>
@@ -146,12 +147,12 @@ function NotificationsCard({ adminEnabled }: { adminEnabled?: boolean }) {
           <label className="pref-toggle">
             <input type="checkbox" checked={prefs.enabled}
                    onChange={(e) => toggle('enabled', e.target.checked)} />
-            <span><strong>Enable browser notifications on this device</strong>
-              <small>{prefs.enabled ? 'On — watch for prayer alerts as times enter.' : 'Off — no browser alerts from NAMETS.'}</small>
+            <span><strong>Allow notifications on this device</strong>
+              <small>{prefs.enabled ? 'On for this device.' : 'Off for this device.'}</small>
             </span>
           </label>
           <div className="section-toggles" style={{ marginTop: 10 }}>
-            {NOTIFY_CATEGORIES.map((row) => (
+            {NOTIFY_CATEGORIES.filter((row) => canNotify(row.key)).map((row) => (
               <label key={row.key} className="pref-toggle">
                 <input type="checkbox" checked={Boolean(prefs[row.key])} disabled={!prefs.enabled}
                        onChange={(e) => toggle(row.key, e.target.checked)} />
@@ -161,10 +162,10 @@ function NotificationsCard({ adminEnabled }: { adminEnabled?: boolean }) {
           </div>
         </>
       ) : perm === 'denied' ? (
-        <p className="card-desc">Your browser is blocking NAMETS notifications. Re-enable them in your browser site settings, then reload this page.</p>
+        <p className="card-desc">{isApp ? 'Your phone is blocking notifications from NAMETS. Turn them on in the phone\u2019s settings, then open the app again.' : 'Your browser is blocking NAMETS notifications. Turn them on in your browser\u2019s site settings, then reload this page.'}</p>
       ) : (
         <button type="button" className="btn btn-primary btn-sm" onClick={enable}>
-          Allow browser notifications
+          Allow notifications
         </button>
       )}
     </div>
@@ -344,6 +345,18 @@ export default function Settings() {
             </div>
 
             <PasswordCard />
+
+            <h3 className="card-title mt-lg">Delete my account</h3>
+            <p className="card-desc">
+              ICT checks that the request came from you, then removes your account and personal details.
+              Published results stay without your name where the association must keep them.
+            </p>
+            <div className="settings-actions">
+              <Link className="btn btn-secondary btn-sm"
+                    to={`/support?${new URLSearchParams({ about: 'delete', category: 'account_access', email: user?.email || '', name: data?.profile.full_name || '', identifier: data?.profile.matric_number || '' })}`}>
+                Ask for deletion
+              </Link>
+            </div>
 
             <h3 className="card-title mt-lg">Dashboard sections</h3>
             <p className="card-desc">Turn off anything you don't want to see on your dashboard.</p>

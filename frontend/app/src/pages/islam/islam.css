@@ -280,7 +280,7 @@ body.fullscreen-mode .quran-main {
   --is-gold-bright: #c8a951;
   --is-ink: #14231c;
   --is-muted: #5b6b62;
-  --is-faint: #8a9790;
+  --is-faint: #5f6d66;
   --is-paper: #f5f7f4;
   --is-surface: #ffffff;
   --is-surface-2: #f1f5f1;
@@ -301,7 +301,7 @@ html[data-theme="dark"] .quran-layout.islam-fade {
   --is-gold-bright: #e6cf90;
   --is-ink: #e9f0ea;
   --is-muted: #a9b8af;
-  --is-faint: #7f9087;
+  --is-faint: #94a59c;
   --is-paper: #0b1511;
   --is-surface: #10201a;
   --is-surface-2: #162922;

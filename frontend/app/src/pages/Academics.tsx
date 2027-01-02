@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/files'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, apiHome, Course } from '../lib/api'
@@ -217,7 +218,7 @@ export default function Academics() {
             <h3 className="card-title">Tutorials</h3>
             <p className="card-desc">Peer‑led academic support for university courses. Get help with challenging subjects, study in groups, and excel in your exams.</p>
             <div className="stats">
-              <span>{coursesLoading ? '… courses' : `${tutorials.length} courses`}</span>
+              {!coursesLoading && <span>{tutorials.length} course{tutorials.length === 1 ? '' : 's'}</span>}
               <span>{sessions.length} upcoming sessions</span>
             </div>
             <div className="card-actions">
@@ -230,7 +231,7 @@ export default function Academics() {
             <h3 className="card-title">Islamiyya</h3>
             <p className="card-desc">Deepen your understanding of Islam through structured classes on Quran, Hadith, Fiqh, and Seerah. Open to all levels.</p>
             <div className="stats">
-              <span>{coursesLoading ? '… courses' : `${islamiyya.length} courses`}</span>
+              {!coursesLoading && <span>{islamiyya.length} course{islamiyya.length === 1 ? '' : 's'}</span>}
             </div>
             <div className="card-actions">
               <Link to="/academics/islamiyya" className="btn btn-primary btn-sm">Explore Islamiyya →</Link>
@@ -325,9 +326,9 @@ export default function Academics() {
               <tbody>
                 {sessions.map((s) => (
                   <tr key={s.id}>
-                    <td><strong>{s.date}</strong></td>
+                    <td><strong>{formatDate(s.date)}</strong></td>
                     <td>{s.course}</td>
-                    <td className="session-time">{s.start_time}</td>
+                    <td className="session-time">{s.start_time?.slice(0, 5)}</td>
                     <td className="session-location">{s.location || 'TBA'}</td>
                   </tr>
                 ))}

@@ -16,7 +16,6 @@ const TABS: { to: string; label: string; icon: string }[] = [
   { to: '/islam/tajweed', label: 'Tajweed', icon: 'mic' },
   { to: '/islam/hadith', label: 'Hadith', icon: 'scroll' },
   { to: '/islam/prophets', label: 'Prophets', icon: 'users' },
-  { to: '/islam/sirah', label: 'Sirah', icon: 'route' },
   { to: '/islam/duas', label: 'Duas', icon: 'hands' },
   { to: '/islam/miracles', label: 'Miracles', icon: 'sparkle' },
   { to: '/islam/sources', label: 'Sources', icon: 'info' },
@@ -133,8 +132,8 @@ export default function IslamShell() {
           <div className="islam-masthead-copy">
             <h1>Knowledge, with its source</h1>
             <p>
-              Quran, hadith, sirah and structured study — every claim traceable,
-              every module editable, every certificate earned.
+              Quran, hadith, the prophets and structured lessons,
+              each with the source it comes from.
             </p>
           </div>
           <div className="islam-masthead-arabic" aria-hidden="true" dir="rtl">

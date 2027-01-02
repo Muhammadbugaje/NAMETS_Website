@@ -3,12 +3,14 @@
     /Applications/Blender.app/Contents/MacOS/Blender -b -P build.py -- [scene ids]
 
 Writes public/world/<id>.glb and src/pages/islam/world/places.ts.
+Run several at once with --part, then once more with the id `none` to write places.ts.
 Add --preview <folder> to also render a quick picture of each scene, or run
 show('musa-sea') in Blender's Python console to open one for editing.
 """
 import importlib
 import hashlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -17,9 +19,11 @@ HERE = Path(__file__).resolve().parent if '__file__' in globals() else Path(HERE
 sys.path.insert(0, str(HERE))
 import bpy  # noqa: E402
 import kit  # noqa: E402
+import models  # noqa: E402
 import places  # noqa: E402
 
 importlib.reload(kit)
+importlib.reload(models)
 importlib.reload(places)
 APP = HERE.parents[1]
 OUT = APP / 'public/world'
@@ -59,7 +63,8 @@ def preview(p, s, folder):
 
 
 def main(args):
-    folder = None
+    folder, part = None, '--part' in args
+    args = [a for a in args if a != '--part']
     if '--preview' in args:
         i = args.index('--preview')
         folder = args[i + 1]
@@ -67,6 +72,9 @@ def main(args):
     OUT.mkdir(parents=True, exist_ok=True)
     table = []
     state = json.loads((HERE / 'spots.json').read_text()) if (HERE / 'spots.json').exists() else {'rays': {}}
+    for extra in sorted(HERE.glob('spots-*.json')) if not part else ():
+        more = json.loads(extra.read_text())
+        state['rays'].update(more.pop('rays')); state.update(more); extra.unlink()
     for p in places.PLACES:
         table.append({k: v for k, v in p.items() if k != 'build'})
         if args and p['id'] not in args:
@@ -83,6 +91,10 @@ def main(args):
         if folder:
             preview(p, s, folder)
         print(f"{p['id']:22} {tris:6} triangles {size // 1024:4} KB {time.time() - t:5.1f}s", flush=True)
+    if part:        # several Blenders at once: the last run, without --part, gathers what they found
+        keep = {k: v for k, v in state.items() if k != 'rays' and hasattr(s, 'leaves')}
+        (HERE / f'spots-{os.getpid()}.json').write_text(json.dumps({**keep, 'rays': {k: state['rays'][k] for k in args if k in state['rays']}}))
+        return
     (HERE / 'spots.json').write_text(json.dumps(state))
     for p in table:
         p['id'] = p['id'].lstrip('-')

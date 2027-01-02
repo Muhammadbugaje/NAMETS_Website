@@ -204,10 +204,10 @@ const PILLARS = [
   },
   {
     icon: 'route',
-    title: 'The Sirah record',
+    title: 'His life, on record',
     text: 'The Prophet’s ﷺ life, character and the signs witnessed by his companions were recorded with an isnad (chain of transmission) that historians can inspect.',
-    href: '/islam/sirah',
-    cta: 'Follow the Sirah',
+    href: '/islam/prophets/muhammad',
+    cta: 'Read his story',
   },
   {
     icon: 'sparkle',

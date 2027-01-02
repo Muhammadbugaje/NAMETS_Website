@@ -764,7 +764,7 @@ function UnitStudio({
                 <div key={qi} className="exco-question">
                   <div className="exco-block-head">
                     <span className="exco-block-order">Q{qi + 1}</span>
-                    <input value={q.text} placeholder="Question"
+                    <input value={q.text} placeholder="Question" aria-label="Question"
                            onChange={(e) => patchQuestion(qi, { text: e.target.value })} />
                     <button type="button" className="exco-icon-btn danger" aria-label="Remove question"
                             onClick={() => setQuiz({ ...quiz, questions: quiz.questions.filter((_, i) => i !== qi) })}>×</button>
@@ -789,7 +789,7 @@ function UnitStudio({
                     </label>
                   ))}
                   <div className="exco-question-foot">
-                    <input value={q.explanation} placeholder="Explanation shown after marking"
+                    <input value={q.explanation} placeholder="Explanation shown after marking" aria-label="Explanation shown after marking"
                            onChange={(e) => patchQuestion(qi, { explanation: e.target.value })} />
                     <button type="button" className="exco-btn ghost small"
                             onClick={() => patchQuestion(qi, { options: [...q.options, ''] })}>
@@ -887,7 +887,7 @@ function BlockFields({
     )
   }
   return (
-    <textarea rows={3} value={text} placeholder="Timeline payload (JSON)"
+    <textarea rows={3} value={text} placeholder="Timeline payload (JSON)" aria-label="Timeline payload (JSON)"
               onChange={(e) => {
                 try {
                   onChange({ payload: JSON.parse(e.target.value) })

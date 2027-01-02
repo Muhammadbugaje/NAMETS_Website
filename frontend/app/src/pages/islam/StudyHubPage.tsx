@@ -534,7 +534,6 @@ Every claim is labelled Qur'an, hadith or tradition.`
             ['/islam/quran', 'book-open', 'Qur’an', '114 surahs, recitation and tafsir', 'quran', 'القرآن'],
             ['/islam/hadith', 'scroll', 'Hadith', 'Collections, chain and matn', 'hadith', 'الحديث'],
             ['/islam/prophets', 'users', '25 Prophets', 'Full narrated stories', 'prophets', 'الأنبياء'],
-            ['/islam/sirah', 'route', 'Seerah', 'The life of the Prophet ﷺ', 'sirah', 'السيرة'],
             ['/islam/miracles', 'sparkle', 'Miracles', 'Signs of the Qur’an & Islam', 'miracles', 'المعجزات'],
           ] as const).map(([to, icon, name, note, cls, ar]) => (
             <Link key={to} to={to} className={`sh-library-card sh-library-${cls}`} data-ar={ar}>

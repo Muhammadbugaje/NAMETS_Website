@@ -31,6 +31,7 @@ class AppSite {
   final Answers answers;
 
   HttpServer? _server;
+  int _port = 0;
   final _web = HttpClient()
     ..connectionTimeout = const Duration(seconds: 12)
     ..idleTimeout = const Duration(seconds: 30)
@@ -43,10 +44,14 @@ class AppSite {
   /// Space the phone keeps for its clock and its buttons, in page pixels.
   double top = 0, bottom = 0;
 
+  /// Whether the phone lets us show notices: granted, denied or default. Null when this build has none.
+  String? news;
+
   String get root => 'http://127.0.0.1:${_server!.port}';
 
   Future<String> open({int port = 47615}) async {
     if (_server != null) return root;
+    _port = port;
     for (final d in const ['api', 'static', 'img', 'audio', 'docs']) {
       await Directory('${folder.path}/$d').create(recursive: true);
     }
@@ -55,12 +60,34 @@ class AppSite {
     _files = await _json('assets/pack/files.json') ?? const {};
     await _pickVersion();
     // The same number each time keeps what the page remembered.
-    final s = _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port).onError((_, _) => HttpServer.bind(InternetAddress.loopbackIPv4, 0));
-    s.autoCompress = false;
-    s.listen((r) => _answer(r).catchError((_) {}));
+    _serve(await HttpServer.bind(InternetAddress.loopbackIPv4, port).onError((_, _) => HttpServer.bind(InternetAddress.loopbackIPv4, 0)));
     unawaited(_tidy());
     return root;
   }
+
+  void _serve(HttpServer s) {
+    _server = s;
+    _port = s.port;
+    s.autoCompress = false;
+    s.listen((r) => _answer(r).catchError((_) {}), onError: (_) {});
+  }
+
+  /// An iPhone takes the door away from an app that sleeps for long. When the app is
+  /// opened again, knock, and if nobody answers open the same door afresh.
+  Future<void> wake() async {
+    final old = _server;
+    if (old == null) return;
+    try {
+      final s = await Socket.connect(InternetAddress.loopbackIPv4, _port, timeout: const Duration(seconds: 2));
+      s.destroy();
+    } catch (_) {
+      await old.close(force: true).catchError((_) {});
+      _serve(await HttpServer.bind(InternetAddress.loopbackIPv4, _port));
+    }
+  }
+
+  /// For the tests: the door is taken away while the app still believes it is open.
+  Future<void> loseDoor() async => _server?.close(force: true);
 
   Future<void> close() async {
     await _server?.close(force: true);
@@ -156,7 +183,7 @@ class AppSite {
         page = page.replaceAll('${e.key}', '/static/spa/page/${e.value}');
       }
     }
-    final info = jsonEncode({'version': version, 'site': home, 'local': local});
+    final info = jsonEncode({'version': version, 'site': home, 'local': local, 'news': ?news});
     final head =
         '<script>window.NAMETS_APP=$info;document.documentElement.classList.add("is-app");'
         'try{localStorage.setItem("namets:tuck-hint","1")}catch(e){}</script>'

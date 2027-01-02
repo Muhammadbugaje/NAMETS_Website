@@ -4,6 +4,9 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 User = get_user_model()
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+from . import push
 from .models import Notification, ActivityLog
 
 
@@ -45,6 +48,8 @@ def connect_signals():
         notify_group("Communications Team", Notification.Type.ANNOUNCEMENT,
             f"New announcement: {instance.title}", f"Category: {getattr(instance,'category','General')}", link)
         log_action("created", "Announcement", instance.title, link)
+        if instance.is_active and not instance.is_scheduled and not instance.is_expired():
+            push.send_soon("announcements", instance.title, "New announcement from NAMETS", f"/app/announcements/{instance.slug}")
 
     # ── Events ─────────────────────────────────────────────────
     @receiver(post_save, sender=Event, weak=False)
@@ -56,6 +61,9 @@ def connect_signals():
         notify_group("Events Team", Notification.Type.EVENT,
             f"New event: {instance.title}", f"Scheduled: {getattr(instance,'date','TBD')}", link)
         log_action("created", "Event", instance.title, link)
+        if instance.is_active and instance.end_datetime and instance.end_datetime > timezone.now():
+            when = date_format(timezone.localtime(instance.start_datetime), "D j M, g:i A")
+            push.send_soon("events", instance.title, f"{when}, {instance.location}", f"/app/events/{instance.slug}")
 
     # ── Membership Applications ────────────────────────────────
     @receiver(post_save, sender=MembershipApplication, weak=False)

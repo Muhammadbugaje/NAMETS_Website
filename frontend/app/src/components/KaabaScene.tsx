@@ -273,7 +273,9 @@ export default function KaabaScene({
       const floorGeo = track(new THREE.CircleGeometry(40, 96))
       const floorMat = track(new THREE.MeshLambertMaterial({
         map: floorTexture,
-        color: 0xbfb3a0,
+        color: 0xd2c8b6,
+        transparent: true,
+        opacity: 0.84,
       }))
       const floor = new THREE.Mesh(floorGeo, floorMat)
       floor.rotation.x = -Math.PI / 2
@@ -591,7 +593,9 @@ export default function KaabaScene({
       }
       const makeKiswahTexture = (face: 'front' | 'back' | 'right' | 'left') => {
         const S = 512
-        const { c, ctx } = makeCanvas(S, S)
+        const sharp = compact ? 1.5 : 2
+        const { c, ctx } = makeCanvas(S * sharp, S * sharp)
+        ctx.scale(sharp, sharp)
         // Black silk cloth with vertical folds
         const base = ctx.createLinearGradient(0, 0, S, 0)
         base.addColorStop(0, '#070808')
@@ -617,8 +621,8 @@ export default function KaabaScene({
           ctx.fillRect(Math.random() * S, Math.random() * S, 1.4, 1.4)
         }
         // Gold hizam (belte) band around upper third
-        const bandY = 118
-        const bandH = 64
+        const bandY = 132
+        const bandH = 46
         const goldBand = ctx.createLinearGradient(0, bandY, 0, bandY + bandH)
         goldBand.addColorStop(0, '#8f6d26')
         goldBand.addColorStop(0.16, '#e7ca7e')
@@ -641,27 +645,14 @@ export default function KaabaScene({
           ctx.lineTo(x, bandY + bandH - 6)
           ctx.stroke()
         }
-        // medallions + Arabic calligraphy on the band
-        const bandTexts = ['لا إله إلا الله', 'محمد رسول الله', 'الله', 'محمد']
-        const segments = 4
-        for (let s = 0; s < segments; s++) {
-          const cx = (s + 0.5) * (S / segments)
-          drawCalligraphy(ctx, bandTexts[s % bandTexts.length], cx, bandY + bandH / 2 + 1, 27, '#2b1d05', false)
-          // rosette separators
-          ctx.fillStyle = '#3a2908'
-          ctx.beginPath()
-          ctx.arc(s * (S / segments) + 6, bandY + bandH / 2, 5, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.strokeStyle = 'rgba(255,240,190,.78)'
-          ctx.lineWidth = 1.5
-          ctx.beginPath()
-          ctx.arc(s * (S / segments) + 6, bandY + bandH / 2, 8, 0, Math.PI * 2)
-          ctx.stroke()
-        }
+        // The testimony of faith, whole on every wall and read from the right.
+        drawCalligraphy(ctx, 'لا إله إلا الله', S * 0.74, bandY + bandH / 2 + 1, 36, '#2b1d05', false)
+        drawCalligraphy(ctx, 'محمد رسول الله', S * 0.26, bandY + bandH / 2 + 1, 36, '#2b1d05', false)
         // corner vertical gold chains
         for (const cx of [20, S - 20]) {
           ctx.fillStyle = 'rgba(198,164,86,.85)'
           for (let y = 34; y < S - 22; y += 34) {
+            if (y > bandY - 12 && y < bandY + bandH + 12) continue // never over the writing
             ctx.beginPath()
             ctx.arc(cx, y, 9, 0, Math.PI * 2)
             ctx.fill()
@@ -672,89 +663,26 @@ export default function KaabaScene({
             ctx.fillStyle = 'rgba(198,164,86,.85)'
           }
         }
-        // Lower gold calligraphy panels (except door area on front)
-        if (face === 'front') {
-          // Bab al-Kaaba (golden door) on the right side
-          const dx = 300
-          const dy = 196
-          const dw = 142
-          const dh = 258
-          ctx.save()
-          ctx.shadowColor = 'rgba(255,224,150,.55)'
-          ctx.shadowBlur = 12
-          const doorGrad = ctx.createLinearGradient(dx, dy, dx + dw, dy + dh)
-          doorGrad.addColorStop(0, '#f9e6a8')
-          doorGrad.addColorStop(0.28, '#d1ac55')
-          doorGrad.addColorStop(0.55, '#a27a2c')
-          doorGrad.addColorStop(0.78, '#e3c273')
-          doorGrad.addColorStop(1, '#7f5d1e')
-          ctx.fillStyle = doorGrad
-          ctx.beginPath()
-          ctx.moveTo(dx + 18, dy)
-          ctx.lineTo(dx + dw - 18, dy)
-          ctx.quadraticCurveTo(dx + dw, dy + 12, dx + dw, dy + 34)
-          ctx.lineTo(dx + dw, dy + dh)
-          ctx.lineTo(dx, dy + dh)
-          ctx.lineTo(dx, dy + 34)
-          ctx.quadraticCurveTo(dx, dy + 12, dx + 18, dy)
-          ctx.closePath()
-          ctx.fill()
-          ctx.restore()
-          ctx.strokeStyle = 'rgba(255,246,208,.85)'
-          ctx.lineWidth = 4
-          ctx.stroke()
-          // door panels: geometric lattice + calligraphy
-          for (let r = 0; r < 5; r++) {
-            const py = dy + 22 + r * 44
-            ctx.strokeStyle = 'rgba(70,48,10,.65)'
-            ctx.lineWidth = 2.4
-            ctx.strokeRect(dx + 14, py, dw - 28, 34)
-            ctx.strokeStyle = 'rgba(255,241,190,.55)'
-            ctx.lineWidth = 1.2
-            ctx.strokeRect(dx + 20, py + 5, dw - 40, 24)
-            if (r === 0) drawCalligraphy(ctx, 'بسم الله', dx + dw / 2, py + 18, 20, '#462f08', false)
-            if (r === 1) drawCalligraphy(ctx, 'الله', dx + dw / 2, py + 18, 22, '#462f08', false)
-          }
-          // door ring
-          ctx.fillStyle = '#4a3209'
-          ctx.beginPath()
-          ctx.arc(dx + 26, dy + 176, 10, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.strokeStyle = '#f4de9e'
-          ctx.lineWidth = 2
-          ctx.stroke()
-          // Left silver/gold panel text block
-          drawCalligraphy(ctx, 'الله', 152, 250, 48, '#e9cc82')
-          drawCalligraphy(ctx, 'محمد', 152, 318, 40, '#d8b96d')
-          ctx.strokeStyle = 'rgba(214,182,102,.55)'
-          ctx.lineWidth = 1.4
-          ctx.strokeRect(86, 212, 132, 136)
-        } else {
+        // Embroidered medallions under the belt. The door wall keeps them clear of the door.
+        {
           const labels = face === 'back' ? ['سبحان الله', 'الحمد لله'] : ['الله', 'محمد']
           // decorative gold medallions
           for (let i = 0; i < 2; i++) {
-            const cx = 150 + i * 200
-            const cy = 292
+            const cx = face === 'front' ? 338 + i * 96 : 150 + i * 212
+            const cy = face === 'front' ? 246 : 250
+            const size = face === 'front' ? 0.72 : 0.86
             ctx.save()
             ctx.strokeStyle = 'rgba(214,182,102,.8)'
             ctx.lineWidth = 3
             ctx.beginPath()
-            ctx.arc(cx, cy, 54, 0, Math.PI * 2)
+            ctx.arc(cx, cy, 54 * size, 0, Math.PI * 2)
             ctx.stroke()
             ctx.lineWidth = 1.2
             ctx.beginPath()
-            ctx.arc(cx, cy, 43, 0, Math.PI * 2)
+            ctx.arc(cx, cy, 43 * size, 0, Math.PI * 2)
             ctx.stroke()
-            drawCalligraphy(ctx, labels[i], cx, cy + 2, 30, '#e2c279')
+            drawCalligraphy(ctx, labels[i], cx, cy + 2, 27 * size, '#e2c279')
             ctx.restore()
-          }
-          // vertical small motifs
-          for (let i = 0; i < 3; i++) {
-            const my = 236 + i * 88
-            ctx.fillStyle = 'rgba(206,173,92,.55)'
-            ctx.beginPath()
-            ctx.arc(256, my, 5, 0, Math.PI * 2)
-            ctx.fill()
           }
         }
         // worn cloth / dust at the bottom
@@ -767,101 +695,184 @@ export default function KaabaScene({
       }
 
       const kaabaGroup = new THREE.Group()
-      kaabaGroup.position.y = 0.06
       scene.add(kaabaGroup)
 
-      const baseMat = track(new THREE.MeshLambertMaterial({
-        color: 0xbfb29b, emissive: 0x18120b, emissiveIntensity: 0.5,
-      }))
-      const plinth = new THREE.Mesh(track(new THREE.BoxGeometry(3.82, 0.22, 3.82)), baseMat)
-      plinth.position.y = 0.11
-      kaabaGroup.add(plinth)
-      const plinthTrimMat = track(new THREE.MeshStandardMaterial({
-        color: 0xd4b46a, roughness: 0.3, metalness: 0.85, emissive: 0x3a2808, emissiveIntensity: 0.8,
-      }))
-      const plinthTrim = new THREE.Mesh(track(new THREE.BoxGeometry(3.9, 0.045, 3.9)), plinthTrimMat)
-      plinthTrim.position.y = 0.235
-      kaabaGroup.add(plinthTrim)
+      // In the proportions of the real one: about 11 by 13 metres, and 13 high.
+      const KX = 3.12
+      const KZ = 2.72
+      const KH = 3.2
+      const FOOT = 0.3
+      const marble = track(new THREE.MeshStandardMaterial({ color: 0xe9e2d4, roughness: 0.32, metalness: 0.04 }))
 
-      const K = 3.12
-      const KH = 3.62
+      // The sloping marble foot of the walls, with the gold rings that hold the cloth.
+      const foot = new THREE.Mesh(track(new THREE.CylinderGeometry(Math.SQRT1_2, Math.SQRT1_2 * 1.13, FOOT, 4, 1)), marble)
+      foot.rotation.y = Math.PI / 4
+      const footHolder = new THREE.Group()
+      footHolder.add(foot)
+      footHolder.scale.set(KX + 0.1, 1, KZ + 0.1)
+      footHolder.position.y = FOOT / 2
+      kaabaGroup.add(footHolder)
+      const ringGeo = track(new THREE.TorusGeometry(0.035, 0.011, 6, 12))
+      for (let i = 0; i < 10; i++) {
+        for (const side of [-1, 1]) {
+          const a = new THREE.Mesh(ringGeo, goldMat)
+          a.position.set((i / 9 - 0.5) * (KX - 0.3), FOOT + 0.01, side * (KZ / 2 + 0.07))
+          const b = new THREE.Mesh(ringGeo, goldMat)
+          b.position.set(side * (KX / 2 + 0.07), FOOT + 0.01, (i / 9 - 0.5) * (KZ - 0.3))
+          b.rotation.y = Math.PI / 2
+          kaabaGroup.add(a, b)
+        }
+      }
+
+      // The cloth hangs in soft folds that deepen toward its hem.
+      const cloth = track(new THREE.BoxGeometry(KX, KH, KZ, compact ? 44 : 72, 14, compact ? 40 : 64))
+      {
+        const p = cloth.getAttribute('position')
+        const n = cloth.getAttribute('normal')
+        for (let i = 0; i < p.count; i++) {
+          if (Math.abs(n.getY(i)) > 0.5) continue
+          const sideX = Math.abs(n.getX(i)) > 0.5
+          const along = sideX ? p.getZ(i) / KZ : p.getX(i) / KX
+          const low = 0.5 - p.getY(i) / KH
+          const edge = 1 - Math.pow(Math.min(1, Math.abs(along) * 2), 10)
+          const fold = (Math.sin(along * 46 + Math.sin(along * 9) * 2.2 + low * 1.4) * 0.6 + Math.sin(along * 19 + 1.7) * 0.5)
+            * (0.003 + 0.021 * low * low) * edge
+          if (sideX) p.setX(i, p.getX(i) + n.getX(i) * fold)
+          else p.setZ(i, p.getZ(i) + n.getZ(i) * fold)
+        }
+        cloth.computeVertexNormals()
+      }
       const sideMats = (['front', 'back', 'right', 'left'] as const).map((face) => {
         const tex = track(makeKiswahTexture(face))
+        // Gold thread stands proud of the silk and shines like metal; the silk does not.
         return track(new THREE.MeshStandardMaterial({
-          map: tex,
-          roughness: 0.5,
-          metalness: 0.34,
-          emissive: 0xffffff,
-          emissiveMap: tex,
-          emissiveIntensity: 0.13,
+          map: tex, bumpMap: tex, bumpScale: 2.2, metalnessMap: tex, metalness: 0.8, roughness: 0.46,
+          emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: dawn ? 0.12 : 0.2,
         }))
       })
-      const topMat = track(new THREE.MeshStandardMaterial({
-        color: 0x121314, roughness: 0.7, metalness: 0.2,
-      }))
-      const bottomMat = topMat
+      const rimMat = track(new THREE.MeshStandardMaterial({ color: 0x101112, roughness: 0.7 }))
       // BoxGeometry material order: +x, -x, +y, -y, +z, -z
-      const cube = new THREE.Mesh(
-        track(new THREE.BoxGeometry(K, KH, K)),
-        [sideMats[2], sideMats[3], topMat, bottomMat, sideMats[0], sideMats[1]],
-      )
-      cube.position.y = 0.26 + KH / 2
+      const cube = new THREE.Mesh(cloth, [sideMats[2], sideMats[3], marble, rimMat, sideMats[0], sideMats[1]])
+      cube.position.y = FOOT + KH / 2
       kaabaGroup.add(cube)
+      // The roof is white marble behind a low wall.
+      for (const [w, d, x, z] of [[KX, 0.1, 0, KZ / 2 - 0.05], [KX, 0.1, 0, -KZ / 2 + 0.05], [0.1, KZ, KX / 2 - 0.05, 0], [0.1, KZ, -KX / 2 + 0.05, 0]]) {
+        const wall = new THREE.Mesh(track(new THREE.BoxGeometry(w, 0.16, d)), rimMat)
+        wall.position.set(x, FOOT + KH + 0.07, z)
+        kaabaGroup.add(wall)
+      }
 
-      // Subtle 3D gold belt + corner trims to give real depth at grazing angles.
-      const belt = new THREE.Mesh(
-        track(new THREE.BoxGeometry(K + 0.035, 0.42, K + 0.035)),
-        track(new THREE.MeshStandardMaterial({
-          color: 0xc9a34d, metalness: 0.92, roughness: 0.28,
-          emissive: 0x5e4210, emissiveIntensity: 0.55, transparent: true, opacity: 0.92,
-        })),
-      )
-      belt.position.y = 0.26 + KH * 0.79
-      kaabaGroup.add(belt)
-      // open-top fake belt: keep the top face from looking like a solid gold cap by covering it with dark cloth
-      const beltTop = new THREE.Mesh(
-        track(new THREE.BoxGeometry(K + 0.04, 0.02, K + 0.04)),
-        topMat,
-      )
-      beltTop.position.y = 0.26 + KH - 0.2
-      kaabaGroup.add(beltTop)
-
-      // Mizab (golden rain spout) on the roof.
-      const mizab = new THREE.Mesh(track(new THREE.BoxGeometry(0.5, 0.07, 0.22)), goldMat)
-      mizab.position.set(0, 0.26 + KH + 0.05, K / 2 + 0.1)
-      mizab.rotation.x = -0.28
+      // The golden rain spout, over the Hijr.
+      const mizab = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.06, 0.12)), goldMat)
+      mizab.position.set(KX / 2 + 0.18, FOOT + KH + 0.03, 0)
+      mizab.rotation.z = -0.16
       kaabaGroup.add(mizab)
 
-      // Door 3D gold frame (front = +Z)
-      const doorFrame = new THREE.Mesh(
-        track(new THREE.BoxGeometry(1.0, 1.72, 0.045)),
-        track(new THREE.MeshStandardMaterial({
-          color: 0xd9b65f, metalness: 0.92, roughness: 0.26,
-          emissive: 0x7a5716, emissiveIntensity: 0.65,
-        })),
-      )
-      doorFrame.position.set(0.43, 0.26 + 1.16, K / 2 + 0.024)
-      kaabaGroup.add(doorFrame)
-      const doorInset = new THREE.Mesh(
-        track(new THREE.BoxGeometry(0.8, 1.5, 0.02)),
-        track(new THREE.MeshStandardMaterial({
-          map: sideMats[0].map, color: 0xf0d48a, metalness: 0.78, roughness: 0.34,
-          emissive: 0x51380c, emissiveIntensity: 0.5,
-        })),
-      )
-      doorInset.position.set(0.43, 0.26 + 1.14, K / 2 + 0.05)
-      kaabaGroup.add(doorInset)
+      // The low curved wall of the Hijr, on the side of the spout.
+      const hijr = new THREE.Mesh(track(new THREE.LatheGeometry(
+        [[1.16, 0], [1.16, 0.3], [1.19, 0.34], [1.45, 0.34], [1.48, 0.3], [1.48, 0]].map(([x, y]) => new THREE.Vector2(x, y)),
+        40, 0, Math.PI)), marble)
+      hijr.position.set(KX / 2 + 0.5, 0, 0)
+      kaabaGroup.add(hijr)
 
-      // Hajar al-Aswad (black stone) in a gold frame at the front-east corner.
-      const stoneRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.045, 8, 22)), goldMat)
-      stoneRing.position.set(-K / 2 + 0.44, 0.26 + 1.32, K / 2 + 0.03)
-      kaabaGroup.add(stoneRing)
-      const stone = new THREE.Mesh(
-        track(new THREE.CircleGeometry(0.105, 18)),
-        track(new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.45, metalness: 0.3 })),
-      )
-      stone.position.set(-K / 2 + 0.44, 0.26 + 1.32, K / 2 + 0.042)
-      kaabaGroup.add(stone)
+      // The door stands above the height of a person, close to the Black Stone.
+      const DOOR_X = -0.52
+      const DOOR_Y = FOOT + 0.42
+      const doorTexture = (() => {
+        const { c, ctx } = makeCanvas(256, 416)
+        const g = ctx.createLinearGradient(0, 0, 256, 416)
+        for (const [at, col] of [[0, '#f9e6a8'], [0.3, '#d1ac55'], [0.55, '#a97f2e'], [0.78, '#e3c273'], [1, '#85621f']] as [number, string][]) g.addColorStop(at, col)
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, 256, 416)
+        ctx.strokeStyle = 'rgba(70,48,10,.8)'
+        ctx.lineWidth = 4
+        ctx.strokeRect(8, 8, 240, 400)
+        ctx.beginPath(); ctx.moveTo(128, 78); ctx.lineTo(128, 408); ctx.stroke()
+        drawCalligraphy(ctx, 'بسم الله', 128, 44, 38, '#462f08', false)
+        for (const x of [20, 138]) {
+          for (let r = 0; r < 4; r++) {
+            const y = 86 + r * 80
+            ctx.strokeStyle = 'rgba(70,48,10,.7)'; ctx.lineWidth = 3
+            ctx.strokeRect(x, y, 98, 68)
+            ctx.strokeStyle = 'rgba(255,241,190,.65)'; ctx.lineWidth = 1.5
+            ctx.strokeRect(x + 7, y + 7, 84, 54)
+            // An eight-pointed star in every panel.
+            ctx.save(); ctx.translate(x + 49, y + 34); ctx.strokeStyle = 'rgba(70,48,10,.75)'; ctx.lineWidth = 2
+            for (let k = 0; k < 2; k++) { ctx.strokeRect(-14, -14, 28, 28); ctx.rotate(Math.PI / 4) }
+            ctx.restore()
+          }
+        }
+        ctx.fillStyle = '#4a3209'
+        for (const x of [114, 142]) { ctx.beginPath(); ctx.arc(x, 246, 8, 0, Math.PI * 2); ctx.fill() }
+        return canvasTexture(c)
+      })()
+      const frame3 = new THREE.Mesh(track(new THREE.BoxGeometry(0.62, 0.94, 0.07)), goldMat)
+      frame3.position.set(DOOR_X, DOOR_Y + 0.47, KZ / 2 + 0.02)
+      const leafTex = track(doorTexture)
+      const leaf = new THREE.Mesh(track(new THREE.PlaneGeometry(0.52, 0.84)), track(new THREE.MeshStandardMaterial({
+        map: leafTex, bumpMap: leafTex, bumpScale: 1.6, metalness: 0.55, roughness: 0.34, emissive: 0xffffff, emissiveMap: leafTex, emissiveIntensity: 0.16,
+      })))
+      leaf.position.set(DOOR_X, DOOR_Y + 0.47, KZ / 2 + 0.058)
+      kaabaGroup.add(frame3, leaf)
+
+      // The Black Stone, in its silver collar at the corner left of the door.
+      const silver = track(new THREE.MeshStandardMaterial({ color: 0xd9dde2, roughness: 0.25, metalness: 0.9, emissive: 0x39414a, emissiveIntensity: 0.6 }))
+      const corner = new THREE.Group()
+      corner.position.set(-KX / 2 - 0.005, FOOT + 0.3, KZ / 2 + 0.005)
+      corner.rotation.y = -Math.PI / 4
+      const collar = new THREE.Mesh(track(new THREE.SphereGeometry(0.13, 20, 14)), silver)
+      collar.scale.set(0.9, 1.15, 0.55)
+      const stone = new THREE.Mesh(track(new THREE.SphereGeometry(0.075, 16, 12)), track(new THREE.MeshStandardMaterial({ color: 0x0a0809, roughness: 0.22, metalness: 0.25 })))
+      stone.scale.set(0.9, 1.1, 0.6)
+      stone.position.z = 0.045
+      corner.add(collar, stone)
+      kaabaGroup.add(corner)
+
+      // The Station of Ibrahim: a small case of gold and glass before the door.
+      const maqam = new THREE.Group()
+      maqam.position.set(DOOR_X + 0.25, 0, KZ / 2 + 1.55)
+      const maqamBase = new THREE.Mesh(track(new THREE.CylinderGeometry(0.17, 0.2, 0.16, 8)), marble)
+      maqamBase.position.y = 0.08
+      const maqamGlass = new THREE.Mesh(track(new THREE.CylinderGeometry(0.12, 0.12, 0.36, 8)), track(new THREE.MeshStandardMaterial({
+        color: 0xffe9b8, roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.5, emissive: 0xffc860, emissiveIntensity: 0.5,
+      })))
+      maqamGlass.position.y = 0.34
+      const maqamDome = new THREE.Mesh(track(new THREE.SphereGeometry(0.145, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2)), goldMat)
+      maqamDome.position.y = 0.52
+      const maqamTip = new THREE.Mesh(track(new THREE.ConeGeometry(0.02, 0.12, 6)), goldMat)
+      maqamTip.position.y = 0.71
+      maqam.add(maqamBase, maqamGlass, maqamDome, maqamTip)
+      for (let k = 0; k < 8; k++) {
+        const bar = new THREE.Mesh(track(new THREE.CylinderGeometry(0.008, 0.008, 0.36, 4)), goldMat)
+        bar.position.set(Math.cos((k / 8) * Math.PI * 2) * 0.125, 0.34, Math.sin((k / 8) * Math.PI * 2) * 0.125)
+        maqam.add(bar)
+      }
+      kaabaGroup.add(maqam)
+
+      // Polished marble gives the building back: the same model upside down, seen through the floor.
+      const mirrored = kaabaGroup.clone()
+      mirrored.scale.y = -1
+      mirrored.position.y = -0.03
+      scene.add(mirrored)
+      const under = new THREE.Mesh(floorGeo, track(new THREE.MeshBasicMaterial({ color: dawn ? 0x9a7f6a : 0x3b352c })))
+      under.rotation.x = -Math.PI / 2
+      under.position.y = -4.2
+      scene.add(under)
+      // And it stands in its own shade.
+      const shade = new THREE.Mesh(track(new THREE.PlaneGeometry(KX * 2, KZ * 2)), track(new THREE.MeshBasicMaterial({
+        transparent: true, depthWrite: false, opacity: 0.72,
+        map: (() => {
+          const { c, ctx } = makeCanvas(128, 128)
+          ctx.filter = 'blur(9px)'
+          ctx.fillStyle = '#05070a'
+          ctx.fillRect(30, 30, 68, 68)
+          return canvasTexture(c)
+        })(),
+      })))
+      shade.rotation.x = -Math.PI / 2
+      shade.position.y = 0.004
+      shade.renderOrder = 1
+      scene.add(shade)
 
       // Golden aura behind + beneath the Kaaba.
       const auraMat = track(new THREE.SpriteMaterial({
@@ -1146,7 +1157,10 @@ export default function KaabaScene({
         camera.aspect = width / height
         // Portrait phones get a wider lens instead of a longer walk back.
         const portrait = camera.aspect < 0.8
-        camera.fov = portrait ? 60 : 43
+        camera.fov = portrait ? 60 : 50
+        // On wide screens the name sits under the Kaaba, so the picture moves up to make room.
+        if (portrait) camera.clearViewOffset()
+        else camera.setViewOffset(width, height, 0, height * 0.13, width, height)
         if (dawn) moon.position.set(portrait ? -6 : -20, 6, -60)
         else moon.position.set(portrait ? -10 : 2, portrait ? 24 : 18, portrait ? -50 : -54)
         camera.updateProjectionMatrix()
@@ -1171,10 +1185,8 @@ export default function KaabaScene({
       const speedFactor = Math.max(50, Math.min(200, speed || 100)) / 100
 
       const updateScene = (dt: number, t: number) => {
-        // The Kaaba rises out of the marble, then hovers and turns slowly.
-        const rise = 1 - Math.pow(1 - Math.min(1, t / 2.1), 3)
-        kaabaGroup.position.y = -4.4 * (1 - rise) + rise * (0.34 + Math.sin(t * 0.95) * 0.1)
-        kaabaGroup.rotation.y = -1.5 * (1 - rise) - 0.3 + t * 0.16
+        // The Kaaba stands still. It is the visitor who comes near, and goes around it.
+        const rise = 1 - Math.pow(1 - Math.min(1, t / 2.6), 3)
         // halo + aura pulse
         auraMat.opacity = (0.16 + 0.4 * rise) + Math.sin(t * 1.6) * 0.08
         aura.scale.setScalar(11 + Math.sin(t * 0.9) * 0.4)
@@ -1234,13 +1246,13 @@ export default function KaabaScene({
         state.yawOffset += (state.targetYawOffset - state.yawOffset) * Math.min(1, dt * 6.5)
         state.pitch += (state.targetPitch - state.pitch) * Math.min(1, dt * 5.2)
         // drift the base sway into the drag offset so there is no jump after release
-        const yaw = 0.36 + (activeDrag ? 0 : sway) + state.yawOffset
+        const yaw = -0.62 + 1.0 * (1 - rise) + t * 0.035 + (activeDrag ? 0 : sway) + state.yawOffset
         // On exit the camera glides toward the door as the page opens behind it.
         if (leavingRef.current) leaveAmount = Math.min(1, leaveAmount + dt * 1.5)
-        const dist = cameraDistance() * (1.18 - 0.18 * rise) * (1 - 0.5 * leaveAmount * leaveAmount)
+        const dist = cameraDistance() * (1.14 - 0.24 * rise) * (1 - 0.5 * leaveAmount * leaveAmount)
         camera.position.set(
           Math.sin(yaw) * dist * Math.cos(state.pitch),
-          1.5 + dist * Math.sin(state.pitch),
+          1.5 + 1.6 * (1 - rise) + dist * Math.sin(state.pitch),
           Math.cos(yaw) * dist * Math.cos(state.pitch),
         )
         camera.lookAt(lookTarget)

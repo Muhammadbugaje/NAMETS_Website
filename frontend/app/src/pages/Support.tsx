@@ -56,8 +56,9 @@ export default function Support() {
       ? (params.get('category') as string)
       : 'password_reset',
   )
-  const [subject, setSubject] = useState('')
-  const [details, setDetails] = useState('')
+  const leaving = params.get('about') === 'delete'
+  const [subject, setSubject] = useState(leaving ? 'Delete my account' : '')
+  const [details, setDetails] = useState(leaving ? 'Please delete my NAMETS account and the personal details kept with it.' : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [created, setCreated] = useState<SupportRequestItem | null>(null)

@@ -1,0 +1,103 @@
+# Builds the iPhone app on one of GitHub's Macs. The steps to follow are in mobile/IPHONE.md.
+name: iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Also send it to App Store Connect (needs the paid Apple account and its secrets)
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['mobile/ios/**', 'mobile/lib/**', 'mobile/pubspec.yaml', '.github/workflows/iphone.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone
+  cancel-in-progress: true
+
+env:
+  FLUTTER: 3.38.10
+  # Names of the Firebase project, not secrets. Empty until they are set under Settings, Variables.
+  DEFINES: >-
+    --dart-define=FIREBASE_API_KEY=${{ vars.FIREBASE_IOS_API_KEY }}
+    --dart-define=FIREBASE_PROJECT_ID=${{ vars.FIREBASE_PROJECT_ID }}
+    --dart-define=FIREBASE_SENDER_ID=${{ vars.FIREBASE_SENDER_ID }}
+    --dart-define=FIREBASE_IOS_APP_ID=${{ vars.FIREBASE_IOS_APP_ID }}
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Flutter
+        run: |
+          git clone --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      # Lessons, recitations and pictures are not in git. They are read once from the live site and kept.
+      - name: Content from an earlier build
+        id: pack
+        uses: actions/cache@v4
+        with:
+          path: |
+            mobile/assets/pack
+            mobile/assets/audio
+          key: pack-${{ hashFiles('mobile/tool/pack.py') }}
+
+      - name: Fetch the content
+        if: steps.pack.outputs.cache-hit != 'true'
+        working-directory: mobile
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py" && "$RUNNER_TEMP/py/bin/pip" install --quiet pillow
+          "$RUNNER_TEMP/py/bin/python" tool/pack.py text quran hadith tajweed images files words surahs
+
+      - name: Pack the website
+        working-directory: mobile
+        run: python3 tool/pack.py site
+
+      - name: Build
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign $DEFINES
+          mkdir -p out/Payload && cp -R build/ios/iphoneos/Runner.app out/Payload/
+          cd out && zip -qry NAMETS-unsigned.ipa Payload && ls -lh NAMETS-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NAMETS-iPhone
+          path: mobile/out/NAMETS-unsigned.ipa
+          compression-level: 0
+          retention-days: 30
+
+      - name: Send to App Store Connect
+        if: github.event_name == 'workflow_dispatch' && inputs.store
+        working-directory: mobile/ios
+        env:
+          TEAM: ${{ secrets.APPLE_TEAM_ID }}
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER: ${{ secrets.APPSTORE_ISSUER_ID }}
+          KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+        run: |
+          [ -n "$TEAM" ] && [ -n "$KEY" ] || { echo "::error::The Apple secrets are not set. See mobile/IPHONE.md"; exit 1; }
+          P="$RUNNER_TEMP/key.p8"; trap 'rm -f "$P"' EXIT; (umask 077; printf '%s\n' "$KEY" > "$P")
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$P" -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER")
+          xcodebuild -workspace Runner.xcworkspace -scheme Runner -configuration Release -destination generic/platform=iOS \
+            -archivePath "$RUNNER_TEMP/NAMETS.xcarchive" "${AUTH[@]}" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_ENTITLEMENTS=Runner/Store.entitlements CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>destination</key><string>upload</string>
+          <key>teamID</key><string>$TEAM</string>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/NAMETS.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/out" "${AUTH[@]}"

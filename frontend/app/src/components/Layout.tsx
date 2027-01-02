@@ -303,7 +303,6 @@ const NAV: (NavGroup | NavLink)[] = [
       { label: 'Tajweed course', to: '/islam/tajweed' },
       { label: 'Miracles', to: '/islam/miracles' },
       { label: 'Duas & Dhikr', to: '/islam/duas' },
-      { label: 'Sirah & History', to: '/islam/sirah' },
       { label: 'The Prophets', to: '/islam/prophets' },
       { label: 'Sources & Credits', to: '/islam/sources' },
     ],
@@ -901,7 +900,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
             <Link to="/" className="footer-brand-row" aria-label="NAMETS home">
               <img className="footer-brand-mark" src="/static/images/logo/namets-mark-light.svg" alt="" />
               <span>
-                <h3 className="footer-heading">NAMETS</h3>
+                <h2 className="footer-heading">NAMETS</h2>
                 <small>National Association of Muslim Engineering &amp; Technology Students</small>
               </span>
             </Link>
@@ -914,7 +913,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
             <div className="footer-lang"><LanguageMenu variant="footer" /></div>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">{t('Explore')}</h3>
+            <h2 className="footer-heading">{t('Explore')}</h2>
             <ul>
               <li><Link to="/">{t('Home')}</Link></li>
               <li><Link to="/about">{t('About')}</Link></li>
@@ -927,7 +926,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
             </ul>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">{t('Islam Center')}</h3>
+            <h2 className="footer-heading">{t('Islam Center')}</h2>
             <ul>
               <li><Link to="/islam">{t('Islam Hub')}</Link></li>
               <li><Link to="/islam/quran">Qur’an</Link></li>
@@ -939,7 +938,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
             </ul>
           </div>
           <div className="footer-col">
-            <h3 className="footer-heading">{t('Students')}</h3>
+            <h2 className="footer-heading">{t('Students')}</h2>
             <ul>
               <li><Link to="/academics">{t('Academics')}</Link></li>
               <li><Link to="/academics/tutorials">{t('Tutorials')}</Link></li>
@@ -952,7 +951,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
             </ul>
           </div>
           <div className="footer-col footer-contact-col">
-            <h3 className="footer-heading">{t('Account')}</h3>
+            <h2 className="footer-heading">{t('Account')}</h2>
             <ul>
               <li><Link to="/login">{t('Sign In')}</Link></li>
               <li><Link to="/signup">{t('Register')}</Link></li>
@@ -961,7 +960,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
               <li><Link to="/guide">{t('Student Guide')}</Link></li>
               <li><Link to="/tutorial-videos">Tutorial Videos</Link></li>
             </ul>
-            <h3 className="footer-heading footer-heading--contact">{t('Contact')}</h3>
+            <h2 className="footer-heading footer-heading--contact">{t('Contact')}</h2>
             <p>Faculty of Engineering, Main Campus<br />Ahmadu Bello University, Zaria</p>
             <p>
               <a href="mailto:nametsabu@gmail.com">nametsabu@gmail.com</a><br />

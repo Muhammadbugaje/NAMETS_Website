@@ -35,7 +35,6 @@ function targetFor(pathname: string): { target: string; verb: string } {
   if (pathname.startsWith('/islam/quran')) return { target: 'the Qur’an reader', verb: 'Opening' }
   if (pathname.startsWith('/islam/hadith')) return { target: 'the hadith library', verb: 'Opening' }
   if (pathname.startsWith('/islam/prophets')) return { target: 'the prophets', verb: 'Opening' }
-  if (pathname.startsWith('/islam/sirah')) return { target: 'the sīrah', verb: 'Opening' }
   if (pathname.startsWith('/islam/studyhub')) return { target: 'the Study Hub', verb: 'Preparing' }
   if (pathname.startsWith('/islam')) return { target: 'the Islam Center', verb: 'Opening' }
   if (pathname.startsWith('/dashboard')) return { target: 'your dashboard', verb: 'Preparing' }

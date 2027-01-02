@@ -6,8 +6,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0F3D2E" />
     <link rel="icon" type="image/svg+xml" href="{% static 'images/logo/app-icon.svg' %}" />
-    <link rel="apple-touch-icon" href="{% static 'images/logo/app-icon.svg' %}" />
-    <title>NAMETS App</title>
+    <link rel="apple-touch-icon" href="{% static 'images/logo/app-icon-180.png' %}" />
+    <title>{{ meta.title }}</title>
+    <meta name="description" content="{{ meta.description }}" />
+    {% if meta.listed %}<link rel="canonical" href="{{ public_origin }}{{ meta.path }}" />{% else %}<meta name="robots" content="noindex" />{% endif %}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="NAMETS" />
+    <meta property="og:title" content="{{ meta.title }}" />
+    <meta property="og:description" content="{{ meta.description }}" />
+    <meta property="og:url" content="{{ public_origin }}{{ meta.path }}" />
+    <meta property="og:image" content="{% if meta.image %}{{ meta.image }}{% else %}{{ public_origin }}/static/images/logo/share-card.jpg{% endif %}" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>

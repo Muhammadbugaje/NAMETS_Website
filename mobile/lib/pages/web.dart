@@ -11,7 +11,9 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 
+import '../core/news.dart';
 import '../core/phone.dart';
 import '../core/site.dart';
 import '../main.dart';
@@ -33,12 +35,18 @@ class _WebHomeState extends State<WebHome> with WidgetsBindingObserver {
   Timer? _patience;
   Widget? _film;
   VoidCallback? _filmOver;
+  News? _news;
+  final _ears = <StreamSubscription<dynamic>>[];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _web = WebViewController(onPermissionRequest: _permission)
+    // On an iPhone, sounds start without a second touch and films play inside the page.
+    final kind = WebViewPlatform.instance is WebKitWebViewPlatform
+        ? WebKitWebViewControllerCreationParams(allowsInlineMediaPlayback: true, mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{})
+        : const PlatformWebViewControllerCreationParams();
+    _web = WebViewController.fromPlatformCreationParams(kind, onPermissionRequest: _permission)
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..addJavaScriptChannel('NametsApp', onMessageReceived: (m) => _hear(m.message))
       ..setOnJavaScriptAlertDialog((r) => _ask(r.message, false))
@@ -55,19 +63,31 @@ class _WebHomeState extends State<WebHome> with WidgetsBindingObserver {
         ..setOnShowFileSelector(_pick)
         ..setCustomWidgetCallbacks(onShowCustomWidget: _filmOn, onHideCustomWidget: _filmOff);
     }
+    // There is no back button on an iPhone: a swipe from the edge goes back.
+    if (a is WebKitWebViewController) a.setAllowsBackForwardNavigationGestures(true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _root.isNotEmpty) widget.site.wake().ignore();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _patience?.cancel();
+    for (final e in _ears) {
+      e.cancel();
+    }
     widget.site.close();
     super.dispose();
   }
 
   Future<void> _start() async {
     _edges();
+    _news = await News.start();
+    if (_news != null) widget.site.news = await _news!.allowed().catchError((_) => 'default');
     _root = await widget.site.open();
     await _web.setBackgroundColor(green);
     await _web.loadRequest(Uri.parse('$_root/app/'));
@@ -123,6 +143,13 @@ class _WebHomeState extends State<WebHome> with WidgetsBindingObserver {
         setState(() => _ready = true);
         // Later, when the reader is settled, see whether the website has changed.
         Timer(const Duration(seconds: 20), () => widget.site.renew().ignore());
+        _listen();
+      case 'news-ask':
+        final said = await _news?.ask().catchError((_) => 'default') ?? 'denied';
+        widget.site.news = said;
+        await _run('window.nametsNews&&window.nametsNews(${jsonEncode(said)})');
+      case 'news-follow':
+        await _news?.follow(m['topics'] is List ? m['topics'] as List : const []);
       case 'feel':
         await feel('${m['k']}');
       case 'ink':
@@ -137,6 +164,20 @@ class _WebHomeState extends State<WebHome> with WidgetsBindingObserver {
         if (u == null) return;
         whereTo(u, _root) == Where.ours ? await _web.loadRequest(home(u, _root)) : await _phone(u);
     }
+  }
+
+  void _listen() {
+    final n = _news;
+    if (n == null || _ears.isNotEmpty) return;
+    void open(String path) => _web.loadRequest(Uri.parse('$_root$path')).ignore();
+    _ears
+      ..add(n.touched().listen(open, onError: (_) {}))
+      ..add(
+        n.arriving.listen((a) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(a.title), action: a.path == null ? null : SnackBarAction(label: 'Open', onPressed: () => open(a.path!))));
+        }, onError: (_) {}),
+      );
   }
 
   Future<void> _phone(Uri u) async {

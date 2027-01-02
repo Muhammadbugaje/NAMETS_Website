@@ -87,7 +87,7 @@ export default function Events() {
             </button>
           ))}
         </div>
-        <span className="result-count">{filtered.length} event{filtered.length === 1 ? '' : 's'}</span>
+        <span className="result-count">{data ? `${filtered.length} event${filtered.length === 1 ? '' : 's'}` : 'Loading events…'}</span>
       </div>
 
       {error && <p className="text-danger">{error}</p>}

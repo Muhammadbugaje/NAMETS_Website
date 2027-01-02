@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/files'
 import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import PageHero from '../components/PageHero'
@@ -36,7 +37,7 @@ export function ExamsIndex() {
           <div key={ev.id} className="exam-card">
             <div className="exam-card-top">
               <div className="exam-icon">📝</div>
-              <span className="exam-date-badge">{ev.date}</span>
+              <span className="exam-date-badge">{formatDate(ev.date)}</span>
             </div>
             <div className="exam-title">
               <Link to={`/academics/exams/${ev.id}`}>{ev.title}</Link>
@@ -80,7 +81,7 @@ export function ExamDetail() {
 
   return (<>
     <PageHero badge="📝 Exam Centre" title={data?.title || 'Exam'}
-      subtitle={data ? `${data.course_name} · ${data.date} · ${data.total_marks} marks` : 'Published results for this exam.'} />
+      subtitle={data ? `${data.course_name} · ${formatDate(data.date)} · ${data.total_marks} marks` : 'Published results for this exam.'} />
   <div className="mt-md" style={{ marginBottom: 18 }}>
     <Link to="/academics/exams" className="btn btn-secondary btn-sm">← Back to Exams</Link>
   </div>
@@ -89,7 +90,7 @@ export function ExamDetail() {
     {!data ? <p>Loading…</p> : (<>
       {data.description && <p className="card-desc" style={{ marginBottom: 16 }}>{data.description}</p>}
       <form className="filter-bar" onSubmit={search} style={{ marginBottom: 20 }}>
-        <input type="text" className="search-input" placeholder="Search by student name…"
+        <input type="text" className="search-input" placeholder="Search by student name…" aria-label="Search by student name"
                value={student} onChange={(e) => setStudent(e.target.value)} />
         <button type="submit" className="btn btn-primary btn-sm">Search</button>
         {applied && (

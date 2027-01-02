@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/files'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent as ReactMouseEvent, TouchEvent as ReactTouchEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -849,9 +850,7 @@ export default function Home() {
               <div className="hero-overlay"></div>
               <div className="hero-inner">
                 <div className="hero-content">
-                  {slide.title && (idx === 0
-                    ? <h1 className="hero-title">{slide.title}</h1>
-                    : <h2 className="hero-title">{slide.title}</h2>)}
+                  {slide.title && <h2 className="hero-title">{slide.title}</h2>}
                   {slide.subtitle && <p className="hero-subtitle">{slide.subtitle}</p>}
                   {(slide.primary_text || slide.secondary_text) && (
                     <div className="hero-actions">
@@ -873,6 +872,7 @@ export default function Home() {
               )
             })}
           </div>
+          <h1 className="sr-only">NAMETS, Ahmadu Bello University</h1>
           <div className="hero-dots-wrap">
             <div className="hero-dots">
               {data.hero_slides.map((slide, idx) => (
@@ -1082,7 +1082,7 @@ export default function Home() {
                 <div className="home-session-info">
                   <h3 className="home-card-title">{s.course || s.title}</h3>
                   <div className="home-event-meta">
-                    <span><i className="far fa-calendar" aria-hidden="true" /> {s.date}{s.start_time ? ` · ${s.start_time}` : ''}</span>
+                    <span><i className="far fa-calendar" aria-hidden="true" /> {formatDate(s.date)}{s.start_time ? ` · ${s.start_time.slice(0, 5)}` : ''}</span>
                     {s.location && <span><i className="fas fa-location-dot" aria-hidden="true" /> {s.location}</span>}
                   </div>
                 </div>

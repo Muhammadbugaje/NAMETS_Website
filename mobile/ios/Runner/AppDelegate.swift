@@ -20,7 +20,26 @@ import UIKit
         }
       }
     }
+    if let messenger = registrar(forPlugin: "NametsPhone")?.messenger() {
+      FlutterMethodChannel(name: "namets/phone", binaryMessenger: messenger).setMethodCallHandler { call, result in
+        guard call.method == "feel" else { return result(FlutterMethodNotImplemented) }
+        AppDelegate.feel(call.arguments as? String ?? "")
+        result(nil)
+      }
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  /// The iPhone's own knocks: they follow the phone's settings.
+  private static func feel(_ kind: String) {
+    switch kind {
+    case "tick": UISelectionFeedbackGenerator().selectionChanged()
+    case "light": UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    case "heavy": UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+    case "right", "done": UINotificationFeedbackGenerator().notificationOccurred(.success)
+    case "wrong": UINotificationFeedbackGenerator().notificationOccurred(.error)
+    default: UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
   }
 
   private static func pdf(_ call: FlutterMethodCall) -> Any? {

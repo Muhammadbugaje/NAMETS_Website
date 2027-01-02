@@ -40,4 +40,5 @@ Build the website (`static/spa`) before packing `site`. Never pack exam pages: t
 - The release build is signed with the debug key. Make a real key, keep it out of this repository, and set it in `android/app/build.gradle.kts`.
 - The app id is `org.namets.app`. It cannot change after the first upload.
 - Google Play limits how large the first download may be. The recitations may have to move to a Play asset pack.
-- The iPhone app has not been built or tried yet. That needs Xcode.
+- The iPhone app is built on GitHub and has not been tried on a real iPhone yet: see [IPHONE.md](IPHONE.md).
+- Notifications need a Firebase project: see [NOTIFICATIONS.md](NOTIFICATIONS.md).

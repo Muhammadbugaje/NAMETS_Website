@@ -41,7 +41,6 @@ html.app-deep .app-back { display: grid; place-items: center; width: 40px; heigh
 }
 /* The site turns glass off on phones to keep scrolling light. The app keeps it for these few. */
 html.is-app .app-tabs { -webkit-backdrop-filter: blur(20px) saturate(1.8) !important; backdrop-filter: blur(20px) saturate(1.8) !important; }
-html.is-app body :is(.drawer, .ps-side.open) { -webkit-backdrop-filter: blur(30px) saturate(1.8) !important; backdrop-filter: blur(30px) saturate(1.8) !important; }
 html.is-app body :is(.drawer-overlay.open, .auth-modal-backdrop, .quran-picker-overlay) { -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
 html.is-app .quran-console .qc-collapsed { background: linear-gradient(180deg, rgba(14,44,33,.66), rgba(7,25,19,.8)); -webkit-backdrop-filter: blur(20px) saturate(1.7) !important; backdrop-filter: blur(20px) saturate(1.7) !important; }
 .app-tabs.bends { background: rgba(250,253,251,.48); }

@@ -3,12 +3,17 @@
  * inside the phone and sets `window.NAMETS_APP`; this file is how the two talk.
  * On the website every function here does nothing.
  */
-interface AppInfo { version: string; site: string; local: boolean }
+interface AppInfo {
+  version: string; site: string; local: boolean
+  /** Whether the phone lets the app show notices. Missing when this build has none. */
+  news?: NotificationPermission
+}
 declare global {
   interface Window {
     NAMETS_APP?: AppInfo
     NametsApp?: { postMessage: (m: string) => void }
     nametsBack?: () => boolean
+    nametsNews?: (said: NotificationPermission) => void
   }
 }
 
@@ -18,6 +23,14 @@ export const isApp = app !== null
 export function tellApp(t: string, more: Record<string, unknown> = {}) {
   if (!isApp) return
   try { window.NametsApp?.postMessage(JSON.stringify({ t, ...more })) } catch { /* an older app */ }
+}
+
+/** Asks the phone to allow notices. */
+export function askForNews(): Promise<NotificationPermission> {
+  return new Promise((ok) => {
+    window.nametsNews = (said) => { if (app) app.news = said; ok(said) }
+    tellApp('news-ask')
+  })
 }
 
 export type Feel = 'tick' | 'light' | 'medium' | 'heavy' | 'right' | 'wrong' | 'done'

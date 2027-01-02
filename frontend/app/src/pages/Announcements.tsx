@@ -46,7 +46,7 @@ export default function Announcements() {
           </button>
         )}
         <span className="result-count">
-          {filtered.length} announcement{filtered.length === 1 ? '' : 's'}
+          {loading ? 'Loading announcements…' : `${filtered.length} announcement${filtered.length === 1 ? '' : 's'}`}
         </span>
       </div>
 

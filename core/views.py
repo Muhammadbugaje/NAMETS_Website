@@ -114,8 +114,10 @@ def _loader_settings():
 @ensure_csrf_cookie
 def spa(request, rest=None):
     """Phase 7: serve the Vite/React SPA shell (same origin as the API)."""
+    from core.page_meta import page_meta
     from core.site_urls import public_origin
     response = render(request, 'spa.html', {
+        'meta': page_meta(rest),
         'supabase_url': getattr(settings, 'SUPABASE_URL', ''),
         'supabase_anon_key': getattr(settings, 'SUPABASE_ANON_KEY', ''),
         'public_origin': public_origin(),
@@ -136,6 +138,40 @@ def spa(request, rest=None):
         response['Content-Security-Policy' if getattr(settings, 'CSP_ENFORCE', False)
                  else 'Content-Security-Policy-Report-Only'] = policy
     return response
+
+
+def robots(request):
+    """What search engines may visit, and where the list of pages is."""
+    from django.http import HttpResponse
+    from core.site_urls import public_origin
+    private = ('/admin/', '/accounts/', '/dashboard/', '/api/', '/impersonate/', '/settings/')
+    lines = ['User-agent: *'] + [f'Disallow: {path}' for path in private]
+    lines += ['', f'Sitemap: {public_origin()}/sitemap.xml', '']
+    return HttpResponse('\n'.join(lines), content_type='text/plain; charset=utf-8')
+
+
+def sitemap(request):
+    """Every public page, announcement and event, for search engines."""
+    from django.http import HttpResponse
+    from django.utils import timezone
+    from django.utils.html import escape
+    from communications.models import Announcement
+    from core.page_meta import PAGES
+    from core.site_urls import public_origin
+    from events.models import Event
+    body = cache.get('sitemap')
+    if body is None:
+        paths = list(PAGES)
+        paths += ['announcements/' + slug for slug in Announcement.objects.filter(
+            is_active=True, publish_at__lte=timezone.now()).values_list('slug', flat=True)[:2000]]
+        paths += ['events/' + slug for slug in Event.objects.filter(
+            is_active=True).values_list('slug', flat=True)[:2000]]
+        origin = public_origin()
+        rows = ''.join(f'<url><loc>{escape(origin)}/app/{escape(path)}</loc></url>' for path in paths)
+        body = ('<?xml version="1.0" encoding="UTF-8"?>'
+                f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{rows}</urlset>')
+        cache.set('sitemap', body, 3600)
+    return HttpResponse(body, content_type='application/xml; charset=utf-8')
 
 
 def service_worker(request):

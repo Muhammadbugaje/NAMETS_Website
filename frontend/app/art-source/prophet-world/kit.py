@@ -1,7 +1,9 @@
 """Kit of parts for the prophet world. Runs inside Blender (3.6 or later).
 
-Everything is flat-shaded, coloured per face, with soft shading baked into the
-corners, so a whole place is one small mesh and needs no textures.
+Round things are smooth and edges stay sharp, colours sit in the corners with
+soft contact shade baked in, and every corner says what it is made of (sand,
+stone, wood, leaf, metal, cloth, hide, plaster). The engine draws the grain of
+each from that, so a whole place is one small mesh and needs no textures.
 Only land, light and objects: no person, prophet or angel is ever modelled.
 Blender axes: x right, y away from the viewer, z up.
 """
@@ -55,16 +57,30 @@ WARM = rgb(0xffd58a)
 SEA, SEA2 = rgb(0x2f8f9a), rgb(0x155266)
 
 
+# What a corner is made of. engine.ts (look.ts) draws the grain of each.
+PLAIN, GROUND, STONE, WOODX, WOODY, WOODZ, LEAFY, METAL, WEAVE, HIDE, PLASTER = range(11)
+FUR, LIT = 13, 14
+CREASE = math.cos(math.radians(52))
+
+
+def _near(c, *to):
+    return any(abs(c[0] - t[0]) + abs(c[1] - t[1]) + abs(c[2] - t[2]) < .075 for t in to)
+
+
 class Scene:
     def __init__(self, seed=1):
         self.rand = random.Random(seed)
         self.seed = seed
         self.parts = {}
         self.at = {}
+        self.size = {}
         self.group = 'land'
         self.m = Matrix()
         self.stack = []
         self.sway = 0.0
+        self.mat = None         # set it to say what the next faces are made of
+        self.soft = False       # blend the colours of neighbouring faces
+        self.grain = None       # the way the wood runs, in the piece's own axes
         self.acts = 0
         self.height = lambda x, y: 0.0
 
@@ -104,11 +120,18 @@ class Scene:
     def walker(self, kind, x, y, s=1, c=None, start=0, dur=10, a=0, b=0, act='come', load=None):
         """An animal that walks here from (a, b) away, or strolls around this spot. It is built facing +x; acts.ts turns it."""
         self.act(act, start, dur, a, b, at=(x, y, self.height(x, y)), skin=kind)
+        self.size[self.group] = s       # built at its own size, so that the engine knows where its knees are
         args = {} if c is None else {'c': c}
-        (self.camel if kind == 'camel' else self.sheep)(x, y, 0, s, **args)
+        if kind == 'elephant':
+            args.update(dressed=None, tower=False)
+        {'camel': self.camel, 'sheep': self.sheep, 'elephant': self.elephant}[kind](x, y, 0, 1, **args)
         if load is not None:
-            with self.on(x, y, 0, s):
-                self.box(1, .9, .5, load, z=2.0, taper=.7)
+            with self.on(x, y, 0):
+                self.mat = WEAVE
+                for q in (1, -1):
+                    self.blob(.42, load, -.05, q * .72, 1.85, 2, .1, sx=1.2, sy=.7)
+                self.box(1.1, 1.3, .1, mix(load, GOLD, .3), -.05, 0, 2.42, .9); self.blob(.34, mix(load, WHITE, .3), -.05, 0, 2.62, 1, .1, sx=1.3, sz=.7)
+                self.mat = None
         self.group = 'land'
 
     def disc(self, x, y, z, r, c, n=14):
@@ -118,17 +141,39 @@ class Scene:
             self.face([(x, y, z), (x + math.cos(a) * r, y + math.sin(a) * r, z), (x + math.cos(b) * r, y + math.sin(b) * r, z)], c)
 
     # ------------------------------------------------------------- faces
+    def stuff(self, c):
+        """Guess what something is made of from its colour, unless told."""
+        if self.mat is not None and self.mat != WOODX:
+            return self.mat
+        if self.group.startswith('cloth') or _near(c, CLOTH, TEAL, INDIGO):
+            return WEAVE
+        if self.sway:
+            return LEAFY
+        if self.mat == WOODX or _near(c, WOOD, WOOD2) or (.13 < c[0] - c[2] < .4 and c[0] < .62 and c[1] < c[0] * .8 and c[1] > c[0] * .55):
+            d = self.m.to_3x3() @ (self.grain or Vector((1, 0, 0)))
+            k = max(range(3), key=lambda i: abs(d[i]))
+            return (WOODX, WOODZ, WOODY)[k]     # Blender's y is the engine's z
+        if _near(c, GOLD, IRON) or (c[0] > .7 and .12 < c[0] - c[1] < .3 and c[0] - c[2] > .42):
+            return METAL
+        if _near(c, ROCK, ROCK2, LIME, LIME2, RED, RED2):
+            return STONE
+        if _near(c, MUD, MUD2, WHITE):
+            return PLASTER
+        return PLAIN
+
     def face(self, pts, color, jitter=.045):
         verts, faces = self.parts.setdefault(self.group, ([], []))
+        made = self.stuff(color)
         k = 1 + self.rand.uniform(-jitter, jitter)
         color = tuple(max(0, min(1, c * k)) for c in color)
         base = len(verts)
         verts.extend(self.m @ Vector(p) for p in pts)
         for i in range(1, len(pts) - 1):
-            faces.append((base, base + i, base + i + 1, color, self.sway))
+            faces.append((base, base + i, base + i + 1, color, self.sway, made, self.soft))
 
     def box(self, w, d, h, color, x=0, y=0, z=0, taper=1.0, top=None):
         a, b = w / 2, d / 2
+        was, self.grain = self.grain, Vector((1, 0, 0) if w >= max(d, h) else (0, 1, 0) if d >= h else (0, 0, 1))
         lo = [(x - a, y - b, z), (x + a, y - b, z), (x + a, y + b, z), (x - a, y + b, z)]
         hi = [(x - a * taper, y - b * taper, z + h), (x + a * taper, y - b * taper, z + h),
               (x + a * taper, y + b * taper, z + h), (x - a * taper, y + b * taper, z + h)]
@@ -137,9 +182,13 @@ class Scene:
             self.face([lo[i], lo[j], hi[j], hi[i]], color)
         self.face(hi, top or color)
         self.face(lo[::-1], color)
+        self.grain = was
 
     def tube(self, n, r0, r1, h, color, x=0, y=0, z=0, cap=True, top=None, turn=0):
         """Cylinder, cone or frustum."""
+        if max(r0, r1) * self.m.to_scale().x > .12 and 5 <= n < 12 and abs(turn) < 1e-6:
+            n = 12 if max(r0, r1) * self.m.to_scale().x < 1.5 else 18
+        was, self.grain = self.grain, Vector((0, 0, 1))
         ring = [(math.cos(TAU * i / n + turn), math.sin(TAU * i / n + turn)) for i in range(n)]
         for i in range(n):
             (a, b), (c, d) = ring[i], ring[(i + 1) % n]
@@ -152,10 +201,14 @@ class Scene:
                 self.face(lo + [(x + c * r1, y + d * r1, z + h), (x + a * r1, y + b * r1, z + h)], color)
         if cap and r1 > 1e-4:
             self.face([(x + a * r1, y + b * r1, z + h) for a, b in ring], top or color)
+        self.grain = was
 
     def path(self, pts, r, color, n=5, r1=None):
         """A round bar along points: rope, branch, trunk, staff."""
         pts = [Vector(p) for p in pts]
+        if n > 3 and r * self.m.to_scale().x > .07:
+            n = max(n, 8)
+        was, self.grain = self.grain, (pts[-1] - pts[0])
         rings = []
         for i, p in enumerate(pts):
             d = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
@@ -165,14 +218,18 @@ class Scene:
             rings.append([p + (u * math.cos(TAU * k / n) + v * math.sin(TAU * k / n)) * q for k in range(n)])
         for a, b in zip(rings, rings[1:]):
             for k in range(n):
-                self.face([a[k], b[k], b[(k + 1) % n], a[(k + 1) % n]], color)
-        self.face(rings[-1][::-1], color)
-        self.face(rings[0], color)
+                self.face([a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]], color)
+        self.face(rings[-1], color)
+        self.face(rings[0][::-1], color)
+        self.grain = was
 
     def blob(self, r, color, x=0, y=0, z=0, sub=1, rough=.2, sx=1, sy=1, sz=1, shade=None, cut=None):
         """A lump: boulder, crown of leaves, cloud, body."""
+        size = r * self.m.to_scale().x * max(sx, sy, sz)
+        sub = sub + 1 if size > .3 and sub < 3 else sub
         bm = bmesh.new()
-        bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
+        bmesh.ops.create_icosphere(bm, subdivisions=max(1, sub), radius=1)
+        was, self.soft = self.soft, True
         o = self.rand.uniform(0, 99)
         pos = {}
         for v in bm.verts:
@@ -186,12 +243,18 @@ class Scene:
             up = f.normal.z
             c = mix(shade, color, .5 + up * .7) if shade else color
             self.face([pos[v.index] for v in f.verts], c)
+        self.soft = was
         bm.free()
 
     # -------------------------------------------------------------- land
-    def ground(self, height, color, reach=92, dense=26, seg=72, rings=30):
+    def ground(self, height, color, reach=92, dense=26, seg=132, rings=54):
         """The whole floor of a scene: fine near the middle, coarse at the horizon."""
+        plain = height
+        # Far hills are worn by weather: gullies and shoulders on anything that stands high.
+        height = lambda x, y: (lambda r, z: z if r < 24 or z < 1 else z + (n2(x, y, .14, 5) * 2.6 + n2(x, y, .31, 8) * 1.1) * smooth(24, 40, r) * smooth(1, 6, z))(math.hypot(x, y), plain(x, y))
         self.height = height
+        was = self.mat, self.soft
+        self.mat, self.soft = GROUND, True
         radii = [0] + [reach * (i / rings) ** 1.75 for i in range(1, rings + 1)]
         pts = []
         for ri, r in enumerate(radii):
@@ -226,11 +289,13 @@ class Scene:
                     put(B[i], B[j], A[j] if ri else A[0])
                     if ri:
                         put(A[i], B[i], A[j])
+        self.mat, self.soft = was
 
-    def water(self, level, color=SEA, deep=SEA2, reach=92, keep=None, seg=48, rings=18, foam=True):
+    def water(self, level, color=SEA, deep=SEA2, reach=92, keep=None, seg=96, rings=36, foam=True):
         """A sheet of water. keep(x, y) leaves holes; the engine makes it move."""
         was, self.group = self.group, 'water'
         self.at.setdefault('water', (0, 0, 0))
+        soft, self.soft = self.soft, True
         radii = [reach * (i / rings) ** 1.6 for i in range(rings + 1)]
         for ri in range(rings):
             for i in range(seg):
@@ -248,8 +313,8 @@ class Scene:
                     c = mix(color, deep, depth / 3)
                     if foam and depth < .35:
                         c = mix(c, WHITE, .45)
-                    self.face([(v[0], v[1], level) for v in p], c, .03)
-        self.group = was
+                    self.face([(v[0], v[1], level) for v in p], c, 0)
+        self.group, self.soft = was, soft
 
     def pool(self, x, y, z, r, color=SEA, n=14):
         was, self.group = self.group, 'water'
@@ -306,7 +371,16 @@ class Scene:
             for k in range(4):
                 a = TAU * k / 4 + self.rand.uniform(-.4, .4)
                 d = 0 if k == 0 else crown * .62
-                self.blob(crown * (.9 if k == 0 else .62), leaf, math.cos(a) * d, math.sin(a) * d, h + crown * (.75 if k == 0 else .35), 1, .16, sz=.82, shade=leaf2)
+                big, at = crown * (.9 if k == 0 else .62), Vector((math.cos(a) * d, math.sin(a) * d, h + crown * (.75 if k == 0 else .35)))
+                near = math.hypot(x, y) < 30
+                self.blob(big * (.86 if near else 1), mix(leaf, leaf2, .35), *at, 1, .2, sz=.82, shade=leaf2)
+                for _ in range(int(95 * (1 if k == 0 else .55)) if near else 0):     # leaves stand out from the crown, each its own way
+                    u = Vector((self.rand.gauss(0, 1), self.rand.gauss(0, 1), self.rand.gauss(.25, .9))).normalized()
+                    p = at + Vector((u.x, u.y, u.z * .82)) * big * self.rand.uniform(.84, 1.12)
+                    n = (u + Vector((self.rand.uniform(-.6, .6), self.rand.uniform(-.6, .6), self.rand.uniform(-.1, .7)))).normalized()
+                    s1 = n.cross(Vector((self.rand.uniform(-1, 1), self.rand.uniform(-1, 1), .3))).normalized(); s2 = n.cross(s1)
+                    w, l = self.rand.uniform(.08, .13) * 1.3, self.rand.uniform(.17, .28) * 1.3
+                    self.face([p - s2 * l, p + s1 * w, p + s2 * l, p - s1 * w], mix(leaf2, leaf, .35 + .65 * max(0, u.z) + self.rand.uniform(-.2, .25)))
             self.sway = 0
             if fruit:
                 for k in range(9):
@@ -367,12 +441,20 @@ class Scene:
             self.glowbox(.4, .06, .42, w * .26, -d * .49, 1.05) if lit else self.box(.4, .08, .42, DARK, w * .26, -d * .49, 1.05)
 
     def glowbox(self, w, d, h, x, y, z, c=WARM):
+        if self.group.startswith('float-'):       # a lamp on a ship goes where the ship goes
+            was, self.mat = self.mat, LIT
+            self.box(w, d, h, c, x, y, z); self.mat = was
+            return
         was, self.group = self.group, 'glow'
         self.at.setdefault('glow', (0, 0, 0))
         self.box(w, d, h, c, x, y, z)
         self.group = was
 
     def glowblob(self, r, x, y, z, c=WARM, sub=1, sz=1):
+        if self.group.startswith('float-'):
+            was, self.mat = self.mat, LIT
+            self.blob(r, c, x, y, z, sub, 0, sz=sz); self.mat = was
+            return
         was, self.group = self.group, 'glow'
         self.at.setdefault('glow', (0, 0, 0))
         self.blob(r, c, x, y, z, sub, 0, sz=sz)
@@ -529,23 +611,41 @@ class Scene:
             self.group = was
 
     def sheep(self, x, y, rot=0, s=1, c=WHITE):
+        face = rgb(0x4a3a32)
         with self.on(x, y, rot, s):
-            self.blob(.42, c, z=.62, rough=.12, sx=1.35, sz=.85)
-            self.blob(.18, rgb(0x4a3a32), .66, 0, .78, 1, .05, sx=1.25)
+            was, self.mat = self.mat, FUR
+            self.blob(.3, c, 0, 0, .62, 2, .22, sx=1.75, sy=1.05, sz=.98)
+            self.blob(.17, c, .5, 0, .78, 1, .2)
+            self.blob(.13, face, .68, 0, .8, 1, .03, sx=1.5, sz=.95)
+            for q in (1, -1):
+                self.path([(.62, q * .1, .86), (.58, q * .24, .82)], .035, face, 5, .015)
             for px in (-.3, .3):
-                for py in (-.17, .17):
-                    self.box(.08, .08, .4, rgb(0x4a3a32), px, py, 0)
+                for py in (-.16, .16):
+                    self.path([(px, py, .5), (px, py, .2), (px, py, 0)], .05, face, 6, .04)
+            self.mat = was
 
     def camel(self, x, y, rot=0, s=1, c=rgb(0xc39a68), kneel=False):
-        with self.on(x, y, rot, s, dz=-.9 if kneel else 0):
-            self.blob(.72, c, z=1.75, rough=.06, sx=1.45, sz=.8)
-            self.blob(.42, c, -.05, 0, 2.4, 1, .05, sz=1.1)
-            self.path([(.85, 0, 1.75), (1.45, 0, 1.75), (1.75, 0, 2.55)], .2, c, 6, .14)
-            self.blob(.27, c, 1.98, 0, 2.7, 1, .03, sx=1.5, sz=.85)
-            for px in (-.62, .62):
-                for py in (-.3, .3):
-                    self.path([(px, py, 1.6), (px * 1.05, py, .85), (px, py, 0)], .13, c, 5, .08)
-            self.path([(-1.0, 0, 1.9), (-1.2, 0, 1.2)], .04, c, 3)
+        from models import along, loft, oval
+        dark = mix(c, WOOD2, .45)
+        with self.on(x, y, rot, s, dz=-.95 if kneel else 0):
+            was, self.mat = self.mat, FUR
+            body = along([(-1.22, 1.72, .1, .1, .12), (-1.08, 1.72, .36, .36, .38), (-.6, 1.72, .5, .5, .5), (0, 1.72, .52, .56, .5), (.6, 1.7, .48, .48, .5), (1.05, 1.66, .3, .32, .34), (1.2, 1.64, .12, .14, .16)], 3)
+            loft(self, [oval(px, 0, z, w, u, d, 18) for px, z, w, u, d in body], c)
+            loft(self, [[(-.05 + math.cos(TAU * k / 14) * q * 1.25, math.sin(TAU * k / 14) * q * .62, z) for k in range(14)] for z, q in ((1.95, .5), (2.2, .44), (2.42, .3), (2.58, .14), (2.62, .04))], dark)
+            neck = along([(1.0, 1.72, .27), (1.42, 1.62, .2), (1.74, 1.86, .15), (1.9, 2.3, .125), (1.98, 2.62, .13)], 4)
+            self.soft = True
+            self.path([(px, 0, z) for px, z, _ in neck], .2, c, 12, .13)
+            head = along([(1.84, 2.72, .12, .12, .12), (2.0, 2.76, .18, .17, .16), (2.3, 2.7, .14, .12, .13), (2.52, 2.62, .12, .1, .11), (2.62, 2.6, .05, .05, .06)], 3)
+            loft(self, [oval(px, 0, z, w, u, d, 12) for px, z, w, u, d in head], c)
+            for q in (1, -1):
+                self.path([(1.88, q * .12, 2.84), (1.82, q * .2, 2.98)], .045, dark, 5, .01); self.blob(.03, DARK, 2.14, q * .165, 2.77, 0, 0)
+            for px in (-.72, .72):
+                for py in (-.27, .27):
+                    self.path(along([(px, py, 1.7), (px * 1.03, py, 1.2), (px, py, .82), (px, py, .4), (px, py, .05)], 2), .17, c, 9, .075)
+                    self.blob(.12, c, px, py, .8, 1, 0); self.blob(.13, dark, px + .03, py, .05, 1, 0, sz=.5, sx=1.2)
+            self.path([(-1.16, 0, 1.85), (-1.3, 0, 1.5), (-1.28, 0, 1.15)], .035, c, 5); self.blob(.06, dark, -1.28, 0, 1.1, 0, 0, sz=1.6)
+            self.soft = False
+            self.mat = was
 
     def bird(self, x, y, z, rot=0, s=1, c=WHITE, up=.35):
         with self.push(x, y, z, rot, s):
@@ -591,19 +691,21 @@ class Scene:
             r, a = math.sqrt(1 - z * z), i * 2.399963
             dirs.append(Vector((math.cos(a) * r, math.sin(a) * r, z)))
         out = {}
+        alone = lambda n: n.startswith(('herd-', 'serpent-', 'actor-'))     # models the scene sets down itself; they are built on the same spot
         names = [n for n in self.parts if n not in ('water', 'glow', 'flame') and not any(k in n for k in ('#water', '#glow', '#flame'))]
         verts, polys = [], []
         for n in names:
-            if n[0] == '@':
+            if n[0] == '@' or alone(n):
                 continue        # it will move, so it leaves no shadow baked in the ground
             base = len(verts)
             verts += self.parts[n][0]
             polys += [(a + base, b + base, c + base) for a, b, c, *_ in self.parts[n][1]]
-        tree = BVHTree.FromPolygons(verts, polys)
+        world = BVHTree.FromPolygons(verts, polys)
         for n in names:
             vs, fs = self.parts[n]
+            tree = BVHTree.FromPolygons(vs, [f[:3] for f in fs]) if alone(n) else world
             cache, res = {}, []
-            for a, b, c, color, sway in fs:
+            for a, b, c, *_ in fs:
                 nrm = (vs[b] - vs[a]).cross(vs[c] - vs[a])
                 nrm = nrm.normalized() if nrm.length else Vector((0, 0, 1))
                 mid = (vs[a] + vs[b] + vs[c]) / 3
@@ -614,7 +716,7 @@ class Scene:
                     if far:
                         corners.append(1.0)
                         continue
-                    key = (round(p.x, 2), round(p.y, 2), round(p.z, 2), round(nrm.x, 1), round(nrm.y, 1), round(nrm.z, 1))
+                    key = (round(p.x * 12), round(p.y * 12), round(p.z * 12), round(nrm.x * 2), round(nrm.y * 2), round(nrm.z * 2))
                     if key not in cache:
                         o = p.lerp(mid, .12) + nrm * .03
                         q = nrm.to_track_quat('Z', 'Y')
@@ -629,6 +731,47 @@ class Scene:
             out[n] = res
         return out
 
+    def smoothen(self, vs, fs, ao):
+        """Normals that are round where the shape is round and sharp at its edges, with colours and shade to match."""
+        meet, flat = {}, []
+        for f, (a, b, c, *_) in enumerate(fs):
+            n = (vs[b] - vs[a]).cross(vs[c] - vs[a])
+            big = n.length
+            u = n / big if big > 1e-12 else Vector((0, 0, 1))
+            flat.append((u.x, u.y, u.z, big))
+            for k, i in enumerate((a, b, c)):
+                p = vs[i]
+                meet.setdefault((round(p.x, 3), round(p.y, 3), round(p.z, 3)), []).append((f, k))
+        total = len(fs) * 3
+        normals, colors, shades = [None] * total, [None] * total, [1.0] * total
+        for corners in meet.values():
+            # A point where dozens of thin pieces touch is not worth comparing in full.
+            many = corners if len(corners) < 40 else corners[:40]
+            for f, k in corners:
+                x, y, z, _ = flat[f]
+                color, made, soft = fs[f][3], fs[f][5], fs[f][6]
+                crease = -.4 if made == GROUND or made == LEAFY and soft else CREASE
+                nx = ny = nz = r = g = b = s = 0.0
+                n = m = 0
+                for h, q in many:
+                    X, Y, Z, w = flat[h]
+                    d = x * X + y * Y + z * Z
+                    if d < crease:
+                        continue
+                    nx += X * w; ny += Y * w; nz += Z * w
+                    if ao:
+                        s += ao[h][q]; m += 1
+                    if soft and fs[h][6] and fs[h][5] == made:
+                        c = fs[h][3]
+                        if made == GROUND or abs(c[0] - color[0]) + abs(c[1] - color[1]) + abs(c[2] - color[2]) < .5:
+                            r += c[0]; g += c[1]; b += c[2]; n += 1
+                L = math.sqrt(nx * nx + ny * ny + nz * nz)
+                at = f * 3 + k
+                normals[at] = (nx / L, ny / L, nz / L) if L > 1e-12 else (x, y, z)
+                colors[at] = (r / n, g / n, b / n) if n else color
+                shades[at] = (s / m if m else ao[f][k]) if ao else 1.0
+        return normals, colors, shades
+
     def export(self, path):
         ao = self.shade()
         blob, views, access, meshes, nodes, tris = b'', [], [], [], [], 0
@@ -642,37 +785,44 @@ class Scene:
 
         for name, (vs, fs) in self.parts.items():
             origin = Vector(self.at.get(name, (0, 0, 0)))
-            seen, pos, col, idx = {}, [], [], []
-            for f, (a, b, c, color, sway) in enumerate(fs):
+            seen, pos, nor, col, idx = {}, [], [], [], []
+            normals, colors, shades = self.smoothen(vs, fs, ao.get(name))
+            for f, (a, b, c, _, sway, made, _) in enumerate(fs):
                 for k, i in enumerate((a, b, c)):
                     p = vs[i] - origin
                     q = tuple(max(-32767, min(32767, round(v / REACH * 32767))) for v in (p.x, p.z, -p.y))
-                    shade = ao[name][f][k] if name in ao else 1
+                    at = f * 3 + k
+                    shade, color, nn = shades[at], colors[at], normals[at]
+                    w = tuple(round(v * 126) for v in (nn[0], nn[2], -nn[1]))
                     # Shadows lean blue-violet, as they do outdoors.
                     t = (shade, shade ** .93, shade ** .82)
                     cc = tuple(int(round(max(0, min(1, color[j] * t[j])) * 255)) & 0xfc for j in range(3)) + (int(sway * 255),)
-                    key = (q, cc)
+                    key = (q, w, cc, made)
                     if key not in seen:
                         seen[key] = len(pos)
-                        pos.append(q)
+                        pos.append((*q, made))
+                        nor.append(w)
                         col.append(cc)
                     idx.append(seen[key])
             big = len(pos) > 65535
             lo = [min(p[k] for p in pos) for k in range(3)]
             hi = [max(p[k] for p in pos) for k in range(3)]
-            v1 = add(b''.join(struct.pack('<3hh', *p, 0) for p in pos), 34962)
+            v1 = add(b''.join(struct.pack('<4h', *p) for p in pos), 34962)
             views[v1]['byteStride'] = 8
             v2 = add(b''.join(struct.pack('<4B', *c) for c in col), 34962)
             views[v2]['byteStride'] = 4
+            v4 = add(b''.join(struct.pack('<4b', *w, 0) for w in nor), 34962)
+            views[v4]['byteStride'] = 4
             v3 = add(struct.pack(f'<{len(idx)}{"I" if big else "H"}', *idx), 34963)
             n = len(access)
             access += [
                 {'bufferView': v1, 'componentType': 5122, 'normalized': True, 'count': len(pos), 'type': 'VEC3',
                  'min': [max(-1, v / 32767) for v in lo], 'max': [min(1, v / 32767) for v in hi]},
                 {'bufferView': v2, 'componentType': 5121, 'normalized': True, 'count': len(col), 'type': 'VEC4'},
+                {'bufferView': v4, 'componentType': 5120, 'normalized': True, 'count': len(nor), 'type': 'VEC3'},
                 {'bufferView': v3, 'componentType': 5125 if big else 5123, 'count': len(idx), 'type': 'SCALAR'}]
-            meshes.append({'name': name, 'primitives': [{'attributes': {'POSITION': n, 'COLOR_0': n + 1}, 'indices': n + 2}]})
-            nodes.append({'name': name, 'mesh': len(meshes) - 1, 'scale': [REACH] * 3,
+            meshes.append({'name': name, 'primitives': [{'attributes': {'POSITION': n, 'COLOR_0': n + 1, 'NORMAL': n + 2}, 'indices': n + 3}]})
+            nodes.append({'name': name, **({'extras': {'s': self.size[name]}} if name in self.size else {}), 'mesh': len(meshes) - 1, 'scale': [REACH] * 3,
                           'translation': [round(origin.x, 3), round(origin.z, 3), round(-origin.y, 3)]})
             tris += len(idx) // 3
         blob += b'\0' * (-len(blob) % 4)

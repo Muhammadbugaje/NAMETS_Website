@@ -264,3 +264,62 @@ html body .settings-title { margin: 4px 0 14px; font-size: 26px; }
   html body .auth-switch .linklike { position: relative; }
   html body .auth-switch .linklike::after { content: ''; position: absolute; inset: -11px -8px; }
 }
+
+/* ===== Side menus =====
+   The phone menu and the member sidebar sit over a whole page of text, so they
+   are solid sheets. Glass made the page show through behind every label. */
+@media (max-width: 1023.98px) {
+  html body :is(#namets-drawer, #ps-sidebar) {
+    background: linear-gradient(180deg, #ffffff 0%, #f4f8f5 100%) !important;
+    border-left: 1px solid rgba(12, 46, 33, .08) !important;
+    box-shadow: -24px 0 70px rgba(5, 18, 12, .28) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    opacity: 1 !important; overscroll-behavior: contain; will-change: transform;
+    transition: transform .28s cubic-bezier(.4, 0, 1, 1), visibility 0s linear .28s !important;
+  }
+  html body :is(#namets-drawer, #ps-sidebar).open { transition: transform .46s cubic-bezier(.22, 1, .36, 1), visibility 0s !important; }
+  html[data-theme='dark'] body :is(#namets-drawer, #ps-sidebar) {
+    background: linear-gradient(180deg, #14211b 0%, #0c1511 100%) !important;
+    border-left-color: rgba(255, 255, 255, .09) !important;
+    box-shadow: -24px 0 70px rgba(0, 0, 0, .6) !important;
+  }
+  html body :is(#namets-drawer .drawer-header, #namets-drawer .drawer-account, #namets-drawer .drawer-footer, #ps-sidebar .ps-side-header, #ps-sidebar .ps-side-account, #ps-sidebar .ps-side-footer) {
+    background: transparent !important; border-color: rgba(12, 46, 33, .09) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  html[data-theme='dark'] body :is(#namets-drawer .drawer-header, #namets-drawer .drawer-account, #namets-drawer .drawer-footer, #ps-sidebar .ps-side-header, #ps-sidebar .ps-side-account, #ps-sidebar .ps-side-footer) { border-color: rgba(255, 255, 255, .08) !important; }
+  html body :is(#namets-drawer .drawer-nav > :is(a, button):not(.active), #ps-sidebar .ps-side-link:not(.active), #ps-sidebar .ps-side-signout) {
+    background: rgba(18, 92, 66, .055) !important; border-color: rgba(18, 92, 66, .07) !important; box-shadow: none !important;
+  }
+  html[data-theme='dark'] body :is(#namets-drawer .drawer-nav > :is(a, button):not(.active), #ps-sidebar .ps-side-link:not(.active), #ps-sidebar .ps-side-signout) {
+    background: rgba(255, 255, 255, .055) !important; border-color: rgba(255, 255, 255, .06) !important;
+  }
+  html body :is(.drawer-overlay, .ps-overlay) { background: rgba(4, 14, 10, .52) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* Floating buttons step aside while a menu or sheet is open. */
+  html:has(#namets-drawer.open, #ps-sidebar.open) .guide-dock { opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.8); transition: opacity .18s, transform .18s, visibility 0s .18s; }
+}
+@media (max-width: 767px) {
+  html body .ps-footer-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important; }
+  html body .ps-footer-brand { grid-column: 1 / -1; }
+  html body .ps-footer-col a { overflow-wrap: anywhere; }
+}
+
+/* ------------------------------------------------ steady pages, easy targets */
+/* The footer used to appear under an empty page and then be pushed away when
+   the content arrived, so every page jumped. The page now keeps a full screen
+   for itself from the first frame. */
+html body .main-content { min-height: 100vh; min-height: 100svh; }
+
+/* Small text links keep their size but are easy to hit with a thumb. */
+html body :is(.home-card-link, .ib-link, .auth-back-home, .auth-support-link, .pb-centre, .support-side-link) { position: relative; }
+html body :is(.home-card-link, .ib-link, .auth-back-home, .auth-support-link, .pb-centre, .support-side-link)::after { content: ''; position: absolute; inset: -12px -6px; }
+
+html body .auth-legal--notice { margin-bottom: 16px; }
+html body .drawer-account-id { justify-content: flex-start; }
+html body .drawer-account { text-align: start; }
+html body .empty-state h1 { font-size: clamp(1.35rem, 4vw, 1.7rem); margin: 0 0 6px; }
+html body .ps-main { min-height: 100vh; min-height: 100svh; }
+
+/* Tiny gold labels were too pale to read on white. */
+html[data-theme='light'] body :is(.islam-app, .quran-layout) .edition { color: #76580f; font-size: 11px; letter-spacing: .06em; }
+html[data-theme='light'] body :is(.legal-toc, .legal-toc-mobile) a > span:first-child { color: #6d5210; }

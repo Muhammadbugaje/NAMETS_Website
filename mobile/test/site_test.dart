@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:namets/core/news.dart';
 import 'package:namets/core/site.dart';
 
 Future<Uint8List?> disk(String n) async => File(n).existsSync() ? File(n).readAsBytes() : null;
@@ -91,6 +92,28 @@ void main() {
       expect(a.text, isNot(contains('fonts.googleapis.com')), reason: 'fonts come from the phone');
     }
     expect(asked, isEmpty);
+  });
+
+  test('the app answers again at the same address after the phone put it to sleep', () async {
+    await site.loseDoor();
+    await expectLater(get('/app/'), throwsA(anything));
+    await site.wake();
+    expect((await get('/app/')).code, 200);
+    await site.wake();
+    expect((await get('/app/')).code, 200, reason: 'waking twice changes nothing');
+  });
+
+  test('the page is told about notices only when this build has them', () async {
+    expect((await get('/app/')).text, isNot(contains('"news"')));
+    site.news = 'default';
+    expect((await get('/app/')).text, contains('"news":"default"'));
+  });
+
+  test('a notice can open our own pages and nothing else', () {
+    expect(pathOf({'path': '/app/announcements/ramadan-timetable'}), '/app/announcements/ramadan-timetable');
+    for (final p in ['https://example.org/app/', '//example.org', '/app/../admin', '/accounts/login/', '/app/x?next=//a', 7, null]) {
+      expect(pathOf({'path': p}), isNull, reason: '$p');
+    }
   });
 
   test('every script and style the page names is in the app', () async {

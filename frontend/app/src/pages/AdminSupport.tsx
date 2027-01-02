@@ -466,7 +466,7 @@ export default function AdminSupport() {
                       <div className="support-admin-inline">
                         <input
                           type="text"
-                          placeholder="Append a timestamped note…"
+                          placeholder="Append a timestamped note…" aria-label="Append a timestamped note"
                           value={quickNote}
                           onChange={(e) => setQuickNote(e.target.value)}
                           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addNote() } }}

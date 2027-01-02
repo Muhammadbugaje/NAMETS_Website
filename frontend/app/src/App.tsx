@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react'
-import { Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import { ExcoProfileProvider } from './lib/excoProfile'
 import { AuthProvider } from './lib/auth'
@@ -11,6 +11,7 @@ import MotionLayer from './components/MotionLayer'
 import TuckAway from './components/TuckAway'
 import GuideDock from './components/GuideDock'
 import PageLoading from './components/PageSkeleton'
+import PageTitle from './components/PageTitle'
 import AdminGate from './components/AdminGate'
 import NotFound from './pages/NotFound'
 import { page, startLinkPreloading } from './lib/pages'
@@ -75,7 +76,6 @@ const QuranHistory = page(() => import('./pages/islam/QuranHistory'), 'default',
 const QuranScience = page(() => import('./pages/islam/QuranScience'), 'default', '/islam/quran/science')
 const HadithIndex = page(() => import('./pages/islam/Hadith'), 'HadithIndex', '/islam/hadith')
 const ProphetsIndex = page(() => import('./pages/islam/ProphetLanding'), 'ProphetsIndex', '/islam/prophets')
-const SirahPage = page(() => import('./pages/islam/SirahPage'), 'default', '/islam/sirah')
 const Miracles = page(() => import('./pages/islam/Miracles'), 'default', '/islam/miracles')
 const TajweedHome = page(() => import('./pages/islam/tajweed/TajweedHome'), 'default', '/islam/tajweed')
 const Letters = page(() => import('./pages/islam/letters/Letters'), 'default', '/islam/letters')
@@ -181,6 +181,7 @@ export default function App() {
     <AuthProvider>
     <ErrorBoundary>
     <AuthModalProvider>
+    <PageTitle />
     <MotionLayer />
     <TuckAway />
     <GuideDock />
@@ -293,7 +294,7 @@ export default function App() {
           <Route path="hadith/:collection/:number" element={<HadithDetailPage />} />
           <Route path="prophets" element={<ProphetsIndex />} />
           <Route path="prophets/:slug" element={<ProphetStoryPage />} />
-          <Route path="sirah" element={<SirahPage />} />
+          <Route path="sirah" element={<Navigate to="/islam/prophets/muhammad" replace />} />
           <Route path="miracles" element={<Miracles />} />
           <Route path="letters" element={<Letters />} />
           <Route path="tajweed" element={<TajweedHome />} />

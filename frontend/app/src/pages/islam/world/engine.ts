@@ -6,13 +6,15 @@
  * "bob-", "orbit-" or "drift-" for things that move on their own.
  */
 import {
-  AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group,
-  HemisphereLight, IcosahedronGeometry, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial,
-  MeshLambertMaterial, MeshPhongMaterial, NeutralToneMapping, PCFShadowMap, PerspectiveCamera, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial,
-  Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector3, WebGLRenderer,
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DirectionalLight, DoubleSide, Fog, Group,
+  HalfFloatType, HemisphereLight, InstancedMesh, InterleavedBuffer, InterleavedBufferAttribute, Material, Matrix4, Mesh, MeshBasicMaterial, MeshPhongMaterial,
+  MeshStandardMaterial, PCFShadowMap, PerspectiveCamera, Plane, PlaneGeometry, PointLight, Points, Scene, ShaderMaterial,
+  Shape, ShapeGeometry, SphereGeometry, SRGBColorSpace, Vector3, Vector4, WebGLRenderer, WebGLRenderTarget, type MeshStandardMaterialParameters,
 } from 'three'
 import { assetUrl } from '../storyLoader'
 import { skinOf, stageActs, type Show } from './acts'
+import { makeFilm, type Film } from './film'
+import { dressShader, legs, makeUniforms, swellAt, type Make } from './look'
 import { LEAVES, MARKS, VERSION, type Place } from './places'
 
 export type Light = 'own' | 'day' | 'dusk' | 'night'
@@ -71,7 +73,7 @@ const SKIES: Record<string, Sky> = {
   night: { top: 0x070d24, mid: 0x15264d, low: 0x35507c, sun: 0xa9c4ff, sunAt: [.45, .72, .3], sunPower: 1.25, above: 0x5f7fc0, below: 0x2a2d48, fill: 1.05, near: 28, far: 105, stars: 1, disc: 1, sea: .05 },
   storm: { top: 0x26323f, mid: 0x54646f, low: 0x93a09f, sun: 0xd5e2ea, sunAt: [-.35, .8, .4], sunPower: 1.7, above: 0xa9bccb, below: 0x4a5358, fill: 1.35, near: 22, far: 95, stars: 0, disc: 0, sea: .45 },
   cave: { top: 0x0d0a0e, mid: 0x17110f, low: 0x231811, sun: 0xffe0a8, sunAt: [.12, .8, .45], sunPower: 1.5, above: 0xa58f8a, below: 0x4e3524, fill: 1.0, near: 16, far: 60, stars: 0, disc: 0, sea: 0 },
-  deep: { top: 0x0f5a72, mid: 0x0b3e55, low: 0x072a3e, sun: 0x9fe6ee, sunAt: [.1, .95, .2], sunPower: 1.7, above: 0x5fb6c6, below: 0x0f3a48, fill: 1.25, near: 9, far: 46, stars: 0, disc: 0, sea: 0 },
+  deep: { top: 0x2b93ad, mid: 0x135f7c, low: 0x0c4259, sun: 0x9fe6ee, sunAt: [.1, .95, .2], sunPower: 3.4, above: 0x9fe4ee, below: 0x1d5a6c, fill: 2.3, near: 12, far: 60, stars: 0, disc: 0, sea: 0 },
 }
 
 /* ------------------------------------------------------------------ weather */
@@ -91,10 +93,11 @@ const AIR: Record<string, Air> = {
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
 const ease = (t: number) => 1 - (1 - t) ** 4
 
 /* ------------------------------------------------------------------ files */
-interface Piece { name: string; geometry: BufferGeometry; at: Vector3 }
+interface Piece { name: string; geometry: BufferGeometry; at: Vector3; size: number }
 
 /** Read the simple GLB files that build.py writes. */
 function readGlb(data: ArrayBuffer): Piece[] {
@@ -103,15 +106,18 @@ function readGlb(data: ArrayBuffer): Piece[] {
   const jsonLength = view.getUint32(12, true)
   const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 20, jsonLength)))
   const start = 28 + jsonLength
-  return doc.nodes.map((node: { name: string; mesh: number; translation: number[] }) => {
+  return doc.nodes.map((node: { name: string; mesh: number; translation: number[]; extras?: { s: number } }) => {
     const prim = doc.meshes[node.mesh].primitives[0]
     const read = (i: number) => ({ ...doc.accessors[i], at: start + doc.bufferViews[doc.accessors[i].bufferView].byteOffset })
-    const p = read(prim.attributes.POSITION), c = read(prim.attributes.COLOR_0), k = read(prim.indices)
+    const p = read(prim.attributes.POSITION), c = read(prim.attributes.COLOR_0), k = read(prim.indices), n = read(prim.attributes.NORMAL)
     const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new InterleavedBufferAttribute(new InterleavedBuffer(new Int16Array(data, p.at, p.count * 4), 4), 3, 0, true))
+    const spots = new InterleavedBuffer(new Int16Array(data, p.at, p.count * 4), 4)
+    geometry.setAttribute('position', new InterleavedBufferAttribute(spots, 3, 0, true))
+    geometry.setAttribute('stuff', new InterleavedBufferAttribute(spots, 1, 3, false))
+    geometry.setAttribute('normal', new InterleavedBufferAttribute(new InterleavedBuffer(new Int8Array(data, n.at, n.count * 4), 4), 3, 0, true))
     geometry.setAttribute('color', new BufferAttribute(new Uint8Array(data, c.at, c.count * 4), 4, true))
     geometry.setIndex(new BufferAttribute(k.componentType === 5125 ? new Uint32Array(data, k.at, k.count) : new Uint16Array(data, k.at, k.count), 1))
-    return { name: node.name, geometry, at: new Vector3(...node.translation) }
+    return { name: node.name, geometry, at: new Vector3(...node.translation), size: node.extras?.s ?? 1 }
   })
 }
 
@@ -131,8 +137,10 @@ function load(id: string): Promise<Piece[]> {
 
 /* ------------------------------------------------------------------ engine */
 export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): World {
-  const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' })
-  renderer.toneMapping = NeutralToneMapping
+  const renderer = new WebGLRenderer({ canvas, antialias: true, stencil: false, powerPreference: 'high-performance' })
+  renderer.toneMapping = ACESFilmicToneMapping
+  renderer.toneMappingExposure = 1.18
+  renderer.localClippingEnabled = true
   renderer.shadowMap.type = PCFShadowMap
   renderer.shadowMap.autoUpdate = false
 
@@ -146,68 +154,84 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   Object.assign(sun.shadow.camera, { left: -22, right: 22, top: 22, bottom: -22, near: 1, far: 110 })
   sun.shadow.bias = -.0006
   sun.shadow.normalBias = .05
-  const lamps = [0, 1, 2].map(() => new PointLight(0xffa85a, 0, 16, 1.6))
+  const lamps = [0, 1, 2].map(() => new PointLight(0xffa85a, 0, 18, 1.6))
   scene.add(hemi, sun, sun.target, ...lamps)
 
-  const uniforms = { uTime: { value: 0 }, uWind: { value: 1 }, uSea: { value: .06 }, uNight: { value: 0 }, uBuild: { value: 1 }, uSwell: { value: 0 } }
+  const uniforms = makeUniforms()
+  let fine = true, film: Film | null = null
 
   /* Colours are stored as they look on screen; the shader makes them linear. */
-  const patch = <M extends Material>(material: M, move: string, declare = '', late = '0.'): M => {
+  const make = (o: Make = {}, look: MeshStandardMaterialParameters = {}) => {
+    const material = new MeshStandardMaterial({ vertexColors: true, ...look })
+    material.onBeforeCompile = dressShader(uniforms, o)
+    material.customProgramCacheKey = () => JSON.stringify(o)
+    material.defines = { ...material.defines, FINE: '' }
+    return material
+  }
+  const patch = <M extends Material>(material: M, move: string, late = '0.'): M => {
     material.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, uniforms)
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float uTime; uniform float uWind; uniform float uSea; uniform float uNight; uniform float uBuild; uniform float uSwell;\n${declare}`)
-        .replace('#include <color_vertex>', '#include <color_vertex>\nfloat sway = vColor.a; vColor = vec4(pow(vColor.rgb, vec3(2.2)), 1.0);')
+        .replace('#include <common>', '#include <common>\nuniform float uTime; uniform float uBuild;')
+        .replace('#include <color_vertex>', '#include <color_vertex>\nvColor = vec4(pow(vColor.rgb, vec3(2.2)), 1.0);')
         .replace('#include <begin_vertex>', `#include <begin_vertex>\nvec3 w = (modelMatrix * vec4(position, 1.0)).xyz;\n${move}
-          // The place rises out of the ground, from the middle outwards.
           float g = clamp((uBuild - ${late}) / (1. - ${late}) * 2.3 - length(w.xz) / 62., 0., 1.) - 1.;
           transformed.y += w.y * (g * g * (2.1 * g + 1.1)) * .01;`)
     }
     material.customProgramCacheKey = () => move + late
     return material
   }
-  const sways = 'transformed.xz += vec2(sin(uTime * 1.5 + w.x * .5 + w.z * .3), cos(uTime * 1.2 + w.z * .5)) * sway * uWind * .0011 * clamp(w.y * .35, 0., 2.);'
-  const land = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), sways)
-  const cloth = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }),
-    'transformed.z += sin(uTime * 2.2 + w.x * 1.6 + w.y * 2.) * .0016 * uWind * clamp(3.4 - w.y, .2, 3.);')
-  const sea = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 70, specular: 0x8fa9b0 }),
-    'transformed.y += (sin(w.x * .55 + uTime * 1.1) + sin(w.z * .7 - uTime * .9 + w.x * .2) + sin((w.x + w.z) * 1.3 + uTime * 1.6) * .4) * uSea * .01; float big = sin(w.x * .11 + uTime * .75) + sin(w.z * .14 - uTime * .6 + w.x * .05) * .8; transformed.y += big * uSwell * .01; vColor.rgb = mix(vColor.rgb, vec3(.42, .58, .63), smoothstep(1.25, 1.8, big + sin(w.x * 2.1 + w.z * 2.7 + uTime) * .34) * step(.5, uSwell) * .6);')
-  const wall = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, shininess: 40, specular: 0x24363c }),
-    'transformed.x += sin(w.y * 1.4 - uTime * 2.2 + w.z * .7) * .0016; transformed.y += sin(w.z * .8 + uTime * 1.4) * .0014 * step(.5, w.y);')
-  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), 'vColor.rgb *= .86 + .14 * sin(uTime * 2.6 + w.x * 1.7 + w.z * 2.3) * sin(uTime * 1.1 + w.z);', '', '.25')
-  const flame = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .92 }),
-    'transformed.x += sin(uTime * 7. + w.z * 4. + w.y * 3.) * .0011 * w.y; transformed.y *= 1. + sin(uTime * 9. + w.x * 5.) * .06;', '', '.55')
-  // Legs swing from the hip, the two sides against each other; the animal faces +x.
-  const legs = (hip: string, reach: string) => `float down = clamp(1. - position.y / ${hip}, 0., 1.); transformed.x += sin(uTime * 5.2 + step(0., position.x) * 3.14 + step(0., position.z) * 3.14) * ${reach} * down; transformed.y += max(0., cos(uTime * 5.2 + step(0., position.x) * 3.14 + step(0., position.z) * 3.14)) * ${reach} * .4 * down; transformed.y += sin(uTime * 5.2) * .0006 * (1. - down);`
-  const camel = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), legs('.0135', '.0035')), sheep = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), legs('.0045', '.0014'))
-  // A great fish beats its tail up and down; its head leads along +x.
-  const whale = patch(new MeshLambertMaterial({ vertexColors: true, flatShading: true }), 'float tail = clamp(-position.x * 13. - .1, 0., 1.3); transformed.y += sin(uTime * 1.9 + position.x * 30.) * .0085 * tail * tail;')
+  const sways = 'float gust = .6 + .4 * sin(uTime * .5 + w.x * .07 + w.z * .05); transformed.xz += vec2(sin(uTime * 1.5 + w.x * .5 + w.z * .3) + sin(uTime * 4.1 + w.x * 2. + w.y * 3.) * .25, cos(uTime * 1.2 + w.z * .5)) * sway * uWind * gust * .0013 * clamp(w.y * .35, 0., 2.);'
+  const land = make({ move: sways })
+  const cloth = make({ move: 'float run = uTime * 2.6 + w.x * 1.5 + w.y * 1.9; transformed.z += (sin(run) + sin(run * 2.3 + 1.) * .4) * .0017 * uWind * clamp(3.4 - w.y, .2, 3.); transformed.y += cos(run) * .0004 * uWind;' }, { side: DoubleSide })
+  const sea = make({ water: true, move: 'transformed.y += (sin(w.x * .55 + uTime * 1.1) + sin(w.z * .7 - uTime * .9 + w.x * .2)) * uSea * .008; if (uSwell > .01) transformed.y += swell(w.xz, uTime).x * uSwell * .01;' })
+  const wall = make({ water: true, move: 'transformed.x += sin(w.y * 1.4 - uTime * 2.2 + w.z * .7) * .0016; transformed.y += sin(w.z * .8 + uTime * 1.4) * .0014 * step(.5, w.y);' })
+  const glow = patch(new MeshBasicMaterial({ vertexColors: true, fog: false }), 'vColor.rgb *= 2.6 * (.86 + .14 * sin(uTime * 2.6 + w.x * 1.7 + w.z * 2.3) * sin(uTime * 1.1 + w.z));', '.25')
+  const flame = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .85, depthWrite: false }),
+    'float lick = clamp(position.y * 40., 0., 1.6); transformed.x += (sin(uTime * 7. + w.z * 4. + w.y * 3.) + sin(uTime * 13. + w.x * 6. + w.y * 5.) * .5) * .0016 * lick * w.y; transformed.z += cos(uTime * 8.3 + w.x * 4. + w.y * 4.) * .0012 * lick * w.y; transformed.y *= 1. + sin(uTime * 9. + w.x * 5.) * .09 + sin(uTime * 15. + w.z * 7.) * .05; vColor.rgb *= 2.9;', '.55')
+  // Each animal has its own legs: hip and knee heights, stride, lift, steps a second, and how the fore legs follow the hind.
+  const camel = make({ move: legs(1.45, .62, .42, .24, .12) }), sheep = make({ move: legs(.42, .2, .12, .07, .5) }), elephant = make({ move: `${legs(1.75, .85, .5, .26, .25)}
+    float trunk = clamp((position.x * 100. - 1.75) * 1.4, 0., 1.) * clamp((2.3 - position.y * 100.) * .7, 0., 1.6); transformed.z += sin(uTime * 1.5 + position.y * 90.) * .0028 * trunk; transformed.x += sin(uTime * 1.1 + 1.) * .002 * trunk;
+    float ear = clamp(abs(position.z * 100.) - .62, 0., .8) * step(1.25, position.x * 100.); transformed.x -= (sin(uTime * 2.4) * .5 + .5) * .006 * ear;` })
+  // A great fish beats its tail up and down, and the beat runs along it; its head leads along +x.
+  const whale = make({ move: 'float along = position.x * 100., tail = clamp((2.5 - along) / 13., 0., 1.15); transformed.y += sin(uTime * 1.25 + along * .32) * .019 * tail * tail; float fin = clamp(abs(position.z * 100.) - 1.9, 0., 4.) * step(-1., along) * step(along, 4.5); transformed.y += sin(uTime * 1.1 + 1.) * .0042 * fin;' })
   const beam = patch(new MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: .1, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }), '')
-  const glass = patch(new MeshPhongMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .42, shininess: 120, specular: 0xffffff, depthWrite: false }), '')
-  const materials = [land, camel, sheep, whale, cloth, sea, wall, glow, flame, beam, glass]
+  const glass = patch(new MeshPhongMaterial({ vertexColors: true, transparent: true, opacity: .42, shininess: 120, specular: 0xffffff, depthWrite: false }), '')
+  const solids = [land, camel, sheep, elephant, whale, cloth, sea, wall]
+  const materials: Material[] = [...solids, glow, flame, beam, glass]
   const dress = (name: string): Material => {
     const skin = skinOf(name)
-    if (skin) return skin === 'water' ? sea : skin === 'cloth' ? cloth : land
+    if (skin) return skin === 'camel' ? camel : skin === 'sheep' ? sheep : skin === 'elephant' ? elephant : skin === 'water' ? sea : skin === 'cloth' ? cloth : skin === 'flame' ? flame : skin === 'glow' ? glow : land
     return name.endsWith('-whale') ? whale : name === 'water' ? sea : name === 'glow' ? glow : name === 'flame' ? flame : name === 'beam' ? beam
       : name === 'glass' ? glass : name === 'seawall' ? wall : name.startsWith('cloth') ? cloth : land
   }
 
   /* sky */
   const skyUniforms = {
+    uNoise: uniforms.uNoise, uFilm: { value: 1 }, cloud: { value: .4 }, cloudDark: { value: 0 },
     top: { value: new Color() }, mid: { value: new Color() }, low: { value: new Color() }, sunColor: { value: new Color() },
     sunAt: { value: new Vector3(0, 1, 0) }, stars: { value: 0 }, disc: { value: 1 }, uTime: uniforms.uTime, veil: { value: 0 }, veilColor: { value: new Color() }, flash: { value: 0 },
   }
   const dome = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false, uniforms: skyUniforms,
     vertexShader: 'varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunColor, sunAt, veilColor; uniform float stars, disc, uTime, veil, flash;
+    fragmentShader: `varying vec3 d; uniform vec3 top, mid, low, sunColor, sunAt, veilColor; uniform float stars, disc, uTime, veil, flash, cloud, cloudDark, uFilm; uniform mediump sampler3D uNoise;
+      float puff(vec2 p){ vec3 q = vec3(p, uTime * .02); return texture(uNoise, q * .03125).r * .5 + texture(uNoise, q * .0693 + .3).r * .26 + texture(uNoise, q * .146 + .6).r * .15 + texture(uNoise, q * .31 + .1).r * .09; }
       float hash(vec3 p){ p = fract(p * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
       void main(){
         vec3 v = normalize(d); float h = max(v.y, 0.);
         vec3 c = mix(low, mid, smoothstep(0., .24, h)); c = mix(c, top, smoothstep(.12, .72, h));
         float s = max(dot(v, sunAt), 0.);
         c += sunColor * (pow(s, 14.) * .16 + pow(s, 220.) * .35) * disc;
-        c = mix(c, sunColor * 1.15 + .12, smoothstep(.9985, .9991, s) * disc);
+        c = mix(c, sunColor * 3.4 + .2, smoothstep(.9984, .9991, s) * disc);
+        // Clouds lie on a high sheet; the side toward the sun is bright and their edges glow.
+        if (cloud > .01 && v.y > .015) {
+          vec2 at = v.xz / (v.y + .14) * 3.4 + vec2(uTime * .035, uTime * .012); vec2 to = normalize(sunAt.xz + .001) * .55;
+          float thick = smoothstep(.62 - cloud * .3, .86 - cloud * .22, puff(at)), toward = smoothstep(.62 - cloud * .3, .9 - cloud * .2, puff(at + to));
+          float lit = clamp(1. - toward * .75, 0., 1.); vec3 body = mix(mix(mid, top, .35) * .62, mix(vec3(1.), sunColor, .5) * (low * .5 + .62), lit); body = mix(body, body * vec3(.3, .33, .38), cloudDark);
+          body += sunColor * pow(s, 24.) * (1. - thick) * 1.6 * disc; body *= 1. - clamp(stars, 0., 1.) * .72;
+          c = mix(c, body, thick * smoothstep(.015, .16, v.y) * .94);
+        }
         if (stars > .01) {
           vec3 q = v * 95.; vec3 cell = floor(q); float r = hash(cell);
           float near = 1. - smoothstep(.04, .34, length(fract(q) - .5));
@@ -219,7 +243,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
         if (stars > .3) { float n = floor(uTime / 7.); vec3 m = normalize(vec3(sin(n * 3.1), .55, cos(n * 5.3))); vec3 o = v - m; float a = fract(uTime / 7.) * 9.;
           float along = dot(o, normalize(vec3(.7, -.35, .2))); c += vec3(1.) * (1. - smoothstep(0., .004, length(o - normalize(vec3(.7, -.35, .2)) * along))) * smoothstep(a * .5 - .22, a * .5, along) * step(along, a * .5) * step(a, 1.); }
         c = mix(c, veilColor, veil);
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(c, 1. - uFilm);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -272,6 +296,22 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
         gl_PointSize = min(size * uScale * (1. + .05 * sin(uTime * 3. + position.x * 9.)) * 320. / max(-m.z, 1.), 700.); }`,
     fragmentShader: `varying vec3 c; uniform float uPower; void main(){ float d = length(gl_PointCoord - .5) * 2.; float k = pow(max(1. - d, 0.), 2.4);
       gl_FragColor = vec4(c * k * uPower, k); }`,
+  })
+
+  /* fire: tongues of flame that rise, curl, break up and turn to smoke */
+  const fireMaterial = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { uTime: uniforms.uTime, uScale: airUniforms.uScale, uNoise: uniforms.uNoise, uBurn: { value: 1 }, uWind: uniforms.uWind },
+    vertexShader: `attribute vec3 seed; attribute float size; varying float life; varying float s; uniform float uTime, uScale, uBurn, uWind;
+      void main(){ s = seed.x; life = fract(uTime * (.62 + seed.y * .5) + seed.z * 7.); vec3 p = position; float h = life * size * (1.7 + seed.y) * uBurn;
+        p.xz += (seed.xy - .5) * size * .8 * (1. - life * .6); p.x += sin(uTime * 2.3 + seed.z * 20. + h) * .12 * size * life + life * life * size * .22 * uWind; p.y += h - size * .1;
+        vec4 m = modelViewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * m; gl_Position.z -= .01;
+        gl_PointSize = min(uScale * size * (.55 + .8 * sin(life * 2.6 + .3)) * uBurn * 900. / max(-m.z, 1.), 420.); }`,
+    fragmentShader: `varying float life; varying float s; uniform mediump sampler3D uNoise; uniform float uTime;
+      void main(){ vec2 q = gl_PointCoord * 2. - 1.; q.y = -q.y; float n = texture(uNoise, vec3(q * 1.6 + s * 31., uTime * 1.1 + s * 9.) * .03125 * 1.6 + vec3(0., -uTime * .06, 0.)).r * .65 + texture(uNoise, vec3(q * 4. + s * 11., uTime * 2.) * .03125 * 1.6 + vec3(0., -uTime * .11, 0.)).r * .35;
+        // Narrow at the tip, broad at the foot, eaten away as it rises.
+        float w = length(vec2(q.x * (1.25 + max(q.y, 0.) * 1.3), q.y * .92)); float k = smoothstep(1., .25, w + (n - .5) * 1.5 + life * .55) * smoothstep(0., .08, life) * (1. - smoothstep(.6, 1., life));
+        float hot = clamp(1.25 - life * 1.2 - w * .55 + (n - .5) * .5, 0., 1.); vec3 c = mix(vec3(.85, .09, .01), vec3(2., .62, .08), smoothstep(.1, .5, hot)); c = mix(c, vec3(2.8, 1.9, .9), smoothstep(.55, .95, hot));
+        gl_FragColor = vec4(c * k * .42, k); }`,
   })
 
   /* state */
@@ -332,6 +372,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     const wide = place?.id === 'tree' ? 1.9 : 1.15
     fog.color.copy(colors.low).lerp(colors.mid, .35); fog.near = now.near * wide * (1 - veil); fog.far = now.far * wide * (1 - veil) + 3 * veil
     skyUniforms.veil.value = veil ** .6; skyUniforms.veilColor.value.copy(fog.color)
+    uniforms.uTop.value.copy(colors.top); uniforms.uMid.value.copy(colors.mid); uniforms.uLow.value.copy(colors.low); uniforms.uGround.value.copy(colors.below).multiplyScalar(.45)
+    uniforms.uFogTint.value.copy(fog.color); uniforms.uSunAt.value.copy(colors.sunAt); uniforms.uSunTint.value.copy(colors.sun).multiplyScalar(now.disc * clamp(now.sunPower / 2.7, .2, 1.1)); uniforms.uHaze.value = place?.inside ? 0 : .55 * (1 - veil)
     hemi.color.copy(colors.above); hemi.groundColor.copy(colors.below); hemi.intensity = now.fill * 1.75
     sun.color.copy(colors.sun); sun.intensity = now.sunPower * (1 + flash * .6); hemi.intensity += flash ** 2 * 3
     sun.shadow.intensity = clamp(build * 1.6 - .6, 0, 1)
@@ -359,15 +401,15 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
 
   /* Find where the lamps and flames are, to light the ground around them. */
   function lampsFrom(pieces: Piece[]) {
-    const cells = new Map<string, { x: number; y: number; z: number; n: number; r: number; g: number; b: number; fire: boolean }>()
+    const cells = new Map<string, { x: number; y: number; z: number; n: number; r: number; g: number; b: number; fire: boolean; low: number; high: number }>()
     for (const p of pieces) {
       if (p.name !== 'glow' && p.name !== 'flame') continue
       const pos = p.geometry.getAttribute('position'), col = p.geometry.getAttribute('color')
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i) * 100 + p.at.x, y = pos.getY(i) * 100 + p.at.y, z = pos.getZ(i) * 100 + p.at.z
         const key = `${Math.round(x / 1.6)},${Math.round(y / 2.4)},${Math.round(z / 1.6)}`
-        const c = cells.get(key) ?? { x: 0, y: 0, z: 0, n: 0, r: 0, g: 0, b: 0, fire: p.name === 'flame' }
-        c.x += x; c.y += y; c.z += z; c.r += col.getX(i); c.g += col.getY(i); c.b += col.getZ(i); c.n++
+        const c = cells.get(key) ?? { x: 0, y: 0, z: 0, n: 0, r: 0, g: 0, b: 0, fire: p.name === 'flame', low: Infinity, high: -Infinity }
+        c.low = Math.min(c.low, y); c.high = Math.max(c.high, y); c.x += x; c.y += y; c.z += z; c.r += col.getX(i); c.g += col.getY(i); c.b += col.getZ(i); c.n++
         cells.set(key, c)
       }
     }
@@ -385,12 +427,12 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     tree.clear()
     for (const piece of pieces) {
       const mesh = new Mesh(piece.geometry, dress(piece.name))
-      mesh.scale.setScalar(100)
+      mesh.scale.setScalar(100 * piece.size)
       mesh.position.copy(piece.at)
       mesh.frustumCulled = false
-      const solid = mesh.material === land || mesh.material === cloth || mesh.material === wall
+      const solid = mesh.material === land || mesh.material === cloth || mesh.material === whale || mesh.material === elephant || mesh.material === camel || mesh.material === sheep
       mesh.castShadow = solid
-      mesh.receiveShadow = solid || mesh.material === sea
+      mesh.receiveShadow = solid || mesh.material === sea || mesh.material === wall
       named.set(piece.name, mesh)
       const kind = piece.name[0] === '@' ? '' : piece.name.split('-')[0]
       if (kind && piece.name.includes('-') || kind === 'whale') moving.push({ mesh, kind, x: piece.at.x, y: piece.at.y })
@@ -411,6 +453,17 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       halo.frustumCulled = false
       stage.add(halo)
     }
+    const fires = spots.filter((s) => s.fire)
+    if (fires.length) {
+      const each = Math.max(8, Math.min(22, Math.round(300 / fires.length))), n = fires.length * each, at = new Float32Array(n * 3), seed = new Float32Array(n * 3).map(() => Math.random()), size = new Float32Array(n)
+      fires.forEach((s, i) => { for (let k = 0; k < each; k++) { const o = i * each + k; at.set([s.x, s.low, s.z], o * 3); size[o] = clamp((s.high - s.low) * .78, .35, 2.4) } })
+      const g = new BufferGeometry()
+      g.setAttribute('position', new BufferAttribute(at, 3)); g.setAttribute('seed', new BufferAttribute(seed, 3)); g.setAttribute('size', new BufferAttribute(size, 1))
+      const blaze = new Points(g, fireMaterial)
+      blaze.frustumCulled = false; stage.add(blaze)
+      const cones = named.get('flame'); if (cones) cones.visible = false
+      fireMaterial.uniforms.uBurn.value = 1
+    }
     // The three lamps that matter most are the ones nearest the subject.
     const near = [...spots].sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)).filter((s, i, all) => !all.slice(0, i).some((q) => Math.hypot(q.x - s.x, q.z - s.z) < 3))
     lamps.forEach((l, i) => {
@@ -420,11 +473,22 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     })
     uniforms.uWind.value = weatherOn ? 1 : .25
     show = stageActs(p, named, {
-      stage, land, camel, sheep, ray, groundAt, uniforms: { ...uniforms, uScale: airUniforms.uScale },
+      stage, land, camel, sheep, elephant, make, ray, groundAt,
+      walk(mesh, metres, size) {
+        if (size) mesh.scale.setScalar(size * 100)
+        mesh.userData.step = metres / (mesh.scale.x / 100)
+        if (!mesh.userData.walks) { mesh.userData.walks = true; mesh.onBeforeRender = (_r, _s, _c, _g, material) => { uniforms.uStep.value = mesh.userData.step; (material as ShaderMaterial).uniformsNeedUpdate = true } }
+      }, uniforms: { ...uniforms, uScale: airUniforms.uScale, uBurn: fireMaterial.uniforms.uBurn },
       flash() { flash = 1; if (!gone) options.onThunder?.() },
-      look(x, y, z, zoom) { if (!still && build >= 1 && performance.now() - view.touched > 2500) { view.lookTo.set(x, y, z); view.zoomTo = zoom } },
+      look(x, y, z, zoom, yaw, pitch) {
+        if (still || build < 1 || performance.now() - view.touched < 2500) return
+        view.lookTo.set(x, y, z); view.zoomTo = zoom
+        if (yaw !== undefined) view.yawTo = yaw
+        if (pitch !== undefined) view.pitchTo = pitch
+      },
     })
     begin()
+    show.grain(fine); findWater(pieces)
     scene.add(stage)
     shadowsDue = 2
   }
@@ -543,10 +607,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     if (p.ray) ray.position.set(...p.ray)
   }
 
-  /* Clouds and birds are the same few shapes, drawn many times. */
-  const cloudMesh = new InstancedMesh(new IcosahedronGeometry(1, 1), new MeshLambertMaterial({ flatShading: true, fog: false, transparent: true, opacity: .93 }), 54)
-  cloudMesh.frustumCulled = false
-  const cloudSeeds = Array.from({ length: 54 }, () => [Math.random(), Math.random(), Math.random()])
+  /* Birds are one small shape, drawn many times. */
   const birdShape = new BufferGeometry()
   birdShape.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, .5, 0, 0, -.5, .95, .1, -.1, 0, 0, .5, -.95, .1, -.1, 0, 0, -.5]), 3))
   const birdMaterial = new ShaderMaterial({
@@ -556,28 +617,17 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   })
   const birds = new InstancedMesh(birdShape, birdMaterial, 16)
   birds.frustumCulled = false
-  scene.add(cloudMesh, birds)
+  scene.add(birds)
   const matrix = new Matrix4()
-  let cloudy = 0, flying = false
+  let flying = false
   function dressSky(p: Place) {
-    cloudy = p.sky === 'cave' || p.sky === 'deep' ? 0 : p.sky === 'storm' ? 54 : p.sky === 'night' ? 18 : 36
-    cloudMesh.count = quality === 'low' ? cloudy / 2 : cloudy
-    if (p.id === 'ibrahim-stars') cloudy = 0   // nothing may cover the moon
-    cloudMesh.visible = cloudy > 0
+    skyUniforms.cloud.value = p.id === 'ibrahim-stars' || p.sky === 'cave' || p.sky === 'deep' ? 0 : p.sky === 'storm' ? 1.25 : p.sky === 'night' ? .22 : .5   // nothing may cover the moon
+    skyUniforms.cloudDark.value = p.sky === 'storm' ? 1 : 0
     flying = p.sky === 'day' || p.sky === 'dawn' || p.sky === 'dusk'
     birds.visible = flying
-    ;(cloudMesh.material as MeshLambertMaterial).color.set(p.sky === 'storm' ? 0x5d6a74 : p.sky === 'night' ? 0x2b3a5e : p.sky === 'dusk' ? 0xffc9a8 : 0xffffff)
     birdMaterial.uniforms.uColor.value.set(p.sky === 'dusk' ? 0x3a2b3d : 0x46515a)
   }
   function moveSky(t: number) {
-    if (cloudy) {
-      for (let i = 0; i < cloudMesh.count; i++) {
-        const group = Math.floor(i / 6), s = cloudSeeds[i], c = cloudSeeds[group], a = group * 2.4 + t * (.004 + c[0] * .004), d = 95 + c[1] * 70, size = (4 + s[0] * 6) * (i % 6 === 0 ? 1.4 : 1)
-        matrix.makeScale(size * 1.7, size * .62, size).setPosition(Math.cos(a) * d + (s[1] - .5) * 26, 44 + c[2] * 30 + (s[2] - .5) * 4, Math.sin(a) * d + (s[0] - .5) * 18)
-        cloudMesh.setMatrixAt(i, matrix)
-      }
-      cloudMesh.instanceMatrix.needsUpdate = true
-    }
     if (flying) {
       for (let i = 0; i < 16; i++) {
         const flock = i < 9 ? 0 : 1, row = flock ? i - 9 : i, side = row % 2 ? 1 : -1, back = Math.ceil(row / 2)
@@ -611,8 +661,52 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     skyUniforms.flash.value = flash ** 2 * (Math.sin(t * 60) > -.4 ? 1 : .3)
   }
 
+  /* Still water gives back what stands over it: the scene, seen from under its surface. */
+  let mirror: WebGLRenderTarget | null = null, mirrorAt: number | null = null
+  const under = new PerspectiveCamera(), plane = new Plane(), cut = new Vector4(), corner = new Vector4(), aim = new Vector3()
+  function findWater(pieces: Piece[]) {
+    mirrorAt = null
+    const water = pieces.find((x) => x.name === 'water')
+    if (!water || uniforms.uSwell.value > 0 || place?.sky === 'deep') return
+    const pos = water.geometry.getAttribute('position'), idx = water.geometry.getIndex()!, heights = new Map<number, number>()
+    for (let i = 0; i < idx.count; i += 3) {
+      const [a, b, c] = [idx.getX(i), idx.getX(i + 1), idx.getX(i + 2)]
+      const size = Math.abs((pos.getX(b) - pos.getX(a)) * (pos.getZ(c) - pos.getZ(a)) - (pos.getX(c) - pos.getX(a)) * (pos.getZ(b) - pos.getZ(a))) * 5000
+      const k = Math.round((pos.getY(a) * 100 + water.at.y) * 20) / 20
+      heights.set(k, (heights.get(k) ?? 0) + size)
+    }
+    const [best] = [...heights].sort((a, b) => b[1] - a[1])
+    if (best && best[1] > 12) mirrorAt = best[0]
+  }
+  function reflect() {
+    uniforms.uMirrorOn.value = 0
+    if (!mirror || mirrorAt === null || camera.position.y < mirrorAt + .1) return
+    const y = mirrorAt
+    under.position.set(camera.position.x, 2 * y - camera.position.y, camera.position.z)
+    camera.getWorldDirection(aim)
+    under.up.set(0, 1, 0).applyQuaternion(camera.quaternion); under.up.y *= -1
+    under.lookAt(under.position.x + aim.x, under.position.y - aim.y, under.position.z + aim.z)
+    under.updateMatrixWorld(); under.projectionMatrix.copy(camera.projectionMatrix)
+    uniforms.uMirrorAt.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(under.projectionMatrix).multiply(under.matrixWorldInverse)
+    // Cut away whatever lies below the water, so that only what is above is seen in it.
+    plane.normal.set(0, 1, 0); plane.constant = -y + .02; plane.applyMatrix4(under.matrixWorldInverse)
+    cut.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant)
+    const m = under.projectionMatrix.elements
+    corner.set((Math.sign(cut.x) + m[8]) / m[0], (Math.sign(cut.y) + m[9]) / m[5], -1, (1 + m[10]) / m[14])
+    cut.multiplyScalar(2 / cut.dot(corner))
+    m[2] = cut.x; m[6] = cut.y; m[10] = cut.z + 1; m[14] = cut.w
+    const hidden = [air, ...stage.children.filter((o) => o instanceof Mesh && (o.material === sea || o.material === wall))].filter((o) => o.visible)
+    hidden.forEach((o) => { o.visible = false })
+    const due = renderer.shadowMap.needsUpdate
+    renderer.shadowMap.needsUpdate = false
+    renderer.setRenderTarget(mirror); renderer.clear(); renderer.render(scene, under); renderer.setRenderTarget(null)
+    renderer.shadowMap.needsUpdate = due
+    hidden.forEach((o) => { o.visible = true })
+    uniforms.uMirrorOn.value = .92
+  }
+
   /* drawing */
-  let ratio = 1
+  let ratio = 1, spared = 0
   function resize() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1
     renderer.setPixelRatio(ratio)
@@ -627,11 +721,25 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     camera.setViewOffset(freeW, freeH, -inset.left, 0, w, h)
     camera.updateProjectionMatrix()
     airUniforms.uScale.value = ratio * freeH / 700
+    film?.size(Math.round(w * ratio), Math.round(h * ratio))
+    mirror?.setSize(Math.round(w * ratio * .5), Math.round(h * ratio * .5))
     draw()
+  }
+  /** Leave work out on a device that cannot keep up: first the mirror, then the grain, then the film. */
+  function spare(level: number) {
+    spared = level
+    if (level < 3 && !film) film = makeFilm(renderer)
+    if (level >= 3) { film?.dispose(); film = null }
+    skyUniforms.uFilm.value = film ? 1 : 0
+    if (level < 1 && !mirror) { mirror = new WebGLRenderTarget(4, 4, { type: HalfFloatType }); uniforms.uMirror.value = mirror.texture }
+    if (level >= 1) { mirror?.dispose(); mirror = null; uniforms.uMirrorOn.value = 0 }
+    const wants = level < 2
+    if (wants !== fine) { fine = wants; solids.forEach((m) => { if (fine) m.defines!.FINE = ''; else delete m.defines!.FINE; m.needsUpdate = true }); show?.grain(fine) }
   }
   function applyQuality() {
     const dpr = window.devicePixelRatio || 1
-    ratio = Math.min(dpr, quality === 'low' ? 1 : quality === 'medium' ? 1.5 : 2)
+    ratio = Math.min(dpr, quality === 'low' ? 1 : quality === 'medium' ? 1.4 : 1.8)
+    spare(quality === 'low' ? 3 : 0)
     renderer.shadowMap.enabled = quality !== 'low'
     sun.castShadow = quality !== 'low'
     const size = quality === 'high' ? 2048 : 1024
@@ -641,7 +749,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     resize()
   }
 
-  let last = performance.now(), slow = 0, count = 0, raf = 0
+  let last = performance.now(), slow = 0, count = 0, raf = 0, strain = -1
   function step(time: number) {
     raf = 0
     if (gone) return
@@ -655,8 +763,13 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       if (slow > 1.5 && count > 3) {
         const frame = slow / count
         slow = 0; count = 0
-        if (frame > .042) {
-          if (ratio > .7) { ratio = Math.max(.7, ratio * (frame > .1 ? .5 : .8)); resize() }
+        // One bad second may be anything; two in a row mean the device cannot keep up.
+        strain = frame > .042 ? strain + 1 : 0
+        if (strain > 1) {
+          strain = 0
+          if (ratio > 1.1) { ratio = Math.max(1, ratio * .8); resize() }
+          else if (spared < 3) { spare(frame > .1 ? 3 : spared + 1); resize() }
+          else if (ratio > .7) { ratio = Math.max(.7, ratio * (frame > .1 ? .5 : .8)); resize() }
           else if (frame > .1) options.onSlow?.()
         }
       }
@@ -692,7 +805,8 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
   function draw(dt = .016) {
     const t = uniforms.uTime.value
     if (view.intro < 1) view.intro = clamp((performance.now() - view.introAt) / 5200, 0, 1)
-    const k = still ? 1 : 1 - Math.exp(-dt * 6)
+    // Quick under the hand, slow and heavy when the story moves it.
+    const k = still ? 1 : 1 - Math.exp(-dt * (performance.now() - view.touched < 2600 ? 6 : 1.5))
     view.look.lerp(view.lookTo, k)
     view.yaw += (view.yawTo - view.yaw) * k; view.pitch += (view.pitchTo - view.pitch) * k; view.zoom += (view.zoomTo - view.zoom) * k
     const e = 1 - ease(view.intro)
@@ -702,7 +816,10 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
     const d = view.base * view.zoom * (1 + e * .5)
     camera.position.set(Math.sin(yaw) * Math.cos(pitch) * d, Math.sin(pitch) * d, Math.cos(yaw) * Math.cos(pitch) * d).add(view.look)
     // Stay above the ground, gliding over hills instead of jumping.
-    const want = groundAt(camera.position.x, camera.position.z) * build + .75
+    const rough = uniforms.uSwell.value
+    // No wave may stand between the camera and what it looks at.
+    const clear = (f: number, free: number) => (swellAt(mix(camera.position.x, view.look.x, f), mix(camera.position.z, view.look.z, f), t, rough) + free - view.look.y * f) / (1 - f)
+    const want = rough > .3 ? Math.max(clear(0, 2.2), clear(.2, 1), clear(.4, .6)) : groundAt(camera.position.x, camera.position.z) * build + .75
     view.low += (want - view.low) * Math.min(1, k * 1.5)
     camera.position.y = Math.max(camera.position.y, view.low, .35)
     camera.lookAt(view.look)
@@ -734,8 +851,14 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       else if (m.kind === 'whale') s.position.y = m.y + Math.sin(t * .35) * .8 - .3
     }
     if (shadowsDue > 0 && renderer.shadowMap.enabled) { renderer.shadowMap.needsUpdate = true; shadowsDue-- }
-    renderer.render(scene, camera)
+    reflect()
+    // A sudden approach blurs the edges of the picture, as a film camera would.
+    const pace = still || dt <= 0 ? 0 : Math.abs(d - lastFar) / d / dt
+    lastFar = d; smear += (clamp(pace * .05 - .004, 0, .05) - smear) * .2
+    if (film) film.draw(scene, camera, uniforms.uSunAt.value, uniforms.uSunTint.value, place?.inside || place?.sky === 'storm' ? 0 : .34 + now.stars * .1, t, smear)
+    else renderer.render(scene, camera)
   }
+  let lastFar = 1, smear = 0
 
   /* touch, mouse, wheel */
   const pointers = new Map<number, { x: number; y: number }>()
@@ -871,7 +994,7 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       paintSky(1); skyMix = 1
       setAir(weatherOn ? build : 0)
       if (first) resize()
-      last = performance.now(); count = 0; slow = 0
+      last = performance.now(); count = 0; slow = 0; strain = -1
       draw(); schedule()
     },
     warm(next) { load(next.id).catch(() => { /* it will be tried again when opened */ }) },
@@ -902,8 +1025,9 @@ export function createWorld(canvas: HTMLCanvasElement, options: WorldOptions): W
       files.forEach((job) => job.then((pieces) => pieces.forEach((p) => p.geometry.dispose())).catch(() => {}))
       files.clear()
       materials.forEach((m) => m.dispose())
-      dome.geometry.dispose(); (dome.material as Material).dispose(); airGeometry.dispose(); airMaterial.dispose(); haloMaterial.dispose()
-      names?.dispose(); [leafFace, leafEdge, rayMaterial, sparkMaterial, birdMaterial].forEach((m) => m.dispose()); [leafGeometry, sparks, birdShape, shaft.geometry, core.geometry, cloudMesh.geometry, bolt.geometry].forEach((g) => g.dispose())
+      dome.geometry.dispose(); (dome.material as Material).dispose(); airGeometry.dispose(); airMaterial.dispose(); haloMaterial.dispose(); fireMaterial.dispose()
+      names?.dispose(); [leafFace, leafEdge, rayMaterial, sparkMaterial, birdMaterial].forEach((m) => m.dispose()); [leafGeometry, sparks, birdShape, shaft.geometry, core.geometry, bolt.geometry].forEach((g) => g.dispose())
+      film?.dispose(); mirror?.dispose(); uniforms.uNoise.value.dispose()
       renderer.dispose()
     },
   }

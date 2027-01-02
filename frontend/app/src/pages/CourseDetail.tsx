@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/files'
 import PageHero from '../components/PageHero'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
@@ -108,7 +109,7 @@ export default function CourseDetail() {
             <h2>📅 Upcoming Sessions</h2>
             <ul style={{ paddingLeft: '1.25rem', color: '#5a7a6a', fontSize: '0.92rem', lineHeight: 2 }}>
               {c.sessions.map((s) => (
-                <li key={s.id}>{s.date} · {s.title || 'Session'} · {s.location || 'TBA'} · {s.start_time}</li>
+                <li key={s.id}>{formatDate(s.date)} · {s.title || 'Session'} · {s.location || 'TBA'} · {s.start_time?.slice(0, 5)}</li>
               ))}
             </ul>
           </div>

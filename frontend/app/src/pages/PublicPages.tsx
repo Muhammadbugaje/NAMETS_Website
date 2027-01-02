@@ -1,3 +1,4 @@
+import { formatDate } from '../lib/files'
 import { FormEvent, SyntheticEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import Lightbox from '../components/Lightbox'
@@ -1113,7 +1114,7 @@ export function PrayerTimes() {
     ) : (
       <div className="glass-card card-reveal">
         <div className="card-body">
-          <p className="card-meta">{s.date}</p>
+          <p className="card-meta">{formatDate(s.date)}</p>
           <table className="table">
             <thead><tr><th>Prayer</th><th>Adhan</th><th>Iqama</th></tr></thead>
             <tbody>

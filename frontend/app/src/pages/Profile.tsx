@@ -267,7 +267,7 @@ export default function Profile() {
       <ProfileShell name="" email="">
         <section className="empty-state glass card-reveal">
           <span className="empty-state-icon"><i className="fas fa-lock" aria-hidden="true" /></span>
-          <h2>Please sign in</h2>
+          <h1>Please sign in</h1>
           <p>Your profile is private to your account.</p>
           <Link to="/login" className="btn btn-primary">Sign in</Link>
         </section>

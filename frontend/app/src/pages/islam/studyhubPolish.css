@@ -752,7 +752,6 @@ html[data-theme='dark'] .studyhub-level-card p { color: var(--is-muted); }
 .sh-library-quran { --lib-bg: rgba(124,99,184,.10); --lib-chip: rgba(124,99,184,.16); --lib-ink: #5b3f96; }
 .sh-library-hadith { --lib-bg: rgba(45,151,160,.10); --lib-chip: rgba(45,151,160,.16); --lib-ink: #106d76; }
 .sh-library-prophets { --lib-bg: rgba(185,134,56,.12); --lib-chip: rgba(185,134,56,.18); --lib-ink: #8a5a14; }
-.sh-library-sirah { --lib-bg: rgba(164,93,116,.11); --lib-chip: rgba(164,93,116,.17); --lib-ink: #8a3f56; }
 
 /* ----------------------------------------------------------- placement --- */
 .sh-placement {
@@ -1562,7 +1561,6 @@ html[data-theme='dark'] .sh-hero-source a { color: #d8bc74; }
 .sh-library-quran { --lib-bg: rgba(124,99,184,.10); --lib-chip: rgba(124,99,184,.16); --lib-ink: #5b3f96; }
 .sh-library-hadith { --lib-bg: rgba(45,151,160,.10); --lib-chip: rgba(45,151,160,.16); --lib-ink: #106d76; }
 .sh-library-prophets { --lib-bg: rgba(185,134,56,.12); --lib-chip: rgba(185,134,56,.18); --lib-ink: #8a5a14; }
-.sh-library-sirah { --lib-bg: rgba(164,93,116,.11); --lib-chip: rgba(164,93,116,.17); --lib-ink: #8a3f56; }
 
 /* placement */
 .sh-placement {

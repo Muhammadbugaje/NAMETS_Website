@@ -1,3 +1,4 @@
+import { formatDate } from '../../lib/files'
 import PageHero from '../../components/PageHero'
 import { FormEvent, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -62,7 +63,7 @@ export function Exams() {
             <div key={ev.id} className="exam-card">
               <div className="exam-card-top">
                 <div className="exam-icon">📝</div>
-                <span className="exam-date-badge">{ev.date}</span>
+                <span className="exam-date-badge">{formatDate(ev.date)}</span>
               </div>
               <div className="exam-title"><Link to={`/academics/exams/${ev.id}`}>{ev.title}</Link></div>
               <div className="exam-course"><span>📘</span> {data.name} · {ev.total_marks} marks</div>

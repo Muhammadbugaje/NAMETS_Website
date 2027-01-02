@@ -16,6 +16,27 @@
     return '<div class="xw-empty"><span class="ico">' + icon(ico) + '</span><strong>' +
       esc(title) + '</strong><span>' + esc(text) + '</span></div>';
   }
+  /* Ties each field's visible label to its control, so a tap on the label
+     focuses the field and a screen reader can say what it is for. */
+  var fieldCount = 0, labelTimer = 0;
+  function tieLabels() {
+    labelTimer = 0;
+    qa('.xw-field > label:not([for])').forEach(function (label) {
+      if (label.querySelector('input,select,textarea')) return;
+      var control = label.parentNode.querySelector('input:not([type=hidden]),select,textarea');
+      if (!control || (control.labels && control.labels.length)) return;
+      if (!control.id) control.id = 'xw-control-' + (++fieldCount);
+      label.htmlFor = control.id;
+    });
+    qa('input.xw-input[placeholder]:not([aria-label])').forEach(function (control) {
+      if (!control.labels || !control.labels.length) control.setAttribute('aria-label', control.placeholder);
+    });
+  }
+  new MutationObserver(function () {
+    if (!labelTimer) labelTimer = setTimeout(tieLabels, 120);
+  }).observe(document.documentElement, { childList: true, subtree: true });
+  tieLabels();
+
   function skeleton(rows) {
     var out = '';
     for (var i = 0; i < (rows || 3); i++) {

@@ -10,7 +10,7 @@ const green = Color(0xff0f3d2e), gold = Color(0xffc8a951);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  final site = AppSite(load: packed, folder: await getApplicationSupportDirectory(), version: '3.0.0');
+  final site = AppSite(load: packed, folder: await getApplicationSupportDirectory(), version: '3.1.0');
   runApp(NametsApp(site));
 }
 

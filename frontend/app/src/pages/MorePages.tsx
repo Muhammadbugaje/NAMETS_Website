@@ -56,7 +56,7 @@ export function Business() {
         <div className="biz-kinds" role="group" aria-label="Show">
           {KINDS.map(([k, label]) => {
             const n = k ? found.filter((x) => x.kind === k).length : found.length
-            return (!k || n > 0 || kind === k) && <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label} <span>{n}</span></button>
+            return (!k || n > 0 || kind === k) && <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{label}{data && <> <span>{n}</span></>}</button>
           })}
         </div>
         <Err error={data ? '' : error} />
@@ -467,7 +467,7 @@ export function IslamiyyaStatus() {
               subtitle="Enter your email, registration number, or application ID." />
     <div className="glass-card card-reveal form-shell">
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input placeholder="your@email.com / U22EE1001 / ISL-2025-0001" required
+        <input placeholder="your@email.com / U22EE1001 / ISL-2025-0001" aria-label="your@email.com / U22EE1001 / ISL-2025-0001" required
                value={identifier} onChange={(e) => setIdentifier(e.target.value)} />
         <button type="submit" className="btn btn-primary">Check Status</button>
         {message && <p className="error">{message}</p>}

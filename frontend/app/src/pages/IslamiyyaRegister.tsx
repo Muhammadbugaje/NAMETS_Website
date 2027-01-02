@@ -99,15 +99,15 @@ export default function IslamiyyaRegister() {
 
     <div className="glass-card card-reveal form-shell">
       <form className="card-body" onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <input placeholder="Full name *" required value={form.name} onChange={set('name')} />
-        <input type="email" placeholder="Email *" required value={form.email} onChange={set('email')} />
+        <input placeholder="Full name *" aria-label="Full name *" required value={form.name} onChange={set('name')} />
+        <input type="email" placeholder="Email *" aria-label="Email *" required value={form.email} onChange={set('email')} />
         <select required value={form.gender} onChange={set('gender')}>
           <option value="">Gender *</option>
           {data?.genders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
-        <input placeholder="Phone *" required value={form.phone} onChange={set('phone')} />
-        <input placeholder="Department" value={form.department} onChange={set('department')} />
-        <input placeholder="Registration number *" required value={form.registration_number} onChange={set('registration_number')} />
+        <input placeholder="Phone *" aria-label="Phone *" required value={form.phone} onChange={set('phone')} />
+        <input placeholder="Department" aria-label="Department" value={form.department} onChange={set('department')} />
+        <input placeholder="Registration number *" aria-label="Registration number *" required value={form.registration_number} onChange={set('registration_number')} />
         <select required value={form.level} onChange={set('level')}>
           {data?.levels.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -126,7 +126,7 @@ export default function IslamiyyaRegister() {
             </label>
           ))}
         </fieldset>
-        <input placeholder="Other course (not listed)" value={form.other_course} onChange={set('other_course')} />
+        <input placeholder="Other course (not listed)" aria-label="Other course (not listed)" value={form.other_course} onChange={set('other_course')} />
         <button type="submit" className="btn btn-primary" disabled={done}>Register</button>
         {message && <p className={done ? 'subscription-note' : 'error'}>{message}</p>}
         {done && <Link to="/academics/islamiyya" className="btn btn-secondary">Continue to payment →</Link>}

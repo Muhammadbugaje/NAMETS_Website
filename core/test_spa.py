@@ -55,6 +55,52 @@ class SPAShellTests(TestCase):
         self.assertContains(r, '"enabled": true')
 
 
+class PageMetaTests(TestCase):
+    """Search engines and chat previews see a name and summary for each page."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+
+    def test_each_page_has_its_own_title_and_summary(self):
+        home = self.client.get('/app/').content.decode()
+        quran = self.client.get('/app/islam/quran').content.decode()
+        self.assertIn('<title>The Quran | NAMETS</title>', quran)
+        self.assertNotIn('<title>The Quran', home)
+        for page in (home, quran):
+            self.assertIn('<meta name="description"', page)
+            self.assertIn('og:image', page)
+
+    def test_event_link_shows_the_event_and_a_hidden_notice_does_not(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from communications.models import Announcement
+        from events.models import Event
+        now = timezone.now()
+        Event.objects.create(title='Career "night" & talk', slug='career', description='<p>Bring <b>friends</b></p>',
+                             start_datetime=now, end_datetime=now, location='Hall')
+        page = self.client.get('/app/events/career').content.decode()
+        self.assertIn('<title>Career &quot;night&quot; &amp; talk | NAMETS</title>', page)
+        self.assertIn('content="Bring friends"', page)
+        Announcement.objects.create(title='Not out yet', slug='later', content='secret',
+                                    publish_at=now + timedelta(days=2), is_active=True)
+        page = self.client.get('/app/announcements/later').content.decode()
+        self.assertNotIn('Not out yet', page)
+        self.assertNotIn('secret', page)
+
+    def test_private_and_unknown_pages_are_not_listed(self):
+        self.assertContains(self.client.get('/app/profile'), 'content="noindex"')
+        self.assertNotContains(self.client.get('/app/events'), 'content="noindex"')
+
+    def test_robots_and_sitemap(self):
+        self.assertContains(self.client.get('/robots.txt'), '/sitemap.xml')
+        r = self.client.get('/sitemap.xml')
+        self.assertEqual(r['Content-Type'], 'application/xml; charset=utf-8')
+        self.assertContains(r, '/app/islam/prophets</loc>')
+        import xml.etree.ElementTree as tree
+        tree.fromstring(r.content)
+
+
 class AdminPagesOpenTests(TestCase):
     """Every Django admin list and add page must open, with a record of its own to show where we have one."""
 

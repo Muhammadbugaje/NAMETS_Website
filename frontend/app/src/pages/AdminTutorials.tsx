@@ -44,7 +44,7 @@ export default function AdminTutorials() {
 
       <div className="exco-page-body">
       <div className="filter-bar" style={{ marginBottom: 20 }}>
-        <input type="text" className="search-input" placeholder="Search by name, email or matric number…"
+        <input type="text" className="search-input" placeholder="Search by name, email or matric number…" aria-label="Search by name, email or matric number"
                value={q} onChange={(e) => setQ(e.target.value)} />
         <span className="result-count">
           {courses ? `${total} student${total === 1 ? '' : 's'} enrolled` : ''}

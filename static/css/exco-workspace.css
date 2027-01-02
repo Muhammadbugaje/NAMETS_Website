@@ -38,7 +38,7 @@
   --xw-border-strong: rgba(15, 61, 46, .18);
   --xw-text: #1c2b23;
   --xw-text-2: #46564d;
-  --xw-muted: #74857b;
+  --xw-muted: #5b6b62;
   --xw-danger: #b93a30;
   --xw-danger-soft: #fdeceb;
   --xw-warn: #b97b12;
@@ -874,7 +874,7 @@ html[data-device="mobile"] body:has(.xw-msg-shell.has-open) .exco-guide-dock { d
    REDESIGN V3 — polished shell, top bar search, glass picker, stat cards,
    phone bottom dock, guide dock, appearance studio.
    ========================================================================== */
-:root { --xw-gold-ink: #7d5f14; --xw-glass-border: rgba(255, 255, 255, .55); --xw-topbar-h: 58px; }
+:root { --xw-gold-ink: #6d5210; --xw-glass-border: rgba(255, 255, 255, .55); --xw-topbar-h: 58px; }
 html[data-theme="dark"] { --xw-gold-ink: #e6d39a; --xw-glass-border: rgba(255, 255, 255, .10); }
 html[data-accent="custom"] {
   --xw-accent: var(--xw-accent-custom, #0F3D2E);

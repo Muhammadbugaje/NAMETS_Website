@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
+import { isApp } from '../native/bridge'
 import {
-  loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
+  canNotify, loadNotifyPrefs, saveNotifyPrefs, notifyPermission, requestNotifyPermission,
   notifyNow, NOTIFY_EVENT, NotifyPrefs, NotifyCategory,
 } from '../lib/notify'
 
@@ -46,8 +47,8 @@ export default function NotificationSettings() {
       <div className="card-body">
         <h3 className="card-title"><i className="fas fa-bell" aria-hidden="true" /> Notification preferences</h3>
         <p className="card-desc">
-          Allow NAMETS to send browser notifications — prayer times, announcements,
-          events and Islam Center updates — while you are signed in here.
+          {isApp ? 'New announcements and events, shown by your phone even when the app is closed.'
+            : 'Prayer times, announcements, events and Islam Center updates, shown by your browser while NAMETS is open.'}
         </p>
 
         {perm === 'granted' ? (
@@ -57,11 +58,11 @@ export default function NotificationSettings() {
                      onChange={(e) => toggle('enabled', e.target.checked)} />
               <span>
                 <strong>Allow NAMETS to send notifications</strong>
-                <small>{prefs.enabled ? 'On for this device.' : 'Off — no browser alerts from NAMETS.'}</small>
+                <small>{prefs.enabled ? 'On for this device.' : 'Off for this device.'}</small>
               </span>
             </label>
             <div className="section-toggles" style={{ marginTop: 10 }}>
-              {CATEGORIES.map((row) => (
+              {CATEGORIES.filter((row) => canNotify(row.key)).map((row) => (
                 <label key={row.key} className="pref-toggle">
                   <input type="checkbox" checked={prefs[row.key]} disabled={!prefs.enabled}
                          onChange={(e) => toggle(row.key, e.target.checked)} />
@@ -69,15 +70,15 @@ export default function NotificationSettings() {
                 </label>
               ))}
             </div>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}
+            {!isApp && <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: 12 }}
                     onClick={() => { void notifyNow('Test notification', 'NAMETS notifications are working on this device.', '/app/notifications') }}>
               Send test notification
-            </button>
+            </button>}
           </>
         ) : perm === 'denied' ? (
           <p className="card-desc">
-            Your browser is blocking NAMETS notifications. Re-enable them in your
-            browser site settings, then reload this page.
+            {isApp ? 'Your phone is blocking notifications from NAMETS. Turn them on in the phone\u2019s settings, then open the app again.'
+              : 'Your browser is blocking NAMETS notifications. Turn them on in your browser\u2019s site settings, then reload this page.'}
           </p>
         ) : (
           <button type="button" className="btn btn-primary btn-sm" onClick={enable}>

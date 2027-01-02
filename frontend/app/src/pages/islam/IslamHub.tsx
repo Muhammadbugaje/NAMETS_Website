@@ -131,7 +131,7 @@ export default function IslamHub() {
 
         {modules.data && (
           <div className="islam-module-grid">
-            {modules.data.results.map((m) => {
+            {modules.data.results.filter((m) => m.slug !== 'sirah').map((m) => {
               const to = MODULE_LINKS[m.slug] || `/islam/${m.slug}`
               return (
                 <Link
@@ -160,9 +160,7 @@ export default function IslamHub() {
         <div className="islam-note">
           <Icon name="info" size={17} />
           <span>
-            Every published lesson must carry a source before it can go live. If a citation
-            is missing, the content stays in draft — the gate is enforced in code, not by
-            promise.
+            Every lesson names its source. A lesson without one is not published.
           </span>
         </div>
       </section>

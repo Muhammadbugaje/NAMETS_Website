@@ -697,7 +697,6 @@ body.quran-chrome-hidden .quran-header { opacity: 0 !important; pointer-events: 
 }
 
 /* scenes */
-.sirah-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .scene-caption {
   position: absolute; left: 14px; bottom: 12px; right: 14px; margin: 0; z-index: 2;
   color: #fff; font-size: 13.5px; font-weight: 700; line-height: 1.5; text-shadow: 0 2px 12px rgba(0,0,0,.55);
@@ -752,45 +751,6 @@ html[data-theme='dark'] .narrator-sample { color: #e6d39a; }
   .narrator-fig { align-self: flex-end; margin-bottom: -6px; }
 }
 
-/* sirah */
-.sirah-page { display: flex; flex-direction: column; gap: 24px; }
-.sirah-hero h2 { margin: 6px 0 10px; font-size: clamp(1.7rem, 4vw, 2.5rem); letter-spacing: -.02em; }
-.sirah-hero p { max-width: 72ch; line-height: 1.7; color: var(--is-muted); margin: 0 0 16px; }
-.sirah-jump { display: flex; gap: 8px; overflow-x: auto; padding: 12px; border-radius: 18px; -webkit-overflow-scrolling: touch; }
-.sirah-jump button {
-  flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; cursor: pointer; font: inherit;
-  padding: 8px 13px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--is-muted);
-  font-size: 12.5px; font-weight: 700; text-align: left; white-space: nowrap;
-}
-.sirah-jump button small { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; opacity: .8; }
-.sirah-jump button.active { background: #0f3d2e; color: #e6d39a; }
-.sirah-timeline { position: relative; display: flex; flex-direction: column; gap: 22px; padding-left: 34px; }
-.sirah-line { position: absolute; left: 12px; top: 8px; bottom: 8px; width: 4px; border-radius: 4px; background: var(--is-surface-3); overflow: hidden; }
-.sirah-line span { display: block; width: 100%; background: linear-gradient(180deg, #0f3d2e, #c8a951); border-radius: 4px; transition: height .5s ease; }
-.sirah-item { position: relative; min-width: 0; }
-.sirah-dot { position: absolute; left: -34px; top: 26px; width: 16px; height: 16px; border-radius: 50%; background: var(--is-surface); border: 3.5px solid var(--is-faint); transition: all .3s ease; z-index: 1; }
-.sirah-item.is-active .sirah-dot { border-color: #c8a951; background: #0f3d2e; box-shadow: 0 0 0 5px rgba(200,169,81,.3); }
-.sirah-card { display: grid; grid-template-columns: 1fr 1.1fr; border-radius: 22px; overflow: hidden; transition: transform .3s ease, box-shadow .3s ease; }
-.sirah-item.is-active .sirah-card { box-shadow: var(--glass-shadow); transform: translateY(-2px); }
-.sirah-media { min-height: 210px; position: relative; }
-.sirah-body { padding: 20px 22px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.sirah-date { font-size: 11px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: #a9853a; }
-html[data-theme='dark'] .sirah-date { color: #e6d39a; }
-.sirah-body h3 { margin: 0; font-size: 1.25rem; }
-.sirah-body p { margin: 0; line-height: 1.75; color: var(--is-muted); }
-@media (max-width: 760px) { .sirah-card { grid-template-columns: 1fr; } .sirah-media { min-height: 170px; } }
-.sirah-after h2 { margin: 0 0 8px; font-size: 1.4rem; }
-.sirah-note { color: var(--is-muted); line-height: 1.7; max-width: 78ch; }
-.sirah-era-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; margin-top: 14px; }
-.sirah-era-card { border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 4px; }
-.sirah-era-card span { font-size: 11px; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; color: #a9853a; }
-html[data-theme='dark'] .sirah-era-card span { color: #e6d39a; }
-.sirah-era-card strong { font-size: 1.08rem; }
-.sirah-era-card p { margin: 0; color: var(--is-muted); line-height: 1.65; font-size: 13.5px; }
-.sirah-scholars { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; margin-top: 14px; }
-.sirah-scholar { border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 3px; }
-.sirah-scholar span { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--is-emerald-2); }
-.sirah-scholar p { margin: 4px 0 0; color: var(--is-muted); line-height: 1.65; font-size: 13.5px; }
 .wa-timeline { list-style: none; margin: 14px 0 0; padding: 0 0 0 18px; border-left: 3px solid color-mix(in srgb, #c8a951 55%, transparent); display: flex; flex-direction: column; gap: 18px; }
 .wa-timeline li { position: relative; display: grid; grid-template-columns: 110px 1fr; gap: 14px; }
 .wa-timeline li::before { content: ''; position: absolute; left: -26px; top: 6px; width: 13px; height: 13px; border-radius: 50%; background: #c8a951; box-shadow: 0 0 0 4px color-mix(in srgb, #c8a951 25%, transparent); }
@@ -798,7 +758,6 @@ html[data-theme='dark'] .sirah-era-card span { color: #e6d39a; }
 html[data-theme='dark'] .wa-timeline li > span { color: #e6d39a; }
 .wa-timeline p { margin: 3px 0 0; color: var(--is-muted); line-height: 1.65; }
 @media (max-width: 560px) { .wa-timeline li { grid-template-columns: 1fr; gap: 2px; } }
-.sirah-foot { color: var(--is-muted); font-size: 13.5px; }
 .islam-btn.ghost.light { color: #fff; border-color: rgba(255,255,255,.45); background: rgba(255,255,255,.1); }
 .islam-btn.ghost.light:hover { border-color: #e6d39a; color: #e6d39a; }
 .studyhub-bar { height: 9px; border-radius: 999px; background: var(--is-surface-3); overflow: hidden; margin-top: 6px; }

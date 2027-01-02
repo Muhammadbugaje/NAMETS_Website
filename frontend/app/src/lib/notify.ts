@@ -10,7 +10,15 @@
  * the admin master switch (Exco → Settings → "Browser notifications")
  * silences everything site-wide during exams/holidays.
  */
+import { app, askForNews, isApp, tellApp } from '../native/bridge'
 import { apiNotifications, apiPrayerTimes, apiSaveSettings } from './api'
+
+/** What the phone app can be told about while it is closed. The website's alerts need an open page. */
+const APP_TOPICS: NotifyCategory[] = ['announcements', 'events']
+export const canNotify = (key: NotifyCategory) => !isApp || APP_TOPICS.includes(key)
+function followTopics(prefs: NotifyPrefs) {
+  if (app?.news === 'granted') tellApp('news-follow', { topics: prefs.enabled ? APP_TOPICS.filter((t) => prefs[t]) : [] })
+}
 
 export type NotifyCategory = 'prayer' | 'announcements' | 'events' | 'reminders' | 'islam'
 
@@ -43,6 +51,7 @@ export function loadNotifyPrefs(): NotifyPrefs {
 
 export function saveNotifyPrefs(prefs: NotifyPrefs, syncAccount = true): void {
   try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)) } catch { /* ignore */ }
+  followTopics(prefs)
   try { window.dispatchEvent(new CustomEvent(NOTIFY_EVENT, { detail: prefs })) } catch { /* ignore */ }
   if (syncAccount) {
     const { enabled: _enabled, ...categories } = prefs
@@ -53,11 +62,13 @@ export function saveNotifyPrefs(prefs: NotifyPrefs, syncAccount = true): void {
 }
 
 export function notifyPermission(): NotificationPermission | 'unsupported' {
+  if (isApp) return app?.news ?? 'unsupported'
   if (typeof Notification === 'undefined') return 'unsupported'
   return Notification.permission
 }
 
 export async function requestNotifyPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (isApp) return app?.news ? askForNews() : 'unsupported'
   if (typeof Notification === 'undefined') return 'unsupported'
   try { return await Notification.requestPermission() } catch { return Notification.permission }
 }
@@ -198,6 +209,7 @@ let schedulerStarted = false
 export function initBrowserNotifications(): void {
   if (schedulerStarted || typeof window === 'undefined') return
   schedulerStarted = true
+  if (isApp) { followTopics(loadNotifyPrefs()); return }
   const tick = async () => {
     const prefs = loadNotifyPrefs()
     if (!prefs.enabled || Notification.permission !== 'granted') return
