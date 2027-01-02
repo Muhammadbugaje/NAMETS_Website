@@ -48,7 +48,7 @@ export function preloadPage(pathname: string) {
   const path = pathname.replace(/^\/app(?=\/|$)/, '') || '/'
   const frame = frames.find((f) => path === f.prefix || path.startsWith(`${f.prefix}/`))
   const match = pages.find((p) => p.pattern.test(path))
-  for (const part of [frame, match]) part?.load().catch(() => { /* the click will report it */ })
+  return Promise.all([frame, match].map((part) => part?.load().catch(() => { /* the click will report it */ })))
 }
 
 export function startLinkPreloading() {

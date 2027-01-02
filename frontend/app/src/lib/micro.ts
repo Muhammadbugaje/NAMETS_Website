@@ -9,6 +9,8 @@
  * blocks the underlying action.
  */
 
+import { feel } from '../native/bridge'
+
 let started = false
 
 const RIPPLE_SELECTOR = [
@@ -63,6 +65,7 @@ function spawnRipple(target: HTMLElement, clientX: number, clientY: number) {
 
 /** Spray a short burst of brand-coloured paper pieces from a screen point. */
 export function burstConfetti(origin?: { x?: number; y?: number }) {
+  feel('done')
   if (reducedMotion() || typeof document === 'undefined') return
   const x = origin?.x ?? window.innerWidth / 2
   const y = origin?.y ?? window.innerHeight * 0.4

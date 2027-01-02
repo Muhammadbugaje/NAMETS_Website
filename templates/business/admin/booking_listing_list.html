@@ -235,8 +235,7 @@
         </div>
         <div class="actions">
             <a href="{% url 'business:admin_booking_listing_edit' listing.pk %}" class="btn-sm btn-sm-gold"><i class="fas fa-edit"></i> Edit</a>
-            <a href="#" class="btn-sm btn-sm-danger" onclick="event.preventDefault(); if(confirm('Delete this listing?')) document.getElementById('delete-form-{{ listing.pk }}').submit();"><i class="fas fa-trash"></i></a>
-            <form id="delete-form-{{ listing.pk }}" method="post" action="{% url 'business:admin_booking_listing_delete' listing.pk %}" style="display:none;">{% csrf_token %}</form>
+            <a href="{% url 'business:admin_booking_listing_delete' listing.pk %}" class="btn-sm btn-sm-danger"><i class="fas fa-trash"></i></a>
         </div>
     </div>
     {% empty %}

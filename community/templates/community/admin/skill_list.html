@@ -236,7 +236,7 @@
             <option value="activate">✅ Activate</option>
             <option value="deactivate">⛔ Deactivate</option>
         </select>
-        <button type="submit" class="btn-sm" onclick="return confirm('Apply bulk action to selected skills?');">Apply</button>
+        <button type="submit" class="btn-sm" data-confirm="Apply bulk action to selected skills?">Apply</button>
         <span style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;">
             <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
         </span>
@@ -257,7 +257,7 @@
                 {% endif %}
                 <div class="actions">
                     <a href="{% url 'community:admin_skill_edit' skill.pk %}" class="btn-sm btn-sm-gold" onclick="event.stopPropagation();"><i class="fas fa-edit"></i></a>
-                    <a href="{% url 'community:admin_skill_delete' skill.pk %}" class="btn-sm btn-sm-danger" onclick="event.stopPropagation();"><i class="fas fa-trash"></i></a>
+                    <a href="{% url 'community:admin_skill_delete' skill.pk %}" class="btn-sm btn-sm-danger"><i class="fas fa-trash"></i></a>
                 </div>
             </div>
         </div>

@@ -572,7 +572,7 @@ def task_bulk_action(request):
                     )
                 n += 1
         processed = n
-        messages.success(request, f"✅ {n} task(s) completed.")
+        report_count(request, n, f"✅ {n} task(s) completed.")
     elif action == 'in_progress':
         targets = [t for t in visible if can_act(user, t)]
         for t in targets:
@@ -1169,10 +1169,10 @@ def nomination_create(request):
             audience = User.objects.filter(
                 is_active=True,
             ).filter(
-                models.Q(is_superuser=True)
-                | models.Q(office_assignments__is_active=True,
+                Q(is_superuser=True)
+                | Q(office_assignments__is_active=True,
                             office_assignments__office__name__icontains='wakeel')
-                | models.Q(office_assignments__is_active=True,
+                | Q(office_assignments__is_active=True,
                             office_assignments__office__is_protected=True)
             ).distinct()
 
@@ -2876,6 +2876,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import JsonResponse
 from django.views.decorators.http import require_POST
+from core.cache_signals import report_count
 
 
 def _user_can_view_session_docs(user):

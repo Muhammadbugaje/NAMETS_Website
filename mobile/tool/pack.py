@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Fills mobile/assets with everything the app carries: the Qur'an, hadith, lessons,
-stories, sounds, pictures and a copy of the built website for the 3D world.
+stories, sounds, pictures, and the built website itself.
 
     python3 tool/pack.py                 # everything, from the live site
     python3 tool/pack.py text images     # only some parts
 
-Parts: content text quran hadith tajweed images words surahs site
+Parts: text quran hadith tajweed images words surahs site
 Only public pages are read, so nothing about a member can end up in the app.
 Sound needs a Mac (it uses afconvert). `--api` points at another server.
 """
@@ -52,54 +52,6 @@ def name_of(path):
 
 
 # ------------------------------------------------------------------ parts
-def content():
-    """Words that live in the website's own code: signs, history, sirah, places, legal pages."""
-    want = {
-        'pages/islam/Miracles.tsx': ['CATEGORIES', 'MIRACLES', 'PILLARS'], 'pages/islam/QuranScience.tsx': ['TOPICS'],
-        'pages/islam/QuranHistory.tsx': ['TIMELINE', 'STRUCTURE', 'SPOTLIGHTS', 'LESSONS'], 'pages/islam/Sources.tsx': ['CONTENT', 'CODE', 'REFERENCE'],
-        'pages/islam/sirahData.ts': ['SIRAH_EVENTS', 'CALIPHS', 'EMPIRES', 'GOLDEN_AGE', 'WEST_AFRICA'], 'pages/islam/prophetsData.ts': ['PROPHETS'],
-        'pages/islam/studyHubContent.ts': ['LEVEL_META', 'LEVEL_CHAPTERS', 'LEVEL_OUTCOMES', 'VERSE_CAROUSEL', 'KNOWLEDGE_HADITH', 'LEVEL_IMAGE'],
-        'pages/islam/world/places.ts': ['PLACES', 'TREE'], 'data/level12Courses.ts': ['LEVEL_12_COURSES'], 'pages/LegalPages.tsx': ['Terms', 'Privacy'],
-    }
-    modules = pathlib.Path(args.modules or WEB / 'node_modules')
-    js = ''.join(f'import * as m{i} from {json.dumps(str(WEB / "src" / f))};' for i, f in enumerate(want)) + "import{renderToStaticMarkup as r}from'react-dom/server';import React from'react';import{MemoryRouter as M}from'react-router-dom';const out={};" + \
-        ''.join(f'for(const k of {json.dumps(ks)})out[k]=m{i}[k];' for i, ks in enumerate(want.values())) + \
-        "for(const k of ['Terms','Privacy'])out[k]=r(React.createElement(M,null,React.createElement(out[k])));const s=JSON.stringify(out);require('fs').writeFileSync(process.argv[2],s);"
-    with tempfile.TemporaryDirectory() as t:
-        t = pathlib.Path(t)
-        build = t / 'b.cjs'
-        build.write_text(f'''const e=require({json.dumps(str(modules / "esbuild"))}),fs=require('fs');const want={json.dumps({str(WEB / "src" / f): v for f, v in want.items()})};
-e.build({{stdin:{{contents:{json.dumps(js)},resolveDir:{json.dumps(str(modules.parent))}}},bundle:true,platform:'node',format:'cjs',outfile:{json.dumps(str(t / "o.cjs"))},nodePaths:[{json.dumps(str(modules))}],jsx:'automatic',loader:{{'.css':'empty','.webp':'empty','.svg':'empty'}},define:{{'import.meta.env':'{{"BASE_URL":"/","DEV":false}}'}},logLevel:'error',
-plugins:[{{name:'x',setup(b){{b.onLoad({{filter:/\\.tsx?$/}},a=>{{const w=want[a.path];if(!w)return;let s=fs.readFileSync(a.path,'utf8');const miss=w.filter(k=>!new RegExp('export (const|function) '+k+'\\\\b').test(s));if(miss.length)s+='\\nexport {{'+miss.join(',')+'}}';return{{contents:s,loader:a.path.endsWith('x')?'tsx':'ts'}}}})}}}}]}}).catch(()=>process.exit(1))''')
-        subprocess.run(['node', build], check=True)
-        (t / 'run.cjs').write_text(f"globalThis.window={{location:{{origin:'',pathname:'/',hash:''}},addEventListener(){{}},matchMedia:()=>({{matches:false,addEventListener(){{}}}})}};globalThis.localStorage=globalThis.sessionStorage={{getItem:()=>null,setItem(){{}}}};globalThis.document={{cookie:'',documentElement:{{getAttribute:()=>null,classList:{{contains:()=>false}}}},addEventListener(){{}},querySelector:()=>null}};require({json.dumps(str(t / 'o.cjs'))})")
-        subprocess.run(['node', t / 'run.cjs', t / 'o.json'], check=True, stderr=subprocess.DEVNULL)
-        d = json.loads((t / 'o.json').read_text())
-    for k in ('Terms', 'Privacy'):
-        d[k] = legal(d[k])
-    for k, v in d.items():
-        save(f'content/{k.lower()}', v)
-    print('content', {k: len(v) for k, v in d.items()})
-    for f in (WEB / 'public/content/prophets').glob('*.json'):
-        p = json.loads(f.read_text())
-        save(f'prophets/{f.stem}', p)
-
-
-def legal(html):
-    """Headings and paragraphs of a legal page, without its menus."""
-    import html as h
-    text = lambda x: re.sub(r'\s+', ' ', h.unescape(re.sub(r'<[^>]+>', '', x))).strip()
-    rows, seen = [], False
-    for tag, body in re.findall(r'<(h1|h2|h3|p|li)\b[^>]*>(.*?)</\1>', html, re.S):
-        t = text(body)
-        if tag == 'h2':
-            seen = True
-            t = re.sub(r'^\d+[.)]?\s*', '', t)
-        if t and seen:
-            rows.append({'k': tag, 't': t})
-    return rows
-
-
 def text():
     """Public pages as the site answers them, so every screen opens without a connection."""
     plain = ['/home', '/courses', '/cbt', '/library', '/executives', '/patrons', '/developers', '/contributors', '/about', '/gallery', '/mosque', '/business', '/donations', '/resources', '/questions', '/articles', '/magazines',
@@ -130,7 +82,6 @@ def text():
             break
     n += save('duas', duas)
     # A search list of every lesson, so finding one does not open hundreds of files.
-    n += save('lessons', [{'m': m, 'u': u['slug'], 't': u['title'], 's': u.get('summary', ''), 'n': u.get('est_minutes', 0)} for m in [x['slug'] for x in got['/islam/modules']['results']] for u in got.get(f'/islam/modules/{m}', {}).get('units', [])])
     print('text', len(plain) + len(deeper) + len(units), 'pages', len(duas), 'duas', n // 1024, 'KB')
 
 
@@ -171,7 +122,8 @@ def hadith():
         rest = many(lambda p: api(f'/islam/hadith/collections/{q}?page={p}&per_page=50', at)['results'], range(2, first['pages'] + 1), 4)
         rows = first['results'] + [r for p in rest for r in p]
         chapters = api(f'/islam/hadith/collections/{q}/chapters', at)['results']
-        small = [{'n': r['number'], 'c': r.get('chapter_number', 0), 'a': r['arabic'], 'e': r['translation'], 'g': r['grade'], 'b': r.get('narrator', ''), **({} if r.get('is_publishable', True) else {'x': 1})} for r in rows]  # x: shown on the site with a caution
+        small = [{'n': r['number'], 'c': r.get('chapter_number', 0), 'a': r['arabic'], 'e': r['translation'], 'g': r['grade'], 'b': r.get('narrator', ''), **({} if r.get('is_publishable', True) else {'x': 1}),
+                  'p': [r.get(k, '') for k in ('isnad_ar', 'matn_ar', 'post_ar', 'isnad_en', 'matn_en', 'post_en')]} for r in rows]  # x: shown on the site with a caution
         key = re.sub(r'[^a-z0-9]+', '_', slug.lower())
         for i in range(0, len(small), 200):
             save(f'hadith/{key}_{i // 200}', small[i:i + 200])
@@ -200,7 +152,8 @@ def images():
     for f in (OUT / 'api').glob('*.json'):
         found |= {u for u in re.findall(r'https://res\.cloudinary\.com/[^"\\ ]+?\.(?:jpg|jpeg|png|webp)', f.read_text())}
         found |= {u for u in re.findall(r'"(/(?:static/images/hero|api/v1/mosque/photos)/[^"\\]+)"', f.read_text())}
-    found |= {t['img'] for t in json.loads((OUT / 'content/topics.json').read_text()) if t.get('img')}
+    # Pictures named in the pages themselves, such as the ones from NASA.
+    found |= {u for f in (WEB / 'src').rglob('*.ts*') for u in re.findall(r'''https://(?:images-assets\.nasa\.gov|upload\.wikimedia\.org)/[^\s'"`$]+''', f.read_text())}
     table = {}
 
     def one(u):
@@ -310,28 +263,57 @@ def surahs():
             shutil.move(t / 'a.m4a', folder / f'{g}.m4a')
     print('surahs', len(todo), 'ayahs to fetch', flush=True)
     many(one, todo, 4)
-    save('recited', SURAHS)
     print('surahs', len(list(folder.iterdir())), sum(f.stat().st_size for f in folder.iterdir()) // 1024, 'KB')
 
 
 def site():
-    """The built website, for the 3D world. Its page is the live one, without the sign-in settings."""
-    to = HERE / 'assets/site'
+    """The built website and its page, with the fonts, icons and styles it takes from elsewhere."""
+    to, page_dir = HERE / 'assets/site', HERE / 'assets/site/spa/page'
     shutil.rmtree(to, ignore_errors=True)
     spa = REPO / 'static/spa'
     keep = ['js', 'css', 'json', 'glb', 'webp', 'svg', 'woff2', 'wasm', 'html']
-    n = 0
     for f in spa.rglob('*'):
-        if f.is_file() and f.suffix[1:] in keep and f.name not in ('precache.json', 'sw.js') and 'content/prophets' not in str(f):
+        if f.is_file() and f.suffix[1:] in keep and f.name not in ('precache.json', 'sw.js', 'index.html'):
             d = to / 'spa' / f.relative_to(spa)
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, d)
-            n += f.stat().st_size
-    page = fetch(args.api + '/app/').decode()
-    for pattern in (r'<link[^>]+fonts\.g[^>]+>', r'<noscript>.*?</noscript>', r'<link[^>]+cdnjs[^>]+>', r"guide: \{.*?\}"):
-        page = re.sub(pattern, 'guide: {}' if pattern.startswith('guide') else '', page, flags=re.S)
-    page = re.sub(r'(supabaseUrl|supabaseAnonKey): "[^"]*"', r'\1: ""', page)
-    page = re.sub(r'(loader: \{[^}]*"enabled": )true', r'\1false', page, count=1)
+    page_dir.mkdir(parents=True, exist_ok=True)
+    page = fetch(args.page + '/app/').decode()
+    table = {}
+
+    def once(url):
+        """Fonts and icons never change at the same address, so they are fetched one time."""
+        f = HERE / '.dart_tool/pack' / hashlib.sha1(url.encode()).hexdigest()
+        if not f.exists():
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_bytes(fetch(url))
+        return f.read_bytes()
+
+    def css(text, base):
+        """Brings the fonts a style sheet names into the app. The newest form is enough."""
+        def one(m):
+            u = m[1].strip('\'"')
+            if u.startswith(('data:', '#')):
+                return m[0]
+            full = urllib.parse.urljoin(base, u)
+            if not re.search(r'\.woff2', full) and 'fonts.gstatic' not in full:
+                return m[0]
+            name = hashlib.sha1(full.encode()).hexdigest()[:12] + '.woff2'
+            if not (page_dir / name).exists():
+                (page_dir / name).write_bytes(once(full))
+            return f'url(/static/spa/page/{name})'
+        return re.sub(r'url\(([^)]+)\)', one, text)
+
+    # Google answers an older browser with fonts nobody needs, so ask as a new one.
+    UA['User-Agent'] = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36'
+    for src in sorted(set(re.findall(r'(?:href|src)="((?:https://(?:fonts\.googleapis\.com/css|cdnjs\.cloudflare\.com/ajax)[^"]+|/static/(?!spa/)[^"]+\.(?:css|svg|webp|js)(?:\?[^"]*)?))"', page))):
+        url = src.replace('&amp;', '&') if src.startswith('http') else args.api + src
+        name = 'fonts.css' if 'googleapis' in src else re.sub(r'[^\w.]+', '-', src.split('?')[0].split('//')[-1]).strip('-').replace('static-', '', 1)
+        body = once(url) if src.startswith('http') else fetch(url)
+        if name.endswith('.css'):
+            body = css(body.decode(), url).encode()
+        (page_dir / name).write_bytes(body)
+        table[src] = name
     # The live page may name an older or newer build than the one packed here.
     def built(m):
         name = m[1]
@@ -341,24 +323,18 @@ def site():
         if len(same) != 1:
             raise SystemExit(f'The page needs {name}, and the build has {len(same)} files like it')
         return '/static/spa/' + same[0].name
-    page = re.sub(r'/static/spa/([\w./-]+)', built, page)
-    # Its other styles and marks, so that it needs no connection.
-    for src in sorted(set(re.findall(r'(?:href|src)="(/static/(?!spa/)[^"?]+\.(?:css|svg|webp|js))', page))):
-        name = 'spa/page/' + src[8:].replace('/', '-')
-        (to / name).parent.mkdir(exist_ok=True)
-        (to / name).write_bytes(fetch(args.api + src))
-        page = page.replace(src, '/static/' + name)
-    # The stage has its own help; the website's hint about cards would lie over it.
-    page = page.replace('<head>', '<head><script>try{localStorage.setItem("namets:tuck-hint","1")}catch(e){}</script>', 1)
+    page = re.sub(r'/static/spa/(?!page/)([\w./-]+)', built, page)
     (to / 'index.html').write_text(page)
-    print('site', n // 1024 // 1024, 'MB')
+    (to / 'page.json').write_text(json.dumps(table, ensure_ascii=False))
+    print('site', sum(f.stat().st_size for f in to.rglob('*') if f.is_file()) // 1024 // 1024, 'MB', len(list(page_dir.iterdir())), 'fonts and styles')
 
 
-ALL = [content, text, quran, hadith, tajweed, images, files, words, surahs, site]
+ALL = [text, quran, hadith, tajweed, images, files, words, surahs, site]
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('parts', nargs='*')
     p.add_argument('--api', default=LIVE)
+    p.add_argument('--page', default='https://namets-web.muhammad-iliyasu2348.workers.dev', help='where the page itself is read')
     p.add_argument('--hadith-api', help='a faster copy of the same hadith, such as a local server')
     p.add_argument('--modules', help='node_modules of the website, when it is not in frontend/app')
     args = p.parse_args()

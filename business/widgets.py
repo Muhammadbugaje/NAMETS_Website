@@ -15,6 +15,8 @@ from .models import (
     Booking,
     BookingListing,
     CollectionCenter,
+    FormPurchase,
+    SellableForm,
 )
 
 

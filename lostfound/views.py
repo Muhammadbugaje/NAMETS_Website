@@ -4,6 +4,7 @@ from .models import Item
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils import timezone
@@ -176,6 +177,7 @@ def admin_item_delete(request, pk):
     })
 
 
+@require_POST
 @login_required
 def admin_item_mark_claimed(request, pk):
     """Mark an item as claimed (quick action)."""

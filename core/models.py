@@ -302,6 +302,8 @@ class EmailLog(models.Model):
     provider = models.CharField(max_length=20)   # Brevo, Gmail, or failed
     status = models.CharField(max_length=20)     # sent, failed
     error_message = models.TextField(blank=True)
+    # Kept only for a failed email that holds no password or private link, so it can be sent again.
+    body = models.TextField(blank=True, default='')
     sent_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Everything goes over https, except the small server inside the app that feeds the 3D world. -->
+<!-- Everything goes over https, except the small server inside the app that hands the website its pages. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false"/>
     <domain-config cleartextTrafficPermitted="true">

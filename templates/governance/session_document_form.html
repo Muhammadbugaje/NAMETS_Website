@@ -390,8 +390,7 @@
         <!-- ACTIONS -->
         <div class="sdf-actions">
             {% if doc %}
-            <a href="{% url 'governance:session_document_delete' doc.pk %}" class="sdf-btn danger"
-               onclick="return confirm('Delete this document? This cannot be undone.');">
+            <a href="{% url 'governance:session_document_delete' doc.pk %}" class="sdf-btn danger">
                 <i class="fas fa-trash"></i> Delete
             </a>
             {% endif %}

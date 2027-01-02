@@ -151,8 +151,7 @@
         <div style="font-size:0.7rem; color:var(--text-muted);">{{ item.location|default:"No location" }}</div>
         <div class="actions">
             <a href="{% url 'business:admin_equipment_edit' item.pk %}" class="btn-sm btn-sm-gold"><i class="fas fa-edit"></i> Edit</a>
-            <a href="#" class="btn-sm btn-sm-danger" onclick="event.preventDefault(); if(confirm('Delete this item?')) document.getElementById('delete-form-{{ item.pk }}').submit();"><i class="fas fa-trash"></i></a>
-            <form id="delete-form-{{ item.pk }}" method="post" action="{% url 'business:admin_equipment_delete' item.pk %}" style="display:none;">{% csrf_token %}</form>
+            <a href="{% url 'business:admin_equipment_delete' item.pk %}" class="btn-sm btn-sm-danger"><i class="fas fa-trash"></i></a>
         </div>
     </div>
     {% empty %}

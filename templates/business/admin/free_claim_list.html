@@ -249,7 +249,7 @@
                     <td>
                         <div style="display:flex; gap:0.2rem; flex-wrap:wrap;">
                             {% if claim.status != 'claimed' %}
-                            <a href="{% url 'business:admin_free_claim_mark_claimed' claim.pk %}" class="btn-sm btn-sm-success" title="Mark Claimed" onclick="return confirm('Mark this claim as claimed?')">
+                            <a data-post data-confirm-yes="Mark as claimed" href="{% url 'business:admin_free_claim_mark_claimed' claim.pk %}" class="btn-sm btn-sm-success" title="Mark Claimed" data-confirm="Mark this claim as claimed?">
                                 <i class="fas fa-check"></i>
                             </a>
                             {% endif %}
@@ -321,18 +321,20 @@ document.getElementById('bulkApplyBtn').addEventListener('click', function() {
     const action = document.querySelector('select[name="bulk_action"]').value;
     const selected = document.querySelectorAll('.row-checkbox:checked');
     if (!action || selected.length === 0) {
-        alert('Please select an action and at least one item.');
+        NAMETS.notify('Choose an action and tick at least one row.', 'warning');
         return;
     }
-    if (confirm('Apply "' + action + '" to ' + selected.length + ' claim(s)?')) {
-        document.getElementById('bulkForm').submit();
-    }
+    const label = document.querySelector('select[name="bulk_action"]').selectedOptions[0].textContent.trim();
+    NAMETS.confirm({
+        title: label + '?', message: selected.length === 1 ? 'This applies to 1 claim.' : 'This applies to ' + selected.length + ' claims.',
+        danger: action === 'delete', confirmText: label
+    }).then(ok => { if (ok) document.getElementById('bulkForm').submit(); });
 });
 function openDeleteModal(pk, item, claimant) {
     const modal = document.getElementById('deleteModal');
     document.getElementById('deleteItem').textContent = item;
     document.getElementById('deleteClaimant').textContent = claimant;
-    document.getElementById('deleteForm').action = window.location.pathname + 'admin/free-claims/' + pk + '/delete/';
+    document.getElementById('deleteForm').action = '/business/admin/free-claims/' + pk + '/delete/';
     modal.classList.add('active');
 }
 function closeDeleteModal() {

@@ -27,9 +27,9 @@ from django.utils import timezone
 
 from django.http import Http404
 
-from django.views.decorators.http import require_POST
 
 from django.db.models import Sum
+from core.cache_signals import delete_many, report_count, save_many
 from datetime import timedelta
 
 
@@ -871,8 +871,8 @@ def admin_transaction_list(request):
             return redirect('business:admin_transaction_list')
         
         if action == 'delete' and request.user.has_perm('business.delete_transaction'):
-            count = Transaction.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} transaction(s) deleted.")
+            count = delete_many(Transaction.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} transaction(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_transaction_list')
@@ -1126,14 +1126,14 @@ def admin_equipment_list(request):
             return redirect('business:admin_equipment_list')
         
         if action == 'delete' and request.user.has_perm('business.delete_equipmentitem'):
-            count = EquipmentItem.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} item(s) deleted.")
+            count = delete_many(EquipmentItem.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} item(s) deleted.")
         elif action == 'activate' and request.user.has_perm('business.change_equipmentitem'):
-            count = EquipmentItem.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} item(s) activated.")
+            count = save_many(EquipmentItem.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} item(s) activated.")
         elif action == 'deactivate' and request.user.has_perm('business.change_equipmentitem'):
-            count = EquipmentItem.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} item(s) deactivated.")
+            count = save_many(EquipmentItem.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} item(s) deactivated.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_equipment_list')
@@ -1253,10 +1253,10 @@ def admin_equipment_borrow_list(request):
                 record = EquipmentBorrow.objects.filter(id=borrow_id, status__in=['borrowed', 'overdue']).first()
                 if record and record.mark_returned():
                     count += 1
-            messages.success(request, f"✅ {count} record(s) marked as returned.")
+            report_count(request, count, f"✅ {count} record(s) marked as returned.")
         elif action == 'delete' and request.user.has_perm('business.delete_equipmentborrow'):
-            count = EquipmentBorrow.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} record(s) deleted.")
+            count = delete_many(EquipmentBorrow.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} record(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_equipment_borrow_list')
@@ -1400,14 +1400,14 @@ def admin_shop_list(request):
             return redirect('business:admin_shop_list')
         
         if action == 'delete' and request.user.has_perm('business.delete_shopitem'):
-            count = ShopItem.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} item(s) deleted.")
+            count = delete_many(ShopItem.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} item(s) deleted.")
         elif action == 'activate' and request.user.has_perm('business.change_shopitem'):
-            count = ShopItem.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} item(s) activated.")
+            count = save_many(ShopItem.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} item(s) activated.")
         elif action == 'deactivate' and request.user.has_perm('business.change_shopitem'):
-            count = ShopItem.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} item(s) deactivated.")
+            count = save_many(ShopItem.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} item(s) deactivated.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_shop_list')
@@ -1526,17 +1526,17 @@ def admin_shop_order_list(request):
                 order = ShopOrder.objects.filter(id=order_id).first()
                 if order and order.mark_paid():
                     count += 1
-            messages.success(request, f"✅ {count} order(s) marked as paid.")
+            report_count(request, count, f"✅ {count} order(s) marked as paid.")
         elif action == 'mark_collected' and request.user.has_perm('business.change_shoporder'):
             count = 0
             for order_id in ids:
                 order = ShopOrder.objects.filter(id=order_id).first()
                 if order and order.mark_collected():
                     count += 1
-            messages.success(request, f"✅ {count} order(s) marked as collected.")
+            report_count(request, count, f"✅ {count} order(s) marked as collected.")
         elif action == 'delete' and request.user.has_perm('business.delete_shoporder'):
-            count = ShopOrder.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} order(s) deleted.")
+            count = delete_many(ShopOrder.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} order(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_shop_order_list')
@@ -1728,13 +1728,13 @@ def admin_form_purchase_list(request):
                 purchase = FormPurchase.objects.filter(id=purchase_id).first()
                 if purchase and purchase.mark_paid():
                     count += 1
-            messages.success(request, f"✅ {count} purchase(s) marked as paid.")
+            report_count(request, count, f"✅ {count} purchase(s) marked as paid.")
         elif action == 'mark_verified' and request.user.has_perm('business.change_formpurchase'):
             count = FormPurchase.objects.filter(id__in=ids).update(status='verified')
-            messages.success(request, f"✅ {count} purchase(s) marked as verified.")
+            report_count(request, count, f"✅ {count} purchase(s) marked as verified.")
         elif action == 'delete' and request.user.has_perm('business.delete_formpurchase'):
-            count = FormPurchase.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} purchase(s) deleted.")
+            count = delete_many(FormPurchase.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} purchase(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_form_purchase_list')
@@ -1929,17 +1929,17 @@ def admin_booking_list(request):
                 booking = Booking.objects.filter(id=booking_id).first()
                 if booking and booking.mark_paid():
                     count += 1
-            messages.success(request, f"✅ {count} booking(s) marked as paid.")
+            report_count(request, count, f"✅ {count} booking(s) marked as paid.")
         elif action == 'check_in' and request.user.has_perm('business.change_booking'):
             count = 0
             for booking_id in ids:
                 booking = Booking.objects.filter(id=booking_id).first()
                 if booking and booking.check_in():
                     count += 1
-            messages.success(request, f"✅ {count} booking(s) checked in.")
+            report_count(request, count, f"✅ {count} booking(s) checked in.")
         elif action == 'delete' and request.user.has_perm('business.delete_booking'):
-            count = Booking.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} booking(s) deleted.")
+            count = delete_many(Booking.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} booking(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_booking_list')
@@ -2058,10 +2058,10 @@ def admin_free_claim_list(request):
                 claim = FreeClaim.objects.filter(id=claim_id).first()
                 if claim and claim.mark_claimed():
                     count += 1
-            messages.success(request, f"✅ {count} claim(s) marked as claimed.")
+            report_count(request, count, f"✅ {count} claim(s) marked as claimed.")
         elif action == 'delete' and request.user.has_perm('business.delete_freeclaim'):
-            count = FreeClaim.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} claim(s) deleted.")
+            count = delete_many(FreeClaim.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} claim(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('business:admin_free_claim_list')
@@ -2140,6 +2140,7 @@ def admin_free_claim_delete(request, pk):
     })
 
 
+@require_POST
 @login_required
 def admin_free_claim_mark_claimed(request, pk):
     claim = get_object_or_404(FreeClaim, pk=pk)

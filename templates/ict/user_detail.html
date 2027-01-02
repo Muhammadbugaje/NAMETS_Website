@@ -1363,7 +1363,7 @@
                                                         class="btn-remove"
                                                         title="Remove office assignment"
                                                         aria-label="Remove office assignment"
-                                                        onclick="return confirm('Remove this office assignment?')"
+                                                        data-confirm="Remove this office assignment?" data-danger data-confirm-yes="Remove"
                                                     >
                                                         ✕
                                                     </button>
@@ -1427,6 +1427,7 @@
                         {% csrf_token %}
 
                         <button
+                            data-confirm="{% if target_user.is_active %}Suspend this user?{% else %}Activate this user?{% endif %}" data-confirm-more="{% if target_user.is_active %}They will not be able to sign in until you activate them again.{% else %}They will be able to sign in again.{% endif %}" data-confirm-yes="{% if target_user.is_active %}Suspend{% else %}Activate{% endif %}"
                             type="submit"
                             class="btn {% if target_user.is_active %}btn-danger{% else %}btn-primary{% endif %}"
                         >
@@ -1463,6 +1464,7 @@
                         {% csrf_token %}
 
                         <button
+                            data-confirm="Send a new password?" data-confirm-more="Their present password stops working once the email is sent." data-confirm-yes="Send new password"
                             type="submit"
                             class="btn btn-outline"
                         >
@@ -1683,29 +1685,6 @@
             `linear-gradient(135deg, ${pair[0]}, ${pair[1]})`;
 
     }
-
-
-    /* =====================================================
-       PREVENT DOUBLE SUBMISSION
-    ====================================================== */
-
-    document.querySelectorAll(
-        'form[action*="toggle_user_status"], form[action*="resend_credentials"]'
-    ).forEach(function (form) {
-
-        form.addEventListener("submit", function () {
-
-            const button = form.querySelector("button[type='submit']");
-
-            if (!button) return;
-
-            button.disabled = true;
-            button.style.opacity = "0.65";
-            button.style.cursor = "wait";
-
-        });
-
-    });
 
 
 })();

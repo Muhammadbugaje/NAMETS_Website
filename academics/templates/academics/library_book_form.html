@@ -407,8 +407,7 @@
 
         <div class="bf-actions">
             {% if book %}
-            <a href="{% url 'academics:library_book_delete' book.pk %}" class="bf-btn danger"
-               onclick="return confirm('Delete this book from the library?');">
+            <a href="{% url 'academics:library_book_delete' book.pk %}" class="bf-btn danger">
                 <i class="fas fa-trash"></i> Delete
             </a>
             {% endif %}

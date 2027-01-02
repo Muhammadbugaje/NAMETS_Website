@@ -61,10 +61,10 @@ def upload_review(request, import_key):
                 form_params['evaluation'] = evaluation
             except Evaluation.DoesNotExist:
                 messages.error(request, "Selected evaluation does not exist.")
-                return redirect('importers:upload', import_key=import_key)
+                return redirect('academics:admin_evaluation_list')
         else:
             messages.error(request, "Please select an evaluation first.")
-            return redirect('importers:upload', import_key=import_key)
+            return redirect('academics:admin_evaluation_list')
 
         evaluations = Evaluation.objects.all().order_by('-date')
 

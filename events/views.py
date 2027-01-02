@@ -27,6 +27,7 @@ from google.genai.types import GenerateContentConfig
 
 
 from django.db.models import Prefetch
+from core.cache_signals import save_many
 
 
 def event_list(request):
@@ -175,8 +176,7 @@ def _event_list_action(request):
             new_value = bulk_action == 'activate'
             updated = list(qs.values_list('pk', flat=True))
             if updated:
-                Event.objects.filter(pk__in=updated).update(
-                    is_active=new_value, updated_at=timezone.now())
+                save_many(Event.objects.filter(pk__in=updated), is_active=new_value, updated_at=timezone.now())
             verb = 'activated' if new_value else 'hidden'
             noun = 'event' if len(updated) == 1 else 'events'
             return succeed(
@@ -212,6 +212,13 @@ def event_admin_list(request):
 
     if request.method == 'POST' and request.POST.get('action'):
         return _event_list_action(request)
+
+    state_of = request.GET.get('state', '')
+    if state_of and _event_is_ajax(request):
+        # Asked when the answer to a change was lost: what is saved right now?
+        active = (Event.objects.filter(pk=state_of).values_list('is_active', flat=True).first()
+                  if state_of.isdigit() else None)
+        return JsonResponse({'ok': True, 'exists': active is not None, 'is_active': bool(active)})
 
     query = request.GET.get('q', '').strip()
     category_filter = request.GET.get('category', '')

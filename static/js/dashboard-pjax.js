@@ -114,6 +114,7 @@
           script.src.indexOf('exco-search') !== -1 ||
           script.src.indexOf('exco-workspace') !== -1 ||
           script.src.indexOf('dashboard-shell') !== -1 ||
+          script.src.indexOf('exco-actions') !== -1 ||
           script.src.indexOf('dashboard-pjax') !== -1)) return true;
       var t = script.textContent || '';
       return t.indexOf('updateNotificationBadge') !== -1 ||

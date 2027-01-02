@@ -15,10 +15,14 @@ from __future__ import annotations
 
 import logging
 import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
 
+from django.db import transaction
 from django.db.models.signals import pre_delete, pre_save
 
 logger = logging.getLogger(__name__)
+_remover = ThreadPoolExecutor(max_workers=2, thread_name_prefix='media-delete')
 
 
 def _is_cloudinary_field(field) -> bool:
@@ -216,6 +220,20 @@ def delete_media_value(value, field=None):
 # ---------------------------------------------------------------------------
 # Signal receivers
 # ---------------------------------------------------------------------------
+def _delete_later(value, field):
+    """Remove the stored file once the change is saved, without keeping the page waiting.
+
+    Each file is a slow call to the media host. Done inside the request, a
+    gallery of twenty photos could outlast the page, which then reported an
+    error for a deletion that had gone through. Waiting for the commit also
+    keeps the file when the change itself is rolled back.
+    """
+    if 'test' in sys.argv:
+        delete_media_value(value, field)
+        return
+    transaction.on_commit(lambda: _remover.submit(delete_media_value, value, field))
+
+
 def _cleanup_instance_fields(instance, fields, *, old_values=None):
     for field in fields:
         try:
@@ -225,7 +243,7 @@ def _cleanup_instance_fields(instance, fields, *, old_values=None):
                 value = old_values.get(field.attname)
             if value in (None, ''):
                 continue
-            delete_media_value(value, field)
+            _delete_later(value, field)
         except Exception as exc:
             logger.debug('Media cleanup skipped for %s.%s: %s',
                          instance.__class__.__name__, field.name, exc)

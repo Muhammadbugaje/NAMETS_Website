@@ -337,14 +337,14 @@
                 </span>
                 <div style="display:flex; gap:0.3rem;">
                     {% if item.status == 'found' and perms.lostfound.change_item %}
-                    <a href="{% url 'lostfound:admin_item_mark_claimed' item.pk %}" class="btn-sm btn-sm-success" onclick="event.stopPropagation();" title="Mark as Claimed">
+                    <a data-post href="{% url 'lostfound:admin_item_mark_claimed' item.pk %}" class="btn-sm btn-sm-success" title="Mark as Claimed">
                         <i class="fas fa-check"></i>
                     </a>
                     {% endif %}
                     <a href="{% url 'lostfound:admin_item_edit' item.pk %}" class="btn-sm btn-sm-gold" onclick="event.stopPropagation();">
                         <i class="fas fa-edit"></i>
                     </a>
-                    <a href="{% url 'lostfound:admin_item_delete' item.pk %}" class="btn-sm btn-sm-danger" onclick="event.stopPropagation();">
+                    <a href="{% url 'lostfound:admin_item_delete' item.pk %}" class="btn-sm btn-sm-danger">
                         <i class="fas fa-trash"></i>
                     </a>
                 </div>

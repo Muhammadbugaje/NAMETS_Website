@@ -39,7 +39,12 @@ def read_uploaded_rows(uploaded_file, spec):
     if uploaded_file.size > MAX_UPLOAD_BYTES:
         raise UploadTooLarge(f"File is too large (max {MAX_UPLOAD_BYTES // 1024 // 1024}MB).")
 
-    wb = openpyxl.load_workbook(uploaded_file, read_only=True, data_only=True)
+    try:
+        wb = openpyxl.load_workbook(uploaded_file, read_only=True, data_only=True)
+    except Exception as exc:  # a wrong file is the person's mistake, not a crash
+        raise UploadTooLarge(
+            'This is not an Excel (.xlsx) file. In Excel or Google Sheets, save or download it as .xlsx and try again.'
+        ) from exc
     ws = wb.active
     rows_iter = ws.iter_rows(values_only=True)
 

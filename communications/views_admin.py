@@ -29,17 +29,16 @@ def send_custom_message(request):
         elif not subject or not body:
             messages.error(request, "Subject and body are required.")
         else:
-            for email in emails:
-                send_templated_email(
-                    subject=subject,
-                    recipients=[email],
-                    template_name='emails/admin_message.html',
-                    context={
-                        'subject': subject,
-                        'body': body,
-                    },
-                )
-            messages.success(request, f"Message sent to {len(emails)} recipient(s).")
+            sent = send_templated_email(
+                subject=subject,
+                recipients=emails,
+                template_name='emails/admin_message.html',
+                context={'subject': subject, 'body': body},
+            )
+            if sent:
+                messages.success(request, f"Message sent to {len(emails)} recipient(s).")
+            else:
+                messages.error(request, "The email did not go out. The reason is in the email logs.")
 
         return redirect('admin:communications_subscriber_changelist')
 

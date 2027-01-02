@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { Example } from '../../../lib/tajweed'
+import { app, feel } from '../../../native/bridge'
 
 /**
  * Plays single words out of Shaykh al-Husary's teaching recitation by moving
@@ -20,10 +21,24 @@ export function hush() {
   f?.()
 }
 
+/** The phone app carries every word of the course as its own small file. */
+const absent = new Set<string>()
+function clip(name: string, slow: boolean, done: (found: boolean) => void) {
+  audio = audio || new Audio()
+  const el = audio
+  let over = false
+  const finish = (found: boolean) => { if (over) return; over = true; ended = null; el.pause(); el.onerror = el.onended = el.onloadedmetadata = null; if (!found) absent.add(name); done(found) }
+  ended = () => finish(true)
+  el.onloadedmetadata = null; el.onerror = () => finish(false); el.onended = () => finish(true)
+  el.src = `/app-word/${name}`; el.playbackRate = slow ? 0.7 : 1
+  el.play().catch((e) => { if (e?.name !== 'AbortError') finish(e?.name === 'NotAllowedError') })
+}
+
 export function play(ex: Example, slow = false, done?: (ok: boolean) => void) {
   hush()
   if (!ex.c) { done?.(false); return }
   const [s, a, from, to] = ex.c
+  if (app?.local && !absent.has(ex.c.join('-'))) { clip(ex.c.join('-'), slow, (found) => (found ? done?.(true) : play(ex, slow, done))); return }
   audio = audio || new Audio()
   const el = audio, url = src(s, a), start = Math.max(0, from - 40) / 1000, stop = (to + 70) / 1000
   let over = false
@@ -84,6 +99,7 @@ function knock(at: number, hz: number, loud: number, len = .07) {
   s.connect(f).connect(g).connect(c.destination); s.start(c.currentTime + at)
 }
 export function tell(what: 'tap' | 'right' | 'wrong' | 'done' | 'count') {
+  feel(what === 'right' ? 'right' : what === 'wrong' ? 'wrong' : what === 'done' ? 'done' : 'light')
   if (quiet.get()) return
   try {
     ctx = ctx || new AudioContext()

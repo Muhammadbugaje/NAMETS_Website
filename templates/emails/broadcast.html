@@ -1,0 +1,20 @@
+{% extends "emails/base_email.html" %}
+{% load security_extras %}
+
+{% block content %}
+    <h2>{{ subject }}</h2>
+    
+    <p>Assalamu Alaikum,</p>
+    
+    <div class="content-block">
+        {{ body|clean_html }}
+    </div>
+    
+    <p style="color: #718096; font-size: 14px; margin-top: 20px;">
+        You are receiving this as a member of NAMETS.
+    </p>
+    
+    <p style="color: #718096; font-size: 14px; margin-top: 10px;">
+        <a href="{{ site_url|default:'https://namets-web.muhammad-iliyasu2348.workers.dev' }}/communications/unsubscribe/">Unsubscribe</a> at any time.
+    </p>
+{% endblock %}

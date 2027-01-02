@@ -121,6 +121,7 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     # A-04 K1: CSP (report-only until CSP_ENFORCE), Permissions-Policy, private-page cache rules
     'core.security.SecurityHeadersMiddleware',
+    'core.middleware.UploadErrorMiddleware',
 ]
 
 ROOT_URLCONF = 'namets.urls'

@@ -18,6 +18,8 @@ import NotificationBell from './NotificationBell'
 import PrayerBar from './PrayerBar'
 import TopLoader from './TopLoader'
 import NametsWordmark from './NametsWordmark'
+import { phone } from '../native/phone'
+import { isApp } from '../native/bridge'
 
 type ProfileMini = WorkspaceProfile
 
@@ -48,6 +50,7 @@ function RouteFade({ children, pathname, variant }: { children: ReactNode; pathn
     const el = ref.current
     if (!el) return
     el.classList.remove('route-fade', 'gsap-managed', 'route-fade--detail')
+    if (phone) return // the app slides its pages instead
     void el.offsetWidth
     el.classList.add('route-fade')
     if (isDetail) el.classList.add('route-fade--detail')
@@ -334,6 +337,8 @@ const DRAWER: NavLink[] = [
   { label: 'Contact', to: '/contact' },
   { label: 'Developers', to: '/developers' },
   { label: 'Student Guide', to: '/guide' },
+  // The website has these at the foot of each page.
+  ...(isApp ? [{ label: 'Lost & Found', to: '/lostfound' }, { label: 'Support', to: '/support' }] : []),
 ]
 
 function isActivePath(pathname: string, to?: string): boolean {
@@ -561,6 +566,13 @@ function LanguageMenu({ variant = 'header' }: { variant?: 'header' | 'drawer' | 
 function LayoutInner({ children }: { children: ReactNode }) {
   const { t } = useI18n()
   const [drawer, setDrawer] = useState(false)
+  // Pulling a page down in the app opens it afresh.
+  const [round, setRound] = useState(0)
+  useEffect(() => {
+    const again = () => setRound((n) => n + 1)
+    window.addEventListener('namets:refresh', again)
+    return () => window.removeEventListener('namets:refresh', again)
+  }, [])
   const location = useLocation()
   const navigate = useNavigate()
   const { pathname, search } = location
@@ -739,7 +751,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
       <>
         <TopLoader />
         <div id="scroll-progress" aria-hidden="true"></div>
-        <RouteFade pathname={pathname} variant="profile">{children}</RouteFade>
+        <RouteFade key={round} pathname={pathname} variant="profile">{children}</RouteFade>
       </>
     )
   }
@@ -754,6 +766,9 @@ function LayoutInner({ children }: { children: ReactNode }) {
       {isHome && <PrayerBar />}
       <header className="site-header namets-topbar">
         <div className="topbar-inner">
+          {phone && <button type="button" className="app-back" aria-label="Back" onClick={() => window.dispatchEvent(new Event('namets:back'))}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+          </button>}
           <Link to="/" className="topbar-brand" aria-label="NAMETS home">
             <span className="brand-logo has-dark topbar-brand-mark">
               <img src="/static/images/logo/namets-mark.svg" className="brand-logo__img brand-logo__light" alt="" />
@@ -876,7 +891,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className="container"><RouteFade pathname={pathname}>{children}</RouteFade></div></main>
+      <main className={`main-content${isHome ? ' main-content--home' : ''}`}><div className="container"><RouteFade key={round} pathname={pathname}>{children}</RouteFade></div></main>
 
       <footer className="site-footer site-footer--premium">
         <div className="footer-aurora" aria-hidden="true" />
@@ -975,6 +990,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   return (
     <I18nProvider>
       <LayoutInner>{children}</LayoutInner>
+      {phone && <phone.default />}
     </I18nProvider>
   )
 }

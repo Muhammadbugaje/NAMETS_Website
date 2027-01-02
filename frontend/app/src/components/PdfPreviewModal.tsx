@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { giveFile, isApp } from '../native/bridge'
 
 interface Props {
   title: string
@@ -17,6 +18,13 @@ interface Props {
 export default function PdfPreviewModal({
   title, url, filename, onClose, onDownload, busy,
 }: Props) {
+  // A phone has its own reader, with pages that can be pinched.
+  useEffect(() => {
+    if (!isApp) return
+    giveFile(url, filename || `${title}.pdf`).finally(onClose)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -28,6 +36,7 @@ export default function PdfPreviewModal({
     }
   }, [onClose])
 
+  if (isApp) return null
   return createPortal(
     <div
       className="exco-modal-backdrop"

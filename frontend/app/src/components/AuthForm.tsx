@@ -1,3 +1,4 @@
+import { isApp } from '../native/bridge'
 import { FormEvent, KeyboardEvent, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -86,6 +87,8 @@ export default function AuthForm({ initialMode = 'login', onSuccess, fullPage = 
 
   useEffect(() => {
     let alive = true
+    // Google does not sign people in from inside an app.
+    if (isApp) return
     googleProviderAvailable().then((ok) => { if (alive) setGoogleReady(ok) })
     return () => { alive = false }
   }, [])

@@ -1,6 +1,7 @@
 
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
@@ -153,7 +154,7 @@ def tutor_application(request):
     if request.method == 'POST':
         if _unverified_blocked(request.POST.get('email'), 'apply'):
             messages.error(request, 'Please verify your email address first, then submit your application.')
-            return redirect('community:tutor_application')
+            return redirect('community:tutor_apply')
         form = TutorApplicationForm(request.POST)
         if form.is_valid():
             application = form.save()
@@ -183,7 +184,7 @@ def membership_application(request):
     if request.method == 'POST':
         if _unverified_blocked(request.POST.get('email'), 'apply'):
             messages.error(request, 'Please verify your email address first, then submit your application.')
-            return redirect('community:membership_application')
+            return redirect('community:membership_apply')
         form = MembershipApplicationForm(request.POST)
         if form.is_valid():
             application = form.save()
@@ -222,16 +223,16 @@ def admin_patron_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_patron'):
-            count = Patron.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} patron(s) deleted.")
+            count = delete_many(Patron.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} patron(s) deleted.")
             return redirect('community:admin_patron_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_patron'):
-            count = Patron.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} patron(s) activated.")
+            count = save_many(Patron.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} patron(s) activated.")
             return redirect('community:admin_patron_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_patron'):
-            count = Patron.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} patron(s) deactivated.")
+            count = save_many(Patron.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} patron(s) deactivated.")
             return redirect('community:admin_patron_list')
 
     query = request.GET.get('q', '')
@@ -325,8 +326,8 @@ def admin_executive_year_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_executiveyear'):
-            count = ExecutiveYear.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} year(s) deleted.")
+            count = delete_many(ExecutiveYear.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} year(s) deleted.")
             return redirect('community:admin_executive_year_list')
 
     years = ExecutiveYear.objects.all().order_by('display_order')
@@ -407,16 +408,16 @@ def admin_executive_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_executive'):
-            count = Executive.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} executive(s) deleted.")
+            count = delete_many(Executive.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} executive(s) deleted.")
             return redirect('community:admin_executive_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_executive'):
-            count = Executive.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} executive(s) activated.")
+            count = save_many(Executive.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} executive(s) activated.")
             return redirect('community:admin_executive_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_executive'):
-            count = Executive.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} executive(s) deactivated.")
+            count = save_many(Executive.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} executive(s) deactivated.")
             return redirect('community:admin_executive_list')
 
     query = request.GET.get('q', '')
@@ -518,16 +519,16 @@ def admin_developer_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_developer'):
-            count = Developer.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} developer(s) deleted.")
+            count = delete_many(Developer.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} developer(s) deleted.")
             return redirect('community:admin_developer_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_developer'):
-            count = Developer.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} developer(s) activated.")
+            count = save_many(Developer.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} developer(s) activated.")
             return redirect('community:admin_developer_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_developer'):
-            count = Developer.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} developer(s) deactivated.")
+            count = save_many(Developer.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} developer(s) deactivated.")
             return redirect('community:admin_developer_list')
 
     query = request.GET.get('q', '')
@@ -651,16 +652,16 @@ def admin_question_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_question'):
-            count = Question.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} question(s) deleted.")
+            count = delete_many(Question.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} question(s) deleted.")
             return redirect('community:admin_question_list')
         elif ids and action == 'approve' and request.user.has_perm('community.change_question'):
-            count = Question.objects.filter(id__in=ids).update(is_public=True)
-            messages.success(request, f"✅ {count} question(s) approved for public display.")
+            count = save_many(Question.objects.filter(id__in=ids), is_public=True)
+            report_count(request, count, f"✅ {count} question(s) approved for public display.")
             return redirect('community:admin_question_list')
         elif ids and action == 'unapprove' and request.user.has_perm('community.change_question'):
-            count = Question.objects.filter(id__in=ids).update(is_public=False)
-            messages.success(request, f"✅ {count} question(s) unapproved.")
+            count = save_many(Question.objects.filter(id__in=ids), is_public=False)
+            report_count(request, count, f"✅ {count} question(s) unapproved.")
             return redirect('community:admin_question_list')
 
     query = request.GET.get('q', '')
@@ -739,16 +740,16 @@ def admin_tutor_application_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_tutorapplication'):
-            count = TutorApplication.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} application(s) deleted.")
+            count = delete_many(TutorApplication.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} application(s) deleted.")
             return redirect('community:admin_tutor_application_list')
         elif ids and action == 'mark_processed' and request.user.has_perm('community.change_tutorapplication'):
             count = TutorApplication.objects.filter(id__in=ids).update(is_processed=True)
-            messages.success(request, f"✅ {count} application(s) marked as processed.")
+            report_count(request, count, f"✅ {count} application(s) marked as processed.")
             return redirect('community:admin_tutor_application_list')
         elif ids and action == 'mark_unprocessed' and request.user.has_perm('community.change_tutorapplication'):
             count = TutorApplication.objects.filter(id__in=ids).update(is_processed=False)
-            messages.success(request, f"✅ {count} application(s) marked as unprocessed.")
+            report_count(request, count, f"✅ {count} application(s) marked as unprocessed.")
             return redirect('community:admin_tutor_application_list')
 
     query = request.GET.get('q', '')
@@ -804,16 +805,16 @@ def admin_membership_application_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_membershipapplication'):
-            count = MembershipApplication.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} application(s) deleted.")
+            count = delete_many(MembershipApplication.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} application(s) deleted.")
             return redirect('community:admin_membership_application_list')
         elif ids and action == 'mark_processed' and request.user.has_perm('community.change_membershipapplication'):
             count = MembershipApplication.objects.filter(id__in=ids).update(is_processed=True)
-            messages.success(request, f"✅ {count} application(s) marked as processed.")
+            report_count(request, count, f"✅ {count} application(s) marked as processed.")
             return redirect('community:admin_membership_application_list')
         elif ids and action == 'mark_unprocessed' and request.user.has_perm('community.change_membershipapplication'):
             count = MembershipApplication.objects.filter(id__in=ids).update(is_processed=False)
-            messages.success(request, f"✅ {count} application(s) marked as unprocessed.")
+            report_count(request, count, f"✅ {count} application(s) marked as unprocessed.")
             return redirect('community:admin_membership_application_list')
 
     query = request.GET.get('q', '')
@@ -869,16 +870,16 @@ def admin_skill_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_skill'):
-            count = Skill.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} skill(s) deleted.")
+            count = delete_many(Skill.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} skill(s) deleted.")
             return redirect('community:admin_skill_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_skill'):
-            count = Skill.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} skill(s) activated.")
+            count = save_many(Skill.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} skill(s) activated.")
             return redirect('community:admin_skill_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_skill'):
-            count = Skill.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} skill(s) deactivated.")
+            count = save_many(Skill.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} skill(s) deactivated.")
             return redirect('community:admin_skill_list')
 
     query = request.GET.get('q', '')
@@ -972,8 +973,8 @@ def admin_contact_phone_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_contactphone'):
-            count = ContactPhone.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} phone(s) deleted.")
+            count = delete_many(ContactPhone.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} phone(s) deleted.")
             return redirect('community:admin_contact_phone_list')
 
     query = request.GET.get('q', '')
@@ -1067,16 +1068,16 @@ def admin_social_link_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_socialmedialink'):
-            count = SocialMediaLink.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} link(s) deleted.")
+            count = delete_many(SocialMediaLink.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} link(s) deleted.")
             return redirect('community:admin_social_link_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_socialmedialink'):
-            count = SocialMediaLink.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} link(s) activated.")
+            count = save_many(SocialMediaLink.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} link(s) activated.")
             return redirect('community:admin_social_link_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_socialmedialink'):
-            count = SocialMediaLink.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} link(s) deactivated.")
+            count = save_many(SocialMediaLink.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} link(s) deactivated.")
             return redirect('community:admin_social_link_list')
 
     query = request.GET.get('q', '')
@@ -1170,16 +1171,16 @@ def admin_document_list(request):
         action = request.POST.get('bulk_action')
         ids = request.POST.getlist('selected_ids')
         if ids and action == 'delete' and request.user.has_perm('community.delete_nametsdocument'):
-            count = NAMETSDocument.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} document(s) deleted.")
+            count = delete_many(NAMETSDocument.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} document(s) deleted.")
             return redirect('community:admin_document_list')
         elif ids and action == 'activate' and request.user.has_perm('community.change_nametsdocument'):
-            count = NAMETSDocument.objects.filter(id__in=ids).update(is_active=True)
-            messages.success(request, f"✅ {count} document(s) activated.")
+            count = save_many(NAMETSDocument.objects.filter(id__in=ids), is_active=True)
+            report_count(request, count, f"✅ {count} document(s) activated.")
             return redirect('community:admin_document_list')
         elif ids and action == 'deactivate' and request.user.has_perm('community.change_nametsdocument'):
-            count = NAMETSDocument.objects.filter(id__in=ids).update(is_active=False)
-            messages.success(request, f"✅ {count} document(s) deactivated.")
+            count = save_many(NAMETSDocument.objects.filter(id__in=ids), is_active=False)
+            report_count(request, count, f"✅ {count} document(s) deactivated.")
             return redirect('community:admin_document_list')
 
     query = request.GET.get('q', '')
@@ -1313,6 +1314,7 @@ def admin_membership_application_edit(request, pk):
     })
 
 
+@require_POST
 @login_required
 def admin_question_toggle(request, pk):
     question = get_object_or_404(Question, pk=pk)
@@ -1344,6 +1346,7 @@ def admin_question_delete(request, pk):
 
 
 
+@require_POST
 @login_required
 def admin_executive_toggle_public(request, pk):
     executive = get_object_or_404(Executive, pk=pk)
@@ -1364,6 +1367,7 @@ def admin_executive_toggle_public(request, pk):
 from core.importers.excel_io import build_export_xlsx
 from core.importers.spec import ColumnSpec, ImportSpec
 from django.http import JsonResponse
+from core.cache_signals import delete_many, report_count, save_many
 
 
 @login_required
@@ -1471,16 +1475,16 @@ def admin_tutor_application_list(request):
             return redirect('community:admin_tutor_application_list')
 
         if action == 'delete' and request.user.has_perm('community.delete_tutorapplication'):
-            count = TutorApplication.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} application(s) deleted.")
+            count = delete_many(TutorApplication.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} application(s) deleted.")
 
         elif action == 'mark_processed' and request.user.has_perm('community.change_tutorapplication'):
             count = TutorApplication.objects.filter(id__in=ids).update(is_processed=True)
-            messages.success(request, f"✅ {count} application(s) marked as processed.")
+            report_count(request, count, f"✅ {count} application(s) marked as processed.")
 
         elif action == 'mark_unprocessed' and request.user.has_perm('community.change_tutorapplication'):
             count = TutorApplication.objects.filter(id__in=ids).update(is_processed=False)
-            messages.success(request, f"✅ {count} application(s) marked as unprocessed.")
+            report_count(request, count, f"✅ {count} application(s) marked as unprocessed.")
 
         elif action == 'send_email' and (request.user.has_perm('community.change_tutorapplication') or request.user.has_perm('communications.can_send_broadcast')):
             apps = TutorApplication.objects.filter(id__in=ids)
@@ -1493,19 +1497,21 @@ def admin_tutor_application_list(request):
             if not subject or not body:
                 messages.error(request, "Subject and body are required for email.")
             else:
-                for email in emails:
-                    send_templated_email(
-                        subject=subject,
-                        recipients=[email],
-                        template_name='emails/tutor_app_broadcast.html',
-                        context={
-                            'subject': subject,
-                            'body': body,
-                            'site_url': site_url,
-                            'unsubscribe_url': unsubscribe_url,
-                        }
-                    )
-                messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")
+                sent = send_templated_email(
+                    subject=subject,
+                    recipients=emails,
+                    template_name='emails/tutor_app_broadcast.html',
+                    context={
+                        'subject': subject,
+                        'body': body,
+                        'site_url': site_url,
+                        'unsubscribe_url': unsubscribe_url,
+                    }
+                )
+                if sent:
+                    messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")
+                else:
+                    messages.error(request, "The email did not go out. The reason is in ICT, Email logs.")
 
         else:
             messages.error(request, "Invalid action or permission denied.")
@@ -1682,16 +1688,16 @@ def admin_membership_application_list(request):
             return redirect('community:admin_membership_application_list')
 
         if action == 'delete' and request.user.has_perm('community.delete_membershipapplication'):
-            count = MembershipApplication.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} application(s) deleted.")
+            count = delete_many(MembershipApplication.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} application(s) deleted.")
 
         elif action == 'mark_processed' and request.user.has_perm('community.change_membershipapplication'):
             count = MembershipApplication.objects.filter(id__in=ids).update(is_processed=True)
-            messages.success(request, f"✅ {count} application(s) marked as processed.")
+            report_count(request, count, f"✅ {count} application(s) marked as processed.")
 
         elif action == 'mark_unprocessed' and request.user.has_perm('community.change_membershipapplication'):
             count = MembershipApplication.objects.filter(id__in=ids).update(is_processed=False)
-            messages.success(request, f"✅ {count} application(s) marked as unprocessed.")
+            report_count(request, count, f"✅ {count} application(s) marked as unprocessed.")
 
         elif action == 'send_email' and (request.user.has_perm('community.change_membershipapplication') or request.user.has_perm('communications.can_send_broadcast')):
             apps = MembershipApplication.objects.filter(id__in=ids)
@@ -1704,19 +1710,21 @@ def admin_membership_application_list(request):
             if not subject or not body:
                 messages.error(request, "Subject and body are required for email.")
             else:
-                for email in emails:
-                    send_templated_email(
-                        subject=subject,
-                        recipients=[email],
-                        template_name='emails/membership_app_broadcast.html',
-                        context={
-                            'subject': subject,
-                            'body': body,
-                            'site_url': site_url,
-                            'unsubscribe_url': unsubscribe_url,
-                        }
-                    )
-                messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")
+                sent = send_templated_email(
+                    subject=subject,
+                    recipients=emails,
+                    template_name='emails/membership_app_broadcast.html',
+                    context={
+                        'subject': subject,
+                        'body': body,
+                        'site_url': site_url,
+                        'unsubscribe_url': unsubscribe_url,
+                    }
+                )
+                if sent:
+                    messages.success(request, f"📧 Email sent to {len(emails)} applicant(s).")
+                else:
+                    messages.error(request, "The email did not go out. The reason is in ICT, Email logs.")
 
         else:
             messages.error(request, "Invalid action or permission denied.")

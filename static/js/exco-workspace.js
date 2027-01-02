@@ -130,7 +130,7 @@
       }
       threadList.innerHTML = rows.map(function (t) {
         var last = t.last_message || {};
-        var other = (t.participants || []).filter(function (p) { return p; })[0];
+        var other = { name: threadName(t), photo: t.photo || '' };
         return '<button type="button" class="xw-thread-item' + (state.active === t.id ? ' active' : '') +
           (t.unread_count ? ' unread' : '') + '" data-thread-id="' + t.id + '">' +
           XW.avatarHtml(other || { name: threadName(t) }, 'md') +
@@ -150,7 +150,7 @@
         convHead.innerHTML = '<div class="xw-conv-title"><strong>Messages</strong><small>Select a conversation</small></div>';
         return;
       }
-      var other = ((t.participants) || [])[0] || { name: threadName(t) };
+      var other = { name: threadName(t), photo: t.photo || '' };
       convHead.innerHTML =
         '<button type="button" class="xw-back-btn" data-msg-back aria-label="Back to conversations">' +
         icon('fa-arrow-left') + '</button>' + XW.avatarHtml(other, 'md') +
@@ -509,7 +509,7 @@
             list.innerHTML = rows.map(function (u) {
               var on = picked.some(function (p) { return p.id === u.id; });
               return '<button type="button" class="xw-contact' + (on ? ' picked' : '') + '" data-contact-id="' + u.id + '">' +
-                XW.avatarHtml(u, 'sm') + '<span><strong>' + esc(u.name) + '</strong><small>' +
+                XW.avatarHtml(u, 'sm') + '<span class="txt"><strong>' + esc(u.name) + '</strong><small>' +
                 esc(u.title || u.email) + '</small></span><span class="pick">' + icon(on ? 'fa-check' : 'fa-plus') + '</span></button>';
             }).join('');
           }
@@ -1277,7 +1277,7 @@
       contactsEl.innerHTML = rows.map(function (u) {
         var on = state.targetIds.indexOf(u.id) !== -1;
         return '<button type="button" class="xw-contact' + (on ? ' picked' : '') + '" data-memo-contact="' + u.id + '">' +
-          XW.avatarHtml(u, 'sm') + '<span><strong>' + esc(u.name) + '</strong><small>' + esc(u.title || u.email) + '</small></span>' +
+          XW.avatarHtml(u, 'sm') + '<span class="txt"><strong>' + esc(u.name) + '</strong><small>' + esc(u.title || u.email) + '</small></span>' +
           '<span class="pick">' + icon(on ? 'fa-check' : 'fa-plus') + '</span></button>';
       }).join('');
     }
@@ -1821,6 +1821,8 @@
       if (link.indexOf('/exco') === 0) return '/dashboard/';
       if (link.indexOf('/app/') === 0) return link;
       if (link.indexOf('/api/') === 0) return link;
+      // Pages of this portal keep their address; only the public site lives under /app.
+      if (/\/admin(\/|$)/.test(link) || /^\/(governance|ict|settings|importers|accounts|core|business\/dashboard)(\/|$)/.test(link)) return link;
       if (link.charAt(0) === '/') return '/app' + link;
       return link;
     }
@@ -2896,8 +2898,10 @@
           '<p class="xw-exec-bio">' + esc(x.bio || x.manifesto || '') + '</p>' +
           (x.contribution_summary ? '<p class="xw-muted small">' + esc(x.contribution_summary) + '</p>' : '') +
           '<div class="xw-row"><button type="button" class="xw-btn ghost small" data-exec-edit="' + x.id + '">' +
-          icon('fa-pen') + ' Edit</button><button type="button" class="xw-btn danger small" data-exec-archive="' + x.id + '">' +
-          icon('fa-box-archive') + ' Archive</button></div></article>';
+          icon('fa-pen') + ' Edit</button>' + (x.is_active
+            ? '<button type="button" class="xw-btn danger small" data-exec-archive="' + x.id + '">' + icon('fa-box-archive') + ' Archive</button>'
+            : '<button type="button" class="xw-btn small" data-exec-restore="' + x.id + '">' + icon('fa-rotate-left') + ' Restore</button>') +
+          '</div></article>';
       }).join('') : empty('fa-user-tie', 'No executives found', 'Add the first executive for this session.');
       var count = q('[data-exec-count]', root);
       if (count) count.textContent = rows.length + ' executive' + (rows.length === 1 ? '' : 's');
@@ -2996,6 +3000,14 @@
             return api('/admin/community/executive/' + archive.getAttribute('data-exec-archive') + '/delete', { method: 'POST' })
               .then(function () { XW.toast('Executive archived.', 'success'); load(); });
           }).catch(XW.toastError);
+        return;
+      }
+      var restore = e.target.closest('[data-exec-restore]');
+      if (restore) {
+        XW.setBusy(restore, true);
+        api('/admin/community/executive/' + restore.getAttribute('data-exec-restore') + '/delete?restore=true', { method: 'POST' })
+          .then(function () { XW.toast('Executive is back in the public list.', 'success'); load(); })
+          .catch(function (err) { XW.setBusy(restore, false); XW.toastError(err); });
       }
     });
     load();

@@ -1,5 +1,6 @@
 import { accessToken, supabase } from './supabase'
 import type { UiPrefs } from './prefs'
+import { app } from '../native/bridge'
 
 let lastAuthToken = ''
 
@@ -144,6 +145,7 @@ function acceptCacheRow(row: any): unknown | null {
 }
 
 async function readSupabaseCache(key: string): Promise<unknown | null> {
+  if (app?.local) return null // the phone keeps its own answers, closer than any edge
   // 1) Cloudflare Worker -> shared edge cache (one Supabase read per key per edge)
   try {
     const ctl = new AbortController()

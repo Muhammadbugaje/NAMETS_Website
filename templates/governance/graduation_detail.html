@@ -312,10 +312,9 @@
 
                 {% if can_delete %}
                 <form method="post" action="{% url 'governance:graduation_delete' profile.pk %}"
-                      onsubmit="return confirm('Delete this alumni profile permanently? This cannot be undone.');"
                       style="display:inline;">
                     {% csrf_token %}
-                    <button type="submit" class="btn-danger">
+                    <button type="submit" class="btn-danger" data-danger data-confirm="Delete this alumni profile?" data-confirm-more="This cannot be undone.">
                         <i class="fas fa-trash"></i> Delete
                     </button>
                 </form>

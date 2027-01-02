@@ -305,10 +305,9 @@
                             <i class="fas {% if slide.is_active %}fa-eye-slash{% else %}fa-eye{% endif %}"></i>
                         </button>
                     </form>
-                    <form method="post" action="{% url 'core:hero_slide_delete' slide.pk %}" style="display:inline;"
-                          onsubmit="return confirm('Delete this hero slide? This cannot be undone.');">
+                    <form method="post" action="{% url 'core:hero_slide_delete' slide.pk %}" style="display:inline;">
                         {% csrf_token %}
-                        <button type="submit" class="hs-action-btn delete" title="Delete">
+                        <button type="submit" class="hs-action-btn delete" title="Delete" data-danger data-confirm="Delete this slide?" data-confirm-more="This cannot be undone." data-confirm-yes="Delete">
                             <i class="fas fa-trash"></i>
                         </button>
                     </form>

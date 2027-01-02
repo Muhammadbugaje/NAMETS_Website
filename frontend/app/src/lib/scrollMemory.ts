@@ -97,7 +97,8 @@ function startGlide(
 ): StopFn {
   const startY = window.scrollY
   const distance = Math.abs(targetY - startY)
-  if (prefersReducedMotion() || distance < 2) {
+  // In the app the old place has to be there before the page slides in.
+  if (prefersReducedMotion() || distance < 2 || (!manageActive && document.documentElement.classList.contains('is-app'))) {
     jumpTo(targetY)
     opts.onDone?.()
     return () => {}

@@ -4537,20 +4537,20 @@ def admin_community_executive_save(request):
 
 
 @api.post('/admin/community/executive/{pk}/delete', response=dict, auth=AUTH)
-def admin_community_executive_delete(request, pk: int):
+def admin_community_executive_delete(request, pk: int, restore: bool = False):
     if not _can_manage_community(request.user):
         return api.create_response(request, {'detail': 'Forbidden'}, status=403)
     from community.models import Executive
     obj = Executive.objects.filter(pk=pk).first()
     if obj is None:
         return api.create_response(request, {'detail': 'Not found'}, status=404)
-    obj.is_active = False
+    obj.is_active = restore
     obj.save(update_fields=['is_active'])
     from core.supabase_cache import queue_refresh
     queue_refresh(['executives'])
     from django.core.cache import cache
     cache.delete('namets:admin:executives')
-    return {'archived': True}
+    return {'archived': not restore}
 
 
 @api.post('/admin/community/year/save', response=dict, auth=AUTH)

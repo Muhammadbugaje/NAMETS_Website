@@ -236,7 +236,7 @@
                             <input type="hidden" name="category_id" value="{{ c.pk }}">
                             <button type="submit" class="cat-action-btn delete"
                                     title="Delete"
-                                    onclick="return confirm('Delete category “{{ c.name }}”? Books in it will become uncategorized.');">
+                                    data-confirm="Delete category “{{ c.name }}”? Books in it will become uncategorized." data-danger>
                                 <i class="fas fa-trash"></i>
                             </button>
                         </form>

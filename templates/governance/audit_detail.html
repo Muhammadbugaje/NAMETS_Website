@@ -1,0 +1,39 @@
+{% extends "dashboards/base_dashboard.html" %}
+{% load static %}
+
+{% block title %}Audit entry · Governance{% endblock %}
+{% block topbar_title %}Audit entry{% endblock %}
+
+{% block extra_css %}
+<style>
+.ad-wrap { max-width: 760px; margin: 0 auto; }
+.ad-back { display: inline-flex; align-items: center; gap: .45rem; color: var(--text-secondary); text-decoration: none; font-size: .88rem; padding: .5rem 0; }
+.ad-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 16px; padding: 1.5rem; margin-top: .5rem; }
+.ad-card h1 { font-size: 1.25rem; margin: 0 0 .3rem; color: var(--text-primary); overflow-wrap: anywhere; }
+.ad-when { color: var(--text-muted); font-size: .88rem; margin: 0 0 1.25rem; }
+.ad-list { display: grid; grid-template-columns: minmax(110px, 170px) 1fr; gap: .7rem 1rem; margin: 0; }
+.ad-list dt { color: var(--text-muted); font-size: .86rem; }
+.ad-list dd { margin: 0; color: var(--text-primary); overflow-wrap: anywhere; }
+.ad-changes { margin: 1.4rem 0 0; padding: 1rem; border: 1px solid var(--card-border); border-radius: 12px; background: rgba(15, 61, 46, .05); color: var(--text-primary); font-size: .82rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+html[data-theme="dark"] .ad-changes { background: rgba(255, 255, 255, .05); }
+</style>
+{% endblock %}
+
+{% block dash_content %}
+<div class="ad-wrap">
+  <a href="{% url 'governance:audit_list' %}" class="ad-back"><i class="fas fa-arrow-left" aria-hidden="true"></i> Audit log</a>
+  <article class="ad-card">
+    <h1>{{ log.object_repr|default:log.get_action_display }}</h1>
+    <p class="ad-when">{{ log.timestamp|date:"l j F Y, H:i" }} ({{ log.timestamp|timesince }} ago)</p>
+    <dl class="ad-list">
+      <dt>Action</dt><dd>{{ log.get_action_display }}</dd>
+      <dt>Done by</dt><dd>{{ log.actor_display }}</dd>
+      {% if log.office %}<dt>Acting as</dt><dd>{{ log.office.name }}</dd>{% endif %}
+      {% if log.target_model %}<dt>Record</dt><dd>{{ log.target_model }}{% if log.target_id %} number {{ log.target_id }}{% endif %}</dd>{% endif %}
+      {% if log.ip_address %}<dt>Address</dt><dd>{{ log.ip_address }}</dd>{% endif %}
+      {% if log.user_agent %}<dt>Device</dt><dd>{{ log.user_agent }}</dd>{% endif %}
+    </dl>
+    {% if log.changes %}<pre class="ad-changes">{{ log.changes_json_pretty }}</pre>{% endif %}
+  </article>
+</div>
+{% endblock %}

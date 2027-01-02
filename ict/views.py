@@ -1,5 +1,6 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
+from django.views.decorators.http import require_POST
 from django.contrib import messages
 from django.db.models import Q
 from django.core.paginator import Paginator
@@ -11,12 +12,12 @@ from django.utils.crypto import get_random_string
 from accounts.models import User, Office, OfficeAssignment
 from accounts.decorators import office_required
 from accounts.forms import UserCreationForm
-from core.email_utils import send_templated_email
+from core.email_utils import send_mail, send_templated_email
 from core.models import EmailLog
 
 import csv
 import io
-import random
+import secrets
 import string
 
 
@@ -111,6 +112,19 @@ def user_detail(request, user_id):
     })
 
 
+def _email_credentials(user, temporary_password, subject):
+    """True only when the email provider accepted the message."""
+    try:
+        return bool(send_templated_email(
+            subject=subject,
+            recipients=[user.email],
+            template_name='emails/exco_credentials.html',
+            context={'user': user, 'username': user.email, 'temp_password': temporary_password},
+        ))
+    except Exception:
+        return False
+
+
 @office_required('ICT Head')
 def add_user(request):
     if request.method == 'POST':
@@ -130,28 +144,26 @@ def add_user(request):
                     display_label=display_label,
                 )
 
-            send_templated_email(
-                subject="Your NAMETS Account Credentials",
-                recipients=[user.email],
-                template_name='emails/exco_credentials.html',
-                context={
-                    'user': user,
-                    'username': user.email,
-                    'temp_password': temporary_password,
-                }
-            )
-
-            messages.success(
-                request,
-                f"✅ User {user.get_full_name()} created! "
-                f"Login credentials sent to {user.email}."
-            )
+            sent = _email_credentials(user, temporary_password, "Your NAMETS Account Credentials")
+            if sent:
+                messages.success(
+                    request,
+                    f"✅ User {user.get_full_name()} created! "
+                    f"Login credentials sent to {user.email}."
+                )
+            else:
+                messages.warning(
+                    request,
+                    f"{user.get_full_name()} was created, but the email to {user.email} did not go out. "
+                    "Use “Resend credentials” on this page when email is working again."
+                )
             return redirect('ict:user_detail', user_id=user.id)
 
         else:
             for field, errors in form.errors.items():
                 for error in errors:
-                    messages.error(request, f"{field}: {error}")
+                    label = form.fields[field].label or field.replace('_', ' ').capitalize() if field in form.fields else ''
+                    messages.error(request, f"{label}: {error}" if label else error)
 
     else:
         form = UserCreationForm()
@@ -177,11 +189,14 @@ def edit_user(request, user_id):
         user.is_alumni = 'is_alumni' in request.POST
         user.save()
         messages.success(request, f"✅ User {user.get_full_name()} updated successfully!")
+        if 'resend_credentials' in request.POST:
+            return resend_credentials(request, user.id)
         return redirect('ict:user_detail', user_id=user.id)
 
     return render(request, 'ict/edit_user.html', {'target_user': user})
 
 
+@require_POST
 @office_required('ICT Head')
 def toggle_user_status(request, user_id):
     user = get_object_or_404(User, id=user_id)
@@ -224,6 +239,7 @@ def assign_office(request, user_id):
     })
 
 
+@require_POST
 @office_required('ICT Head')
 def remove_office(request, assignment_id):
     assignment = get_object_or_404(OfficeAssignment, id=assignment_id, is_active=True)
@@ -234,26 +250,27 @@ def remove_office(request, assignment_id):
     return redirect('ict:user_detail', user_id=user.id)
 
 
+@require_POST
 @office_required('ICT Head')
 def resend_credentials(request, user_id):
     user = get_object_or_404(User, id=user_id)
 
     chars = string.ascii_letters + string.digits + '!@#$%^&*'
-    new_password = ''.join(random.choice(chars) for _ in range(12))
-    user.set_password(new_password)
-    user.must_change_password = True
-    user.save()
+    new_password = ''.join(secrets.choice(chars) for _ in range(12))
 
-    send_templated_email(
-        subject="Your NAMETS Account Credentials (Re-sent)",
-        recipients=[user.email],
-        template_name='emails/exco_credentials.html',
-        context={
-            'user': user,
-            'temp_password': new_password,
-        }
-    )
-    messages.success(request, f"✅ Credentials re-sent to {user.email}.")
+    # The old password goes only once the new one is on its way: otherwise a
+    # failed email locks the person out.
+    if _email_credentials(user, new_password, "Your NAMETS Account Credentials (Re-sent)"):
+        user.set_password(new_password)
+        user.must_change_password = True
+        user.save()
+        messages.success(request, f"✅ Credentials re-sent to {user.email}.")
+    else:
+        messages.error(
+            request,
+            f"The email to {user.email} did not go out, so their password was left as it was. "
+            "The reason is in Email logs."
+        )
     return redirect('ict:user_detail', user_id=user.id)
 
 
@@ -265,8 +282,9 @@ def delete_user(request, user_id):
         return redirect('ict:user_detail', user_id=user.id)
 
     if request.method == 'POST':
+        name = user.get_full_name() or user.email
         user.delete()
-        messages.success(request, f"User {user.get_full_name()} has been permanently deleted.")
+        messages.success(request, f"User {name} has been permanently deleted.")
         return redirect('ict:user_list')
 
     return redirect('ict:user_detail', user_id=user.id)
@@ -317,12 +335,21 @@ def email_logs(request):
     })
 
 
+@require_POST
 @office_required('ICT Head')
 def resend_failed_email(request, log_id):
     log = get_object_or_404(EmailLog, id=log_id, status='failed')
-    log.status = 'sent'
-    log.save()
-    messages.success(request, "Email marked as re-sent.")
+    if not log.body:
+        messages.warning(
+            request,
+            "No copy of this email was kept, so it cannot be sent from here. Older emails, and any with a "
+            "password or a private link, are not stored. Send it again from where it started."
+        )
+    elif send_mail(log.subject, [log.recipient_email], html_message=log.body, category=log.category):
+        EmailLog.objects.filter(recipient_email=log.recipient_email, subject=log.subject, status='failed').delete()
+        messages.success(request, f"✅ Sent again to {log.recipient_email}.")
+    else:
+        messages.error(request, f"The email to {log.recipient_email} still did not go out. The newest entry says why.")
     return redirect('ict:email_logs')
 
 
@@ -628,7 +655,7 @@ def import_exco(request):
     Reports: total processed, reconciled, created, failed, with per-row errors.
     """
     if request.method != 'POST':
-        return render(request, 'ict/import_exco.html')
+        return redirect('importers:upload', 'exco')
 
     uploaded_file = request.FILES.get('file')
     if not uploaded_file:
@@ -757,19 +784,8 @@ def import_exco(request):
     for user, temp_password in new_users_to_email:
         if not temp_password:
             continue
-        try:
-            send_templated_email(
-                subject="Your NAMETS Account Credentials",
-                recipients=[user.email],
-                template_name='emails/exco_credentials.html',
-                context={
-                    'user': user,
-                    'username': user.email,
-                    'temp_password': temp_password,
-                }
-            )
-        except Exception as e:
-            email_failures.append(f"{user.email}: {e}")
+        if not _email_credentials(user, temp_password, "Your NAMETS Account Credentials"):
+            email_failures.append(f"{user.email}: see Email logs for the reason")
 
     # ============================================================
     # POST-IMPORT: audit log for reconciled users

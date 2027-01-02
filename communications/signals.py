@@ -1,7 +1,7 @@
 from django.db.models.signals import post_save, post_delete
 from django.dispatch import receiver
 from .models import Announcement, DonationCampaign, Subscriber, PrayerSchedule
-from core.email_utils import send_templated_email
+from core.email_utils import send_later
 from community.models import Patron
 from django.core.cache import cache
 from events.models import Event
@@ -25,7 +25,7 @@ def announcement_saved_handler(sender, instance, created, **kwargs):
     if not recipients:
         return
 
-    send_templated_email(
+    send_later(
         subject=f"New Announcement: {instance.title}",
         recipients=recipients,
         template_name='emails/announcement.html',
@@ -65,7 +65,7 @@ def prayer_saved_handler(sender, instance, created, **kwargs):
     if not recipients:
         return
 
-    send_templated_email(
+    send_later(
         subject=f"Prayer Time Update – {instance.date.isoformat()}",
         recipients=recipients,
         template_name='emails/prayer_update.html',
@@ -101,7 +101,7 @@ def event_saved_handler(sender, instance, created, **kwargs):
     if not recipients:
         return
 
-    send_templated_email(
+    send_later(
         subject=f"Upcoming Event: {instance.title}",
         recipients=recipients,
         template_name='emails/event.html',

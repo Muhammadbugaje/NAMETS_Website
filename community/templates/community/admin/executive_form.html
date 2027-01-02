@@ -326,11 +326,11 @@
                 select.value = data.year_id;
                 closeYearModal();
             } else {
-                alert('Error: ' + (data.error || 'Could not create year.'));
+                NAMETS.notify('Error: ' + (data.error || 'Could not create year.'), 'warning');
             }
         })
         .catch(error => {
-            alert('Something went wrong. Please try again.');
+            NAMETS.notify('Something went wrong. Please try again.', 'warning');
             console.error(error);
         });
     });

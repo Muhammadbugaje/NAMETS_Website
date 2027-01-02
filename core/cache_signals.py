@@ -115,6 +115,73 @@ def _on_model_change(sender, instance, **kwargs):
     transaction.on_commit(lambda: queue_refresh(keys))
 
 
+def save_many(queryset, **fields):
+    """Change many rows at once and let the public pages know.
+
+    ``QuerySet.update()`` sends no signal, so hiding ten items from a list
+    left them on the public site until the next repair refresh, hours later.
+    Returns the number of rows changed, like ``update()``.
+    """
+    from core.api_cache import on_model_change
+    rows = list(queryset)
+    if not rows:
+        return 0
+    model = type(rows[0])
+    count = model._default_manager.filter(pk__in=[row.pk for row in rows]).update(**fields)
+    keys = {key for row in rows for key in keys_for_instance(row)}
+    on_model_change(model)
+    if keys:
+        transaction.on_commit(lambda: queue_refresh(sorted(keys)))
+    return count
+
+
+def delete_many(queryset):
+    """Delete the rows and return how many were chosen.
+
+    ``QuerySet.delete()`` also counts rows removed along with them, so two
+    questions with an answer were announced as three.
+    """
+    count = queryset.count()
+    queryset.delete()
+    return count
+
+
+def report_import(request, count, message, errors=()):
+    """Say how many rows of a spreadsheet went in, and which ones did not."""
+    from django.contrib import messages
+    if count:
+        messages.success(request, message)
+    else:
+        messages.warning(request, 'Nothing was added. Check that the sheet follows the template and has rows below the headings.')
+    for error in errors[:5]:
+        messages.warning(request, error)
+    if len(errors) > 5:
+        messages.warning(request, f'{len(errors) - 5} more rows were skipped for similar reasons.')
+
+
+def import_failed(request, error):
+    """Plain words for a spreadsheet that could not be read. Nothing from it was saved."""
+    import logging
+    from zipfile import BadZipFile
+    from django.contrib import messages
+    from openpyxl.utils.exceptions import InvalidFileException
+    if isinstance(error, (BadZipFile, InvalidFileException, KeyError)):
+        why = 'This is not an Excel (.xlsx) file. In Excel or Google Sheets, save or download it as .xlsx and try again.'
+    else:
+        logging.getLogger(__name__).exception('Spreadsheet import failed', exc_info=error)
+        why = f'The sheet could not be added ({error}).'
+    messages.error(request, f'{why} Nothing was saved.')
+
+
+def report_count(request, count, message):
+    """Say how many rows changed, and never call it a success when none did."""
+    from django.contrib import messages
+    if count:
+        messages.success(request, message)
+    else:
+        messages.warning(request, 'Nothing changed. The ticked rows are already done, or cannot be changed this way.')
+
+
 def _refresh_home_after_migrate(sender, **kwargs):
     """After a deploy's migrations land, rewrite the shared home payload.
 

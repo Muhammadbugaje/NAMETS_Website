@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
+from core.cache_signals import delete_many, report_count, save_many
 
 import uuid
 
@@ -329,8 +330,7 @@ def _announcement_list_action(request):
             new_value = bulk_action == 'activate'
             updated = list(qs.values_list('pk', flat=True))
             if updated:
-                Announcement.objects.filter(pk__in=updated).update(
-                    is_active=new_value, updated_at=timezone.now())
+                save_many(Announcement.objects.filter(pk__in=updated), is_active=new_value, updated_at=timezone.now())
             verb = 'activated' if new_value else 'hidden'
             noun = 'announcement' if len(updated) == 1 else 'announcements'
             return succeed(
@@ -365,6 +365,13 @@ def announcement_admin_list(request):
 
     if request.method == 'POST' and request.POST.get('action'):
         return _announcement_list_action(request)
+
+    state_of = request.GET.get('state', '')
+    if state_of and _announcement_is_ajax(request):
+        # Asked when the answer to a change was lost: what is saved right now?
+        active = (Announcement.objects.filter(pk=state_of).values_list('is_active', flat=True).first()
+                  if state_of.isdigit() else None)
+        return JsonResponse({'ok': True, 'exists': active is not None, 'is_active': bool(active)})
 
     query = request.GET.get('q', '').strip()
     category_filter = request.GET.get('category', '')
@@ -1063,32 +1070,32 @@ def admin_subscriber_list(request):
             messages.warning(request, "No subscribers selected.")
         elif action == 'delete':
             if request.user.has_perm('communications.delete_subscriber'):
-                count = Subscriber.objects.filter(id__in=ids).delete()[0]
-                messages.success(request, f"🗑️ {count} subscriber(s) deleted.")
+                count = delete_many(Subscriber.objects.filter(id__in=ids))
+                report_count(request, count, f"🗑️ {count} subscriber(s) deleted.")
             else:
                 messages.error(request, "Permission denied to delete subscribers.")
         elif action == 'mark_verified':
             if request.user.has_perm('communications.change_subscriber'):
                 count = Subscriber.objects.filter(id__in=ids).update(is_verified=True)
-                messages.success(request, f"✅ {count} subscriber(s) marked as verified.")
+                report_count(request, count, f"✅ {count} subscriber(s) marked as verified.")
             else:
                 messages.error(request, "Permission denied to update subscribers.")
         elif action == 'mark_unverified':
             if request.user.has_perm('communications.change_subscriber'):
                 count = Subscriber.objects.filter(id__in=ids).update(is_verified=False)
-                messages.success(request, f"✅ {count} subscriber(s) marked as unverified.")
+                report_count(request, count, f"✅ {count} subscriber(s) marked as unverified.")
             else:
                 messages.error(request, "Permission denied to update subscribers.")
         elif action == 'activate':
             if request.user.has_perm('communications.change_subscriber'):
                 count = Subscriber.objects.filter(id__in=ids).update(is_active=True)
-                messages.success(request, f"✅ {count} subscriber(s) activated.")
+                report_count(request, count, f"✅ {count} subscriber(s) activated.")
             else:
                 messages.error(request, "Permission denied to update subscribers.")
         elif action == 'deactivate':
             if request.user.has_perm('communications.change_subscriber'):
                 count = Subscriber.objects.filter(id__in=ids).update(is_active=False)
-                messages.success(request, f"✅ {count} subscriber(s) deactivated.")
+                report_count(request, count, f"✅ {count} subscriber(s) deactivated.")
             else:
                 messages.error(request, "Permission denied to update subscribers.")
 
@@ -1276,15 +1283,17 @@ def admin_broadcast(request):
                 messages.error(request, "No recipients found.")
                 return redirect('communications:admin_broadcast')
 
-            for email in recipients:
-                send_templated_email(
-                    subject=subject,
-                    recipients=[email],
-                    template_name='emails/broadcast.html',
-                    context={'subject': subject, 'body': body},
-                    category='broadcast'
-                )
-            messages.success(request, f"✅ Message sent to {len(recipients)} recipient(s).")
+            sent = send_templated_email(
+                subject=subject,
+                recipients=recipients,
+                template_name='emails/broadcast.html',
+                context={'subject': subject, 'body': body},
+                category='broadcast'
+            )
+            if sent:
+                messages.success(request, f"✅ Message sent to {len(recipients)} recipient(s).")
+            else:
+                messages.error(request, "The email did not go out to anyone. The reason is in ICT, Email logs.")
             return redirect('communications:admin_broadcast')
 
     return render(request, 'communications/admin/broadcast.html', {

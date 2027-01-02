@@ -244,7 +244,7 @@
             <input type="text" name="email_subject" placeholder="Subject" required>
             <textarea name="email_body" placeholder="Email body..." rows="2" required></textarea>
         </div>
-        <button type="button" class="btn-sm" id="bulkApplyBtn">Apply</button>
+        <button type="button" class="btn-sm" id="bulkApplyBtn" data-confirm="">Apply</button>
         <span style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;">
             <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
         </span>
@@ -344,7 +344,7 @@
         const selected = document.querySelectorAll('.row-checkbox:checked');
 
         if (!action || selected.length === 0) {
-            alert('Please select an action and at least one item.');
+            NAMETS.notify('Please select an action and at least one item.', 'warning');
             return;
         }
 
@@ -352,7 +352,7 @@
             const subject = document.querySelector('input[name="email_subject"]').value.trim();
             const body = document.querySelector('textarea[name="email_body"]').value.trim();
             if (!subject || !body) {
-                alert('Subject and body are required for email.');
+                NAMETS.notify('Subject and body are required for email.', 'warning');
                 return;
             }
             modalSubject.textContent = subject;

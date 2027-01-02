@@ -1,14 +1,14 @@
 # NAMETS app
 
-The whole NAMETS website as a Flutter app for Android and iPhone. It uses the website's public API (`/api/v1`) and holds no keys or passwords.
+The NAMETS website itself as a Flutter app. The pages, their code and their content are inside the phone, so the app looks the same as the website and opens without a connection. When the website is improved and deployed, the app fetches the new version by itself and uses it at the next start.
 
-## What is inside the app
+## How it works
 
-These work with no connection: the Qur'an with its translations, 968 recited ayahs, hadith, duas, the tajweed course with its recited words, the Arabic letters, the Study Hub, the prophets' stories and their 3D world, the life of the Prophet ﷺ, signs and miracles, and the public course documents.
+- `lib/core/site.dart` is a small server that only this phone can reach. It hands the page its files, answers questions about the Qur'an, hadith, duas and lessons from the pack (`lib/core/answers.dart`), and passes the rest to the live site. Nothing that belongs to a member is kept by it.
+- `lib/pages/web.dart` shows the page and does what a page cannot: vibration, sharing, files, the microphone, PDFs, the back button and payment windows.
+- `frontend/app/src/native/` is the part of the website that only runs in the app: the glass bar, the movement between pages, pull to refresh, and the messages to the phone. The website never downloads it.
 
-News, events, prayer times, the gallery and the shop show what was packed or last loaded, then refresh. Accounts, practice tests, exams, messages and orders need a connection.
-
-Payments, live guides, the tutor's test tools and the executives' dashboard open as the site's own pages inside the app. The executives' dashboard asks for its own sign-in.
+Accounts, practice tests, exams, messages and orders need a connection. Google does not allow its sign-in inside apps, so members who joined with Google set a password first with "Forgot password".
 
 ## Pack the content first
 
@@ -29,7 +29,7 @@ Build the website (`static/spa`) before packing `site`. Never pack exam pages: t
 
     flutter analyze
     flutter test                                          # needs the pack
-    SHOTS=/some/folder ONLY=light- flutter test test/shots_test.dart   # pictures of the screens
+    dart run tool/serve.dart 8790                         # the app's own copy of the site, to open in a browser
 
 ## Build
 

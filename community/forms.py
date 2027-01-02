@@ -35,7 +35,7 @@ class TutorApplicationForm(forms.ModelForm):
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        if TutorApplication.objects.filter(email=email).exists():
+        if TutorApplication.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError(
                 "An application with this email already exists. Please check your status or use a different email."
             )
@@ -60,7 +60,7 @@ class MembershipApplicationForm(forms.ModelForm):
 
     def clean_email(self):
         email = self.cleaned_data.get('email')
-        if MembershipApplication.objects.filter(email=email).exists():
+        if MembershipApplication.objects.filter(email=email).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError(
                 "An application with this email already exists. Please check your status or use a different email."
             )

@@ -16,6 +16,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q, F, Count
 from django.http import (
     HttpResponse, JsonResponse, HttpResponseBadRequest,
@@ -25,6 +26,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import slugify
 from django.views.decorators.http import require_POST, require_GET
+from core.cache_signals import delete_many, import_failed, report_count, save_many
 
 import openpyxl
 
@@ -673,23 +675,23 @@ def admin_question_bulk_action(request):
     qs = QuestionBank.objects.filter(id__in=ids)
 
     if action == 'activate':
-        n = qs.update(is_active=True)
-        messages.success(request, f"✅ {n} question(s) activated.")
+        n = save_many(qs, is_active=True)
+        report_count(request, n, f"✅ {n} question(s) activated.")
     elif action == 'deactivate':
-        n = qs.update(is_active=False)
-        messages.success(request, f"{n} question(s) deactivated.")
+        n = save_many(qs, is_active=False)
+        report_count(request, n, f"{n} question(s) deactivated.")
     elif action == 'mark_easy':
-        n = qs.update(difficulty='easy')
-        messages.success(request, f"{n} question(s) marked Easy.")
+        n = save_many(qs, difficulty='easy')
+        report_count(request, n, f"{n} question(s) marked Easy.")
     elif action == 'mark_medium':
-        n = qs.update(difficulty='medium')
-        messages.success(request, f"{n} question(s) marked Medium.")
+        n = save_many(qs, difficulty='medium')
+        report_count(request, n, f"{n} question(s) marked Medium.")
     elif action == 'mark_hard':
-        n = qs.update(difficulty='hard')
-        messages.success(request, f"{n} question(s) marked Hard.")
+        n = save_many(qs, difficulty='hard')
+        report_count(request, n, f"{n} question(s) marked Hard.")
     elif action == 'delete' and request.user.has_perm('academics.delete_questionbank'):
-        n, _ = qs.delete()
-        messages.success(request, f"🗑️ {n} question(s) deleted.")
+        n = delete_many(qs)
+        report_count(request, n, f"🗑️ {n} question(s) deleted.")
     else:
         messages.error(request, "Invalid action.")
 
@@ -795,100 +797,101 @@ def admin_question_import(request):
             messages.error(request, "Only .xlsx or .xls files are supported.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file, data_only=True)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file, data_only=True)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
 
-                if not rows:
-                    messages.error(request, "The file is empty.")
-                else:
-                    # Skip header row
-                    for idx, row in enumerate(rows[1:], start=2):
-                        if not row or not any(row):
-                            continue
+                    if not rows:
+                        messages.error(request, "The file is empty.")
+                    else:
+                        # Skip header row
+                        for idx, row in enumerate(rows[1:], start=2):
+                            if not row or not any(row):
+                                continue
 
-                        # Pad row to 10 columns
-                        row = tuple(row) + (None,) * (10 - len(row))
-                        (course_name, topic, difficulty, question_text,
-                         opt_a, opt_b, opt_c, opt_d, correct, explanation) = row[:10]
+                            # Pad row to 10 columns
+                            row = tuple(row) + (None,) * (10 - len(row))
+                            (course_name, topic, difficulty, question_text,
+                             opt_a, opt_b, opt_c, opt_d, correct, explanation) = row[:10]
 
-                        # Normalize
-                        course_name = (str(course_name).strip() if course_name else '')
-                        topic = (str(topic).strip() if topic else '')
-                        difficulty = (str(difficulty).strip().lower() if difficulty else 'medium')
-                        question_text = (str(question_text).strip() if question_text else '')
-                        opt_a = (str(opt_a).strip() if opt_a else '')
-                        opt_b = (str(opt_b).strip() if opt_b else '')
-                        opt_c = (str(opt_c).strip() if opt_c else '')
-                        opt_d = (str(opt_d).strip() if opt_d else '')
-                        correct = (str(correct).strip().lower() if correct else '')
-                        explanation = (str(explanation).strip() if explanation else '')
+                            # Normalize
+                            course_name = (str(course_name).strip() if course_name else '')
+                            topic = (str(topic).strip() if topic else '')
+                            difficulty = (str(difficulty).strip().lower() if difficulty else 'medium')
+                            question_text = (str(question_text).strip() if question_text else '')
+                            opt_a = (str(opt_a).strip() if opt_a else '')
+                            opt_b = (str(opt_b).strip() if opt_b else '')
+                            opt_c = (str(opt_c).strip() if opt_c else '')
+                            opt_d = (str(opt_d).strip() if opt_d else '')
+                            correct = (str(correct).strip().lower() if correct else '')
+                            explanation = (str(explanation).strip() if explanation else '')
 
-                        # Validate required
-                        if not course_name:
-                            errors.append(f"Row {idx}: Course is required.")
-                            skipped += 1
-                            continue
-                        if not question_text:
-                            errors.append(f"Row {idx}: Question text is required.")
-                            skipped += 1
-                            continue
-                        if not all([opt_a, opt_b, opt_c, opt_d]):
-                            errors.append(f"Row {idx}: All 4 options are required.")
-                            skipped += 1
-                            continue
-                        if correct not in ('a', 'b', 'c', 'd'):
-                            errors.append(f"Row {idx}: Correct must be A, B, C, or D.")
-                            skipped += 1
-                            continue
-                        if difficulty not in ('easy', 'medium', 'hard'):
-                            errors.append(f"Row {idx}: Difficulty must be easy/medium/hard.")
-                            skipped += 1
-                            continue
-
-                        # Find or create course
-                        course = CBTCourse.objects.filter(name__iexact=course_name).first()
-                        if not course:
-                            if create_missing_courses:
-                                course = CBTCourse.objects.create(
-                                    name=course_name,
-                                    slug=slugify(course_name)[:200] or 'course',
-                                    created_by=request.user,
-                                )
-                            else:
-                                errors.append(
-                                    f"Row {idx}: Course '{course_name}' not found "
-                                    f"(enable 'create missing' to auto-add)."
-                                )
+                            # Validate required
+                            if not course_name:
+                                errors.append(f"Row {idx}: Course is required.")
+                                skipped += 1
+                                continue
+                            if not question_text:
+                                errors.append(f"Row {idx}: Question text is required.")
+                                skipped += 1
+                                continue
+                            if not all([opt_a, opt_b, opt_c, opt_d]):
+                                errors.append(f"Row {idx}: All 4 options are required.")
+                                skipped += 1
+                                continue
+                            if correct not in ('a', 'b', 'c', 'd'):
+                                errors.append(f"Row {idx}: Correct must be A, B, C, or D.")
+                                skipped += 1
+                                continue
+                            if difficulty not in ('easy', 'medium', 'hard'):
+                                errors.append(f"Row {idx}: Difficulty must be easy/medium/hard.")
                                 skipped += 1
                                 continue
 
-                        QuestionBank.objects.create(
-                            course=course,
-                            topic=topic,
-                            difficulty=difficulty,
-                            question_text=question_text,
-                            option_a=opt_a, option_b=opt_b,
-                            option_c=opt_c, option_d=opt_d,
-                            correct_option=correct,
-                            explanation=explanation,
-                            source='excel',
-                            created_by=request.user,
-                        )
-                        created += 1
+                            # Find or create course
+                            course = CBTCourse.objects.filter(name__iexact=course_name).first()
+                            if not course:
+                                if create_missing_courses:
+                                    course = CBTCourse.objects.create(
+                                        name=course_name,
+                                        slug=slugify(course_name)[:200] or 'course',
+                                        created_by=request.user,
+                                    )
+                                else:
+                                    errors.append(
+                                        f"Row {idx}: Course '{course_name}' not found "
+                                        f"(enable 'create missing' to auto-add)."
+                                    )
+                                    skipped += 1
+                                    continue
 
-                if created:
-                    messages.success(request, f"✅ {created} question(s) imported.")
-                if skipped:
-                    messages.warning(request, f"⚠️ {skipped} row(s) skipped — see errors below.")
-                if not created and not skipped:
-                    messages.info(request, "No new questions were found in the file.")
+                            QuestionBank.objects.create(
+                                course=course,
+                                topic=topic,
+                                difficulty=difficulty,
+                                question_text=question_text,
+                                option_a=opt_a, option_b=opt_b,
+                                option_c=opt_c, option_d=opt_d,
+                                correct_option=correct,
+                                explanation=explanation,
+                                source='excel',
+                                created_by=request.user,
+                            )
+                            created += 1
 
-                if created and not errors:
-                    return redirect('academics:admin_question_list')
+                    if created:
+                        messages.success(request, f"✅ {created} question(s) imported.")
+                    if skipped:
+                        messages.warning(request, f"⚠️ {skipped} row(s) skipped — see errors below.")
+                    if not created and not skipped:
+                        messages.info(request, "No new questions were found in the file.")
+
+                    if created and not errors:
+                        return redirect('academics:admin_question_list')
 
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/cbt/question_import.html', {
         'errors': errors[:50],   # cap to avoid flooding

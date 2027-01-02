@@ -1,0 +1,125 @@
+/* The website inside the phone app. Nothing here touches the website itself. */
+:root { --app-tab: 64px; --app-foot: calc(var(--app-tab) + var(--app-bottom, 0px) + 22px); --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+html.is-app { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; scrollbar-width: none; }
+html.is-app::-webkit-scrollbar { display: none; }
+html.is-app body { overscroll-behavior: none; padding-bottom: 0; }
+html.is-app :is(button, .btn, a, nav, label, summary, .topbar-inner, .drawer) { -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+html.is-app img { -webkit-user-drag: none; }
+
+/* ------------------------------------------------------------ room for the clock and the bar */
+html.is-app :is(.home-top-chrome, .site-header.namets-topbar) { view-transition-name: none; }
+html.is-app body:not(:has(.home-top-chrome)) .site-header.namets-topbar,
+html.is-app .home-top-chrome { padding-top: var(--app-top, 0px); }
+html.is-app .ps-topbar { padding-top: var(--app-top, 0px); height: auto; }
+html.is-app body .drawer { top: calc(var(--app-top, 0px) + 8px) !important; bottom: calc(var(--app-bottom, 0px) + 8px) !important; }
+html.is-app body #ps-sidebar { top: calc(var(--app-top, 0px) + 8px); bottom: calc(var(--app-bottom, 0px) + 8px); }
+html.is-app .main-content { padding-bottom: calc(var(--app-foot) + 18px); }
+html.is-app .ps-view { padding-bottom: var(--app-foot); }
+/* The foot of the site is on the first page; everywhere else its links are in the menu. */
+html.app-deep .site-footer, html.app-tab .site-footer, html.is-app .ps-footer { display: none; }
+html.is-app .site-footer { padding-bottom: calc(var(--app-foot) + 10px); }
+html.is-app:not(.app-deep, .app-tab) .main-content { padding-bottom: 0; }
+html.is-app #scroll-progress { top: 0; }
+html.is-app .top-loader { top: var(--app-top, 0px); }
+
+/* ------------------------------------------------------------ the top of a page */
+html.is-app .site-header .menu-btn.hamburger { display: none !important; }
+html.is-app .site-header .topbar-actions { display: inline-flex !important; align-items: center; gap: 6px; margin-left: auto; }
+html.is-app .site-header .topbar-actions > :is(.lang-menu-header, .topbar-divider, .topbar-cta--ghost, .topbar-cta--gold) { display: none; }
+.app-back { display: none; }
+html.app-deep .app-back { display: grid; place-items: center; width: 40px; height: 40px; margin: 0 -6px 0 -10px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; flex: none; animation: app-back .42s var(--spring) both; }
+@keyframes app-back { from { opacity: 0; transform: translateX(14px) scale(.7); } }
+
+/* ------------------------------------------------------------ liquid glass */
+.app-tabs {
+  --ink: #17352a; --on: #0b4a35; --gleam: rgba(255,255,255,.9);
+  position: fixed; z-index: 1000; left: 50%; bottom: calc(var(--app-bottom, 0px) + 10px);
+  display: flex; width: min(430px, calc(100vw - 28px)); height: var(--app-tab); padding: 4px; margin-left: calc(min(430px, 100vw - 28px) / -2);
+  border-radius: 32px; color: var(--ink); background: rgba(250,253,251,.5); touch-action: none; view-transition-name: app-tabs;
+  box-shadow: 0 1px 2px rgba(6,32,22,.1), 0 10px 34px rgba(6,32,22,.2);
+  transition: transform .55s var(--spring), opacity .25s, background-color .3s; transform-origin: 50% 100%;
+}
+/* The site turns glass off on phones to keep scrolling light. The app keeps it for these few. */
+html.is-app .app-tabs { -webkit-backdrop-filter: blur(20px) saturate(1.8) !important; backdrop-filter: blur(20px) saturate(1.8) !important; }
+html.is-app body :is(.drawer, .ps-side.open) { -webkit-backdrop-filter: blur(30px) saturate(1.8) !important; backdrop-filter: blur(30px) saturate(1.8) !important; }
+html.is-app body :is(.drawer-overlay.open, .auth-modal-backdrop, .quran-picker-overlay) { -webkit-backdrop-filter: blur(6px) !important; backdrop-filter: blur(6px) !important; }
+html.is-app .quran-console .qc-collapsed { background: linear-gradient(180deg, rgba(14,44,33,.66), rgba(7,25,19,.8)); -webkit-backdrop-filter: blur(20px) saturate(1.7) !important; backdrop-filter: blur(20px) saturate(1.7) !important; }
+.app-tabs.bends { background: rgba(250,253,251,.48); }
+/* Light catches the top edge, and a little of it comes out at the bottom. */
+.app-tabs::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none;
+  background: linear-gradient(168deg, var(--gleam), rgba(255,255,255,.12) 34%, rgba(255,255,255,.04) 62%, rgba(255,255,255,.62));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+html[data-theme=dark] .app-tabs { --ink: #dbe9e1; --on: #f2dc9e; --gleam: rgba(255,255,255,.44); background: rgba(14,28,22,.52); box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 12px 38px rgba(0,0,0,.5); }
+html[data-theme=dark] .app-tabs.bends { background: rgba(14,28,22,.5); }
+.app-tabs button { position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: 600 10.5px/1.1 Inter, system-ui, sans-serif; opacity: .9; transition: color .25s, opacity .25s; }
+.app-tabs button span { overflow: hidden; max-width: 100%; text-overflow: ellipsis; white-space: nowrap; }
+.app-tabs button svg { transition: transform .5s var(--spring); fill: transparent; }
+.app-tabs button.is-on { color: var(--on); opacity: 1; }
+.app-tabs button.is-on svg { transform: translateY(-1px) scale(1.08); fill: color-mix(in srgb, currentColor 20%, transparent); }
+.app-tabs button:active svg { transform: scale(.84); transition-duration: .12s; }
+.app-tabs button:focus-visible { outline: 2px solid var(--on); outline-offset: -4px; border-radius: 26px; }
+.app-drop { position: absolute; top: 4px; bottom: 4px; left: 4px; width: var(--w, 20%); border-radius: 28px; will-change: transform;
+  background: linear-gradient(180deg, rgba(255,255,255,.74), rgba(255,255,255,.34)); box-shadow: inset 0 1px 1px rgba(255,255,255,.95), inset 0 -1px 1px rgba(13,74,53,.1), 0 2px 10px rgba(6,32,22,.13); transition: background-color .25s, box-shadow .25s; }
+html[data-theme=dark] .app-drop { background: linear-gradient(180deg, rgba(255,255,255,.2), rgba(255,255,255,.07)); box-shadow: inset 0 1px 1px rgba(255,255,255,.3), 0 2px 12px rgba(0,0,0,.34); }
+.app-tabs.is-held { transform: scale(1.03); }
+.app-tabs.is-held .app-drop { box-shadow: inset 0 1px 2px #fff, inset 0 -2px 3px rgba(200,169,81,.35), 0 8px 22px rgba(6,32,22,.24); }
+html.app-small .app-tabs:not(.is-held) { transform: scale(.84) translateY(4px); }
+:is(html.app-whole, html.app-typing) .app-tabs,
+html:has(body > [role=dialog], [aria-modal=true]:not(.drawer, .ps-side), .drawer.open, #ps-sidebar.open) .app-tabs, html.quran-immersive .app-tabs { transform: translateY(140%) scale(.9); opacity: 0; pointer-events: none; }
+html.app-whole { --app-foot: var(--app-bottom, 0px); }
+
+/* Things the site keeps at the foot of the screen stand on the bar. */
+html.is-app .guide-dock { bottom: calc(var(--app-foot) + 2px); max-height: calc(100dvh - 180px); transition: bottom .4s; }
+html.is-app body :is(.quran-console, .mem-tray) { bottom: calc(var(--app-foot) - 4px) !important; transition: bottom .5s var(--spring), width .25s; }
+html.is-app.app-small body :is(.quran-console, .mem-tray) { bottom: calc(var(--app-foot) - 20px) !important; }
+html.is-app:is(.quran-immersive, .app-typing) body :is(.quran-console, .mem-tray) { bottom: calc(var(--app-bottom, 0px) + 12px) !important; }
+html.is-app .islam-loading-pill { bottom: calc(var(--app-foot) + 6px); }
+html.is-app .quran-immersive-strip { top: calc(var(--app-top, 0px) + 8px); }
+html.app-whole .guide-dock, html.app-typing .guide-dock { display: none; }
+
+/* ------------------------------------------------------------ pull to refresh */
+.app-pull { position: fixed; z-index: 90; top: calc(var(--app-top, 0px) + 62px); left: 50%; width: 52px; height: 52px; margin-left: -26px; display: grid; place-items: center; opacity: 0; pointer-events: none; transform: translateY(calc(var(--d, 0px) * .62 - 46px)); }
+.app-pull svg { overflow: visible; fill: none; stroke: #c8a951; stroke-width: 2; stroke-linejoin: round; }
+.app-pull circle { fill: #0f3d2e; stroke: none; transform: scale(var(--fill, 0)); }
+html[data-theme=dark] .app-pull circle { fill: #f2dc9e; }
+.app-pull.is-loose { transition: transform .5s var(--spring), opacity .35s; }
+.app-pull.is-busy svg { animation: app-turn 1.5s cubic-bezier(.6,.1,.3,.95) infinite; }
+@keyframes app-turn { to { rotate: 180deg; } }
+.is-loose:is(.main-content, .ps-main) { transition: translate .55s var(--spring); }
+
+/* ------------------------------------------------------------ everything answers the finger */
+html.is-app :is(.btn, button, .drawer-pill, .ps-side-link, .drawer-nav a) { transition-property: transform, scale, translate, background-color, color, border-color, box-shadow, opacity; }
+html.is-app main :is(a[class*=card], a[class*=tile], article[class*=card], .event-card, .glass-card a, .btn, button:not(:disabled)) { transition: scale .5s var(--spring), transform .3s, box-shadow .3s, background-color .2s, color .2s, border-color .2s, opacity .2s; }
+html.is-app main :is(a[class*=card], a[class*=tile], .event-card):active { scale: .972; transition-duration: .14s; }
+html.is-app main :is(.btn, button:not(:disabled)):active { scale: .95; transition-duration: .1s; }
+
+/* Small windows rise from the foot of the screen, where a thumb can reach them. */
+html.is-app :is(.auth-modal-backdrop, .quran-picker-overlay, .exco-modal-backdrop) { align-items: flex-end !important; place-items: end center !important; padding: calc(var(--app-top, 0px) + 20px) 0 0 !important; }
+html.is-app :is(.auth-modal-card, .quran-picker, .exco-modal) { width: 100% !important; max-width: 640px !important; margin: 0 auto !important; border-radius: 30px 30px 0 0 !important; padding-bottom: calc(var(--app-bottom, 0px) + 22px); max-height: calc(100dvh - var(--app-top, 0px) - 24px) !important; overflow: auto; animation: app-rise .52s cubic-bezier(.2,.9,.25,1) both !important; }
+/* A handle: the sheet follows the finger and goes away when it is thrown down. */
+html.is-app :is(.auth-modal-card, .quran-picker, .exco-modal)::before { content: ''; position: sticky; z-index: 5; top: 8px; display: block; width: 40px; height: 5px; margin: 8px auto -13px; border-radius: 3px; background: currentColor; opacity: .22; }
+html.is-app .auth-modal-close { top: 16px; }
+@keyframes app-rise { from { transform: translateY(100%); opacity: 1; } to { transform: none; } }
+
+/* ------------------------------------------------------------ travelling between pages */
+html.is-app { view-transition-name: root; }
+::view-transition-group(*) { animation-duration: .42s; animation-timing-function: cubic-bezier(.2,.85,.25,1); }
+::view-transition-group(app-tabs) { z-index: 9; }
+::view-transition-old(app-tabs) { display: none; }
+::view-transition-new(app-tabs) { animation: none; }
+::view-transition-group(app-picture) { z-index: 5; overflow: clip; border-radius: 18px; animation-duration: .5s; animation-timing-function: cubic-bezier(.3,1.12,.3,1); }
+::view-transition-old(app-picture), ::view-transition-new(app-picture) { width: 100%; height: 100%; object-fit: cover; }
+html[data-way]::view-transition-old(root), html[data-way]::view-transition-new(root) { mix-blend-mode: normal; animation-duration: .42s; animation-timing-function: cubic-bezier(.2,.85,.25,1); animation-fill-mode: both; }
+html[data-way=push]::view-transition-new(root) { animation-name: app-in; box-shadow: -18px 0 50px rgba(3,20,13,.28); }
+html[data-way=push]::view-transition-old(root) { animation-name: app-under; }
+html[data-way=pop]::view-transition-old(root) { animation-name: app-out; z-index: 2; box-shadow: -18px 0 50px rgba(3,20,13,.28); }
+html[data-way=pop]::view-transition-new(root) { animation-name: app-back-in; }
+html[data-way=tab]::view-transition-old(root) { animation: app-fade .16s linear both reverse; }
+html[data-way=tab]::view-transition-new(root) { animation: app-tab .34s cubic-bezier(.2,.85,.25,1) both; }
+@keyframes app-in { from { transform: translateX(100%); } }
+@keyframes app-out { to { transform: translateX(100%); } }
+@keyframes app-under { to { transform: translateX(-26%); filter: brightness(.82); } }
+@keyframes app-back-in { from { transform: translateX(-26%); filter: brightness(.82); } }
+@keyframes app-fade { from { opacity: 0; } }
+@keyframes app-tab { from { opacity: 0; transform: scale(.975) translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } .app-tabs, .app-tabs * { transition: none; } }

@@ -497,7 +497,7 @@
         draftBtn.addEventListener('click', function() {
             const bullets = bulletsInput.value.trim();
             if (!bullets) {
-                alert('Please enter some bullet points first.');
+                NAMETS.notify('Please enter some bullet points first.', 'warning');
                 return;
             }
 
@@ -524,11 +524,11 @@
                         titleInput.value = firstSentence.replace(/^["']|["']$/g, '').trim();
                     }
                 } else if (data.error) {
-                    alert('Error: ' + data.error);
+                    NAMETS.notify('Error: ' + data.error, 'warning');
                 }
             })
             .catch(error => {
-                alert('Something went wrong. Check your API key.');
+                NAMETS.notify('The draft helper did not answer. Please try again in a moment.', 'warning');
                 console.error(error);
             })
             .finally(() => {

@@ -3384,3 +3384,38 @@ html[data-theme='dark'] .xw-lp-box { background: #1b211e; color: #eef4f0; }
 
 /* Numbers sit under their icon, on the same left edge. */
 .xw-stat { align-items: flex-start; text-align: left; }
+
+/* ---------- actions in place (exco-actions.js) ---------- */
+.xa-busy { pointer-events: none; position: relative; color: transparent !important; }
+.xa-busy > * { visibility: hidden; }
+.xa-busy::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 1em; height: 1em;
+  border: 2px solid var(--gold, #c8a951); border-right-color: transparent; border-radius: 50%;
+  animation: xaSpin .7s linear infinite; visibility: visible;
+}
+@keyframes xaSpin { to { transform: rotate(1turn); } }
+.xa-changed { animation: xaChanged 1.1s ease-out; }
+@keyframes xaChanged { from { box-shadow: 0 0 0 3px rgba(200, 169, 81, .55); } to { box-shadow: 0 0 0 3px rgba(200, 169, 81, 0); } }
+#nametsConfirmText:empty { display: none; }
+
+/* Moving between dashboard pages fades instead of flashing white. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+  .xa-changed { animation: none; }
+}
+
+/* Sliders and ticks follow the accent colour. */
+.xw-modal input[type="range"], .xw-modal input[type="checkbox"], .xw-modal input[type="radio"] { accent-color: var(--accent, #0f5132); }
+.xw-muted.small { font-size: .8125rem; }
+.dash-content a[onclick*="electAll"] { color: inherit; text-underline-offset: 3px; }
+
+/* Phone: the search box stays out, other filters open from one button. */
+.xa-filters { display: none; }
+@media (max-width: 640px) {
+  .xa-filters { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; width: 100%; min-height: 44px; border: 1px solid var(--xw-border); border-radius: 12px; background: var(--xw-surface); color: inherit; font-family: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; grid-column: 1 / -1; }
+  .xa-filters[aria-expanded="true"] { background: var(--xw-accent-soft); }
+  .xa-filters:focus-visible { outline: 3px solid var(--xw-accent-600); outline-offset: 2px; }
+  form.xa-fold:not(.xa-open) .xa-extra { display: none !important; }
+}

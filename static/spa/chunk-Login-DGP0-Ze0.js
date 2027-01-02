@@ -1,1 +1,0 @@
-import{j as o}from"./chunk-react-B13sg9g0.js";import{A as r}from"./chunk-app-B6M4kxuv.js";import{A as t}from"./chunk-AuthShell-C5vsxDKF.js";import"./chunk-supabase-me_urmBp.js";function n(){return o.jsx(t,{children:o.jsx(r,{initialMode:"login",fullPage:!0})})}export{n as default};

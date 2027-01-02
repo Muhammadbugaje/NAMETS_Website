@@ -216,6 +216,7 @@ def _serialize_thread(thread, user, members=None, last=_UNSET, unread=None):
         'subject': thread.subject,
         'title': title,
         'subtitle': small,
+        'photo': (_user_brief(others[0]).get('photo') or '') if thread.kind == Conversation.KIND_DIRECT and others else '',
         'participants': [_user_brief(u) for u in users],
         'participant_ids': [u.pk for u in users],
         'last_message': {

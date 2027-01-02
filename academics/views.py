@@ -4,12 +4,14 @@
 import json
 import hmac
 import hashlib
+from urllib.parse import urlsplit
 from datetime import datetime, timedelta
 
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.http import HttpResponse, Http404, JsonResponse
+from django.db import transaction
 from django.db.models import Q, Sum, Count, Avg
 from django.core.paginator import Paginator
 from django.utils import timezone
@@ -1162,41 +1164,39 @@ def admin_evaluation_upload_results(request, pk):
             messages.error(request, "Please select a file.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    if len(row) < 3:
-                        errors.append(f"Row {idx}: needs at least Name, Reg No, Marks")
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    reg_no = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    try:
-                        marks = float(row[2]) if len(row) > 2 and row[2] is not None else 0
-                    except (ValueError, TypeError):
-                        marks = 0
-                    grade = str(row[3]).strip() if len(row) > 3 and row[3] else ''
-                    remarks = str(row[4]).strip() if len(row) > 4 and row[4] else ''
-                    Result.objects.create(
-                        evaluation=evaluation,
-                        student_name=name,
-                        registration_number=reg_no,
-                        marks_obtained=marks,
-                        grade=grade,
-                        remarks=remarks,
-                    )
-                    created += 1
-                messages.success(request, f"✅ {created} result(s) imported.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_evaluation_list')
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        if len(row) < 3:
+                            errors.append(f"Row {idx}: needs at least Name, Reg No, Marks")
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        reg_no = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        try:
+                            marks = float(row[2]) if len(row) > 2 and row[2] is not None else 0
+                        except (ValueError, TypeError):
+                            marks = 0
+                        grade = str(row[3]).strip() if len(row) > 3 and row[3] else ''
+                        remarks = str(row[4]).strip() if len(row) > 4 and row[4] else ''
+                        Result.objects.create(
+                            evaluation=evaluation,
+                            student_name=name,
+                            registration_number=reg_no,
+                            marks_obtained=marks,
+                            grade=grade,
+                            remarks=remarks,
+                        )
+                        created += 1
+                    report_import(request, created, f"✅ {created} result(s) imported.", errors)
+                    return redirect('academics:admin_evaluation_list')
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/evaluation_upload.html', {
         'evaluation': evaluation,
@@ -1222,8 +1222,8 @@ def admin_result_list(request):
             return redirect('academics:admin_result_list')
 
         if action == 'delete' and request.user.has_perm('academics.delete_result'):
-            count = Result.objects.filter(id__in=ids).delete()[0]
-            messages.success(request, f"🗑️ {count} result(s) deleted.")
+            count = delete_many(Result.objects.filter(id__in=ids))
+            report_count(request, count, f"🗑️ {count} result(s) deleted.")
         else:
             messages.error(request, "Invalid action or permission denied.")
         return redirect('academics:admin_result_list')
@@ -1719,17 +1719,26 @@ def admin_islamiyya_verification_queue(request):
 
 # ---------- ISLAMIYYA BULK ACTIONS ----------
 
+def _back_to_islamiyya_list(request):
+    """Both lists offer the same actions: return to the one the officer is on."""
+    queue = reverse('academics:admin_islamiyya_verification_queue')
+    came_from = urlsplit(request.META.get('HTTP_REFERER', ''))
+    if came_from.path in (queue, reverse('academics:admin_islamiyya_registration_list')):
+        return redirect(came_from.path + (f'?{came_from.query}' if came_from.query else ''))
+    return redirect(queue)
+
+
 @login_required
 @require_POST
 def admin_islamiyya_bulk_mark_paid(request):
     if not request.user.has_perm('academics.change_islamiyyaregistration'):
         messages.error(request, "Permission denied.")
-        return redirect('academics:admin_islamiyya_verification_queue')
+        return _back_to_islamiyya_list(request)
 
     ids = request.POST.getlist('selected_ids')
     if not ids:
         messages.warning(request, "No registrations selected.")
-        return redirect('academics:admin_islamiyya_verification_queue')
+        return _back_to_islamiyya_list(request)
 
     method = request.POST.get('method', 'manual')
     count = 0
@@ -1744,8 +1753,8 @@ def admin_islamiyya_bulk_mark_paid(request):
         )
         count += 1
 
-    messages.success(request, f"✅ {count} registration(s) marked as paid ({method}).")
-    return redirect('academics:admin_islamiyya_verification_queue')
+    report_count(request, count, f"✅ {count} registration(s) marked as paid ({method}).")
+    return _back_to_islamiyya_list(request)
 
 
 @login_required
@@ -1753,7 +1762,7 @@ def admin_islamiyya_bulk_mark_paid(request):
 def admin_islamiyya_bulk_waive(request):
     if not request.user.has_perm('academics.change_islamiyyaregistration'):
         messages.error(request, "Permission denied.")
-        return redirect('academics:admin_islamiyya_verification_queue')
+        return _back_to_islamiyya_list(request)
 
     ids = request.POST.getlist('selected_ids')
     note = request.POST.get('note', 'Bulk waiver')
@@ -1763,8 +1772,8 @@ def admin_islamiyya_bulk_waive(request):
         reg.mark_waived(by_user=request.user, note=note)
         count += 1
 
-    messages.success(request, f"✅ {count} registration(s) fee waived.")
-    return redirect('academics:admin_islamiyya_verification_queue')
+    report_count(request, count, f"✅ {count} registration(s) fee waived.")
+    return _back_to_islamiyya_list(request)
 
 
 @login_required
@@ -1772,7 +1781,7 @@ def admin_islamiyya_bulk_waive(request):
 def admin_islamiyya_bulk_refund(request):
     if not request.user.has_perm('academics.change_islamiyyaregistration'):
         messages.error(request, "Permission denied.")
-        return redirect('academics:admin_islamiyya_registration_list')
+        return _back_to_islamiyya_list(request)
 
     ids = request.POST.getlist('selected_ids')
     note = request.POST.get('note', 'Refunded at mosque')
@@ -1782,8 +1791,8 @@ def admin_islamiyya_bulk_refund(request):
         reg.mark_refunded(by_user=request.user, note=note)
         count += 1
 
-    messages.success(request, f"↺ {count} registration(s) marked refunded.")
-    return redirect('academics:admin_islamiyya_registration_list')
+    report_count(request, count, f"↺ {count} registration(s) marked refunded.")
+    return _back_to_islamiyya_list(request)
 
 
 @login_required
@@ -1791,7 +1800,7 @@ def admin_islamiyya_bulk_refund(request):
 def admin_islamiyya_bulk_issue_certificate(request):
     if not request.user.has_perm('academics.change_islamiyyaregistration'):
         messages.error(request, "Permission denied.")
-        return redirect('academics:admin_islamiyya_registration_list')
+        return _back_to_islamiyya_list(request)
 
     ids = request.POST.getlist('selected_ids')
     count = 0
@@ -1800,8 +1809,8 @@ def admin_islamiyya_bulk_issue_certificate(request):
         reg.issue_certificate(by_user=request.user)
         count += 1
 
-    messages.success(request, f"🎓 {count} certificate(s) issued.")
-    return redirect('academics:admin_islamiyya_registration_list')
+    report_count(request, count, f"🎓 {count} certificate(s) issued.")
+    return _back_to_islamiyya_list(request)
 
 
 @login_required
@@ -1818,7 +1827,7 @@ def admin_islamiyya_send_whatsapp_link(request, pk):
         return redirect('academics:admin_islamiyya_registration_detail', pk=pk)
 
     try:
-        send_templated_email(
+        sent = send_templated_email(
             subject="Welcome to NAMETS Islamiyya — your WhatsApp link",
             recipients=[reg.email],
             template_name='emails/islamiyya_whatsapp_link.html',
@@ -1828,7 +1837,10 @@ def admin_islamiyya_send_whatsapp_link(request, pk):
                 'whatsapp_link': reg.whatsapp_link,
             },
         )
-        messages.success(request, f"✅ WhatsApp link sent to {reg.email}.")
+        if sent:
+            messages.success(request, f"✅ WhatsApp link sent to {reg.email}.")
+        else:
+            messages.error(request, f"The email to {reg.email} did not go out. The reason is in ICT, Email logs.")
     except Exception as e:
         messages.error(request, f"Failed to send: {e}")
 
@@ -2010,7 +2022,7 @@ def admin_resource_approve(request, pk):
 
     if resource.email and not resource.email_sent:
         try:
-            send_templated_email(
+            resource.email_sent = bool(send_templated_email(
                 subject="Your NAMETS resource has been approved",
                 recipients=[resource.email],
                 template_name='emails/resource_approved.html',
@@ -2019,8 +2031,7 @@ def admin_resource_approve(request, pk):
                     'title': resource.title,
                     'resources_url': public_url('/academics/resources/'),
                 },
-            )
-            resource.email_sent = True
+            ))
             resource.save(update_fields=['email_sent'])
         except Exception:
             pass
@@ -2215,32 +2226,35 @@ def admin_competition_upload(request):
             messages.error(request, "Please select a file.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                for row in rows[1:]:
-                    if not any(row):
-                        continue
-                    try:
-                        CompetitionResult.objects.create(
-                            event_name=str(row[0]).strip() if row[0] else '',
-                            category=str(row[1]).strip() if len(row) > 1 and row[1] else '',
-                            position=str(row[2]).strip() if len(row) > 2 and row[2] else 'participant',
-                            participant_name=str(row[3]).strip() if len(row) > 3 and row[3] else '',
-                            department=str(row[4]).strip() if len(row) > 4 and row[4] else '',
-                            points=float(row[5]) if len(row) > 5 and row[5] else None,
-                            year=str(row[6]).strip() if len(row) > 6 and row[6] else '',
-                            order=int(row[7]) if len(row) > 7 and row[7] else 0,
-                            is_active=True,
-                        )
-                        created += 1
-                    except Exception:
-                        continue
-                messages.success(request, f"✅ {created} result(s) imported.")
-                return redirect('academics:admin_competition_list')
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        try:
+                            with transaction.atomic():
+                                CompetitionResult.objects.create(
+                                    event_name=str(row[0]).strip() if row[0] else '',
+                                    category=str(row[1]).strip() if len(row) > 1 and row[1] else '',
+                                    position=str(row[2]).strip() if len(row) > 2 and row[2] else 'participant',
+                                    participant_name=str(row[3]).strip() if len(row) > 3 and row[3] else '',
+                                    department=str(row[4]).strip() if len(row) > 4 and row[4] else '',
+                                    points=float(row[5]) if len(row) > 5 and row[5] else None,
+                                    year=str(row[6]).strip() if len(row) > 6 and row[6] else '',
+                                    order=int(row[7]) if len(row) > 7 and row[7] else 0,
+                                    is_active=True,
+                                )
+                            created += 1
+                        except Exception:
+                            errors.append(f"Row {idx}: points and order must be numbers, and the other columns must follow the template. Skipped.")
+                    report_import(request, created, f"✅ {created} result(s) imported.", errors)
+                    return redirect('academics:admin_competition_list')
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/competition_upload.html')
 
@@ -2752,46 +2766,47 @@ def admin_course_import(request):
             messages.error(request, "Please select an Excel file.")
         else:
             try:
-                from django.utils.text import slugify
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = updated = 0
-                errors = []
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    if not name:
-                        errors.append(f"Row {idx}: name is required.")
-                        continue
-                    slug = str(row[1]).strip() if len(row) > 1 and row[1] else slugify(name)
-                    defaults = {
-                        'name': name,
-                        'description': str(row[2]).strip() if len(row) > 2 and row[2] else '',
-                        'course_type': str(row[3]).strip().lower() if len(row) > 3 and row[3] else 'tutorial',
-                        'is_active': (True if len(row) < 6 or not row[5]
-                                      else str(row[5]).strip().lower() == 'yes'),
-                    }
-                    obj, was_created = Course.objects.update_or_create(slug=slug, defaults=defaults)
-                    if was_created:
-                        created += 1
-                    else:
-                        updated += 1
-                    # Attach tutors by email
-                    if len(row) > 4 and row[4]:
-                        for email in [e.strip() for e in str(row[4]).split(',') if e.strip()]:
-                            t = Tutor.objects.filter(email__iexact=email).first()
-                            if t:
-                                obj.tutors.add(t)
+                with transaction.atomic():
+                    from django.utils.text import slugify
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = updated = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        if not name:
+                            errors.append(f"Row {idx}: name is required.")
+                            continue
+                        slug = str(row[1]).strip() if len(row) > 1 and row[1] else slugify(name)
+                        defaults = {
+                            'name': name,
+                            'description': str(row[2]).strip() if len(row) > 2 and row[2] else '',
+                            'course_type': str(row[3]).strip().lower() if len(row) > 3 and row[3] else 'tutorial',
+                            'is_active': (True if len(row) < 6 or not row[5]
+                                          else str(row[5]).strip().lower() == 'yes'),
+                        }
+                        obj, was_created = Course.objects.update_or_create(slug=slug, defaults=defaults)
+                        if was_created:
+                            created += 1
+                        else:
+                            updated += 1
+                        # Attach tutors by email
+                        if len(row) > 4 and row[4]:
+                            for email in [e.strip() for e in str(row[4]).split(',') if e.strip()]:
+                                t = Tutor.objects.filter(email__iexact=email).first()
+                                if t:
+                                    obj.tutors.add(t)
 
-                messages.success(request, f"✅ {created} created, {updated} updated.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_course_list')
+                    report_count(request, created + updated, f"✅ {created} created, {updated} updated.")
+                    if errors:
+                        for e in errors[:5]:
+                            messages.warning(request, e)
+                    return redirect('academics:admin_course_list')
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/course_import.html')
 
@@ -2846,39 +2861,37 @@ def admin_tutor_import(request):
             messages.error(request, "Please select an Excel file.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    if not name:
-                        errors.append(f"Row {idx}: name is required.")
-                        continue
-                    email = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    if email and Tutor.objects.filter(email__iexact=email).exists():
-                        errors.append(f"Row {idx}: '{email}' already exists. Skipped.")
-                        continue
-                    Tutor.objects.create(
-                        name=name,
-                        email=email,
-                        phone=str(row[2]).strip() if len(row) > 2 and row[2] else '',
-                        bio=str(row[3]).strip() if len(row) > 3 and row[3] else '',
-                        is_active=(True if len(row) < 5 or not row[4]
-                                   else str(row[4]).strip().lower() == 'yes'),
-                    )
-                    created += 1
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        if not name:
+                            errors.append(f"Row {idx}: name is required.")
+                            continue
+                        email = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        if email and Tutor.objects.filter(email__iexact=email).exists():
+                            errors.append(f"Row {idx}: '{email}' already exists. Skipped.")
+                            continue
+                        Tutor.objects.create(
+                            name=name,
+                            email=email,
+                            phone=str(row[2]).strip() if len(row) > 2 and row[2] else '',
+                            bio=str(row[3]).strip() if len(row) > 3 and row[3] else '',
+                            is_active=(True if len(row) < 5 or not row[4]
+                                       else str(row[4]).strip().lower() == 'yes'),
+                        )
+                        created += 1
 
-                messages.success(request, f"✅ {created} tutor(s) imported.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_tutor_list')
+                    report_import(request, created, f"✅ {created} tutor(s) imported.", errors)
+                    return redirect('academics:admin_tutor_list')
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/tutor_import.html')
 
@@ -2908,46 +2921,44 @@ def admin_result_import(request):
             messages.error(request, "Please select an Excel file.")
         else:
             try:
-                evaluation = Evaluation.objects.get(pk=eval_id)
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    if not name:
-                        errors.append(f"Row {idx}: student name required.")
-                        continue
-                    reg_no = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    try:
-                        marks = float(row[2]) if len(row) > 2 and row[2] is not None else 0
-                    except (ValueError, TypeError):
-                        errors.append(f"Row {idx}: invalid marks.")
-                        continue
-                    grade = str(row[3]).strip() if len(row) > 3 and row[3] else ''
-                    remarks = str(row[4]).strip() if len(row) > 4 and row[4] else ''
-                    Result.objects.create(
-                        evaluation=evaluation,
-                        student_name=name,
-                        registration_number=reg_no,
-                        marks_obtained=marks,
-                        grade=grade,
-                        remarks=remarks,
-                    )
-                    created += 1
+                with transaction.atomic():
+                    evaluation = Evaluation.objects.get(pk=eval_id)
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        if not name:
+                            errors.append(f"Row {idx}: student name required.")
+                            continue
+                        reg_no = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        try:
+                            marks = float(row[2]) if len(row) > 2 and row[2] is not None else 0
+                        except (ValueError, TypeError):
+                            errors.append(f"Row {idx}: invalid marks.")
+                            continue
+                        grade = str(row[3]).strip() if len(row) > 3 and row[3] else ''
+                        remarks = str(row[4]).strip() if len(row) > 4 and row[4] else ''
+                        Result.objects.create(
+                            evaluation=evaluation,
+                            student_name=name,
+                            registration_number=reg_no,
+                            marks_obtained=marks,
+                            grade=grade,
+                            remarks=remarks,
+                        )
+                        created += 1
 
-                messages.success(request, f"✅ {created} result(s) imported into '{evaluation.title}'.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_result_list')
+                    report_import(request, created, f"✅ {created} result(s) imported into '{evaluation.title}'.", errors)
+                    return redirect('academics:admin_result_list')
             except Evaluation.DoesNotExist:
                 messages.error(request, "Selected evaluation not found.")
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/result_import.html', {
         'evaluations': evaluations,
@@ -2971,64 +2982,62 @@ def admin_islamiyya_registration_import(request):
             messages.error(request, "Please select the target session.")
         else:
             try:
-                session = IslamiyyaSettings.objects.get(pk=session_id)
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                # Expected cols: Name, Email, Phone, Reg No, Dept, Gender, Level, Courses, Other, Payment Status, Amount, Method
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    email = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    if not name or not email:
-                        errors.append(f"Row {idx}: name and email required.")
-                        continue
-                    if IslamiyyaRegistration.objects.filter(email__iexact=email).exists():
-                        errors.append(f"Row {idx}: '{email}' already registered.")
-                        continue
-                    reg = IslamiyyaRegistration.objects.create(
-                        session_settings=session,
-                        name=name,
-                        email=email,
-                        phone=str(row[2]).strip() if len(row) > 2 and row[2] else '',
-                        registration_number=str(row[3]).strip() if len(row) > 3 and row[3] else '',
-                        department=str(row[4]).strip() if len(row) > 4 and row[4] else '',
-                        gender=(str(row[5]).strip() if len(row) > 5 and row[5] else None),
-                        level=(str(row[6]).strip().lower() if len(row) > 6 and row[6] else 'beginner'),
-                        other_course=str(row[8]).strip() if len(row) > 8 and row[8] else '',
-                    )
-                    # Courses
-                    if len(row) > 7 and row[7]:
-                        for cname in [c.strip() for c in str(row[7]).split(',') if c.strip()]:
-                            c, _ = IslamiyyaCourse.objects.get_or_create(name=cname)
-                            reg.courses.add(c)
+                with transaction.atomic():
+                    session = IslamiyyaSettings.objects.get(pk=session_id)
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    # Expected cols: Name, Email, Phone, Reg No, Dept, Gender, Level, Courses, Other, Payment Status, Amount, Method
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        email = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        if not name or not email:
+                            errors.append(f"Row {idx}: name and email required.")
+                            continue
+                        if IslamiyyaRegistration.objects.filter(email__iexact=email).exists():
+                            errors.append(f"Row {idx}: '{email}' already registered.")
+                            continue
+                        reg = IslamiyyaRegistration.objects.create(
+                            session_settings=session,
+                            name=name,
+                            email=email,
+                            phone=str(row[2]).strip() if len(row) > 2 and row[2] else '',
+                            registration_number=str(row[3]).strip() if len(row) > 3 and row[3] else '',
+                            department=str(row[4]).strip() if len(row) > 4 and row[4] else '',
+                            gender=(str(row[5]).strip() if len(row) > 5 and row[5] else None),
+                            level=(str(row[6]).strip().lower() if len(row) > 6 and row[6] else 'beginner'),
+                            other_course=str(row[8]).strip() if len(row) > 8 and row[8] else '',
+                        )
+                        # Courses
+                        if len(row) > 7 and row[7]:
+                            for cname in [c.strip() for c in str(row[7]).split(',') if c.strip()]:
+                                c, _ = IslamiyyaCourse.objects.get_or_create(name=cname)
+                                reg.courses.add(c)
 
-                    # Payment
-                    ps = str(row[9]).strip().lower() if len(row) > 9 and row[9] else 'pending'
-                    if ps == 'paid':
-                        try:
-                            amount = float(row[10]) if len(row) > 10 and row[10] else 0
-                        except (ValueError, TypeError):
-                            amount = 0
-                        method = str(row[11]).strip().lower() if len(row) > 11 and row[11] else 'manual'
-                        _complete_islamiyya_payment(reg, amount, method, reference='IMPORT')
-                    elif ps == 'waived':
-                        reg.mark_waived(by_user=request.user, note='Imported as waived')
+                        # Payment
+                        ps = str(row[9]).strip().lower() if len(row) > 9 and row[9] else 'pending'
+                        if ps == 'paid':
+                            try:
+                                amount = float(row[10]) if len(row) > 10 and row[10] else 0
+                            except (ValueError, TypeError):
+                                amount = 0
+                            method = str(row[11]).strip().lower() if len(row) > 11 and row[11] else 'manual'
+                            _complete_islamiyya_payment(reg, amount, method, reference='IMPORT')
+                        elif ps == 'waived':
+                            reg.mark_waived(by_user=request.user, note='Imported as waived')
 
-                    created += 1
+                        created += 1
 
-                messages.success(request, f"✅ {created} registration(s) imported.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_islamiyya_registration_list')
+                    report_import(request, created, f"✅ {created} registration(s) imported.", errors)
+                    return redirect('academics:admin_islamiyya_registration_list')
             except IslamiyyaSettings.DoesNotExist:
                 messages.error(request, "Session not found.")
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/islamiyya_registration_import.html', {
         'sessions': IslamiyyaSettings.objects.all().order_by('-academic_session'),
@@ -3207,36 +3216,34 @@ def admin_attendance_session_import(request, pk):
             messages.error(request, "Please select an Excel file.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                # Expected: Name, Role, Present
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    name = str(row[0]).strip() if row[0] else ''
-                    if not name:
-                        errors.append(f"Row {idx}: name is required.")
-                        continue
-                    role = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    present = True if len(row) < 3 or not row[2] else str(row[2]).strip().lower() in ('yes', 'true', '1', 'present')
-                    AttendanceRecord.objects.create(
-                        session=session,
-                        manual_name=name,
-                        manual_role=role,
-                        present=present,
-                    )
-                    created += 1
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    # Expected: Name, Role, Present
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        name = str(row[0]).strip() if row[0] else ''
+                        if not name:
+                            errors.append(f"Row {idx}: name is required.")
+                            continue
+                        role = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        present = True if len(row) < 3 or not row[2] else str(row[2]).strip().lower() in ('yes', 'true', '1', 'present')
+                        AttendanceRecord.objects.create(
+                            session=session,
+                            manual_name=name,
+                            manual_role=role,
+                            present=present,
+                        )
+                        created += 1
 
-                messages.success(request, f"✅ {created} attendee(s) imported.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_attendance_edit', pk=session.pk)
+                    report_import(request, created, f"✅ {created} attendee(s) imported.", errors)
+                    return redirect('academics:admin_attendance_edit', pk=session.pk)
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/attendance_import.html', {
         'session': session,
@@ -3256,39 +3263,37 @@ def admin_attendance_import(request):
             messages.error(request, "Please select an Excel file.")
         else:
             try:
-                wb = openpyxl.load_workbook(excel_file)
-                ws = wb.active
-                rows = list(ws.iter_rows(values_only=True))
-                created = 0
-                errors = []
-                for idx, row in enumerate(rows[1:], start=2):
-                    if not any(row):
-                        continue
-                    session_title = str(row[0]).strip() if row[0] else ''
-                    name = str(row[1]).strip() if len(row) > 1 and row[1] else ''
-                    role = str(row[2]).strip() if len(row) > 2 and row[2] else ''
-                    present = True if len(row) < 4 or not row[3] else str(row[3]).strip().lower() in ('yes', 'true', '1')
-                    if not session_title or not name:
-                        errors.append(f"Row {idx}: session title and name required.")
-                        continue
-                    session = AttendanceSession.objects.filter(title__iexact=session_title).first()
-                    if not session:
-                        errors.append(f"Row {idx}: session '{session_title}' not found.")
-                        continue
-                    AttendanceRecord.objects.create(
-                        session=session,
-                        manual_name=name,
-                        manual_role=role,
-                        present=present,
-                    )
-                    created += 1
-                messages.success(request, f"✅ {created} attendance record(s) imported.")
-                if errors:
-                    for e in errors[:5]:
-                        messages.warning(request, e)
-                return redirect('academics:admin_attendance_list')
+                with transaction.atomic():
+                    wb = openpyxl.load_workbook(excel_file)
+                    ws = wb.active
+                    rows = list(ws.iter_rows(values_only=True))
+                    created = 0
+                    errors = []
+                    for idx, row in enumerate(rows[1:], start=2):
+                        if not any(row):
+                            continue
+                        session_title = str(row[0]).strip() if row[0] else ''
+                        name = str(row[1]).strip() if len(row) > 1 and row[1] else ''
+                        role = str(row[2]).strip() if len(row) > 2 and row[2] else ''
+                        present = True if len(row) < 4 or not row[3] else str(row[3]).strip().lower() in ('yes', 'true', '1')
+                        if not session_title or not name:
+                            errors.append(f"Row {idx}: session title and name required.")
+                            continue
+                        session = AttendanceSession.objects.filter(title__iexact=session_title).first()
+                        if not session:
+                            errors.append(f"Row {idx}: session '{session_title}' not found.")
+                            continue
+                        AttendanceRecord.objects.create(
+                            session=session,
+                            manual_name=name,
+                            manual_role=role,
+                            present=present,
+                        )
+                        created += 1
+                    report_import(request, created, f"✅ {created} attendance record(s) imported.", errors)
+                    return redirect('academics:admin_attendance_list')
             except Exception as e:
-                messages.error(request, f"Error reading file: {e}")
+                import_failed(request, e)
 
     return render(request, 'academics/admin/attendance_import.html', {
         'global_import': True,
@@ -3836,6 +3841,7 @@ def library_category_manage(request):
 import json
 from django.views.decorators.http import require_POST
 from django.http import JsonResponse
+from core.cache_signals import delete_many, import_failed, report_count, report_import
 from .models import CBTViolation, CBTCourse
 
 

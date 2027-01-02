@@ -76,8 +76,30 @@
   }
 
   /* ---------- Network ---------- */
+  var WAIT_MS = 30000;
+
+  function send(url, options) {
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = ctl ? window.setTimeout(function () { ctl.abort(); }, WAIT_MS) : 0;
+    if (ctl) options.signal = ctl.signal;
+    options.credentials = 'same-origin';
+    return fetch(url, options).then(function (res) {
+      return res.text().then(function (text) {
+        window.clearTimeout(timer);
+        return { res: res, text: text };
+      });
+    }, function (err) { window.clearTimeout(timer); throw err; });
+  }
+
+  /* An error with `unsure` means no clear answer came back: the change may well
+     have been saved, so the caller looks before it says anything. */
+  function unsure(message) { var e = new Error(message); e.unsure = true; return e; }
+
   function post(url, fields) {
+    var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
+    if (m) csrf = decodeURIComponent(m[1]);
     var body = new FormData();
+    body.append('format', 'json');
     Object.keys(fields || {}).forEach(function (key) {
       var value = fields[key];
       if (Array.isArray(value)) {
@@ -86,24 +108,52 @@
         body.append(key, value);
       }
     });
-    return fetch(url, {
+    return send(url, {
       method: 'POST',
       body: body,
-      credentials: 'same-origin',
       headers: {
         'X-CSRFToken': csrf,
         'X-Requested-With': 'XMLHttpRequest',
         'Accept': 'application/json'
       }
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        if (!res.ok || !data.ok) {
-          throw new Error(data.error || 'Something went wrong. Please try again.');
-        }
-        return data;
+    }).catch(function () {
+      throw unsure('The connection dropped. Check your network, then try again.');
+    }).then(function (got) {
+      var data = null;
+      try { data = JSON.parse(got.text); } catch (e) { /* a page, not an answer */ }
+      if (data && typeof data === 'object') {
+        if (got.res.ok && data.ok) return data;
+        throw new Error(data.error || data.detail || 'That was not saved. Please try again.');
+      }
+      if (got.res.redirected && /login|namets-exco/.test(got.res.url)) {
+        throw new Error('You have been signed out. Sign in again, then repeat this.');
+      }
+      if (got.res.status === 403) throw new Error('This page has been open too long. Refresh it, then try again.');
+      throw unsure('The server did not confirm this. Please try again.');
+    });
+  }
+
+  /* What the server holds now for these ids: true/false for active, null if gone. */
+  function readState(ids) {
+    return Promise.all(ids.map(function (id) {
+      return send(window.location.pathname + '?state=' + encodeURIComponent(id), {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }, cache: 'no-store'
+      }).then(function (got) {
+        var data = JSON.parse(got.text);
+        if (!data.ok) throw new Error('unknown');
+        return data.exists ? !!data.is_active : null;
       });
-    }, function () {
-      throw new Error('Network error — check your connection and try again.');
+    }));
+  }
+
+  /* Run a change; if the answer was lost, accept it only when the server shows it happened. */
+  function change(request, ids, happened, result) {
+    return request.catch(function (err) {
+      if (!err.unsure) throw err;
+      return readState(ids).then(function (states) {
+        if (states.every(happened)) return result;
+        throw err;
+      }, function () { throw err; });
     });
   }
 
@@ -359,7 +409,8 @@
       confirmLabel: 'Delete',
       busyLabel: 'Deleting…',
       onConfirm: function () {
-        return post(url, {}).then(function (data) {
+        return change(post(url, {}), [card.getAttribute('data-id')], function (now) { return now === null; },
+          { message: 'Deleted.' }).then(function (data) {
           closePopover(true);
           removeCard(card, { toAnchor: anchor });
           toast(data.message || 'Deleted.');
@@ -379,11 +430,12 @@
       confirmLabel: 'Delete ' + count,
       busyLabel: 'Deleting…',
       onConfirm: function () {
-        return post(window.location.pathname + window.location.search, {
+        var ids = picked.map(function (c) { return c.value; });
+        return change(post(window.location.pathname + window.location.search, {
           action: 'bulk',
           bulk_action: 'delete',
-          ids: picked.map(function (c) { return c.value; })
-        }).then(function (data) {
+          ids: ids
+        }), ids, function (now) { return now === null; }, { message: 'Deleted.' }).then(function (data) {
           closePopover(true);
           var targets = picked.map(function (c) { return c.closest('[data-xl-card]'); }).filter(Boolean);
           targets.forEach(function (card) { removeCard(card, {}); });
@@ -401,11 +453,13 @@
     var original = bulkApply.innerHTML;
     bulkApply.disabled = true;
     bulkApply.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
-    post(window.location.pathname + window.location.search, {
+    var chosen = picked.map(function (c) { return c.value; });
+    var on = action === 'activate';
+    change(post(window.location.pathname + window.location.search, {
       action: 'bulk',
       bulk_action: action,
-      ids: picked.map(function (c) { return c.value; })
-    }).then(function (data) {
+      ids: chosen
+    }), chosen, function (now) { return now === on; }, { ids: chosen, is_active: on, message: 'Updated.' }).then(function (data) {
       bulkApply.innerHTML = original;
       var ids = (data.ids || []).map(String);
       var shouldLeave = activeFilter && ((activeFilter === 'active') !== !!data.is_active);
@@ -442,25 +496,37 @@
     if (!toggle) return;
     var card = toggle.closest('[data-xl-card]');
     if (!card) return;
+    setActive(card, toggle);
+  });
+
+  /* The switch moves at once. Flicking it again while the first change is on
+     its way is fine: the last position is the one that is saved. */
+  function setActive(card, toggle) {
     var desired = toggle.checked;
-    toggle.disabled = true;
-    post(window.location.pathname + window.location.search, {
-      action: 'toggle',
-      id: card.getAttribute('data-id'),
-      is_active: desired ? 'true' : 'false'
+    applyCardActive(card, desired);
+    if (card.xlBusy) return;
+    card.xlBusy = true;
+    card.classList.add('is-saving');
+    var id = card.getAttribute('data-id');
+    change(post(window.location.pathname + window.location.search, {
+      action: 'toggle', id: id, is_active: desired ? 'true' : 'false'
+    }), [id], function (now) { return now === desired; }, {
+      is_active: desired, message: desired ? 'Now active.' : 'Now hidden.'
     }).then(function (data) {
-      toggle.disabled = false;
+      done();
+      if (toggle.checked !== desired) { setActive(card, toggle); return; }
       applyCardActive(card, !!data.is_active);
       toast(data.message || 'Updated.');
       if (activeFilter && ((activeFilter === 'active') !== !!data.is_active)) {
         removeCard(card, { toAnchor: toggle });
       }
     }).catch(function (err) {
-      toggle.disabled = false;
-      toggle.checked = !desired;
+      done();
+      applyCardActive(card, !desired);
       toast(err.message, true);
     });
-  });
+    function done() { card.xlBusy = false; card.classList.remove('is-saving'); }
+  }
 
   if (bulkForm) {
     bulkForm.addEventListener('submit', function (ev) {

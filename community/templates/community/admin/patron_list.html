@@ -305,7 +305,7 @@
             <option value="activate">✅ Activate</option>
             <option value="deactivate">⛔ Deactivate</option>
         </select>
-        <button type="submit" class="btn-sm btn-sm-primary" onclick="return confirm('Apply bulk action to selected patrons?');">Apply</button>
+        <button type="submit" class="btn-sm btn-sm-primary" data-confirm="Apply bulk action to selected patrons?">Apply</button>
         <span style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;">
             <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
         </span>
@@ -338,7 +338,7 @@
                         <a href="{% url 'community:admin_patron_edit' patron.pk %}" class="btn-sm btn-sm-gold" onclick="event.stopPropagation();">
                             <i class="fas fa-edit"></i>
                         </a>
-                        <a href="{% url 'community:admin_patron_delete' patron.pk %}" class="btn-sm btn-sm-danger" onclick="event.stopPropagation();">
+                        <a href="{% url 'community:admin_patron_delete' patron.pk %}" class="btn-sm btn-sm-danger">
                             <i class="fas fa-trash"></i>
                         </a>
                     </div>

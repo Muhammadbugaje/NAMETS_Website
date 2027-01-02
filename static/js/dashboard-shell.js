@@ -10,10 +10,13 @@
     const cOk      = document.getElementById('nametsConfirmOk');
     const cCancel  = document.getElementById('nametsConfirmCancel');
     let confirmResolve = null;
+    let confirmFrom = null;
 
     function closeConfirm(result) {
       cModal.classList.remove('active');
       cModal.setAttribute('aria-hidden', 'true');
+      if (confirmFrom && confirmFrom.isConnected) confirmFrom.focus({ preventScroll: true });
+      confirmFrom = null;
       if (confirmResolve) { confirmResolve(result); confirmResolve = null; }
     }
     cOk.addEventListener('click', function() { closeConfirm(true); });
@@ -25,7 +28,12 @@
     document.addEventListener('keydown', function(e) {
       if (!cModal.classList.contains('active')) return;
       if (e.key === 'Escape') closeConfirm(false);
-      if (e.key === 'Enter')  closeConfirm(true);
+      // Enter presses the button that is focused; only answer for it when none is.
+      if (e.key === 'Enter' && !cModal.contains(document.activeElement)) { e.preventDefault(); closeConfirm(true); }
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        (document.activeElement === cOk ? cCancel : cOk).focus();
+      }
     });
 
     // ============================================================
@@ -71,7 +79,9 @@
     window.NAMETS.confirm = function(opts) {
       opts = opts || {};
       return new Promise(function(resolve) {
+        if (confirmResolve) confirmResolve(false);
         confirmResolve = resolve;
+        confirmFrom = document.activeElement;
         const isDanger = !!opts.danger;
         cIcon.className = 'namets-modal-icon ' + (isDanger ? 'error' : 'question');
         cIcon.textContent = isDanger ? '!' : '?';
@@ -82,6 +92,7 @@
         cOk.className = 'namets-btn ' + (isDanger ? 'namets-btn-danger' : 'namets-btn-primary');
         cModal.classList.add('active');
         cModal.setAttribute('aria-hidden', 'false');
+        setTimeout(function() { (isDanger ? cCancel : cOk).focus({ preventScroll: true }); }, 30);
       });
     };
 

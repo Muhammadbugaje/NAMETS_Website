@@ -18,10 +18,14 @@ Delivery policy:
 
 import logging
 import re
+import sys
+import threading
 import requests
 from django.conf import settings
+from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.core.mail import send_mail as django_send_mail, get_connection
+from django.db import connection as db_connection, transaction
 from django.utils import timezone
 
 # Import models for logging
@@ -71,16 +75,16 @@ def get_logo_url():
     if not primary_url:
         return fallback_url
 
-    # Check if the primary URL is valid (optional but recommended)
+    # Look once an hour, not before every single email.
+    known = cache.get('email:logo-url')
+    if known:
+        return known
     try:
-        response = requests.head(primary_url, timeout=3)
-        if response.status_code == 200:
-            return primary_url
+        found = primary_url if requests.head(primary_url, timeout=3).status_code == 200 else fallback_url
     except Exception:
-        # If the primary URL fails, use the fallback
-        return fallback_url
-
-    return fallback_url
+        found = fallback_url
+    cache.set('email:logo-url', found, 3600)
+    return found
 
 
 def render_email_template(template_name, context):
@@ -162,11 +166,15 @@ def _send_via_brevo(subject, recipients, html_message, text_message, category):
 
     payload = {
         'sender': {'name': sender_name, 'email': sender_email},
-        'to': [{'email': email} for email in recipients],
         'subject': subject,
         'htmlContent': html_message,
         'textContent': text_message or html_message,
     }
+    if len(recipients) == 1:
+        payload['to'] = [{'email': recipients[0]}]
+    else:
+        # One copy each: a shared "to" line shows everyone's address to everyone.
+        payload['messageVersions'] = [{'to': [{'email': email}]} for email in recipients]
 
     response = requests.post(
         'https://api.brevo.com/v3/smtp/email',
@@ -201,14 +209,21 @@ def _send_via_gmail(subject, recipients, html_message, text_message, category):
         use_tls=True,
     )
     sender_name, _ = _parse_from_address()
-    return django_send_mail(
-        subject,
-        text_message or html_message,
-        f'{sender_name} <{username}>',
-        recipients,
-        html_message=html_message,
-        connection=connection
-    ) > 0
+    sent = 0
+    connection.open()
+    try:
+        for email in recipients:  # one each, so nobody sees the others
+            sent += django_send_mail(
+                subject,
+                text_message or html_message,
+                f'{sender_name} <{username}>',
+                [email],
+                html_message=html_message,
+                connection=connection
+            )
+    finally:
+        connection.close()
+    return sent > 0
 
 
 def _provider_skip_reason(provider):
@@ -235,7 +250,7 @@ def _provider_skip_reason(provider):
 
 
 # ===== Fallback email sender (the new main function) =====
-def send_email_with_fallback(subject, message, recipient_list, html_message=None, category='general'):
+def send_email_with_fallback(subject, message, recipient_list, html_message=None, category='general', keep_body=False):
     """
     Send email via Brevo first, with Gmail as a configured fallback.
     Returns True if at least one recipient received the email.
@@ -278,9 +293,9 @@ def send_email_with_fallback(subject, message, recipient_list, html_message=None
 
             # Success — update counter and log
             if provider == 'brevo':
-                counter.brevo_count += 1
+                counter.brevo_count += len(recipient_list)
             else:
-                counter.gmail_count += 1
+                counter.gmail_count += len(recipient_list)
             counter.save()
 
             for email in recipient_list:
@@ -322,8 +337,39 @@ def send_email_with_fallback(subject, message, recipient_list, html_message=None
             provider='failed',
             status='failed',
             error_message=final_error,
+            body=(html_message or message or '') if keep_body else '',
         )
     return False
+
+
+def _is_private(subject, context, category):
+    """Emails with a password or a one-time link are never kept in the log."""
+    words = f"{subject} {category} {' '.join((context or {}).keys())}".lower()
+    return any(w in words for w in ('password', 'credential', 'reset', 'token', 'verif', 'confirm', 'unsubscribe'))
+
+
+def send_later(**kwargs):
+    """Send after the page has answered.
+
+    A post to hundreds of subscribers takes longer than a page should, and a
+    page that gives up waiting reports a failure although everything was saved.
+    The outcome of each email is in the email logs.
+    """
+    def work():
+        try:
+            send_templated_email(**kwargs)
+        except Exception:
+            logger.exception('Email failed: %s', kwargs.get('subject'))
+        finally:
+            db_connection.close()
+
+    def start():
+        if 'test' in sys.argv:
+            send_templated_email(**kwargs)
+        else:
+            threading.Thread(target=work, daemon=False).start()
+
+    transaction.on_commit(start)
 
 
 # ===== send_mail now uses fallback =====
@@ -361,6 +407,7 @@ def send_mail(subject, recipients, html_message=None, text_message=None,
         recipient_list=recipients,
         html_message=html_message,
         category=category,
+        keep_body=not _is_private(subject, context, category),
     )
 
 

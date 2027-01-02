@@ -226,7 +226,7 @@
             <option value="approve">✅ Approve for Public</option>
             <option value="unapprove">⛔ Unapprove</option>
         </select>
-        <button type="submit" class="btn-sm" onclick="return confirm('Apply bulk action to selected questions?');">Apply</button>
+        <button type="submit" class="btn-sm" data-confirm="Apply bulk action to selected questions?">Apply</button>
         <span style="font-size:0.8rem; color:var(--text-muted); margin-left:auto;">
             <a href="#" onclick="toggleSelectAll(); return false;">Select All</a> / <a href="#" onclick="deselectAll(); return false;">Deselect All</a>
         </span>
@@ -262,14 +262,14 @@
                     <td>{{ question.submitted_at|date:"M d, Y" }}</td>
                     <td>
                         <div style="display:flex; gap:0.3rem; flex-wrap:wrap;">
-                            <a href="{% url 'community:admin_question_toggle' question.pk %}" class="btn-sm btn-sm-{% if question.is_public %}warning{% else %}success{% endif %}" onclick="return confirm('{% if question.is_public %}Unapprove{% else %}Approve{% endif %} this question?');">
+                            <a data-post href="{% url 'community:admin_question_toggle' question.pk %}" class="btn-sm btn-sm-{% if question.is_public %}warning{% else %}success{% endif %}" data-confirm="{% if question.is_public %}Unapprove{% else %}Approve{% endif %} this question?">
                                 <i class="fas {% if question.is_public %}fa-times{% else %}fa-check{% endif %}"></i>
                                 {% if question.is_public %}Unapprove{% else %}Approve{% endif %}
                             </a>
                             <a href="{% url 'community:admin_question_answer' question.pk %}" class="btn-sm btn-sm-gold" title="Answer/View">
                                 <i class="fas fa-reply"></i>
                             </a>
-                            <a href="{% url 'community:admin_question_delete' question.pk %}" class="btn-sm btn-sm-danger" onclick="return confirm('Delete this question?');" title="Delete">
+                            <a href="{% url 'community:admin_question_delete' question.pk %}" class="btn-sm btn-sm-danger" title="Delete">
                                 <i class="fas fa-trash"></i>
                             </a>
                         </div>

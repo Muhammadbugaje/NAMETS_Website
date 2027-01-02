@@ -14,6 +14,7 @@ import PageLoading from './components/PageSkeleton'
 import AdminGate from './components/AdminGate'
 import NotFound from './pages/NotFound'
 import { page, startLinkPreloading } from './lib/pages'
+import { phone } from './native/phone'
 
 /* Every page is its own download, so opening one never waits for the rest.
    The pattern lets a link start that download on hover or touch. */
@@ -171,12 +172,12 @@ export default function App() {
   const { pathname } = useLocation()
   useEffect(() => {
     // Offline recitation cache + in-page prayer/reminder notifications.
-    registerOfflineWorker()
+    if (!phone) registerOfflineWorker()
     initBrowserNotifications()
     return startLinkPreloading()
   }, [])
   if (pathname.replace(/\/$/, '') === '/loader-preview') return <LoaderPreview />
-  return (
+  const whole = (
     <AuthProvider>
     <ErrorBoundary>
     <AuthModalProvider>
@@ -315,4 +316,5 @@ export default function App() {
     </ErrorBoundary>
     </AuthProvider>
   )
+  return phone ? <phone.PhoneRouter>{whole}</phone.PhoneRouter> : whole
 }
