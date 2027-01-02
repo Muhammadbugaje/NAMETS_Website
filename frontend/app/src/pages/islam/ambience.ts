@@ -418,6 +418,37 @@ class AmbienceEngine {
     const gain=ctx.createGain();gain.gain.setValueAtTime(.0001,start);gain.gain.linearRampToValueAtTime(.55,start+.035);gain.gain.exponentialRampToValueAtTime(.0001,start+duration);src.connect(filter);filter.connect(gain);gain.connect(this.master);src.start(start,0,duration);src.stop(start+duration);src.onended=()=>{src.disconnect();filter.disconnect();gain.disconnect()}
   }
 
+  /** One sound from something in a story: made here out of noise and a few tones, like all the rest. */
+  playSound(name: 'hiss' | 'strike' | 'knock' | 'rumble' | 'trumpet' | 'splash' | 'wave' | 'stamp', power = 1): void {
+    if (this.muted || this.ambientOnly || this.ducked) return
+    const ctx = this.ensure(); if (!this.master) return
+    const t = ctx.currentTime + .01, out = ctx.createGain(); out.gain.value = Math.min(1.4, power) * .5; out.connect(this.master)
+    let end = t
+    /** Noise through a filter that moves from one pitch to another. */
+    const rush = (kind: 'white' | 'brown', type: BiquadFilterType, f0: number, f1: number, q: number, rise: number, hold: number, fall: number, loud: number, at = 0) => {
+      const src = ctx.createBufferSource(), fil = ctx.createBiquadFilter(), g = ctx.createGain(), a = t + at, z = a + rise + hold + fall
+      src.buffer = this.noise(kind); src.loop = true; fil.type = type; fil.Q.value = q; fil.frequency.setValueAtTime(f0, a); fil.frequency.exponentialRampToValueAtTime(f1, z)
+      g.gain.setValueAtTime(.0001, a); g.gain.linearRampToValueAtTime(loud, a + rise); g.gain.setValueAtTime(loud, a + rise + hold); g.gain.exponentialRampToValueAtTime(.0001, z)
+      src.connect(fil); fil.connect(g); g.connect(out); src.start(a); src.stop(z + .02); end = Math.max(end, z)
+    }
+    const tone = (type: OscillatorType, steps: [number, number][], loud: number, dur: number, through?: number, shiver = 0) => {
+      const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; steps.forEach(([at, f], i) => (i ? o.frequency.exponentialRampToValueAtTime(f, t + at) : o.frequency.setValueAtTime(f, t)))
+      g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(.05, dur * .2)); g.gain.setValueAtTime(loud, t + dur * .6); g.gain.exponentialRampToValueAtTime(.0001, t + dur)
+      if (shiver) { const l = ctx.createOscillator(), d = ctx.createGain(); l.frequency.value = 31; d.gain.value = shiver; l.connect(d); d.connect(o.frequency); l.start(t); l.stop(t + dur) }
+      if (through) { const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = through; f.Q.value = 1.4; o.connect(f); f.connect(g) } else o.connect(g)
+      g.connect(out); o.start(t); o.stop(t + dur + .02); end = Math.max(end, t + dur)
+    }
+    if (name === 'hiss') rush('white', 'bandpass', 5200, 3600, .8, .12, .5, .7, .55)
+    else if (name === 'strike') { rush('white', 'bandpass', 3000, 700, 1, .01, .02, .2, .8); tone('sine', [[0, 130], [.2, 46]], .9, .26) }
+    else if (name === 'knock') for (const [f, v] of [[210, .7], [470, .35], [760, .18]]) tone('sine', [[0, f], [.14, f * .9]], v, .16)
+    else if (name === 'rumble') rush('brown', 'lowpass', 90, 240, .7, .9, 1, 1.6, 1.2)
+    else if (name === 'trumpet') { const k = .92 + Math.random() * .16; for (const [d, v, f] of [[1, .3, 900], [1.012, .24, 1700], [2.01, .12, 2600]]) tone('sawtooth', [[0, 260 * k * d], [.18, 560 * k * d], [.7, 640 * k * d], [1.25, 380 * k * d]], v, 1.3, f, 34); rush('white', 'bandpass', 1500, 2400, 1.2, .05, .6, .5, .2) }
+    else if (name === 'splash') { rush('white', 'lowpass', 5200, 500, .5, .015, .08, 1.3, .7); rush('white', 'bandpass', 2600, 1300, 3, .3, .2, 1, .14, .25) }
+    else if (name === 'wave') { rush('brown', 'lowpass', 180, 900, .5, 1.1, .3, 1.8, 1.1); rush('white', 'lowpass', 900, 3000, .5, 1.1, .2, 1.6, .28) }
+    else if (name === 'stamp') tone('sine', [[0, 74], [.22, 34]], 1, .28)
+    setTimeout(() => out.disconnect(), (end - ctx.currentTime + .3) * 1000)
+  }
+
   setMuted(m: boolean): void {
     this.muted = m
     this.persist()

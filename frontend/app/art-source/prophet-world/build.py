@@ -20,10 +20,12 @@ sys.path.insert(0, str(HERE))
 import bpy  # noqa: E402
 import kit  # noqa: E402
 import models  # noqa: E402
+import palace  # noqa: E402
 import places  # noqa: E402
 
 importlib.reload(kit)
 importlib.reload(models)
+importlib.reload(palace)
 importlib.reload(places)
 APP = HERE.parents[1]
 OUT = APP / 'public/world'

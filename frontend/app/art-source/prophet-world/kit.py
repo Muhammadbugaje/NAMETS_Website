@@ -161,6 +161,8 @@ class Scene:
             return PLASTER
         return PLAIN
 
+    frugal = False      # set where there is so much that each piece must be simple
+
     def face(self, pts, color, jitter=.045):
         verts, faces = self.parts.setdefault(self.group, ([], []))
         made = self.stuff(color)
@@ -186,7 +188,7 @@ class Scene:
 
     def tube(self, n, r0, r1, h, color, x=0, y=0, z=0, cap=True, top=None, turn=0):
         """Cylinder, cone or frustum."""
-        if max(r0, r1) * self.m.to_scale().x > .12 and 5 <= n < 12 and abs(turn) < 1e-6:
+        if not self.frugal and max(r0, r1) * self.m.to_scale().x > .12 and 5 <= n < 12 and abs(turn) < 1e-6:
             n = 12 if max(r0, r1) * self.m.to_scale().x < 1.5 else 18
         was, self.grain = self.grain, Vector((0, 0, 1))
         ring = [(math.cos(TAU * i / n + turn), math.sin(TAU * i / n + turn)) for i in range(n)]
@@ -206,7 +208,7 @@ class Scene:
     def path(self, pts, r, color, n=5, r1=None):
         """A round bar along points: rope, branch, trunk, staff."""
         pts = [Vector(p) for p in pts]
-        if n > 3 and r * self.m.to_scale().x > .07:
+        if not self.frugal and n > 3 and r * self.m.to_scale().x > .07:
             n = max(n, 8)
         was, self.grain = self.grain, (pts[-1] - pts[0])
         rings = []
@@ -226,7 +228,7 @@ class Scene:
     def blob(self, r, color, x=0, y=0, z=0, sub=1, rough=.2, sx=1, sy=1, sz=1, shade=None, cut=None):
         """A lump: boulder, crown of leaves, cloud, body."""
         size = r * self.m.to_scale().x * max(sx, sy, sz)
-        sub = sub + 1 if size > .3 and sub < 3 else sub
+        sub = sub + 1 if size > .3 and sub < 3 and not self.frugal else sub
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=max(1, sub), radius=1)
         was, self.soft = self.soft, True
@@ -691,7 +693,7 @@ class Scene:
             r, a = math.sqrt(1 - z * z), i * 2.399963
             dirs.append(Vector((math.cos(a) * r, math.sin(a) * r, z)))
         out = {}
-        alone = lambda n: n.startswith(('herd-', 'serpent-', 'actor-'))     # models the scene sets down itself; they are built on the same spot
+        alone = lambda n: n.startswith(('herd-', 'snake-', 'actor-'))     # models the scene sets down itself; they are built on the same spot
         names = [n for n in self.parts if n not in ('water', 'glow', 'flame') and not any(k in n for k in ('#water', '#glow', '#flame'))]
         verts, polys = [], []
         for n in names:

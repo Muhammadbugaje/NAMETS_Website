@@ -6,7 +6,8 @@ Q = Qur'an, H = hadith, T = tradition. Never add a person, prophet or angel.
 import math
 
 from kit import *  # noqa: F403
-from models import courses, elephant, great_ark, great_fish, laden_ship, pillar, serpent, small_ark
+from models import courses, elephant, great_ark, great_fish, laden_ship, pillar, serpents, small_ark, soldier
+from palace import palace_on_water
 
 PLACES = []
 
@@ -547,7 +548,7 @@ def nuh_yard(S):
 @place('nuh', 'flood', 'Waves like mountains', 'It sailed with them through waves like mountains, in the name of Allah, until the earth was told to swallow its water and the ship came to rest on Judi.', "Qur'an 11:41-44", 'The Great Flood', 'storm', 'rain', (-17, -31, 7), (0, 0, 4.4), 'rain')
 def nuh_flood(S):
     def h(x, y):
-        return -12 + sum(k * math.exp(-((x - a) ** 2 + (y - b) ** 2) / s) * (1 + n2(x, y, .18, 4) * .5) for a, b, k, s in ((30, 40, 24, 120), (-38, 48, 29, 190), (4, 68, 27, 260))) + n2(x, y, .2) * .9
+        return -12 + sum(k * math.exp(-((x - a) ** 2 + (y - b) ** 2) / s) * (1 + n2(x, y, .18, 4) * .5) for a, b, k, s in ((34, 62, 21, 340), (-44, 66, 19, 420))) + n2(x, y, .2) * .9
     S.ground(h, soil(rgb(0x4d5a55), rgb(0x3b4645), steep=ROCK2))
     S.water(0, rgb(0x2f626c), rgb(0x10282f), foam=False, seg=132, rings=64)
     S.part('float-ark', (0, 0, 0))
@@ -968,7 +969,13 @@ def musa_tur(S):
 
 @place('musa', 'court', 'The staff and the ropes', 'They threw down their ropes and their staffs, and by their magic these seemed to move. Then he threw down his, and it swallowed all that they had faked. The ones who knew the craft best were the first to fall in prostration.', "Qur'an 7:115-120, 20:66-70, 26:44-46", 'The Court of the Magicians', 'day', 'motes', (-1.5, -12.5, 5.6), (0, 3.4, 1.7), 'courtyard')
 def musa_court(S):
-    S.ground(lambda x, y: land(.5, 24, 5, .06, 59)(x, y), lambda x, y, z, up: mix(LIME2, SAND, .5) if (int(math.floor(x / 1.6)) + int(math.floor(y / 1.6))) % 2 and abs(x) < 13 and -12 < y < 13 else mix(LIME, SAND, .3), reach=80, rings=36, seg=80)
+    S.ground(lambda x, y: land(.5, 24, 5, .06, 59)(x, y) - .35 * (1 - smooth(13, 16, max(abs(x), abs(y)))), sand, reach=80, rings=36, seg=80)
+    S.mat = STONE       # a floor of cut slabs, pale and dark by turns
+    for i in range(-8, 8):
+        for j in range(-10, 7):
+            x, y = i * 1.7 + .85, j * 1.7 + .85
+            S.box(1.67, 1.67, .5, mix(LIME, SAND, .2 + S.rand.random() * .2) if (i + j) % 2 else mix(rgb(0x9c7f62), LIME2, S.rand.random() * .35), x, y, -.5)
+    S.mat = None
     for k in range(5):
         for sx in (-1, 1):
             pillar(S, sx * 7.4, -4 + k * 4, 0, 9.6, .78, LIME, TEAL if k % 2 else CLOTH)
@@ -977,11 +984,26 @@ def musa_court(S):
             for sx in (-1, 1):
                 S.box(1.9, 5.9, 1, LIME, sx * 7.4, -2 + k * 4, 10.3); S.box(2.2, 6, .3, mix(GOLD, LIME, .3), sx * 7.4, -2 + k * 4, 11.3)
     S.steps(7, 5, LIME, 0, 11.5, 0, .35, .6); S.box(7, 4, 1.75, LIME, 0, 15)
-    S.box(1.8, 1.6, .5, GOLD, 0, 14.6, 1.75); S.box(1.8, .3, 2.6, GOLD, 0, 15.3, 1.9); S.box(1.5, 1.3, .16, CLOTH, 0, 14.5, 2.25)
-    S.box(22, 1, 12, LIME2, 0, 18); [S.box(.5, .3, 11, mix(LIME, SAND, .4), -8 + k * 2, 17.4, .2) for k in range(9) if abs(-8 + k * 2) > 4.6]; S.box(9, .1, 5, INDIGO, 0, 17.4, 2.6); S.tube(16, 1.2, 1.2, .1, GOLD, 0, 17.3, 5) if False else None
+    # The throne of Pharaoh, and the empty pride behind it: gold, lapis, and hangings from the beams.
+    S.box(2.6, 2.1, .3, rgb(0x2a3f7a), 0, 14.6, 1.75); S.box(1.9, 1.5, .7, GOLD, 0, 14.6, 2.05); S.box(1.6, 1.3, .16, CLOTH, 0, 14.5, 2.75)
+    for q in (-1, 1):
+        S.box(.24, 1.5, .62, GOLD, q * .92, 14.5, 2.7); S.blob(.2, GOLD, q * .92, 13.74, 3.32, 2, 0); S.path([(q * .92, 13.76, 2.05), (q * .92, 13.76, 3.2)], .1, rgb(0x2a3f7a), 8)
+    for k in range(9):
+        a = (k - 4) * .23; S.push(0, 15.35, 2.7, 0); S.path([(math.sin(a) * .3, 0, .2), (math.sin(a) * 1.3, .05, math.cos(a) * 2.9)], .17, GOLD if k % 2 == 0 else rgb(0x2a3f7a), 8, .24); S.__exit__()
+    S.box(22, 1, 12, LIME2, 0, 18); [S.box(.5, .3, 11, mix(LIME, SAND, .4), -8 + k * 2, 17.4, .2) for k in range(9) if abs(-8 + k * 2) > 4.6]; None
+    S.mat, S.soft = WEAVE, True
+    for i in range(54):     # one great hanging, in deep folds
+        f = lambda k, z: (-4.5 + k / 6, 17.15 - .16 * math.sin(k * 1.9) - .1 * math.sin(k * .7), z)
+        for z0, z1 in ((1.9, 4.5), (4.5, 7), (7, 9.6)):
+            S.face([f(i, z0), f(i + 1, z0), f(i + 1, z1), f(i, z1)], mix(INDIGO, rgb(0x101a3c), .5 + .5 * math.sin(i * 1.9 + 1.2)), 0)
+    S.mat, S.soft = METAL, False
+    S.box(9.6, .2, .26, GOLD, 0, 17, 9.6); S.box(9, .1, .3, GOLD, 0, 16.98, 2.0)
+    for i in range(18):
+        S.blob(.11, GOLD, -4.25 + i * .5, 16.95, 1.86, 1, 0)
+    S.mat = None
     for x in (-9.5, 9.5):
         S.box(5, 5, 12, LIME, x, 19, 0, .8); S.box(4.4, 4.4, .5, TEAL, x, 19, 12)
-    serpent(S)     # its body, the ropes and the staffs are alive: see acts.ts
+    serpents(S)     # their bodies, the ropes and the staff are alive: see snakes.ts
     for x in (-3.6, 3.6):
         S.push(x, 10.4, 0); S.tube(8, .5, .3, 1.1, GOLD); S.tube(8, .3, .6, .4, GOLD, z=1.1); S.__exit__()
         was, S.group = S.group, 'flame'; S.at['flame'] = (0, 0, 0)
@@ -1201,42 +1223,13 @@ def sulayman_wind(S):
     S.group = 'land'; stones(S, 20); S.scatter(12, S.palm, 13, 26, lambda x, y: y < 12, False)
 
 
-@place('sulayman', 'palace', 'A floor like water', 'She thought it was a pool, and gathered up her skirts. It was a palace paved with glass, and there she said: I submit, with Sulayman, to Allah.', "Qur'an 27:44", 'A Floor Like Water', 'dusk', 'motes', (-5, -20, 8.5), (0, 5, 5), 'courtyard')
+@place('sulayman', 'palace', 'A floor like water', 'She thought it was a pool, and gathered up her skirts. It was a palace paved with glass, and there she said: I submit, with Sulayman, to Allah.', "Qur'an 27:44", 'A Floor Like Water', 'dusk', 'motes', (-1.6, -19, 3.4), (0, 4, 6.4), 'water')
 def sulayman(S):
-    S.ground(lambda x, y: -1.2 if abs(x) < 6.4 and -11 < y < 10.6 else land(.3, 16, 6, .06, 79)(x, y), lambda x, y, z, up: rgb(0x2b7280) if abs(x) < 6.6 and -11 < y < 10.6 else mix(LIME, SAND, .35), reach=80, rings=40, seg=96)
-    S.scatter(18, lambda x, y: (S.push(x, y, S.rand.uniform(-.85, -.45), S.rand.uniform(0, 6)), S.face([(-.4, 0, 0), (.1, .16, .02), (.45, 0, 0), (.1, -.16, .02)][::-1], S.rand.choice([rgb(0xf08a4b), WHITE, GOLD])), S.face([(-.36, 0, 0), (-.62, -.17, 0), (-.62, .17, 0)], rgb(0xf08a4b)), S.__exit__()), .5, 9, lambda x, y: abs(x) < 5.4, False)
-    S.part('glass', (0, 0, 0))
-    for i in range(8):
-        for j in range(13):
-            S.box(1.52, 1.52, .04, rgb(0x9fd8dc), -5.6 + i * 1.6, -9.6 + j * 1.6, -.04)
+    palace_on_water(S)
+    S.frugal = False
     S.group = 'land'
-    for k in range(6):
-        for sx in (-1, 1):
-            S.column(sx * 7.4, -8 + k * 3.6, 0, 5.4, .42, LIME, GOLD)
-            if k < 5:
-                S.push(sx * 7.4, -6.2 + k * 3.6, 0, math.pi / 2); S.arch(2.7, 6.8, .5, LIME, z=0, thick=.4) if False else S.box(3.6, .8, .5, LIME, z=5.3); S.__exit__()
-    S.steps(7, 5, WHITE, 0, 10.6, 0, .3, .5)
-    palace(S, 0, 26, 1.25)
-    for x, y, k in ((-24, 20, .62), (24, 20, .62), (-32, 36, .9), (32, 36, .9), (0, 52, 1.3)):
-        palace(S, x, y, k, -x * .01)
-    # The wall around the city, with a gate behind you.
-    for a, b in zip(range(0, 24), range(1, 25)):
-        t0, t1 = TAU * a / 24 - math.pi / 2, TAU * b / 24 - math.pi / 2
-        if a in (0, 23) or 7 < a < 16:
-            continue
-        x0, y0, x1, y1 = math.cos(t0) * 30, 4 + math.sin(t0) * 30, math.cos(t1) * 30, 4 + math.sin(t1) * 30
-        S.wall(x0, y0, x1, y1, 4.6, mix(LIME, SAND, .3), 1)
-        with S.on(x0, y0):
-            S.tube(10, 1.3, 1.15, 6.4, LIME); S.dome(1.3, GOLD, z=6.4, n=10, m=4, tall=1.2)
-    for q in (-1, 1):
-        S.box(1.5, 20, .35, LIME, q * 11.4, 0); S.box(1, 19.4, .37, rgb(0x2b7280), q * 11.4, 0)
-        for k in range(13):
-            S.pool(q * 11.4, -8.8 + k * 1.45, .4, .5, rgb(0x6fd0cb), 6)
-        for k in range(6):
-            S.lantern(q * 6.7, -7.4 + k * 3.3, 3.7, 1.1, GOLD, .9); S.tree(q * 14.5, -8 + k * 3.8, 1, LEAF, LEAF2, fruit=S.rand.choice([GOLD, rgb(0xe2572f)]))
-    S.scatter(90, lambda x, y: S.flower(x, y, S.rand.choice([GOLD, WHITE, rgb(0xe05d6f)])), 12.6, 26, lambda x, y: y < 12, False)
-    S.scatter(10, S.palm, 17, 27, lambda x, y: y < 10, False)
-    flock(S, 'orbit-birds', (0, 20, 20), 18, 11, WHITE, 1.3); flock(S, 'orbit-hoopoes', (0, 4, 8), 4, 4, rgb(0xd98a4f), .8)
+    flock(S, 'orbit-birds', (0, 30, 34), 26, 20, WHITE, 1.5); flock(S, 'orbit-hoopoes', (0, 6, 11), 3, 6, rgb(0xd98a4f), .45)
+    S.group = 'land'
 
 
 # ------------------------------------------------------------------- Ilyas, Alyasa, Yunus
@@ -1424,20 +1417,22 @@ def makkah(S, seed, floor=7):
     S.ground(h, soil(rgb(0xc7a67b), rgb(0x9c7d5b), steep=rgb(0x5f4f48)), rings=36)
 
 
-@place('muhammad', 'elephants', 'The Year of the Elephant', 'Before he was born, an army came from Yemen with elephants to pull down the House. It never reached it. Birds came in flocks, throwing stones of baked clay, and left the army like eaten straw. The Kaaba stood untouched.', "Qur'an 105:1-5", "The Orphan's House", 'day', 'dust', (-9, -30, 8), (1, 2, 3.4), 'desert')
+@place('muhammad', 'elephants', 'The Year of the Elephant', 'Before he was born, an army came from Yemen with elephants to pull down the House. It never reached it. Birds came in flocks, throwing stones of baked clay, and left the army like eaten straw. The Kaaba stood untouched.', "Qur'an 105:1-5", "The Orphan's House", 'day', 'dust', (-8, -25, 5), (0, 2, 2.6), 'desert')
 def muhammad_elephants(S):
+    # An open plain: long low swells of sand, and nothing between the army and the House.
     def h(x, y):
         r = math.hypot(x, y)
-        return land(.5, 17, 3, .06, 211)(x, y) + 19 * smooth(27, 52, r) * (.5 + n2(x, y, .07, 21)) * smooth(-26, 4, y + max(0, x) * .6)
-    S.ground(h, soil(rgb(0xcfa977), rgb(0xa98459), steep=rgb(0x66544a)), rings=46)
+        return n2(x, y, .05, 211) * .5 * smooth(14, 30, r) + n2(x, y, .3, 7) * .05 + abs(((x * .05 + y * .035 + n2(x, y, .03, 3) * 2) % 1) * 2 - 1) * 1.1 * smooth(38, 70, r)
+    S.ground(h, soil(rgb(0xd6b07c), rgb(0xb58d5c), steep=None), rings=46)
     S.kaaba(17, 7, 1.5, False, 4.4)
     for k in range(13):
         a = -.2 + k * .2; S.house(20 + math.cos(a) * (10 + k % 3 * 2.4), 9 + math.sin(a) * (9 + k % 3 * 2), a, S.rand.uniform(2.6, 3.4), 2.6, S.rand.uniform(2, 3.3), mix(MUD, ROCK, S.rand.random() * .4), False)
     S.scatter(7, S.palm, 15, 27, lambda x, y: x > 9); S.well(12, -1.4, 1)
-    stones(S, 24, r0=13, r1=34); S.scatter(50, lambda x, y: S.tuft(x, y, S.rand.uniform(.6, 1.1), rgb(0xa9a25c)), 8, 30, None, False)
+    S.scatter(50, lambda x, y: S.tuft(x, y, S.rand.uniform(.6, 1.1), rgb(0xa9a25c)), 8, 30, None, False)
     S.part('herd-lead'); S.push(); elephant(S, rgb(0x8a8077), rgb(0x8e2f2a)); S.__exit__()
     S.part('herd-a'); S.push(); elephant(S, rgb(0x756b63), rgb(0x2c4f63)); S.__exit__()
-    S.part('herd-b'); S.push(); elephant(S, rgb(0x6c625c), None, False); S.__exit__()
+    S.part('herd-b'); S.push(); elephant(S, rgb(0x6c625c), rgb(0x7a5a20)); S.__exit__()
+    S.part('herd-man'); S.push(); soldier(S, WHITE, 'spear'); S.__exit__()
     S.part('herd-bird'); S.push()
     from models import loft, oval
     ink = rgb(0x1f2024)
@@ -1611,18 +1606,19 @@ def around(S, p):
     if wet:
         return
     hot = p['weather'] in ('dust', 'sand', 'embers', 'spray', '') or p['sound'] in ('desert', 'fire')
+    near = 15 if key == 'musa-court' else 5      # nothing grows through the floor of a court
     S.scatter(16, lambda x, y: S.rock(x, y, S.rand.uniform(.4, 2)), 20, 52, low, False)
     if hot:
         S.scatter(12, lambda x, y: S.palm(x, y, S.rand.uniform(.8, 1.2)), 21, 44, behind, False)
         S.scatter(5, lambda x, y: S.tent(x, y, S.rand.uniform(0, 6), .9, S.rand.choice([LIME2, rgb(0x6d4a38), WHITE]), S.rand.choice([CLOTH, TEAL, GOLD])), 23, 42, behind, False)
         S.scatter(3, lambda x, y: S.camel(x, y, S.rand.uniform(0, 6), 1, kneel=True), 21, 40, behind, False)
         S.scatter(4, lambda x, y: S.walker('camel', x, y, 1, None, S.rand.uniform(0, 6), 1, S.rand.uniform(2.5, 5), 0, 'stroll'), 15, 34, flat, False)
-        S.scatter(60, lambda x, y: S.tuft(x, y, S.rand.uniform(.7, 1.3), rgb(0xa9a25c)), 5, 30, low, False)
+        S.scatter(60, lambda x, y: S.tuft(x, y, S.rand.uniform(.7, 1.3), rgb(0xa9a25c)), near, 30, low, False)
         S.scatter(1, lambda x, y: S.well(x, y, 1), 22, 30, behind, False)
     else:
         S.scatter(34, lambda x, y: S.rand.choice([S.tree, S.olive, S.cypress])(x, y, S.rand.uniform(.8, 1.5)), 20, 50, behind, False)
-        S.scatter(90, lambda x, y: S.tuft(x, y, S.rand.uniform(.8, 1.6)), 5, 32, low, False)
-        S.scatter(70, lambda x, y: S.flower(x, y, S.rand.choice([rgb(0xe05d6f), GOLD, WHITE, rgb(0x8d6fc9)])), 4, 24, low, False)
+        S.scatter(90, lambda x, y: S.tuft(x, y, S.rand.uniform(.8, 1.6)), near, 32, low, False)
+        S.scatter(70, lambda x, y: S.flower(x, y, S.rand.choice([rgb(0xe05d6f), GOLD, WHITE, rgb(0x8d6fc9)])), near, 24, low, False)
         S.scatter(5, lambda x, y: S.house(x, y, S.rand.uniform(0, 6), lit=sky in ('night', 'dusk')), 25, 42, behind, False)
         S.scatter(8, lambda x, y: S.walker('sheep', x, y, 1, WHITE if S.rand.random() < .8 else rgb(0x5a463a), S.rand.uniform(0, 6), 1, S.rand.uniform(1.5, 3.5), 0, 'stroll'), 12, 32, flat, False)
 
@@ -1633,7 +1629,7 @@ RAYS = {
     'lut-town': (0, -1), 'shuayb-market': (0, 1.6), 'ibrahim-stars': (0, 1), 'ibrahim-fire': (0, 2), 'ibrahim-house': (-3.4, -1.6), 'ismail-zamzam': (-2.6, 1),
     'ishaq-tent': (3.4, -1), 'yaqub-shirt': (-2.4, -.6), 'yusuf-well': (0, 1), 'yusuf-prison': (0, 1.6), 'yusuf-granary': (0, -1.4), 'ayyub-spring': (-1.8, .6),
     'dhul-kifl-lamp': (0, 1), 'musa-nile': (-9, -7), 'musa-madyan': (-2.4, -.4), 'musa-tur': (-2, -1.4), 'musa-court': (-3, -2), 'musa-sea': (-3, -11.4), 'musa-springs': (-3, -1.6),
-    'harun-camp': (0, 0), 'dawud-forge': (-2, 0), 'sulayman-ants': (-7, 12), 'sulayman-throne': (-4.6, -2), 'sulayman-wind': (-1, 6), 'sulayman-palace': (0, 11.4), 'ilyas-rain': (-1, 0),
+    'harun-camp': (0, 0), 'dawud-forge': (-2, 0), 'sulayman-ants': (-7, 12), 'sulayman-throne': (-4.6, -2), 'sulayman-wind': (-1, 6), 'sulayman-palace': (0, 7.6, .05), 'ilyas-rain': (-1, 0),
     'alyasa-palms': (-3.4, 0), 'yunus-ship': (2, 2, 2.4), 'yunus-depths': (1.5, 5, 5.2), 'yunus-gourd': (-.4, .2), 'zakariyya-mihrab': (0, 2.4), 'yahya-river': (-2.4, -.4), 'isa-palm': (.6, .2),
     'isa-table': (0, 2.6), 'muhammad-makkah': (3.6, -1.4), 'muhammad-hira': (.6, 2.2), 'muhammad-aqsa': (0, 6.6), 'muhammad-thawr': (.2, 2.4), 'muhammad-madinah': (-.6, 3.2), 'muhammad-badr': (-6.2, 1.4), 'muhammad-arafat': (0, 6),
 }

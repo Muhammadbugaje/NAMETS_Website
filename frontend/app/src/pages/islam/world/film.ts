@@ -3,12 +3,13 @@
  * things glow, sunlight falls in shafts past whatever stands before it, and the
  * whole is graded once (ACES) on its way to the screen.
  */
-import { HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type Camera, type Color, type PerspectiveCamera, type WebGLRenderer } from 'three'
+import { HalfFloatType, LinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, Vector2, Vector3, WebGLRenderTarget, type Camera, type Color, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three'
+import { LENS_GLSL, type Lens } from './lens'
 
 const VERT = 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }'
 const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>) => new ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, blending: NoBlending })
 
-export function makeFilm(renderer: WebGLRenderer) {
+export function makeFilm(renderer: WebGLRenderer, lens: Lens['uniforms'], noise: { value: Texture }) {
   const target = (depth: boolean, samples: number) => new WebGLRenderTarget(4, 4, { type: HalfFloatType, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: depth, samples })
   const main = target(true, 4), steps = [0, 1, 2, 3].map(() => target(false, 0)), ups = [0, 1, 2].map(() => target(false, 0)), rays = target(false, 0)
   const texel = () => ({ value: new Vector2() })
@@ -21,17 +22,18 @@ export function makeFilm(renderer: WebGLRenderer) {
   const shafts = pass(`varying vec2 v; uniform sampler2D t; uniform vec2 sun; void main(){ vec2 d = (sun - v) / 26.; float s = 0., w = 1., n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453); vec2 p = v + d * n;
     for (int i = 0; i < 24; i++) { vec2 e = step(vec2(0.), p) * step(p, vec2(1.)); s += texture2D(t, p).a * w * e.x * e.y * smoothstep(.55, 0., distance(p, sun)); w *= .955; p += d; } gl_FragColor = vec4(vec3(s / 15.), 1.); }`, { t: { value: null }, sun: { value: new Vector2() } })
   const last = pass(`varying vec2 v; uniform sampler2D t, glow, ray; uniform vec3 tint; uniform float power, time, shade, shake; uniform vec2 px;
-    void main(){ vec2 q = v - .5; vec3 c = texture2D(t, v).rgb;
+    ${LENS_GLSL}
+    void main(){ vec2 q = v - .5; float wide = px.y / px.x; vec2 a = clamp(v + bendBy(v, wide, time), .001, .999); vec3 c = texture2D(t, a).rgb;
       // A quick move of the camera smears the edges of the frame.
-      if (shake > .002) { vec3 s = c; for (int i = 1; i < 5; i++) s += texture2D(t, v - q * shake * float(i) * .25).rgb; c = s / 5.; }
-      c += texture2D(glow, v).rgb * .16; c += texture2D(ray, v).rgb * tint * power;
+      if (shake > .002) { vec3 s = c; for (int i = 1; i < 5; i++) s += texture2D(t, a - q * shake * float(i) * .25).rgb; c = s / 5.; }
+      c += texture2D(glow, a).rgb * .16; c += texture2D(ray, v).rgb * tint * power; c = settle(c, v, wide, time);
       c *= 1. - dot(q, q) * shade;
       float l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, 1.1); c = mix(c * vec3(.965, 1., 1.05), c * vec3(1.045, 1., .95), smoothstep(.04, .8, l));
       gl_FragColor = vec4(max(c, 0.), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
-      gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .014;
-    }`, { t: { value: null }, glow: { value: null }, ray: { value: null }, tint: { value: null }, power: { value: 0 }, time: { value: 0 }, shade: { value: .55 }, shake: { value: 0 }, px: texel() })
+      gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy + fract(time) * 10., vec2(12.9898, 78.233))) * 43758.5453) - .5) * .014;
+    }`, { t: { value: null }, glow: { value: null }, ray: { value: null }, tint: { value: null }, power: { value: 0 }, time: { value: 0 }, shade: { value: .55 }, shake: { value: 0 }, px: texel(), ...lens, noise })
   last.toneMapped = true
   const plane = new PlaneGeometry(2, 2), quad = new Mesh(plane, pick), stage = new Scene(), flat = new OrthographicCamera(-1, 1, 1, -1, 0, 1), at = new Vector3()
   quad.frustumCulled = false; stage.add(quad)
@@ -56,7 +58,7 @@ export function makeFilm(renderer: WebGLRenderer) {
       const ahead = at.z < 1 ? Math.max(0, 1 - Math.max(Math.abs(at.x), Math.abs(at.y)) / 2.2) : 0, power = shaftPower * ahead
       if (power > .01) { shafts.uniforms.t.value = steps[0].texture; (shafts.uniforms.sun.value as Vector2).set(at.x * .5 + .5, at.y * .5 + .5); run(shafts, rays) }
       const u = last.uniforms
-      u.t.value = main.texture; u.glow.value = ups[0].texture; u.ray.value = rays.texture; u.tint.value = tint; u.power.value = power > .01 ? power : 0; u.time.value = time % 10; u.shake.value = shake
+      u.t.value = main.texture; u.glow.value = ups[0].texture; u.ray.value = rays.texture; u.tint.value = tint; u.power.value = power > .01 ? power : 0; u.time.value = time % 600; (u.px.value as Vector2).set(1 / w, 1 / h); u.shake.value = shake
       run(last, null)
     },
     dispose() { [main, rays, ...steps, ...ups].forEach((t) => t.dispose()); [pick, down, up, shafts, last].forEach((m) => m.dispose()); plane.dispose() },

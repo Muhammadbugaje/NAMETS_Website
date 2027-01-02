@@ -87,6 +87,7 @@ export default function Stage({ onClose, initialSlug }: { onClose: () => void; i
         world.current = createWorld(canvas.current, {
           names: ORDER.map((p) => ({ en: p.name_en, ar: p.name_ar })),
           onThunder: () => ambience.playThunder(0),
+          onSound: (name, power) => ambience.playSound(name, power),
           onLantern: (i) => visit(ORDER[i].slug),
           onHover: (i, x, y) => setHover(i < 0 ? null : { i, x, y }),
           onLost: () => setFlat(true),

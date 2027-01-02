@@ -286,105 +286,254 @@ def great_fish(S):
 
 
 # ------------------------------------------------------------------- elephants
+# What moves by itself is told apart by the fourth channel of its colour; engine.ts reads it.
+LEG, EAR, RIDER, TRUNK = .25, .5, .75, 1.0
+TRUNK_AT, TRUNK_TOP, TRUNK_LONG = 2.66, 2.5, 2.3
+
+
 def elephant(S, c=rgb(0x7d736b), dressed=CLOTH, tower=True, rest=False):
-    """Facing +x, a little over three metres at the shoulder. The engine walks its legs."""
-    dk, pink = mix(c, DARK, .25), mix(c, rgb(0xc59a88), .4)
-    was, S.mat = S.mat, HIDE
-    body = along([(-1.72, 2.25, .2, .25, .3), (-1.6, 2.3, .62, .62, .62), (-1.2, 2.36, .86, .86, .84), (-.5, 2.36, .97, .92, .93), (.3, 2.38, .96, .92, .92), (.95, 2.45, .84, .86, .84), (1.35, 2.52, .66, .74, .7), (1.7, 2.6, .5, .55, .5)], 3)
-    loft(S, [oval(x, 0, z, w, u, d, 26) for x, z, w, u, d in body], lambda i, k: mix(c, dk, .3 * smooth(.2, -1, math.sin(TAU * k / 26))))
-    head = along([(1.35, 2.8, .48, .5, .5), (1.65, 2.86, .58, .62, .56), (2.0, 2.84, .56, .6, .58), (2.3, 2.7, .44, .46, .52), (2.52, 2.5, .3, .3, .36)], 3)
-    loft(S, [oval(x, 0, z, w, u, d, 22) for x, z, w, u, d in head], c)
+    """An African war elephant facing +x, a little over three metres at the shoulder. Its trunk hangs straight here; the engine bends it."""
+    dk, pink, dust = mix(c, DARK, .32), mix(c, rgb(0xc59a88), .45), mix(c, rgb(0xb08d63), .4)
+    was, S.mat, n = S.mat, HIDE, 34
+    # High at the shoulder, hollow in the back, high again at the hips, with a deep belly.
+    body = along([(-1.9, 2.1, .14, .2, .3), (-1.8, 2.2, .5, .56, .7), (-1.45, 2.28, .84, .9, .92), (-.95, 2.3, .98, .94, .98), (-.3, 2.28, 1.06, .8, 1.06), (.35, 2.32, 1.04, .84, 1.04), (.95, 2.42, .94, .98, .96), (1.35, 2.54, .74, .86, .8), (1.75, 2.62, .56, .62, .56)], 4)
+
+    def flank(i, k):
+        s, x = math.sin(TAU * k / n), body[min(i, len(body) - 1)][0]
+        return mix(mix(c, dk, .5 * smooth(.1, -.95, s)), dust, .55 * smooth(.3, .95, s) + .25 * max(0, n2(x * 3, k * .7, 1, 2)))
+    loft(S, [oval(x, 0, z, w * (1 + .02 * math.sin(x * 9)), u, d, n) for x, z, w, u, d in body], flank)
+    head = along([(1.35, 2.86, .5, .56, .5), (1.68, 2.98, .64, .66, .6), (2.02, 2.96, .66, .58, .66), (2.34, 2.78, .54, .46, .62), (2.6, 2.56, .38, .34, .46), (2.78, 2.42, .2, .2, .26)], 4)
+    loft(S, [oval(x, 0, z, w, u, d, 28) for x, z, w, u, d in head], lambda i, k: mix(c, dust, .4 * smooth(.2, .9, math.sin(TAU * k / 28))))
+    low = along([(1.8, 2.4, .36, .2, .26), (2.2, 2.2, .3, .2, .2), (2.5, 2.1, .16, .16, .12), (2.66, 2.1, .05, .06, .05)], 3)     # the lower jaw
+    loft(S, [oval(x, 0, z, w, u, d, 16) for x, z, w, u, d in low], mix(c, pink, .35))
     for q in (1, -1):
-        S.blob(.26, c, 1.72, q * .2, 3.32, 1, .03, sz=.8)          # the two domes of the brow
-        S.blob(.045, rgb(0x140d08), 2.14, q * .52, 2.82, 1, 0); S.blob(.09, dk, 2.13, q * .48, 2.84, 1, 0)
-        # Ears like hanging leaves.
-        rim = [(1.62, .5, 3.28), (1.42, .86, 3.42), (1.18, 1.16, 3.2), (1.1, 1.22, 2.8), (1.2, 1.06, 2.36), (1.4, .82, 2.08), (1.62, .56, 2.3)]
-        mid = (1.58, .6, 2.8)
+        S.mat = HIDE
+        S.blob(.2, c, 1.98, q * .5, 3.16, 2, .03, sx=1.2, sz=.6)          # the ridge over the eye
+        S.blob(.12, dk, 2.3, q * .5, 2.86, 2, 0, sy=.5)
+        S.mat = 16; S.blob(.055, rgb(0x2a1608), 2.34, q * .545, 2.87, 1, 0); S.mat = HIDE
+        S.blob(.2, mix(c, pink, .3), 2.5, q * .3, 2.3, 2, .02, sx=1.1)    # where the tusk comes out
+        # Ears shaped like the land they come from, folded over along the top.
+        S.sway = EAR
+        rim = along([(1.72, .58, 3.36), (1.5, .98, 3.62), (1.2, 1.42, 3.5), (1.02, 1.66, 3.1), (1.06, 1.6, 2.66), (1.22, 1.34, 2.3), (1.4, 1.02, 1.98), (1.56, .8, 2.02), (1.66, .6, 2.4)], 4)
+        hinge = lambda t: (1.74 - .04 * t, .56, 3.3 - .86 * t)
         S.soft = True
-        edge = along(rim, 3)
-        for a, b in zip(edge, edge[1:]):
-            for r0, r1 in ((0, .5), (.5, 1)):
-                p = lambda e, t: (mid[0] + (e[0] - mid[0]) * t + .07 * math.sin(t * 3.1), q * (mid[1] + (e[1] - mid[1]) * t), mid[2] + (e[2] - mid[2]) * t)
-                f = [p(a, r0), p(b, r0), p(b, r1), p(a, r1)] if r0 else [mid[:1] + (q * mid[1], mid[2]), p(b, r1), p(a, r1)]
-                S.face(f[::q], mix(c, pink, r1 * .7), 0); S.face([(v[0] - .03, v[1], v[2]) for v in f][::-q], c, 0)
-        S.soft = False
-        S.path(along([(2.3, q * .26, 2.34), (2.62, q * .32, 2.02), (3.0, q * .33, 1.9), (3.3, q * .28, 2.06)], 4), .075, rgb(0xf1e6cc), 8, .02)
-        for px, lean in ((.98, .03), (-.98, -.04)):
-            S.soft = True
-            leg = along([(px, 2.1, .44), (px + lean, 1.6, .37), (px, .9, .29), (px, .3, .27), (px, .06, .32), (px, 0, .31)], 3)
-            rings = [[(x + math.cos(TAU * k / 14) * r, q * .5 + math.sin(TAU * k / 14) * r, z) for k in range(14)] for x, z, r in leg]
-            loft(S, [r[::-1] for r in rings], lambda i, k: mix(c, dk, .25))
-            for k in range(4):
-                a = -.75 + k * .5
-                S.blob(.06, rgb(0xcdbfa8), px + math.cos(a) * .31, q * .5 + math.sin(a) * .31, .07, 0, 0)
-    trunk = along([(2.44, 2.46, .27), (2.68, 2.0, .22), (2.78, 1.45, .17), (2.78, .95, .135), (2.86, .55, .11), (3.06, .34, .085), (3.24, .42, .07)], 5)
-    S.path([(x, 0, z) for x, z, r in trunk][:1] + [(x, 0, z) for x, z, r in trunk[1:]], .001, c, 4)
-    rings = []
-    for i, (x, z, r) in enumerate(trunk):
-        a, b = trunk[max(i - 1, 0)], trunk[min(i + 1, len(trunk) - 1)]
-        d = math.atan2(b[1] - a[1], b[0] - a[0]); r = r * (1 + .05 * (i % 2))
-        rings.append([(x - math.sin(d) * math.sin(TAU * k / 12) * r, math.cos(TAU * k / 12) * r, z + math.cos(d) * math.sin(TAU * k / 12) * r) for k in range(12)])
-    loft(S, rings, c)
-    S.path([(-1.68, 0, 2.5), (-1.95, 0, 2.0), (-1.96, 0, 1.3)], .045, c, 5, .025); S.blob(.07, DARK, -1.96, 0, 1.22, 0, .3, sz=1.8)
+        for i in range(len(rim) - 1):
+            for j in range(6):
+                def p(e, r):
+                    o, h = rim[e], hinge(e / (len(rim) - 1))
+                    wave = .07 * math.sin(r * 5 + e * .55) * r
+                    return (h[0] + (o[0] - h[0]) * r + wave, q * (h[1] + (o[1] - h[1]) * r), h[2] + (o[2] - h[2]) * r)
+                f = [p(i, j / 6), p(i + 1, j / 6), p(i + 1, (j + 1) / 6), p(i, (j + 1) / 6)]
+                S.face(f[::q], mix(c, pink, .15 + .5 * j / 6), .02); S.face([(v[0] - .035, v[1], v[2]) for v in f][::-q], mix(c, dk, .2), .02)
+        S.soft, S.sway = False, 0
+        S.mat = 16
+        S.path(along([(2.5, q * .3, 2.28), (2.84, q * .4, 1.92), (3.28, q * .42, 1.74), (3.72, q * .34, 1.86), (3.98, q * .24, 2.12)], 5), .1, rgb(0xeadfc2), 12, .022)
+        if dressed:
+            S.mat = METAL
+            for x, z in ((2.98, 1.85), (3.5, 1.77)):
+                S.push(x, q * .41, z, 0, 1, 0, math.pi / 2); S.tube(12, .11, .11, .09, GOLD, 0, 0, -.045); S.__exit__()
+        S.mat, S.sway, S.soft = HIDE, LEG, True
+        for px, lean, thick in ((1.02, .02, 1.0), (-1.16, -.1, 1.06)):
+            leg = along([(px, 2.35, .36), (px, 2.05, .5), (px + lean * .6, 1.6, .41), (px + lean, 1.15, .31), (px + lean * .5, .8, .29), (px, .4, .27), (px, .12, .33), (px, .02, .35), (px, 0, .33)], 4)
+            rings = [[(x + math.cos(TAU * k / 20) * r * thick * 1.08, q * .55 + math.sin(TAU * k / 20) * r * thick * .94, z) for k in range(20)] for x, z, r in leg]
+            loft(S, [r[::-1] for r in rings], lambda i, k: mix(mix(c, dk, .22), dust, .5 * smooth(30, 20, 32 - i) if i > 20 else 0))
+            for k in range(5):
+                a = -.9 + k * .45
+                S.blob(.07, rgb(0xcbb99c), px + math.cos(a) * .33, q * .55 + math.sin(a) * .31, .07, 1, 0, sz=.9)
+        S.sway = 0
+    S.sway = TRUNK
+    rings, count = [], 54
+    for i in range(count + 1):
+        t = i / count
+        r = (.3 * (1 - t) ** 1.25 + .078 + .03 * max(0, t - .93) * 14) * (1 + .035 * math.sin(i * 2.6))      # ringed with folds all the way down
+        rings.append([(TRUNK_AT + math.sin(TAU * k / 18) * r * .95, math.cos(TAU * k / 18) * r, TRUNK_TOP - TRUNK_LONG * t) for k in range(18)])
+    loft(S, rings, lambda i, k: mix(mix(c, dk, .35 * (i % 3 == 0)), pink, smooth(44, 54, i) * .8))
+    S.sway = 0
+    S.path(along([(-1.86, 0, 2.62), (-2.06, 0, 2.3), (-2.12, 0, 1.7), (-2.08, 0, 1.25)], 4), .075, c, 8, .03)
+    S.mat = FUR
+    for k in range(7):
+        S.path([(-2.08, 0, 1.3), (-2.08 + math.cos(k) * .07, math.sin(k) * .07, .92)], .02, DARK, 4, .005)
     if dressed:
-        S.mat = WEAVE; S.soft = True
-        for i in range(10):
-            for k in range(14):
-                f = lambda a, b: (-1.18 + a * .215, math.cos(math.pi * (-.12 + 1.24 * b / 14)) * (1.03 + .02 * math.sin(a * 2)), 2.38 + math.sin(math.pi * (-.12 + 1.24 * b / 14)) * .98 - (0 if 1 <= b <= 13 else .3))
-                edge = k in (0, 13) or i in (0, 9)
-                S.face([f(i, k), f(i, k + 1), f(i + 1, k + 1), f(i + 1, k)], GOLD if edge else dressed if (i + k) % 4 else mix(dressed, GOLD, .25), 0)
-        S.soft = False
-        S.face([(2.02, -.28, 3.36), (2.5, -.14, 2.74), (2.5, .14, 2.74), (2.02, .28, 3.36)], dressed); S.mat = METAL
-        S.blob(.09, GOLD, 2.34, 0, 3.02, 1, 0)
+        over = lambda x: next((a[1] + a[3] + (b[1] + b[3] - a[1] - a[3]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(body, body[1:]) if a[0] <= x <= b[0]), 3.1)
+        # A great cloth with a gold border, tassels along its hem, and plates of bronze on the brow.
+        S.mat, S.soft = WEAVE, True
+        for i in range(14):
+            for k in range(20):
+                f = lambda a, b: (lambda x, t: (x, math.cos(t) * (1.13 + .025 * math.sin(a * 1.7 + b)), (over(x) + .035) if False else 2.3 + math.sin(t) * (over(x) - 2.27) if math.sin(t) > 0 else 2.3 + math.sin(t) * 1.1))(-1.3 + a * .16, math.pi * (-.17 + 1.34 * b / 20))
+                edge = k in (0, 19) or i in (0, 13)
+                S.face([f(i, k), f(i, k + 1), f(i + 1, k + 1), f(i + 1, k)], GOLD if edge else mix(dressed, rgb(0x1b1014), .35) if (i + k) % 5 == 0 else dressed, .03)
+        S.soft, S.mat = False, METAL
+        for i in range(15):
+            for q in (1, -1):
+                S.blob(.05, GOLD, -1.28 + i * .16, q * 1.0, 1.66, 1, 0, sz=1.7)
+        over_ = [oval(x, 0, z, w * 1.05, u * 1.05, d, 28) for x, z, w, u, d in head]     # a plate of bronze that fits the brow
+        for i in range(8, len(over_) - 3):
+            for k in range(3, 11):
+                S.face([over_[i][k], over_[i + 1][k], over_[i + 1][k + 1], over_[i][k + 1]][::-1], GOLD if k in (3, 10) or i in (8, len(over_) - 4) else mix(rgb(0xb07a34), GOLD, .5 * ((i + k) % 2)), .02)
+        S.blob(.13, rgb(0x9c1f22), 2.36, 0, 3.22, 2, 0, sx=.7)
+        for q in (1, -1):
+            S.path(along([(2.2, q * .46, 3.38), (1.7, q * .66, 3.2), (1.5, q * .6, 2.6)], 5), .035, GOLD, 6)
     S.mat = was
     if tower:
-        S.push(-.1, 0, 3.28)
-        S.box(1.5, 1.15, .1, WOOD); S.grain = None
-        for x in (-.7, .7):
-            for y in (-.53, .53):
-                S.path([(x, y, 0), (x, y, 1.0)], .045, WOOD2, 6)
-        for z in (.3, .55):
-            for y in (-.53, .53):
-                S.box(1.45, .05, .18, mix(WOOD, dressed or WOOD, .4), 0, y, z)
-            for x in (-.7, .7):
-                S.box(.05, 1.1, .18, mix(WOOD, dressed or WOOD, .4), x, 0, z)
-        S.path([(-.6, 0, 0), (-.6, 0, 2.6)], .035, WOOD2, 5); S.blob(.07, GOLD, -.6, 0, 2.66, 1, 0)
-        S.mat = WEAVE
+        S.sway = RIDER
+        S.push(-.25, 0, 3.12); wicker = rgb(0x9a7038)
+        S.box(1.9, 1.5, .14, WOOD2); S.grain = None
+        for z in range(6):
+            for q in (1, -1):
+                S.box(1.86, .06, .1, mix(wicker, WOOD2, (z % 2) * .5), 0, q * .72, .16 + z * .13); S.box(.06, 1.42, .1, mix(wicker, WOOD2, ((z + 1) % 2) * .5), q * .9, 0, .16 + z * .13)
+        for x in (-.9, 0, .9):
+            for q in (1, -1):
+                S.path([(x, q * .72, 0), (x, q * .72, 1.02)], .05, WOOD2, 8)
+        S.mat = METAL
+        for q in (1, -1):
+            for x in (-.45, .45):
+                S.push(x, q * .78, .5, 0 if q < 0 else math.pi, 1, math.pi / 2); S.tube(16, .3, .27, .05, mix(dressed or CLOTH, DARK, .15)); S.tube(10, .09, .03, .09, GOLD, 0, 0, .05); S.__exit__()     # shields hung outside
+        S.mat = None
+        for x, y, turn, arm in ((.48, -.34, -.1, 'spear'), (.42, .36, .25, 'bow'), (-.44, .02, 2.9, 'spear')):
+            S.push(x, y, .46, turn); soldier(S, dressed or CLOTH, arm, legs=False); S.__exit__()
+        S.path([(-.9, -.6, .2), (-.9, -.6, 3.5)], .035, WOOD2, 8); S.mat = METAL; S.tube(8, .05, 0, .26, GOLD, -.9, -.6, 3.5); S.mat = WEAVE
         for f in (1, -1):
-            S.face([(-.6, 0, 2.55), (-1.9, .1, 2.35), (-.6, 0, 1.75)][::f], dressed or CLOTH)
+            for k in range(6):
+                p = lambda a, b: (-.9 - a * .3, -.6 + .11 * math.sin(a * 1.3) * a * .4, 3.4 - b * (1.2 - a * .1) - .03 * a)
+                S.face([p(k, 0), p(k + 1, 0), p(k + 1, 1), p(k, 1)][::f], dressed or CLOTH, .03)
         S.mat = was
-        # Spears stand in the corners: the army is known by its arms, and nobody is drawn.
-        for y in (-.35, -.1, .2, .4):
-            S.path([(.55, y, .1), (.75, y * 1.3, 2.2)], .018, WOOD, 4); S.tube(4, .05, 0, .24, IRON, .76, y * 1.3, 2.2)
         S.__exit__()
+        S.push(1.12, 0, 3.14); soldier(S, rgb(0xb98a4a), 'goad', legs=False, astride=True); S.__exit__()     # the driver sits on its neck
+        S.sway = 0
 
 
-# ------------------------------------------------------------------- the serpent
-def serpent(S):
-    """Head and lower jaw, in a body of radius 1, looking toward the viewer. acts.ts gives them life."""
-    top, edge, pale, gum = rgb(0x24503a), rgb(0x12301f), rgb(0xcdbb84), rgb(0x8f2a2e)
-    was = S.mat
-    S.part('serpent-head'); S.push(rot=-math.pi / 2); S.mat = HIDE
-    up = along([(-.9, .12, .98, .92, .9), (-.2, .2, 1.18, .88, .55), (.6, .24, 1.34, .84, .42), (1.35, .2, 1.18, .72, .34), (2.1, .14, .86, .52, .28), (2.75, .08, .6, .36, .22), (3.1, .05, .34, .2, .15)], 4)
-    loft(S, [oval(x, 0, z, w, u, d, 28) for x, z, w, u, d in up], lambda i, k: gum if 15 < k < 27 and i > 5 else mix(top, edge, smooth(.35, .9, math.sin(TAU * k / 28)) * (.5 + .5 * math.sin(i * 1.1))) if math.sin(TAU * k / 28) > .12 else pale)
+def soldier(S, cloak=CLOTH, arm='spear', legs=True, astride=False):
+    """A man of Abraha's army, facing +x: helmet, mail over the face, coat of scales. He has no features."""
+    R, was, way = S.rand.uniform, S.mat, S.sway
+    mail, hide = rgb(0x5b6064), rgb(0x6e4a30)
+    up = .0 if legs else -.62
+    S.push(0, 0, up)
+    if legs:
+        S.sway = LEG
+        for q in (1, -1):
+            S.mat = WEAVE; S.path([(0, q * .11, .95), (.02, q * .11, .5), (0, q * .11, .1)], .1, mix(rgb(0xb59c74), cloak, .2), 8, .06)
+            S.mat = HIDE; S.box(.27, .11, .09, hide, .05, q * .11, 0); S.sway = LEG
+        S.sway = way
+    if astride:
+        S.mat = WEAVE
+        for q in (1, -1):
+            S.path([(-.05, q * .1, .72), (.22, q * .42, .6), (.2, q * .56, .1)], .1, mix(rgb(0xb59c74), cloak, .2), 8, .06)
+    S.mat = WEAVE
+    skirt = [oval_z(0, 0, z, rx, ry, 14) for z, rx, ry in ((.56 if legs else .62, .24, .25), (.8, .19, .21), (1.0, .17, .2))]
+    loft(S, skirt, lambda i, k: mix(rgb(0xc8b184), cloak, .35 if k % 3 else .6))
+    S.mat = METAL     # a coat of small plates, row over row
+    for j in range(5):
+        z, w = .96 + j * .105, (.19, .2, .21, .215, .19)[j]
+        loft(S, [oval_z(0, 0, z, w * .82, w, 14), oval_z(0, 0, z + .12, w * .76, w * .95, 14)], lambda i, k: mix(rgb(0x8a6a3a), mail, .3 + .4 * ((k + j) % 2)), True, False)
+    S.mat = WEAVE
+    S.path([(0, 0, 1.46), (0, 0, 1.6)], .075, mail, 8)
+    S.mat = METAL
+    S.blob(.13, mail, .005, 0, 1.67, 2, 0, sz=1.15); S.tube(14, .15, .02, .26, rgb(0xa8895a), 0, 0, 1.7); S.tube(14, .16, .155, .05, GOLD, 0, 0, 1.69); S.tube(8, .018, .004, .1, GOLD, 0, 0, 1.95)
+    S.mat = WEAVE
+    for k in range(7):       # the cloak
+        for j in range(4):
+            f = lambda a, b: (-.13 - .05 * b - .03 * math.sin(a * 2.1 + b), (a / 7 - .5) * (.42 + .09 * b), 1.5 - b * (.26 if legs else .17))
+            S.face([f(k, j), f(k + 1, j), f(k + 1, j + 1), f(k, j + 1)], cloak, .03); S.face([f(k, j), f(k, j + 1), f(k + 1, j + 1), f(k + 1, j)], mix(cloak, DARK, .3), .03)
+    hand = {'spear': (.3, -.3, 1.3), 'bow': (.42, -.16, 1.42), 'goad': (.42, -.18, 1.28), 'shield': (.3, -.3, 1.15)}[arm]
+    S.path(along([(0, -.2, 1.42), (.06, -.31, 1.16), hand], 3), .058, rgb(0xb59c74), 8, .04)
+    left = (.34, .22, 1.18) if arm != 'bow' else (.5, .1, 1.42)
+    S.path(along([(0, .2, 1.42), (.08, .32, 1.16), left], 3), .058, rgb(0xb59c74), 8, .04)
+    S.mat = HIDE; S.blob(.05, hide, *hand, 1, 0); S.blob(.05, hide, *left, 1, 0)
+    if arm in ('spear', 'shield'):
+        S.mat = None; S.path([(hand[0], hand[1], .1 if legs else .65), (hand[0] + .03, hand[1], 2.5)], .018, WOOD, 6); S.mat = METAL
+        S.tube(6, .012, .045, .06, IRON, hand[0] + .03, hand[1], 2.48); S.tube(6, .045, 0, .24, IRON, hand[0] + .03, hand[1], 2.54)
+    if arm == 'bow':
+        S.mat = None; S.path(along([(.46, -.1, .95), (.6, -.1, 1.2), (.56, -.1, 1.42), (.6, -.1, 1.66), (.46, -.1, 1.92)], 4), .016, WOOD2, 6)
+    if arm == 'goad':
+        S.mat = None; S.path([(.34, -.18, 1.0), (.62, -.18, 1.75)], .014, WOOD, 6)
+    if arm in ('shield', 'spear') and legs:
+        S.mat = METAL; S.push(.4, .22, 1.16, -math.pi / 2 + .25, 1, math.pi / 2); S.tube(18, .33, .3, .04, mix(cloak, DARK, .1), 0, 0, -.06); S.tube(18, .345, .345, .02, GOLD, 0, 0, -.07); S.tube(10, .1, .03, .09, GOLD, 0, 0, -.02); S.__exit__()
+    S.__exit__(); S.mat, S.sway = was, way
+
+
+def oval_z(x, y, z, rx, ry, n=14):
+    """A level section."""
+    return [(x + math.cos(TAU * k / n) * rx, y + math.sin(TAU * k / n) * ry, z) for k in range(n)]
+
+
+# ------------------------------------------------------------------- the serpents
+SCALE, WET = 15, 16     # look.ts: small lapped scales, and anything wet: eyes, mouths, teeth
+IVORY, GUM, THROAT = rgb(0xf3ead2), rgb(0xd98a86), rgb(0x6d2029)
+
+# Where the head runs from the neck to the snout: along, middle height, half-width, above, below. The neck is 1 wide.
+SKULL = {
+    'cobra': ((-1.15, 0, 1.0, .96, .96), (-.55, .05, 1.05, .93, .6), (.15, .1, 1.2, .88, .3), (.9, .12, 1.25, .83, .24), (1.6, .12, 1.14, .78, .2), (2.2, .1, .95, .66, .17), (2.8, .06, .72, .5, .14), (3.2, .02, .48, .34, .12), (3.44, -.02, .2, .16, .08)),
+    'viper': ((-1.15, 0, 1.0, .96, .96), (-.6, .05, .98, .86, .6), (-.05, .1, 1.45, .86, .36), (.55, .12, 1.8, .88, .28), (1.15, .13, 1.66, .88, .22), (1.75, .12, 1.28, .82, .18), (2.25, .09, .98, .68, .15), (2.64, .05, .7, .48, .12), (2.84, 0, .3, .22, .08)),
+}
+
+
+def snake(S, name, shape, top, side, pale, mark=None, eye=rgb(0xc98a1e), slit=False, fang=.4, horns=False, mask=False):
+    """Head and lower jaw of one kind of snake, for a neck of radius 1, looking toward the viewer. snakes.ts gives them life."""
+    was, n = S.mat, 36
+    prof = along(list(SKULL[shape]), 5)
+    wide = lambda x: next((a[2] + (b[2] - a[2]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(prof, prof[1:]) if a[0] <= x <= b[0]), prof[-1][2])
+    high = lambda x: next((a[1] + a[3] + (b[1] + b[3] - a[1] - a[3]) * (x - a[0]) / (b[0] - a[0]) for a, b in zip(prof, prof[1:]) if a[0] <= x <= b[0]), 0)
+
+    def ring(x, z, w, up, dn, flat):
+        """Flat on top with a firm edge over the eyes, as a snake's skull is, and round where it meets the neck."""
+        out, p = [], .72 * flat + (1 - flat)
+        for k in range(n):
+            c, s = math.cos(TAU * k / n), math.sin(TAU * k / n)
+            out.append((x, math.copysign(abs(c) ** p, c) * w, z + math.copysign(abs(s) ** p, s) * (up if s > 0 else dn)))
+        return out
+
+    def skin(i, k):
+        s, x = math.sin(TAU * (k + .5) / n), prof[min(i, len(prof) - 1)][0]
+        if s < -.1 and x > .05:
+            return mix(GUM, THROAT, smooth(.9, -.1, x))
+        c = mix(side, top, smooth(.15, .75, s))
+        if -.1 <= s < .2:       # the lip, one pale scale after another
+            c = mix(pale, side, .25) if i % 3 else mix(side, DARK, .35)
+        if mask and .1 < s < .62 and -1 < x < 2.3:      # a dark stripe through the eye
+            c = mix(c, mark, .8)
+        if mark and s > .62 and abs(x - .2) < .6 and not mask:
+            c = mix(c, mark, .45)
+        return c
+
+    S.part(f'snake-{name}'); S.push(rot=-math.pi / 2); S.mat = SCALE
+    loft(S, [ring(x, z, w, u, d, smooth(-1.1, .4, x)) for x, z, w, u, d in prof], skin)
+    ex = 1.72 if shape == 'cobra' else 1.62
     for q in (1, -1):
-        S.path(along([(.5, q * 1.05, .92), (1.15, q * 1.06, .98), (1.8, q * .78, .76)], 4), .15, edge, 8, .07)     # the brow
-        S.mat = METAL; S.blob(.25, rgb(0xe8a51c), 1.16, q * 1.02, .66, 2, 0); S.mat = HIDE
-        S.push(1.2, q * 1.24, .66); S.blob(.15, rgb(0x050403), 0, 0, 0, 1, 0, sx=.32, sy=.4, sz=1.25); S.__exit__()
-        S.blob(.05, DARK, 2.95, q * .2, .2, 1, 0)
-        S.mat = PLASTER; S.path(along([(2.45, q * .42, -.06), (2.5, q * .44, -.5), (2.28, q * .42, -.98)], 4), .1, rgb(0xf6efdb), 8, .012)
-        for k in range(6):
-            S.path([(.5 + k * .3, q * (.98 - k * .07), -.1), (.44 + k * .3, q * (.95 - k * .07), -.34)], .05, rgb(0xf6efdb), 6, .01)
-        S.mat = HIDE
+        w, h = wide(ex), high(ex)
+        S.path(along([(ex - .62, q * w * .98, h - .2), (ex, q * w * .99, h - .08), (ex + .55, q * wide(ex + .55) * .92, high(ex + .55) - .1)], 4), .13, top, 8, .06)     # the brow
+        S.mat = WET; S.blob(.25, eye, ex, q * (w * .84), h - .36, 2, 0)
+        S.push(ex + .03, q * (w * .84 + .2), h - .35); S.blob(.13, rgb(0x040303), 0, 0, 0, 1, 0, sx=.42 if slit else 1, sy=.55, sz=1.3 if slit else 1); S.__exit__()
+        tip = prof[-3]
+        S.blob(.05, DARK, tip[0] + .06, q * tip[2] * .74, tip[1] + .2, 1, 0)
+        fx, fy = prof[-1][0] - .62, q * wide(prof[-1][0] - .62) * .62
+        S.path(along([(fx - .1, fy, .02), (fx, fy, -.12), (fx + .02, fy, -.2)], 3), .15, GUM, 8, .1)
+        S.path(along([(fx, fy, -.1), (fx + .05, fy, -.14 - fang * .55), (fx - .14 - fang * .12, fy, -.14 - fang)], 5), .085, IVORY, 8, .008)
+        for k in range(5):
+            x = .5 + k * .3
+            S.path([(x, q * wide(x) * .8, -.06), (x - .07, q * wide(x) * .77, -.24)], .035, IVORY, 5, .006)
+        S.mat = SCALE
+        if horns:
+            S.path(along([(ex - .05, q * w * .74, h - .08), (ex - .1, q * w * .8, h + .36), (ex - .3, q * w * .9, h + .8)], 4), .13, mix(top, pale, .5), 8, .015)
     S.__exit__()
-    S.part('serpent-jaw'); S.push(rot=-math.pi / 2)
-    low = along([(-.5, -.3, .8, .2, .42), (.3, -.28, 1.12, .2, .42), (1.1, -.24, 1.0, .16, .36), (1.9, -.2, .72, .13, .28), (2.6, -.16, .44, .1, .2), (2.9, -.15, .2, .06, .1)], 4)
-    loft(S, [oval(x, 0, z, w, u, d, 24) for x, z, w, u, d in low], lambda i, k: gum if 1 < k < 11 else pale)
-    S.mat = PLASTER
+    S.part(f'snake-{name}-jaw'); S.push(rot=-math.pi / 2)
+    low = along([(x - .1, -.2 + .03 * max(x, 0), w * .9, .1, d) for (x, z, w, u, _), d in zip(SKULL[shape][1:], (.74, .6, .5, .42, .34, .27, .19, .1))], 4)
+    loft(S, [oval(x, 0, z, w, u, d, 28) for x, z, w, u, d in low], lambda i, k: mix(GUM, THROAT, smooth(1.3, .1, low[min(i, len(low) - 1)][0])) if 1 < k < 13 else pale if i % 4 else mix(pale, side, .4))
+    S.mat = WET
+    S.path(along([(.5, 0, -.1), (1.3, 0, -.04), (2.0, 0, -.06)], 4), .2, mix(GUM, THROAT, .3), 8, .1)     # the sheath of the tongue
     for q in (1, -1):
         for k in range(6):
-            S.path([(.7 + k * .34, q * (.86 - k * .1), -.14), (.66 + k * .34, q * (.84 - k * .1), .1)], .045, rgb(0xf6efdb), 6, .01)
+            x = .55 + k * .3
+            S.path([(x, q * wide(x) * .76, -.12), (x - .05, q * wide(x) * .74, .08)], .034, IVORY, 5, .006)
     S.__exit__(); S.mat = was; S.group = 'land'
+
+
+def serpents(S):
+    """The kinds that live in Egypt and its deserts, and the great one. Its colours follow the king cobra, which eats other snakes."""
+    snake(S, 'cobra', 'cobra', rgb(0x6f4c2a), rgb(0x8a6236), rgb(0xd0ae70), rgb(0x3c2614), rgb(0x5a3410), fang=.36)
+    snake(S, 'black', 'cobra', rgb(0x17171b), rgb(0x1d1d22), rgb(0x3b3a3f), None, rgb(0x2a1408), fang=.42)
+    snake(S, 'horned', 'viper', rgb(0xc6a06a), rgb(0xd2b182), rgb(0xf0e2c4), rgb(0x6d4628), rgb(0xd7a44a), True, .85, True, True)
+    snake(S, 'saw', 'viper', rgb(0x8a5a3c), rgb(0x9c6c4a), rgb(0xe2cfb0), rgb(0xe8dcc0), rgb(0xc47a2a), True, .8)
+    snake(S, 'great', 'cobra', rgb(0x2b3019), rgb(0x3d4420), rgb(0xd9bd6a), rgb(0x10130a), rgb(0xe0a11c), True, .78)
 
 
 # ------------------------------------------------------------------- the House
